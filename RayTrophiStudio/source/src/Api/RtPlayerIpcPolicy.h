@@ -88,7 +88,9 @@ inline bool supportsMethod(const std::string& method) {
            method.rfind("paint.wet_", 0) == 0 ||
            method == "input.set_body_poses" || method == "input.body_poses" ||
            method == "input.clear_body_poses" || method == "game.session" ||
-           method == "game.rules" || method == "game.post_event" ||
+           method == "game.rules" || method == "game.modules" || method == "game.post_event" ||
+           method == "game.input_inject" ||
+           method == "observe.spatial" || method == "observe.check_invariants" ||
            method == "anim.set_external_pose" || method == "anim.external_poses" ||
            method == "anim.clear_external_pose" || method == "anim.characters" ||
            method == "anim.character" || method == "rig.list_bones" ||

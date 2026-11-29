@@ -22,7 +22,7 @@ struct BalloonMilestoneState {
     static constexpr double kBannerSeconds = 3.2;
     static constexpr double kGiftClaimSeconds = 2.4;
     static constexpr double kPartyModeSeconds = 12.0;
-    static constexpr double kBarBounceSeconds = 0.90;
+    static constexpr double kBarBounceSeconds = 1.50;
     static constexpr double kGiftBurstSeconds = 1.45;
 
     bool active = false;

@@ -165,7 +165,7 @@ Result getWetPaintCoverage(WetPaintCoverageInfo& out);
 Result wetPaintDemoCommand(const std::string& operation, const std::string& config_json,
                            std::string& output_json);
 
-// The project's game design (Paint/GameDesign.h): design_json is exactly what
+// The project's game design (Game/GameDesign.h): design_json is exactly what
 // the next project save writes under "game_design" ("null" when the scene has
 // no paint surface and no demo). pending: a just-opened project's document
 // waits for the next simulation clock tick. status: last apply report.

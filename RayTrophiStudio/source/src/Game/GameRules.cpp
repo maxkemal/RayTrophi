@@ -1,13 +1,18 @@
 #include "Game/GameRules.h"
+#include "Game/GameModule.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
 
 namespace Game {
 namespace {
-bool scalar(const nlohmann::json &value, double low, double high) {
-    return value.is_number() && std::isfinite(value.get<double>()) && value.get<double>() >= low &&
-           value.get<double>() <= high;
+bool matchesEvent(const nlohmann::json& config, const Event& event, const std::string& state) {
+    const auto required_state = config.find("state");
+    const auto target = config.find("target");
+    return config["event"] == event.type &&
+        (required_state == config.end() || *required_state == "" || *required_state == state) &&
+        (target == config.end() || *target == "" || *target == event.target) &&
+        event.value >= config["min_value"].get<double>();
 }
 } // namespace
 
@@ -18,9 +23,6 @@ bool Rules::configure(const nlohmann::json &input, std::string &error) {
     }
     std::vector<Rule> parsed;
     std::set<std::string> ids;
-    const std::set<std::string> events = {
-        "gesture.stomp", "gesture.arms_up", "gesture.reach",      "contact", "zone.enter",
-        "zone.exit",     "balloon.pop",     "coverage.threshold", "timer",   "session.state"};
     for (const auto &value : input) {
         if (!value.is_object() || !value.contains("id") || !value["id"].is_string() ||
             value["id"].get<std::string>().empty() || !value.contains("event") ||
@@ -31,7 +33,7 @@ bool Rules::configure(const nlohmann::json &input, std::string &error) {
         }
         auto config = value;
         const auto id = config["id"].get<std::string>();
-        if (id.size() > 128 || !events.count(config["event"].get<std::string>())) {
+        if (id.size() > 128 || !registry().hasEventType(config["event"].get<std::string>())) {
             error = "invalid_rule_id_or_event";
             return false;
         }
@@ -64,7 +66,7 @@ bool Rules::configure(const nlohmann::json &input, std::string &error) {
             if (!config.contains(key)) {
                 config[key] = fallback;
             }
-            if (!scalar(config[key], 0.0, 3600.0)) {
+            if (!jsonScalar(config[key], 0.0, 3600.0)) {
                 error = std::string("invalid_rule_") + key;
                 return false;
             }
@@ -72,7 +74,7 @@ bool Rules::configure(const nlohmann::json &input, std::string &error) {
         if (!config.contains("min_persons")) {
             config["min_persons"] = 1;
         }
-        if (!config["min_persons"].is_number_integer() || !scalar(config["min_persons"], 1, 10)) {
+        if (!config["min_persons"].is_number_integer() || !jsonScalar(config["min_persons"], 1, 10)) {
             error = "invalid_rule_min_persons";
             return false;
         }
@@ -82,71 +84,12 @@ bool Rules::configure(const nlohmann::json &input, std::string &error) {
             return false;
         }
         const auto type = action["type"].get<std::string>();
-        std::set<std::string> action_keys = {"type"};
-        if (type == "paint.dab") {
-            action_keys.insert({"radius", "amount", "color", "position"});
-        } else if (type == "balloon.burst") {
-            action_keys.insert("count");
-        } else if (type == "audio.play") {
-            action_keys.insert("id");
-        }
-        for (const auto &item : action.items()) {
-            if (!action_keys.count(item.key())) {
-                error = "unknown_action_field: " + item.key();
-                return false;
-            }
-        }
-        if (type == "paint.dab") {
-            if (!action.contains("radius")) {
-                action["radius"] = 0.15;
-            }
-            if (!action.contains("amount")) {
-                action["amount"] = 0.8;
-            }
-            if (!scalar(action["radius"], 0.001, 5) || !scalar(action["amount"], 0, 1)) {
-                error = "invalid_paint_action_radius_or_amount";
-                return false;
-            }
-            if (action.contains("color")) {
-                if (!action["color"].is_array() || action["color"].size() != 3) {
-                    error = "invalid_paint_action_color";
-                    return false;
-                }
-                for (const auto &component : action["color"]) {
-                    if (!scalar(component, 0, 1)) {
-                        error = "invalid_paint_action_color";
-                        return false;
-                    }
-                }
-            }
-            if (action.contains("position")) {
-                if (!action["position"].is_array() || action["position"].size() != 3) {
-                    error = "invalid_paint_action_position";
-                    return false;
-                }
-                for (const auto &component : action["position"]) {
-                    if (!scalar(component, -10000, 10000)) {
-                        error = "invalid_paint_action_position";
-                        return false;
-                    }
-                }
-            }
-        } else if (type == "balloon.burst") {
-            if (!action.contains("count")) {
-                action["count"] = 1;
-            }
-            if (!action["count"].is_number_integer() || !scalar(action["count"], 1, 3)) {
-                error = "invalid_balloon_action_count";
-                return false;
-            }
-        } else if (type == "audio.play") {
-            if (!action.contains("id") || !action["id"].is_string() ||
-                action["id"].get<std::string>().empty()) {
-                error = "audio_action_requires_id";
-                return false;
-            }
-        } else if (type != "paint.reset" && type != "room.reset") {
+        const ActionSpec *spec = registry().findAction(type);
+        if (!spec) {
             error = "unsupported_rule_action: " + type;
+            return false;
+        }
+        if (!spec->validate(action, error)) {
             return false;
         }
         Rule rule;
@@ -157,14 +100,33 @@ bool Rules::configure(const nlohmann::json &input, std::string &error) {
     return true;
 }
 
+bool Rules::hasMatchingCue(const Event& event, const std::string& state, double time,
+                           const void* context, CueReady ready) const {
+    for (const auto& rule : rules_) {
+        const auto& config = rule.config;
+        const auto& action = config["action"];
+        if (action["type"] != "audio.cue" || config["min_persons"] != 1 ||
+            !matchesEvent(config, event, state)) {
+            continue;
+        }
+        const auto previous = rule.last_fire.find({event.target, event.person});
+        if ((previous == rule.last_fire.end() ||
+             time - previous->second >= config["cooldown_seconds"].get<double>()) &&
+            ready(context, action["id"].get_ref<const std::string&>())) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void Rules::evaluate(const Event &event, const std::string &state, double time,
                      std::vector<RuleAction> &output) {
     for (auto &rule : rules_) {
         const auto &c = rule.config;
-        if (event.type != c["event"].get<std::string>() ||
-            (!c.value("state", "").empty() && c.value("state", "") != state) ||
-            (!c.value("target", "").empty() && c.value("target", "") != event.target) ||
-            event.value < c["min_value"].get<double>()) {
+        if (!matchesEvent(c, event, state)) {
+            continue;
+        }
+        if (event.legacy_audio_played && c["action"]["type"] == "audio.cue") {
             continue;
         }
         for (auto it = rule.people.begin(); it != rule.people.end();) {

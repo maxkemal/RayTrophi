@@ -9,7 +9,9 @@ from rt_ipc import RtIpc
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exercise-disposable", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--third-person", action="store_true",
+                        help="Verify the authored controller and editor camera restoration.")
+    args = parser.parse_args()
     ipc = RtIpc()
 
     def play(operation):
@@ -23,9 +25,17 @@ def main():
         state = demo()
         assert state["prepared"], "Open a prepared paint balloon scene first"
         assert state["balloons"], "Need at least one balloon"
-        if not play("status")["active"]:
-            started_here = play("start")["active"]
+        idle = play("status")
+        if args.third_person:
+            assert not idle["active"], "Stop the existing Playtest before this check"
+            editor_camera = ipc.call("camera.get")
+        if not idle["active"]:
+            playing = play("start")
+            started_here = playing["active"]
             assert started_here, "Could not start Studio Play"
+            if args.third_person:
+                assert playing["third_person_ready"], playing
+                assert ipc.call("camera.get")["position"] != editor_camera["position"]
         before = ipc.call("paint.wet_status")
         ids = [balloon["id"] for balloon in demo()["balloons"] if balloon["inflated"]]
         assert ids, "Need at least one inflated balloon"
@@ -45,6 +55,16 @@ def main():
         assert copies > 0, "No GPU colour copy observed after a pop"
         assert after["publish_mode"] == "device_copy", after["publish_mode"]
         print(f"PASS {copies} GPU colour copies, {channel_copies} GPU channel copies, no host copies")
+        if args.third_person:
+            stopped = play("stop")
+            started_here = False
+            assert not stopped["active"] and not stopped["third_person_ready"], stopped
+            assert stopped["mode"] == idle["mode"], stopped
+            restored = ipc.call("camera.get")
+            for key in ("position", "target", "up"):
+                assert restored[key] == editor_camera[key], (key, restored, editor_camera)
+            assert demo()["prepared"], "Playtest stop changed balloon preparation"
+            print("PASS third-person setup and editor camera restoration")
     finally:
         try:
             if started_here:

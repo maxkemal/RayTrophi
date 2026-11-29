@@ -29,8 +29,8 @@
 #include "KinematicColliderSerialization.h"
 #include "MeshModifiers.h"
 #include "OfflineDeviceHooks.h"
-#include "Paint/BalloonPaintDemo.h"
-#include "Paint/GameDesign.h"
+#include "Game/GameModule.h"
+#include "Game/GameDesign.h"
 #include "Paint/PaintLayerStack.h"
 #include "Paint/WetPaintGpu.h"
 #include "Physics/ParticleSdfLoadDeduplicator.h"
@@ -1345,7 +1345,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   Game::resetRuntime();
   // The game design is project state: a queued document and the live paint
   // surfaces/demo of the previous project never survive into the next one.
-  Paint::resetGameDesign();
+  Game::resetGameDesign();
   // 1. Ensure GPU and active backends are completely idle before clearing
   // resources
   extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
@@ -1369,7 +1369,9 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
     }
   }
   // Releases the wet paint atlas while the compute backend is idle and alive.
-  Paint::resetBalloonPaintDemo();
+  for (const auto& hooks : Game::registry().hooks()) {
+    if (hooks.before_project_open) hooks.before_project_open();
+  }
 
   g_project.clear();
   m_package_files.clear();
@@ -2057,7 +2059,7 @@ bool ProjectManager::saveProjectImpl(
 
     // Game design: paint surfaces + their settings, splat rules, balloon demo.
     {
-      saved_game_design = Paint::saveGameDesign(filepath, source_project_path);
+      saved_game_design = Game::saveGameDesign(filepath, source_project_path);
       if (!saved_game_design.is_null()) {
         root["game_design"] = saved_game_design;
       }
@@ -2434,7 +2436,7 @@ bool ProjectManager::saveProjectImpl(
 
   if (!as_copy) {
     g_project.current_file_path = filepath;
-    Paint::adoptSavedGamePicturePaths(saved_game_design);
+    Game::gameDesignSaved(saved_game_design);
     g_project.is_modified = false;
     raytrophi::templates::TemplateHubUI::instance().addRecentProject(filepath);
   }
@@ -2877,7 +2879,7 @@ bool ProjectManager::openProject(
       // tick, once the scene (and its GPU) is ready, in Studio and Player.
       simdjson::dom::element game_design_el;
       if (!root["game_design"].get(game_design_el)) {
-        Paint::queueGameDesign(sjsonToNlohmann(game_design_el));
+        Game::queueGameDesign(sjsonToNlohmann(game_design_el));
       }
 
       // Terrain System

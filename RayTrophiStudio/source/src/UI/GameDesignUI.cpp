@@ -1,9 +1,12 @@
 #include "UI/GameDesignUI.h"
 
+#include "AnimationController.h"
 #include "Api/RtApi.h"
 #include "Api/RtApiPaintWet.h"
 #include "Api/RtApiGame.h"
+#include "Core/PlayerThirdPersonController.h"
 #include "Audio/AudioService.h"
+#include "Audio/AudioSynthesis.h"
 #include "UI/AudioSourceLabel.h"
 #include "UIContext.h"
 #include "scene_ui.h"
@@ -15,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <sstream>
 #include <utility>
@@ -30,6 +34,444 @@ std::string last_error;
 
 void report(const rtapi::Result& result) {
     last_error = result.ok ? std::string() : result.error;
+}
+
+void drawGameAudioCues() {
+    if (!ImGui::CollapsingHeader("Game audio cues")) {
+        return;
+    }
+    const auto* context = rtapi::boundContext();
+    if (!context) {
+        return;
+    }
+    json status;
+    const auto result = rtapi::gameSessionCommand("audio_cues.status", json::object(), status);
+    if (!result.ok) {
+        ImGui::TextWrapped("%s", result.error.c_str());
+        return;
+    }
+
+    static std::string project;
+    static json saved;
+    static json draft;
+    if (project != context->active_model_path || saved != status.at("cues")) {
+        project = context->active_model_path;
+        saved = status.at("cues");
+        draft = saved;
+    }
+    static const auto presets = audio::synthesisPresets().at("presets");
+    for (size_t i = 0; i < draft.size(); ++i) {
+        auto& cue = draft[i];
+        ImGui::PushID(static_cast<int>(i));
+        auto id = cue.value("id", std::string());
+        char id_buffer[65];
+        std::snprintf(id_buffer, sizeof(id_buffer), "%s", id.c_str());
+        if (ImGui::InputText("Cue ID", id_buffer, sizeof(id_buffer))) {
+            cue["id"] = id_buffer;
+        }
+        const auto preset_id = cue.value("preset", std::string());
+        const auto found = std::find_if(presets.begin(), presets.end(), [&](const auto& preset) {
+            return preset.at("id") == preset_id;
+        });
+        const std::string name = found == presets.end() ? preset_id
+            : found->at("name").get<std::string>();
+        if (ImGui::BeginCombo("Preset", name.c_str())) {
+            for (const auto& preset : presets) {
+                const auto& key = preset.at("id").get_ref<const std::string&>();
+                const auto& label = preset.at("name").get_ref<const std::string&>();
+                if (ImGui::Selectable(label.c_str(), key == preset_id)) {
+                    cue["preset"] = key;
+                    cue["duration_seconds"] = preset.value("duration_seconds", .25f);
+                }
+            }
+            ImGui::EndCombo();
+        }
+        int variants = cue.value("variants", 4);
+        if (ImGui::SliderInt("Variants", &variants, 1, 8)) {
+            cue["variants"] = variants;
+        }
+        float duration = cue.value("duration_seconds", found == presets.end() ? .25f
+            : found->value("duration_seconds", .25f));
+        if (ImGui::SliderFloat("Duration (s)", &duration, .05f, 1.0f, "%.2f")) {
+            cue["duration_seconds"] = duration;
+        }
+        auto seed = cue.value("seed", std::uint32_t{1});
+        if (ImGui::InputScalar("Seed", ImGuiDataType_U32, &seed)) {
+            cue["seed"] = seed;
+        }
+        ImGui::BeginDisabled(draft != saved);
+        if (ImGui::Button("Preview")) {
+            json output;
+            report(rtapi::gameSessionCommand("audio_cues.preview", {{"id", id}}, output));
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        const bool remove = ImGui::Button("Remove");
+        ImGui::PopID();
+        if (remove) {
+            draft.erase(draft.begin() + i);
+            break;
+        }
+        ImGui::Separator();
+    }
+    ImGui::BeginDisabled(draft.size() >= 32);
+    if (ImGui::Button("Add cue")) {
+        draft.push_back({{"id", ""}, {"preset", "balloon_pop"}, {"variants", 4}});
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(draft == saved);
+    if (ImGui::Button("Apply audio cues")) {
+        json output;
+        report(rtapi::gameSessionCommand("audio_cues.configure", {{"cues", draft}}, output));
+    }
+    ImGui::EndDisabled();
+}
+
+void drawGameSession() {
+    if (!ImGui::CollapsingHeader("Game session")) {
+        return;
+    }
+    const auto* context = rtapi::boundContext();
+    if (!context) {
+        return;
+    }
+
+    json status;
+    const auto result = rtapi::gameSessionCommand("authored.status", json::object(), status);
+    if (!result.ok) {
+        ImGui::TextUnformatted(result.error.c_str());
+        return;
+    }
+
+    static std::string project;
+    static json saved;
+    static bool initialized = false;
+    static bool start_on_play = true;
+    static bool auto_start = false;
+    static float duration = 180.f;
+    static float finale = 8.f;
+    static float reset = 3.f;
+    static float coverage_goal = .65f;
+    static std::vector<char> rules_buffer;
+    const auto& config = status.at("config");
+    if (!initialized || project != context->active_model_path || saved != config) {
+        initialized = true;
+        project = context->active_model_path;
+        saved = config;
+        const json values = config.is_object() ? config : json::object();
+        start_on_play = values.value("start_on_play", true);
+        auto_start = values.value("auto_start", false);
+        duration = values.value("duration_seconds", 180.f);
+        finale = values.value("finale_seconds", 8.f);
+        reset = values.value("reset_seconds", 3.f);
+        coverage_goal = values.value("coverage_goal", .65f);
+        const auto definitions = json{
+            {"rules", values.value("rules", json::array())},
+            {"zones", values.value("zones", json::array())},
+            {"contact_targets", values.value("contact_targets", json::array())}
+        }.dump(2);
+        rules_buffer.assign(definitions.begin(), definitions.end());
+        rules_buffer.push_back('\0');
+    }
+
+    ImGui::Checkbox("Start on Play", &start_on_play);
+    ImGui::Checkbox("Start when a tracked person appears", &auto_start);
+    ImGui::DragFloat("Duration (s)", &duration, .25f, .25f, 3600.f, "%.2f");
+    ImGui::DragFloat("Finale (s)", &finale, .25f, .25f, 3600.f, "%.2f");
+    ImGui::DragFloat("Reset delay (s)", &reset, .25f, .25f, 3600.f, "%.2f");
+    ImGui::DragFloat("Paint coverage goal", &coverage_goal, .005f, .001f, 1.f, "%.3f");
+    if (ImGui::TreeNode("Rules, zones and contact targets")) {
+        ImGui::TextWrapped("Set a zone's source to player to detect the controlled character.");
+        ImGui::TextWrapped("Use an audio.cue action with the Cue ID to play a game sound.");
+        ImGui::InputTextMultiline("##definitions", rules_buffer.data(), rules_buffer.size(),
+            ImVec2(-1.f, 170.f), ImGuiInputTextFlags_CallbackResize,
+            [](ImGuiInputTextCallbackData* data) {
+                auto& buffer = *static_cast<std::vector<char>*>(data->UserData);
+                buffer.resize(static_cast<size_t>(data->BufSize));
+                data->Buf = buffer.data();
+                return 0;
+            }, &rules_buffer);
+        ImGui::TreePop();
+    }
+    if (ImGui::Button("Apply game session")) {
+        auto draft = json::parse(rules_buffer.data(), nullptr, false);
+        if (!draft.is_object()) {
+            last_error = "Rules, zones and contact targets must be a JSON object.";
+        } else {
+            draft["start_on_play"] = start_on_play;
+            draft["auto_start"] = auto_start;
+            draft["duration_seconds"] = duration;
+            draft["finale_seconds"] = finale;
+            draft["reset_seconds"] = reset;
+            draft["coverage_goal"] = coverage_goal;
+            json output;
+            const auto applied = rtapi::gameSessionCommand("authored.configure", draft, output);
+            report(applied);
+            if (applied.ok) {
+                initialized = false;
+            }
+        }
+    }
+    if (!config.is_null()) {
+        ImGui::SameLine();
+        if (ImGui::Button("Remove game session")) {
+            json output;
+            const auto removed = rtapi::gameSessionCommand("authored.clear", json::object(), output);
+            report(removed);
+            if (removed.ok) {
+                initialized = false;
+            }
+        }
+    }
+}
+
+void drawInteractionTargets(const std::string& selected_object) {
+    if (!ImGui::CollapsingHeader("Interaction targets")) {
+        return;
+    }
+    json status;
+    const auto result = rtapi::gameSessionCommand("interaction.status", json::object(), status);
+    if (!result.ok) {
+        ImGui::TextUnformatted(result.error.c_str());
+        return;
+    }
+    auto& targets = status.at("targets");
+    const auto apply = [&status]() {
+        json output;
+        report(rtapi::gameSessionCommand("interaction.configure", {{"targets", status.at("targets")}}, output));
+    };
+    const auto selected = std::find_if(targets.begin(), targets.end(), [&](const auto& target) {
+        return target.at("object") == selected_object;
+    });
+    const float saved_yaw = selected == targets.end()
+        ? 90.0f : selected->at("open_yaw_degrees").get<float>();
+    static float opening_yaw = 90.0f;
+    static float previous_yaw = 90.0f;
+    static std::string previous_object;
+    if (previous_object != selected_object || previous_yaw != saved_yaw) {
+        previous_object = selected_object;
+        previous_yaw = opening_yaw = saved_yaw;
+    }
+    if (!selected_object.empty()) {
+        ImGui::TextUnformatted(selected_object.c_str());
+        ImGui::DragFloat("Door opening angle", &opening_yaw, 1.0f, -180.0f, 180.0f, "%.0f deg");
+        if (ImGui::Button(selected == targets.end() ? "Add selected as door" :
+                                                        "Apply door settings")) {
+            json target = {{"object", selected_object}, {"type", "door"},
+                           {"open_yaw_degrees", opening_yaw}};
+            if (selected == targets.end()) {
+                targets.push_back(std::move(target));
+            } else {
+                *selected = std::move(target);
+            }
+            apply();
+            return;
+        }
+    } else {
+        ImGui::TextDisabled("Select a door mesh with its pivot at the hinge.");
+    }
+    for (auto it = targets.begin(); it != targets.end(); ++it) {
+        const auto& name = it->at("object").get_ref<const std::string&>();
+        ImGui::PushID(name.c_str());
+        const bool remove = ImGui::SmallButton("Remove");
+        ImGui::SameLine();
+        ImGui::TextUnformatted(name.c_str());
+        ImGui::PopID();
+        if (remove) {
+            targets.erase(it);
+            apply();
+            return;
+        }
+    }
+}
+
+void drawPlayerInputBindings(AppRuntime::PlayerInputBindings& bindings) {
+    if (!ImGui::TreeNode("Input bindings")) {
+        return;
+    }
+
+    constexpr std::array labels{
+        "Move forward", "Move back", "Move left", "Move right", "Sprint", "Interact"};
+    static_assert(labels.size() == static_cast<size_t>(AppRuntime::PlayerInputAction::Count));
+    for (size_t action = 0; action < labels.size(); ++action) {
+        auto& keys = bindings.keys[action];
+        ImGui::PushID(static_cast<int>(action));
+        const char* first_key = keys.empty() ? "Unbound" : SDL_GetScancodeName(keys.front());
+        if (ImGui::BeginCombo(labels[action], first_key)) {
+            for (auto key = keys.begin(); key != keys.end(); ++key) {
+                ImGui::PushID(static_cast<int>(*key));
+                ImGui::TextUnformatted(SDL_GetScancodeName(*key));
+                ImGui::SameLine();
+                const bool remove = ImGui::SmallButton("Remove");
+                ImGui::PopID();
+                if (remove) {
+                    keys.erase(key);
+                    break;
+                }
+            }
+            ImGui::Separator();
+            for (int code = SDL_SCANCODE_UNKNOWN + 1; code < SDL_NUM_SCANCODES; ++code) {
+                const auto scancode = static_cast<SDL_Scancode>(code);
+                if (!AppRuntime::isPlayerInputScancode(scancode) ||
+                    std::find(keys.begin(), keys.end(), scancode) != keys.end()) {
+                    continue;
+                }
+                const char* name = SDL_GetScancodeName(scancode);
+                if (SDL_GetScancodeFromName(name) != scancode) {
+                    continue;
+                }
+                const bool already_bound = std::any_of(bindings.keys.begin(), bindings.keys.end(),
+                    [scancode](const auto& assigned) {
+                        return std::find(assigned.begin(), assigned.end(), scancode) != assigned.end();
+                    });
+                ImGui::PushID(code);
+                const bool add = ImGui::Selectable(name, false,
+                    already_bound ? ImGuiSelectableFlags_Disabled : ImGuiSelectableFlags_None);
+                ImGui::PopID();
+                if (add) {
+                    keys.push_back(scancode);
+                    break;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        if (keys.size() > 1) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("+%d", static_cast<int>(keys.size() - 1));
+        }
+        ImGui::PopID();
+    }
+
+    constexpr std::array<Uint8, 4> mouse_buttons{
+        0, SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT, SDL_BUTTON_MIDDLE};
+    constexpr std::array mouse_labels{"Unbound", "Left", "Right", "Middle"};
+    const auto draw_mouse_binding = [&](const char* label, Uint8& binding) {
+        const auto current = std::find(mouse_buttons.begin(), mouse_buttons.end(), binding);
+        const size_t index = current == mouse_buttons.end() ? 0 : current - mouse_buttons.begin();
+        if (ImGui::BeginCombo(label, mouse_labels[index])) {
+            for (size_t button = 0; button < mouse_buttons.size(); ++button) {
+                if (ImGui::Selectable(mouse_labels[button], button == index)) {
+                    binding = mouse_buttons[button];
+                }
+            }
+            ImGui::EndCombo();
+        }
+    };
+    draw_mouse_binding("Mouse interact", bindings.interact_mouse_button);
+    draw_mouse_binding("Mouse look (hold)", bindings.look_mouse_button);
+    if (ImGui::Button("Restore default bindings")) {
+        bindings = AppRuntime::PlayerInputBindings{};
+    }
+    ImGui::TreePop();
+}
+
+void drawPlayerController(const std::string& selected_object) {
+    if (!ImGui::CollapsingHeader("Player character and camera")) {
+        return;
+    }
+    json status;
+    const auto result = rtapi::gameSessionCommand("controller.status", json::object(), status);
+    if (!result.ok) {
+        ImGui::TextUnformatted(result.error.c_str());
+        return;
+    }
+    const auto& saved = status.at("third_person_controller");
+    auto* context = rtapi::boundContext();
+    if (!context) {
+        return;
+    }
+    static json previous;
+    static AppRuntime::PlayerThirdPersonConfig draft;
+    const auto& project = context->active_model_path;
+    static std::string previous_project;
+    if (previous != saved || previous_project != project) {
+        previous = saved;
+        previous_project = project;
+        draft = {};
+        if (!saved.is_null()) {
+            try {
+                draft = AppRuntime::parseThirdPersonConfig(saved);
+            } catch (const std::exception& error) {
+                last_error = error.what();
+            }
+        }
+    }
+    ImGui::Checkbox("Enable third-person control", &draft.enabled);
+    if (ImGui::BeginCombo("Character", draft.character.c_str())) {
+        for (const auto& model : context->scene.importedModelContexts) {
+            if (model.animator && ImGui::Selectable(model.importName.c_str(),
+                                                    model.importName == draft.character)) {
+                draft.character = model.importName;
+                draft.animation_clips = {};
+            }
+        }
+        ImGui::EndCombo();
+    }
+    const auto actor = std::find_if(context->scene.importedModelContexts.begin(),
+        context->scene.importedModelContexts.end(), [&](const auto& model) {
+            return model.importName == draft.character;
+        });
+    if (actor != context->scene.importedModelContexts.end() && actor->animator &&
+        ImGui::TreeNode("Animation clips")) {
+        for (size_t i = 0; i < AppRuntime::thirdPersonClipSlots.size(); ++i) {
+            auto& selected = draft.animation_clips[i];
+            if (ImGui::BeginCombo(AppRuntime::thirdPersonClipSlots[i],
+                                 selected.empty() ? "Automatic" : selected.c_str())) {
+                if (ImGui::Selectable("Automatic", selected.empty())) {
+                    selected.clear();
+                }
+                for (const auto& clip : actor->animator->getAllClips()) {
+                    if (ImGui::Selectable(clip.name.c_str(), selected == clip.name)) {
+                        selected = clip.name;
+                    }
+                }
+                ImGui::EndCombo();
+            }
+        }
+        ImGui::TreePop();
+    }
+    float spawn[] = {draft.spawn.x, draft.spawn.y, draft.spawn.z};
+    if (ImGui::InputFloat3("Spawn position", spawn)) {
+        draft.spawn = Vec3(spawn[0], spawn[1], spawn[2]);
+        draft.has_spawn = true;
+    }
+    ImGui::Checkbox("Use radial gravity", &draft.radial);
+    if (draft.radial) {
+        float center[] = {draft.world_center.x, draft.world_center.y, draft.world_center.z};
+        if (ImGui::InputFloat3("Gravity center", center)) {
+            draft.world_center = Vec3(center[0], center[1], center[2]);
+        }
+    }
+    if (ImGui::Button("Add selected floor or collider") && !selected_object.empty() &&
+        std::find(draft.colliders.begin(), draft.colliders.end(), selected_object) ==
+            draft.colliders.end()) {
+        draft.colliders.push_back(selected_object);
+    }
+    for (size_t i = 0; i < draft.colliders.size(); ++i) {
+        ImGui::PushID(static_cast<int>(i));
+        const bool remove = ImGui::SmallButton("Remove");
+        ImGui::SameLine();
+        ImGui::TextUnformatted(draft.colliders[i].c_str());
+        ImGui::PopID();
+        if (remove) {
+            draft.colliders.erase(draft.colliders.begin() + i);
+            break;
+        }
+    }
+    ImGui::DragFloat("Walk speed", &draft.move_speed, .05f, 0.f, 50.f);
+    ImGui::DragFloat("Run speed", &draft.run_speed, .05f, 0.f, 50.f);
+    ImGui::DragFloat("Camera distance", &draft.camera_distance, .05f, .5f, 30.f);
+    ImGui::DragFloat("Camera height", &draft.camera_height, .05f, 0.f, 10.f);
+    ImGui::Checkbox("Free mouse look", &draft.mouse_look_without_button);
+    ImGui::Checkbox("Camera-relative movement", &draft.camera_relative_movement);
+    ImGui::DragFloat("Interaction reach", &draft.reach_distance, .05f, 0.f, 10.f);
+    drawPlayerInputBindings(draft.input_bindings);
+    if (ImGui::Button("Apply player settings")) {
+        json output;
+        report(rtapi::gameSessionCommand(
+            "controller.configure", AppRuntime::thirdPersonConfigJson(draft), output));
+    }
 }
 
 bool addPaintMaterial(const std::string& object, rtapi::MaterialInfo material, int resolution) {
@@ -778,6 +1220,18 @@ void drawSection(const std::string& selected_object) {
         }
     }
     ImGui::TextDisabled("Saved with the project. Paint itself is not saved.");
+    ImGui::PushID("game-session-authoring");
+    drawGameSession();
+    ImGui::PopID();
+    ImGui::PushID("game-audio-cue-authoring");
+    drawGameAudioCues();
+    ImGui::PopID();
+    ImGui::PushID("third-person-authoring");
+    drawPlayerController(selected_object);
+    ImGui::PopID();
+    ImGui::PushID("interaction-authoring");
+    drawInteractionTargets(selected_object);
+    ImGui::PopID();
 
     // Play test: the same core as IPC game.playtest. The panel holds no state.
     {
@@ -793,7 +1247,8 @@ void drawSection(const std::string& selected_object) {
                 ImGui::SetTooltip("Runs the room the way the Player does: live simulation, the demo\n"
                                   "started when it is set to start automatically, particles drawn as\n"
                                   "billboards only, and it keeps running when Studio is in the\n"
-                                  "background. Stop returns to the previous simulation mode.");
+                                   "background. With a player character, Escape stops Playtest\n"
+                                   "and restores the editor camera.");
             }
             if (active) {
                 ImGui::SameLine();

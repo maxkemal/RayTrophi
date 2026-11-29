@@ -4,6 +4,7 @@
 //   source/src/Game/GameRules.cpp source/src/Game/GameSession.cpp
 #include "Input/BodyPoseRuntime.h"
 #include "Game/GameSession.h"
+#include "Vec3.h"
 #include <cassert>
 #include <chrono>
 #include <limits>
@@ -111,5 +112,41 @@ int main() {
     session.tick(0.01, {}, 1, actions);
     assert(session.snapshot()["state"] == "finale");
     clearEvents();
+
+    const json zone = {{"name", "gate"}, {"source", "player"},
+                       {"min", {0, 0, 0}}, {"max", {1, 1, 1}}};
+    const json enter_rule = {{"id", "gate_enter"}, {"event", "zone.enter"}, {"target", "gate"},
+                             {"action", {{"type", "balloon.burst"}, {"count", 1}}}};
+    assert(session.command("configure", {{"zones", json::array({zone})},
+                                          {"rules", json::array({enter_rule})}}, output, error));
+    auto invalid_zone = zone;
+    invalid_zone["source"] = "unknown";
+    assert(!session.command("configure", {{"zones", json::array({invalid_zone})}}, output, error));
+    actions.clear();
+    const Vec3 outside(2.f, .5f, .5f), inside(.5f);
+    session.tick(.01, {}, 0, actions, &outside);
+    session.tick(.01, {}, 0, actions, &inside);
+    session.tick(.01, {}, 0, actions, &inside);
+    session.tick(.01, {}, 0, actions, &outside);
+    assert(actions.size() == 1 && actions.front().event.person == -1);
+    const auto status = session.snapshot();
+    assert(status["person_count"] == 0);
+    assert(status["events"]["zone.enter"] == 1 && status["events"]["zone.exit"] == 1);
+
+    const json cue = {{"id", "pop_sound"}, {"event", "balloon.pop"}, {"state", "playing"},
+                      {"action", {{"type", "audio.cue"}, {"id", "pop"}, {"gain", .6}}}};
+    assert(rules.configure(json::array({cue}), error));
+    Game::Event pop;
+    pop.type = "balloon.pop";
+    pop.value = 1;
+    const auto ready = [](const void*, std::string_view id) { return id == "pop"; };
+    assert(rules.hasMatchingCue(pop, "playing", 0.0, nullptr, ready));
+    assert(!rules.hasMatchingCue(pop, "attract", 0.0, nullptr, ready));
+    assert(!rules.hasMatchingCue(pop, "playing", 0.0, nullptr,
+                                 [](const void*, std::string_view) { return false; }));
+    actions.clear();
+    pop.legacy_audio_played = true;
+    rules.evaluate(pop, "playing", 0.0, actions);
+    assert(actions.empty());
     return 0;
 }

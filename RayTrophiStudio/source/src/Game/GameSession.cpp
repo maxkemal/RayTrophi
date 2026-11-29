@@ -1,4 +1,6 @@
 #include "Game/GameSession.h"
+#include "Game/GameModule.h"
+#include "Vec3.h"
 #include <algorithm>
 #include <cmath>
 
@@ -7,6 +9,16 @@ namespace {
 bool bounded(const nlohmann::json &value, double low, double high) {
     return value.is_number() && std::isfinite(value.get<double>()) && value.get<double>() >= low &&
            value.get<double>() <= high;
+}
+
+bool containsPoint(const nlohmann::json& zone, const double* point) {
+    for (int axis = 0; axis < 3; ++axis) {
+        if (!std::isfinite(point[axis]) || point[axis] < zone["min"][axis].get<double>() ||
+            point[axis] > zone["max"][axis].get<double>()) {
+            return false;
+        }
+    }
+    return true;
 }
 } // namespace
 
@@ -102,6 +114,11 @@ bool Session::command(const std::string &operation, const nlohmann::json &input,
                 error = "zone_requires_unique_name";
                 return false;
             }
+            if (zone.contains("source") &&
+                (zone["source"] != "tracked" && zone["source"] != "player")) {
+                error = "zone_source_must_be_tracked_or_player";
+                return false;
+            }
             for (const char *key : {"min", "max"}) {
                 if (!zone.contains(key) || !zone[key].is_array() || zone[key].size() != 3) {
                     error = "zone_requires_min_max_vec3";
@@ -154,7 +171,7 @@ bool Session::command(const std::string &operation, const nlohmann::json &input,
 }
 
 void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons, double coverage,
-                   std::vector<RuleAction> &actions) {
+                   std::vector<RuleAction> &actions, const Vec3* player_feet) {
     if (!configured_ || !std::isfinite(dt) || dt < 0) {
         return;
     }
@@ -188,16 +205,38 @@ void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons, d
     // Evaluate the events in the state that generated them, then advance the
     // state machine below. The goal-crossing paint action still belongs to play.
     for (const auto &zone : config_["zones"]) {
-        const auto name = zone["name"].get<std::string>();
+        const auto& name = zone["name"].get_ref<const std::string&>();
+        if (zone.contains("source") && zone["source"] == "player") {
+            if (player_feet) {
+                const double point[] = {player_feet->x, player_feet->y, player_feet->z};
+                const bool inside = containsPoint(zone, point);
+                const bool was_inside = player_zones_.count(name) != 0;
+                if (inside != was_inside) {
+                    if (inside) {
+                        player_zones_.insert(name);
+                    } else {
+                        player_zones_.erase(name);
+                    }
+                    Event event;
+                    event.type = inside ? "zone.enter" : "zone.exit";
+                    event.target = name;
+                    event.time_s = time_;
+                    event.position[0] = player_feet->x;
+                    event.position[1] = player_feet->y;
+                    event.position[2] = player_feet->z;
+                    local_events_.push_back(std::move(event));
+                }
+            } else {
+                player_zones_.erase(name);
+            }
+            continue;
+        }
         std::set<int> inside;
         for (const auto &person : persons) {
             const auto &pelvis = person.second.joints.at("pelvis");
-            bool hit = person.second.confidence >= 0.5 && pelvis[3] >= 0.5;
-            for (int axis = 0; axis < 3; ++axis) {
-                hit = hit && pelvis[axis] >= zone["min"][axis].get<double>() &&
-                      pelvis[axis] <= zone["max"][axis].get<double>();
-            }
-            if (hit) {
+            const double point[] = {pelvis[0], pelvis[1], pelvis[2]};
+            if (person.second.confidence >= 0.5 && pelvis[3] >= 0.5 &&
+                containsPoint(zone, point)) {
                 inside.insert(person.first);
             }
         }
@@ -233,9 +272,10 @@ void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons, d
     local_events_.clear();
     for (const auto &event : events) {
         ++events_[event.type];
-        if (event.type == "session.state" && event.target == "resetting") {
-            // End of a session: the next child gets a clean room, balloons included.
-            actions.push_back({{{"type", "room.reset"}}, event});
+        for (const auto &hooks : registry().hooks()) {
+            if (hooks.on_event) {
+                hooks.on_event(event, actions);
+            }
         }
         rules_.evaluate(event, state_, time_, actions);
     }

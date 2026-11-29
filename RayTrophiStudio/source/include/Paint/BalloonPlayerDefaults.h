@@ -42,8 +42,9 @@ inline void applyBalloonPlayerDefaults(nlohmann::json& config) {
     if (!config.is_object()) {
         return;
     }
-    // Keep the authored mesh roster available to the Player settings.
-    if (config.contains("balloons") && config["balloons"].is_number_integer()) {
+    // Indexed spawn points and paint anchors need the full authored roster.
+    if (!config.contains("spawn_positions") && !config.contains("paint_anchors") &&
+        config.contains("balloons") && config["balloons"].is_number_integer()) {
         const auto count = config["balloons"].get<double>();
         if (count > defaultBalloonCount && count <= 24) {
             config["balloons"] = defaultBalloonCount;

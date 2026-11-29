@@ -42,6 +42,7 @@ param(
     [switch]$NoSceneAudio,
     [switch]$NoPerception,
     [switch]$ShaderInventoryOnly,
+    [switch]$ScenePreflightOnly,
     [string]$BridgePython = 'tools\perception_bridge\.venv\Scripts\python.exe',
     [string]$PoseModel = 'tools\perception_bridge\models\pose_landmarker.task'
 )
@@ -55,6 +56,124 @@ $packageTarget = [IO.Path]::GetFullPath($out)
 $marker = '.raytrophi_player_package'
 $warnings = New-Object System.Collections.Generic.List[string]
 function Warn([string]$m) { $warnings.Add($m); Write-Warning $m }
+
+function Get-ScenePackageReference([string]$Root, [string]$Path, [string]$Label) {
+    if ([IO.Path]::IsPathRooted($Path) -or $Path.Contains(':')) {
+        throw "$Label must be scene-relative: $Path"
+    }
+    $rootPrefix = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $full = [IO.Path]::GetFullPath((Join-Path $Root $Path))
+    if (-not $full.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "$Label escapes the scene folder: $Path"
+    }
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
+        throw "$Label is missing: $Path"
+    }
+    [PSCustomObject]@{ Path = $full.Substring($rootPrefix.Length); Source = $full }
+}
+
+function Get-ScenePackagePlan([string]$ProjectPath) {
+    $rtp = if ([IO.Path]::IsPathRooted($ProjectPath)) { $ProjectPath } else { Join-Path $repo $ProjectPath }
+    $rtp = [IO.Path]::GetFullPath($rtp)
+    $src = Split-Path -Parent $rtp
+    $file = Split-Path -Leaf $rtp
+    $stem = [IO.Path]::GetFileNameWithoutExtension($file)
+    foreach ($part in @($rtp, "$rtp.bin")) {
+        if (-not (Test-Path -LiteralPath $part -PathType Leaf)) { throw "Scene part missing: $part" }
+    }
+    $document = Get-Content -LiteralPath $rtp -Raw | ConvertFrom-Json
+    $sharedPath = "$rtp.shared"
+    $shared = $null
+    if (Test-Path -LiteralPath $sharedPath -PathType Leaf) {
+        $shared = Get-Content -LiteralPath $sharedPath -Raw | ConvertFrom-Json
+    } elseif ([string]$document.format_version -match '^([3-9]|[1-9][0-9]+)\.') {
+        throw "Scene material and texture manifest missing: $sharedPath"
+    }
+    $distributionPath = Join-Path $src "$stem.distribution.json"
+    $distribution = $null
+    if (Test-Path -LiteralPath $distributionPath -PathType Leaf) {
+        $distribution = Get-Content -LiteralPath $distributionPath -Raw | ConvertFrom-Json
+        if ($distribution.schema -ne 1 -or -not $distribution.game_design.balloon_demo) {
+            throw "Invalid scene distribution design: $distributionPath"
+        }
+        $design = [ordered]@{}
+        foreach ($entry in $document.game_design.PSObject.Properties) {
+            $design[$entry.Name] = $entry.Value
+        }
+        foreach ($key in @('balloon_demo', 'wet_paint', 'hidden_objects')) {
+            $entry = $distribution.game_design.PSObject.Properties[$key]
+            if ($entry) { $design[$key] = $entry.Value }
+        }
+        if (-not $design.Contains('version') -and $distribution.game_design.version) {
+            $design['version'] = $distribution.game_design.version
+        }
+        $document | Add-Member -NotePropertyName game_design -NotePropertyValue ([PSCustomObject]$design) -Force
+        $document | Add-Member -NotePropertyName project_name -NotePropertyValue $distribution.name -Force
+        $document | Add-Member -NotePropertyName description -NotePropertyValue $distribution.description -Force
+    }
+    $references = @(
+        if ($document.world.hdri_path) {
+            Get-ScenePackageReference $src $document.world.hdri_path "$file HDRI"
+        }
+        if ($document.world.advanced.env_overlay_path) {
+            Get-ScenePackageReference $src $document.world.advanced.env_overlay_path "$file sky overlay"
+        }
+        foreach ($surface in $document.game_design.wet_paint.surfaces) {
+            $picture = $surface.settings.reveal_picture
+            if ($picture -and $picture -ne '@base') {
+                Get-ScenePackageReference $src $picture "$file hidden picture / $($surface.object)"
+            }
+        }
+        $textures = if ($shared) { $shared.textures } else { $document.textures }
+        foreach ($texture in $textures) {
+            if ($texture.mode -eq 'path') {
+                if (-not $texture.path) { throw "$file texture $($texture.id) has no path" }
+                Get-ScenePackageReference $src $texture.path "$file texture / $($texture.id)"
+            }
+        }
+        if (-not $NoSceneAudio) {
+            foreach ($asset in $document.audio.assets) {
+                if ($asset.path) {
+                    Get-ScenePackageReference $src $asset.path "$file audio / $($asset.id)"
+                }
+            }
+        }
+    ) | Sort-Object -Property Path -Unique
+    [PSCustomObject]@{
+        Project = $rtp; Source = $src; File = $file; Stem = $stem
+        LibraryPath = "scenes/$(Split-Path -Leaf $src)/$file"
+        Document = $document; References = $references
+        Distribution = $distribution; DistributionPath = $distributionPath
+    }
+}
+
+if (-not $ShaderInventoryOnly) {
+    if ($Scenes.Count -lt 1) { throw 'At least one scene is required.' }
+    $scenePlans = @($Scenes | ForEach-Object { Get-ScenePackagePlan $_ })
+    $seenPaths = @{}
+    $seenFolders = @{}
+    foreach ($plan in $scenePlans) {
+        if ($seenPaths.ContainsKey($plan.LibraryPath)) {
+            throw "Scene package destination collision: $($plan.LibraryPath), $($seenPaths[$plan.LibraryPath]), $($plan.Project)"
+        }
+        $seenPaths[$plan.LibraryPath] = $plan.Project
+        $folder = Split-Path -Parent $plan.LibraryPath
+        if ($seenFolders.ContainsKey($folder) -and $seenFolders[$folder] -ne $plan.Source) {
+            throw "Scene package folder collision: $folder, $($seenFolders[$folder]), $($plan.Source)"
+        }
+        $seenFolders[$folder] = $plan.Source
+    }
+    if ($ScenePreflightOnly) {
+        $scenePlans | ForEach-Object {
+            [PSCustomObject]@{
+                project = $_.Project; destination = $_.LibraryPath
+                references = @($_.References | ForEach-Object Path)
+                game_design_fields = @($_.Document.game_design.PSObject.Properties | ForEach-Object Name)
+            }
+        } | ConvertTo-Json -Depth 5
+        return
+    }
+}
 
 $shaderDirectory = Join-Path $release 'shaders'
 $shaderManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'player_shader_manifest.json') -Raw |
@@ -192,11 +311,11 @@ New-Item -ItemType Directory -Force $sceneDir | Out-Null
 $listEntries = @()
 $audioEntries = @()
 for ($i = 0; $i -lt $Scenes.Count; $i++) {
-    $rtp = if ([System.IO.Path]::IsPathRooted($Scenes[$i])) { $Scenes[$i] } else { Join-Path $repo $Scenes[$i] }
-    if (-not (Test-Path $rtp)) { throw "Scene not found: $rtp" }
-    $src = Split-Path -Parent $rtp
-    $file = Split-Path -Leaf $rtp
-    $stem = [System.IO.Path]::GetFileNameWithoutExtension($file)
+    $plan = $scenePlans[$i]
+    $rtp = $plan.Project
+    $src = $plan.Source
+    $file = $plan.File
+    $stem = $plan.Stem
     # A save in progress (or a failed one) leaves .tmp siblings: the copy could be half old.
     $tmp = Get-ChildItem $src -Filter "$file*.tmp" -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -ge (Get-Item $rtp).LastWriteTime }
@@ -205,9 +324,11 @@ for ($i = 0; $i -lt $Scenes.Count; $i++) {
     }
     $dst = Join-Path $sceneDir (Split-Path -Leaf $src)
     New-Item -ItemType Directory -Force $dst | Out-Null
-    foreach ($suffix in @('', '.bin', '.shared', '.aux.json', '.balloons.json')) {
+    foreach ($suffix in @('', '.bin', '.shared', '.aux.json', '.balloons.json', '.controller.json')) {
         $p = "$rtp$suffix"
-        if (Test-Path $p) { Copy-Item $p $dst }
+        if (Test-Path -LiteralPath $p -PathType Leaf) {
+            Copy-Item -LiteralPath $p -Destination $dst
+        }
         elseif ($suffix -in @('', '.bin')) { throw "Scene part missing: $p" }
     }
     # Intentional game cover + field-test instructions (not verification captures).
@@ -218,74 +339,39 @@ for ($i = 0; $i -lt $Scenes.Count; $i++) {
     if ($i -eq 0 -and (Test-Path -LiteralPath (Join-Path $src "$stem.TEST.md"))) {
         Copy-Item -LiteralPath (Join-Path $src "$stem.TEST.md") -Destination (Join-Path $out 'KAMERA_TESTI.md')
     }
-    # Distribute a reviewed live design snapshot without changing the authored .rtp.
-    $distributionPath = Join-Path $src "$stem.distribution.json"
-    if (Test-Path -LiteralPath $distributionPath) {
-        $distribution = Get-Content -LiteralPath $distributionPath -Raw | ConvertFrom-Json
-        if ($distribution.schema -ne 1 -or -not $distribution.game_design.balloon_demo) {
-            throw "Invalid scene distribution design: $distributionPath"
-        }
-        $projectCopy = Join-Path $dst $file
-        $document = Get-Content -LiteralPath $projectCopy -Raw | ConvertFrom-Json
-        $document | Add-Member -NotePropertyName game_design -NotePropertyValue $distribution.game_design -Force
-        $document | Add-Member -NotePropertyName project_name -NotePropertyValue $distribution.name -Force
-        $document | Add-Member -NotePropertyName description -NotePropertyValue $distribution.description -Force
-        [IO.File]::WriteAllText($projectCopy, ($document | ConvertTo-Json -Depth 100),
-                              (New-Object Text.UTF8Encoding($false)))
-        # Keep the legacy fallback consistent too: no obsolete fixture node names.
-        [IO.File]::WriteAllText("$projectCopy.balloons.json",
-            ($distribution.game_design.balloon_demo | ConvertTo-Json -Depth 100),
-            (New-Object Text.UTF8Encoding($false)))
-        Copy-Item -LiteralPath $distributionPath -Destination $dst
-    }
     # World HDRI / sky overlay images saved next to the project (ProjectManager).
     $envDir = Join-Path $src "${stem}_environment"
     if (Test-Path $envDir) { Copy-Item $envDir (Join-Path $dst "${stem}_environment") -Recurse }
     # Hidden reveal pictures saved next to the project (GameDesign).
     $picDir = Join-Path $src "${stem}_pictures"
     if (Test-Path $picDir) { Copy-Item $picDir (Join-Path $dst "${stem}_pictures") -Recurse }
-    $packagedRtpPath = Join-Path $dst $file
-    $packagedScene = Get-Content -LiteralPath $packagedRtpPath -Raw | ConvertFrom-Json
-    $sceneRoot = [IO.Path]::GetFullPath($dst).TrimEnd('\') + '\'
-    if ($packagedScene.game_design -and $packagedScene.game_design.wet_paint -and $packagedScene.game_design.wet_paint.surfaces) {
-        foreach ($surf in $packagedScene.game_design.wet_paint.surfaces) {
-            $pic = $surf.settings.reveal_picture
-            if (-not $pic -or $pic -eq '@base') { continue }
-            if ([IO.Path]::IsPathRooted($pic)) {
-                throw "Hidden picture must be scene-relative before packaging: $file / $($surf.object) -> $pic"
-            }
-            $picFile = [IO.Path]::GetFullPath((Join-Path $dst $pic))
-            if (-not $picFile.StartsWith($sceneRoot, [StringComparison]::OrdinalIgnoreCase)) {
-                throw "Hidden picture escapes its packaged scene: $file / $($surf.object) -> $pic"
-            }
-            if (-not (Test-Path -LiteralPath $picFile -PathType Leaf)) {
-                throw "Packaged hidden picture missing: $file / $($surf.object) -> $pic"
-            }
-        }
-    }
     $audio = Join-Path $src "${stem}_audio"
     if ((Test-Path $audio) -and -not $NoSceneAudio) {
         Copy-Item $audio (Join-Path $dst "${stem}_audio") -Recurse
         Warn "$file embeds audio from ${stem}_audio: check the clips' licence before giving this package to a customer."
     }
+    foreach ($reference in $plan.References) {
+        $destination = Join-Path $dst $reference.Path
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath $reference.Source -Destination $destination -Force
+    }
+    # Apply only the reviewed legacy overlay; retain the RTP's authored game data.
+    if ($plan.Distribution) {
+        $projectCopy = Join-Path $dst $file
+        [IO.File]::WriteAllText($projectCopy, ($plan.Document | ConvertTo-Json -Depth 100),
+                              (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText("$projectCopy.balloons.json",
+            ($plan.Distribution.game_design.balloon_demo | ConvertTo-Json -Depth 100),
+            (New-Object Text.UTF8Encoding($false)))
+        Copy-Item -LiteralPath $plan.DistributionPath -Destination $dst
+    }
     if (-not $NoSceneAudio) {
-        $scene = Get-Content -LiteralPath $rtp -Raw | ConvertFrom-Json
-        foreach ($asset in $scene.audio.assets) {
+        foreach ($asset in $plan.Document.audio.assets) {
             if (-not $asset.path) { continue }
-            if ([IO.Path]::IsPathRooted($asset.path)) {
-                throw "Audio asset must be scene-relative before packaging: $file / $($asset.id)"
-            }
-            $audioFile = [IO.Path]::GetFullPath((Join-Path $dst $asset.path))
-            $sceneRoot = [IO.Path]::GetFullPath($dst).TrimEnd('\') + '\'
-            if (-not $audioFile.StartsWith($sceneRoot, [StringComparison]::OrdinalIgnoreCase)) {
-                throw "Audio asset escapes its packaged scene: $file / $($asset.id)"
-            }
-            if (-not (Test-Path -LiteralPath $audioFile -PathType Leaf)) {
-                throw "Packaged audio asset missing: $file / $($asset.id) / $($asset.path)"
-            }
-            $sourceAudio = Join-Path $src $asset.path
-            $hash = (Get-FileHash -LiteralPath $audioFile -Algorithm SHA256).Hash
-            if ($hash -ne (Get-FileHash -LiteralPath $sourceAudio -Algorithm SHA256).Hash) {
+            $audioFile = Get-ScenePackageReference $dst $asset.path "$file packaged audio / $($asset.id)"
+            $sourceAudio = Get-ScenePackageReference $src $asset.path "$file audio / $($asset.id)"
+            $hash = (Get-FileHash -LiteralPath $audioFile.Source -Algorithm SHA256).Hash
+            if ($hash -ne (Get-FileHash -LiteralPath $sourceAudio.Source -Algorithm SHA256).Hash) {
                 throw "Packaged audio differs from source: $file / $($asset.id)"
             }
             $audioEntries += [ordered]@{
@@ -294,7 +380,7 @@ for ($i = 0; $i -lt $Scenes.Count; $i++) {
         }
     }
     $name = if ($i -lt $SceneNames.Count -and $SceneNames[$i]) { $SceneNames[$i] } else { $stem }
-    $listEntries += [ordered]@{ name = $name; path = "scenes/$(Split-Path -Leaf $src)/$file" }
+    $listEntries += [ordered]@{ name = $name; path = $plan.LibraryPath }
 }
 # The scene folders carry runtime assets only, including in recursive sidecars.
 $sourceAssets = @(Get-ChildItem -LiteralPath $sceneDir -Recurse -File |

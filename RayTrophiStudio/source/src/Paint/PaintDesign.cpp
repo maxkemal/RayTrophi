@@ -1,4 +1,5 @@
-#include "Paint/GameDesign.h"
+#include "Paint/PaintDesign.h"
+#include "Game/GameDesign.h"
 #include "Paint/HiddenGameObjects.h"
 #ifndef RT_PLAYER
 #include "Core/StudioPlayPaint.h"
@@ -21,6 +22,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <unordered_set>
 
 namespace Paint {
@@ -28,7 +30,6 @@ namespace {
 
 using json = nlohmann::json;
 
-json pending_design;          // null: nothing queued
 std::string apply_status;
 // The balloon demo waits for the droplet colliders' SDF cooks (started by the
 // project loader): its pools are GPU-required and warm up against them.
@@ -37,6 +38,7 @@ int pending_demo_ticks = 0;
 bool pending_demo_timer_active = false;
 std::chrono::steady_clock::time_point pending_demo_wait_start;
 constexpr int kDemoWaitTicks = 60 * 60;   // ~1 minute of frames, then report
+
 
 json settingsToJson(const WetPaintSurfaceSettings& s) {
     return {{"wetness", s.wetness}, {"lifetime_seconds", s.lifetime_seconds},
@@ -255,137 +257,6 @@ std::string portabilizeHiddenPicturePath(const std::string& stored,
     }
 }
 
-} // namespace
-
-bool resizeGamePaintSurfaces(SceneData& scene, int resolution, std::string& error) {
-    if (resolution < 32 || resolution > 4096) {
-        error = "wet paint resolution must be between 32 and 4096";
-        return false;
-    }
-    auto& paint = wetPaintGpu();
-    const auto surfaces = paint.surfaces();
-    if (surfaces.empty()) {
-        error = "no wet paint surfaces registered";
-        return false;
-    }
-    std::vector<std::shared_ptr<MeshPaintAdapter>> adapters;
-    const FlatMeshLookup flat_meshes = buildFlatMeshLookup(scene);
-    bool changed = false;
-    for (const auto& surface : surfaces) {
-        auto adapter = gamePaintAdapter(scene, surface.object, surface.material_id, &flat_meshes);
-        if (!adapter || !adapter->isValid() || !adapter->getTextureSet() ||
-            !adapter->getTextureSet()->initialized) {
-            error = "paint texture unavailable: " + surface.object;
-            return false;
-        }
-        adapters.push_back(adapter);
-        changed |= surface.resolution != resolution;
-    }
-    if (!changed) {
-        return true;
-    }
-    // Release device atlas references before texture storage is resized.
-    paint.clear();
-    bool ok = true;
-    for (size_t i = 0; i < surfaces.size(); ++i) {
-        const auto& surface = surfaces[i];
-        if (surface.resolution != resolution && !adapters[i]->resizeTextureSet(resolution)) {
-            error += "resize failed: " + surface.object + "; ";
-            ok = false;
-        }
-        std::string restore_error;
-        if (!paint.addSurface(scene, surface.object, surface.material_id,
-                              resolution, restore_error)) {
-            error += surface.object + ": " + restore_error + "; ";
-            ok = false;
-            continue;
-        }
-        paint.setSurfaceSettings(surface.object, surface.material_id, surface.settings);
-    }
-    g_materials_dirty = true;
-    return ok;
-}
-
-json saveGameDesign(const std::string& project_filepath,
-                    const std::string& source_project_filepath) {
-    auto& paint = wetPaintGpu();
-    const json demo = balloonPaintDesign();
-    if (paint.empty() && demo.is_null()) {
-        return nullptr;
-    }
-    json surfaces = json::array();
-    for (const auto& s : paint.surfaces()) {
-        WetPaintSurfaceSettings saved_settings = s.settings;
-        if (!project_filepath.empty() && !saved_settings.reveal_picture.empty()) {
-            saved_settings.reveal_picture =
-                portabilizeHiddenPicturePath(saved_settings.reveal_picture, project_filepath,
-                                             source_project_filepath);
-        }
-        surfaces.push_back({{"object", s.object}, {"material_id", s.material_id},
-                            {"resolution", s.resolution},
-                            {"settings", settingsToJson(saved_settings)}});
-    }
-    const auto& splat = paint.splatSettings();
-    json design = {{"version", 1},
-                   {"wet_paint", {{"surfaces", surfaces},
-                                  {"splat", {{"consume_particles", splat.consume_particles},
-                                             {"particle_system", splat.particle_system},
-                                             {"radius", splat.radius}, {"amount", splat.amount},
-                                             {"min_speed", splat.min_speed},
-                                             {"facing_min", splat.facing_min},
-                                             {"max_events_per_tick", splat.max_events_per_tick}}}}}};
-    if (!demo.is_null()) {
-        design["balloon_demo"] = demo;
-    }
-    design["hidden_objects"] = hiddenGameObjectsDesign();
-    return design;
-}
-
-void adoptSavedGamePicturePaths(const json& saved_design) {
-    if (saved_design.is_null()) {
-        return;
-    }
-    auto& paint = wetPaintGpu();
-    const auto surfaces = paint.surfaces();
-    for (const auto& entry : saved_design.at("wet_paint").at("surfaces")) {
-        const auto& object = entry.at("object").get_ref<const std::string&>();
-        const int material_id = entry.at("material_id").get<int>();
-        const auto& picture =
-            entry.at("settings").at("reveal_picture").get_ref<const std::string&>();
-        const auto surface = std::find_if(surfaces.begin(), surfaces.end(), [&](const auto& s) {
-            return s.object == object && s.material_id == material_id;
-        });
-        if (surface != surfaces.end() && surface->settings.reveal_picture != picture) {
-            auto settings = surface->settings;
-            settings.reveal_picture = picture;
-            paint.setSurfaceSettings(object, material_id, settings);
-        }
-    }
-}
-
-void queueGameDesign(const json& design) {
-    pending_design = design.is_object() ? design : json();
-    pending_demo = json();
-    pending_demo_ticks = 0;
-    pending_demo_timer_active = false;
-    apply_status.clear();
-}
-
-void resetGameDesign() {
-    clearHiddenGameObjects();
-    pending_design = json();
-    pending_demo = json();
-    pending_demo_ticks = 0;
-    pending_demo_timer_active = false;
-    apply_status.clear();
-}
-
-bool gameDesignPending() {
-    return pending_design.is_object() || pending_demo.is_object();
-}
-
-namespace {
-
 void tickPendingDemo(SceneData& scene, GameDesignTiming* timing = nullptr) {
     const auto now = std::chrono::steady_clock::now();
     if (!pending_demo_timer_active) {
@@ -443,13 +314,146 @@ void tickPendingDemo(SceneData& scene, GameDesignTiming* timing = nullptr) {
 
 } // namespace
 
-std::string gameDesignStatus() {
+bool resizeGamePaintSurfaces(SceneData& scene, int resolution, std::string& error) {
+    if (resolution < 32 || resolution > 4096) {
+        error = "wet paint resolution must be between 32 and 4096";
+        return false;
+    }
+    auto& paint = wetPaintGpu();
+    const auto surfaces = paint.surfaces();
+    if (surfaces.empty()) {
+        error = "no wet paint surfaces registered";
+        return false;
+    }
+    std::vector<std::shared_ptr<MeshPaintAdapter>> adapters;
+    const FlatMeshLookup flat_meshes = buildFlatMeshLookup(scene);
+    bool changed = false;
+    for (const auto& surface : surfaces) {
+        auto adapter = gamePaintAdapter(scene, surface.object, surface.material_id, &flat_meshes);
+        if (!adapter || !adapter->isValid() || !adapter->getTextureSet() ||
+            !adapter->getTextureSet()->initialized) {
+            error = "paint texture unavailable: " + surface.object;
+            return false;
+        }
+        adapters.push_back(adapter);
+        changed |= surface.resolution != resolution;
+    }
+    if (!changed) {
+        return true;
+    }
+    // Release device atlas references before texture storage is resized.
+    paint.clear();
+    bool ok = true;
+    for (size_t i = 0; i < surfaces.size(); ++i) {
+        const auto& surface = surfaces[i];
+        if (surface.resolution != resolution && !adapters[i]->resizeTextureSet(resolution)) {
+            error += "resize failed: " + surface.object + "; ";
+            ok = false;
+        }
+        std::string restore_error;
+        if (!paint.addSurface(scene, surface.object, surface.material_id,
+                              resolution, restore_error)) {
+            error += surface.object + ": " + restore_error + "; ";
+            ok = false;
+            continue;
+        }
+        paint.setSurfaceSettings(surface.object, surface.material_id, surface.settings);
+    }
+    g_materials_dirty = true;
+    return ok;
+}
+
+json savePaintDesign(const std::string& project_filepath,
+                     const std::string& source_project_filepath) {
+    auto& paint = wetPaintGpu();
+    const json demo = balloonPaintDesign();
+    if (paint.empty() && demo.is_null()) {
+        return nullptr;
+    }
+    json surfaces = json::array();
+    for (const auto& s : paint.surfaces()) {
+        WetPaintSurfaceSettings saved_settings = s.settings;
+        if (!project_filepath.empty() && !saved_settings.reveal_picture.empty()) {
+            saved_settings.reveal_picture =
+                portabilizeHiddenPicturePath(saved_settings.reveal_picture, project_filepath,
+                                             source_project_filepath);
+        }
+        surfaces.push_back({{"object", s.object}, {"material_id", s.material_id},
+                            {"resolution", s.resolution},
+                            {"settings", settingsToJson(saved_settings)}});
+    }
+    const auto& splat = paint.splatSettings();
+    json design = {{"wet_paint", {{"surfaces", surfaces},
+                                  {"splat", {{"consume_particles", splat.consume_particles},
+                                             {"particle_system", splat.particle_system},
+                                             {"radius", splat.radius}, {"amount", splat.amount},
+                                             {"min_speed", splat.min_speed},
+                                             {"facing_min", splat.facing_min},
+                                             {"max_events_per_tick", splat.max_events_per_tick}}}}}};
+    if (!demo.is_null()) {
+        design["balloon_demo"] = demo;
+    }
+    design["hidden_objects"] = hiddenGameObjectsDesign();
+    return design;
+}
+
+void paintDesignSaved(const json& saved_design) {
+    if (!saved_design.is_object() || !saved_design.contains("wet_paint") ||
+        !saved_design["wet_paint"].is_object() || !saved_design["wet_paint"].contains("surfaces") ||
+        !saved_design["wet_paint"]["surfaces"].is_array()) {
+        return;
+    }
+    auto& paint = wetPaintGpu();
+    const auto surfaces = paint.surfaces();
+    for (const auto& entry : saved_design["wet_paint"]["surfaces"]) {
+        if (!entry.is_object() || !entry.contains("object") || !entry["object"].is_string() ||
+            !entry.contains("material_id") || !entry["material_id"].is_number_integer() ||
+            !entry.contains("settings") || !entry["settings"].is_object() ||
+            !entry["settings"].contains("reveal_picture") ||
+            !entry["settings"]["reveal_picture"].is_string()) {
+            continue;
+        }
+        const std::string object = entry["object"].get<std::string>();
+        const int material_id = entry["material_id"].get<int>();
+        const std::string picture = entry["settings"]["reveal_picture"].get<std::string>();
+        const auto surface = std::find_if(surfaces.begin(), surfaces.end(), [&](const auto& s) {
+            return s.object == object && s.material_id == material_id;
+        });
+        if (surface != surfaces.end() && surface->settings.reveal_picture != picture) {
+            auto settings = surface->settings;
+            settings.reveal_picture = picture;
+            paint.setSurfaceSettings(object, material_id, settings);
+        }
+    }
+}
+
+void resetPaintDesign(bool project_replaced) {
+    if (project_replaced) {
+        clearHiddenGameObjects();
+    }
+    pending_demo = json();
+    pending_demo_ticks = 0;
+    pending_demo_timer_active = false;
+    apply_status.clear();
+}
+
+bool paintDesignPending() {
+    return pending_demo.is_object();
+}
+
+void tickPaintDesign(SceneData& scene) {
+    if (pending_demo.is_object()) {
+        tickPendingDemo(scene);
+    }
+}
+
+std::string paintDesignStatus() {
     return apply_status;
 }
 
-bool reconcileGameDesign(SceneData& scene) {
+bool reconcilePaintDesign(SceneData& scene) {
     // Do not prune during project replacement: its flat nodes are still loading.
-    if (pending_design.is_object() || scene.isSimulationBaking()) {
+    if (Game::gameDesignPending() || scene.isSimulationBaking()) {
         return false;
     }
     const auto missing = [&scene](const std::string& object) {
@@ -489,16 +493,15 @@ bool reconcileGameDesign(SceneData& scene) {
     return changed;
 }
 
-void tickGameDesign(SceneData& scene) {
-    if (pending_demo.is_object()) {
-        tickPendingDemo(scene);
-        return;
+void applyPaintDesign(SceneData& scene, const json& design,
+                      const std::function<void(const std::string&)>& /*note_to_core*/) {
+    // Paint problems stay in the paint apply report (paintDesignStatus), which
+    // Game::modulesSetupStatus already joins; forwarding them to the core note
+    // as well would print every paint problem twice.
+    if (!design.contains("wet_paint") && !design.contains("balloon_demo") &&
+        !design.contains("hidden_objects")) {
+        return; // a document without paint sections: nothing to report
     }
-    if (!pending_design.is_object()) {
-        return;
-    }
-    const json design = std::move(pending_design);
-    pending_design = json();
     std::string problems;
     const auto note = [&problems](const std::string& text) {
         if (!problems.empty()) problems += "; ";
@@ -661,6 +664,9 @@ void tickGameDesign(SceneData& scene) {
                   ", problems: " + problems;
     } else {
         apply_status += timing_tag;
+        if (!problems.empty()) {
+            apply_status += ", problems: " + problems;
+        }
     }
     if (!problems.empty()) {
         SCENE_LOG_WARN("[GameDesign] " + apply_status);

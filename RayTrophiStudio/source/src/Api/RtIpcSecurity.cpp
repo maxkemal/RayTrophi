@@ -523,7 +523,7 @@ uint32_t requiredCapabilities(const std::string& method) {
         // coverage reduction. Neither writes paint; "wet_status" / "wet_coverage"
         // match none of the substring heuristics, so without this line they
         // would fall through to the paint. namespace as SceneWrite.
-        method == "input.body_poses" || method == "game.rules" ||
+        method == "input.body_poses" || method == "game.rules" || method == "game.modules" ||
         method == "anim.external_poses" ||
         method == "paint.wet_status" || method == "paint.wet_coverage" ||
         method == "paint.wet_design" ||
@@ -551,7 +551,8 @@ uint32_t requiredCapabilities(const std::string& method) {
         // SceneWrite.
         method == "world.atmosphere_stats" || method == "world.sample_climate" ||
         method == "world.cloud_stats" || method == "world.sample_clouds" ||
-        method == "world.sample_weather_local" || method == "world.local_weather_stats")
+        method == "world.sample_weather_local" || method == "world.local_weather_stats" ||
+        method == "observe.spatial" || method == "observe.check_invariants")
         return Read;
     const bool read_method = method == "version" || method == "project.path" ||
         method == "undo_description" || method == "redo_description" ||

@@ -1,0 +1,332 @@
+#include "Game/GameModule.h"
+#include "Game/GameDesign.h"
+#include "GameDoors.h"
+#include "Game/GameRules.h"
+#include "globals.h"
+#include "scene_data.h"
+
+#include <algorithm>
+#include <set>
+#include <vector>
+
+namespace Game {
+
+bool ModuleRegistry::registerHooks(ModuleHooks hooks, std::string &error) {
+    if (hooks.module.empty()) {
+        error = "invalid_game_module_hooks";
+        return false;
+    }
+    for (const auto &existing : hooks_) {
+        if (existing.module == hooks.module) {
+            error = "duplicate_game_module_hooks: " + hooks.module;
+            return false;
+        }
+    }
+    hooks_.push_back(std::move(hooks));
+    return true;
+}
+
+bool ModuleRegistry::registerInteractionProvider(InteractionProvider provider,
+                                                 std::string &error) {
+    if (provider.kind.empty() || !provider.visit || !provider.activate) {
+        error = "invalid_interaction_provider";
+        return false;
+    }
+    for (const auto &existing : interaction_providers_) {
+        if (existing.kind == provider.kind) {
+            error = "duplicate_interaction_provider: " + provider.kind;
+            return false;
+        }
+    }
+    interaction_providers_.push_back(std::move(provider));
+    return true;
+}
+
+const InteractionProvider *ModuleRegistry::findInteractionProvider(std::string_view kind) const {
+    for (const auto &provider : interaction_providers_) {
+        if (provider.kind == kind) {
+            return &provider;
+        }
+    }
+    return nullptr;
+}
+
+bool modulesSetupPending() {
+    for (const auto &hooks : registry().hooks()) {
+        if (hooks.setup_pending && hooks.setup_pending()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string modulesSetupStatus() {
+    std::string joined;
+    for (const auto &hooks : registry().hooks()) {
+        if (!hooks.setup_status) {
+            continue;
+        }
+        const std::string status = hooks.setup_status();
+        if (status.empty()) {
+            continue;
+        }
+        if (!joined.empty()) {
+            joined += "; ";
+        }
+        joined += status;
+    }
+    return joined;
+}
+
+bool ModuleRegistry::registerAction(ActionSpec spec, std::string &error) {
+    if (spec.type.empty() || !spec.validate || !spec.execute) {
+        error = "invalid_game_action_spec: " + spec.type;
+        return false;
+    }
+    if (actions_.count(spec.type)) {
+        error = "duplicate_game_action: " + spec.type;
+        return false;
+    }
+    const std::string key = spec.type;
+    actions_.emplace(key, std::move(spec));
+    return true;
+}
+
+bool ModuleRegistry::registerEventType(const std::string &type, const std::string &module,
+                                       std::string &error) {
+    if (type.empty()) {
+        error = "invalid_game_event_type_registration";
+        return false;
+    }
+    if (events_.count(type)) {
+        error = "duplicate_game_event: " + type;
+        return false;
+    }
+    events_.emplace(type, module);
+    return true;
+}
+
+const ActionSpec *ModuleRegistry::findAction(std::string_view type) const {
+    const auto it = actions_.find(type);
+    return it == actions_.end() ? nullptr : &it->second;
+}
+
+bool ModuleRegistry::hasEventType(std::string_view type) const {
+    return events_.find(type) != events_.end();
+}
+
+nlohmann::json ModuleRegistry::describe() const {
+    std::set<std::string> modules;
+    auto action_list = nlohmann::json::array();
+    for (const auto &entry : actions_) {
+        modules.insert(entry.second.module);
+        // Explicit object: a two-element braced list also matches
+        // push_back(object_t::value_type), whose C++23 pair-like check
+        // instantiates std::tuple_size<json> on MSVC 14.44 (C2027).
+        nlohmann::json item = nlohmann::json::object();
+        item["type"] = entry.first;
+        item["module"] = entry.second.module;
+        action_list.push_back(std::move(item));
+    }
+    auto event_list = nlohmann::json::array();
+    for (const auto &entry : events_) {
+        modules.insert(entry.second);
+        nlohmann::json item = nlohmann::json::object();
+        item["type"] = entry.first;
+        item["module"] = entry.second;
+        event_list.push_back(std::move(item));
+    }
+    nlohmann::json result;
+    result["modules"] = nlohmann::json::array();
+    for (const auto &module : modules) {
+        result["modules"].push_back(module);
+    }
+    result["actions"] = std::move(action_list);
+    result["events"] = std::move(event_list);
+    auto hook_list = nlohmann::json::array();
+    for (const auto &hooks : hooks_) {
+        auto phases = nlohmann::json::array();
+        const auto add = [&phases](const char *name, bool present) {
+            if (present) {
+                phases.push_back(name);
+            }
+        };
+        add("before_project_open", static_cast<bool>(hooks.before_project_open));
+        add("after_project_open", static_cast<bool>(hooks.after_project_open));
+        add("setup_pending", static_cast<bool>(hooks.setup_pending));
+        add("setup_status", static_cast<bool>(hooks.setup_status));
+        add("reconcile", static_cast<bool>(hooks.reconcile));
+        add("apply_setup", static_cast<bool>(hooks.apply_setup));
+        add("live_tick", static_cast<bool>(hooks.live_tick));
+        add("surface_tick", static_cast<bool>(hooks.surface_tick));
+        add("frame_end", static_cast<bool>(hooks.frame_end));
+        add("publish", static_cast<bool>(hooks.publish));
+        add("sample_metrics", static_cast<bool>(hooks.sample_metrics));
+        add("on_event", static_cast<bool>(hooks.on_event));
+        add("route_input", static_cast<bool>(hooks.route_input));
+        add("flush_input", static_cast<bool>(hooks.flush_input));
+        add("cancel_input", static_cast<bool>(hooks.cancel_input));
+        add("input_captured", static_cast<bool>(hooks.input_captured));
+        add("attendant_reset", static_cast<bool>(hooks.attendant_reset));
+        add("settings_ready", static_cast<bool>(hooks.settings_ready));
+        add("settings_values", static_cast<bool>(hooks.settings_values));
+        add("settings_limits", static_cast<bool>(hooks.settings_limits));
+        add("settings_validate", static_cast<bool>(hooks.settings_validate));
+        add("settings_apply", static_cast<bool>(hooks.settings_apply));
+        add("settings_preset", static_cast<bool>(hooks.settings_preset));
+        add("playtest_can_start", static_cast<bool>(hooks.playtest_can_start));
+        add("playtest_start", static_cast<bool>(hooks.playtest_start));
+        add("playtest_stop", static_cast<bool>(hooks.playtest_stop));
+        add("playtest_status", static_cast<bool>(hooks.playtest_status));
+        auto settings_actions = nlohmann::json::array();
+        for (const auto &action : hooks.settings_actions) {
+            settings_actions.push_back(action.first);
+        }
+        hook_list.push_back({{"module", hooks.module},
+                             {"phases", std::move(phases)},
+                             {"settings_actions", std::move(settings_actions)}});
+    }
+    result["hooks"] = std::move(hook_list);
+    auto provider_list = nlohmann::json::array();
+    for (const auto &provider : interaction_providers_) {
+        provider_list.push_back({{"kind", provider.kind},
+                                 {"module", provider.module},
+                                 {"reach_animation", provider.reach_animation}});
+    }
+    result["interaction_providers"] = std::move(provider_list);
+    return result;
+}
+
+ModuleRegistry &registry() {
+    struct Holder {
+        ModuleRegistry value;
+        Holder() {
+            // Registration failures are composition bugs (duplicate names); the
+            // registrars log each one loudly through their own error channel.
+            registerCoreGameModule(value);
+            registerAppGameModules(value);
+        }
+    };
+    static Holder holder;
+    return holder.value;
+}
+
+namespace {
+bool registerAll(ModuleRegistry &registry, const char *module,
+                 std::initializer_list<const char *> events, std::vector<ActionSpec> actions) {
+    bool ok = true;
+    std::string error;
+    for (const char *type : events) {
+        if (!registry.registerEventType(type, module, error)) {
+            SCENE_LOG_ERROR(std::string("[GameModule] ") + module + ": " + error);
+            ok = false;
+        }
+    }
+    for (auto &spec : actions) {
+        if (!registry.registerAction(std::move(spec), error)) {
+            SCENE_LOG_ERROR(std::string("[GameModule] ") + module + ": " + error);
+            ok = false;
+        }
+    }
+    return ok;
+}
+} // namespace
+
+void registerCoreGameModule(ModuleRegistry &registry) {
+    static constexpr const char *kModule = "game.core";
+
+    const auto validate_audio = [](bool cue) {
+        return [cue](nlohmann::json &action, std::string &error) {
+            if (!jsonOnlyKeys(action,
+                              cue ? std::initializer_list<std::string_view>{"type", "id", "gain",
+                                                                            "pitch"}
+                                  : std::initializer_list<std::string_view>{"type", "id"},
+                              error)) {
+                return false;
+            }
+            if (!action.contains("id") || !action["id"].is_string() ||
+                action["id"].get<std::string>().empty()) {
+                error = "audio_action_requires_id";
+                return false;
+            }
+            if (cue && ((action.contains("gain") && !jsonScalar(action["gain"], 0, 4)) ||
+                        (action.contains("pitch") && !jsonScalar(action["pitch"], .25, 4)))) {
+                error = "invalid_audio_cue_gain_or_pitch";
+                return false;
+            }
+            return true;
+        };
+    };
+
+    const auto execute_audio = [](bool cue) {
+        return [cue](ActionContext &context, std::string &error) {
+            const auto &action = context.command.action;
+            try {
+                if (!context.scene.audio) {
+                    error = "audio_service_unavailable";
+                    return false;
+                }
+                const auto &point = context.command.event.position;
+                const auto result = cue
+                    ? context.scene.audio->invoke("cue_play", {
+                          {"id", action["id"]}, {"position", {point[0], point[1], point[2]}},
+                          {"gain", action.value("gain", 1.f)}, {"pitch", action.value("pitch", 1.f)}})
+                    : context.scene.audio->invoke("play", {{"id", action["id"]}});
+                if (result.contains("__error") || result.contains("error")) {
+                    error = result.dump();
+                    return false;
+                }
+                if (cue && !result.value("played", false)) {
+                    error = result.value("reason", std::string("game_audio_cue_not_played"));
+                    return false;
+                }
+                return true;
+            } catch (const std::exception &exception) {
+                error = exception.what();
+                return false;
+            }
+        };
+    };
+
+    std::vector<ActionSpec> actions;
+    actions.push_back({"audio.play", kModule, validate_audio(false), execute_audio(false)});
+    actions.push_back({"audio.cue", kModule, validate_audio(true), execute_audio(true)});
+
+    InteractionProvider doors;
+    doors.kind = "door";
+    doors.module = kModule;
+    doors.reach_animation = false;
+    doors.visit = [](SceneData &scene,
+                     const std::function<void(const InteractionCandidate &)> &visit) {
+        detail::visitDoors(scene, visit);
+    };
+    doors.activate = [](SceneData &scene, const InteractionTarget &target) {
+        return detail::activateDoor(scene, target);
+    };
+    std::string provider_error;
+    if (!registry.registerInteractionProvider(std::move(doors), provider_error)) {
+        SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + provider_error);
+    }
+
+    // The generic game_design document (controller, interaction targets, audio
+    // cues, session). game.core registers first, so it applies before any
+    // module's own sections.
+    ModuleHooks hooks;
+    hooks.module = kModule;
+    hooks.setup_pending = [] { return gameDesignPending(); };
+    hooks.setup_status = [] { return gameDesignStatus(); };
+    hooks.reconcile = [](SceneData &scene) { return reconcileGameDesign(scene); };
+    hooks.apply_setup = [](SceneData &scene) { tickGameDesign(scene); };
+    std::string hooks_error;
+    if (!registry.registerHooks(std::move(hooks), hooks_error)) {
+        SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + hooks_error);
+    }
+
+    registerAll(registry, kModule,
+                {"gesture.stomp", "gesture.arms_up", "gesture.reach", "contact", "zone.enter",
+                 "zone.exit", "coverage.threshold", "timer", "session.state",
+                 "interaction.door"},
+                std::move(actions));
+}
+
+} // namespace Game

@@ -34,10 +34,14 @@ IPC_FILES = [
                      "RtIpcTransportTls.cpp", "RtIpcPanel.cpp"}
 ]
 SECURITY = os.path.join(API, "RtIpcSecurity.cpp")
+RECIPES = os.path.join(API, "RtIpcWorkflowRecipes.cpp")
 
 # `batch` is authorized per child call instead of at the top level
 # (RtIpc.cpp, "batch" branch), so a 0 here is correct, not a finding.
 EXEMPT = {"batch"}
+# Step actions in RtIpcWorkflowRecipes.cpp that intentionally name an agent-side
+# tool rather than an IPC method.
+RECIPE_NON_IPC_ACTIONS = {"write_to_file"}
 
 
 def read(path):
@@ -248,7 +252,7 @@ def required(method, namespaces):
                   "nodes.graphs", "attr.stats", "terrain.erosion_stats",
                   "terrain.landform_stats",
                   "terrain.field_stats",
-                  "input.body_poses", "game.rules",
+                  "input.body_poses", "game.rules", "game.modules",
                   "anim.external_poses",
                   "paint.wet_status", "paint.wet_coverage", "paint.wet_design",
                   "forcefield.evaluate", "particle.stats",
@@ -265,7 +269,8 @@ def required(method, namespaces):
                   "templates.prepare",
                   "world.atmosphere_stats", "world.sample_climate",
                   "world.cloud_stats", "world.sample_clouds",
-                  "world.sample_weather_local", "world.local_weather_stats"):
+                  "world.sample_weather_local", "world.local_weather_stats",
+                  "observe.spatial", "observe.check_invariants"):
         return "Read"
     # agent.chat_send posts into the user's chat panel under a sender name the
     # caller chooses, and agent.send_prompt queues work for another agent, so
@@ -308,6 +313,12 @@ def main():
               "the generated descriptors state the wrong capability:")
         for method, cpp, mirrored in drift:
             print("  %-32s C++=%-20s required()=%s" % (method, cpp, mirrored))
+    broken_recipes = audit_workflow_recipes(set(methods))
+    if broken_recipes:
+        print("\nBROKEN WORKFLOW RECIPES in RtIpcWorkflowRecipes.cpp "
+              "(referenced method is not dispatched):")
+        for recipe_id, field, method_name in broken_recipes:
+            print("  %-24s %-15s -> %s" % (recipe_id, field, method_name))
     # Second pass: the descriptor table that answers agent.describe is generated
     # from these same dispatch sources. If it is stale, a method exists over IPC
     # but has no schema - which reads to an agent as "this capability does not
@@ -327,9 +338,11 @@ def main():
         print("DOMAIN MATERIAL DRIFT - fluid.set_param must expose default_substance "
               "and omit retired material setters")
 
-    if not unreachable and not dead and not drift and not descriptors_stale and not material_drift:
+    if (not unreachable and not dead and not drift and not broken_recipes
+            and not descriptors_stale and not material_drift):
         print("OK - every dispatched method is classified, mirror agrees with "
-              "RtIpcSecurity.cpp, no dead prefixes, descriptors current.")
+              "RtIpcSecurity.cpp, no dead prefixes, workflow recipes valid, "
+              "descriptors current.")
         return 0
     return 1
 
@@ -383,6 +396,81 @@ def mirror_drift(namespaces):
         elif set(mirrored.split("|")) != set(cpp_capability.split("|")):
             disagreements.append((method, cpp_capability, mirrored))
     return disagreements
+
+
+# ---------------------------------------------------------------------------
+# Workflow recipe method validation
+# ---------------------------------------------------------------------------
+
+def _parse_cpp_brace_list(source, open_pos):
+    """Parse nested C++ initializer `{...}` starting at `open_pos` into lists/strings."""
+    items = []
+    pos = open_pos + 1
+    n = len(source)
+    while pos < n:
+        ch = source[pos]
+        if ch.isspace() or ch == ",":
+            pos += 1
+        elif ch == "/" and pos + 1 < n and source[pos + 1] == "/":
+            end = source.find("\n", pos + 2)
+            pos = n if end < 0 else end + 1
+        elif ch == "/" and pos + 1 < n and source[pos + 1] == "*":
+            end = source.find("*/", pos + 2)
+            pos = n if end < 0 else end + 2
+        elif ch == "{":
+            sub, pos = _parse_cpp_brace_list(source, pos)
+            items.append(sub)
+        elif ch == "}":
+            return items, pos + 1
+        elif ch == '"':
+            pos += 1
+            chars = []
+            while pos < n and source[pos] != '"':
+                if source[pos] == "\\" and pos + 1 < n:
+                    chars.append(source[pos + 1])
+                    pos += 2
+                else:
+                    chars.append(source[pos])
+                    pos += 1
+            pos += 1  # closing quote
+            items.append("".join(chars))
+        else:
+            pos += 1
+    raise ValueError("unterminated brace initializer in " + RECIPES)
+
+
+def audit_workflow_recipes(known_methods):
+    """Return (recipe_id, field, method) for any non-existent method in RtIpcWorkflowRecipes.cpp."""
+    source = read(RECIPES)
+    match = re.search(r"\bm_recipes\s*=\s*\{", source)
+    if not match:
+        sys.exit("could not find m_recipes = { ... } in " + RECIPES)
+    recipes, _ = _parse_cpp_brace_list(source, match.end() - 1)
+    if not recipes:
+        sys.exit("parsed 0 recipes from " + RECIPES)
+
+    broken = []
+    for recipe in recipes:
+        if not isinstance(recipe, list) or len(recipe) < 6:
+            sys.exit("unexpected WorkflowRecipe structure in " + RECIPES)
+        recipe_id = recipe[0]
+        steps = recipe[4]
+        key_methods = recipe[5]
+        for step in steps:
+            if not isinstance(step, list) or len(step) < 5:
+                sys.exit("unexpected WorkflowStep structure in recipe " + str(recipe_id))
+            action = step[0]
+            on_failure = step[4]
+            if action and action not in RECIPE_NON_IPC_ACTIONS and action not in known_methods:
+                broken.append((recipe_id, "step.action", action))
+            if on_failure.startswith("describe "):
+                described = on_failure[len("describe "):].strip()
+                if described not in known_methods:
+                    broken.append((recipe_id, "step.on_failure", described))
+        for method_name in key_methods:
+            if method_name not in known_methods:
+                broken.append((recipe_id, "key_methods", method_name))
+    return broken
 
 if __name__ == "__main__":
     sys.exit(main())

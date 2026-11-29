@@ -1,6 +1,7 @@
 #pragma once
 
 #include "json.hpp"
+#include "Vec3.h"
 #include <string>
 
 struct SceneData;
@@ -17,7 +18,7 @@ bool balloonPaintCommand(SceneData& scene, const std::string& operation,
                          const nlohmann::json& input, nlohmann::json& output,
                          std::string& error);
 // The prepared demo's config in its saved form (no surface list); null when
-// no demo is prepared. Paint/GameDesign saves it with the project.
+// no demo is prepared. Paint/PaintDesign saves it with the project.
 nlohmann::json balloonPaintDesign();
 
 // Droplet colliders: the existing simulation collider assignment, written into
@@ -32,5 +33,17 @@ nlohmann::json balloonPaintColliders(SceneData& scene);
 bool balloonPaintCollidersReady(SceneData& scene, std::string& waiting);
 void tickBalloonPaintDemo(SceneData& scene, float dt);
 void observeBalloonPaintFrame(double simulation_ms, float frame_interval_seconds);
+
+// Native Player/controller aim pick. The nearest visible inflated balloon on
+// the ray is returned when it is within `reach` of player_position and within
+// its interaction radius of the ray. No heap allocation is performed.
+int pickReachableBalloon(const Vec3& player_position, const Vec3& ray_origin,
+                         const Vec3& ray_direction, float reach, Vec3& out_position);
+
+// Visit visible inflated balloons on the main thread. The callback receives
+// the stable balloon id, world-space center and its current interaction radius.
+// It is read-only and must not mutate or retain references to the demo state.
+void visitInteractionBalloons(void* context,
+                              void (*visit)(void*, int, const Vec3&, float));
 
 } // namespace Paint

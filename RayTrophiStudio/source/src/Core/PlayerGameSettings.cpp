@@ -1,11 +1,18 @@
+// Player game settings shell: the per-project profile store and the
+// game.settings.* operations behind the operator console. The settings
+// themselves belong to the game modules (Game::ModuleHooks settings_*); this
+// file only routes patches to the module that owns each key. The camera
+// settings (bounded camera, third-person controller) are engine-generic and
+// live here as the "player" section.
 #include "Core/PlayerGameSettings.h"
 #include "Core/PlayerBoundedCamera.h"
-#include "Paint/BalloonPlayerDefaults.h"
-#include "Paint/HiddenGameObjects.h"
+#include "Core/PlayerThirdPersonController.h"
 #include "Core/RuntimeProjectHost.h"
-#include "Api/RtApiPaintWet.h"
+#include "Game/GameModule.h"
 #include "Api/RtApi.h"
 #include "UIContext.h"
+#include "globals.h"
+#include "scene_data.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -13,7 +20,9 @@
 #include <limits>
 #include <cctype>
 #include <cstddef>
+#include <set>
 #include <utility>
+#include <vector>
 #include <stdexcept>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -26,22 +35,21 @@ namespace AppRuntime {
 namespace {
 using json = nlohmann::json;
 namespace fs = std::filesystem;
-// The paint stamp reaches full height gain at 0.625 (gain = height * 1.6).
-constexpr float kFullHeightContribution = 0.625f;
-constexpr const char *demo_fields[] = {
-    "autostart",    "balloons",           "respawn_seconds",      "birth_seconds", "interval_min",
-    "interval_max", "idle_reset_seconds", "finale_reset_seconds", "room_goal",
-    "interaction_mode", "body_controls", "wind_strength", "jolt_motion", "impact_soft_body"};
+constexpr const char *kCoreSection = "player";
+constexpr const char *kOperationPrefix = "game.settings.";
+constexpr int kProfileVersion = 2;
 struct Session {
     std::string project;
     std::uint64_t revision = std::numeric_limits<std::uint64_t>::max();
     bool ready = false;
     bool attempted_profile = false;
-    json authored_demo;
     std::string error;
 };
 Session session;
-json profiles = {{"version", 1}, {"games", json::object()}};
+json emptyProfiles() {
+    return {{"version", kProfileVersion}, {"games", json::object()}};
+}
+json profiles = emptyProfiles();
 bool loaded = false;
 std::string storage_error;
 fs::path profile_path;
@@ -49,14 +57,6 @@ void require(bool condition, const std::string &message) {
     if (!condition) {
         throw std::invalid_argument(message);
     }
-}
-void check(const rtapi::Result &result) {
-    require(result.ok, result.error);
-}
-json demo() {
-    std::string text;
-    check(rtapi::wetPaintDemoCommand("status", "{}", text));
-    return json::parse(text);
 }
 std::string projectKey(const fs::path &path) {
     auto value = projectPathToUtf8(fs::weakly_canonical(path));
@@ -77,13 +77,12 @@ void loadProfiles() {
         return;
     }
     auto value = json::parse(stream, nullptr, false);
-    if (value.is_object() && value.contains("version") && value["version"] == 1 &&
-        value.contains("games") && value["games"].is_object()) {
-        for (auto& game : value["games"]) {
-            if (game.is_object()) {
-                game.erase("opaque_balloons");
-            }
-        }
+    if (value.is_object() && value.contains("version") && value["version"] == 1) {
+        // Version 1 stored one flat snapshot per game. No migration path.
+        SCENE_LOG_WARN("player game settings v1 profile ignored; re-save settings");
+    } else if (value.is_object() && value.contains("version") &&
+               value["version"] == kProfileVersion && value.contains("games") &&
+               value["games"].is_object()) {
         profiles = std::move(value);
     } else {
         storage_error = "Saved game settings are invalid; authored settings kept";
@@ -108,21 +107,18 @@ void writeProfiles(const json &value) {
     profiles = value;
     storage_error.clear();
 }
-int capacity(const json &config) {
-    if (config.is_null()) {
-        return 0;
+
+// Modules that supply settings, in registration order.
+std::vector<const Game::ModuleHooks *> settingsModules() {
+    std::vector<const Game::ModuleHooks *> modules;
+    for (const auto &hooks : Game::registry().hooks()) {
+        if (hooks.settings_values) {
+            modules.push_back(&hooks);
+        }
     }
-    const double particles = config.value("particles_per_balloon", 1800.0);
-    const double size = config.value("size_max", 1.0);
-    int maximum = std::min(24, static_cast<int>(131072.0 / std::max(1.0, particles * size * size)));
-    if (config.contains("visual_nodes")) {
-        maximum = std::min(maximum, static_cast<int>(config["visual_nodes"].size()));
-    }
-    return maximum;
+    return modules;
 }
-int maxParticlesPerBalloon() {
-    return (std::min)(2400, Paint::effectiveMaxParticlesPerBalloon());
-}
+
 bool ensureSession(UIContext &context) {
     loadProfiles();
     const auto host = runtimeStatus(context);
@@ -142,300 +138,226 @@ bool ensureSession(UIContext &context) {
     if (session.ready) {
         return true;
     }
-    rtapi::GameDesignInfo design;
-    check(rtapi::getGameDesign(design));
-    if (design.pending) {
+    const auto modules = settingsModules();
+    if (modules.empty()) {
         return false;
     }
-    const auto state = demo();
-    rtapi::WetPaintStatusInfo paint;
-    check(rtapi::getWetPaintStatus(paint));
-    if (!state.value("prepared", false) && paint.surface_list.empty()) {
-        return false;
-    }
-    if (state.value("prepared", false)) {
-        session.authored_demo = state["config"];
+    for (const auto *module : modules) {
+        if (module->settings_ready && !module->settings_ready(context.scene)) {
+            return false;
+        }
     }
     session.ready = true;
     return true;
 }
-json values() {
-    json result = {{"hidden_objects", Paint::hiddenGameObjectsDesign()},
-                   {"bounded_camera", AppRuntime::boundedCamera().enabled}};
-    const auto state = demo();
-    if (state.value("prepared", false)) {
-        const auto &config = state["config"];
-        for (const auto *key : demo_fields) {
-            if (config.contains(key)) {
-                result[key] = config[key];
-            }
-        }
-        result["interaction_mode"] = config.value("interaction_mode", config.contains("visual_nodes") ? "carry" : "pop");
-        result["body_controls"] = config.value("body_controls", false);
-        result["respawn_seconds"] = config.value("respawn_seconds", 3.5);
-        result["birth_seconds"] = config.value("birth_seconds", 0.75);
-        const int raw_particles =
-            config.contains("particles_per_balloon") &&
-                    config["particles_per_balloon"].is_number_integer()
-                ? config["particles_per_balloon"].get<int>()
-                : 1100;
-        result["particles_per_balloon"] = std::clamp(raw_particles, 300, maxParticlesPerBalloon());
-    }
-    rtapi::WetPaintStatusInfo paint;
-    check(rtapi::getWetPaintStatus(paint));
-    bool first = true;
-    for (const auto &surface : paint.surface_list) {
-        const float thickness = surface.settings.height_normal_channel
-            ? std::min(1.0f, surface.settings.height_contribution / kFullHeightContribution)
-            : 0.0f;
-        const json row = {{"lifetime_seconds", surface.settings.lifetime_seconds},
-                          {"paint_thickness", thickness},
-                          {"diffusion", surface.settings.diffusion},
-                          {"runoff", surface.settings.runoff},
-                          {"resolution", surface.resolution}};
-        for (const auto &field : row.items()) {
-            if (first) {
-                result[field.key()] = field.value();
-            } else if (result[field.key()] != field.value()) {
-                result[field.key()] = nullptr;
-            }
-        }
-        first = false;
-    }
+
+// ---- engine-generic "player" section: camera settings ----
+json coreValues() {
+    json result = {{"bounded_camera", AppRuntime::boundedCamera().enabled}};
+    result["third_person_controller"] =
+        thirdPersonConfigJson(AppRuntime::thirdPersonController().config());
     return result;
 }
-void scalar(const json &patch, const char *key, double minimum, double maximum) {
-    if (!patch.contains(key)) {
-        return;
-    }
-    const auto &value = patch[key];
-    require(value.is_number() && std::isfinite(value.get<double>()) &&
-                value.get<double>() >= minimum && value.get<double>() <= maximum,
-            std::string(key) + " must be finite in " + std::to_string(minimum) + ".." +
-                std::to_string(maximum));
-}
-void validate(const json &patch, const json &current) {
-    require(patch.is_object(), "Game settings must be an object");
-    for (const auto &field : patch.items()) {
-        require(current.contains(field.key()), "Unsupported game setting: " + field.key());
-    }
-    if (patch.contains("hidden_objects")) {
-        std::string error;
-        auto* context = rtapi::boundContext();
-        require(context != nullptr, "No scene context");
-        require(Paint::validateHiddenGameObjects(context->scene, patch["hidden_objects"], error),
-                error);
-    }
-    if (patch.contains("body_controls")) {
-        require(patch["body_controls"].is_boolean(), "body_controls must be boolean");
-        require(patch["body_controls"] != true ||
-                    session.authored_demo.contains("visual_nodes"),
-                "body controls require mesh balloon visuals");
-    }
-    if (patch.contains("interaction_mode")) {
-        require(patch["interaction_mode"].is_string() &&
-                    (patch["interaction_mode"] == "pop" || patch["interaction_mode"] == "carry"),
-                "interaction_mode must be pop|carry");
-        require(patch["interaction_mode"] != "carry" ||
-                    session.authored_demo.contains("visual_nodes"),
-                "carry requires mesh balloon visuals");
-    }
-    if (patch.contains("autostart")) {
-        require(patch["autostart"].is_boolean(), "autostart must be boolean");
-    }
-    for (const auto* key : {"bounded_camera", "jolt_motion", "impact_soft_body"}) {
-        if (patch.contains(key)) {
-            require(patch[key].is_boolean(), std::string(key) + " must be boolean");
+void validateCore(const json &patch, const json &current) {
+    if (patch.contains("third_person_controller")) {
+        const auto &controller = patch["third_person_controller"];
+        require(controller.is_object(), "third_person_controller must be an object");
+        auto merged = current["third_person_controller"];
+        for (const auto &field : controller.items()) {
+            require(field.key() != "input_bindings",
+                    "Input bindings are authored in Studio and loaded from the project");
+            require(merged.contains(field.key()),
+                    "Unsupported third_person_controller field: " + field.key());
         }
+        merged.update(controller);
+        (void)parseThirdPersonConfig(merged);
     }
-    if (patch.contains("balloons")) {
-        require(patch["balloons"].is_number_integer() && patch["balloons"].get<double>() >= 3 &&
-                    patch["balloons"].get<double>() <= capacity(session.authored_demo),
-                "balloons exceeds the prepared scene capacity or particle budget");
-    }
-    if (patch.contains("particles_per_balloon")) {
-        const auto &particles = patch["particles_per_balloon"];
-        require(particles.is_number_integer() && particles.get<long long>() >= 300 &&
-                    particles.get<long long>() <= 2400,
-                "particles_per_balloon must be an integer in 300..2400");
-    }
-    if (patch.contains("resolution")) {
-        const auto &size = patch["resolution"];
-        require(size.is_number_integer() && (size == 512 || size == 1024 || size == 2048),
-                "Paint texture resolution must be 512, 1024 or 2048");
-    }
-    scalar(patch, "respawn_seconds", 0.25, 60);
-    scalar(patch, "birth_seconds", 0, 3);
-    scalar(patch, "wind_strength", 0, 1);
-    scalar(patch, "interval_min", 2, 30);
-    scalar(patch, "interval_max", 2, 30);
-    scalar(patch, "lifetime_seconds", 0.05, 600);
-    scalar(patch, "paint_thickness", 0, 1);
-    scalar(patch, "diffusion", 0, 2);
-    scalar(patch, "runoff", 0, 2);
-    scalar(patch, "idle_reset_seconds", 0, 3600);
-    scalar(patch, "finale_reset_seconds", 0, 120);
-    scalar(patch, "room_goal", 0, 1);
-    auto merged = current;
-    merged.update(patch);
-    for (const auto &item : {std::pair<const char *, double>{"idle_reset_seconds", 10},
-                             {"finale_reset_seconds", 3},
-                             {"room_goal", 0.05}}) {
-        if (merged.contains(item.first)) {
-            const double value = merged[item.first];
-            require(value == 0 || value >= item.second, std::string(item.first) +
-                                                            ": use 0 to disable, or at least " +
-                                                            std::to_string(item.second));
-        }
-    }
-    if (merged.contains("interval_min")) {
-        require(merged["interval_min"].get<double>() <= merged["interval_max"].get<double>(),
-                "Minimum pop interval must not exceed maximum");
+    if (patch.contains("bounded_camera")) {
+        require(patch["bounded_camera"].is_boolean(), "bounded_camera must be boolean");
     }
 }
-json apply(const json &patch) {
-    const auto current = values();
-    validate(patch, current);
-    auto state = demo();
-    auto config = state.value("config", json::object());
-    bool rebuild_demo = false;
-    for (const auto *key : demo_fields) {
-        if (patch.contains(key) && patch[key] != current[key]) {
-            config[key] = patch[key];
-            const std::string field(key);
-            rebuild_demo = rebuild_demo || (field != "interaction_mode" &&
-                                            field != "body_controls" && field != "wind_strength");
-        }
-    }
-    if (patch.contains("particles_per_balloon")) {
-        const int target = std::clamp(patch["particles_per_balloon"].get<int>(), 300,
-                                      maxParticlesPerBalloon());
-        if (target != current["particles_per_balloon"].get<int>()) {
-            config["particles_per_balloon"] = target;
-            rebuild_demo = true;
-        }
-    }
-    rtapi::WetPaintStatusInfo paint;
-    check(rtapi::getWetPaintStatus(paint));
-    auto updated = paint.surface_list;
-    for (auto &surface : updated) {
-        if (patch.contains("lifetime_seconds")) {
-            surface.settings.lifetime_seconds = patch["lifetime_seconds"];
-        }
-        if (patch.contains("paint_thickness")) {
-            const float thickness = patch["paint_thickness"].get<float>();
-            surface.settings.height_contribution = thickness * kFullHeightContribution;
-            if (thickness > 0.0f) {
-                surface.settings.height_normal_channel = true;
-            }
-        }
-        if (patch.contains("diffusion")) {
-            surface.settings.diffusion = patch["diffusion"];
-        }
-        if (patch.contains("runoff")) {
-            surface.settings.runoff = patch["runoff"];
-        }
-        check(rtapi::validateWetPaintSurfaceSettings(surface.settings));
-    }
-    if (rebuild_demo) {
-        // Registered surfaces are authoritative, including mixed texture sizes.
-        config.erase("surfaces");
-        config.erase("resolution");
-        std::string output;
-        check(rtapi::wetPaintDemoCommand("configure", config.dump(), output));
-    }
-    if (!rebuild_demo && patch.contains("interaction_mode") &&
-        patch["interaction_mode"] != current["interaction_mode"]) {
-        std::string output;
-        check(rtapi::wetPaintDemoCommand("interaction",
-            json{{"mode", patch["interaction_mode"]}}.dump(), output));
-    }
-    if (!rebuild_demo && patch.contains("body_controls") &&
-        patch["body_controls"] != current["body_controls"]) {
-        std::string output;
-        check(rtapi::wetPaintDemoCommand("body",
-            json{{"enabled", patch["body_controls"]}}.dump(), output));
-    }
-    if (!rebuild_demo && patch.contains("wind_strength") &&
-        patch["wind_strength"] != current["wind_strength"]) {
-        std::string output;
-        check(rtapi::wetPaintDemoCommand("wind",
-            json{{"wind_strength", patch["wind_strength"]}}.dump(), output));
-    }
-    bool resized = false;
-    if (patch.contains("resolution")) {
-        const int target = std::min(patch["resolution"].get<int>(),
-                                    Paint::effectiveMaxPaintResolution());
-        if (current["resolution"].is_null() || target != current["resolution"].get<int>()) {
-            check(rtapi::resizeWetPaintSurfaces(target));
-            resized = true;
-        }
-    }
-    for (const auto &surface : updated) {
-        check(rtapi::setWetPaintSurfaceSettings(surface.object, surface.material_id,
-                                                surface.settings));
-    }
-    if (patch.contains("hidden_objects") && patch["hidden_objects"] != current["hidden_objects"]) {
-        std::string error;
-        require(Paint::configureHiddenGameObjects(rtapi::boundContext()->scene,
-                    patch["hidden_objects"], error), error);
-    }
+void applyCore(SceneData &scene, const json &patch, const json &current) {
     if (patch.contains("bounded_camera")) {
         AppRuntime::boundedCamera().setEnabled(patch["bounded_camera"].get<bool>());
     }
-    return {{"ok", true}, {"balloons_reprepared", rebuild_demo}, {"wet_paint_cleared", resized}};
+    if (patch.contains("third_person_controller")) {
+        auto value = current["third_person_controller"];
+        value.update(patch["third_person_controller"]);
+        require(scene.camera != nullptr, "No active camera");
+        auto &controller = AppRuntime::thirdPersonController();
+        const auto old = controller.config();
+        controller.configure(parseThirdPersonConfig(value));
+        if (!controller.prepare(scene, *scene.camera)) {
+            controller.configure(old);
+            controller.prepare(scene, *scene.camera);
+            throw std::runtime_error("Third-person camera could not prepare its actor or colliders");
+        }
+        g_camera_dirty = true;
+        g_gpu_refit_pending = true;
+    }
 }
-json preset(const std::string &name) {
-    int count = 0;
-    int particles = 0;
-    const int max_particles = maxParticlesPerBalloon();
-    json result;
-    if (name == "calm") {
-        count = 6;
-        particles = (std::min)(600, max_particles);
-        result = {{"respawn_seconds", 6.0},   {"interval_min", 6.0}, {"interval_max", 9.0},
-                  {"lifetime_seconds", 20.0}, {"diffusion", 0.12},   {"runoff", 0.15}};
-    } else if (name == "balanced") {
-        count = 12;
-        particles = (std::min)(1100, max_particles);
-        result = {{"respawn_seconds", 3.5},   {"interval_min", 2.5}, {"interval_max", 5.0},
-                  {"lifetime_seconds", 12.0}, {"diffusion", 0.24},   {"runoff", 0.35}};
-    } else if (name == "lively") {
-        count = 18;
-        particles = (std::min)(1800, max_particles);
-        result = {{"respawn_seconds", 2.0},  {"interval_min", 2.0}, {"interval_max", 3.0},
-                  {"lifetime_seconds", 8.0}, {"diffusion", 0.35},   {"runoff", 0.55}};
-    } else {
-        throw std::invalid_argument("Unknown preset: " + name);
-    }
-    const auto current = values();
-    if (current.contains("balloons")) {
-        result["balloons"] = std::min(count, capacity(session.authored_demo));
-    }
-    if (current.contains("particles_per_balloon")) {
-        result["particles_per_balloon"] = particles;
-    }
-    for (auto it = result.begin(); it != result.end();) {
-        if (!current.contains(it.key())) {
-            it = result.erase(it);
-        } else {
-            ++it;
+
+json moduleValues(const Game::ModuleHooks &module, SceneData &scene) {
+    auto values = module.settings_values(scene);
+    require(values.is_object(), "Game settings of module " + module.module + " are unavailable");
+    return values;
+}
+// Core section first, then every module's keys, flat.
+json allValues(SceneData &scene) {
+    json result = coreValues();
+    for (const auto *module : settingsModules()) {
+        // Bind the values first: items() of a temporary json dangles (range-for
+        // extends only the proxy's lifetime) - this spun the Player main thread.
+        const json values = moduleValues(*module, scene);
+        for (const auto &field : values.items()) {
+            if (!result.contains(field.key())) {
+                result[field.key()] = field.value();
+            }
         }
     }
     return result;
 }
-json status() {
-    return {{"ready", session.ready},
-            {"project", session.project},
-            {"revision", session.revision},
-            {"values", session.ready ? values() : json::object()},
-            {"max_balloons", capacity(session.authored_demo)},
-            {"max_particles_per_balloon", maxParticlesPerBalloon()},
-            {"max_resolution", Paint::effectiveMaxPaintResolution()},
-            {"supports_carry", session.authored_demo.contains("visual_nodes")},
-            {"saved", profiles["games"].contains(session.project)},
-            {"error", session.error},
-            {"storage", "player_game_settings.json"}};
+
+json applySettingsPatch(SceneData &scene, const json &patch) {
+    require(patch.is_object(), "Game settings must be an object");
+    // Route every key to the section that owns it (its current values list it).
+    struct Section {
+        const Game::ModuleHooks *module;
+        json current;
+        json patch = json::object();
+    };
+    const auto core_current = coreValues();
+    json core_patch = json::object();
+    std::vector<Section> sections;
+    for (const auto *module : settingsModules()) {
+        sections.push_back({module, moduleValues(*module, scene)});
+    }
+    for (const auto &field : patch.items()) {
+        if (core_current.contains(field.key())) {
+            core_patch[field.key()] = field.value();
+            continue;
+        }
+        const auto owner = std::find_if(sections.begin(), sections.end(), [&](const Section &s) {
+            return s.current.contains(field.key());
+        });
+        require(owner != sections.end(), "unknown game setting: " + field.key());
+        owner->patch[field.key()] = field.value();
+    }
+    // Validate everything before anything changes.
+    validateCore(core_patch, core_current);
+    for (const auto &section : sections) {
+        std::string error;
+        if (section.module->settings_validate &&
+            !section.module->settings_validate(scene, section.patch, section.current, error)) {
+            throw std::invalid_argument(error);
+        }
+    }
+    json output = {{"ok", true}};
+    for (const auto &section : sections) {
+        if (!section.module->settings_apply) {
+            continue;
+        }
+        json report = json::object();
+        std::string error;
+        if (!section.module->settings_apply(scene, section.patch, report, error)) {
+            throw std::runtime_error(error);
+        }
+        for (const auto &field : report.items()) {
+            output[field.key()] = field.value();
+        }
+    }
+    applyCore(scene, core_patch, core_current);
+    return output;
+}
+
+json preset(SceneData &scene, const std::string &name) {
+    json merged = json::object();
+    bool known = false;
+    for (const auto *module : settingsModules()) {
+        if (!module->settings_preset) {
+            continue;
+        }
+        json patch = json::object();
+        std::string error;
+        if (!module->settings_preset(scene, name, patch, error)) {
+            throw std::invalid_argument(error);
+        }
+        known = true;
+        if (patch.is_object()) {
+            merged.update(patch);
+        }
+    }
+    require(known, "Unknown preset: " + name);
+    return merged;
+}
+
+// The saved profile of one game: {"<section>": {...}}; sections merge flat.
+json profileAsPatch(const json &entry) {
+    require(entry.is_object(), "Saved game settings are invalid");
+    json patch = json::object();
+    for (const auto &section : entry.items()) {
+        require(section.value().is_object(), "Saved game settings are invalid");
+        for (const auto &field : section.value().items()) {
+            patch[field.key()] = field.value();
+        }
+    }
+    return patch;
+}
+json snapshot(SceneData &scene) {
+    const auto withoutNulls = [](json values) {
+        for (auto it = values.begin(); it != values.end();) {
+            if (it.value().is_null()) {
+                it = values.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        return values;
+    };
+    json entry = json::object();
+    auto core = coreValues();
+    if (core.contains("third_person_controller")) {
+        core["third_person_controller"].erase("input_bindings");
+    }
+    entry[kCoreSection] = withoutNulls(std::move(core));
+    for (const auto *module : settingsModules()) {
+        entry[module->module] = withoutNulls(moduleValues(*module, scene));
+    }
+    return entry;
+}
+
+json status(UIContext &context) {
+    json result = {{"ready", session.ready},
+                   {"project", session.project},
+                   {"revision", session.revision},
+                   {"values", session.ready ? allValues(context.scene) : json::object()},
+                   {"saved", profiles["games"].contains(session.project)},
+                   {"error", session.error},
+                   {"storage", "player_game_settings.json"}};
+    for (const auto *module : settingsModules()) {
+        if (!module->settings_limits) {
+            continue;
+        }
+        const auto limits = module->settings_limits(context.scene);
+        if (limits.is_object()) {
+            for (const auto &field : limits.items()) {
+                result[field.key()] = field.value();
+            }
+        }
+    }
+    return result;
+}
+
+// game.settings.<name> operations a module registered (module-owned, e.g. a reset action).
+const std::function<bool(SceneData &, const json &, json &, std::string &)> *
+findAction(const std::string &name) {
+    for (const auto &hooks : Game::registry().hooks()) {
+        const auto found = hooks.settings_actions.find(name);
+        if (found != hooks.settings_actions.end()) {
+            return &found->second;
+        }
+    }
+    return nullptr;
 }
 } // namespace
 
@@ -446,7 +368,7 @@ void tickPlayerGameSettings(UIContext &context) {
         }
         session.attempted_profile = true;
         if (profiles["games"].contains(session.project)) {
-            apply(profiles["games"][session.project]);
+            applySettingsPatch(context.scene, profileAsPatch(profiles["games"][session.project]));
         }
     } catch (const std::exception &error) {
         session.error = error.what();
@@ -454,7 +376,7 @@ void tickPlayerGameSettings(UIContext &context) {
 }
 void resetPlayerGameSettings() {
     session = Session{};
-    profiles = {{"version", 1}, {"games", json::object()}};
+    profiles = emptyProfiles();
     loaded = false;
     storage_error.clear();
 }
@@ -465,35 +387,37 @@ rtapi::Result playerGameSettingsCommand(UIContext &context, const std::string &o
         ensureSession(context);
         if (operation == "game.settings.status") {
             require(config.empty(), "Status takes no settings");
-            output = status();
+            output = status(context);
             return rtapi::Result::success();
         }
-        if (operation == "game.settings.clear_paint") {
-            require(config.empty(), "Clear paint takes no settings");
-            check(rtapi::resetWetPaint());
-            output = {{"ok", true}};
+        static const std::set<std::string> kBuiltin = {"preset", "apply", "save", "restore"};
+        const std::string prefix(kOperationPrefix);
+        const std::string name =
+            operation.compare(0, prefix.size(), prefix) == 0 ? operation.substr(prefix.size())
+                                                              : std::string();
+        if (!name.empty() && kBuiltin.count(name) == 0) {
+            const auto *action = findAction(name);
+            if (!action) {
+                return rtapi::Result::fail("Unknown game settings operation");
+            }
+            json result = json::object();
+            std::string error;
+            require((*action)(context.scene, config, result, error), error);
+            output = std::move(result);
+            session.error.clear();
             return rtapi::Result::success();
         }
-        require(session.ready,
-                "Wait for a game with paint surfaces or a balloon demo to finish loading");
+        require(session.ready, "Wait for the game to finish loading");
         if (operation == "game.settings.preset") {
             require(config.size() == 1 && config.contains("name") && config["name"].is_string(),
                     "Preset requires only a name string");
-            output = {{"patch", preset(config["name"].get<std::string>())}};
+            output = {{"patch", preset(context.scene, config["name"].get<std::string>())}};
         } else if (operation == "game.settings.apply" || operation == "game.settings.save") {
-            output = apply(config);
+            output = applySettingsPatch(context.scene, config);
             session.attempted_profile = true;
             if (operation == "game.settings.save") {
                 auto saved = profiles;
-                auto snapshot = values();
-                for (auto it = snapshot.begin(); it != snapshot.end();) {
-                    if (it.value().is_null()) {
-                        it = snapshot.erase(it);
-                    } else {
-                        ++it;
-                    }
-                }
-                saved["games"][session.project] = snapshot;
+                saved["games"][session.project] = snapshot(context.scene);
                 writeProfiles(saved);
                 output["saved"] = true;
             }
@@ -503,11 +427,6 @@ rtapi::Result playerGameSettingsCommand(UIContext &context, const std::string &o
             saved["games"].erase(session.project);
             writeProfiles(saved);
             output = {{"reload_project", context.active_model_path}, {"scheduled", true}};
-        } else if (operation == "game.settings.renew_balloons") {
-            require(config.empty(), "Renew balloons takes no settings");
-            std::string text;
-            check(rtapi::wetPaintDemoCommand("reset_balloons", "{}", text));
-            output = json::parse(text);
         } else {
             return rtapi::Result::fail("Unknown game settings operation");
         }

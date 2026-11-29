@@ -2253,6 +2253,8 @@
     <ClInclude Include="source\include\UI\CharacterLifecycleUI.h" />
     <ClInclude Include="source\src\Api\RtPythonExternalBody.h" />
     <ClCompile Include="source\src\Game\GameRules.cpp" />
+    <ClCompile Include="source\src\Game\GameDesign.cpp" />
+    <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Game\GameSession.cpp" />
     <ClCompile Include="source\src\Game\GameRuntime.cpp" />
     <ClCompile Include="source\src\Api\RtApiBodyPose.cpp" />
@@ -2262,6 +2264,7 @@
     <ClCompile Include="source\src\Core\PlayerGameSettings.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
+    <ClCompile Include="source\src\Core\PlayerThirdPersonController.cpp" />
     <ClCompile Include="source\src\UI\PlayerOperatorGameUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
@@ -2300,6 +2303,14 @@
     </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonEffects.cpp" />
     <ClCompile Include="source\src\Paint\BalloonPaintDemo.cpp" />
+    <ClCompile Include="source\src\Paint\PaintGameModule.cpp" />
+    <ClCompile Include="source\src\Paint\PaintPlayerInput.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="source\src\Paint\PaintPlayerSettings.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\AppGameModules.cpp" />
     <ClCompile Include="source\src\Paint\HiddenObjectMotion.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
@@ -2327,7 +2338,7 @@
     <ClCompile Include="source\src\Core\PlayerBalloonInput.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\GameDesign.cpp" />
+    <ClCompile Include="source\src\Paint\PaintDesign.cpp" />
     <ClCompile Include="source\src\Api\RtApiPaintWet.cpp" />
     <ClCompile Include="source\src\Api\RtIpcPaintWet.cpp" />
     <ClCompile Include="source\src\Api\RtPythonPaintWet.cpp">

@@ -5,7 +5,9 @@
 
 #include "Paint/WetPaintGpu.h"
 #include "Paint/BalloonPaintDemo.h"
-#include "Paint/GameDesign.h"
+#include "Game/GameDesign.h"
+#include "Game/GameModule.h"
+#include "Paint/PaintDesign.h"
 #include "Paint/HiddenPaintSafety.h"
 #include "globals.h"
 #include "scene_data.h"
@@ -130,6 +132,18 @@ Result validateSettings(const WetPaintSurfaceSettingsInfo& s) {
     return Result::success();
 }
 
+// Every module's reconcile (game.core prunes interaction targets, paint prunes
+// wet surfaces); the same loop the simulation clock runs each tick.
+bool reconcileAllGameDesign(SceneData& scene) {
+    bool changed = false;
+    for (const auto& hooks : Game::registry().hooks()) {
+        if (hooks.reconcile) {
+            changed |= hooks.reconcile(scene);
+        }
+    }
+    return changed;
+}
+
 } // namespace
 
 Result validateWetPaintSurfaceSettings(const WetPaintSurfaceSettingsInfo& settings) {
@@ -167,7 +181,7 @@ Result resizeWetPaintSurfaces(int resolution) {
     if (renderJobActive()) {
         return Result::fail("cannot resize wet paint surfaces during a render job");
     }
-    if (Paint::gameDesignPending()) {
+    if (Game::modulesSetupPending()) {
         return Result::fail("game design is still loading; retry after the next tick");
     }
     std::string error;
@@ -185,7 +199,7 @@ Result clearWetPaintSurfaces() {
 
 Result getWetPaintStatus(WetPaintStatusInfo& out) {
     if (!g_ctx) return notBound();
-    if (!renderJobActive()) Paint::reconcileGameDesign(g_ctx->scene);
+    if (!renderJobActive()) reconcileAllGameDesign(g_ctx->scene);
     const Paint::WetPaintGpu& paint = Paint::wetPaintGpu();
     const Paint::WetPaintStats& s = paint.stats();
     out = WetPaintStatusInfo{};
@@ -351,7 +365,7 @@ Result wetPaintDemoCommand(const std::string& operation, const std::string& conf
     try {
         nlohmann::json output;
         std::string error;
-        if (!renderJobActive()) Paint::reconcileGameDesign(g_ctx->scene);
+        if (!renderJobActive()) reconcileAllGameDesign(g_ctx->scene);
         if (!Paint::balloonPaintCommand(g_ctx->scene, operation,
                                         nlohmann::json::parse(config_json), output, error)) {
             return Result::fail(error);
@@ -367,10 +381,10 @@ Result getGameDesign(GameDesignInfo& out) {
     if (!g_ctx) {
         return notBound();
     }
-    if (!renderJobActive()) Paint::reconcileGameDesign(g_ctx->scene);
-    out.design_json = Paint::saveGameDesign().dump();
-    out.pending = Paint::gameDesignPending();
-    out.status = Paint::gameDesignStatus();
+    if (!renderJobActive()) reconcileAllGameDesign(g_ctx->scene);
+    out.design_json = Game::saveGameDesign().dump();
+    out.pending = Game::modulesSetupPending();
+    out.status = Game::modulesSetupStatus();
     return Result::success();
 }
 

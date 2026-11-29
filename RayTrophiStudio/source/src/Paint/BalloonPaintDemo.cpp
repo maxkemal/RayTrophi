@@ -2,6 +2,7 @@
 #include "Paint/BalloonMilestoneRewards.h"
 #include "Paint/BalloonPopTiming.h"
 #include "Paint/BalloonBirthAnimation.h"
+#include "Paint/BalloonGameEvent.h"
 #include "Paint/BalloonInteraction.h"
 #include "Paint/BalloonOpaqueMaterials.h"
 #ifndef RT_PLAYER
@@ -10,6 +11,8 @@
 #include "Paint/BalloonPlayerDefaults.h"
 #include "Paint/GameDesignStartupHelper.h"
 #include "Paint/BalloonJoltMotion.h"
+#include "Paint/BalloonSpawnLayout.h"
+#include "Paint/BalloonAnchorPaint.h"
 #include "Paint/BalloonSoftBody.h"
 #include "Paint/BalloonBodyInteraction.h"
 #include "Paint/HiddenGameObjects.h"
@@ -165,6 +168,8 @@ struct State {
     Vec3 spawn_min = Vec3(-3.0f, 0.8f, -3.0f);
     Vec3 spawn_max = Vec3(3.0f, 2.8f, 2.8f);
     bool spawn_auto = true;
+    std::vector<Vec3> authored_spawn_positions;
+    std::vector<BalloonPaintAnchor> paint_anchors;
     double motion_clock = 0.0;     // mesh transforms are pushed at 30 Hz
     double motion_ms_max = 0.0;    // cost of one push of every moving balloon
     uint64_t motion_pushes = 0;
@@ -386,6 +391,9 @@ json validatedConfig(const json& input, SceneData& scene) {
         "size_min", "size_max", "idle_reset_seconds", "colors",
         "surprise_chance", "surprise_sound", "room_goal", "celebrate_sound",
         "finale_reset_seconds", "spawn_min", "spawn_max", "float_amplitude", "drift_speed",
+        "spawn_positions",
+        "paint_anchors", "paint_anchor_dabs", "paint_anchor_radius",
+        "paint_anchor_spread", "paint_anchor_amount",
         "transmission", "opaque_balloons", "sparkles", "sparkle_trails", "drop_sparks", "drop_trails",
         "burst_clumpiness", "burst_jets_max", "soft_body", "jolt_motion", "impact_soft_body",
         "wind_strength"
@@ -403,6 +411,8 @@ json validatedConfig(const json& input, SceneData& scene) {
               {"size_min", 1.0}, {"size_max", 1.0}, {"idle_reset_seconds", 0.0},
               {"surprise_chance", 0.1}, {"room_goal", 0.5}, {"finale_reset_seconds", 10.0},
               {"float_amplitude", 0.08}, {"drift_speed", 0.12},
+              {"paint_anchor_dabs", 0}, {"paint_anchor_radius", 0.08},
+              {"paint_anchor_spread", 0.06}, {"paint_anchor_amount", 0.8},
               {"sparkles", 90}, {"sparkle_trails", true}, {"drop_sparks", 0.25}, {"drop_trails", true},
               {"burst_clumpiness", 0.7}, {"burst_jets_max", 10}};
     c.update(input);
@@ -524,6 +534,10 @@ json validatedConfig(const json& input, SceneData& scene) {
             }
         }
     }
+    if (c.contains("spawn_positions") && !c["spawn_positions"].is_array()) {
+        throw std::runtime_error("spawn_positions must be an array");
+    }
+    validateBalloonAnchorPaintOptions(c);
     const double finale_reset = c["finale_reset_seconds"].get<double>();
     if (!(finale_reset == 0.0 || (finale_reset >= 3.0 && finale_reset <= 120.0))) {
         throw std::runtime_error("finale_reset_seconds: 0 (no auto reset) or 3..120");
@@ -801,6 +815,11 @@ void tickMotion(SceneData& scene, float dt) {
         for (size_t i = 0; i < state.balloons.size(); ++i) {
             Balloon& b = state.balloons[i];
             if (!b.inflated || balloonIsHeld(static_cast<int>(i))) continue;
+            if (!state.authored_spawn_positions.empty()) {
+                b.position = b.anchor = state.authored_spawn_positions[i];
+                b.drift = Vec3(0.0f);
+                continue;
+            }
             if (speed > 0.0f) {
                 const float max_speed = speed / std::sqrt(std::max(0.3f, b.size));
                 // Wander: a small random push, then steer.
@@ -856,21 +875,29 @@ void tickMotion(SceneData& scene, float dt) {
 void inflate(SceneData& scene, Balloon& balloon) {
     balloon.size = randomRange(state.config["size_min"].get<float>(),
                                state.config["size_max"].get<float>());
-    // Inside the room's spawn volume, away from one another.
-    for (int attempt = 0; attempt < 100; ++attempt) {
-        balloon.position = Vec3(randomRange(state.spawn_min.x, state.spawn_max.x),
-                                randomRange(state.spawn_min.y, state.spawn_max.y),
-                                randomRange(state.spawn_min.z, state.spawn_max.z));
-        bool overlaps = false;
-        for (const auto& other : state.balloons) {
-            if (&other != &balloon && other.inflated &&
-                (other.position - balloon.position).length() <
-                    0.4f * (other.size + balloon.size) + 0.15f) {
-                overlaps = true;
+    const auto index = static_cast<size_t>(&balloon - state.balloons.data());
+    // Authored fixtures provide one stable world-space point per visual. They
+    // bypass random respawn and overlap retries so the authored layout remains
+    // deterministic across reset/respawn.
+    if (!state.authored_spawn_positions.empty()) {
+        balloon.position = state.authored_spawn_positions[index];
+    } else {
+        // Inside the room's spawn volume, away from one another.
+        for (int attempt = 0; attempt < 100; ++attempt) {
+            balloon.position = Vec3(randomRange(state.spawn_min.x, state.spawn_max.x),
+                                    randomRange(state.spawn_min.y, state.spawn_max.y),
+                                    randomRange(state.spawn_min.z, state.spawn_max.z));
+            bool overlaps = false;
+            for (const auto& other : state.balloons) {
+                if (&other != &balloon && other.inflated &&
+                    (other.position - balloon.position).length() <
+                        0.4f * (other.size + balloon.size) + 0.15f) {
+                    overlaps = true;
+                }
             }
-        }
-        if (!overlaps) {
-            break;
+            if (!overlaps) {
+                break;
+            }
         }
     }
     balloon.anchor = balloon.position;
@@ -895,7 +922,6 @@ void inflate(SceneData& scene, Balloon& balloon) {
     balloon.birth_started_at = state.seconds;
     balloon.birth_settled = !state.config.contains("visual_nodes") ||
         state.config.value("birth_seconds", 0.75) <= 0.0;
-    const auto index = static_cast<size_t>(&balloon - state.balloons.data());
     if (state.jolt_motion) {
         state.jolt_motion->spawn(index, balloon.position, kPickRadius * balloon.size);
     }
@@ -1118,6 +1144,12 @@ void popBalloons(SceneData& scene, const std::vector<size_t>& available,
     if (count == 0) {
         return;
     }
+    const bool publish_game_event = Game::session().configured();
+    auto game_event = publish_game_event ? balloonPopEvent(state.config, available.front(),
+        state.balloons[available.front()].position, count, state.seconds) : Game::Event{};
+    const bool replace_pop_audio = publish_game_event &&
+        replacesLegacyPopAudio(scene.audio.get(), game_event);
+    const auto legacy_sound_count = state.pop_sounds_played;
     const auto start = Clock::now();
     Paint::BalloonPopTiming timing;
     const size_t first_queued = state.pending_drops.size();
@@ -1192,7 +1224,18 @@ void popBalloons(SceneData& scene, const std::vector<size_t>& available,
                 ++spawned;
             }
         }
-        playPopSound(scene, balloon.position, balloon.size, balloon.surprise);
+        if (!state.paint_anchors.empty()) {
+            const int dab_count = state.config.value("paint_anchor_dabs", 0);
+            queueBalloonAnchorPaint(
+                wetPaintGpu(), state.paint_anchors[available[b]],
+                state.palette[static_cast<size_t>(balloon.color)], dab_count,
+                state.config.value("paint_anchor_radius", 0.08f),
+                state.config.value("paint_anchor_spread", 0.06f),
+                state.config.value("paint_anchor_amount", 0.8f), state.random);
+        }
+        if (!replace_pop_audio) {
+            playPopSound(scene, balloon.position, balloon.size, balloon.surprise);
+        }
         popped.push_back({{"balloon", available[b]}, {"color", balloon.color},
                           {"size", balloon.size}, {"drops", emitted}, {"surprise", balloon.surprise},
                           {"position", {balloon.position.x, balloon.position.y, balloon.position.z}},
@@ -1217,6 +1260,10 @@ void popBalloons(SceneData& scene, const std::vector<size_t>& available,
                             {"frame_interval_ms_max", 0.0},
                             {"sources_dropped_start", wetPaintGpu().stats().sources_dropped},
                             {"sources_dropped", 0}, {"balloons", popped}});
+    if (publish_game_event) {
+        game_event.legacy_audio_played = legacy_sound_count != state.pop_sounds_played;
+        Game::postEvent(std::move(game_event));
+    }
     if (state.events.size() > 128) {
         state.events.erase(state.events.begin());
     }
@@ -1586,6 +1633,10 @@ void prepare(SceneData& scene, const json& config) {
     const auto inflate_start = Clock::now();
     resolveSpawnVolume(scene);
     state.balloons.resize(config["balloons"].get<size_t>());
+    state.authored_spawn_positions = parseBalloonSpawnPositions(
+        config, state.balloons.size(), config.contains("visual_nodes"));
+    state.paint_anchors = parseBalloonPaintAnchors(
+        config, state.balloons.size(), config.contains("visual_nodes"));
     state.visual_base.clear();
     if (config.contains("visual_nodes")) {
         for (const auto& node : config["visual_nodes"]) {
@@ -2002,6 +2053,29 @@ json balloonPaintDesign() {
     design.erase("surfaces");
     design.erase("resolution");
     return design;
+}
+
+int pickReachableBalloon(const Vec3& player_position, const Vec3& ray_origin,
+                         const Vec3& ray_direction, float reach, Vec3& out_position) {
+    if (!state.prepared || !state.scene) {
+        return -1;
+    }
+    return findReachableBalloon(state.balloons, [](size_t index) {
+        if (!state.config.contains("visual_nodes")) return true;
+        const auto& name = state.config["visual_nodes"][index].get_ref<const std::string&>();
+        const auto* mesh = state.scene->getFlatNodeMesh(name);
+        return mesh && mesh->visible;
+    }, player_position, ray_origin, ray_direction, reach, kPickRadius, out_position);
+}
+
+void visitInteractionBalloons(void* context,
+                              void (*visit)(void*, int, const Vec3&, float)) {
+    if (visit && state.prepared && state.scene) {
+        visitInflatedBalloonTargets(state.balloons, *state.scene, state.config, state.seconds,
+            kPickRadius, [context, visit](int id, const Vec3& position, float radius) {
+                visit(context, id, position, radius);
+            });
+    }
 }
 
 bool loadBalloonPaintProject(SceneData& scene, const std::string& project_path,

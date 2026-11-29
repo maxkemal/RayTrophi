@@ -1314,6 +1314,9 @@
     <ClCompile Include="source\src\Core\AppFrame.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\AppGameModules.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\AppWindow.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1342,6 +1345,9 @@
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\PlayerOperator.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\PlayerThirdPersonController.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\ProjectManager.cpp">
@@ -1376,6 +1382,12 @@
     </ClCompile>
     <ClCompile Include="source\src\Device\SimulationPipelineCache.cpp">
       <Filter>source\src\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameDesign.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameModule.cpp">
+      <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameRules.cpp">
       <Filter>source\src\Game</Filter>
@@ -1530,9 +1542,6 @@
     <ClCompile Include="source\src\Paint\BalloonPaintDemo.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\GameDesign.cpp">
-      <Filter>source\src\Paint</Filter>
-    </ClCompile>
     <ClCompile Include="source\src\Paint\HiddenGameObjects.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
@@ -1551,10 +1560,22 @@
     <ClCompile Include="source\src\Paint\MeshPaintAdapter.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Paint\PaintDesign.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Paint\PaintGameModule.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Paint\PaintLayerStack.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Paint\PaintModeState.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Paint\PaintPlayerInput.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Paint\PaintPlayerSettings.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Paint\PaintTextureSet.cpp">

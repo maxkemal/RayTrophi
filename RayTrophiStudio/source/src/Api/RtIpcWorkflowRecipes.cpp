@@ -139,15 +139,15 @@ WorkflowRecipeRegistry::WorkflowRecipeRegistry() {
         {
             "volumetric_cloud_setup",
             "Volumetric Cloud Layer",
-            "Create a volumetric cloud domain driven by a noise preset.",
+            "Configure sky atmosphere and volumetric cloud layers using a cloud preset.",
             {"cloud", "volume", "fog", "sky", "cumulus", "atmosphere"},
             {
                 {"world.set_mode", "set background to sky", "", "verify world mode", "describe world.set_mode"},
-                {"volume.create_domain", "create a generic volume box", "", "verify domain exists", "describe volume.create_domain"},
-                {"volume.set_noise_preset", "apply a cloud noise pattern", "domain exists", "", "describe volume.set_noise_preset"},
-                {"render.request", "update the viewport", "preset applied", "probe viewport", "describe render.request"}
+                {"world.apply_cloud_preset", "apply a named volumetric cloud preset", "mode is sky", "verify cloud preset via world.get_clouds", "describe world.apply_cloud_preset"},
+                {"world.set_clouds", "tune cloud layer coverage, weather, and optical properties", "preset applied", "verify cloud stats via world.cloud_stats", "describe world.set_clouds"},
+                {"request_render", "update the viewport", "clouds configured", "probe viewport", "describe request_render"}
             },
-            {"world.set_mode", "volume.create_domain", "volume.set_noise_preset", "render.request"}
+            {"world.set_mode", "world.apply_cloud_preset", "world.set_clouds", "request_render"}
         },
         {
             "node_simulation_graph",
@@ -155,13 +155,13 @@ WorkflowRecipeRegistry::WorkflowRecipeRegistry() {
             "Construct a node tree for advanced simulation logic.",
             {"node", "graph", "tree", "simulation", "logic", "connect", "particle"},
             {
-                {"node.graph_create", "initialize a new node graph", "", "verify graph exists", "describe node.graph_create"},
-                {"node.add_node", "add generator nodes", "graph exists", "verify node added", "describe node.add_node"},
-                {"node.add_node", "add solver nodes", "graph exists", "verify node added", "describe node.add_node"},
-                {"node.connect", "wire the nodes together via ports", "nodes exist", "verify connection", "describe node.connect"},
+                {"nodes.create_graph", "initialize a new node graph", "", "verify graph exists", "describe nodes.create_graph"},
+                {"nodes.add", "add generator nodes", "graph exists", "verify node added", "describe nodes.add"},
+                {"nodes.add", "add solver nodes", "graph exists", "verify node added", "describe nodes.add"},
+                {"nodes.link", "wire the nodes together via ports", "nodes exist", "verify connection", "describe nodes.link"},
                 {"timeline.set_frame", "advance time to evaluate the graph", "graph connected", "probe viewport", "describe timeline.set_frame"}
             },
-            {"node.graph_create", "node.add_node", "node.connect", "timeline.set_frame"}
+            {"nodes.create_graph", "nodes.add", "nodes.link", "timeline.set_frame"}
         },
         {
             "hair_grooming_physics",
@@ -170,24 +170,25 @@ WorkflowRecipeRegistry::WorkflowRecipeRegistry() {
             {"hair", "fur", "groom", "physics", "strands", "wind", "simulation"},
             {
                 {"scene.list_objects", "find the character or mesh", "", "verify object exists", "describe scene.list_objects"},
-                {"hair.create_groom", "generate strand guides", "object exists", "verify groom exists", "describe hair.create_groom"},
-                {"hair.set_physics", "enable simulation on the groom", "groom exists", "", "describe hair.set_physics"},
-                {"force_field.add", "add a wind force field", "", "verify force field", "describe force_field.add"},
+                {"hair.create", "generate strand guides", "object exists", "verify groom exists", "describe hair.create"},
+                {"hair.update", "enable dynamic simulation on the groom", "groom exists", "", "describe hair.update"},
+                {"forcefield.create", "add a wind force field", "", "verify force field", "describe forcefield.create"},
                 {"timeline.set_frame", "step simulation", "physics enabled", "probe viewport", "describe timeline.set_frame"}
             },
-            {"scene.list_objects", "hair.create_groom", "hair.set_physics", "force_field.add", "timeline.set_frame"}
+            {"scene.list_objects", "hair.create", "hair.update", "forcefield.create", "timeline.set_frame"}
         },
         {
             "multi_pass_render",
             "Multi-Pass Batch Rendering",
-            "Configure render passes (AOVs) and start a batch sequence render.",
+            "Configure denoiser AOVs and path-tracer render settings, then start a batch sequence render.",
             {"render", "pass", "aov", "albedo", "depth", "normal", "sequence", "export"},
             {
-                {"render.set_passes", "configure required output passes", "", "verify passes set", "describe render.set_passes"},
-                {"render.start_sequence", "begin the sequence", "passes configured", "verify job started", "describe render.start_sequence"},
+                {"render.set_denoiser", "configure denoiser switches and AOV mode", "", "verify denoiser AOV settings via render.get_denoiser", "describe render.set_denoiser"},
+                {"render.set_settings", "configure path-tracer bounce budget and debug view", "", "verify settings via render.get_settings", "describe render.set_settings"},
+                {"render.start_sequence", "begin the sequence", "render settings configured", "verify job started", "describe render.start_sequence"},
                 {"render.sequence_status", "poll to wait for completion", "job running", "verify job finished", "describe render.sequence_status"}
             },
-            {"render.set_passes", "render.start_sequence", "render.sequence_status"}
+            {"render.set_denoiser", "render.set_settings", "render.start_sequence", "render.sequence_status"}
         }
     };
 }

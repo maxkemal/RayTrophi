@@ -28,10 +28,10 @@
 #include "Core/PlayerGameSettings.h"
 #include "Core/Localization.h"
 #include "Core/PlayerSceneLoad.h"
-#include "Core/PlayerBalloonInput.h"
 #include "Core/PlayerBoundedCamera.h"
-#include "Paint/BalloonInteraction.h"
-#include "Paint/BalloonMilestoneRewards.h"
+#include "Game/GameRuntime.h"
+#include "Game/GameModule.h"
+#include "Core/PlayerThirdPersonController.h"
 #include "PlayerStartupFailureTouch.h"
 #include "PlayerOperatorTouch.h"
 #include "UI/PlayerOperatorUI.h"
@@ -51,7 +51,6 @@
 #include "UIContext.h"
 #include <cmath>
 #include "Api/RtApi.h"
-#include "Api/RtApiPaintWet.h"
 #include "json.hpp"
 #include "Api/RtIpc.h"
 #include "Core/FatalSignalTrace.h"
@@ -602,13 +601,13 @@ public:
                 return true;
             }
             case SDLK_F9: {
-                // Attendant: clean room now (paint cleared, popped balloons back).
-                // Same core as paint.wet_demo reset and the session's room.reset.
+                // Attendant: every module returns its play space to the start state.
                 // A kiosk key gate should limit this to the attendant role.
-                std::string output;
-                const auto result = rtapi::wetPaintDemoCommand("reset", "{}", output);
-                if (!result.ok) {
-                    SCENE_LOG_WARN("[Player] room reset: " + result.error);
+                for (const auto& hooks : Game::registry().hooks()) {
+                    std::string error;
+                    if (hooks.attendant_reset && !hooks.attendant_reset(error)) {
+                        SCENE_LOG_WARN("[Player] room reset: " + error);
+                    }
                 }
                 AppRuntime::boundedCamera().returnHome();
                 return true;
@@ -1085,6 +1084,33 @@ int main(int argc, char* argv[]) {
 
     bool running = true;
     bool debug_camera = false;
+    // What the loop knows about input right now, handed to every game module.
+    const auto makeInputContext = [&]() {
+        Game::PlayerInputContext context;
+        context.window = window;
+        context.overlay_open = debug_camera || display.resolution_menu ||
+                               AppRuntime::playerOperatorOpen();
+        context.scene_loading = AppRuntime::playerSceneLoad().busy();
+        context.ui_captures_mouse = ImGui::GetIO().WantCaptureMouse;
+        const auto& player = AppRuntime::thirdPersonController();
+        context.actor_interacts = player.ready() && player.config().reach_distance > 0.f;
+        context.window_focused =
+            window && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+        return context;
+    };
+    // A module holds the pointer (carries an object): the camera must not
+    // dolly with the same gesture.
+    const auto anyModuleCapturesInput = [] {
+        for (const auto& hooks : Game::registry().hooks()) {
+            if (hooks.input_captured && hooks.input_captured()) {
+                return true;
+            }
+        }
+        return false;
+    };
+    bool third_person_mouse_relative = false;
+    bool third_person_mouse_suppressed = false;
+    bool player_left_pointer_down = false;
     float debug_orbit_x = 0.0f, debug_orbit_y = 0.0f;
     float debug_pan_x = 0.0f, debug_pan_y = 0.0f;
     int debug_wheel = 0;
@@ -1127,6 +1153,30 @@ int main(int argc, char* argv[]) {
     AppRuntime::PlayerOperatorTouch operatorTouch;
     StartupNotice startupNotice = StartupNotice::None;
 #endif
+    auto updateThirdPersonMouseCapture = [&]() {
+#ifdef __ANDROID__
+        return;
+#else
+        const bool focused = window &&
+            (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+        const bool ready = viewer->hasScene() && state->scene.camera &&
+            !AppRuntime::playerSceneLoad().busy() && !debug_camera &&
+            !display.resolution_menu && !AppRuntime::playerOperatorOpen() &&
+            !AppRuntime::playerVideoCardEnabled() && !ImGui::GetIO().WantCaptureMouse;
+        const auto& controller = AppRuntime::thirdPersonController();
+        const auto& profile = controller.config();
+        const bool left_is_look = profile.input_bindings.look_mouse_button == SDL_BUTTON_LEFT;
+        const bool want_relative = focused && ready && controller.ready() &&
+            (!player_left_pointer_down || left_is_look || profile.reach_distance > 0.f) &&
+            !third_person_mouse_suppressed && controller.config().mouse_look_without_button;
+        if (want_relative != third_person_mouse_relative) {
+            if (SDL_SetRelativeMouseMode(want_relative ? SDL_TRUE : SDL_FALSE) == 0) {
+                third_person_mouse_relative = want_relative;
+                SDL_ShowCursor(want_relative ? SDL_DISABLE : SDL_ENABLE);
+            }
+        }
+#endif
+    };
     auto syncBoundedCameraHome = [&viewer, &state]() {
         auto& cam_ctrl = AppRuntime::boundedCamera();
         if (!viewer->hasScene() || !state->scene.camera || active_model_path.empty()) {
@@ -1141,6 +1191,7 @@ int main(int argc, char* argv[]) {
     };
     while (running) {
         frame_cycle.beginIteration();
+        updateThirdPersonMouseCapture();
         syncBoundedCameraHome();
         const auto iteration_start = Clock::now();
         while (frame_cycle.pollEvent(event, event_info)) {
@@ -1183,6 +1234,23 @@ int main(int argc, char* argv[]) {
                 event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
                 frame_cycle.requestRedraw();
             }
+            if (event.type == SDL_MOUSEBUTTONDOWN &&
+                event.button.button == SDL_BUTTON_LEFT) {
+                player_left_pointer_down = true;
+                if (!ImGui::GetIO().WantCaptureMouse) {
+                    third_person_mouse_suppressed = false;
+                }
+            } else if (event.type == SDL_MOUSEBUTTONUP &&
+                       event.button.button == SDL_BUTTON_LEFT) {
+                player_left_pointer_down = false;
+            } else if (event.type == SDL_MOUSEBUTTONDOWN &&
+                       event.button.button == SDL_BUTTON_RIGHT) {
+                third_person_mouse_suppressed = false;
+            }
+            if (event.type == SDL_KEYDOWN && !event.key.repeat &&
+                event.key.keysym.sym == SDLK_ESCAPE) {
+                third_person_mouse_suppressed = true;
+            }
             if (event.type == SDL_KEYDOWN &&
                 (!ImGui::GetIO().WantCaptureKeyboard ||
                  ((display.resolution_menu || AppRuntime::playerOperatorOpen()) &&
@@ -1213,51 +1281,39 @@ int main(int argc, char* argv[]) {
                 AppRuntime::boundedCamera().rmb_dragging = false;
             }
             bool bounded_cam_consumed = false;
+            bool third_person_consumed = false;
+            if (!debug_camera && !display.resolution_menu && !AppRuntime::playerOperatorOpen() &&
+                !AppRuntime::playerVideoCardEnabled() && !AppRuntime::playerSceneLoad().busy()) {
+                third_person_consumed = AppRuntime::thirdPersonController().handleEvent(
+                    event, ui_blocks_bounded_cam);
+                if (third_person_consumed) {
+                    frame_cycle.requestRedraw();
+                }
+            } else {
+                AppRuntime::thirdPersonController().clearInput();
+            }
+            updateThirdPersonMouseCapture();
             if (!debug_camera && !display.resolution_menu &&
                 !AppRuntime::playerOperatorOpen() &&
                 !AppRuntime::playerVideoCardEnabled() &&
                 !AppRuntime::playerSceneLoad().busy() &&
-                !ui_blocks_bounded_cam) {
+                !ui_blocks_bounded_cam && !third_person_consumed &&
+                !AppRuntime::thirdPersonController().config().enabled) {
                 bounded_cam_consumed = AppRuntime::boundedCamera().handleEvent(
-                    event, Paint::heldBalloon() >= 0);
+                    event, anyModuleCapturesInput());
                 if (bounded_cam_consumed) {
                     frame_cycle.requestRedraw();
                 }
             }
-            // Direct touch/mouse hit test for the floating 3D gift box (required on Android where
-            // SDL_FINGERDOWN bypasses ImGui::InvisibleButton).
-            bool gift_box_consumed = false;
-            if (!bounded_cam_consumed && !debug_camera && !display.resolution_menu &&
-                !AppRuntime::playerOperatorOpen() && !AppRuntime::playerSceneLoad().busy() &&
-                Paint::balloonMilestones().gift_box_active) {
-                float hit_nx = -1.0f;
-                float hit_ny = -1.0f;
-                if (event.type == SDL_FINGERDOWN) {
-                    hit_nx = event.tfinger.x;
-                    hit_ny = event.tfinger.y;
-                } else if (event.type == SDL_MOUSEBUTTONDOWN &&
-                           event.button.button == SDL_BUTTON_LEFT && window) {
-                    int win_w = 0;
-                    int win_h = 0;
-                    SDL_GetWindowSize(window, &win_w, &win_h);
-                    if (win_w > 0 && win_h > 0) {
-                        hit_nx = static_cast<float>(event.button.x) / static_cast<float>(win_w);
-                        hit_ny = static_cast<float>(event.button.y) / static_cast<float>(win_h);
+            // Game modules get the event once the actor and the camera declined it.
+            if (!third_person_consumed && !bounded_cam_consumed) {
+                const Game::PlayerInputContext input_context = makeInputContext();
+                for (const auto& hooks : Game::registry().hooks()) {
+                    if (hooks.route_input && hooks.route_input(event, input_context)) {
+                        frame_cycle.requestRedraw();
+                        break;
                     }
                 }
-                if (hit_nx >= 0.0f &&
-                    Paint::balloonMilestones().hitTestGiftBoxNormalized(hit_nx, hit_ny)) {
-                    std::string gift_out;
-                    (void)rtapi::wetPaintDemoCommand("claim_gift", "{}", gift_out);
-                    gift_box_consumed = true;
-                    frame_cycle.requestRedraw();
-                }
-            }
-            // Mouse and future tracked pointers share the balloon interaction service.
-            if (!bounded_cam_consumed && !gift_box_consumed) {
-                AppRuntime::queuePlayerBalloonInput(event, window,
-                    !debug_camera && !display.resolution_menu &&
-                    !AppRuntime::playerOperatorOpen() && !ImGui::GetIO().WantCaptureMouse);
             }
             // Only ACCUMULATED here. A mouse reports far more often than the
             // loop iterates; applying each event as its own camera update made
@@ -1277,10 +1333,13 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
-        if (AppRuntime::flushPlayerBalloonInput(!debug_camera && !display.resolution_menu &&
-                !AppRuntime::playerOperatorOpen() && !ImGui::GetIO().WantCaptureMouse &&
-                (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0)) {
-            frame_cycle.requestRedraw();
+        {
+            const Game::PlayerInputContext input_context = makeInputContext();
+            for (const auto& hooks : Game::registry().hooks()) {
+                if (hooks.flush_input && hooks.flush_input(input_context)) {
+                    frame_cycle.requestRedraw();
+                }
+            }
         }
         if (debug_orbit_x != 0.0f || debug_orbit_y != 0.0f) {
             rtapi::orbitCamera(-debug_orbit_x * 0.25f, -debug_orbit_y * 0.25f);
@@ -1331,7 +1390,11 @@ int main(int argc, char* argv[]) {
 #else
             false;
 #endif
-        if (!gameplay_paused && !debug_camera && viewer->hasScene() && state->scene.camera) {
+        AppRuntime::thirdPersonController().setSuspended(
+            gameplay_paused || debug_camera || display.resolution_menu ||
+            AppRuntime::playerOperatorOpen() || AppRuntime::playerVideoCardEnabled());
+        if (!gameplay_paused && !debug_camera && viewer->hasScene() && state->scene.camera &&
+            !AppRuntime::thirdPersonController().config().enabled) {
             if (AppRuntime::boundedCamera().tick(
                     dt_seconds, *state->scene.camera, AppRuntime::playerVideoCardEnabled())) {
                 g_camera_dirty = true;
@@ -1451,6 +1514,9 @@ int main(int argc, char* argv[]) {
             drawStartupFailureNotice(classifyStartupNotice(*viewer));
             AppRuntime::drawPlayerOperator(renderer);
 #endif
+            if (!gameplay_paused && !debug_camera && state->scene.camera) {
+                Game::drawPlayerInteractionHint(*state->scene.camera);
+            }
             frame_cycle.endUiFrame();
 
             if (frame_cycle.present()) {
@@ -1522,12 +1588,22 @@ int main(int argc, char* argv[]) {
     // window or Windows wait cursor while Vulkan/scene teardown runs. The HWND
     // stays valid until destroyMainWindowAndImGui() destroys it after Vulkan.
     const auto shutdown_t0 = Clock::now();
+#ifndef __ANDROID__
+    if (third_person_mouse_relative) {
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_ShowCursor(SDL_ENABLE);
+    }
+#endif
     if (window) {
         SDL_HideWindow(window);
     }
 
     // Same order as Studio: IPC stops before the facade it enqueues into.
-    AppRuntime::cancelPlayerBalloonInput();
+    for (const auto& hooks : Game::registry().hooks()) {
+        if (hooks.cancel_input) {
+            hooks.cancel_input();
+        }
+    }
     rtipc::stop();
     const auto shutdown_t1 = Clock::now();
     AppRuntime::playerSceneLoad().setPresenter({});

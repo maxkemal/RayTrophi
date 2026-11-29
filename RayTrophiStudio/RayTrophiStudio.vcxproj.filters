@@ -8,6 +8,12 @@
     <ClCompile Include="source\src\Api\RtApiCharacter.cpp" />
     <ClCompile Include="source\src\Api\RtPythonExternalBody.cpp" />
     <ClCompile Include="source\src\Game\GameRules.cpp" />
+    <ClCompile Include="source\src\Game\GameDesign.cpp" />
+    <ClCompile Include="source\src\Game\GameModule.cpp" />
+    <ClCompile Include="source\src\Paint\PaintGameModule.cpp" />
+    <ClCompile Include="source\src\Paint\PaintPlayerInput.cpp" />
+    <ClCompile Include="source\src\Paint\PaintPlayerSettings.cpp" />
+    <ClCompile Include="source\src\Core\AppGameModules.cpp" />
     <ClCompile Include="source\src\Game\GameSession.cpp" />
     <ClCompile Include="source\src\Game\GameRuntime.cpp" />
     <ClCompile Include="source\src\Api\RtApiBodyPose.cpp" />

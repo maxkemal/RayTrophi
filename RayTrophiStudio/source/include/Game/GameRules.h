@@ -3,6 +3,7 @@
 #include "json.hpp"
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Game {
@@ -11,6 +12,8 @@ struct RuleAction {
     Event event;
 };
 
+using CueReady = bool (*)(const void*, std::string_view);
+
 class Rules {
   public:
     bool configure(const nlohmann::json &rules, std::string &error);
@@ -18,6 +21,8 @@ class Rules {
                   std::vector<RuleAction> &output);
     nlohmann::json snapshot() const;
     void resetHistory();
+    bool hasMatchingCue(const Event& event, const std::string& state, double time,
+                        const void* context, CueReady ready) const;
 
   private:
     struct Rule {

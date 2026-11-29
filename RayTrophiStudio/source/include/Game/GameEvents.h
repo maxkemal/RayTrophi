@@ -30,6 +30,7 @@ struct Event {
     float       normal[3]   = { 0.0f, 1.0f, 0.0f };
     float       value = 0.0f;  // event-specific magnitude (speed in m/s, count, ratio)
     double      time_s = 0.0;  // game clock seconds at the producer
+    bool legacy_audio_played = false; // compatibility fallback already sounded this event
 };
 
 namespace detail {

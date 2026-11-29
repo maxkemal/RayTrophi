@@ -54,7 +54,7 @@ set(RT_DEP_LIST RT_SDL2_DIR RT_SDL2_IMAGE_DIR)
 set(RT_DEP_RT_SDL2_DIR_TARGET SDL2)
 set(RT_DEP_RT_SDL2_IMAGE_DIR_TARGET SDL2_image)
 
-# Player sources (866, of which 5 are Android stubs).
+# Player sources (873, of which 5 are Android stubs).
 set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/external/imgui-knobs/imgui-knobs.cpp"
     "${RT_PROJECT_DIR}/external/imgui/imgui.cpp"
@@ -469,6 +469,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanVolumeStageSplit.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanVolumeTemporal.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/AppFrame.cpp"
+    "${RT_PROJECT_DIR}/source/src/Core/AppGameModules.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/AppWindow.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/Autosave.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/FatalSignalTrace.cpp"
@@ -478,6 +479,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Core/PlayerGameSettings.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/PlayerMain.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/PlayerOperator.cpp"
+    "${RT_PROJECT_DIR}/source/src/Core/PlayerThirdPersonController.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/ProjectManager.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/ProjectTimelineReset.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/RenderStateManager.cpp"
@@ -489,6 +491,8 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Core/VulkanSceneSync.cpp"
     "${RT_PROJECT_DIR}/source/src/Device/SimulationComputeVulkan.cpp"
     "${RT_PROJECT_DIR}/source/src/Device/SimulationPipelineCache.cpp"
+    "${RT_PROJECT_DIR}/source/src/Game/GameDesign.cpp"
+    "${RT_PROJECT_DIR}/source/src/Game/GameModule.cpp"
     "${RT_PROJECT_DIR}/source/src/Game/GameRules.cpp"
     "${RT_PROJECT_DIR}/source/src/Game/GameRuntime.cpp"
     "${RT_PROJECT_DIR}/source/src/Game/GameSession.cpp"
@@ -540,15 +544,18 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonEffects.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonInteraction.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonPaintDemo.cpp"
-    "${RT_PROJECT_DIR}/source/src/Paint/GameDesign.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenGameObjects.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenGamePlacement.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenObjectMotion.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenPaintSafety.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenPlayerCollision.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/MeshPaintAdapter.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/PaintDesign.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/PaintGameModule.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/PaintLayerStack.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/PaintModeState.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/PaintPlayerInput.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/PaintPlayerSettings.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/PaintTextureSet.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/TerrainPaintAdapter.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/WetPaintGeometryBake.cpp"
@@ -1026,6 +1033,8 @@ set(RT_PLAYER_EXCEPTION_SOURCES
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenObjectMotion.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenPaintSafety.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenPlayerCollision.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/PaintPlayerInput.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/PaintPlayerSettings.cpp"
     "${RT_PROJECT_DIR}/source/src/Physics/Fluid/MatterAudioGasGpu.cpp"
     "${RT_PROJECT_DIR}/source/src/Physics/Fluid/MatterAudioTelemetry.cpp"
     "${RT_PROJECT_DIR}/source/src/Physics/SubstanceCatalogue.cpp"

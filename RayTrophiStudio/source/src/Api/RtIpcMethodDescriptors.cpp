@@ -2931,13 +2931,42 @@ static const MethodDescriptor desc_forcefield_types = {
 };
 static const MethodRegistration reg_forcefield_types(desc_forcefield_types);
 
+static const MethodParam params_game_input_inject[] = {
+    {"config", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_game_input_inject = {
+    "game.input_inject", "game",
+    "Inject virtual third-person player input (move, look, action, sprint, interact) for scripted playtests",
+    "Empty config or status_only=true only returns the virtual input queue status. Otherwise requires the third-person controller to be ready, no final render job running, and (Studio only) an active game.playtest. Fields: move [x,y] numbers, look_delta [dx,dy] numbers, action string forward|back|left|right|sprint|interact (sets the matching axis or flag), sprint bool, interact bool, duration_s number (how long the command holds), clear bool (drop queued input first), replace bool (replace instead of append). Fails when the queue is full. Returns the virtual input status.",
+    "write", "SceneWrite", false, "any",
+    "game|input|inject|playtest|player|controller|move|look",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_input_inject, 1,
+    true
+};
+static const MethodRegistration reg_game_input_inject(desc_game_input_inject);
+
+static const MethodDescriptor desc_game_modules = {
+    "game.modules", "game",
+    "List registered game modules with their rule action types and event types",
+    "Read-only view of Game::registry(): {modules: [ids], actions: [{type, module}], events: [{type, module}], hooks: [{module, phases: [lifecycle phase names the module implements, e.g. before_project_open, after_project_open, setup_pending, reconcile, apply_setup, live_tick, surface_tick, frame_end, publish]}]}. Engine-generic entries belong to game.core; a game module (paint = the balloon paint room) owns its own. Use it to verify a module registered; a missing action or event type means game.rules / game.post_event will reject it.",
+    "read", "Read", false, "any",
+    "game|modules",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_game_modules(desc_game_modules);
+
 static const MethodParam params_game_playtest[] = {
     {"operation", "string", false, "", "status", nullptr, "string", false},
 };
 static const MethodDescriptor desc_game_playtest = {
     "game.playtest", "game",
     "Run the game inside Studio the way the Player runs it (start | stop | status); Studio only",
-    "operation start: live simulation clock (the previous mode is remembered), the balloon demo started when its design says autostart (as a Player project load does), particles drawn ONLY as billboards - the RT instance pools (one slot per SoA slot, dead slots at scale 0) are collapsed in place, so the raster viewport no longer draws droplets twice (2026-11-18: 266k instances for four 62k droplet pools) - and the main loop keeps stepping at ~30 Hz while the window is in the background (any live simulation does since 2026-11-18; before, a background Studio slept 500 ms between events). stop: restores the previous clock mode and stops a demo the play test started; paint and balloons stay. status: {active, mode timeline|live, seconds, particles billboards|scene, background steps|sleeps, session_configured, demo {prepared, running, started_by_playtest}}. The Game panel's Play in Studio button calls the same core. Not on the Player pipe: the Player always runs this way.",
+    "operation start: live simulation clock (the previous mode is remembered), the balloon demo started when its design says autostart (as a Player project load does), particles drawn ONLY as billboards - the RT instance pools (one slot per SoA slot, dead slots at scale 0) are collapsed in place, so the raster viewport no longer draws droplets twice (2026-11-18: 266k instances for four 62k droplet pools) - and the main loop keeps stepping at ~30 Hz while the window is in the background (any live simulation does since 2026-11-18; before, a background Studio slept 500 ms between events). stop: restores the previous clock mode and stops a demo the play test started; paint and balloons stay. status: {active, mode timeline|live, seconds, particles billboards|scene, background steps|sleeps, session_configured, third_person_ready, modules {<module>: module play test status; paint: {prepared, running, started_by_playtest}}}. The Game panel's Play in Studio button calls the same core. Not on the Player pipe: the Player always runs this way.",
     "write", "SceneWrite", false, "any",
     "game|playtest|play|studio|live|billboard|background",
     nullptr,
@@ -4072,6 +4101,23 @@ static const MethodDescriptor desc_lights_rename = {
 };
 static const MethodRegistration reg_lights_rename(desc_lights_rename);
 
+static const MethodParam params_lights_set_cast_shadows[] = {
+    {"cast_shadows", "bool", true, "", nullptr, nullptr, "bool", false},
+    {"index", "int", true, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_lights_set_cast_shadows = {
+    "lights.set_cast_shadows", "lights",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "lights|set|cast|shadows",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_lights_set_cast_shadows, 2,
+    false
+};
+static const MethodRegistration reg_lights_set_cast_shadows(desc_lights_set_cast_shadows);
+
 static const MethodParam params_lights_set_color[] = {
     {"color", "vec3", true, "", nullptr, nullptr, "vec3", false},
     {"index", "int", true, "", nullptr, nullptr, "number", false},
@@ -4105,6 +4151,23 @@ static const MethodDescriptor desc_lights_set_direction = {
     true
 };
 static const MethodRegistration reg_lights_set_direction(desc_lights_set_direction);
+
+static const MethodParam params_lights_set_distance_falloff[] = {
+    {"distance_falloff", "float", true, "", nullptr, nullptr, "number", false},
+    {"index", "int", true, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_lights_set_distance_falloff = {
+    "lights.set_distance_falloff", "lights",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "lights|set|distance|falloff",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_lights_set_distance_falloff, 2,
+    false
+};
+static const MethodRegistration reg_lights_set_distance_falloff(desc_lights_set_distance_falloff);
 
 static const MethodParam params_lights_set_intensity[] = {
     {"index", "int", true, "", nullptr, nullptr, "number", false},
@@ -4174,42 +4237,6 @@ static const MethodDescriptor desc_lights_set_visible = {
     true
 };
 static const MethodRegistration reg_lights_set_visible(desc_lights_set_visible);
-
-static const MethodParam params_lights_set_cast_shadows[] = {
-    {"index", "int", true, "", nullptr, nullptr, "number", false},
-    {"cast_shadows", "bool", true, "", nullptr, nullptr, "bool", false},
-};
-static const MethodDescriptor desc_lights_set_cast_shadows = {
-    "lights.set_cast_shadows", "lights",
-    "Enable or disable shadow casting for a light",
-    nullptr,
-    "write", "SceneWrite", false, "any",
-    "lights|set|cast_shadows|shadow|lighting",
-    nullptr,
-    nullptr, nullptr, nullptr, nullptr,
-    params_lights_set_cast_shadows, 2,
-    true
-};
-static const MethodRegistration reg_lights_set_cast_shadows(desc_lights_set_cast_shadows);
-
-static const MethodParam params_lights_set_distance_falloff[] = {
-    {"index", "int", true, "", nullptr, nullptr, "number", false},
-    {"distance_falloff", "float", true,
-     "Distance falloff exponent (0.0..2.0, 2.0 = inverse-square)",
-     nullptr, nullptr, "number", false},
-};
-static const MethodDescriptor desc_lights_set_distance_falloff = {
-    "lights.set_distance_falloff", "lights",
-    "Set per-light distance falloff exponent (0.0..2.0, default 2.0 = inverse-square)",
-    nullptr,
-    "write", "SceneWrite", false, "any",
-    "lights|set|distance_falloff|falloff|attenuation|lighting",
-    nullptr,
-    nullptr, nullptr, nullptr, nullptr,
-    params_lights_set_distance_falloff, 2,
-    true
-};
-static const MethodRegistration reg_lights_set_distance_falloff(desc_lights_set_distance_falloff);
 
 static const MethodParam params_material_assign[] = {
     {"material_name", "string", true, "", nullptr, nullptr, "string", false},
@@ -5351,6 +5378,32 @@ static const MethodDescriptor desc_nodes_types = {
     true
 };
 static const MethodRegistration reg_nodes_types(desc_nodes_types);
+
+static const MethodDescriptor desc_observe_check_invariants = {
+    "observe.check_invariants", "observe",
+    "Check scene invariants (finite bounds, grounded on terrain, no interpenetration) and list violations",
+    "checks array of strings from bounds_finite|grounded_on_terrain|no_interpenetration (default all three). ground_tolerance >=0 (0.5) is the allowed gap above terrain, max_violations 1..512 (64) caps the reported list. Read only; use after game.input_inject or physics steps to catch objects that fell through, floated or exploded.",
+    "read", "Read", false, "any",
+    "observe|check|invariants|validation|terrain|collision|qa",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_observe_check_invariants(desc_observe_check_invariants);
+
+static const MethodDescriptor desc_observe_spatial = {
+    "observe.spatial", "observe",
+    "Read a bounded spatial listing of scene objects around a point, with frustum, visibility and physics filters",
+    "Filters: prefix name prefix, in_frustum_only, visible_only, physics_only (booleans, default false), radius around center (0 = no radius limit), center [x,y,z] (default camera position), max_items 1..2048 (256). Returns {total_objects, count, truncated, objects[]}. Read only; does not modify the scene.",
+    "read", "Read", false, "any",
+    "observe|spatial|objects|frustum|visibility|physics",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_observe_spatial(desc_observe_spatial);
 
 static const MethodParam params_paint_add_layer[] = {
     {"object", "string", true, "", nullptr, nullptr, "string", false},

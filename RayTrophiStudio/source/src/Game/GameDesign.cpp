@@ -1,0 +1,338 @@
+#include "Game/GameDesign.h"
+#include "Audio/AudioService.h"
+#include "AnimationController.h"
+#include "Core/PlayerThirdPersonController.h"
+#include "Game/GameModule.h"
+#include "Game/GameRuntime.h"
+#include "globals.h"
+#include "scene_data.h"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <unordered_set>
+
+namespace Game {
+namespace {
+
+using json = nlohmann::json;
+
+json pending_design;          // null: nothing queued
+json authored_controller;     // null: no authored profile (legacy fallback)
+json authored_interaction_targets = json::array();
+json authored_audio_cues = json::array();
+std::uint64_t authored_interaction_revision = 0;
+std::uint64_t checked_interaction_geometry = 0;
+constexpr size_t kMaxInteractionTargets = 128;
+std::string apply_status; // generic sections only; modules keep their own
+
+} // namespace
+
+json saveGameDesign(const std::string& project_filepath,
+                    const std::string& source_project_filepath) {
+    std::vector<json> fragments;
+    for (const auto& hooks : registry().hooks()) {
+        if (!hooks.design_save) {
+            continue;
+        }
+        json fragment = hooks.design_save(project_filepath, source_project_filepath);
+        if (fragment.is_object()) {
+            fragments.push_back(std::move(fragment));
+        } else if (!fragment.is_null()) {
+            SCENE_LOG_ERROR("[GameDesign] module " + hooks.module +
+                            " returned a non-object design fragment; ignored");
+        }
+    }
+    if (fragments.empty() && authored_controller.is_null() &&
+        authored_interaction_targets.empty() && authored_audio_cues.empty() &&
+        authoredSession().is_null()) {
+        return nullptr;
+    }
+    json design = {{"version", 1}};
+    if (!authored_controller.is_null()) {
+        design["third_person_controller"] = authored_controller;
+    }
+    if (!authored_interaction_targets.empty()) {
+        design["interaction_targets"] = authored_interaction_targets;
+    }
+    if (!authored_audio_cues.empty()) {
+        design["audio_cues"] = authored_audio_cues;
+    }
+    if (!authoredSession().is_null()) {
+        design["game_session"] = authoredSession();
+    }
+    for (const auto& fragment : fragments) {
+        for (auto it = fragment.begin(); it != fragment.end(); ++it) {
+            if (design.contains(it.key())) {
+                SCENE_LOG_ERROR("[GameDesign] design section key collision, module section "
+                                "skipped: " + it.key());
+                continue;
+            }
+            design[it.key()] = it.value();
+        }
+    }
+    return design;
+}
+
+void gameDesignSaved(const json& saved_design) {
+    if (saved_design.is_null()) {
+        return;
+    }
+    for (const auto& hooks : registry().hooks()) {
+        if (hooks.design_saved) {
+            hooks.design_saved(saved_design);
+        }
+    }
+}
+
+void queueGameDesign(const json& design) {
+    pending_design = design.is_object() ? design : json();
+    authored_controller = design.is_object()
+        ? design.value("third_person_controller", json()) : json();
+    authored_interaction_targets.clear();
+    authored_audio_cues.clear();
+    ++authored_interaction_revision;
+    apply_status.clear();
+    for (const auto& hooks : registry().hooks()) {
+        if (hooks.design_reset) {
+            hooks.design_reset(false);
+        }
+    }
+}
+
+void resetGameDesign() {
+    authored_controller = json();
+    authored_interaction_targets.clear();
+    authored_audio_cues.clear();
+    ++authored_interaction_revision;
+    pending_design = json();
+    apply_status.clear();
+    for (const auto& hooks : registry().hooks()) {
+        if (hooks.design_reset) {
+            hooks.design_reset(true);
+        }
+    }
+}
+
+const json& authoredThirdPersonController() {
+    return authored_controller;
+}
+
+const json& authoredAudioCues() {
+    return authored_audio_cues;
+}
+
+bool setAuthoredAudioCues(SceneData& scene, const json& cues, std::string& error) {
+    if (!cues.is_array()) {
+        error = "audio cues must be an array";
+        return false;
+    }
+    if (!scene.audio) {
+        error = "audio service unavailable";
+        return false;
+    }
+    try {
+        auto authored = cues;
+        const auto status = scene.audio->invoke("cue_prepare", {{"cues", authored}});
+        if (!authored.empty() && !status.value("ready", false)) {
+            error = status.value("reason", std::string("audio cue preparation failed"));
+            return false;
+        }
+        authored_audio_cues = std::move(authored);
+        return true;
+    } catch (const std::exception& exception) {
+        error = exception.what();
+        return false;
+    }
+}
+
+const json& authoredInteractionTargets() {
+    return authored_interaction_targets;
+}
+
+std::uint64_t authoredInteractionRevision() {
+    return authored_interaction_revision;
+}
+
+bool setAuthoredInteractionTargets(SceneData& scene, const json& targets, std::string& error) {
+    if (!targets.is_array() || targets.size() > kMaxInteractionTargets) {
+        error = "interaction targets must be an array of at most 128 entries";
+        return false;
+    }
+    json canonical = json::array();
+    std::unordered_set<std::string> objects;
+    const auto found = authored_controller.find("colliders");
+    const auto* colliders = found != authored_controller.end() && found->is_array()
+        ? &*found : nullptr;
+    for (const auto& target : targets) {
+        if (!target.is_object() || !target.contains("object") ||
+            !target.at("object").is_string() || !target.contains("type") ||
+            !target.at("type").is_string()) {
+            error = "each interaction target requires string object and type fields";
+            return false;
+        }
+        const auto& object = target.at("object").get_ref<const std::string&>();
+        const auto& type = target.at("type").get_ref<const std::string&>();
+        if (type != "door") {
+            error = "unsupported interaction target type: " + type;
+            return false;
+        }
+        for (auto it = target.begin(); it != target.end(); ++it) {
+            if (it.key() != "object" && it.key() != "type" && it.key() != "open_yaw_degrees") {
+                error = "unknown door setting: " + it.key();
+                return false;
+            }
+        }
+        const auto* mesh = object.empty() ? nullptr : scene.getFlatNodeMesh(object);
+        if (!mesh || !mesh->transform || scene.isEditorPendingDeleteObjectName(object)) {
+            error = "door requires an existing flat mesh with a transform: " + object;
+            return false;
+        }
+        if (!objects.insert(object).second) {
+            error = "duplicate interaction target: " + object;
+            return false;
+        }
+        if (colliders && std::find(colliders->begin(), colliders->end(), object) !=
+                colliders->end()) {
+            error = "door cannot be a static player collider: " + object;
+            return false;
+        }
+        double yaw = 90.0;
+        if (target.contains("open_yaw_degrees")) {
+            const auto& value = target.at("open_yaw_degrees");
+            yaw = value.is_number() ? value.get<double>() : 0.0;
+        }
+        if (!std::isfinite(yaw) || std::abs(yaw) < 0.1 || std::abs(yaw) > 180.0) {
+            error = "door opening angle must be between 0.1 and 180 degrees in either direction";
+            return false;
+        }
+        canonical.push_back({{"object", object}, {"type", type}, {"open_yaw_degrees", yaw}});
+    }
+    authored_interaction_targets = std::move(canonical);
+    checked_interaction_geometry = g_scene_geometry_generation.load(std::memory_order_acquire);
+    ++authored_interaction_revision;
+    return true;
+}
+
+bool setAuthoredThirdPersonController(SceneData& scene, const json& config,
+                                      std::string& error) {
+    try {
+        const auto profile = AppRuntime::parseThirdPersonConfig(config);
+        if (profile.enabled) {
+            const auto actor = std::find_if(scene.importedModelContexts.begin(),
+                scene.importedModelContexts.end(), [&](const auto& model) {
+                    return model.importName == profile.character;
+                });
+            if (actor == scene.importedModelContexts.end() || !actor->animator) {
+                throw std::invalid_argument("animated character not found: " + profile.character);
+            }
+            const auto& available = actor->animator->getAllClips();
+            for (size_t i = 0; i < AppRuntime::thirdPersonClipSlots.size(); ++i) {
+                const auto* slot = AppRuntime::thirdPersonClipSlots[i];
+                const auto& name = profile.animation_clips[i];
+                const bool required = i < 3 || !name.empty();
+                if (required && std::none_of(available.begin(), available.end(),
+                        [&](const auto& clip) {
+                            return name.empty()
+                                ? (clip.name == slot || clip.name == profile.character + "_" + slot)
+                                : clip.name == name;
+                        })) {
+                    throw std::invalid_argument(std::string("missing animation clip for ") +
+                                                slot + ": " + (name.empty() ? slot : name));
+                }
+            }
+            for (const auto& collider : profile.colliders) {
+                if (!scene.getFlatNodeMesh(collider)) {
+                    throw std::invalid_argument("flat collider not found: " + collider);
+                }
+                if (std::any_of(authored_interaction_targets.begin(),
+                                authored_interaction_targets.end(), [&](const auto& target) {
+                                    return target.at("object") == collider;
+                                })) {
+                    throw std::invalid_argument("door cannot be a static player collider: " +
+                                                collider);
+                }
+            }
+        }
+        authored_controller = AppRuntime::thirdPersonConfigJson(profile);
+        return true;
+    } catch (const std::exception& exception) {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool gameDesignPending() {
+    return pending_design.is_object();
+}
+
+std::string gameDesignStatus() {
+    return apply_status;
+}
+
+bool reconcileGameDesign(SceneData& scene) {
+    // Do not prune during project replacement: its flat nodes are still loading.
+    if (pending_design.is_object() || scene.isSimulationBaking()) {
+        return false;
+    }
+    bool targets_changed = false;
+    const auto geometry = g_scene_geometry_generation.load(std::memory_order_acquire);
+    const bool check_meshes = geometry != checked_interaction_geometry;
+    checked_interaction_geometry = geometry;
+    auto target = authored_interaction_targets.begin();
+    while (target != authored_interaction_targets.end()) {
+        const auto& object = target->at("object").get_ref<const std::string&>();
+        if (scene.isEditorPendingDeleteObjectName(object) ||
+            (check_meshes && !scene.getFlatNodeMesh(object))) {
+            target = authored_interaction_targets.erase(target);
+            ++authored_interaction_revision;
+            targets_changed = true;
+        } else {
+            ++target;
+        }
+    }
+    return targets_changed;
+}
+
+void tickGameDesign(SceneData& scene) {
+    if (!pending_design.is_object()) {
+        return;
+    }
+    const json design = std::move(pending_design);
+    pending_design = json();
+    std::string problems;
+    const std::function<void(const std::string&)> note = [&problems](const std::string& text) {
+        if (!problems.empty()) problems += "; ";
+        problems += text;
+    };
+    if (design.contains("audio_cues")) {
+        std::string error;
+        if (!setAuthoredAudioCues(scene, design.at("audio_cues"), error)) {
+            note("audio cues: " + error);
+        }
+    }
+    if (design.contains("game_session")) {
+        std::string error;
+        if (!setAuthoredSession(scene, design.at("game_session"), error)) {
+            note(error);
+        }
+    }
+    if (design.contains("interaction_targets")) {
+        std::string error;
+        if (!setAuthoredInteractionTargets(scene, design.at("interaction_targets"), error)) {
+            note(error);
+        }
+    }
+    // Module sections: each module applies only its own keys.
+    for (const auto& hooks : registry().hooks()) {
+        if (hooks.design_apply) {
+            hooks.design_apply(scene, design, note);
+        }
+    }
+    apply_status = problems.empty() ? std::string() : "problems: " + problems;
+    if (!problems.empty()) {
+        SCENE_LOG_WARN("[GameDesign] " + apply_status);
+    }
+}
+
+} // namespace Game

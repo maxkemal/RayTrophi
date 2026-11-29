@@ -4,6 +4,7 @@
 #endif
 #include <sstream>
 #include "Core/RuntimeSceneViewer.h"
+#include "Core/PlayerThirdPersonController.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Core/PlayerSceneLoad.h"
 #ifdef RT_PLAYER
@@ -15,8 +16,8 @@
 #include "Core/VulkanSceneSync.h"
 #include "Core/RuntimeSimulationClock.h"
 #include "PostProcess/PostService.h"
-#include "Paint/WetPaintGpu.h"
-#include "Paint/GameDesign.h"
+#include "Game/GameModule.h"
+#include "Game/GameRuntime.h"
 #include "Backend/VulkanViewportBackend.h"
 #include "ProjectManager.h"
 #include "InstanceManager.h"
@@ -43,7 +44,6 @@
 #include <exception>
 #include <algorithm>
 #include <chrono>
-#include "Paint/BalloonPaintDemo.h"
 
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 extern bool g_camera_dirty;
@@ -285,6 +285,9 @@ rtapi::Result RuntimeSceneViewer::prepareScene() {
     if (!context_.scene.camera) {
         return rtapi::Result::fail("project has no active camera");
     }
+    if (!Game::preparePlayerController(context_.scene)) {
+        return rtapi::Result::fail("Player third-person setup: missing actor, clips or collision meshes");
+    }
     if (context_.renderer.getHairSystem().getGroomCount() != 0) {
         return rtapi::Result::fail("unsupported_in_player_scene: hair runtime");
     }
@@ -416,7 +419,10 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
         context_.selection.clearSelection();
         // Same canonical parser/flat data loader used by Studio and rt.project.open.
         g_dense_mesh_as_hittable = true;
-        Paint::resetBalloonPaintDemo();
+        for (const auto& hooks : Game::registry().hooks()) {
+            if (hooks.before_project_open) hooks.before_project_open();
+        }
+        AppRuntime::thirdPersonController().configure({});
         load.checkpoint(15, "project_data");
         if (!ProjectManager::getInstance().openProject(path, context_.scene,
                 context_.render_settings, context_.renderer, backend_,
@@ -437,9 +443,16 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
             load.checkpoint(72, "game_setup");
             // The project's own game design wins; the .balloons.json sidecar is
             // the older self-contained form, read only when there is none.
-            const bool sidecar_ok = Paint::gameDesignPending() ||
-                Paint::loadBalloonPaintProject(context_.scene, path, error_);
-            if (sidecar_ok) {
+            bool modules_ok = true;
+            for (const auto& hooks : Game::registry().hooks()) {
+                if (hooks.after_project_open &&
+                    !hooks.after_project_open(context_.scene, path, error_)) {
+                    modules_ok = false;
+                    break;
+                }
+            }
+            if (modules_ok) {
+                Game::loadPlayerController(path);
                 load.checkpoint(80, "scene_setup");
                 const auto preparation = prepareScene();
                 if (!preparation.ok) {
@@ -460,7 +473,7 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
         refresh_requested_ = true;
         last_open_error_.clear();
         rtapi::notifySceneLoaded();
-        if (Paint::gameDesignPending()) {
+        if (Game::modulesSetupPending()) {
             load.checkpoint(91, "game_design");
         } else {
             load.checkpoint(97, "first_frame");
@@ -547,6 +560,14 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // uses the shared viewport service below, not the static SoA sculpt refit.
     animation_time_s_ += dt_seconds > 0.0f
         ? (std::min)(static_cast<double>(dt_seconds), 0.25) : 0.0;
+    const auto third_person = Game::tickPlayerController(scene, dt_seconds);
+    if (third_person.camera) {
+        g_camera_dirty = true;
+        refresh_requested_ = true;
+    }
+    if (third_person.actor) {
+        g_gpu_refit_pending = true;
+    }
     const bool animated = context_.renderer.updateAnimationState(
         scene, static_cast<float>(animation_time_s_), false, false);
     ++animation_ticks_;
@@ -558,8 +579,8 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         RTPERF_FRAME_SCOPE("player.advance.simulation_tick");
         return simulationClock().tick(scene, input);
     }();
-    if (load.busy() && load.stage() == "game_design" && !Paint::gameDesignPending()) {
-        const std::string status = Paint::gameDesignStatus();
+    if (load.busy() && load.stage() == "game_design" && !Game::modulesSetupPending()) {
+        const std::string status = Game::modulesSetupStatus();
         load.setDetail(status);
         load.checkpoint(97, "first_frame", status);
         refresh_requested_ = true;
@@ -570,7 +591,8 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         SCENE_LOG_WARN("[Player] Simulation stopped: " + simulation_error_);
     }
 
-    bool changed = clock.render_updated || animated;
+    bool changed = clock.render_updated || animated || third_person.actor ||
+                   third_person.interaction_hint;
     // Same write-back servicing as Studio's frame tail, raster branch only.
     if (g_geometry_deform_pending) {
         g_geometry_deform_pending = false;
@@ -672,15 +694,20 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     }
     // GPU wet paint: the clock ticked it above; after the material sync so a
     // freshly bound paint texture is resident before the device copy.
-    if (const int published = Paint::wetPaintGpu().publish(nullptr, backend_)) {
-        if (published & Paint::kWetPaintPublishedHost) {
+    {
+        std::vector<std::uint16_t> published_materials;
+        bool published = false;
+        for (const auto& hooks : Game::registry().hooks()) {
+            if (hooks.publish && hooks.publish(backend_, published_materials)) published = true;
+        }
+        if (published) {
             // The brush's per-stroke sync: the painted slot + dirty region only.
-            for (const uint16_t material_id : Paint::wetPaintGpu().hostPublishedMaterials()) {
+            for (const std::uint16_t material_id : published_materials) {
                 context_.renderer.updateBackendMaterial(scene, material_id, backend_);
             }
+            ++wet_paint_publishes_;
+            changed = true;
         }
-        ++wet_paint_publishes_;
-        changed = true;
     }
     if (g_lights_dirty) {
         backend_->setLights(scene.lights);
@@ -901,6 +928,8 @@ nlohmann::json RuntimeSceneViewer::status() const {
     Backend::RasterFrameTelemetry telemetry;
     const bool measured = backend_ && backend_->getInteractiveViewportFrameTelemetry(telemetry) &&
                           telemetry.available;
+    const auto& controller = AppRuntime::thirdPersonController();
+    const Vec3& feet = controller.position();
     nlohmann::json result = {
         {"host_active", true}, {"host", "player"},
         {"loader_api", loader_api_ ? nlohmann::json(Backend::vulkanApiString(loader_api_))
@@ -911,6 +940,9 @@ nlohmann::json RuntimeSceneViewer::status() const {
         {"rendering_supported", true}, {"animation_playback", true},
         {"animation_ticks", animation_ticks_}, {"animation_updates", animation_updates_},
         {"animation_skin_sync_calls", animation_skin_sync_calls_},
+        {"third_person", {{"enabled", controller.config().enabled},
+                          {"ready", controller.ready()},
+                          {"position", {feet.x, feet.y, feet.z}}}},
         {"scene_ready", scene_ready_}, {"frame_available", frame_available_},
         {"render_pending", needsFrame()},
         {"project_path", project_path_}, {"scene_revision", scene_revision_},

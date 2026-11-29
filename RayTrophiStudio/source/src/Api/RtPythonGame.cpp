@@ -1,5 +1,6 @@
 #include "RtPythonGame.h"
 #include "Api/RtApiGame.h"
+#include "Api/RtApiObserve.h"
 #include "RtPyCommon.h"
 
 namespace py = pybind11;
@@ -15,7 +16,7 @@ py::object toPython(const nlohmann::json &value) {
 
 namespace rtpy {
 void registerGameBindings(py::module_ &module) {
-    auto game = module.def_submodule("game", "Shared room rules and session state");
+    auto game = module.def_submodule("game", "Shared game sessions and authored player profiles");
     game.def(
         "session",
         [](const std::string &operation, const py::dict &config) {
@@ -23,7 +24,12 @@ void registerGameBindings(py::module_ &module) {
             requireResult(rtapi::gameSessionCommand(operation, fromPython(config), output));
             return toPython(output);
         },
-        py::arg("operation") = "status", py::arg("config") = py::dict());
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Use controller.status or controller.configure for the project player profile. "
+        "Set its input_bindings to customize physical keys and mouse buttons. "
+        "Use authored.status, authored.configure or authored.clear for saved game rules. "
+        "Use audio_cues.status, audio_cues.configure or audio_cues.preview for prepared game sounds. "
+        "Use interaction.status, interaction.configure or interaction.use for interactions.");
     game.def(
         "post_event",
         [](const py::dict &event) { requireResult(rtapi::postGameEvent(fromPython(event))); },
@@ -41,5 +47,40 @@ void registerGameBindings(py::module_ &module) {
         requireResult(rtapi::getGameRules(output));
         return toPython(output);
     });
+    game.def("modules", [] {
+        nlohmann::json output;
+        requireResult(rtapi::gameModules(output));
+        return toPython(output);
+    }, "List registered game modules with their action and event types.");
+    game.def(
+        "input_inject",
+        [](const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameInputInject(fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("config") = py::dict(),
+        "Inject virtual player input (move, look_delta, action, sprint, interact, "
+        "duration_s, replace, clear) without requiring OS window focus.");
+
+    auto observe = module.def_submodule("observe", "Bulk spatial observation and scene invariants");
+    observe.def(
+        "spatial",
+        [](const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::observeSpatial(fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("config") = py::dict(),
+        "Return bulk spatial summary (world AABBs, centers, frustum visibility, physics) in one call.");
+    observe.def(
+        "check_invariants",
+        [](const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::observeCheckInvariants(fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("config") = py::dict(),
+        "Run engine-side scene invariants (bounds_finite, grounded_on_terrain, no_interpenetration).");
 }
 } // namespace rtpy

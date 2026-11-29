@@ -14,12 +14,12 @@ namespace AppRuntime {
 // scene camera so players never clip behind walls or lose body-tracking
 // calibration.
 struct BoundedCameraController {
-    // At the room entrance (dolly = 0) keep look angles very tight so the open front edges
-    // never expose the outside HDRI; widen smoothly as the camera moves deeper into the room.
-    static constexpr float kHomeMaxYawDeg = 6.0f;
-    static constexpr float kDeepMaxYawDeg = 38.0f;
-    static constexpr float kHomeMaxPitchDeg = 4.0f;
-    static constexpr float kDeepMaxPitchDeg = 18.0f;
+    // Camera is authored inside the room, so allow generous side-wall look-around even at
+    // dolly = 0, and widen smoothly as the camera moves deeper into the room.
+    static constexpr float kHomeMaxYawDeg = 28.0f;
+    static constexpr float kDeepMaxYawDeg = 45.0f;
+    static constexpr float kHomeMaxPitchDeg = 12.0f;
+    static constexpr float kDeepMaxPitchDeg = 22.0f;
     static constexpr float kMinDolly = 0.0f;
     static constexpr float kMaxDolly = 4.0f;
     static constexpr float kMaxLateralOffset = 1.8f;
@@ -117,7 +117,7 @@ struct BoundedCameraController {
         rmb_dragging = false;
     }
 
-    bool handleEvent(const SDL_Event& event, bool balloon_held) {
+    bool handleEvent(const SDL_Event& event, bool input_captured) {
         if (event.type == SDL_WINDOWEVENT &&
             event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
             rmb_dragging = false;
@@ -144,7 +144,7 @@ struct BoundedCameraController {
             target_pitch_deg = clampValue(target_pitch_deg - dy * 0.15f, -max_pitch, max_pitch);
             return true;
         }
-        if (event.type == SDL_MOUSEWHEEL && !balloon_held) {
+        if (event.type == SDL_MOUSEWHEEL && !input_captured) {
             const int direction = (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) ? -1 : 1;
             const float step = static_cast<float>(event.wheel.y * direction);
             if (step != 0.0f) {
@@ -157,7 +157,7 @@ struct BoundedCameraController {
             }
             return false;
         }
-        if (event.type == SDL_MULTIGESTURE && !balloon_held &&
+        if (event.type == SDL_MULTIGESTURE && !input_captured &&
             event.mgesture.numFingers == 2) {
             if (std::isfinite(event.mgesture.dDist) && event.mgesture.dDist != 0.0f) {
                 target_dolly = clampValue(

@@ -1,96 +1,197 @@
 #include "Game/GameRuntime.h"
+#include "GameDoors.h"
 #include "Game/GameSession.h"
+#include "Game/GameModule.h"
+#include "Game/InteractionTargetScorer.h"
+#include "Camera.h"
+#include "Core/PlayerThirdPersonController.h"
+#include "Game/GameDesign.h"
+#include "Transform.h"
+#include "globals.h"
+#include "imgui.h"
+#include "../Physics/Jolt/JoltWorld.h"
+#ifndef RT_PLAYER
+#include "AnimationController.h"
+#include "Animation/RigPoseView.h"
+#include "Api/RtApi.h"
+#include "Api/RtApiGame.h"
+#endif
 #include "Input/ExternalBodyRig.h"
-#include "Paint/WetPaintGpu.h"
-#include "Paint/BalloonPaintDemo.h"
 #include "TriangleMesh.h"
 #include "scene_data.h"
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <optional>
 
 namespace Game {
 namespace {
 double coverage_time = 0.0;
-double last_coverage = 0.0;
+// Module-reported game metrics (see ModuleHooks::sample_metrics); only "coverage"
+// is consumed by the session today.
+std::map<std::string, double, std::less<>> metrics;
 double contact_time = 0.0;
 std::vector<std::string> contact_targets;
+nlohmann::json authored_session;
+bool authored_session_active = false;
+struct PreviousSession {
+    Session session;
+    double coverage_time;
+    std::map<std::string, double, std::less<>> metrics;
+    double contact_time;
+    std::vector<std::string> targets;
+};
+std::optional<PreviousSession> previous_session;
+
+bool collectContactTargets(SceneData& scene, const nlohmann::json& config,
+                           std::vector<std::string>& targets, std::string& error) {
+    if (!config.contains("contact_targets") || !config["contact_targets"].is_array()) {
+        return true;
+    }
+    for (const auto& value : config["contact_targets"]) {
+        if (!value.is_string()) {
+            error = "contact_target_requires_name";
+            return false;
+        }
+        const auto& name = value.get_ref<const std::string&>();
+        if (!scene.getFlatNodeMesh(name)) {
+            error = "unknown_flat_contact_target: " + name;
+            return false;
+        }
+        targets.push_back(name);
+    }
+    return true;
+}
+
+using RayTrophiSim::JoltIntegration::JoltWorld;
+using RayTrophiSim::JoltIntegration::RaycastHit;
+
+struct DoorTarget {
+    std::string object;
+    std::weak_ptr<Transform> transform;
+    Matrix4x4 closed_pose;
+    Vec3 center{0.0f};
+    float yaw = 0.0f;
+    bool open = false;
+};
+std::vector<DoorTarget> doors;
+std::uint64_t door_revision = 0;
+
+bool resetDoors() {
+    bool changed = false;
+    for (auto& door : doors) {
+        if (auto transform = door.open ? door.transform.lock() : nullptr) {
+            transform->setCurrent(door.closed_pose);
+            changed = true;
+        }
+    }
+    doors.clear();
+    door_revision = 0;
+    return changed;
+}
+
+void updateDoors(SceneData& scene, std::uint64_t revision) {
+    if (revision == door_revision) {
+        return;
+    }
+    g_gpu_refit_pending |= resetDoors();
+    door_revision = revision;
+    for (const auto& entry : Game::authoredInteractionTargets()) {
+        DoorTarget door;
+        door.object = entry.at("object").get<std::string>();
+        const auto* mesh = scene.getFlatNodeMesh(door.object);
+        if (!mesh || !mesh->geometry || !mesh->transform) {
+            continue;
+        }
+        const auto* vertices = mesh->geometry->get_positions_orig();
+        const auto count = mesh->geometry->get_positions_orig_count();
+        if (!vertices || count == 0) {
+            continue;
+        }
+        Vec3 lo = vertices[0];
+        Vec3 hi = lo;
+        for (size_t i = 1; i < count; ++i) {
+            for (int axis = 0; axis < 3; ++axis) {
+                lo[axis] = (std::min)(lo[axis], vertices[i][axis]);
+                hi[axis] = (std::max)(hi[axis], vertices[i][axis]);
+            }
+        }
+        door.center = (lo + hi) * .5f;
+        door.transform = mesh->transform;
+        door.closed_pose = mesh->transform->current;
+        door.yaw = entry.at("open_yaw_degrees").get<float>() * .01745329252f;
+        doors.push_back(std::move(door));
+    }
+}
+
+struct InteractionQuery {
+    const JoltWorld& collision;
+    const Vec3& player;
+    const InteractionTargetScorer& scorer;
+    InteractionTarget target;
+    float best_score = -1.f;
+
+    void consider(InteractionTarget candidate, float radius) {
+        const float score = scorer.score(candidate.position, radius);
+        if (score < 0.f || score <= best_score) {
+            return;
+        }
+        const Vec3 offset = candidate.position - player;
+        const float length = offset.length();
+        const float ray_length = length - radius - .04f;
+        RaycastHit hit;
+        if (ray_length > 0.f &&
+            collision.raycast(player, offset / length, ray_length, hit)) {
+            return;
+        }
+        best_score = score;
+        target = candidate;
+    }
+};
+
+#ifndef RT_PLAYER
+struct StudioPlayerState {
+    std::weak_ptr<Camera> camera;
+    Vec3 eye, target, up;
+    std::string character;
+    rtapi::AnimPlaybackInfo animation;
+    bool has_animation = false;
+    bool used_graph = false;
+    bool rest_pose = false;
+    bool animation_replaced = false;
+    bool relative_mouse = false;
+    float elapsed = 0.0f;
+    float animation_origin = 0.0f;
+    bool animation_started = false;
+};
+StudioPlayerState studio_player;
+
+void releaseStudioMouse() {
+    if (studio_player.relative_mouse) {
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+        studio_player.relative_mouse = false;
+    }
+}
+#endif
 
 bool execute(SceneData &scene, const RuleAction &command, std::string &error) {
     const auto &action = command.action;
-    const auto type = action["type"].get<std::string>();
-    auto &paint = Paint::wetPaintGpu();
-    if (type == "paint.dab") {
-        if (paint.empty()) {
-            error = "paint_action_requires_wet_surfaces";
-            return false;
-        }
-        Paint::WetPaintDab dab;
-        static constexpr float colors[6][3] = {{1, 0.15f, 0.1f}, {0.1f, 0.35f, 1},
-                                               {1, 0.8f, 0.1f},  {0.1f, 0.9f, 0.3f},
-                                               {0.8f, 0.1f, 1},  {0.1f, 0.9f, 0.9f}};
-        const int color = std::max(0, command.event.person) % 6;
-        for (int axis = 0; axis < 3; ++axis) {
-            dab.position[axis] = action.contains("position") ? action["position"][axis].get<float>()
-                                                             : command.event.position[axis];
-            dab.color[axis] =
-                action.contains("color") ? action["color"][axis].get<float>() : colors[color][axis];
-        }
-        dab.radius = action["radius"].get<float>();
-        dab.amount = action["amount"].get<float>();
-        paint.queueDab(dab);
-        return true;
+    if (!action.is_object() || !action.contains("type") || !action["type"].is_string()) {
+        error = "unsupported_rule_action";
+        return false;
     }
-    if (type == "paint.reset") {
-        last_coverage = 0.0;
-        return paint.empty() || paint.resetPaint();
+    const ActionSpec *spec = registry().findAction(action["type"].get_ref<const std::string &>());
+    if (!spec) {
+        error = "unsupported_rule_action";
+        return false;
     }
-    if (type == "room.reset") {
-        // Paint cleared AND every popped balloon back (the balloon demo's reset;
-        // without a prepared demo it only clears the paint).
-        last_coverage = 0.0;
-        nlohmann::json output;
-        return Paint::balloonPaintCommand(scene, "reset", nlohmann::json::object(), output, error);
-    }
-    if (type == "balloon.burst") {
-        nlohmann::json output;
-        if (!Paint::balloonPaintCommand(scene, "status", nlohmann::json::object(), output, error)) {
-            return false;
-        }
-        const auto serial_before = output.value("events_total", std::uint64_t{0});
-        if (!Paint::balloonPaintCommand(scene, "burst", {{"count", action["count"]}}, output,
-                                        error)) {
-            return false;
-        }
-        if (output.value("events_total", std::uint64_t{0}) == serial_before) {
-            error = "no_balloon_available";
-            return false;
-        }
-        Event event = command.event;
-        event.type = "balloon.pop";
-        event.value = output["events"].back()["simultaneous"].get<float>();
-        postEvent(event);
-        return true;
-    }
-    if (type == "audio.play") {
-        try {
-            if (!scene.audio) {
-                error = "audio_service_unavailable";
-                return false;
-            }
-            const auto result = scene.audio->invoke("play", {{"id", action["id"]}});
-            if (result.contains("__error") || result.contains("error")) {
-                error = result.dump();
-                return false;
-            }
-            return true;
-        } catch (const std::exception &exception) {
-            error = exception.what();
-            return false;
-        }
-    }
-    error = "unsupported_rule_action";
-    return false;
+    ActionContext context{scene, command, [](std::string_view metric, double value) {
+                              metrics[std::string(metric)] = value;
+                          }};
+    return spec->execute(context, error);
 }
 
 void sampleContacts(SceneData &scene, const std::map<int, Input::BodyPerson> &people) {
@@ -148,11 +249,375 @@ PlaytestState &playtest() {
 }
 
 void resetRuntime() {
+    authored_session = nullptr;
+    authored_session_active = false;
+    previous_session.reset();
+    resetDoors();
+#ifndef RT_PLAYER
+    AppRuntime::thirdPersonController().reset();
+    // Project replacement may run on the loading thread. Release SDL capture
+    // on the next Studio frame, leaving no references into the old scene.
+    const bool captured = studio_player.relative_mouse;
+    studio_player = {};
+    studio_player.relative_mouse = captured;
+    playtest() = {};
+#endif
     Input::resetExternalBodyRigs();
     session().clear();
     Input::bodyPoses().clear();
-    coverage_time = last_coverage = contact_time = 0.0;
+    coverage_time = contact_time = 0.0;
+    metrics.clear();
     contact_targets.clear();
+    std::vector<Event> discarded;
+    drainEvents(discarded);
+}
+
+void loadPlayerController(const std::string& project_path) {
+    const auto& authored = Game::authoredThirdPersonController();
+    auto& controller = AppRuntime::thirdPersonController();
+    if (!authored.is_null()) {
+        controller.configure(AppRuntime::parseThirdPersonConfig(authored));
+        return;
+    }
+    if (!project_path.empty()) {
+        auto sidecar = std::filesystem::path(std::u8string(project_path.begin(),
+                                                          project_path.end()));
+        sidecar += ".controller.json";
+        if (std::filesystem::exists(sidecar)) {
+            std::ifstream stream(sidecar);
+            controller.configure(AppRuntime::parseThirdPersonConfig(nlohmann::json::parse(stream)));
+            return;
+        }
+    }
+    controller.configure({});
+}
+
+bool preparePlayerController(SceneData& scene) {
+    return scene.camera && AppRuntime::thirdPersonController().prepare(scene, *scene.camera);
+}
+
+AppRuntime::PlayerThirdPersonChanges tickPlayerController(SceneData& scene, float dt) {
+    return scene.camera ? AppRuntime::thirdPersonController().tick(dt, *scene.camera)
+                        : AppRuntime::PlayerThirdPersonChanges{};
+}
+
+InteractionTarget pickInteractionTarget(SceneData& scene, const JoltWorld& collision,
+    const Vec3& player, const Vec3& view_origin, const Vec3& view_direction, float reach) {
+    const InteractionTargetScorer scorer(player, view_origin, view_direction, reach);
+    InteractionQuery query{collision, player, scorer, {}};
+    for (const auto& provider : registry().interactionProviders()) {
+        provider.visit(scene, [&](const InteractionCandidate& candidate) {
+            query.consider({provider.kind, candidate.index, candidate.position,
+                            candidate.revision, provider.reach_animation},
+                           candidate.radius);
+        });
+    }
+    return query.target;
+}
+
+bool activateInteractionTarget(SceneData& scene, const InteractionTarget& target) {
+    const InteractionProvider* provider = registry().findInteractionProvider(target.kind);
+    return provider && provider->activate(scene, target);
+}
+
+namespace detail {
+void visitDoors(SceneData& scene,
+                const std::function<void(const InteractionCandidate&)>& visit) {
+    const auto revision = Game::authoredInteractionRevision();
+    updateDoors(scene, revision);
+    for (size_t i = 0; i < doors.size(); ++i) {
+        const auto& door = doors[i];
+        const auto* mesh = scene.getFlatNodeMesh(door.object);
+        if (mesh && mesh->visible && mesh->transform) {
+            visit({static_cast<int>(i),
+                   mesh->transform->getFinal().transform_point(door.center), 0.f, revision});
+        }
+    }
+}
+
+bool activateDoor(SceneData& scene, const InteractionTarget& target) {
+    if (target.index < 0 ||
+        target.revision != door_revision || door_revision != Game::authoredInteractionRevision() ||
+        static_cast<size_t>(target.index) >= doors.size()) {
+        return false;
+    }
+    auto& door = doors[static_cast<size_t>(target.index)];
+    const auto* mesh = scene.getFlatNodeMesh(door.object);
+    auto transform = door.transform.lock();
+    if (!mesh || !mesh->visible || !transform || mesh->transform != transform) {
+        return false;
+    }
+    door.open = !door.open;
+    if (door.open) {
+        const auto& base = transform->base;
+        const auto rotation = Matrix4x4::rotationY(door.yaw);
+        transform->setCurrent(door.closed_pose * base * rotation * base.inverse());
+    } else {
+        transform->setCurrent(door.closed_pose);
+    }
+    g_gpu_refit_pending = true;
+    if (session().configured()) {
+        Event event;
+        event.type = "interaction.door";
+        event.target = door.object;
+        event.position[0] = target.position.x;
+        event.position[1] = target.position.y;
+        event.position[2] = target.position.z;
+        event.value = door.open ? 1.f : 0.f;
+        postEvent(std::move(event));
+    }
+    return true;
+}
+} // namespace detail
+
+void drawPlayerInteractionHint(const Camera& camera) {
+    const auto& target = AppRuntime::thirdPersonController().interactionTarget();
+    if (!target || !ImGui::GetCurrentContext()) {
+        return;
+    }
+    const Vec3 relative = target.position - camera.lookfrom;
+    const float depth = -Vec3::dot(relative, camera.w);
+    if (depth <= .01f) {
+        return;
+    }
+    const float half_height = camera.orthographic ? camera.ortho_height * .5f :
+        depth * std::tan(camera.vfov * .00872664626f);
+    const float x = Vec3::dot(relative, camera.u) / (half_height * camera.aspect_ratio);
+    const float y = Vec3::dot(relative, camera.v) / half_height;
+    if (std::abs(x) >= 1.f || std::abs(y) >= 1.f) {
+        return;
+    }
+    const auto size = ImGui::GetIO().DisplaySize;
+    const ImVec2 center(size.x * (.5f + .5f * x), size.y * (.5f - .5f * y));
+    auto* draw = ImGui::GetForegroundDrawList();
+    draw->AddCircle(center, 11.f, IM_COL32(30, 38, 44, 185), 24, 3.f);
+    draw->AddCircle(center, 10.f, IM_COL32(255, 240, 166, 255), 24, 2.f);
+}
+
+#ifndef RT_PLAYER
+bool prepareStudioPlayer(SceneData& scene, const std::string& project_path, std::string& error) {
+    try {
+        loadPlayerController(project_path);
+        const auto& config = AppRuntime::thirdPersonController().config();
+        if (!config.enabled) {
+            return true;
+        }
+        if (!scene.camera) {
+            error = "Playtest requires an active camera";
+            return false;
+        }
+        studio_player.camera = scene.camera;
+        studio_player.eye = scene.camera->lookfrom;
+        studio_player.target = scene.camera->lookat;
+        studio_player.up = scene.camera->vup;
+        studio_player.character = config.character;
+        studio_player.has_animation = rtapi::getAnimPlayback(
+            config.character, 0, studio_player.animation).ok;
+        for (const auto& actor : scene.importedModelContexts) {
+            if (actor.importName == config.character) {
+                studio_player.used_graph = actor.useAnimGraph;
+                break;
+            }
+        }
+        studio_player.rest_pose = RigAuthoring::isRestPoseView(scene, config.character);
+        if (preparePlayerController(scene)) {
+            studio_player.animation_replaced = true;
+            g_camera_dirty = true;
+            return true;
+        }
+        error = "Playtest third-person setup: missing actor, clips or collision meshes";
+    } catch (const std::exception& exception) {
+        error = exception.what();
+    }
+    stopStudioPlayer(scene);
+    return false;
+}
+
+void stopStudioPlayer(SceneData& scene) {
+    releaseStudioMouse();
+    g_gpu_refit_pending |= resetDoors();
+    AppRuntime::thirdPersonController().configure({});
+    if (auto camera = studio_player.camera.lock()) {
+        camera->lookfrom = studio_player.eye;
+        camera->lookat = studio_player.target;
+        camera->vup = studio_player.up;
+        camera->update_camera_vectors();
+        camera->markDirty();
+        g_camera_dirty = true;
+        g_gpu_refit_pending = true;
+    }
+    if (studio_player.animation_replaced) {
+        if (studio_player.has_animation &&
+            (studio_player.animation.playing || studio_player.animation.paused) &&
+            !studio_player.animation.clip.empty()) {
+            (void)rtapi::playAnimClip(studio_player.character, studio_player.animation.clip, 0.f);
+            (void)rtapi::setAnimTime(studio_player.character, studio_player.animation.time);
+        } else {
+            (void)rtapi::stopAnimation(studio_player.character, 0.f);
+        }
+        for (auto& actor : scene.importedModelContexts) {
+            if (actor.importName == studio_player.character) {
+                actor.useAnimGraph = studio_player.used_graph;
+                if (actor.animator && studio_player.has_animation) {
+                    actor.animator->setPaused(studio_player.animation.paused);
+                }
+                break;
+            }
+        }
+        if (studio_player.rest_pose) {
+            std::string ignored;
+            (void)RigAuthoring::setPoseView(scene, studio_player.character, "rest", ignored);
+        }
+    }
+    studio_player = {};
+}
+
+bool routeStudioPlaytestInput(const SDL_Event& event, bool blocked) {
+    auto& controller = AppRuntime::thirdPersonController();
+    if (!playtestActive() || !controller.ready()) {
+        return false;
+    }
+    if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+        controller.clearInput();
+        releaseStudioMouse();
+        return false;
+    }
+    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE &&
+        (!blocked || studio_player.relative_mouse)) {
+        nlohmann::json output;
+        return rtapi::gamePlaytest("stop", output).ok;
+    }
+    if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
+        (event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI))) {
+        controller.clearInput();
+        return false;
+    }
+    if (!blocked || studio_player.relative_mouse) {
+        if (controller.handleEvent(event, false)) {
+            return true;
+        }
+        if (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP ||
+            event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEWHEEL) {
+            return true;
+        }
+    } else if (event.type == SDL_KEYUP || event.type == SDL_MOUSEBUTTONUP) {
+        controller.clearInput();
+    }
+    return false;
+}
+
+bool tickStudioPlayer(SceneData& scene, float dt, bool blocked) {
+    auto& controller = AppRuntime::thirdPersonController();
+    if (!playtestActive() || !controller.ready()) {
+        releaseStudioMouse();
+        return false;
+    }
+    if (blocked && !controller.hasVirtualInput()) {
+        releaseStudioMouse();
+        controller.setSuspended(true);
+        return false;
+    }
+    controller.setSuspended(false);
+    if (blocked) {
+        releaseStudioMouse();
+    } else if (controller.config().mouse_look_without_button && !studio_player.relative_mouse) {
+        studio_player.relative_mouse = SDL_SetRelativeMouseMode(SDL_TRUE) == 0;
+    }
+    studio_player.elapsed += std::clamp(dt, 0.0f, 0.25f);
+    const auto changed = tickPlayerController(scene, dt);
+    g_camera_dirty |= changed.camera;
+    g_gpu_refit_pending |= changed.actor;
+    return true;
+}
+
+bool studioPlayerOwnsCamera() {
+    return playtestActive() && AppRuntime::thirdPersonController().ready();
+}
+
+bool studioPlayerOwnsInteraction() {
+    const auto& controller = AppRuntime::thirdPersonController();
+    return studioPlayerOwnsCamera() && controller.config().reach_distance > 0.0f;
+}
+
+float studioPlayerAnimationTime(float timeline_time) {
+    if (!playtestActive() || !AppRuntime::thirdPersonController().ready()) {
+        return timeline_time;
+    }
+    if (!studio_player.animation_started) {
+        studio_player.animation_origin = timeline_time - studio_player.elapsed;
+        studio_player.animation_started = true;
+    }
+    return studio_player.animation_origin + studio_player.elapsed;
+}
+#endif
+
+const nlohmann::json& authoredSession() {
+    return authored_session;
+}
+
+bool setAuthoredSession(SceneData& scene, const nlohmann::json& config, std::string& error) {
+    if (config.is_null()) {
+        authored_session = nullptr;
+        return true;
+    }
+    if (!config.is_object() ||
+        (config.contains("start_on_play") && !config["start_on_play"].is_boolean())) {
+        error = "game_session requires an object and a boolean start_on_play";
+        return false;
+    }
+    auto runtime_config = config;
+    const bool start_on_play = runtime_config.value("start_on_play", true);
+    runtime_config.erase("start_on_play");
+    Session candidate;
+    nlohmann::json snapshot;
+    std::vector<std::string> targets;
+    if (!candidate.command("configure", runtime_config, snapshot, error) ||
+        !collectContactTargets(scene, runtime_config, targets, error)) {
+        return false;
+    }
+    authored_session = std::move(snapshot["config"]);
+    authored_session["start_on_play"] = start_on_play;
+    return true;
+}
+
+bool startAuthoredSession(SceneData& scene, std::string& error) {
+    if (authored_session_active || authored_session.is_null()) {
+        return true;
+    }
+    auto runtime_config = authored_session;
+    const bool start = runtime_config.value("start_on_play", true);
+    runtime_config.erase("start_on_play");
+    Session candidate;
+    nlohmann::json output;
+    std::vector<std::string> targets;
+    if (!candidate.command("configure", runtime_config, output, error) ||
+        !collectContactTargets(scene, runtime_config, targets, error) ||
+        (start && !candidate.command("start", nlohmann::json::object(), output, error))) {
+        return false;
+    }
+    previous_session.emplace(PreviousSession{std::move(session()), coverage_time, metrics,
+                                              contact_time, std::move(contact_targets)});
+    session() = std::move(candidate);
+    contact_targets = std::move(targets);
+    coverage_time = contact_time = 0.0;
+    metrics.clear();
+    std::vector<Event> discarded;
+    drainEvents(discarded);
+    authored_session_active = true;
+    return true;
+}
+
+void endAuthoredSession() {
+    if (!authored_session_active) {
+        return;
+    }
+    session() = std::move(previous_session->session);
+    coverage_time = previous_session->coverage_time;
+    metrics = std::move(previous_session->metrics);
+    contact_time = previous_session->contact_time;
+    contact_targets = std::move(previous_session->targets);
+    previous_session.reset();
+    authored_session_active = false;
     std::vector<Event> discarded;
     drainEvents(discarded);
 }
@@ -160,32 +625,16 @@ void resetRuntime() {
 bool runtimeCommand(SceneData &scene, const std::string &operation, const nlohmann::json &config,
                     nlohmann::json &output, std::string &error) {
     std::vector<std::string> targets;
-    if (operation == "configure" && config.contains("contact_targets") &&
-        config["contact_targets"].is_array()) {
-        for (const auto &value : config["contact_targets"]) {
-            if (!value.is_string()) {
-                error = "contact_target_requires_name";
-                return false;
-            }
-            const auto name = value.get<std::string>();
-            bool found = false;
-            for (const auto &object : scene.world.objects) {
-                const auto mesh = std::dynamic_pointer_cast<TriangleMesh>(object);
-                found = found || (mesh && mesh->nodeName == name);
-            }
-            if (!found) {
-                error = "unknown_flat_contact_target: " + name;
-                return false;
-            }
-            targets.push_back(name);
-        }
+    if (operation == "configure" && !collectContactTargets(scene, config, targets, error)) {
+        return false;
     }
     if (!session().command(operation, config, output, error)) {
         return false;
     }
     if (operation == "configure") {
         contact_targets = std::move(targets);
-        coverage_time = last_coverage = contact_time = 0.0;
+        coverage_time = contact_time = 0.0;
+        metrics.clear();
         std::vector<Event> discarded;
         drainEvents(discarded);
     }
@@ -203,11 +652,15 @@ void tickRuntime(SceneData &scene, double dt) {
     }
     coverage_time += std::min(dt, 0.25);
     contact_time += std::min(dt, 0.25);
-    if (coverage_time >= 0.5 && !Paint::wetPaintGpu().empty()) {
+    if (coverage_time >= 0.5) {
         coverage_time = 0.0;
-        Paint::WetPaintCoverage coverage;
-        if (Paint::wetPaintGpu().coverage(scene, coverage, /*allow_stale=*/true)) {
-            last_coverage = coverage.ratio;
+        const MetricSink sink = [](std::string_view metric, double value) {
+            metrics[std::string(metric)] = value;
+        };
+        for (const auto& hooks : registry().hooks()) {
+            if (hooks.sample_metrics) {
+                hooks.sample_metrics(scene, sink);
+            }
         }
     }
     const auto people = Input::bodyPoses().persons();
@@ -216,7 +669,11 @@ void tickRuntime(SceneData &scene, double dt) {
         sampleContacts(scene, people);
     }
     std::vector<RuleAction> actions;
-    session().tick(dt, people, last_coverage, actions);
+    const auto& controller = AppRuntime::thirdPersonController();
+    const auto coverage_metric = metrics.find("coverage");
+    session().tick(dt, people, coverage_metric != metrics.end() ? coverage_metric->second : 0.0,
+                   actions,
+                   controller.ready() ? &controller.position() : nullptr);
     for (const auto &action : actions) {
         std::string error;
         const bool ok = execute(scene, action, error);
@@ -226,11 +683,8 @@ void tickRuntime(SceneData &scene, double dt) {
 
 bool postExternalEvent(const nlohmann::json &value, std::string &error) {
     try {
-        static const std::set<std::string> types = {
-            "gesture.stomp", "gesture.arms_up", "gesture.reach",      "contact", "zone.enter",
-            "zone.exit",     "balloon.pop",     "coverage.threshold", "timer",   "session.state"};
         if (!value.is_object() || !value.contains("type") || !value["type"].is_string() ||
-            !types.count(value["type"].get<std::string>())) {
+            !registry().hasEventType(value["type"].get_ref<const std::string &>())) {
             error = "invalid_game_event_type";
             return false;
         }

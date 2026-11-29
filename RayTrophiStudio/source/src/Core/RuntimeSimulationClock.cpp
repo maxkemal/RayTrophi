@@ -3,10 +3,9 @@
 
 #include "Backend/VulkanBackend.h"
 #include "Fluid/GasInventoryGpu.h"
-#include "Paint/WetPaintGpu.h"
-#include "Paint/BalloonPaintDemo.h"
-#include "Paint/GameDesign.h"
+#include "Game/GameModule.h"
 #include "Game/GameRuntime.h"
+#include "globals.h"
 #include "PerfProfile.h"
 #include "scene_data.h"
 
@@ -22,17 +21,14 @@ SimulationClock& simulationClock() {
 
 namespace {
 
-// GPU wet paint (Paint/WetPaintGpu.h) is not a timeline simulation: it runs on
-// wall/game time whenever a surface exists, with or without a sim runtime, and
-// idles (no dispatch) when nothing is wet and nothing arrives. Returns true when
-// the paint changed this tick.
-bool tickWetPaint(SceneData& scene, float dt) {
-    Paint::WetPaintGpu& paint = Paint::wetPaintGpu();
-    if (paint.empty()) return false;
-    RTPERF_FRAME_SCOPE("simulation.wet_paint");
-    if (!paint.tick(scene, dt)) return false;
-    const Paint::WetPaintStats& st = paint.stats();
-    return st.stamped_texels > 0 || st.ticked_tiles > 0;
+// Timeless surface work of every game module (e.g. wet paint): runs with or
+// without a simulation runtime. Returns true when any surface changed.
+bool tickSurfaces(SceneData& scene, float dt) {
+    bool changed = false;
+    for (const auto& hooks : Game::registry().hooks()) {
+        if (hooks.surface_tick && hooks.surface_tick(scene, dt)) changed = true;
+    }
+    return changed;
 }
 
 } // namespace
@@ -40,12 +36,26 @@ bool tickWetPaint(SceneData& scene, float dt) {
 SimulationClockResult SimulationClock::tick(SceneData& scene, const SimulationClockInput& input) {
     SimulationClockResult result;
     if (!input.render_owns_sim && !scene.isSimulationBaking()) {
-        result.render_updated = Paint::reconcileGameDesign(scene);
+        for (const auto& hooks : Game::registry().hooks()) {
+            if (hooks.reconcile) result.render_updated |= hooks.reconcile(scene);
+        }
     }
-    if (Paint::gameDesignPending() && !input.render_owns_sim) {
+    if (Game::modulesSetupPending() && !input.render_owns_sim) {
         // A just-opened project's game design (paint surfaces, demo). Applied
         // here, not in the loader, so it lands on a ready scene in both apps.
-        Paint::tickGameDesign(scene);
+        for (const auto& hooks : Game::registry().hooks()) {
+            if (hooks.setup_pending && hooks.apply_setup && hooks.setup_pending()) {
+                hooks.apply_setup(scene);
+            }
+        }
+#ifdef RT_PLAYER
+        if (!Game::modulesSetupPending()) {
+            std::string error;
+            if (!Game::startAuthoredSession(scene, error)) {
+                SCENE_LOG_WARN("[Game] " + error);
+            }
+        }
+#endif
         result.render_updated = true;
     }
 
@@ -69,11 +79,12 @@ SimulationClockResult SimulationClock::tick(SceneData& scene, const SimulationCl
         Game::tickRuntime(scene, input.dt_seconds);
     }
     if (input.live_mode && !input.ui_editing) {
-        RTPERF_FRAME_SCOPE("simulation.balloon_demo");
-        Paint::tickBalloonPaintDemo(scene, input.dt_seconds);
+        for (const auto& hooks : Game::registry().hooks()) {
+            if (hooks.live_tick) hooks.live_tick(scene, input.dt_seconds);
+        }
     }
     if (!scene.anySimulationRuntimeEnabled()) {
-        if (tickWetPaint(scene, std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f))) {
+        if (tickSurfaces(scene, std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f))) {
             result.render_updated = true;
             ++stats_.render_updates;
         }
@@ -157,7 +168,7 @@ SimulationClockResult SimulationClock::tick(SceneData& scene, const SimulationCl
     // baked/scrubbed frame). A frozen timeline lets the render converge and idle.
     result.render_updated = input.live_mode || scene.simulation_render_updated;
     // After the particle step, so this frame's contact events are stamped.
-    if (tickWetPaint(scene, dt)) {
+    if (tickSurfaces(scene, dt)) {
         result.render_updated = true;
     }
     if (defer_submit) {
@@ -169,8 +180,11 @@ SimulationClockResult SimulationClock::tick(SceneData& scene, const SimulationCl
     if (result.render_updated) {
         ++stats_.render_updates;
     }
-    Paint::observeBalloonPaintFrame(std::chrono::duration<double, std::milli>(
-        std::chrono::steady_clock::now() - demo_frame_start).count(), input.dt_seconds);
+    const double frame_ms = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - demo_frame_start).count();
+    for (const auto& hooks : Game::registry().hooks()) {
+        if (hooks.frame_end) hooks.frame_end(frame_ms, input.dt_seconds);
+    }
     return result;
 }
 

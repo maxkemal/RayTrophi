@@ -462,6 +462,9 @@ void SceneUI::handleMouseSelection(UIContext& ctx) {
         // top-left of the window, the frame the selection ray below uses too).
         // Nothing is selected while the game runs.
         if (Game::playtestActive()) {
+            if (Game::studioPlayerOwnsInteraction()) {
+                return;
+            }
             const ImGuiIO& io = ImGui::GetIO();
             if (io.DisplaySize.x > 0.0f && io.DisplaySize.y > 0.0f) {
                 const float px = std::clamp(io.MousePos.x / io.DisplaySize.x, 0.0f, 1.0f);

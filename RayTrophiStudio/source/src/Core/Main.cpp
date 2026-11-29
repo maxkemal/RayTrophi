@@ -3085,6 +3085,12 @@ int main(int argc, char* argv[]) try {
             }
             const bool python_console_captures_input =
                 rtpython::wantsInputCapture() || rtapi::renderOutputPending();
+            if (!ui.scene_loading.load() &&
+                Game::routeStudioPlaytestInput(e, input_locked || python_console_captures_input ||
+                    ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP)
+                        ? ImGui::GetIO().WantCaptureKeyboard : ImGui::GetIO().WantCaptureMouse))) {
+                continue;
+            }
 
             if (e.type == SDL_KEYDOWN) {
                 // ===================================================================
@@ -4129,7 +4135,15 @@ int main(int argc, char* argv[]) try {
         // =========================================================================
         // NORMAL UI & RENDER LOOP (Starts here)
         // =========================================================================
+        if (Game::tickStudioPlayer(scene, ImGui::GetIO().DeltaTime,
+                input_locked || rtpython::wantsInputCapture() ||
+                (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) == 0)) {
+            start_render = true;
+        }
         frame_cycle.beginUiFrame();
+        if (Game::playtestActive() && scene.camera) {
+            Game::drawPlayerInteractionHint(*scene.camera);
+        }
         ui_ctx.ray_texture = raytrace_texture;
         
         start_render |= syncStudioPlayPaintShading(ui.viewport_settings.shading_mode);
@@ -4463,6 +4477,7 @@ int main(int argc, char* argv[]) try {
                               (rendering_in_progress && ui_ctx.is_animation_mode);
 
         if (mouse_control_enabled && scene.camera && !keyboard_locked &&
+            !Game::studioPlayerOwnsCamera() &&
             !rtpython::wantsInputCapture() && !rtapi::renderOutputPending() &&
             !UvEditorUI::capturesShortcuts() &&
             !ImGui::GetIO().WantTextInput) {
@@ -4950,7 +4965,7 @@ int main(int argc, char* argv[]) try {
                     if (fps <= 0.0f) fps = 24.0f;
                     int start_f = ui_ctx.render_settings.animation_start_frame;
                     int current_f = ui_ctx.render_settings.animation_playback_frame;
-                    float time = (current_f - start_f) / fps;
+                    float time = Game::studioPlayerAnimationTime((current_f - start_f) / fps);
 
                     // Allow GPU render path when:
                     // 1. A GPU backend is actually active, OR
@@ -6530,7 +6545,8 @@ int main(int argc, char* argv[]) try {
                 if (fps <= 0.0f) fps = 24.0f;
                 
                 int start_frame = ui_ctx.render_settings.animation_start_frame;
-                float time = (current_playback_frame - start_frame) / fps;
+                float time = Game::studioPlayerAnimationTime(
+                    (current_playback_frame - start_frame) / fps);
                 
                 // PERFORMANCE OPTIMIZATION: 
                 // Check if ANY animation data exists (file-based OR manual keyframes)
