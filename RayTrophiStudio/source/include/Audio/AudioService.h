@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace audio {
@@ -20,6 +21,7 @@ public:
     AudioService& operator=(const AudioService&) = delete;
 
     nlohmann::json invoke(const std::string& operation, const nlohmann::json& params);
+    bool hasPreparedCue(std::string_view id) const noexcept;
     nlohmann::json snapshot() const;
     void restore(const nlohmann::json& data, const std::filesystem::path& base = {});
     nlohmann::json save(const std::filesystem::path& project) const;

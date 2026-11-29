@@ -7,8 +7,10 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 #ifdef _WIN32
 #include <Windows.h>
@@ -41,40 +43,180 @@ void word(std::ofstream& stream, std::uint32_t value, unsigned bytes) {
         stream.put(static_cast<char>((value >> (index * 8)) & 255));
     }
 }
-}
+enum class Voice { Tone, Wind, Metal, Wood, Balloon, Latch, Chime };
 
-json synthesisPresets() {
-    return {{"version", 1}, {"sample_rate", rate}, {"channels", 1},
-        {"presets", json::array({
-            {{"id", "tone"}, {"name", "Tone"}, {"frequency_hz", 440}, {"decay_seconds", 1.0}},
-            {{"id", "wind"}, {"name", "Wind texture"}, {"frequency_hz", 220}, {"decay_seconds", 1.0}},
-            {{"id", "metal"}, {"name", "Metal impact"}, {"frequency_hz", 330}, {"decay_seconds", 0.8}},
-            {{"id", "wood"}, {"name", "Wood impact"}, {"frequency_hz", 180}, {"decay_seconds", 0.15}}
-        })}};
-}
+struct Preset {
+    const char* id;
+    const char* name;
+    Voice voice;
+    double duration;
+    double frequency;
+    double decay;
+    double listed_decay;
+};
 
-json generateSyntheticAudio(const json& params) {
+constexpr Preset presets[] = {
+    {"tone", "Tone", Voice::Tone, 2, 440, .8, 1},
+    {"wind", "Wind texture", Voice::Wind, 2, 220, .8, 1},
+    {"metal", "Metal impact", Voice::Metal, 2, 330, .8, .8},
+    {"wood", "Wood impact", Voice::Wood, 2, 180, .15, .15},
+    {"balloon_pop", "Balloon pop", Voice::Balloon, .18, 185, .045, .045},
+    {"door_latch", "Door latch", Voice::Latch, .2, 295, .053, .053},
+    {"zone_chime", "Zone chime", Voice::Chime, .36, 495, .095, .095},
+};
+
+struct Recipe {
+    const Preset& preset;
+    double duration;
+    double frequency;
+    double decay;
+    double brightness;
+    double gain;
+    std::uint32_t seed;
+};
+
+Recipe parseRecipe(const json& params, bool allowPath) {
     require(params.is_object(), "Synthesis parameters must be an object");
-    const std::vector<std::string> allowed = {"path", "preset", "duration_seconds", "seed",
-        "frequency_hz", "decay_seconds", "brightness", "gain"};
+    constexpr const char* allowed[] = {"preset", "duration_seconds", "seed", "frequency_hz",
+        "decay_seconds", "brightness", "gain"};
     for (auto entry = params.begin(); entry != params.end(); ++entry) {
-        require(std::find(allowed.begin(), allowed.end(), entry.key()) != allowed.end(),
+        require((allowPath && entry.key() == "path") ||
+                    std::find(std::begin(allowed), std::end(allowed), entry.key()) != std::end(allowed),
                 "Unknown synthesis parameter");
     }
-    const std::string preset = params.value("preset", std::string("metal"));
-    require(preset == "tone" || preset == "wind" || preset == "metal" || preset == "wood",
-            "Unknown synthesis preset");
-    const double duration = number(params, "duration_seconds", 2, 0.05, 10);
-    const double frequency = number(params, "frequency_hz", preset == "wood" ? 180 :
-        preset == "tone" ? 440 : preset == "wind" ? 220 : 330, 20, 4000);
-    const double decay = number(params, "decay_seconds", preset == "wood" ? 0.15 : 0.8, 0.01, 10);
-    const double brightness = number(params, "brightness", 0.5, 0, 1);
-    const double gain = number(params, "gain", 0.5, 0, 1);
+    const std::string name = params.value("preset", std::string("metal"));
+    const auto* preset = std::find_if(std::begin(presets), std::end(presets),
+        [&](const Preset& value) { return value.id == name; });
+    require(preset != std::end(presets), "Unknown synthesis preset");
     if (params.contains("seed")) {
         require(params.at("seed").is_number_integer(), "Synthesis seed must be an integer");
     }
-    const double seedValue = number(params, "seed", 1, 0, 4294967295.0);
-    const auto seed = static_cast<std::uint32_t>(seedValue);
+    return {*preset, number(params, "duration_seconds", preset->duration, .05, 10),
+        number(params, "frequency_hz", preset->frequency, 20, 4000),
+        number(params, "decay_seconds", preset->decay, .01, 10),
+        number(params, "brightness", .5, 0, 1), number(params, "gain", .5, 0, 1),
+        static_cast<std::uint32_t>(number(params, "seed", 1, 0, 4294967295.0))};
+}
+
+double nextNoise(std::uint32_t& random) {
+    random = random * 1664525U + 1013904223U;
+    return static_cast<double>(random) / 4294967295.0 * 2 - 1;
+}
+
+double modal(double frequency, double time, double decay, double brightness, bool metal) {
+    const double ratios[3] = {1, metal ? 2.756 : 1.47, metal ? 5.404 : 2.09};
+    double value = 0;
+    for (int mode = 0; mode < 3; ++mode) {
+        value += std::sin(2 * pi * frequency * ratios[mode] * time) *
+            std::exp(-time * (1 + mode * (1 - brightness)) / decay) / (1 + mode * 1.5);
+    }
+    return value;
+}
+
+AudioPcm render(const Recipe& recipe, double* rms = nullptr) {
+    const auto frames = static_cast<std::uint32_t>(std::llround(recipe.duration * rate));
+    AudioPcm pcm{1, rate, std::vector<float>(frames)};
+    std::uint32_t random = recipe.seed;
+    // Mix the seed before deriving variations so consecutive seeds are audibly different.
+    std::uint32_t variation = recipe.seed + 0x9e3779b9U;
+    variation ^= variation >> 16;
+    variation *= 0x21f0aaadU;
+    variation ^= variation >> 15;
+    variation *= 0x735a2d97U;
+    variation ^= variation >> 15;
+    const double detune = 1 + .075 * nextNoise(variation);
+    const double timing = 1 + .18 * nextNoise(variation);
+    const double body = .55 + .14 * nextNoise(variation);
+    const double alpha = 1 - std::exp(-2 * pi * (80 + recipe.brightness * 6000) / rate);
+    double filtered = 0, peak = 0;
+    for (std::uint32_t frame = 0; frame < frames; ++frame) {
+        const double time = static_cast<double>(frame) / rate;
+        const double noise = nextNoise(random);
+        filtered += alpha * (noise - filtered);
+        double value = 0, attack = .003;
+        switch (recipe.preset.voice) {
+        case Voice::Tone:
+            value = std::sin(2 * pi * recipe.frequency * time);
+            break;
+        case Voice::Wind:
+            value = filtered * (.7 + .3 * std::sin(2 * pi * .7 * time + recipe.seed * .01));
+            break;
+        case Voice::Metal:
+        case Voice::Wood:
+            value = modal(recipe.frequency, time, recipe.decay, recipe.brightness,
+                          recipe.preset.voice == Voice::Metal);
+            value += filtered * .4 * std::exp(-time / .015);
+            break;
+        case Voice::Balloon: {
+            attack = .0006;
+            const double pressure = std::sin(2 * pi * recipe.frequency * detune *
+                                             (time + .008 * (1 - std::exp(-time * 55))));
+            value = body * pressure * std::exp(-time / (recipe.decay * timing * .5)) +
+                (.4 * filtered + (.24 + recipe.brightness * .24) * noise) *
+                    std::exp(-time / (.008 * timing));
+            break;
+        }
+        case Voice::Latch: {
+            attack = .0008;
+            const double tail = time - .021 * timing;
+            value = body * modal(recipe.frequency * detune, time, recipe.decay * .36,
+                                 recipe.brightness, true) + .32 * filtered * std::exp(-time / .008);
+            if (tail >= 0) {
+                value += .43 * modal(recipe.frequency * detune * .64, tail, recipe.decay,
+                                     recipe.brightness, false) * std::min(1.0, tail / .002);
+            }
+            break;
+        }
+        case Voice::Chime: {
+            attack = .004;
+            const double tail = time - .062 * timing;
+            const double base = recipe.frequency * detune;
+            value = body * std::sin(2 * pi * base * time) * std::exp(-time / recipe.decay);
+            if (tail >= 0) {
+                value += .62 * std::sin(2 * pi * base * 1.5 * tail) *
+                    std::exp(-tail / recipe.decay) * std::min(1.0, tail / .006);
+            }
+            break;
+        }
+        }
+        const double envelope = std::min(1.0, time / attack) *
+            std::min(1.0, static_cast<double>(frames - 1 - frame) / (rate * .02));
+        pcm.samples[frame] = static_cast<float>(value * envelope);
+        peak = std::max(peak, std::abs(static_cast<double>(pcm.samples[frame])));
+    }
+    const double scale = peak > 0 ? recipe.gain / peak : 0;
+    double sum = 0;
+    for (auto& sample : pcm.samples) {
+        sample = static_cast<float>(sample * scale);
+        if (rms) {
+            sum += static_cast<double>(sample) * sample;
+        }
+    }
+    if (rms) {
+        *rms = std::sqrt(sum / frames);
+    }
+    return pcm;
+}
+} // namespace
+
+json synthesisPresets() {
+    auto entries = json::array();
+    for (const auto& preset : presets) {
+        entries.push_back({{"id", preset.id}, {"name", preset.name},
+            {"frequency_hz", preset.frequency}, {"decay_seconds", preset.listed_decay}});
+        if (preset.duration != 2) {
+            entries.back()["duration_seconds"] = preset.duration;
+        }
+    }
+    return {{"version", 1}, {"sample_rate", rate}, {"channels", 1}, {"presets", std::move(entries)}};
+}
+
+AudioPcm renderSyntheticAudio(const json& params) {
+    return render(parseRecipe(params, false));
+}
+
+json generateSyntheticAudio(const json& params) {
+    const auto recipe = parseRecipe(params, true);
     const auto text = params.at("path").get<std::string>();
     require(!text.empty(), "Synthesis output path is required");
     const auto path = std::filesystem::path(std::u8string(text.begin(), text.end()));
@@ -83,44 +225,9 @@ json generateSyntheticAudio(const json& params) {
     require(std::filesystem::is_directory(path.parent_path()), "Output directory does not exist");
     require(!std::filesystem::exists(path), "Synthesis output already exists; choose a new path");
 
-    const auto frames = static_cast<std::uint32_t>(std::llround(duration * rate));
-    std::vector<float> samples(frames);
-    std::uint32_t random = seed;
-    double filtered = 0, peak = 0;
-    const double cutoff = 80 + brightness * 6000;
-    const double alpha = 1 - std::exp(-2 * pi * cutoff / rate);
-    for (std::uint32_t frame = 0; frame < frames; ++frame) {
-        const double time = static_cast<double>(frame) / rate;
-        random = random * 1664525U + 1013904223U;
-        const double noise = static_cast<double>(random) / 4294967295.0 * 2 - 1;
-        filtered += alpha * (noise - filtered);
-        double value = 0;
-        if (preset == "tone") {
-            value = std::sin(2 * pi * frequency * time);
-        } else if (preset == "wind") {
-            value = filtered * (0.7 + 0.3 * std::sin(2 * pi * 0.7 * time + seed * 0.01));
-        } else {
-            const bool metal = preset == "metal";
-            const double ratios[3] = {1, metal ? 2.756 : 1.47, metal ? 5.404 : 2.09};
-            for (int mode = 0; mode < 3; ++mode) {
-                value += std::sin(2 * pi * frequency * ratios[mode] * time) *
-                    std::exp(-time * (1 + mode * (1 - brightness)) / decay) /
-                    (1 + mode * 1.5);
-            }
-            value += filtered * 0.4 * std::exp(-time / 0.015);
-        }
-        // Short attack/release avoids endpoint clicks; generated files are not seamless loops.
-        const double envelope = std::min(1.0, time / 0.003) *
-            std::min(1.0, static_cast<double>(frames - 1 - frame) / (rate * 0.02));
-        samples[frame] = static_cast<float>(value * envelope);
-        peak = std::max(peak, std::abs(static_cast<double>(samples[frame])));
-    }
-    double sum = 0;
-    for (auto& sample : samples) {
-        sample = static_cast<float>(sample * (peak > 0 ? gain / peak : 0));
-        sum += static_cast<double>(sample) * sample;
-    }
-
+    double rms = 0;
+    const auto pcm = render(recipe, &rms);
+    const auto frames = static_cast<std::uint32_t>(pcm.frames());
     // Exclusive temporary file beside the destination, then no-replace publication.
     std::filesystem::path temporary;
 #ifdef _WIN32
@@ -149,7 +256,7 @@ json generateSyntheticAudio(const json& params) {
         word(output, frames, 4);
         output.write("data", 4);
         word(output, frames * 4, 4);
-        for (float sample : samples) {
+        for (float sample : pcm.samples) {
             output.write(reinterpret_cast<const char*>(&sample), sizeof(sample));
         }
         output.flush();
@@ -164,9 +271,10 @@ json generateSyntheticAudio(const json& params) {
         std::filesystem::remove(temporary, ignored);
         throw;
     }
-    return {{"path", text}, {"preset", preset}, {"seed", seed}, {"frames", frames},
+    return {{"path", text}, {"preset", recipe.preset.id}, {"seed", recipe.seed}, {"frames", frames},
         {"sample_rate", rate}, {"duration_seconds", static_cast<double>(frames) / rate},
-        {"frequency_hz", frequency}, {"decay_seconds", decay}, {"brightness", brightness},
-        {"gain", gain}, {"peak", gain}, {"rms", std::sqrt(sum / frames)}, {"version", 1}};
+        {"frequency_hz", recipe.frequency}, {"decay_seconds", recipe.decay},
+        {"brightness", recipe.brightness},
+        {"gain", recipe.gain}, {"peak", recipe.gain}, {"rms", rms}, {"version", 1}};
 }
 }

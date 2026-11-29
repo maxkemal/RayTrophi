@@ -21,7 +21,10 @@ def main():
     assets, clips = [], []
     try:
         presets = client.call("audio.synth_presets")
-        assert {p["id"] for p in presets["presets"]} == {"tone", "wind", "wood", "metal"}
+        game_presets = {"balloon_pop": 8640, "door_latch": 9600, "zone_chime": 17280}
+        assert {p["id"] for p in presets["presets"]} == {
+            "tone", "wind", "wood", "metal", *game_presets
+        }
         assert client.call("audio.export_status")["state"] != "running", "Export already active"
         with tempfile.TemporaryDirectory(prefix="rt_audio_synth_", dir=args.output_dir) as folder:
             base = Path(folder).resolve()
@@ -58,6 +61,18 @@ def main():
             assert all(map(math.isfinite, pcm))
             assert abs(max(map(abs, pcm)) - 0.25) < 1e-6
             assert pcm[0] == pcm[-1] == 0
+            for preset, frames in game_presets.items():
+                rendered = []
+                for index, seed in enumerate((29, 29, 31)):
+                    output = base / f"{preset}_{index}.wav"
+                    report = client.call("audio.synth_generate", path=str(output), preset=preset,
+                                         seed=seed)
+                    assets.append(report["asset"]["id"])
+                    assert report["synthesis"]["frames"] == frames
+                    assert 0 < report["synthesis"]["rms"] < 0.5
+                    rendered.append(output.read_bytes())
+                assert rendered[0] == rendered[1], f"{preset} seed is not deterministic"
+                assert rendered[0] != rendered[2], f"{preset} seed does not vary the sound"
             clip = client.call("audio.clip_create", asset_id=assets[0], start_seconds=85000)
             clips.append(clip["id"])
             # These canonical operations are also the timeline's live gesture path.
@@ -108,7 +123,8 @@ def main():
                 client.call("audio.asset_remove", id=identity)
             assets.clear()
         print(json.dumps({"passed": True, "checks": ["presets", "atomic invalid input",
-            "deterministic PCM", "output protection", "peak and endpoints", "waveform",
+            "deterministic PCM and game cue variations", "output protection",
+            "peak and endpoints", "waveform",
             "canonical move/bus/gain/fades/split", "source-aware resize and explicit loop"]}, indent=2))
     finally:
         for identity in clips:

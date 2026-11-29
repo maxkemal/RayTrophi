@@ -41,6 +41,7 @@
 #include "../../../external/miniaudio/miniaudio.h"
 #undef MINIAUDIO_IMPLEMENTATION
 #include "Audio/AudioMixerRuntime.h"
+#include "Audio/AudioPreparedCues.h"
 
 #include <algorithm>
 #include <array>
@@ -119,10 +120,12 @@ struct AudioService::Impl {
         json event;
         double bytes = 0;
         bool held = false;
+        std::unique_ptr<PreparedCueBuffer> cueBuffer;
     };
     // Transient positional voices: thunder strikes and play_at one-shots (an
     // event carrying "source_id"). Each plays once at its own position.
     std::vector<ThunderVoice> thunderVoices;
+    PreparedAudioCues preparedCues;
     std::uint64_t oneShotSerial = 0;
     std::string thunderError;
 
@@ -198,7 +201,7 @@ struct AudioService::Impl {
                 runtime.at("direction"), gain, runtime.at("effective_pitch").get<float>()));
         }
         for (const auto& voice : thunderVoices) {
-            if (ma_sound_is_playing(voice.sound.get())) {
+            if (!voice.cueBuffer && ma_sound_is_playing(voice.sound.get())) {
                 voices.push_back(capturedVoice("thunder/" + voice.event.at("key").get<std::string>(),
                     voice.event, *voice.sound, voice.event.at("position"), json::array({0, 0, -1}),
                     voice.event.at("gain"), voice.event.at("pitch")));
@@ -513,7 +516,7 @@ const std::vector<std::string>& AudioService::operations() {
         "design_destination", "design_catalogue", "design_analyze", "design_waveform",
         "design_effect_visual", "design_undo", "design_redo", "design_reuse",
         "workspace_get", "workspace_update", "synth_presets", "synth_generate",
-        "telemetry_get", "telemetry_update"};
+        "telemetry_get", "telemetry_update", "cue_prepare", "cue_play", "cue_status"};
     return names;
 }
 
@@ -731,7 +734,13 @@ std::vector<std::string> AudioService::parameters(const std::string& op) {
     if (op == "thunder_event") {
         return {"key", "position", "intensity", "age_seconds"};
     }
-    if (op == "play_at") {
+    if (op == "cue_prepare") {
+        return {"cues"};
+    }
+    if (op == "cue_status") {
+        return {};
+    }
+    if (op == "play_at" || op == "cue_play") {
         return {"id", "position", "gain", "pitch"};
     }
     if (op == "list" || op == "status" || op == "stop_all" || op == "preview_stop" ||
@@ -1040,6 +1049,17 @@ json AudioService::invoke(const std::string& op, const json& p) {
     }
     if (op == "synth_presets") {
         return synthesisPresets();
+    }
+    if (op == "cue_prepare") {
+        s.preparedCues.prepare(p.at("cues"));
+        s.preparedCues.prewarmDevice(s);
+        return s.preparedCues.status();
+    }
+    if (op == "cue_play") {
+        return s.preparedCues.play(s, p, validateAudioVector(p, "position", json::array({0, 0, 0})));
+    }
+    if (op == "cue_status") {
+        return s.preparedCues.status();
     }
     if (op == "synth_generate") {
         const auto report = generateSyntheticAudio(p);
@@ -1668,6 +1688,10 @@ json AudioService::invoke(const std::string& op, const json& p) {
     return {{"ok", true}};
 }
 
+bool AudioService::hasPreparedCue(std::string_view id) const noexcept {
+    return impl_->preparedCues.contains(id);
+}
+
 json AudioService::snapshot() const {
     return impl_->data;
 }
@@ -1681,6 +1705,7 @@ void AudioService::acousticPreviewResult(const std::string& id, const json& repo
 }
 
 void AudioService::clear() {
+    impl_->preparedCues = {};
     impl_->acousticPreview = AcousticPreview{};
     impl_->workspace = defaultAudioWorkspace();
     impl_->capture.cancel();
@@ -1806,6 +1831,7 @@ void AudioService::restore(const json& input, const std::filesystem::path& base)
     impl_->failedAt.clear();
     impl_->autoErrors.clear();
     ++impl_->generation;
+    impl_->preparedCues = {};
     impl_->data = std::move(candidate.data);
     bool selectedClipExists = false;
     for (const auto& clip : impl_->data.at("clips")) {
@@ -1960,16 +1986,16 @@ void AudioService::resetThunder() {
 
 void AudioService::tickThunder() {
     auto& s = *impl_;
-    if (s.transport.paused()) {
-        return;
-    }
     for (auto it = s.thunderVoices.begin(); it != s.thunderVoices.end();) {
-        if (ma_sound_at_end(it->sound.get())) {
+        if (!it->held && ma_sound_at_end(it->sound.get())) {
             ma_sound_uninit(it->sound.get());
             it = s.thunderVoices.erase(it);
         } else {
             ++it;
         }
+    }
+    if (s.transport.paused()) {
+        return;
     }
     for (const auto& event : s.thunder.due()) {
         try {
