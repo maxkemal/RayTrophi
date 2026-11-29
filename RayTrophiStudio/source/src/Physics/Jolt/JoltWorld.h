@@ -29,7 +29,8 @@ enum class JoltShapeType {
     Box,        // half_extents
     Sphere,     // radius
     Capsule,    // radius + half_height (cylinder half-length, excludes caps)
-    Mesh        // exact triangle mesh (mesh_vertices + mesh_indices, world space)
+    Mesh,       // exact triangle mesh (mesh_vertices + mesh_indices, world space)
+    HeightField // static square heightfield (heightfield_samples + sample_count)
 };
 
 enum class JoltMotionType {
@@ -56,10 +57,18 @@ struct JoltBodyDesc {
     std::vector<Vec3>     mesh_vertices;
     std::vector<uint32_t> mesh_indices;
 
+    // HeightField shape (JoltShapeType::HeightField, static only): row-major square
+    // height samples (heightfield_sample_count * heightfield_sample_count, even >= 4).
+    std::vector<float> heightfield_samples;
+    uint32_t heightfield_sample_count = 0;
+    Vec3 heightfield_offset = Vec3(0.0f, 0.0f, 0.0f);
+    Vec3 heightfield_scale = Vec3(1.0f, 1.0f, 1.0f);
+
     Matrix4x4 transform = Matrix4x4::identity(); // initial world pose (rot+trans)
 
     bool dynamic = true;        // legacy alias; motion_type is authoritative
     JoltMotionType motion_type = JoltMotionType::Dynamic;
+    bool is_sensor = false;     // trigger/overlap volume (ignored by solid ray/shape casts)
     float mass = 1.0f;          // dynamic only; <= 0 => auto from shape volume
     float friction = 0.5f;
     float restitution = 0.2f;
@@ -111,6 +120,18 @@ struct ContactEvent {
     float closing_speed = 0.0f;             // approach speed along the normal (m/s, >0 = approaching)
     float impulse = 0.0f;                   // est. normal impulse = reduced_mass * closing_speed (kg·m/s)
     bool is_new = false;                    // true: first touch (OnContactAdded); false: persisted
+    bool is_sensor = false;                 // true if either body is a trigger sensor
+};
+
+// Result of a closest-hit world ray query. Queries are intentionally read-only
+// and return RayTrophi math types so gameplay/camera code does not depend on
+// Jolt headers. The distance is measured from origin in world units.
+struct RaycastHit {
+    JoltBodyHandle body = kInvalidBody;
+    Vec3 point = Vec3(0.0f, 0.0f, 0.0f);
+    // Closest-hit queries currently do not calculate a surface normal.
+    Vec3 normal = Vec3(0.0f);
+    float distance = 0.0f;
 };
 
 class JoltWorld {
@@ -215,6 +236,19 @@ public:
     void setContactCaptureEnabled(bool enabled);
     bool contactCaptureEnabled() const;
     void drainContactEvents(std::vector<ContactEvent>& out);  // swaps out + clears the buffer
+
+    // Closest collision along a world-space ray. `direction` need not be
+    // normalized; max_distance is expressed in the same units as the world.
+    // Returns false when no body is hit or the world is not initialized.
+    bool raycast(const Vec3& origin, const Vec3& direction, float max_distance,
+                 RaycastHit& out) const;
+
+    // Sweeps a sphere along a world-space ray. This is intended for camera
+    // probes and small gameplay actors; it reports the first blocking body.
+    bool sphereCast(const Vec3& origin, float radius, const Vec3& direction,
+                    float max_distance, RaycastHit& out) const;
+    bool capsuleCast(const Vec3& center, const Vec3& up, float radius, float height,
+                     const Vec3& direction, float max_distance, RaycastHit& out) const;
 
 private:
     struct Impl;

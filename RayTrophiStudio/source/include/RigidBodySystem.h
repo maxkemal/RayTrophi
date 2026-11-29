@@ -387,6 +387,12 @@ public:
 
     void setGravity(const Vec3& g);
 
+    // Expose the single authoritative JoltWorld so PlayerThirdPersonController,
+    // terrain heightfields, and trigger sensors share one physics world instead
+    // of spinning up isolated worlds.
+    bool ensureSharedWorld();
+    JoltIntegration::JoltWorld* sharedWorld() const { return world_.get(); }
+
     // ---- Contact / impact events (foundation for fracture) ------------------
     // Off by default (zero cost in Jolt). When enabled, each step() drains the
     // contact listener and translates body handles to scene-node names; read the

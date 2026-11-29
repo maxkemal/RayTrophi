@@ -12,9 +12,15 @@
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
+#include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Body/Body.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/SoftBody/SoftBodySharedSettings.h>
@@ -46,7 +52,8 @@ namespace {
 namespace Layers {
 static constexpr JPH::ObjectLayer NON_MOVING = 0;
 static constexpr JPH::ObjectLayer MOVING = 1;
-static constexpr JPH::ObjectLayer NUM_LAYERS = 2;
+static constexpr JPH::ObjectLayer SENSOR = 2;
+static constexpr JPH::ObjectLayer NUM_LAYERS = 3;
 }
 
 namespace BroadPhaseLayers {
@@ -70,7 +77,9 @@ public:
 class ObjectVsBroadPhaseLayerFilterImpl final : public JPH::ObjectVsBroadPhaseLayerFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer layer1, JPH::BroadPhaseLayer layer2) const override {
-        if (layer1 == Layers::NON_MOVING) return layer2 == BroadPhaseLayers::MOVING;
+        if (layer1 == Layers::NON_MOVING || layer1 == Layers::SENSOR) {
+            return layer2 == BroadPhaseLayers::MOVING;
+        }
         return true;
     }
 };
@@ -79,7 +88,16 @@ class ObjectLayerPairFilterImpl final : public JPH::ObjectLayerPairFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
         if (a == Layers::NON_MOVING) return b == Layers::MOVING;
+        if (a == Layers::SENSOR) return b == Layers::MOVING;
+        if (b == Layers::SENSOR) return a == Layers::MOVING;
         return true;
+    }
+};
+
+class IgnoreSensorObjectLayerFilter final : public JPH::ObjectLayerFilter {
+public:
+    bool ShouldCollide(JPH::ObjectLayer layer) const override {
+        return layer != Layers::SENSOR;
     }
 };
 
@@ -123,9 +141,10 @@ private:
         const JPH::Vec3 n = m.mWorldSpaceNormal;  // points from shape 1 toward shape 2
         // Pre-solve relative velocity at the contact point. >0 along n => the two
         // bodies are approaching (a real impact), <=0 => resting / separating.
+        const bool sensor_pair = b1.IsSensor() || b2.IsSensor();
         const JPH::Vec3 v_rel = b1.GetPointVelocity(wp) - b2.GetPointVelocity(wp);
         const float closing = v_rel.Dot(n);
-        if (closing < kMinClosingSpeed) return;
+        if (!sensor_pair && closing < kMinClosingSpeed) return;
 
         // Only DYNAMIC bodies have finite mass; static AND kinematic act as
         // infinite mass (inverse 0). GetInverseMass() asserts Dynamic, so guard on
@@ -141,8 +160,9 @@ private:
         e.point = toRT(wp);
         e.normal = toRT(n);
         e.closing_speed = closing;
-        e.impulse = reduced_mass * closing;
+        e.impulse = sensor_pair ? 0.0f : (reduced_mass * closing);
         e.is_new = is_new;
+        e.is_sensor = sensor_pair;
 
         std::lock_guard<std::mutex> lk(mutex_);
         if (events_.size() < kMaxEvents) events_.push_back(e);
@@ -420,6 +440,24 @@ JoltBodyHandle JoltWorld::createBody(const JoltBodyDesc& desc) {
             }
             break;
         }
+        case JoltShapeType::HeightField: {
+            const uint32_t n = desc.heightfield_sample_count;
+            if (n < 4 || (n % 2u) != 0 ||
+                desc.heightfield_samples.size() != static_cast<size_t>(n) * static_cast<size_t>(n)) {
+                return kInvalidBody;
+            }
+            JPH::HeightFieldShapeSettings s(
+                desc.heightfield_samples.data(),
+                toJolt(desc.heightfield_offset),
+                toJolt(desc.heightfield_scale),
+                n);
+            s.mBlockSize = (n >= 8 && (n % 4u) == 0) ? 4u : 2u;
+            s.SetEmbedded();
+            JPH::ShapeSettings::ShapeResult r = s.Create();
+            if (r.HasError()) return kInvalidBody;
+            shape = r.Get();
+            break;
+        }
         default:
             return kInvalidBody;
     }
@@ -428,12 +466,20 @@ JoltBodyHandle JoltWorld::createBody(const JoltBodyDesc& desc) {
     JPH::Quat rot;
     decomposeToJolt(desc.transform, pos, rot);
 
-    const JPH::EMotionType motion =
-        is_dynamic ? JPH::EMotionType::Dynamic :
-        (is_kinematic ? JPH::EMotionType::Kinematic : JPH::EMotionType::Static);
-    const JPH::ObjectLayer layer = (is_dynamic || is_kinematic) ? Layers::MOVING : Layers::NON_MOVING;
+    const bool force_static = (desc.shape == JoltShapeType::HeightField);
+    const JPH::EMotionType motion = force_static
+        ? JPH::EMotionType::Static
+        : (is_dynamic ? JPH::EMotionType::Dynamic
+                      : (is_kinematic ? JPH::EMotionType::Kinematic : JPH::EMotionType::Static));
+    const JPH::ObjectLayer layer = desc.is_sensor
+        ? Layers::SENSOR
+        : ((!force_static && (is_dynamic || is_kinematic)) ? Layers::MOVING : Layers::NON_MOVING);
 
     JPH::BodyCreationSettings settings(shape, pos, rot, motion, layer);
+    settings.mIsSensor = desc.is_sensor;
+    if (desc.is_sensor && is_kinematic && !force_static) {
+        settings.mCollideKinematicVsNonDynamic = true;
+    }
     settings.mFriction = desc.friction;
     settings.mRestitution = desc.restitution;
     settings.mAllowSleeping = desc.sleep_enabled;
@@ -898,6 +944,98 @@ bool JoltWorld::contactCaptureEnabled() const {
 
 void JoltWorld::drainContactEvents(std::vector<ContactEvent>& out) {
     impl_->contact_listener.drain(out);
+}
+
+bool JoltWorld::raycast(const Vec3& origin, const Vec3& direction, float max_distance,
+                        RaycastHit& out) const {
+    if (!impl_->initialized || !std::isfinite(max_distance) || max_distance <= 0.0f) {
+        return false;
+    }
+    const float length = direction.length();
+    if (!std::isfinite(length) || length <= 1.0e-6f) {
+        return false;
+    }
+    const JPH::RRayCast ray(toJoltR(origin), toJolt(direction * (max_distance / length)));
+    JPH::RayCastResult hit;
+    const IgnoreSensorObjectLayerFilter ignore_sensors;
+    if (!impl_->physics_system->GetNarrowPhaseQuery().CastRay(
+            ray, hit, JPH::BroadPhaseLayerFilter(), ignore_sensors)) {
+        return false;
+    }
+    out.body = hit.mBodyID.GetIndexAndSequenceNumber();
+    out.distance = hit.mFraction * max_distance;
+    const JPH::RVec3 hit_position = ray.GetPointOnRay(hit.mFraction);
+    out.point = toRT(hit_position);
+    out.normal = Vec3(0.0f);
+    JPH::BodyLockRead lock(impl_->physics_system->GetBodyLockInterface(), hit.mBodyID);
+    if (lock.Succeeded()) {
+        out.normal = toRT(lock.GetBody().GetWorldSpaceSurfaceNormal(
+            hit.mSubShapeID2, hit_position));
+    }
+    return true;
+}
+
+namespace {
+bool castClosest(const JPH::NarrowPhaseQuery& query, const JPH::Shape& shape,
+                 const JPH::Quat& orientation, const Vec3& origin, const Vec3& direction,
+                 float max_distance, RaycastHit& out) {
+    if (!std::isfinite(max_distance) || max_distance <= 0.0f ||
+        !std::isfinite(origin.length_squared())) {
+        return false;
+    }
+    const float length = direction.length();
+    if (!std::isfinite(length) || length <= 1.0e-6f) {
+        return false;
+    }
+    const JPH::RShapeCast cast(
+        &shape, JPH::Vec3::sReplicate(1.0f),
+        JPH::RMat44::sRotationTranslation(orientation, toJoltR(origin)),
+        toJolt(direction * (max_distance / length)));
+    JPH::ShapeCastSettings cast_settings;
+    JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> collector;
+    const IgnoreSensorObjectLayerFilter ignore_sensors;
+    query.CastShape(cast, cast_settings, toJoltR(origin), collector,
+                    JPH::BroadPhaseLayerFilter(), ignore_sensors);
+    if (!collector.HadHit()) {
+        return false;
+    }
+    const JPH::ShapeCastResult& hit = collector.mHit;
+    out.body = hit.mBodyID2.GetIndexAndSequenceNumber();
+    out.distance = std::clamp(hit.mFraction * max_distance, 0.0f, max_distance);
+    out.point = origin + direction * (out.distance / length);
+    const Vec3 axis = toRT(hit.mPenetrationAxis);
+    out.normal = axis.length_squared() > 1.0e-8f ? axis.normalize() * -1.0f : Vec3(0.0f);
+    return true;
+}
+} // namespace
+
+bool JoltWorld::sphereCast(const Vec3& origin, float radius, const Vec3& direction,
+                           float max_distance, RaycastHit& out) const {
+    if (!impl_->initialized || !std::isfinite(radius) || radius <= 0.0f) {
+        return false;
+    }
+    JPH::SphereShape shape(radius);
+    shape.SetEmbedded();
+    return castClosest(impl_->physics_system->GetNarrowPhaseQuery(), shape,
+                       JPH::Quat::sIdentity(), origin, direction, max_distance, out);
+}
+
+bool JoltWorld::capsuleCast(const Vec3& center, const Vec3& up, float radius, float height,
+                            const Vec3& direction, float max_distance, RaycastHit& out) const {
+    if (!impl_->initialized || !std::isfinite(radius) || radius <= 0.0f ||
+        !std::isfinite(height) || height < 2.0f * radius ||
+        !std::isfinite(up.length_squared()) || up.length_squared() < 1.0e-8f) {
+        return false;
+    }
+    const float half_cylinder = 0.5f * height - radius;
+    if (half_cylinder < 1.0e-5f) {
+        return sphereCast(center, radius, direction, max_distance, out);
+    }
+    JPH::CapsuleShape shape(half_cylinder, radius);
+    shape.SetEmbedded();
+    const auto orientation = JPH::Quat::sFromTo(JPH::Vec3::sAxisY(), toJolt(up.normalize()));
+    return castClosest(impl_->physics_system->GetNarrowPhaseQuery(), shape,
+                       orientation, center, direction, max_distance, out);
 }
 
 } // namespace JoltIntegration

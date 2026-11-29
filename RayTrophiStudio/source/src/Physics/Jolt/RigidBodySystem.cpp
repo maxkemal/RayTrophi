@@ -31,6 +31,10 @@ inline float energyLimitScale(const Vec3& v0, const Vec3& dv, float v_allow) {
 RigidBodySystem::RigidBodySystem() = default;
 RigidBodySystem::~RigidBodySystem() = default;  // defined here where JoltWorld is complete
 
+bool RigidBodySystem::ensureSharedWorld() {
+    return ensureWorld();
+}
+
 bool RigidBodySystem::ensureWorld() {
     if (!world_) {
         world_ = std::make_unique<JoltIntegration::JoltWorld>();
@@ -804,9 +808,12 @@ void RigidBodySystem::resetRuntime(bool restore_rest_pose) {
             if (rb.kind != BodyKind::Rigid) soft_reset_(rb.source_name);
         }
     }
-    if (world_ && world_->isInitialized()) world_->clearBodies();
+    const bool world_live = world_ && world_->isInitialized();
     if (bodies_) {
         for (RigidBodyObject& rb : *bodies_) {
+            if (world_live && rb.created && rb.handle != JoltIntegration::kInvalidBody) {
+                world_->removeBody(rb.handle);
+            }
             rb.created = false;
             rb.handle = JoltIntegration::kInvalidBody;
             rb.has_written = false;
