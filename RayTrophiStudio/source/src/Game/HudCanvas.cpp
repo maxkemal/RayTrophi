@@ -26,7 +26,9 @@ bool isValidAnchor(std::string_view a) {
            a == "bottom_center" || a == "bottom_right";
 }
 
-void anchorNormalized(std::string_view anchor, float &ax, float &ay) {
+} // namespace
+
+void hudAnchorNormalized(std::string_view anchor, float& ax, float& ay) {
     ax = 0.0f;
     ay = 0.0f;
     if (anchor == "top_center" || anchor == "center" || anchor == "middle_center" ||
@@ -42,6 +44,8 @@ void anchorNormalized(std::string_view anchor, float &ax, float &ay) {
         ay = 1.0f;
     }
 }
+
+namespace {
 
 bool parseColor(const nlohmann::json &j, HudColor &out) {
     if (!j.is_array() || (j.size() != 3 && j.size() != 4)) {
@@ -407,7 +411,7 @@ void HudCanvas::draw() const {
         }
         float ax = 0.0f;
         float ay = 0.0f;
-        anchorNormalized(w.anchor, ax, ay);
+        hudAnchorNormalized(w.anchor, ax, ay);
         const float x = display.x * ax - w.width * ax + w.offset_x;
         const float y = display.y * ay - w.height * ay + w.offset_y;
         const ImVec2 p0(x, y);

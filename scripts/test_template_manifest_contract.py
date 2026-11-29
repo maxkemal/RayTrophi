@@ -10,6 +10,7 @@ Draft 2020-12 validation is also performed.
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 import re
 import sys
 from pathlib import Path
@@ -32,6 +33,22 @@ def fail(message: str) -> None:
 def safe_relative(value: str) -> bool:
     path = Path(value)
     return bool(value) and not path.is_absolute() and not re.match(r"^[A-Za-z]:", value) and ".." not in path.parts
+
+
+def check_layout_migration(validator, manifest: dict) -> None:
+    candidate = deepcopy(manifest)
+    ui = candidate["ui_state"]
+    ui.pop("properties_context")
+    ui["workspace_mode"] = "gameplay_ui"
+    ui["dock_preset"] = "compact"
+    validator.validate(candidate)
+    ui.pop("workspace_mode")
+    ui["active_properties_tab"] = 16
+    validator.validate(candidate)
+    ui["active_properties_tab"] = 17
+    assert not validator.is_valid(candidate), "out-of-range legacy UI tab was accepted"
+    ui.pop("active_properties_tab")
+    assert not validator.is_valid(candidate), "missing UI context was accepted"
 
 
 def main() -> int:
@@ -77,6 +94,9 @@ def main() -> int:
         print(f"CONTRACT OK  {path.name}")
 
     print(f"OK - {len(files)} manifests, unique IDs, English JSON, safe paths")
+    if jsonschema is not None:
+        check_layout_migration(jsonschema.Draft202012Validator(schema), data)
+        print("OK - semantic and legacy UI-state variants")
 
     runtime_manifests = sorted(RUNTIME_PACKAGES.glob("*/manifest.json"))
     if not runtime_manifests:

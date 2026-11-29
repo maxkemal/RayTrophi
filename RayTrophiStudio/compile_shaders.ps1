@@ -166,7 +166,8 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
                 'player_depth_card.vert', 'player_depth_card_frag.frag',
                 'sim_particle_ballistic.comp', 'sim_particle_spawn.comp', 'paint_wet.comp',
                 'material_preview_ibl.comp', 'material_preview_volume_shadow.comp',
-                'raster_cull.comp', 'raster_taa.comp', 'reflection_trace.comp',
+                'raster_cull.comp', 'raster_taa.comp', 'raster_fsr_inputs.comp',
+                'reflection_trace.comp',
                 'reflection_filter.comp', 'rayfusion_probe_trace_beta.comp',
                 'rayfusion_rt_shadow.comp', 'screen_gi_trace.comp',
                 'skinning.comp', 'world_sky_capture.comp',
@@ -192,6 +193,8 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         Add-Shader $shader.FullName $shader.BaseName $flags
     }
 }
+Add-Shader (Join-Path $shaderRoot 'material_preview.vert') 'material_preview_skinned_motion' @(
+    '--target-env=vulkan1.2', '-O', '-DRT_SKINNED_MOTION=1')
 Add-Shader (Join-Path $shaderRoot 'particle_viewport_pull.vert') 'particle_viewport_pull_compact' @(
     '--target-env=vulkan1.2', '-O', '-DRT_PARTICLE_COMPACT=1')
 $splitFlags = @('--target-env=vulkan1.3', '--target-spv=spv1.4')

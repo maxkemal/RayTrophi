@@ -169,6 +169,8 @@ struct RayFusionSceneASStatus {
     uint64_t instance_signature = 0;
     double signature_ms = 0.0;
     uint64_t tlas_only_refreshes = 0;
+    uint64_t tlas_recorded_refreshes = 0;
+    uint64_t tlas_sync_rebuilds = 0;
     // ★★★★★ TRACE EDILEN sahnenin dunya kutusu -- cizilen sahnenin degil.
     //   Ayni donguden, ayni `continue`'lardan SONRA toplanir: gizli (mask==0)
     //   ve cap ile elenen instance'lar TLAS'ta yoksa bu kutuda da yoktur.

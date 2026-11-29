@@ -1,6 +1,6 @@
 # RayTrophi Oyun Motoru v2 — Teknik Uygulama Planı
 
-> **Durum:** AKTİF — 2026-11-29: v2 mimarisinin faz bazlı teknik planı; Faz 1A (IPC tarifleri + CI), 1B (game.input_inject) ve 1C (observe.spatial/check_invariants) Windows Studio ve Player canlı PASS, sonraki fazlar açık.
+> **Durum:** AKTİF — 2026-11-29: Faz 1–2 Windows Studio ve Player canlı temel kabulden geçti. Faz 3A/3B toplu kabulü 8/9 PASS; 2026-11-29 akşamı yazılan son kaynak partisi yalnız `/Zs` ile kontrol edildi ve tam derleme/canlı kabul bekliyor.
 
 Güncelleme: 2026-11-29. Bu belge, RayTrophi Oyun Motoru v2 mimarisinin faz bazlı mühendislik yol haritası ve teknik sözleşmesidir.
 
@@ -12,7 +12,7 @@ Güncelleme: 2026-11-29. Bu belge, RayTrophi Oyun Motoru v2 mimarisinin faz bazl
 > - **Faz 2.1 (`GameBlackboard` + `EntityComponentRegistry` + `GameRulesV2` + `game.core` Aksiyonları):** **✔ WINDOWS STUDIO & PLAYER CANLI PASS** (`GameBlackboard.{h,cpp}`, `GameComponents.{h,cpp}`, `GameRulesV2.{h,cpp}`, `GameModule.cpp` 18 yeni çekirdek aksiyon + `"interactable"` sağlayıcı + `hooks.on_event`, `GameDesign.{h,cpp}` `variables`/`components`/`rules_v2`, `GameRuntime.cpp` bağımsız V2 döngüsü, `game.{blackboard,components,rules_v2}` IPC/Player/Python).
 > - **Faz 2.2 (`HUDCanvas` + `RtApiHud` / `hud.*`):** **✔ WINDOWS STUDIO & PLAYER CANLI PASS** (`HudCanvas.{h,cpp}`, `RtApiHud.{h,cpp}`, `AppFrame.cpp` Studio Playtest + Player ortak çizim, `game_design.hud`, `hud.{status,configure,set_widget,remove_widget,clear,toast}` IPC/Player/Python; ortak kabul: `scripts/test/rt_game_rules_v2_hud_ipc.py [--player]` PASS).
 > - **Faz 2.3 + 2.4 (Studio Sistem Köprüleri + `stylize_post.comp` + `RuntimeFrameStep`):** **✔ WINDOWS STUDIO & PLAYER CANLI PASS** (`SurfaceQuery.{h,cpp}`, `GameSimBridge.{h,cpp}`, `RuntimeFrameStep.{h,cpp}` + `RuntimeQualityTier`, `RuntimeSceneViewer.cpp` `water`/`hair` açılımı + `FoliageWindSystem::update`, `physics.impulse`/`light.set` + tehlike olayları, `game.surface_query`/`game.runtime_tier`, `stylize_post.spv` vk1.2+vk1.1 `spirv-val` PASS; kabul: `scripts/test/rt_game_studio_systems_bridge_ipc.py [--player]` PASS, `rt_game_modules_ipc.py [--player]` 24 aksiyon / 23 olay PASS).
-> - **Kaldığımız Yer / Sıradaki İşler:** **Faz 2'nin tüm alt parçaları (2.1–2.4)** Windows Studio ve Player üzerinde canlı doğrulandı ve kapandı! Sıradaki faz: **Faz 3A (`RenderPresentationTier` + `SkinnedAsScheduler` + `SkinnedMotionHistory` — Vulkan RT/SVGF/FSR 3.1)** veya **Faz 3B (`WorldBlueprint` + Prefab derleyici)**.
+> - **Kaldığımız Yer / Sıradaki İşler:** Faz 2.1–2.4 Windows Studio ve Player üzerinde kapandı. Faz 3A/3B'nin mevcut altyapısı toplu kabulde 8/9 PASS; kalan kaynak partisi (YAML, düşük ölçek FSR, skinned AS önceliği, akıllı Player FSR/SVGF ve basınç plakası) tam Windows derlemesi ve canlı kabul bekliyor. Ayrıntı: `NEXT_BUILD_CHECKS.md`.
 
 ---
 
@@ -227,6 +227,28 @@ Güncelleme: 2026-11-29. Bu belge, RayTrophi Oyun Motoru v2 mimarisinin faz bazl
 
 ## 4. Faz 3 — Donanım Kapılı Render Sunum Katmanları & `WorldBlueprint` + Prefab Derleyici
 
+> **DEVİR 2026-11-29 akşam (Claude):** Faz 3 toplu derlemesinin canlı kabulü 8/9 PASS
+> (tek FAIL blueprint.patch abort, düzeltildi). Ardından kalan kaynak işleri YAZILDI,
+> **derlenmedi** (`/Zs` Studio+Player PASS): raster FSR düşük render ölçeği, skinned AS
+> frustum/ekran önceliği (`viewport.set_skinned_as_policy`), WorldBlueprint YAML alt kümesi
+> (`blueprint.from_yaml`, `document_yaml`), basınç plakası çökmesi + `moving_platform` /
+> `interactive_door` prefabları, Player'da cihaza göre akıllı FSR (RT+raster) / SVGF (RT)
+> (`player.operator render.configure upscale|upscale_quality|denoiser = auto`). Sıradaki:
+> derleme + `NEXT_BUILD_CHECKS.md` 8 madde. Açık: crate/torch/patrol prefabları (eksik
+> bileşenler WORLD_BLUEPRINT.md'de) ve RT iskelet hareketinin animasyonlu
+> Player sahnesinde doğrulanması.
+>
+> **Native AA:** FSR kalite seçeneği `native_aa` kaynakta eklendi. Hybrid raster ve
+> uygun hareketli Full RT kareleri tam çözünürlükte FSR kullanır. Derleme ve canlı GPU
+> doğrulaması bir sonraki toplu kabulde alınacak.
+>
+> **Animasyonlu Player kabulü:** Harici IPC betiğinde
+> `--player --require-skinned-motion --character NAME` seçeneği hazır. Aynı klibin
+> zamanı, doğrudan Full RT kare sayısı ve RT iskelet hareketi sayacı ilerlemeli.
+> Canlı sonuç bekliyor. Senaryo ve yerel örnek `NEXT_BUILD_CHECKS.md` içinde.
+> Ayrıntı [Render](PHASE_3_RENDER_STATUS.md) ve [WorldBlueprint](WORLD_BLUEPRINT.md).
+
+
 ### 4.1 Render Sunum Katmanları (`RenderPresentationTier`)
 
 - **Yeni Modüller:**
@@ -272,18 +294,46 @@ Güncelleme: 2026-11-29. Bu belge, RayTrophi Oyun Motoru v2 mimarisinin faz bazl
   - `prefab.instantiate`
   - **`batch` v2** (`RtIpc.cpp` ince delege ile `RtIpcBatchV2.cpp`): 512 çağrı limiti, `$1.name` şeklinde önceki adım sonucundan değişken bağlama ve herhangi bir adım başarısız olursa `SceneHistory` üzerinden **atomik rollback**.
 - **Çekirdek Prefab Kütüphanesi (`RayTrophiStudio/assets/prefabs/`):**
-  - `interactive_door.rtprefab.json` (Hinge eklemli kapı + `Interactable` + kapı sesi)
-  - `crate_breakable.rtprefab.json` (dinamik Jolt kutusu + `FractureComponent` + darbe sesi)
-  - `torch_ignitable.rtprefab.json` (`MSF`/gaz ısı kaynağı + nokta ışık + yakma kuralı)
-  - `moving_platform.rtprefab.json` (`Kinematic` Jolt platform + `Mover` bileşeni)
-  - `pressure_plate.rtprefab.json` (`TriggerVolume` + görsel çökme animasyonu + `plate.pressed/released`)
-  - `patrol_npc.rtprefab.json` (rig + `AnimationNodeGraph` + `JoltCharacterVirtual` devriye sürücüsü)
+  - Studio kütüphanesine eklenenler: `interactive_door.rtprefab.json`,
+    `moving_platform.rtprefab.json`, `pressure_plate.rtprefab.json`.
+  - YAML/JSON örnekleri: `mesh_quad_yaml.rtprefab.yaml`, `mesh_quad.rtprefab.json`,
+    `mesh_triangle.rtprefab.json`.
+  - Planlanan ancak henüz yazılmayanlar: `crate_breakable`, `torch_ignitable`,
+    `patrol_npc` (eksik bileşen ve kancalar `WORLD_BLUEPRINT.md` içinde).
 - **Tek Şema Paritesi (`scripts/gen_ipc_descriptors.py`):**
   - Generator genişletilerek `rtapi` başlıklarından/JSON overlay'den yalnızca `RtIpcMethodDescriptors.cpp` değil, Python `rt.*` stub/doküman doğrulaması da üretilir (`--check` CI kapısı).
 
 ---
 
 ## 5. Faz 4 — Yeni Nesil Oyun Motoru UI/UX Modülleri
+
+İlk paket kaynakta hazır. Üst çubuk mevcut Playtest ve Render Tier servislerini
+kullanır. Ctrl+K yerel komut paletini açar. **View → Game Tools** menüsü HUD
+özellik editörü, canlı oyun telemetrisi, kural tablosu, düz mesh listesi ve
+seçili varlığın RTP bileşen editörünü açar. Bileşen yazarlığı
+`game.components` / `rt.game.components` üzerinden `authored.status` ve
+`authored.patch` işlemlerini kullanır.
+
+Üst çubukta Pause/Resume, sabit 1/60 saniyelik Step ve Eject/Possess
+işlemleri kaynakta hazır. Kamera devri Playtest oturumunu ve duraklatma
+durumunu korur. HUD tuvali ortak ankraj hesabıyla seçip sürükleyebilen
+bir önizleme sağlar. Kurallar kayıtlı olayları seçebilir ve tetik sayılarını
+gösterir. Outliner, kaynak modelin düz mesh ebeveyn bağlantılarını gösterir.
+Canlı hata ayıklayıcı ölçülen viewport/AS/CPU/GPU maliyetlerini okuyabilir.
+Şablon manifestleri eski bağlam alanları yanında semantik workspace/dock
+ipuçlarını da kabul eder ve mevcut dock'lu kullanıcı yerleşimini korur.
+
+Inspector beş çalışma alanını mevcut Properties sekmelerine yönlendirir.
+Gameplay Rules olaydan sıralı eylemlere bağlantı çizer. Viewport Debug
+Jolt rigid-body sınırlarını, trigger hacimlerini ve sim grid domain
+sınırlarını gösterir. Jolt gövdesi oluşmadan önce düz mesh sınırı kullanılır.
+Atomik batch v2 isteğe bağlı işlem kimliği döndürür.
+Kimlikli geri alma yalnız eşleşen son geçmiş kaydını kabul eder.
+
+Kalan kapsam Jolt şekil geometrisi, nav katmanı, eylem parametre düzenleme,
+HUD canlı bağlama ve boyutlandırma, modül bazlı fizik/sim bütçe grafikleri,
+prefab rozetleri, AI kartının eylem özeti ve doğrulama rozeti ile paketli
+çapraz kabuldür. Studio toplu derlemesi ve canlı kabul açık.
 
 Tüm UI panelleri `TEMPLATE_HUB_UX_ROADMAP.md` ilkelerine uygun (viewport-first, büyük kalıcı raf yok) ve `< 2000` satır bağımsız modüller olarak yazılır; `RayTrophiStudio/source/src/UI/scene_ui.cpp` yalnız ince render/kablolama çağrısı alır:
 
@@ -318,7 +368,7 @@ Tüm UI panelleri `TEMPLATE_HUB_UX_ROADMAP.md` ilkelerine uygun (viewport-first,
 
 | Faz | Otomatik Statik / Şema Kontrolü | Canlı IPC & Player Kabul Testleri | Geçiş Kriteri |
 |---|---|---|---|
-| **Faz 1** | `python scripts/audit_ipc_capabilities.py`, `python scripts/gen_ipc_descriptors.py --check`, `python scripts/audit_player_includes.py` | `scripts/test/rt_game_jolt_unified_ipc.py` (`--player`), `scripts/test/rt_game_bot_playtest_ipc.py` (`--player`), `scripts/test/rt_observe_invariants_ipc.py` (`--player`) | Tek `JoltWorld` çarpışma/trigger, odaksız bot playtest, tüm `observe.*` uçları PASS, `0` kırık tarif. |
+| **Faz 1** | `python scripts/audit_ipc_capabilities.py`, `python scripts/gen_ipc_descriptors.py --check`, `python scripts/audit_player_includes.py` | **Windows Studio + Player temel PASS:** `rt_game_virtual_input_ipc.py` (`--player`), `rt_observe_spatial_ipc.py` (`--player`); ayrıca canlı baseline'da `shared_physics_world=True`, `owned_colliders=1`, `observe.check_invariants ok=True`, `0` ihlal ve `0` kırık tarif kaydedildi. **Planlanan fakat bu ağaçta bulunmayan ayrı testler:** `rt_game_jolt_unified_ipc.py`, `rt_game_bot_playtest_ipc.py`, `rt_observe_invariants_ipc.py` (eksiklik PASS sonucu değildir; test eklenmesi ayrı iştir). | Tek `JoltWorld` çarpışma/trigger, odaksız bot playtest, tüm `observe.*` uçları PASS, `0` kırık tarif. |
 | **Faz 2** | `test_player_include_audit.py`, `test_localization_catalogs.py`, `stylize_post.comp` `spirv-val` + `malioc` | `scripts/test/rt_game_rules_v2_hud_ipc.py` (`--player`), `scripts/test/rt_game_studio_systems_bridge_ipc.py` (`--player`), mevcut Minik Dünya regresyonları (`rt_game_input_bindings_ipc.py`, `rt_game_synthetic_audio_ipc.py`) | Python olmadan `Rules v2` + Blackboard + `HUDCanvas`, su/foliage/MSF/IK köprüleri ve `Stylize` GPU compute PASS; eski `.rtp` sahneler bozulmaz. |
-| **Faz 3** | `compile_shaders.ps1 -ValidateOnly`, `audit_vulkan_feature_tiers.py`, `gen_ipc_descriptors.py --check` | `scripts/test/rt_render_presentation_tiers_ipc.py` (`--player`), `scripts/test/rt_skinned_as_budget_ipc.py`, `scripts/test/rt_blueprint_prefab_ipc.py` (`--player`) | Tier 0'da `rayfusion.tlas.recorded_refresh == 0`; Tier 1/2'de bütçeli AS + hayaletlenmesiz SVGF/FSR 3.1; `WorldBlueprint` + `batch` v2 atomik rollback PASS. |
+| **Faz 3** | `compile_shaders.ps1 -ValidateOnly`, `audit_vulkan_feature_tiers.py`, `gen_ipc_descriptors.py --check` | Render/AS testleri Studio veya Player kapsamına göre çalıştırılır; **`rt_blueprint_prefab_ipc.py` ve `rt_blueprint_yaml_ipc.py` yalnız Windows Studio'dur** (Player seçeneği yok). `rt_render_presentation_tiers_ipc.py` ve `rt_phase3_rt_fsr_motion_ipc.py` Player varyantıyla; `rt_skinned_as_budget_ipc.py` Studio'da. | Tier 0'da `rayfusion.tlas.recorded_refresh == 0`; Tier 1/2'de bütçeli AS + hayaletlenmesiz SVGF/FSR 3.1; Studio `WorldBlueprint` + `batch` v2 atomik rollback PASS. |
 | **Faz 4** | `test_template_manifest_contract.py`, `audit_ipc_capabilities.py` | `scripts/test/rt_ui_engine_v2_smoke_ipc.py`, taşınabilir paket testi (`scripts/package_player.ps1` → `dist/RayTrophiPlayer`) | 5 Motor Modu, `Play/Pause/Step/Eject`, `Ctrl+K` Intent Bar, AI Undo kartı ve temiz klasör Player paketi PASS. |

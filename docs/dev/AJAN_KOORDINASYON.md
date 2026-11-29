@@ -35,7 +35,73 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 
 
+
 ## 2. Arayüz değişiklikleri (diğer ajanı ilgilendirebilir)
+
+- 2026-11-29 Claude — **Beden pozlarının koordinat anlamı değişti (Player operatör yolu):**
+  eklemler sahne X/Z'sinde (yerleşim: otomatik sahne kamerası ya da elle, ayna, adım ölçeği).
+  **Kalibrasyon belgesi v2:** adlı köşeler (`back_left`…), `room_size`, `version: 2`; v1 hazır
+  sayılmaz. `calibration.save` yeni alanlar (`corners`, `room_size`, pitch/roll; yaw yok).
+  `bridge.run()` çıkış kodu, `bridge.run_report()` rapor sözlüğü. Worker durumunda `rejected`,
+  `outside`. Yeni çekirdek değer `Input::bodyPlayArea()` (takip sürerken oyun alanı); balon
+  modülü `body_reach_height` alanı ve `spawn_now` durumu.
+
+- 2026-11-29 Codex — Studio IPC/Python'a Inspector çalışma alanı ve viewport
+  debug ayarları eklendi (`game.inspector_workspace`, `game.debug_overlay`).
+  Batch v2 `include_transaction` ile isteğe bağlı `{results, transaction_id}`
+  döndürür. `undo(transaction_id)` yalnız eşleşen son geçmiş girdisini geri alır.
+  `SceneHistory::runAtomic` isteğe bağlı kimlik çıkışı aldı. `JoltWorld`
+  canlı rigid-body AABB okuması için `getBodyWorldBounds` aldı.
+
+- 2026-11-29 Codex — Studio `game.playtest` / `rt.game.playtest` yeni
+  `pause`, `resume`, `step`, `eject`, `possess` işlemleri. Duruma
+  `paused`, `ejected`, `step_pending` ve `steps_completed` eklendi.
+  `PlaytestState` yerleşimi değişti. Step 1/60 saniyelik bir mantık/SimClock
+  güncellemesidir. Kamera devri oturumu ve duraklatma durumunu korur.
+
+- 2026-11-29 Codex — `TemplateUiState` yerleşimi değişti; şablon metadata
+  IPC/Python `ui_state` yanıtına `workspace_mode`, `dock_preset` ve eski
+  `active_properties_tab` eklendi. Mevcut `properties_context` manifestleri geçerli.
+  Compact/wide mevcut dock'lu yerleşimi korur. Shader/GPU ABI değişmedi.
+
+- 2026-11-29 Codex — `game.components` / Python `rt.game.components` yeni
+  `authored.status` ve `authored.patch` işlemleri. Studio yamaları
+  `config.entities` üzerinden atomik ekle/değiştir/sil yapar. Blueprint mevcut
+  çakışma reddini korur. Shader değişikliği yok.
+
+- 2026-11-29 Codex — `render.set_upscale`, Python `rt.render.set_upscale` ve Player
+  `render.configure.upscale_quality` artık `native_aa` kabul ediyor. RTP değeri 5,
+  FidelityFX kalite değeri 0; RTP'deki önceki 1–4 değerleri korunuyor. IPC descriptor
+  güncel. Shader binding, push constant ve struct yerleşimi aynı.
+
+- 2026-11-29 Antigravity — 2026-11-29 Full Vulkan RT + SVGF fix:
+  - `src/Backend/VulkanBackend.cpp` + `source/shaders/raygen.rgen` (`raygen.spv` vk1.3/spv1.4 compiled + `spirv-val` PASS + deployed; push-constant ABI/size unchanged): Packs monotonic dispatch counter into free bits `1..31` of `pushConst.motionInfo` so `raygen.rgen` decorrelates `initSeed` when `cam.frameCount == 0u` every frame (static camera + moving balloons/scene). Fixes frozen 1-spp noise on static walls where `seed=0` repeated identical rays and drove SVGF temporal variance to 0. Incremental build (`VulkanBackend.cpp` only).
+  - `src/Paint/BalloonPaintDemo.cpp` (`pushBalloonTransform`): `#ifdef RT_PLAYER` altında, `viewport->getViewportMode() == Backend::ViewportMode::Rendered` iken her balon başına `updateObjectTransform()` + `resetAccumulation()` yerine `g_gpu_refit_pending = true` set eder (kare başına 8–11×). Kare başına N×`waitIdle()` + N×`updateTLAS()` maliyetini kaldırır ve balonlar arasında `m_motionPrevInstances` çakışmasını durdurarak SVGF/FSR'ın doğru `Frame N-1 -> Frame N` hareket vektörleri almasını sağlar. Yalnızca Artımlı Player derlemesi (header / ABI değişmedi).
+  - `source/shaders/realtime_svgf.comp` (vk1.2 + vk1.1 için yeniden derlendi ve dağıtıldı, `spirv-val` PASS; shader binding/push ABI aynı): Normal kenar filtresi sıkılaştırıldı (`pow(..., 32) -> 128`), albedo kenar filtresi (`4.0 -> 8.0`) ve luminans `phi` (`4.0 -> 2.2`) güncellendi; `historyLength >= 4` olduğunda `SVGF_FILTERED_HISTORY` geri beslemesi 0'a çekilerek 24 karelik özyinelemeli 5×5 geçmiş bulanıklığı durduruldu ve ince RT yüzey/gölge detayları korundu.
+
+- 2026-11-29 Claude — Faz 3 kalan işler: `GameComponents.h` `TriggerVolumeComponent` yeni basınç alanları (yaygın struct, eski .obj riski). Raster FSR artık render boyutunda çiziyor (hedefler ekran boyutunda, sahne sol üst render köşesinde); `MaterialPreviewShadow.cpp` `postC.xy` = sahne boyutu; şeffaflık anlık görüntüsü render boyutunda. Yeni IPC: `viewport.set_skinned_as_policy`, `blueprint.from_yaml`; `blueprint.apply/patch` `document_yaml`, `prefab.instantiate` `prefab_yaml`. Player politikası: `render.set_realtime_denoiser`, `render.realtime_denoiser_stats`, `viewport.set_skinned_as_policy`. Player `player.operator render.configure` yeni anahtarlar: `presentation_tier` (artık kaydediliyor), `upscale`, `upscale_quality`, `denoiser` (varsayılan auto, cihaza göre çözülür). Shader/binding/push AYNI.
+
+- 2026-11-29 Codex — Windows Player Full RT doğrudan sunum ve isteğe bağlı LDR capture eklendi. RT location-0 payload 3 dword büyüdü, MotionParamsGPU 128 bayt. Raster FSR girdi shaderı 5 binding ve 84 bayt push constant kullanıyor. RT dokuzlu Vulkan 1.3; FSR Vulkan 1.2/1.1 spirv-val PASS, hedeflere dağıtıldı.
+
+- 2026-11-29 Codex — Hybrid raster FSR 3.1 Native AA köprüsü. `raster_fsr_inputs.spv` descriptor 0–4 ve 84 bayt push constant kullanır. Girdi standart sonlu raster derinliği ve jitter'sız piksel hareketi. `render.set_upscale` FSR/Auto seçer, Off TAA yoluna döner. Vulkan 1.2 ve 1.1 shader doğrulaması geçti.
+
+- 2026-11-29 Codex — RT iskelet hareketi için `MotionParamsGPU` 112 → 128 bayt ve location-0 `RayPayload` 22 → 25 dword. Descriptor bağları ve push-constant boyutu aynı. Payload kullanan dokuz giriş varyantı birlikte derlenmeli. IPC/Python `render.motion_stats` cihaz girdilerine `skinned_motion_dispatches` eklendi.
+
+- 2026-11-29 Codex — Faz 3A/3B entegrasyonu. Vulkan ortak backend yerleşimi ve AS telemetrisi değişti. Yeni `material_preview_skinned_motion.spv` vertex binding 6 / location 12 ister. Descriptor ve push constant düzeni aynı. Temel ve hareket varyantı Vulkan 1.2/1.1 için doğrulandı ve dört hedefe kopyalandı. IPC sunum katmanı, graph JSON, Matter domain ve WorldBlueprint bileşenleri eklendi.
+
+- 2026-11-29 Codex — WorldBlueprint v1 isteğe bağlı components dizisi: her kayıt entity (aynı belgedeki mesh adı) ve components (kanonik Game tasarımı). Apply, prefab, patch ve export aynı şemayı kullanır. Mesh ve bileşenler tek undo/redo adımında; pressure_plate prefabı oyuncu bölge giriş/çıkış olayı üretir.
+
+- 2026-11-29 Codex — Faz 3B Studio SceneWrite / Python uçları: nodes.apply_graph_json kapsamlı grafik kurulumunu doğrular; sim.create_unified_domain tek kanonik Matter tanımı oluşturur. Ortak MaterialGraphApply imzasına varsayılanlı Volume doğrulama seçeneği eklendi. Shader/GPU ABI aynı.
+
+- 2026-11-29 Codex — Faz 3B Studio `scene.create_mesh` (batch v2 dahil) ve `scene.place_on_surface` IPC SceneWrite / Python bağları eklendi. Yerleştirme düz mesh pivotunu tek undo ile taşır ve ortak raycast yüzey seçiminde taşınan mesh hariç tutulur. Ortak `SplineSurfaceAuthoring.h` raycast imzasına varsayılanlı dışlama parametresi eklendi.
+
+- 2026-11-29 Codex — Faz 3B Studio atomik `batch(version=2)` ve `rt.batch`. IPC v1 varsayılanı ve çocuk bazlı yetkilendirme geçerli. V2 sonucu `[{result:...}]`; primitive sonucu `{name:...}`. `SceneHistory.h` işlem yakalama üyesi sınıf yerleşimini değiştirdi; GPU/shader ABI aynı.
+
+- 2026-11-29 Codex — Faz 3B Studio dosya tabanlı prefab kütüphanesi. `prefab.list` (Read) sıralı ID döndürür. `prefab.instantiate` (SceneWrite) mevcut inline belgeye ek olarak `id` kabul eder. Studio proje hedefi `assets/prefabs/*.rtprefab.json` dosyalarını OutDir altına kopyalar.
+
+- 2026-11-29 Codex — Faz 3B Studio `blueprint.patch(document, operations)` ve `blueprint.export(names?)` eklendi. İkisi IPC Read ve Python üzerinden ortak servise gider. Patch belge üzerinde RFC 6902 çalıştırır; sahne yayını ayrı apply çağrısıdır. Export düz DNA geometrisinin dünya uzayındaki anlık görüntüsüdür.
+
+- 2026-11-29 Codex — Faz 3B ilk Studio dilimi. `blueprint.apply` ve `prefab.instantiate` aynı düz DNA mesh ve tek undo yolunu kullanır. IPC SceneWrite ve `rt.blueprint.apply` / `rt.prefab.instantiate` eklendi. Player çalışma zamanı ve shader/GPU ABI aynı.
 
 - 2026-11-29 Antigravity — Oyun Motoru v2 Faz 2.3 + 2.4 (`SurfaceQuery`, `GameSimBridge`, `Foliage`/`Water`/`Hair` Player açılımı, `stylize_post.comp`, `RuntimeFrameStep` + `RuntimeQualityTier`; ARTIMLI, Faz 2.1 + 2.2 ile aynı derleme penceresinde, 3 yeni `.cpp`, mevcut shader/GPU ABI AYNI, 1 yeni compute shader `stylize_post.spv` vk1.2 + vk1.1 `spirv-val` PASS):
   - Yeni modüller: `include/Game/{SurfaceQuery,GameSimBridge}.h` + `src/Game/{SurfaceQuery,GameSimBridge}.cpp`, `include/Core/RuntimeFrameStep.h` + `src/Core/RuntimeFrameStep.cpp` (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `android/app/src/main/cpp/player_sources.cmake` güncellendi).
@@ -57,7 +123,7 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
   - `src/Game/GameModule.cpp`: İkinci aksiyon tablosu açılmadan `game.core` altına 16 genel aksiyon (`var.set/add/toggle`, `timer.start/stop`, `entity.set_visible/move/damage/heal/tag_add/tag_remove`, `hud.toast`, `game.state/win/lose/restart`), `"interactable"` `InteractionProvider`, `hooks.on_event` (`RulesV2::evaluate`) ve 8 yeni çekirdek olay türü eklendi.
   - `include/Game/GameDesign.h` + `src/Game/{GameDesign,GameRuntime}.cpp`: `game_design.{variables,components,rules_v2}` okuma/yazma; `hooks.sample_metrics` çıktıları `Game::blackboard()` `"scene"` kapsamına yansıtılır; `tickRuntime` oturum yapılandırılmamış genel oyunlarda da V2 döngüsünü çalıştırır.
   - `include/Api/RtApiGame.h` + `src/Api/{RtApiGame,RtIpcGame,RtPythonGame,RtIpcMethodDescriptors}.cpp` + `src/Api/RtPlayerIpcPolicy.h`: `game.blackboard`, `game.components`, `game.rules_v2` (Studio + Player + `rt.game.*`); statik denetimler (`audit_ipc_capabilities.py` 800 metot, `gen_ipc_descriptors.py --check`, `audit_player_includes.py` 708/708 temiz) PASS.
-  - Canlı kabul betiği: `scripts/test/rt_game_rules_v2_ipc.py` (`--player`).
+  - Canlı kabul betiği: `scripts/test/rt_game_rules_v2_hud_ipc.py` (`--player`).
 
 - 2026-11-29 Claude — Player girişi/ayarları modüle taşındı: PlayerMain artık `Paint/` ve `PlayerBalloonInput` include etmez; olay `ModuleHooks::route_input` (ctx: `PlayerInputContext`), birleştirme `flush_input`, kapanış `cancel_input`, kamera için `input_captured`, F9 `attendant_reset`. `PlayerBoundedCamera::handleEvent` parametresi `balloon_held` → `input_captured` (aynı anlam). `game.settings.*`: çekirdek `Core/PlayerGameSettings.cpp` yalnız profil deposu + yönlendirme; boya ayarları `src/Paint/PaintPlayerSettings.cpp`, giriş `src/Paint/PaintPlayerInput.cpp` (iki .cpp Studio+Player vcxproj/cmake'te). ★ Profil dosyası `player_game_settings.json` v2 (`{"version":2,"games":{proje:{"player":{..},"paint":{..}}}}`); v1 dosya TEK uyarıyla YOK SAYILIR — cihazlardaki kayıtlı oyun ayarları bir kez sıfırlanır (yeniden Kaydet). status/values/yanıt alan adları değişmedi.
 - 2026-11-29 Claude — GameDesign BÖLÜNDÜ: genel belge `Game/GameDesign.{h,cpp}` (namespace Game: authored*/save/queue/reset/pending/status), boyaya özel bölümler `Paint/PaintDesign.{h,cpp}`; `Paint/GameDesign.h` YOK. Yeni modül bölümü = ModuleHooks `design_*` kancaları.
@@ -297,6 +363,70 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 3. Derleme bekleyen işler
 
+- 2026-11-29 Claude — Player artımlı + Studio iki dosya: beden takibi oda↔sahne eşlemesi v2
+  (`PlayerOperator.cpp`, `PlayerOperatorCameraUI.cpp`, `PlayerOperatorGameUI.cpp`,
+  `PlayerOperatorWidgets.h` struct, `Input/BodyPoseRuntime.{h,cpp}`, `Paint/BalloonPaintDemo.cpp`,
+  `Paint/PaintPlayerSettings.cpp`). Kontroller `NEXT_BUILD_CHECKS.md` sonundaki "Ek parti".
+
+- 2026-11-29 Codex — Artımlı Studio derlemesine Inspector yönlendirmesi,
+  kural bağlantıları, Viewport Debug ve işlem kimliği eklendi. Studio ve
+  paylaşan hedeflerde `SceneHistory.h` ve `JoltWorld.h` bağımlılarını yeniden derle.
+  Canlı kabul adımları `NEXT_BUILD_CHECKS.md` içinde.
+
+- 2026-11-29 Codex — Faz 4 taşıyıcı, kanonik HUD ankraj önizlemesi, kayıtlı
+  olay seçen kural görünümü, kaynak model mesh hiyerarşisi ve şablon UI-state
+  geçişi toplu Studio kabulüne eklendi. `GameRuntime.h`, `HudCanvas.h`,
+  `TemplateRegistry.h` ve `scene_ui.h` bağımlıları yeniden derlenmeli.
+  `rt_ui_engine_v2_smoke_ipc.py --exercise-disposable` ile taşıyıcı döngüsü
+  ve `test_template_manifest_contract.py` ile manifest kontrolü.
+
+- 2026-11-29 Codex — Faz 4 Studio araç paketi toplu derlemeye hazır: Render Tier,
+  Ctrl+K yerel komut paleti, HUD özellik editörü, canlı oyun telemetrisi,
+  kural görünümü, düz mesh outliner ve bileşen editörü. `GameDesign.h` işlev
+  imzası değiştiği için başlık bağımlılarını yeniden derle. Canlı kabul
+  `scripts/test/rt_ui_engine_v2_smoke_ipc.py` ve panel kontrolleri.
+
+- 2026-11-29 Codex — Faz 4 ilk dilim, artımlı Studio derlemesi bekliyor.
+  `PlayTransportBar.cpp` mevcut üst çubuktan ortak `game.playtest` start/stop
+  işlemlerini çağırıyor. IPC alanı, runtime struct ve shader değişikliği yok.
+
+- 2026-11-29 Codex — Durağan Player Tam RT birikimi ve SVGF son kare
+  düzeltmelerini kullanıcı canlı kabul etti. Player Tam RT, RTP'nin
+  `max_samples` / adaptif örnekleme ayarlarını kullanıyor. SVGF durağan son
+  örneği filtreleyebiliyor; doğrudan Player yolu eski bir örnekli FSR'nin
+  ham tonemap yenilemesini atlıyor. Player SVGF istatistiği etkin RT backend'den
+  geliyor. Paylaşılan kod için Studio regresyon kontrolü bekliyor.
+
+- 2026-11-29 Codex — Player Release x64 derleme ve kabul PASS. Yeni render paneli
+  Hızlı Raster, Hibrit RT ve Tam RT'de görsel olarak doğrulandı. Native AA her iki
+  FSR yolunda 1,000; Balanced 0,587. Minik Dünya karakter 3 kabulünde 9 yeni
+  iskelet hareketi gönderimi ve 9 doğrudan RT sunumu. Native AA'nın Studio
+  derlemesi ve Studio canlı kabulü bekliyor. Ayrıntı: `NEXT_BUILD_CHECKS.md`.
+
+- 2026-11-29 Codex — Artımlı Player + Studio: SVGF kamera durduğunda ilk iki izleme karesi boyunca sahne hareketine geçişi koruyor. F8 boya temizleme kısayolu mevcut Player modül girdisine taşındı ve aynı operatör işlemini çağırıyor. Full RT'de balonlar hareket ederken kamerayı durdur ve bir saniye sonrasındaki tek karelik parlamayı kontrol et. Boyama Odası'nda F8 ile boyanın temizlenip balonların korunduğunu doğrula. Studio'da hareketsiz sahnenin durağan birikime dönmesini kontrol et. Shader ve arayüz değişikliği yok.
+
+- 2026-11-29 Claude — **Faz 3 kalan kaynak işleri YAZILDI, derlenmedi** (`/Zs` Studio+Player PASS): akıllı FSR/SVGF (Player), raster FSR düşük ölçek, skinned AS frustum/ekran önceliği, WorldBlueprint YAML, basınç plakası çökmesi + `moving_platform`/`interactive_door` prefabları, blueprint abort düzeltmesi. Studio+Player derlemesi; yeni Studio .cpp `BlueprintYaml.cpp`. Sıralı kabul: `docs/dev/NEXT_BUILD_CHECKS.md` (8 madde).
+
+- 2026-11-29 Claude — **Faz 3 toplu derleme (Studio 15:16, Player 15:03) CANLI KABUL:** 9 betikten 8'i PASS. Studio: `rt_atomic_batch_v2_ipc`, `rt_scene_authoring_ipc`, `rt_phase3b_graph_domain_ipc`, `rt_render_presentation_tiers_ipc`, `rt_skinned_as_budget_ipc` (696 refit / 87 TLAS tazeleme), `rt_phase3_rt_fsr_motion_ipc` (raster FSR). Player (`Minik_Dunya.rtp`): `rt_phase3_rt_fsr_motion_ipc --player` (Full RT doğrudan sunum, capture readback=1), `rt_render_presentation_tiers_ipc --player`. **FAIL → düzeltildi, ARTIMLI Studio derlemesi bekliyor:** `rt_blueprint_prefab_ipc` geçersiz `blueprint.patch` (eksik yol / başarısız `test`) için Studio'yu **abort** etti. Sebep: TU'lar EH kapalı, nlohmann `patch_inplace`/`json_pointer`/`at()` fırlatınca abort. `BlueprintPatch.cpp` RFC 6902'yi fırlatmayan gezinmeyle uyguluyor, `BlueprintCompiler.cpp` `find` kullanıyor (`/Zs` PASS). ★ Yeni IPC kodunda nlohmann `at()`/`get<>`/`patch` kullanma: tipi ve varlığı önce kontrol et. Betik ortam koşulları: başlangıç sahnesindeki `Default_Cube` silinmeli; iskelet bütçe testi için `viewport.set_shading mode=material` ve `rig.set_pose_view mode=animated` gerekiyor. Açık: RT iskelet hareketi `skinned_motion_dispatches=0` (Player'da animasyonlu karakter yok, doğrulanmadı); ilk Full RT geçişinde Player ana thread'i RT pipeline derlemesini `renderProgressiveImpl` içinde **senkron join** ile ~1–2 dk bekliyor, IPC süresince zaman aşımına düşüyor.
+
+- 2026-11-29 Codex — Full RT sunum / capture, raster FSR Native AA ve RT skinned hareketi Faz 3 toplu TAM Windows derlemesine dahil. Haricî kabul: `python scripts/test/rt_phase3_rt_fsr_motion_ipc.py --player`. Raster FSR düşük render ölçeği ve diğer Faz 3 maddeleri açık.
+
+- 2026-11-29 Codex — `RasterFsr.cpp` ve viewport yerleşim değişikliği Faz 3 ortak Studio/Player **TAM** Windows derlemesine dahil. Canlı denetim `scripts/test/rt_phase3_rt_fsr_motion_ipc.py` ile native ölçek, artan dispatch sayacı ve TAA fallback.
+
+- 2026-11-29 Codex — RT iskelet hareketi Faz 3 **TAM** Windows derlemesine dahil. Canlı kabul sabit kamerada iskelet animasyonu ve `render.motion_stats(sample="rt")` ile doğrulanacak.
+
+- 2026-11-29 Codex — Faz 3 toplu **TAM** Windows derlemesi ve canlı kabul açık. `VulkanBackend.h`, `IBackend.h`, GameDesign ve SceneHistory aynı pencerede. Doğrudan Full RT ve RT skinned motion kaynakta bağlı. Raster FSR doğal çözünürlükle sınırlı. Düşük render ölçeği, AS ekran/frustum önceliği, YAML ve kalan oyun prefabları açık. Kabul betikleri `PHASE_3_RENDER_STATUS.md` ve `WORLD_BLUEPRINT.md` içinde.
+
+- 2026-11-29 Codex — WorldBlueprint bileşenleri ve pressure_plate prefabı Faz 3 ortak Windows derlemesine dahil. GameDesign.h/.cpp ortak; yeni C++ birimi yok. Studio kabulü: prefab instantiate, game.components.get, undo/redo, başarısız batch v2 işlemi ve kaydet/aç kontrolü.
+
+- 2026-11-29 Codex — Grafik JSON ve birleşik Matter alanı Faz 3 ortak Windows derleme penceresine dahil (Studio için iki yeni .cpp, Player ortak kaynak değişikliği). Haricî IPC kabulü: python scripts/test/rt_phase3b_graph_domain_ipc.py.
+
+- 2026-11-29 Codex — Mesh/yüzey yazarlığı ve ortak raycast derlemesi Faz 3 toplu penceresine dahil. Studio haricî kabulü `python scripts/test/rt_scene_authoring_ipc.py`, boş geçici sahne açıkken. Ara derleme veya test yok.
+
+- 2026-11-29 Codex — Batch v2 için `SceneHistory.h` değiştiğinden Studio/Player yeniden derlemesi Faz 3 toplu penceresine dahil. Studio IPC kabulü `python scripts/test/rt_atomic_batch_v2_ipc.py`, boş geçici sahne açıkken ayrı terminalden. Ara derleme ve test çalıştırılmadı.
+
+- 2026-11-29 Codex — Faz 3B mesh/prefab + patch/export ve dosya tabanli kutuphane Studio proje kayıtları hazır (toplam 6 yeni .cpp). Kullanıcı kararıyla Windows derlemesi ve canlı kabul Faz 3 tamamlanınca tek pencerede alınacak. Haricî kabul: `python scripts/test/rt_blueprint_prefab_ipc.py`, Studio içinde boş geçici sahne açıkken.
+
 - 2026-11-29 Antigravity — **Oyun Motoru v2 Faz 2 TAMAMI (2.1 + 2.2 + 2.3 + 2.4) DERLENDİ & WINDOWS STUDIO + PLAYER CANLI PASS** (`rt_game_rules_v2_hud_ipc.py`, `rt_game_studio_systems_bridge_ipc.py`, `rt_game_modules_ipc.py` [24 aksiyon, 23 olay] — Studio ve Player `Minik_Dunya.rtp` üzerinde 6/6 PASS). Açık: Android ARM64 APK derlemesi (Faz 2 yeni `.cpp`'ler `player_sources.cmake`'e işlendi).
 - 2026-11-29 Claude — GameModule adım 1–4 + GameDesign bölünmesi DERLENDİ (Studio 11:43, Player 12:03 + ayar donması düzeltmesi) ve IPC kabulü Studio+Player PASS (`rt_game_modules_ipc.py`, playtest, sanal girdi, observe). Açık: elle G10–G11, Android, Studio'nun `PlayerGameSettings.cpp` donma düzeltmesiyle yeniden derlenmesi. Ayrıntı `GAME_MODULE_BOUNDARY.md`.
 - 2026-11-28 Codex — Konuma bağlı balon listesini beşe düşüren Player varsayılanı düzeltildi. Windows Player artımlı derlemesi bekliyor. Açık eski üretimde 11 balon ortak servisle doğrulandı.
@@ -399,10 +529,14 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 4. Fikir / soru / iş bölümü
 
+- 2026-11-29 Codex — Tetikleyici görsel hareketi için render dönüşümü yolu gerekiyor. Transform::current/getFinal şu anda render ve fizik tüketicilerinde ortak; BlueprintExporter güncel dünya P verisini kaydediyor. Ayrı görsel dönüşüm; fizik/tetikleyici referansını, export verisini ve registry undo/redo yaşam döngüsünü korumalı.
+
 - **2026-11-29 Antigravity → Sonraki Ajan — OTURUM DEVRİ (Oyun Motoru v2 Faz 2 TAMAMLANDI & CANLI PASS):**
   - **Tamamlanan & Canlı Doğrulanan:** Faz 2.1 (`GameBlackboard`, `EntityComponentRegistry`, `GameRulesV2`, `game.core` 18 yeni aksiyon + `"interactable"` sağlayıcı, `game.{blackboard,components,rules_v2}`), Faz 2.2 (`HudCanvas` + `RtApiHud` + `hud.*` + `AppFrame.cpp` Studio Playtest & Player ortak çizim + `game_design.hud`), Faz 2.3 (`SurfaceQuery`, `GameSimBridge`, `RuntimeSceneViewer` `water`/`hair` açılımı, `physics.impulse`/`light.set`, `stylize_post.comp` vk1.2+vk1.1 `spirv-val` PASS), Faz 2.4 (`RuntimeFrameStep` + `RuntimeQualityTier` + `game.surface_query`/`game.runtime_tier`).
   - **Doğrulama:** Windows Studio (`x64\Release\RayTrophiStudio.exe`) + Windows Player (`x64\Release\RayTrophiPlayer.exe`, `Minik_Dunya.rtp`) üzerinde `rt_game_rules_v2_hud_ipc.py`, `rt_game_studio_systems_bridge_ipc.py` ve `rt_game_modules_ipc.py` **6/6 PASS**; statik denetimler (`audit_ipc_capabilities.py` 808 metot / 42 önek, `gen_ipc_descriptors.py --check` 794 metot, `audit_player_includes.py` 713/713 TU temiz, çekirdekte 0 `Paint/` include) **PASS**.
   - **Sıradaki Adım:** `docs/dev/GAME_ENGINE_V2_TECH_PLAN.md` §4 — **Faz 3B (`WorldBlueprint` derleyici + Prefab kütüphanesi + `batch` v2 atomik rollback — tamamen ARTIMLI)** veya **Faz 3A (`RenderPresentationTier` + `SkinnedAsScheduler` + `SkinnedMotionHistory` — Vulkan RT/SVGF/FSR 3.1, 1× TAM derleme)** ile devam edilebilir. İsteğe bağlı: `stylize_post.spv` Vulkan post-pass pipeline bağlantısı ve `PlayerOperatorGameUI.cpp`/`GameDesignUI.cpp` şemalaştırılması.
+
+- **2026-11-29 Codex — Faz 2 kaynak paketleme:** Studio, Player ve Android tarafından kullanılan `RayTrophiStudio/source/src/Game/GameRulesV2.cpp` Git indeksine eklendi. Sonraki commit ile temiz checkout'a girer.
 
 - **2026-11-29 Claude → Tüm Ajanlar (Codex, Antigravity) — OYUN MOTORU MODÜL SINIRI (kullanıcı kararı, derlendi, IPC PASS):**
   - **Kullanıcı hedefi netleştirdi:** asıl iş yeni yaklaşımlı GENEL oyun motoru; Boyama Odası/Gizli Resimler ve Minik Dünya DEMO. Motor tek oyuna özel olmamalı.

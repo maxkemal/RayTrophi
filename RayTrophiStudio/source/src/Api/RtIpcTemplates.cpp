@@ -29,6 +29,9 @@ json metadataJson(const raytrophi::templates::TemplateMetadata& item) {
         {"scene_path", item.scene_path.generic_string()},
         {"ui_state", {
             {"properties_context", item.ui_state.properties_context},
+            {"workspace_mode", item.ui_state.workspace_mode},
+            {"dock_preset", item.ui_state.dock_preset},
+            {"active_properties_tab", item.ui_state.legacy_active_properties_tab},
             {"bottom_editor", item.ui_state.bottom_editor},
             {"contextual_dock", item.ui_state.contextual_dock},
             {"contextual_dock_width", item.ui_state.contextual_dock_width},

@@ -341,24 +341,7 @@ layout(set = 0, binding = 38, rgba16f) uniform image2D motionImage;
 layout(set = 0, binding = 39, rgba32ui) uniform uimage2D motionHistory0;
 layout(set = 0, binding = 40, rgba32ui) uniform uimage2D motionHistory1;
 
-// Mirrors MotionParamsGPU in Backend/VulkanMotionHistory.h (112 bytes).
-layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer MotionParamsRef {
-    vec4  prevOrigin;
-    vec4  prevLowerLeft;
-    vec4  prevHorizontal;
-    vec4  prevVertical;
-    vec4  jitter;     // xy: this dispatch's sub-pixel jitter in pixels ([-0.5, 0.5))
-    uvec4 instAddr;   // current instance array lo/hi, previous lo/hi
-    uvec4 info;       // x: instance count, y: flags, z: dispatch index, w: unused
-};
-// VkAccelerationStructureInstanceKHR = 4 uvec4: rows 0-2 of the 3x4 transform, then ids.
-layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer TlasInstanceWords {
-    uvec4 w[];
-};
-const uint MOTION_FLAG_HISTORY      = 1u;  // history slot holds the previous dispatch
-const uint MOTION_FLAG_OBJECTS      = 2u;  // previous instance transforms are valid
-const uint MOTION_FLAG_HALTON       = 4u;  // jitter.xy drives the primary ray
-const uint MOTION_FLAG_PREV_CAMERA  = 8u;  // prev* camera vectors are valid
+#include "rt_motion_params.glsl"
 
 // ============================================================
 // BOUNCE_* now live in rt_payload.glsl next to payload.bounceType, the field
@@ -739,14 +722,6 @@ vec2 motionLensPx(vec2 px, vec2 size, inout bool valid) {
     return vec2((c.x / aspect + 0.5) * size.x, (1.0 - (c.y + 0.5)) * size.y);
 }
 
-// Rows 0-2 of instance `i`'s 3x4 transform from a VkAccelerationStructureInstanceKHR array.
-void motionInstanceRows(uint64_t addr, uint i, out vec4 r0, out vec4 r1, out vec4 r2) {
-    TlasInstanceWords inst = TlasInstanceWords(addr);
-    r0 = uintBitsToFloat(inst.w[i * 4u + 0u]);
-    r1 = uintBitsToFloat(inst.w[i * 4u + 1u]);
-    r2 = uintBitsToFloat(inst.w[i * 4u + 2u]);
-}
-
 // Where world point P (on instance i now) was in the previous dispatch.
 vec3 motionPreviousPosition(MotionParamsRef mp, uint inst, vec3 P) {
     uint64_t curAddr  = uint64_t(mp.instAddr.x) | (uint64_t(mp.instAddr.y) << 32);
@@ -760,7 +735,7 @@ vec3 motionPreviousPosition(MotionParamsRef mp, uint inst, vec3 P) {
     float det = determinant(A);
     if (abs(det) < 1e-20) return P;
     vec3 obj = inverse(A) * (P - t);
-    return vec3(dot(p0, vec4(obj, 1.0)), dot(p1, vec4(obj, 1.0)), dot(p2, vec4(obj, 1.0)));
+    return motionTransformPoint(p0, p1, p2, obj);
 }
 
 uint motionPackMeta(uint materialId, vec3 normal) {
@@ -812,7 +787,14 @@ void main() {
         }
     }
 
-    uint seed = initSeed(pixel, screenSize, cam.frameCount);
+    // When animated objects reset accumulation every frame (frameCount == 0) while
+    // the camera is still, reuse bit 1..31 of motionInfo (monotonic dispatch counter)
+    // as the RNG frame so static pixels trace decorrelated samples for SVGF temporal
+    // accumulation instead of repeating the exact same seed=0 noise pattern forever.
+    uint rngFrame = (cam.frameCount == 0u && (cam.motionInfo >> 1) != 0u)
+        ? (cam.motionInfo >> 1)
+        : cam.frameCount;
+    uint seed = initSeed(pixel, screenSize, rngFrame);
 
     // Motion params of this dispatch (0 address = motion AOV off).
     const uint64_t motionAddr = uint64_t(cam.motionParamsLo) | (uint64_t(cam.motionParamsHi) << 32);
@@ -822,8 +804,12 @@ void main() {
 
     // Jittered AA sample. Halton mode replaces the random sub-pixel offset with
     // the dispatch's known one, so a temporal upscaler can undo it.
-    float jitterU = (float(pixel.x) + rnd(seed)) / float(screenSize.x);
-    float jitterV = 1.0 - (float(pixel.y) + rnd(seed)) / float(screenSize.y);
+    // In 1-spp realtime SVGF without Halton/FSR (frameCount == 0 with decorrelated
+    // RNG nonce), pin the primary ray to pixel center (+0.5) so silhouette edges
+    // do not shimmer across material boundaries while lighting/bounces stay decorrelated.
+    const bool realtimeCenterPrimary = (cam.frameCount == 0u && (cam.motionInfo >> 1) != 0u);
+    float jitterU = (float(pixel.x) + (realtimeCenterPrimary ? 0.5 : rnd(seed))) / float(screenSize.x);
+    float jitterV = 1.0 - (float(pixel.y) + (realtimeCenterPrimary ? 0.5 : rnd(seed))) / float(screenSize.y);
     if ((motionFlags & MOTION_FLAG_HALTON) != 0u) {
         vec2 j = MotionParamsRef(motionAddr).jitter.xy;
         jitterU = (float(pixel.x) + 0.5 + j.x) / float(screenSize.x);
@@ -923,6 +909,9 @@ void main() {
     vec3 primaryNormal    = vec3(0.0);
     uint primaryMaterialId = PL_MATID_MASK;   // 16-bit id space; 0xFFFF = none
     uint primaryInst = 0xFFFFFFFFu;           // TLAS instance of the primary surface
+    bool primarySkinned = false;
+    bool primaryPreviousSkinValid = false;
+    vec3 primaryPreviousSkinPosition = vec3(0.0);
     bool primaryHitValid  = false;
     bool primaryVolumeHit = false;
     float firstHitTransmission = 0.0;
@@ -1029,6 +1018,11 @@ void main() {
             primaryAlbedo = vec3(aRG, aBT.x);
             primaryMaterialId = payload.primaryMeta & PL_MATID_MASK;
             primaryInst = payload.primaryInst;
+            primarySkinned = (payload.primaryMeta & PL_PRIMARY_SKINNED) != 0u;
+            primaryPreviousSkinValid = (payload.primaryMeta & PL_PRIMARY_PREVIOUS_SKIN) != 0u;
+            if (primaryPreviousSkinValid) {
+                primaryPreviousSkinPosition = payload.primaryPreviousSkinPosition;
+            }
             primaryVolumeHit = (payload.primaryMeta & PL_PRIMARY_VOLUME) != 0u;
             bool hasVolumeDepth =
                 (payload.primaryMeta & PL_PRIMARY_VOLUME_DEPTH) != 0u;
@@ -1328,8 +1322,12 @@ void main() {
         // (reprojects by camera rotation only).
         vec3 P = hit ? firstHitPos : primaryRayOrigin + normalize(primaryRayDir) * 1.0e6;
         vec3 prevP = P;
-        if (hit && (motionFlags & MOTION_FLAG_OBJECTS) != 0u && primaryInst < mp.info.x)
+        if (hit && primaryPreviousSkinValid) {
+            prevP = primaryPreviousSkinPosition;
+        } else if (hit && (motionFlags & MOTION_FLAG_OBJECTS) != 0u && primaryInst < mp.info.x) {
             prevP = motionPreviousPosition(mp, primaryInst, P);
+        }
+        bool missingSkinMotion = hit && primarySkinned && !primaryPreviousSkinValid;
 
         vec2 motion = vec2(0.0);
         bool rejected = true;
@@ -1350,7 +1348,7 @@ void main() {
             motion = inFront ? prevPx - curPx : vec2(0.0);
             bool onScreen = inFront && all(greaterThanEqual(prevPx, vec2(0.0))) &&
                             all(lessThan(prevPx, size));
-            if (onScreen && (motionFlags & MOTION_FLAG_HISTORY) != 0u) {
+            if (onScreen && !missingSkinMotion && (motionFlags & MOTION_FLAG_HISTORY) != 0u) {
                 uint readSlot = (cam.motionInfo & 1u) ^ 1u;
                 uvec4 h = readSlot == 0u ? imageLoad(motionHistory0, ivec2(prevPx))
                                          : imageLoad(motionHistory1, ivec2(prevPx));
@@ -1371,7 +1369,7 @@ void main() {
         }
         // A reconstructed/procedural surface has no stable triangle-instance
         // correspondence. Camera-only reprojection cannot track its deformation.
-        bool missingSurfaceMotion = hit && primaryInst == 0xFFFFFFFFu;
+        bool missingSurfaceMotion = hit && (primaryInst == 0xFFFFFFFFu || missingSkinMotion);
         float reactive = primaryVolumeHit || missingSurfaceMotion ? 1.0 :
             (hit && firstHitTransmission > 0.5 ? 0.5 : 0.0);
         imageStore(motionImage, ivec2(pixel), vec4(motion, reactive, rejected ? 1.0 : 0.0));

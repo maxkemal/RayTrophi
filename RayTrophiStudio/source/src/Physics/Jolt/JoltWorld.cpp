@@ -590,6 +590,20 @@ JoltBodyHandle JoltWorld::createSoftBody(const JoltSoftBodyDesc& desc) {
     return id.GetIndexAndSequenceNumber();
 }
 
+bool JoltWorld::getBodyWorldBounds(JoltBodyHandle handle, Vec3& minimum, Vec3& maximum) const {
+    if (!impl_->initialized || handle == kInvalidBody) {
+        return false;
+    }
+    JPH::BodyLockRead lock(impl_->physics_system->GetBodyLockInterface(), toBodyID(handle));
+    if (!lock.Succeeded()) {
+        return false;
+    }
+    const auto& bounds = lock.GetBody().GetWorldSpaceBounds();
+    minimum = toRT(bounds.mMin);
+    maximum = toRT(bounds.mMax);
+    return true;
+}
+
 bool JoltWorld::getSoftBodyVertices(JoltBodyHandle handle, std::vector<Vec3>& out) const {
     out.clear();
     if (!impl_->initialized || handle == kInvalidBody) return false;

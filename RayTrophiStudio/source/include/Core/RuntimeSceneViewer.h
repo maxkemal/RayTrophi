@@ -63,11 +63,15 @@ public:
 private:
     rtapi::Result prepareScene();
     void releaseBackend() noexcept;
+    void rebuildDirectRtGeometry();
+    bool syncRenderPresentation();
 
     UIContext& context_;
     SceneHistory& history_;
     Backend::IViewportBackend* backend_ = nullptr;
     bool scene_ready_ = false;
+    bool direct_rt_geometry_dirty_ = true;
+    unsigned direct_rt_unpublished_attempts_ = 0;
     bool frame_available_ = false;
     bool refresh_requested_ = false;
     bool default_material_used_ = false;

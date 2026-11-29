@@ -77,6 +77,16 @@ BodyPoseRuntime &bodyPoses() {
     return runtime;
 }
 
+namespace {
+BodyPlayArea play_area; // main thread only (operator tick and game tick)
+}
+void setBodyPlayArea(const BodyPlayArea &area) {
+    play_area = area;
+}
+BodyPlayArea bodyPlayArea() {
+    return play_area;
+}
+
 bool BodyPoseRuntime::set(const nlohmann::json &packet, std::string &error,
                           Clock::time_point received) {
     std::map<int, BodyPerson> parsed;

@@ -1,4 +1,6 @@
 #include "UI/GrainGeneratorUI.h"
+#include "UI/GameToolsUI.h"
+#include "UI/PlayTransportBar.h"
 #include "UI/UvEditorUI.h"
 /*
 * =========================================================================
@@ -1265,6 +1267,7 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
                 }
             }
 
+            GameToolsUI::drawViewMenu();
             rtui::drawMenuRegion("menu.view");
             ImGui::EndMenu();
         }
@@ -1287,6 +1290,7 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
             ImGui::EndMenu();
         }
 
+        PlayTransportBar::draw();
         drawViewportControls(ctx);
         ImGui::EndMainMenuBar();
     } else {

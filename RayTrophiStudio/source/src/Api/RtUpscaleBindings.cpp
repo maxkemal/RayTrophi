@@ -43,7 +43,9 @@ void bindUpscale(py::module_& render) {
     }, py::arg("mode") = py::none(), py::arg("quality") = py::none(),
         py::arg("sharpness") = py::none(), py::arg("rejection_reactive") = py::none(),
         "Session-only moving Vulkan FSR: mode off|fsr|auto, quality "
-        "quality|balanced|performance|ultra_performance, sharpness 0..1, "
+        "quality|balanced|performance|ultra_performance|native_aa, where native_aa "
+        "runs FSR Native AA at full render resolution with temporal anti-aliasing, "
+        "sharpness 0..1, "
         "rejection_reactive bool (clustered motion-history rejections drive the "
         "reactive mask; stops ghosting on content without vectors). "
         "Omitted fields remain unchanged; updates are validated atomically.");

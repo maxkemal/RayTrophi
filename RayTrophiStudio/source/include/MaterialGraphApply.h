@@ -53,9 +53,11 @@ struct GraphApplyReport {
 // `mark_project_modified` false is the first-open / project-load sync: it pushes
 // the freshly materialized graph to the backend without dirtying the project and
 // without forcing the geometry pass (the load path rebuilds geometry itself).
+// `require_valid_volume` rejects a bad Volume branch before publishing Surface.
 GraphApplyReport applyMaterialGraph(UIContext& ctx, MaterialNodeGraphV2& graph,
                                     PrincipledBSDF* material, unsigned short material_id,
-                                    bool mark_project_modified = true);
+                                    bool mark_project_modified = true,
+                                    bool require_valid_volume = false);
 
 // Publishes a compiled volume program to every VDB/Gas shader bound to this
 // material name. Returns true when something actually changed. Graph publication

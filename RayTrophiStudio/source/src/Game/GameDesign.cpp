@@ -192,6 +192,49 @@ bool setAuthoredComponents(const json& comp_spec, std::string& error) {
     return true;
 }
 
+bool patchAuthoredComponents(const json& delta, std::string& error, bool replace_existing) {
+    if (!delta.is_object()) {
+        error = "component delta must be an object keyed by entity";
+        return false;
+    }
+    if (delta.empty()) {
+        return true;
+    }
+    if (gameDesignPending()) {
+        error = "the loaded game design is still pending";
+        return false;
+    }
+    auto authored = authored_components;
+    auto live = components();
+    for (const auto& entry : delta.items()) {
+        const auto& entity = entry.key();
+        if (entry.value().is_null()) {
+            authored.erase(entity);
+            live.removeEntity(entity);
+            continue;
+        }
+        if (!replace_existing && (authored.contains(entity) || live.find(entity))) {
+            error = "components already exist for entity: " + entity;
+            return false;
+        }
+        if (!live.setEntity(entity, entry.value(), error)) {
+            return false;
+        }
+        authored[entity] = entry.value();
+    }
+
+    // Validate the saved union too. Transient entities can make the authored
+    // and live registries differ in both content and size.
+    EntityComponentRegistry saved;
+    if (!saved.configureFromJson(authored, error)) {
+        return false;
+    }
+    auto normalized = saved.toAuthoredJson();
+    authored_components = std::move(normalized);
+    components() = std::move(live);
+    return true;
+}
+
 const json& authoredRulesV2() {
     return authored_rules_v2;
 }

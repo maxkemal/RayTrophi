@@ -70,10 +70,24 @@
     "ui_state": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["properties_context", "bottom_editor", "contextual_dock", "viewport_shading"],
+      "required": ["bottom_editor", "contextual_dock", "viewport_shading"],
+      "anyOf": [
+        { "required": ["properties_context"] },
+        { "required": ["workspace_mode"] },
+        { "required": ["active_properties_tab"] }
+      ],
       "properties": {
         "properties_context": {
           "enum": ["scene", "render", "terrain", "water", "volumetric", "simulation", "world", "modeling", "hair", "system", "paint", "scatter", "stylize", "sculpt"]
+        },
+        "workspace_mode": {
+          "enum": ["scene_world", "terrain_environment", "lookdev_hair_paint", "sim_physics", "gameplay_ui"]
+        },
+        "dock_preset": {
+          "enum": ["default", "compact", "wide"]
+        },
+        "active_properties_tab": {
+          "type": "integer", "minimum": 0, "maximum": 16
         },
         "bottom_editor": {
           "enum": ["none", "dope_sheet", "graph_editor", "console", "terrain", "anim_graph", "geometry", "material", "assets"]

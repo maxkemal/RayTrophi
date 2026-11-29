@@ -1,8 +1,10 @@
 #include "Backend/VulkanBackend.h"
 #include "PerfProfile.h"
 #include "globals.h"
+#include "Viewport/SkinnedAsScheduler.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -386,7 +388,99 @@ uint64_t acousticCompatiblePlacementSignature(const Instances& instances,
     }
     return signature;
 }
+
+bool finiteBox(const AABB& box) {
+    return std::isfinite(box.min.x) && std::isfinite(box.min.y) && std::isfinite(box.min.z) &&
+           std::isfinite(box.max.x) && std::isfinite(box.max.y) && std::isfinite(box.max.z) &&
+           box.max.x >= box.min.x && box.max.y >= box.min.y && box.max.z >= box.min.z;
+}
+
+// Affine box transform (Arvo): exact AABB of the transformed box, without the
+// projective divide transform_point would do on a non-affine bottom row.
+AABB transformBoxAffine(const Matrix4x4& m, const AABB& box) {
+    const float c[3]{(box.min.x + box.max.x) * 0.5f, (box.min.y + box.max.y) * 0.5f,
+                     (box.min.z + box.max.z) * 0.5f};
+    const float e[3]{(box.max.x - box.min.x) * 0.5f, (box.max.y - box.min.y) * 0.5f,
+                     (box.max.z - box.min.z) * 0.5f};
+    float nc[3], ne[3];
+    for (int r = 0; r < 3; ++r) {
+        nc[r] = m.m[r][0] * c[0] + m.m[r][1] * c[1] + m.m[r][2] * c[2] + m.m[r][3];
+        ne[r] = std::fabs(m.m[r][0]) * e[0] + std::fabs(m.m[r][1]) * e[1] +
+                std::fabs(m.m[r][2]) * e[2];
+    }
+    return AABB(Vec3(nc[0] - ne[0], nc[1] - ne[1], nc[2] - ne[2]),
+                Vec3(nc[0] + ne[0], nc[1] + ne[1], nc[2] + ne[2]));
+}
+
+void growBox(AABB& into, const AABB& box) {
+    into.min.x = (std::min)(into.min.x, box.min.x);
+    into.min.y = (std::min)(into.min.y, box.min.y);
+    into.min.z = (std::min)(into.min.z, box.min.z);
+    into.max.x = (std::max)(into.max.x, box.max.x);
+    into.max.y = (std::max)(into.max.y, box.max.y);
+    into.max.z = (std::max)(into.max.z, box.max.z);
+}
+
+// Mesh-local bound of the DEFORMED mesh, for the refit scheduler.
+//
+// The raster instance bound (localBBox) is the bind-pose box of the base
+// positions the skinning shader reads, and the raster path refuses to frustum
+// cull skinned meshes for exactly that reason: it goes stale the moment a bone
+// moves (worst case root motion carried by a bone -- the node transform never
+// moves while the character walks away from its bind box).
+//
+// Skinned position = sum_i w_i * B_i * p, with p inside the bind box. With
+// non-negative weights summing to 1 that point lies in the convex hull of the
+// B_i * p, hence in the union of B_i(bindBox) over the bones the mesh
+// references. Unweighted vertices stay at p (the shader uses identity), so the
+// bind box itself is part of the union. Over-conservative but never too small,
+// as long as the importer normalised the weights (the GPU shader does not
+// renormalise; isAABBInFrustum's slack absorbs small deviations).
+// Returns false when no usable bound exists (caller treats size as unknown).
+bool skinnedLocalBound(const AABB& bindBox,
+                       const std::vector<uint32_t>& palette,
+                       const std::vector<Matrix4x4>& bones,
+                       AABB& out) {
+    if (!finiteBox(bindBox)) return false;
+    out = bindBox;
+    bool anyBone = false;
+    for (const uint32_t bone : palette) {
+        if (bone >= bones.size()) continue;
+        const AABB moved = transformBoxAffine(bones[bone], bindBox);
+        if (!finiteBox(moved)) continue;
+        growBox(out, moved);
+        anyBone = true;
+    }
+    if (!anyBone && !palette.empty()) {
+        // No pose to bound with: pad the bind box by its own half-extent on
+        // every side. A guess, so it is only the fallback.
+        const Vec3 pad = (bindBox.max - bindBox.min) * 0.5f;
+        out = AABB(bindBox.min - pad, bindBox.max + pad);
+    }
+    return true;
+}
 } // namespace
+
+namespace {
+std::atomic<float> g_skinnedAsMinScreenPx{SkinnedAsPolicy::kDefaultMinScreenPx};
+std::atomic<uint32_t> g_skinnedAsMaxDeferFrames{SkinnedAsPolicy::kDefaultMaxDeferFrames};
+} // namespace
+
+SkinnedAsPolicy skinnedAsPolicy() {
+    SkinnedAsPolicy policy;
+    policy.minScreenPx = g_skinnedAsMinScreenPx.load(std::memory_order_relaxed);
+    policy.maxDeferFrames = g_skinnedAsMaxDeferFrames.load(std::memory_order_relaxed);
+    return policy;
+}
+
+void setSkinnedAsPolicy(const SkinnedAsPolicy& policy) {
+    const float px = std::isfinite(policy.minScreenPx)
+        ? (std::clamp)(policy.minScreenPx, 0.0f, 4096.0f) : SkinnedAsPolicy::kDefaultMinScreenPx;
+    g_skinnedAsMinScreenPx.store(px, std::memory_order_relaxed);
+    g_skinnedAsMaxDeferFrames.store(
+        (std::min)(policy.maxDeferFrames, SkinnedAsPolicy::kMaxDeferFramesLimit),
+        std::memory_order_relaxed);
+}
 
 class RayFusionSceneASResources {
 public:
@@ -423,6 +517,21 @@ public:
     //   built in. The raster image animates; the traced shadow does not, and
     //   nothing anywhere reports a problem. Watch the skin generation instead.
     std::vector<uint32_t> skinnedBlasIndices;
+    std::vector<std::string> skinnedMeshKeys;
+    SkinnedAsScheduler skinScheduler;
+    // Frustum/screen-size priority inputs for the scheduler.
+    //   skinnedSlotByBlasOffset: (blasIndex - blasIndices.front()) -> slot, or
+    //     UINT32_MAX; an O(1) test in the TLAS loop instead of a hash lookup per
+    //     instance (that loop also walks 500K-instance foliage scenes).
+    //   skinnedSlotInstances: m_rasterInstances indices each slot is TRACED
+    //     with, refilled by every rebuildRayFusionTLAS (which also runs on any
+    //     placement change, so indices are re-validated by meshKey at use).
+    //   lastBonePalette: the pose noteSkinnedPose last accepted; the deformed
+    //     bound is derived from it (see skinnedLocalBound).
+    std::vector<uint32_t> skinnedSlotByBlasOffset;
+    std::vector<std::vector<uint32_t>> skinnedSlotInstances;
+    std::vector<Matrix4x4> lastBonePalette;
+    uint64_t lastSkinBudgetFrame = UINT64_MAX;
     uint64_t skinGeneration = UINT64_MAX;
     uint64_t skinRefits = 0;
     uint64_t skinRefitFailures = 0;
@@ -462,8 +571,15 @@ public:
     bool ready = false;
 };
 
+const SkinnedAsScheduler* rayFusionSkinnedAsScheduler(const RayFusionSceneASResources* state) {
+    return state ? &state->skinScheduler : nullptr;
+}
+
 bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    if (!allowsPresentationRayFusionAS()) {
+        return false;
+    }
     auto state = m_rayFusionSceneAS;
     if (!state) {
         state = std::make_shared<RayFusionSceneASResources>();
@@ -602,6 +718,7 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
     // blas_count is therefore a RESIDENCY number, and does not fall on delete.
     state->meshToBlas.clear();
     state->skinnedBlasIndices.clear();
+    state->skinnedMeshKeys.clear();
     auto& meshToBlas = state->meshToBlas;
     for (auto& [meshKey, mesh] : m_rasterMeshes) {
         // Impostor proxies are a raster LOD, not geometry: tracing them would
@@ -626,10 +743,29 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
         }
         meshToBlas[meshKey] = index;
         state->blasIndices.push_back(index);
-        if (mesh.hasSkinning) state->skinnedBlasIndices.push_back(index);
+        if (mesh.hasSkinning) {
+            state->skinnedBlasIndices.push_back(index);
+            state->skinnedMeshKeys.push_back(meshKey);
+        }
         state->asBytes += bytes;
         if (mesh.indexBuffer.buffer && mesh.indexCount >= 3u) ++state->blasIndexed;
         else ++state->blasFlat;
+    }
+
+    // Before the TLAS build below: it fills skinnedSlotInstances through this.
+    state->skinnedSlotByBlasOffset.clear();
+    state->skinnedSlotInstances.assign(state->skinnedBlasIndices.size(), {});
+    if (!state->skinnedBlasIndices.empty() && !state->blasIndices.empty()) {
+        const uint32_t first = state->blasIndices.front();
+        uint32_t last = first;
+        for (const uint32_t index : state->blasIndices) last = (std::max)(last, index);
+        state->skinnedSlotByBlasOffset.assign(size_t(last - first) + 1u, UINT32_MAX);
+        for (size_t slot = 0; slot < state->skinnedBlasIndices.size(); ++slot) {
+            const uint32_t index = state->skinnedBlasIndices[slot];
+            if (index >= first && size_t(index - first) < state->skinnedSlotByBlasOffset.size()) {
+                state->skinnedSlotByBlasOffset[index - first] = static_cast<uint32_t>(slot);
+            }
+        }
     }
 
     // ★ Before the TLAS: compaction MOVES a BLAS, and the TLAS reads the
@@ -662,6 +798,14 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
     // now, so the current skin generation is already satisfied. Leaving this at
     // UINT64_MAX would spend a refit on the very first frame to reproduce the
     // tree that was just built.
+    state->skinScheduler.reset(state->skinnedBlasIndices.size(), m_rasterSkinGeneration);
+    for (size_t slot = 0; slot < state->skinnedMeshKeys.size(); ++slot) {
+        const auto& mesh = m_rasterMeshes.at(state->skinnedMeshKeys[slot]);
+        if (mesh.rasterSkinPaletteGeneration) {
+            state->skinScheduler.complete(slot, mesh.rasterSkinPaletteGeneration);
+        }
+    }
+    state->lastSkinBudgetFrame = UINT64_MAX;
     state->skinGeneration = m_rasterSkinGeneration;
     state->builtGeometryGeneration = m_rasterBuiltGeometryGeneration;
     state->inactiveReason.clear();
@@ -692,6 +836,20 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
 //   200-bone rig is 12.8 KB, against a BLAS refit plus a full TLAS rebuild plus
 //   an in-flight drain. And it cannot go stale the way a dirty flag can, since
 //   it is derived from the very values the skinning shader consumes.
+void VulkanBackendAdapter::collectRasterSkinPalette(RasterMeshBuffer& mesh,
+                                                    const std::vector<int32_t>& indices,
+                                                    const std::vector<float>& weights) {
+    std::unordered_set<uint32_t> referenced;
+    const size_t count = std::min(indices.size(), weights.size());
+    for (size_t index = 0; index < count; ++index) {
+        if (indices[index] >= 0 && weights[index] != 0.0f) {
+            referenced.insert(static_cast<uint32_t>(indices[index]));
+        }
+    }
+    mesh.rasterSkinPaletteIndices.assign(referenced.begin(), referenced.end());
+    std::sort(mesh.rasterSkinPaletteIndices.begin(), mesh.rasterSkinPaletteIndices.end());
+}
+
 void VulkanBackendAdapter::noteSkinnedPose(const std::vector<Matrix4x4>& boneMatrices) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
     // An empty pose is not a pose: callers already refuse to skin without
@@ -707,6 +865,36 @@ void VulkanBackendAdapter::noteSkinnedPose(const std::vector<Matrix4x4>& boneMat
     if (signature == m_rasterSkinPoseHash) return;
     m_rasterSkinPoseHash = signature;
     ++m_rasterSkinGeneration;
+    // Kept for the refit scheduler's deformed bounds. Only on a REAL pose
+    // change (after the early return above), so a held pose copies nothing.
+    if (const auto state = m_rayFusionSceneAS) {
+        state->lastBonePalette = boneMatrices;
+    }
+    for (auto& [key, mesh] : m_rasterMeshes) {
+        if (mesh.rasterSkinPaletteIndices.empty()) {
+            continue;
+        }
+        uint64_t paletteHash = 1469598103934665603ull;
+        for (const uint32_t bone : mesh.rasterSkinPaletteIndices) {
+            if (bone < boneMatrices.size()) {
+                paletteHash = hashMix(paletteHash, uint64_t(bone));
+                paletteHash = hashMix(paletteHash, &boneMatrices[bone], sizeof(Matrix4x4));
+            }
+        }
+        if (!mesh.rasterSkinPaletteGeneration || mesh.rasterSkinPaletteHash != paletteHash) {
+            mesh.rasterSkinPaletteHash = paletteHash;
+            mesh.rasterSkinPaletteGeneration = m_rasterSkinGeneration;
+        }
+    }
+}
+
+bool VulkanBackendAdapter::rayFusionSkinnedRefitsPending() const {
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    const auto state = m_rayFusionSceneAS;
+    return m_presentationTier != RenderPresentationTier::Automatic &&
+           allowsPresentationRayFusionAS() && m_rtShadowAllowed &&
+           m_viewportMode == ViewportMode::MaterialPreview &&
+           state && state->ready && state->skinGeneration != m_rasterSkinGeneration;
 }
 
 // Brings the skinned BLASes up to the pose the skinning compute just wrote.
@@ -716,6 +904,9 @@ void VulkanBackendAdapter::noteSkinnedPose(const std::vector<Matrix4x4>& boneMat
 // measured scene that was 33 refits a second against 84 rendered frames.
 void VulkanBackendAdapter::refreshRayFusionSkinnedBLAS() {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    if (!allowsPresentationRayFusionAS()) {
+        return;
+    }
     auto state = m_rayFusionSceneAS;
     if (!state || !m_device) return;
     if (state->skinnedBlasIndices.empty()) {
@@ -726,35 +917,159 @@ void VulkanBackendAdapter::refreshRayFusionSkinnedBLAS() {
     }
     if (state->skinGeneration == m_rasterSkinGeneration) return;
 
-    const auto started = std::chrono::steady_clock::now();
-    // A refit writes into an acceleration structure a queued frame may still be
-    // tracing. This repo has already paid for skipping that drain once. It is
-    // timed separately because it is the one part that is NOT our work: it is
-    // how long the GPU still owed us, and no amount of refit tuning moves it.
-    drainInteractiveViewportInFlight();
-    const auto drained = std::chrono::steady_clock::now();
-    uint32_t refitted = 0;
-    // ★★★ ONE command buffer for every skinned BLAS, not one per BLAS.
-    //   beginSingleTimeCommands/endSingleTimeCommands is a submit plus a fence
-    //   WAIT, so a per-BLAS loop of them is a CPU stall per mesh per frame for
-    //   work the GPU could have taken in a single batch. A character is rarely
-    //   one mesh (body, hair cap, clothing are separate skinned meshes), so this
-    //   is the difference between one stall and four, every animated frame.
-    VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
-    if (cmd == VK_NULL_HANDLE) {
-        state->skinRefitFailures += state->skinnedBlasIndices.size();
+    const bool budgeted = m_presentationTier != RenderPresentationTier::Automatic &&
+                          m_rasterFrameCounter != 0;
+    if (budgeted && state->lastSkinBudgetFrame == m_rasterFrameCounter) {
+        return;
+    }
+    state->lastSkinBudgetFrame = m_rasterFrameCounter;
+    constexpr size_t maxRefitsPerFrame = 8;
+    constexpr auto recordingBudget = std::chrono::milliseconds(2);
+    auto& scheduler = state->skinScheduler;
+    const size_t maxRefits = budgeted ? maxRefitsPerFrame : scheduler.size();
+    const auto desiredGeneration = [&](size_t slot) {
+        const auto it = m_rasterMeshes.find(state->skinnedMeshKeys[slot]);
+        return it != m_rasterMeshes.end() && it->second.rasterSkinPaletteGeneration
+            ? it->second.rasterSkinPaletteGeneration : m_rasterSkinGeneration;
+    };
+    const auto pending = [&] {
+        for (size_t slot = 0; slot < scheduler.size(); ++slot) {
+            if (scheduler.needsRefit(slot, desiredGeneration(slot))) {
+                return true;
+            }
+        }
+        return false;
+    };
+    if (!pending()) {
         state->skinGeneration = m_rasterSkinGeneration;
         return;
     }
-    for (const uint32_t blasIndex : state->skinnedBlasIndices) {
-        if (m_device->recordTriangleBLASRefit(cmd, blasIndex)) {
-            ++state->skinRefits;
+
+    // ── Frustum + projected-size priority (budgeted mode only) ──────────────
+    // Camera source: the SAME per-frame raster camera state the raster frustum
+    // culler uses (m_frustumPlanes / m_rasterCullCameraPosition /
+    // m_rasterCullFocalLengthPixels, written by renderInteractiveViewportImpl
+    // before the MaterialPreview bindings call ensureRayFusionSceneAS). A UI
+    // warmer calling earlier in a frame sees the previous frame's camera: one
+    // frame of lag, bounded by the starvation rule anyway.
+    // Unbudgeted (Automatic tier): no gating, every stale slot refits.
+    const size_t slotCount = scheduler.size();
+    std::vector<uint64_t> desired(slotCount);
+    for (size_t slot = 0; slot < slotCount; ++slot) desired[slot] = desiredGeneration(slot);
+    std::vector<SkinnedAsSlotView> views(slotCount);
+    SkinnedAsPolicy policy;
+    if (!budgeted) {
+        policy.minScreenPx = 0.0f;
+        policy.maxDeferFrames = 0;
+    } else {
+        policy = skinnedAsPolicy();
+        const bool haveCamera = m_rasterCullFocalLengthPixels > 0.0f;
+        for (size_t slot = 0; haveCamera && slot < slotCount; ++slot) {
+            if (!scheduler.needsRefit(slot, desired[slot])) continue;
+            SkinnedAsSlotView& view = views[slot];
+            const auto meshIt = m_rasterMeshes.find(state->skinnedMeshKeys[slot]);
+            const std::vector<uint32_t>* tracedPtr = slot < state->skinnedSlotInstances.size()
+                ? &state->skinnedSlotInstances[slot] : nullptr;
+            if (meshIt == m_rasterMeshes.end() || !tracedPtr || tracedPtr->empty()) {
+                // Not in the TLAS at all (every instance hidden): nothing
+                // traces it, so it is off-screen in every sense that matters.
+                view.inFrustum = false;
+                view.screenPx = 0.0f;
+                continue;
+            }
+            bool measured = false;
+            bool inFrustum = false;
+            float screenPx = 0.0f;
+            AABB local;
+            bool haveLocal = false;
+            for (const uint32_t instanceIndex : *tracedPtr) {
+                if (instanceIndex >= m_rasterInstances.size()) continue;
+                const auto& ri = m_rasterInstances[instanceIndex];
+                if (ri.meshKey != state->skinnedMeshKeys[slot] || ri.mask == 0) continue;
+                if (!haveLocal) {
+                    haveLocal = skinnedLocalBound(ri.localBBox,
+                        meshIt->second.rasterSkinPaletteIndices, state->lastBonePalette, local);
+                    if (!haveLocal) break;
+                }
+                const AABB world = transformBoxAffine(ri.transform, local);
+                if (!finiteBox(world)) continue;
+                measured = true;
+                if (!isAABBInFrustum(world)) continue;
+                inFrustum = true;
+                const Vec3 center = (world.min + world.max) * 0.5f;
+                const float radius = ((world.max - world.min) * 0.5f).length();
+                const float distance = (center - m_rasterCullCameraPosition).length();
+                const float px = distance <= radius
+                    ? std::numeric_limits<float>::infinity()
+                    : 2.0f * radius * m_rasterCullFocalLengthPixels / distance;
+                screenPx = (std::max)(screenPx, px);
+            }
+            if (!measured) {
+                // Unknown bound: never defer what cannot be measured, but do
+                // not let it outrank characters that are known to be large.
+                view.inFrustum = true;
+                view.screenPx = policy.minScreenPx;
+                continue;
+            }
+            view.inFrustum = inFrustum;
+            view.screenPx = screenPx;
+        }
+    }
+    const std::vector<size_t> order =
+        scheduler.plan(desired, views, m_rasterFrameCounter, maxRefits, policy);
+    if (order.empty()) {
+        // Every stale slot is deferred this frame. skinGeneration stays behind,
+        // so rayFusionSkinnedRefitsPending keeps frames coming until the
+        // starvation bound picks the deferred slots up.
+        return;
+    }
+
+    std::vector<size_t> attempted;
+    attempted.reserve(order.size());
+    const auto started = std::chrono::steady_clock::now();
+    // Raster tracing and the one-shot use the same viewport compute queue.
+    // Order earlier AS readers and skinning writes before the in-place build.
+    VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
+    if (cmd == VK_NULL_HANDLE) {
+        state->skinRefitFailures += state->skinnedBlasIndices.size();
+        return;
+    }
+    VkMemoryBarrier before{};
+    before.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+    before.srcAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+    before.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR |
+                           VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                         VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                         0, 1, &before, 0, nullptr, 0, nullptr);
+
+    uint32_t refitted = 0;
+    for (const size_t slot : order) {
+        if (budgeted && !attempted.empty() &&
+            std::chrono::steady_clock::now() - started >= recordingBudget) {
+            break;   // the rest stays stale and keeps aging toward overdue
+        }
+        attempted.push_back(slot);
+        if (m_device->recordTriangleBLASRefit(cmd, state->skinnedBlasIndices[slot])) {
             ++refitted;
         } else {
             ++state->skinRefitFailures;
         }
     }
-    m_device->endSingleTimeCommands(cmd);
+    VkMemoryBarrier after{};
+    after.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+    after.srcAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+    after.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                         0, 1, &after, 0, nullptr, 0, nullptr);
+    if (!m_device->endSingleTimeCommandsAsync(cmd)) {
+        state->skinRefitFailures += refitted;
+        state->ready = false;
+        state->geometrySignature = 0;
+        return;
+    }
+    state->skinRefits += refitted;
     const auto blasDone = std::chrono::steady_clock::now();
     // *** The TLAS is NOT independent of a BLAS refit. Each TLAS instance
     //   carries the world AABB of the BLAS as it stood when the TLAS was built,
@@ -773,18 +1088,25 @@ void VulkanBackendAdapter::refreshRayFusionSkinnedBLAS() {
     }
     const auto finished = std::chrono::steady_clock::now();
     using Ms = std::chrono::duration<double, std::milli>;
-    state->lastSkinDrainMs = Ms(drained - started).count();
-    state->lastSkinBlasMs = Ms(blasDone - drained).count();
+    state->lastSkinDrainMs = 0.0;
+    state->lastSkinBlasMs = Ms(blasDone - started).count();
     state->lastSkinTlasMs = Ms(finished - blasDone).count();
     state->lastSkinRefitMs = Ms(finished - started).count();
-    // Adopted even when a refit failed. Retrying the same failing refit on
-    // every frame would burn the loop without ever changing the answer; the
-    // failure count is what says it happened.
-    state->skinGeneration = m_rasterSkinGeneration;
+    // A permanently invalid BLAS is attempted once per pose. A submit failure
+    // takes the earlier rebuild path and leaves all work unacknowledged.
+    for (const size_t slot : attempted) {
+        scheduler.complete(slot, desiredGeneration(slot));
+    }
+    if (!pending()) {
+        state->skinGeneration = m_rasterSkinGeneration;
+    }
 }
 
 bool VulkanBackendAdapter::rebuildRayFusionTLAS() {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    if (!allowsPresentationRayFusionAS()) {
+        return false;
+    }
     auto state = m_rayFusionSceneAS;
     if (!state || !m_device) return false;
 
@@ -794,6 +1116,7 @@ bool VulkanBackendAdapter::rebuildRayFusionTLAS() {
     state->acousticNodeNames.clear();
     state->acousticSimulationVisuals.clear();
     state->hitTransforms.clear();
+    for (auto& traced : state->skinnedSlotInstances) traced.clear();
     state->instancesSkipped = 0;
     state->instancesHidden = 0;
     state->worldBoundsValid = false;
@@ -829,6 +1152,17 @@ bool VulkanBackendAdapter::rebuildRayFusionTLAS() {
         entry.mask = instance.mask;
         entry.customIndex = static_cast<uint32_t>(tlasInfo.instances.size());
         tlasInfo.instances.push_back(entry);
+        if (!state->skinnedSlotByBlasOffset.empty() && !state->blasIndices.empty() &&
+            it->second >= state->blasIndices.front()) {
+            const size_t offset = size_t(it->second - state->blasIndices.front());
+            if (offset < state->skinnedSlotByBlasOffset.size()) {
+                const uint32_t slot = state->skinnedSlotByBlasOffset[offset];
+                if (slot < state->skinnedSlotInstances.size()) {
+                    state->skinnedSlotInstances[slot].push_back(
+                        static_cast<uint32_t>(&instance - m_rasterInstances.data()));
+                }
+            }
+        }
         state->hitMeshKeys.push_back(instance.meshKey);
         state->acousticNodeNames.push_back(instance.nodeName);
         state->acousticSimulationVisuals.push_back(instance.simPoolSlot);
@@ -937,7 +1271,7 @@ bool VulkanBackendAdapter::rebuildRayFusionTLAS() {
 
 bool VulkanBackendAdapter::rayFusionAcousticGeometry(audio::AcousticGpuGeometry& out) const {
     const auto state = m_rayFusionSceneAS;
-    if (!state || !state->ready || m_rayFusionSceneASYielded) {
+    if (!state || !state->ready || m_rayFusionSceneASYielded || !allowsPresentationRayFusionAS()) {
         out.error = "Raster scene AS is unavailable; audio does not build or reclaim it";
         return false;
     }
@@ -1309,6 +1643,8 @@ bool VulkanBackendAdapter::getRayFusionSceneASStatus(RayFusionSceneASStatus& out
     out.instance_signature = state->instanceSignature;
     out.signature_ms = state->lastSignatureMs;
     out.tlas_only_refreshes = state->tlasOnlyRefreshes;
+    out.tlas_recorded_refreshes = state->tlasRecordedRefreshes;
+    out.tlas_sync_rebuilds = state->tlasSyncRebuilds;
     out.world_bounds_valid = state->worldBoundsValid;
     for (int axis = 0; axis < 3; ++axis) {
         out.world_min[axis] = state->worldMin[axis];

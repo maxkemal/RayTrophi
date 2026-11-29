@@ -2044,6 +2044,17 @@
     <ClCompile Include="source\src\Api\RtPythonMeshEdit.cpp">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiBlueprint.cpp">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiBatchV2.cpp" />
+    <ClCompile Include="source\src\Api\RtApiSceneAuthoring.cpp" />
+    <ClCompile Include="source\src\Blueprint\BlueprintCompiler.cpp" />
+    <ClCompile Include="source\src\Blueprint\BlueprintPatch.cpp" />
+    <ClCompile Include="source\src\Blueprint\BlueprintExporter.cpp" />
+    <ClCompile Include="source\src\Blueprint\BlueprintYaml.cpp" />
+    <ClCompile Include="source\src\Prefab\PrefabRegistry.cpp" />
+    <ClCompile Include="source\src\Prefab\PrefabLibrary.cpp" />
     <ClCompile Include="source\src\Api\RtApiMeshTransaction.cpp">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClCompile>
@@ -2445,6 +2456,60 @@
       <Filter>Kaynak Dosyalar\Core</Filter>
     </ClCompile>
     <ClInclude Include="source\include\Core\RuntimeSceneViewer.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\UI\PlayTransportBar.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\PlayTransportBar.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\PlaytestDebugOverlay.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\PlaytestDebugOverlay.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\GameToolsUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\GameToolsUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\HudCanvasEditorUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\HudCanvasEditorUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\IntentPaletteUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\IntentPaletteUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\LiveSimDebuggerUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\LiveSimDebuggerUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\LogicNodeGraphUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\LogicNodeGraphUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\OutlinerPanel.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\OutlinerPanel.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\EntityInspectorPanel.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\EntityInspectorPanel.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClCompile Include="source\src\Core\RuntimeSceneViewer.cpp">
@@ -3511,6 +3576,9 @@
     <ClCompile Include="source\src\Core\Autosave.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\RasterFsr.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Viewport\RasterTaa.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
@@ -4201,6 +4269,10 @@
     <ClCompile Include="source\src\Physics\Fluid\MatterAudioGasGpu.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\RenderPresentationTier.cpp" />
+    <ClCompile Include="source\src\Viewport\SkinnedMotionHistory.cpp" />
+    <ClCompile Include="source\src\Api\RtApiAuthoringGraph.cpp" />
+    <ClCompile Include="source\src\Api\RtApiAuthoringSimulation.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source\include\Viewport\RasterFrameTelemetry.h">

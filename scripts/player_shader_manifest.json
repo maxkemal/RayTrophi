@@ -23,6 +23,7 @@
   },
   "conditional": {
     "RayFusionEffects": [
+      "material_preview_skinned_motion.spv",
       "material_preview_covered.spv",
       "material_preview_ibl.spv",
       "material_preview_shadow.spv",
@@ -35,6 +36,18 @@
       "raster_taa.spv",
       "reflection_trace.spv",
       "reflection_filter.spv"
+    ],
+    "HardwareRT": [
+      "raygen.spv",
+      "closesthit.spv",
+      "miss.spv",
+      "shadow_anyhit.spv",
+      "tonemap.spv",
+      "raster_fsr_inputs.spv",
+      "realtime_svgf.spv",
+      "realtime_svgf32.spv",
+      "upscale_inputs.spv",
+      "upscale_inputs32.spv"
     ],
     "World": [
       "material_preview_sky.spv",

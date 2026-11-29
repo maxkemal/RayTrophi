@@ -209,6 +209,19 @@ bool EntityComponentRegistry::parseEntitySpec(const std::string &entity_id,
             if (val.contains("on_exit_event") && val["on_exit_event"].is_string()) {
                 rec.trigger_volume.on_exit_event = val["on_exit_event"].get<std::string>();
             }
+            if (val.contains("press_offset") &&
+                !parseVec3(val["press_offset"], rec.trigger_volume.press_offset)) {
+                error = "invalid_trigger_volume_press_offset: " + entity_id;
+                return false;
+            }
+            if (val.contains("press_time_s")) {
+                if (!val["press_time_s"].is_number() || !std::isfinite(val["press_time_s"].get<float>()) ||
+                    val["press_time_s"].get<float>() < 0.0f) {
+                    error = "invalid_trigger_volume_press_time: " + entity_id;
+                    return false;
+                }
+                rec.trigger_volume.press_time_s = val["press_time_s"].get<float>();
+            }
         } else if (key == "mover") {
             if (!val.is_object()) {
                 error = "mover_must_be_object: " + entity_id;
@@ -327,8 +340,11 @@ nlohmann::json EntityComponentRegistry::serializeEntity(const EntityRecord &rec,
         j["filter_tags"] = rec.trigger_volume.filter_tags;
         j["on_enter_event"] = rec.trigger_volume.on_enter_event;
         j["on_exit_event"] = rec.trigger_volume.on_exit_event;
+        j["press_offset"] = vec3ToJson(rec.trigger_volume.press_offset);
+        j["press_time_s"] = rec.trigger_volume.press_time_s;
         if (include_runtime) {
             j["player_inside"] = rec.trigger_volume.player_inside;
+            j["press_amount"] = rec.trigger_volume.press_amount;
         }
         obj["trigger_volume"] = std::move(j);
     }
@@ -636,6 +652,41 @@ void EntityComponentRegistry::tick(SceneData &scene, double dt, double current_t
                     }
                     ev.value = inside ? 1.0f : 0.0f;
                     emitted.push_back(std::move(ev));
+                }
+            }
+
+            // 3. Press feedback (generic): ease the entity translation toward base + offset.
+            auto &tv = rec.trigger_volume;
+            const bool has_press = std::fabs(tv.press_offset.x) + std::fabs(tv.press_offset.y) +
+                                       std::fabs(tv.press_offset.z) > 0.0f;
+            if (has_press && (tv.player_inside || tv.press_amount > 0.0f)) {
+                if (const auto *mesh = scene.getFlatNodeMesh(rec.entity_id);
+                    mesh && mesh->transform) {
+                    const float target = tv.player_inside ? 1.0f : 0.0f;
+                    if (tv.press_time_s <= 0.0f) {
+                        tv.press_amount = target;
+                    } else {
+                        const float step = fdt / tv.press_time_s;
+                        tv.press_amount = target > tv.press_amount
+                                              ? (std::min)(target, tv.press_amount + step)
+                                              : (std::max)(target, tv.press_amount - step);
+                    }
+                    Matrix4x4 mat = mesh->transform->current;
+                    if (!tv.press_base_valid) {
+                        tv.press_base = Vec3(mat.m[0][3], mat.m[1][3], mat.m[2][3]);
+                        tv.press_base_valid = true;
+                    }
+                    const float a = tv.press_amount;
+                    const float e = a * a * (3.0f - 2.0f * a); // smoothstep
+                    const Vec3 pos = tv.press_base + tv.press_offset * e;
+                    mat.m[0][3] = pos.x;
+                    mat.m[1][3] = pos.y;
+                    mat.m[2][3] = pos.z;
+                    mesh->transform->setCurrent(mat);
+                    g_gpu_refit_pending = true;
+                    if (tv.press_amount <= 0.0f) {
+                        tv.press_base_valid = false; // base restored exactly (e == 0)
+                    }
                 }
             }
         }

@@ -9,6 +9,8 @@
 
 namespace Game {
 
+void hudAnchorNormalized(std::string_view anchor, float& x, float& y);
+
 struct HudColor {
     std::uint8_t r = 255;
     std::uint8_t g = 255;

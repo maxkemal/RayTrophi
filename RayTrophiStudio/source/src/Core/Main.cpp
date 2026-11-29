@@ -4135,13 +4135,15 @@ int main(int argc, char* argv[]) try {
         // =========================================================================
         // NORMAL UI & RENDER LOOP (Starts here)
         // =========================================================================
+        Game::beginStudioPlaytestFrame(!rendering_in_progress.load() && !scene.isSimulationBaking());
         if (Game::tickStudioPlayer(scene, ImGui::GetIO().DeltaTime,
                 input_locked || rtpython::wantsInputCapture() ||
                 (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) == 0)) {
             start_render = true;
         }
         frame_cycle.beginUiFrame();
-        if (Game::playtestActive() && scene.camera) {
+        if (Game::playtestActive() && !Game::playtest().paused &&
+            !Game::playtest().ejected && scene.camera) {
             Game::drawPlayerInteractionHint(*scene.camera);
         }
         ui_ctx.ray_texture = raytrace_texture;
@@ -6945,8 +6947,10 @@ int main(int argc, char* argv[]) try {
         // A live simulation or a Studio play test changes the frame on its own:
         // without this a still mouse made the loop "dormant" - nothing presented,
         // 200 ms waits, the game on screen at ~5 fps (2026-11-18).
-        const bool live_work = Game::playtestActive() ||
-            (!g_sim_timeline_mode && ui_ctx.scene.anySimulationRuntimeEnabled());
+        const auto& playtest = Game::playtest();
+        const bool live_work = playtest.active
+            ? (!playtest.paused || playtest.step_pending)
+            : (!g_sim_timeline_mode && ui_ctx.scene.anySimulationRuntimeEnabled());
         const bool rendering_active = live_work || did_render_this_frame || start_render ||
                            autonomous_anim_graph_playing || pending_scene_refresh ||
                                        ui_ctx.render_settings.is_rendering_active;

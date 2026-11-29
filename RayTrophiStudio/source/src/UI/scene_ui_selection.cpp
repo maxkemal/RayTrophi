@@ -461,8 +461,8 @@ void SceneUI::handleMouseSelection(UIContext& ctx) {
         // left click and IPC paint.wet_demo pop; screen point 0..1 from the
         // top-left of the window, the frame the selection ray below uses too).
         // Nothing is selected while the game runs.
-        if (Game::playtestActive()) {
-            if (Game::studioPlayerOwnsInteraction()) {
+        if (Game::playtestActive() && !Game::playtest().ejected) {
+            if (Game::playtest().paused || Game::studioPlayerOwnsInteraction()) {
                 return;
             }
             const ImGuiIO& io = ImGui::GetIO();

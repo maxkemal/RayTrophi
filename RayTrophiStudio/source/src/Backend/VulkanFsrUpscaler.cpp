@@ -97,6 +97,17 @@ FfxApiResource resource(const ImageHandle& image) {
         ffxApiGetImageResourceDescriptionVK(image.image, info, 0),
         FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
 }
+// Reduced-scale raster FSR renders the scene into the top-left render-size
+// region of the display-size depth attachment and restores a display-size
+// depth for overlays/DoF with a NEAREST depth blit. Depth blits are optional
+// in Vulkan; without them raster FSR stays at native scale.
+bool rasterDepthBlitSupported(VulkanDevice& device) {
+    VkFormatProperties properties{};
+    vkGetPhysicalDeviceFormatProperties(device.getPhysicalDevice(), VK_FORMAT_D32_SFLOAT,
+                                        &properties);
+    const auto required = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
+    return (properties.optimalTilingFeatures & required) == required;
+}
 bool formatsSupported(VulkanDevice& device) {
     for (const auto format : {VK_FORMAT_R16G16B16A16_UNORM, VK_FORMAT_R16G16B16A16_SFLOAT,
         VK_FORMAT_R16G16_SFLOAT, VK_FORMAT_R8_UNORM, VK_FORMAT_R32_SFLOAT}) {
@@ -123,6 +134,7 @@ struct VulkanFsrUpscaler::Impl {
     ffxCreateContextDescUpscale create{};
     ImageHandle raw;
     bool eligible = false, resetPending = false, resetFsr = true, failed = false;
+    bool rasterInput = false;
     bool reducedData = false, bridgeValid = false, retry = false;
     bool slotValid[2] = {true, true};
     uint64_t bridgeEpoch = 0, serial = 0, collectedSerial = 0;
@@ -163,6 +175,20 @@ struct VulkanFsrUpscaler::Impl {
         }
         queryPending[slot] = false;
     }
+    void beginTiming(VulkanDevice& device, VkCommandBuffer cmd, uint32_t slot) {
+        collect(device, slot);
+        if (queries) {
+            vkCmdResetQueryPool(cmd, queries, slot * 2, 2);
+            vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, queries, slot * 2);
+        }
+    }
+    void endTiming(VkCommandBuffer cmd, uint32_t slot) {
+        if (queries) {
+            vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, queries, slot * 2 + 1);
+            queryPending[slot] = true;
+            querySerial[slot] = ++serial;
+        }
+    }
 };
 
 VulkanFsrUpscaler::VulkanFsrUpscaler() : m_impl(std::make_unique<Impl>()) {}
@@ -171,7 +197,8 @@ VulkanFsrUpscaler::~VulkanFsrUpscaler() = default;
 void VulkanFsrUpscaler::configure(const UpscaleSettings& settings, bool moving) {
     auto& s = *m_impl;
     if (settings.mode != s.settings.mode || settings.quality != s.settings.quality ||
-        settings.sharpness != s.settings.sharpness) {
+        settings.sharpness != s.settings.sharpness ||
+        (s.rasterInput && settings.rejection_reactive != s.settings.rejection_reactive)) {
         s.resetPending = s.settings.mode != UpscaleMode::Off ||
             settings.mode != UpscaleMode::Off;
         s.retry = s.retry || s.failed;
@@ -208,7 +235,17 @@ void VulkanFsrUpscaler::setEligible(bool eligible, const char* reason) {
 
 bool VulkanFsrUpscaler::prepare(VulkanDevice& device, const ImageHandle& raw,
     const ImageHandle& position, const ImageHandle& motion) {
+    return prepareImpl(device, raw, &position, &motion);
+}
+
+bool VulkanFsrUpscaler::prepareRaster(VulkanDevice& device, const ImageHandle& hdr) {
+    return prepareImpl(device, hdr, nullptr, nullptr);
+}
+
+bool VulkanFsrUpscaler::prepareImpl(VulkanDevice& device, const ImageHandle& raw,
+    const ImageHandle* position, const ImageHandle* motion) {
     auto& s = *m_impl;
+    const bool raster = position == nullptr;
     s.status.display_w = raw.width;
     s.status.display_h = raw.height;
     if (s.settings.mode == UpscaleMode::Off || !s.status.moving || !s.eligible) {
@@ -221,13 +258,14 @@ bool VulkanFsrUpscaler::prepare(VulkanDevice& device, const ImageHandle& raw,
         s.deactivate(reason);
         return false;
     }
-    if (s.raw.view != raw.view || s.retry) {
+    if (s.raw.view != raw.view || s.rasterInput != raster || s.retry) {
         device.waitIdle();
         destroy(device);
         s.raw = raw;
         s.failed = false;
         s.retry = false;
     }
+    s.rasterInput = raster;
     if (s.failed) {
         // A failed dispatch may have recorded GPU work. Tear it down here,
         // outside command recording, after the queue has completed it.
@@ -271,9 +309,13 @@ bool VulkanFsrUpscaler::prepare(VulkanDevice& device, const ImageHandle& raw,
         s.backend.vkPhysicalDevice = device.getPhysicalDevice();
         s.backend.vkDeviceProcAddr = fsrDeviceProcAddr;
         s.create.header = {FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE, &s.backend.header};
-        s.create.flags = FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE |
-            FFX_UPSCALE_ENABLE_DEPTH_INVERTED | FFX_UPSCALE_ENABLE_DEPTH_INFINITE |
-            FFX_UPSCALE_ENABLE_DYNAMIC_RESOLUTION;
+        s.create.flags = FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE;
+        // Both providers read a render-size region of display-size inputs.
+        s.create.flags |= FFX_UPSCALE_ENABLE_DYNAMIC_RESOLUTION;
+        if (!raster) {
+            s.create.flags |= FFX_UPSCALE_ENABLE_DEPTH_INVERTED |
+                FFX_UPSCALE_ENABLE_DEPTH_INFINITE;
+        }
         s.create.maxRenderSize = {raw.width, raw.height};
         s.create.maxUpscaleSize = {raw.width, raw.height};
         s.create.fpMessage = nullptr;
@@ -288,7 +330,7 @@ bool VulkanFsrUpscaler::prepare(VulkanDevice& device, const ImageHandle& raw,
             return fail("FSR provider-version query failed");
         }
         s.status.ffx_version = version.versionName;
-        if (!s.inputs.ensure(device, raw, position, motion, reason)) {
+        if (!raster && !s.inputs.ensure(device, raw, *position, *motion, reason)) {
             return fail(reason);
         }
         uint32_t count = 0;
@@ -310,10 +352,19 @@ bool VulkanFsrUpscaler::prepare(VulkanDevice& device, const ImageHandle& raw,
     resolution.header = {FFX_API_QUERY_DESC_TYPE_UPSCALE_GETRENDERRESOLUTIONFROMQUALITYMODE, nullptr};
     resolution.displayWidth = raw.width;
     resolution.displayHeight = raw.height;
-    resolution.qualityMode = static_cast<uint32_t>(s.settings.quality);
+    // Native AA is appended to the persisted RTP enum; the SDK uses zero.
+    resolution.qualityMode = s.settings.quality == UpscaleQuality::NativeAA
+        ? static_cast<uint32_t>(FFX_UPSCALE_QUALITY_MODE_NATIVEAA)
+        : static_cast<uint32_t>(s.settings.quality);
     resolution.pOutRenderWidth = &width;
     resolution.pOutRenderHeight = &height;
-    if (s.loader.query(&s.context, &resolution.header) != FFX_API_RETURN_OK ||
+    if (raster && !rasterDepthBlitSupported(device)) {
+        // The raster scene renders into the top-left render-size region of the
+        // display-size targets; overlays need a display-size depth rebuilt by
+        // a depth blit. Without blit support keep native AA.
+        width = raw.width;
+        height = raw.height;
+    } else if (s.loader.query(&s.context, &resolution.header) != FFX_API_RETURN_OK ||
         width == 0 || height == 0 || width > raw.width || height > raw.height) {
         return fail("FSR render-size query returned an invalid extent");
     }
@@ -324,7 +375,7 @@ bool VulkanFsrUpscaler::prepare(VulkanDevice& device, const ImageHandle& raw,
     s.status.render_h = height;
     s.status.effective_scale = float(width) / float(raw.width);
     s.status.active = true;
-    s.reducedData = true;
+    s.reducedData = !raster;
     s.status.available = true;
     s.status.reason.clear();
     s.status.inactive_reason.clear();
@@ -400,26 +451,61 @@ bool VulkanFsrUpscaler::record(VulkanDevice& device, VkCommandBuffer cmd, uint32
     uint64_t epoch, int sample, const float camera[4][4], float fov,
     float preExposure, bool motionHistory) {
     auto& s = *m_impl;
-    if (!active() || !s.context || slot >= 2) {
+    if (!active() || !s.context || s.rasterInput || slot >= 2) {
         return false;
     }
-    s.status.epoch = epoch;
-    s.status.sample = sample;
-    s.collect(device, slot);
-    if (s.queries) {
-        vkCmdResetQueryPool(cmd, s.queries, slot * 2, 2);
-        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, s.queries, slot * 2);
-    }
+    s.beginTiming(device, cmd, slot);
     s.inputs.recordInputs(cmd, s.status.render_w, s.status.render_h, camera,
         s.settings.rejection_reactive ? 1.0f : 0.0f);
+    // The SDK validation names near/far in reversed device-depth order.
+    if (!dispatch(cmd, epoch, sample, s.inputs.depth(), s.inputs.velocity(),
+                  s.inputs.reactive(), s.inputs.output(), fov, preExposure,
+                  std::numeric_limits<float>::max(), 0.01f, motionHistory)) {
+        return false;
+    }
+    s.inputs.compose(cmd, s.status.render_w, s.status.render_h, 1.0f, false, camera);
+    s.inputs.savePosition(cmd, s.status.render_w, s.status.render_h);
+    std::memcpy(s.lastCamera, camera, sizeof(s.lastCamera));
+    s.bridgeValid = true;
+    s.bridgeEpoch = 0;
+    s.endTiming(cmd, slot);
+    return true;
+}
+
+bool VulkanFsrUpscaler::recordRaster(VulkanDevice& device, VkCommandBuffer cmd, uint32_t slot,
+    uint64_t frame, const ImageHandle& depth, const ImageHandle& motion,
+    const ImageHandle& reactive, const ImageHandle& output, float fov,
+    float cameraNear, float cameraFar, bool motionHistory) {
+    auto& s = *m_impl;
+    if (!active() || !s.context || !s.rasterInput || slot >= 2) {
+        return false;
+    }
+    s.beginTiming(device, cmd, slot);
+    if (!dispatch(cmd, frame, 0, depth, motion, reactive, output, fov, 1.0f,
+                  cameraNear, cameraFar, motionHistory)) {
+        return false;
+    }
+    s.endTiming(cmd, slot);
+    return true;
+}
+
+bool VulkanFsrUpscaler::dispatch(VkCommandBuffer cmd, uint64_t epoch, int sample,
+    const ImageHandle& depth, const ImageHandle& motion,
+    const ImageHandle& reactive, const ImageHandle& output, float fov, float preExposure,
+    float cameraNear, float cameraFar, bool motionHistory) {
+    auto& s = *m_impl;
+    s.status.epoch = epoch;
+    s.status.sample = sample;
     ffxDispatchDescUpscale dispatch{};
     dispatch.header = {FFX_API_DISPATCH_DESC_TYPE_UPSCALE, nullptr};
     dispatch.commandList = cmd;
     dispatch.color = resource(s.raw);
-    dispatch.depth = resource(s.inputs.depth());
-    dispatch.motionVectors = resource(s.inputs.velocity());
-    dispatch.reactive = resource(s.inputs.reactive());
-    dispatch.output = resource(s.inputs.output());
+    dispatch.depth = resource(depth);
+    dispatch.motionVectors = resource(motion);
+    if (!s.rasterInput || s.settings.rejection_reactive) {
+        dispatch.reactive = resource(reactive);
+    }
+    dispatch.output = resource(output);
     dispatch.jitterOffset = {s.status.jitter_x, s.status.jitter_y};
     // B2 already stores unjittered PREVIOUS minus CURRENT in render pixels.
     // The SDK divides by renderSize internally: normalized-vector examples'
@@ -436,9 +522,8 @@ bool VulkanFsrUpscaler::record(VulkanDevice& device, VkCommandBuffer cmd, uint32
     s.previousFrame = now;
     dispatch.preExposure = std::max(preExposure, 1e-6f);
     dispatch.reset = s.resetFsr || !motionHistory;
-    // The SDK validation names near/far in reversed device-depth order.
-    dispatch.cameraNear = std::numeric_limits<float>::max();
-    dispatch.cameraFar = 0.01f;
+    dispatch.cameraNear = cameraNear;
+    dispatch.cameraFar = cameraFar;
     dispatch.cameraFovAngleVertical = fov * 0.0174532925199433f;
     dispatch.viewSpaceToMetersFactor = 1.0f;
     const auto result = s.loader.dispatch(&s.context, &dispatch.header);
@@ -452,18 +537,8 @@ bool VulkanFsrUpscaler::record(VulkanDevice& device, VkCommandBuffer cmd, uint32
         ++s.status.failures;
         return false;
     }
-    s.inputs.compose(cmd, s.status.render_w, s.status.render_h, 1.0f, false, camera);
-    s.inputs.savePosition(cmd, s.status.render_w, s.status.render_h);
-    std::memcpy(s.lastCamera, camera, sizeof(s.lastCamera));
-    s.bridgeValid = true;
-    s.bridgeEpoch = 0;
     s.resetFsr = false;
     ++s.status.dispatches;
-    if (s.queries) {
-        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, s.queries, slot * 2 + 1);
-        s.queryPending[slot] = true;
-        s.querySerial[slot] = ++s.serial;
-    }
     return true;
 }
 
@@ -507,6 +582,11 @@ UpscaleStats VulkanFsrUpscaler::stats(VulkanDevice& device, bool synchronize) {
     }
     s.status.dll_loaded = s.loader.loaded();
     return s.status;
+}
+UpscaleStats VulkanFsrUpscaler::status() const {
+    auto status = m_impl->status;
+    status.dll_loaded = m_impl->loader.loaded();
+    return status;
 }
 void VulkanFsrUpscaler::destroy(VulkanDevice& device) {
     auto& s = *m_impl;

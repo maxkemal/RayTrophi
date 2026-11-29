@@ -1448,9 +1448,7 @@ Result addPrimitive(const std::string& type, const std::string& requested_name, 
     auto mesh = createPrimitiveMesh(type, size, candidate_name);
     if (!mesh) return Result::fail("unknown primitive type '" + type + "' (expected cube|sphere|plane|cylinder|torus)");
 
-    auto cmd = std::make_unique<AddObjectCommand>(mesh);
-    cmd->execute(*g_ctx);
-    g_history->record(std::move(cmd));
+    g_history->executeAndRecord(*g_ctx, std::make_unique<AddObjectCommand>(mesh));
 
     out_new_name = candidate_name;
     return Result::success();

@@ -11,6 +11,31 @@ namespace {
 
 constexpr uint32_t kParamSlots = 4;   // > frames in flight, so a slot is never rewritten while read
 
+struct SkinnedPositionCopy {
+    VkBuffer source;
+    uint64_t sourceAddress;
+    uint64_t indexAddress;
+    uint32_t blasIndex;
+    uint32_t vertexCount;
+    uint32_t triangleCount;
+
+    bool operator==(const SkinnedPositionCopy& other) const {
+        return source == other.source && sourceAddress == other.sourceAddress &&
+               indexAddress == other.indexAddress && blasIndex == other.blasIndex &&
+               vertexCount == other.vertexCount && triangleCount == other.triangleCount;
+    }
+
+    uint64_t size() const { return uint64_t(vertexCount) * 3 * sizeof(float); }
+    uint64_t stride() const { return (size() + 15u) & ~uint64_t{15}; }
+};
+
+struct alignas(16) SkinnedPositionEntry {
+    uint64_t positionAddress;
+    uint32_t vertexCount;
+    uint32_t triangleCount;
+};
+static_assert(sizeof(SkinnedPositionEntry) == 16);
+
 float halton(uint32_t index, uint32_t base) {
     float f = 1.0f, r = 0.0f;
     while (index > 0) {
@@ -27,6 +52,14 @@ struct VulkanMotionHistory::Impl {
     ImageHandle motion;
     ImageHandle history[2];
     BufferHandle params;
+    BufferHandle skinnedPositions;
+    BufferHandle skinnedTable;
+    std::vector<SkinnedPositionCopy> skinnedCopies;
+    uint32_t skinnedTableCount = 0;
+    bool skinnedSeeded = false;
+    bool skinnedRecorded = false;
+    bool skinnedPreparedValid = false;
+    bool dispatchPrepared = false;
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t activeWidth = 0, activeHeight = 0;
@@ -87,10 +120,16 @@ void VulkanMotionHistory::destroy(VulkanDevice& device) {
     for (auto& h : m_impl->history)
         if (h.image) device.destroyImage(h);
     if (m_impl->params.buffer) device.destroyBuffer(m_impl->params);
+    if (m_impl->skinnedPositions.buffer) device.destroyBuffer(m_impl->skinnedPositions);
+    if (m_impl->skinnedTable.buffer) device.destroyBuffer(m_impl->skinnedTable);
     m_impl->motion = {};
     m_impl->history[0] = {};
     m_impl->history[1] = {};
     m_impl->params = {};
+    m_impl->skinnedPositions = {};
+    m_impl->skinnedTable = {};
+    m_impl->skinnedCopies.clear();
+    m_impl->skinnedTableCount = 0;
     m_impl->width = 0;
     m_impl->height = 0;
     invalidate();
@@ -105,14 +144,98 @@ void VulkanMotionHistory::setEnabled(bool enabled) {
 void VulkanMotionHistory::invalidate() {
     m_impl->historyValid = false;
     m_impl->prevCameraValid = false;
+    m_impl->skinnedSeeded = false;
+    m_impl->skinnedRecorded = false;
+    m_impl->skinnedPreparedValid = false;
+    m_impl->dispatchPrepared = false;
     ++m_counters.history_resets;
+}
+
+void VulkanMotionHistory::ensureSkinnedPositions(
+    VulkanDevice& device, const std::vector<AccelStructHandle>& blases) {
+    std::vector<SkinnedPositionCopy> copies;
+    uint64_t bytes = 0;
+    for (size_t i = 0; i < blases.size(); ++i) {
+        const auto& blas = blases[i];
+        if (!blas.hasSkinning || blas.externalGeometry || !blas.accel ||
+            !blas.vertexBuffer.buffer || !blas.vertexBuffer.deviceAddress ||
+            blas.vertexCount < 3) {
+            continue;
+        }
+        const uint32_t triangleCount = blas.indexBuffer.deviceAddress
+            ? blas.indexCount / 3 : blas.vertexCount / 3;
+        const SkinnedPositionCopy copy{blas.vertexBuffer.buffer, blas.vertexBuffer.deviceAddress,
+            blas.indexBuffer.deviceAddress, static_cast<uint32_t>(i), blas.vertexCount,
+            triangleCount};
+        if (triangleCount > 0 && copy.size() <= blas.vertexBuffer.size) {
+            copies.push_back(copy);
+            bytes += copy.stride();
+        }
+    }
+    if (copies == m_impl->skinnedCopies) {
+        return;
+    }
+
+    if (m_impl->skinnedPositions.buffer || m_impl->skinnedTable.buffer) {
+        // A recorded trace may still reference both allocations. A layout change
+        // is infrequent and drains only at this resource replacement boundary.
+        device.waitIdle();
+        device.destroyBuffer(m_impl->skinnedPositions);
+        device.destroyBuffer(m_impl->skinnedTable);
+    }
+    m_impl->skinnedCopies.clear();
+    m_impl->skinnedTableCount = 0;
+    m_impl->skinnedSeeded = false;
+    if (copies.empty()) {
+        return;
+    }
+
+    BufferCreateInfo positions{};
+    positions.size = bytes;
+    positions.usage = BufferUsage::STORAGE | BufferUsage::TRANSFER_DST;
+    positions.location = MemoryLocation::GPU_ONLY;
+    m_impl->skinnedPositions = device.createBuffer(positions);
+
+    const uint32_t count = copies.back().blasIndex + 1;
+    BufferCreateInfo table{};
+    table.size = uint64_t(count) * sizeof(SkinnedPositionEntry);
+    table.usage = BufferUsage::STORAGE;
+    table.location = MemoryLocation::CPU_TO_GPU;
+    m_impl->skinnedTable = device.createBuffer(table);
+
+    void* mapped = nullptr;
+    if (m_impl->skinnedPositions.deviceAddress && m_impl->skinnedTable.deviceAddress) {
+        mapped = device.mapBuffer(m_impl->skinnedTable);
+    }
+    if (!mapped) {
+        device.destroyBuffer(m_impl->skinnedPositions);
+        device.destroyBuffer(m_impl->skinnedTable);
+        return;
+    }
+
+    std::memset(mapped, 0, static_cast<size_t>(table.size));
+    auto* entries = static_cast<SkinnedPositionEntry*>(mapped);
+    uint64_t offset = 0;
+    for (const auto& copy : copies) {
+        entries[copy.blasIndex] = {m_impl->skinnedPositions.deviceAddress + offset,
+                                  copy.vertexCount, copy.triangleCount};
+        offset += copy.stride();
+    }
+    device.unmapBuffer(m_impl->skinnedTable);
+    m_impl->skinnedCopies = std::move(copies);
+    m_impl->skinnedTableCount = count;
 }
 
 uint64_t VulkanMotionHistory::prepareDispatch(VulkanDevice& device, const float camera[4][4],
                                               uint64_t curInstances, uint64_t prevInstances,
-                                              uint32_t instanceCount, bool objectMotion) {
+                                              uint32_t instanceCount, bool objectMotion,
+                                              const std::vector<AccelStructHandle>& blases) {
     std::memcpy(m_impl->pendingCamera, camera, sizeof(m_impl->pendingCamera));
+    m_impl->skinnedRecorded = false;
+    m_impl->skinnedPreparedValid = false;
+    m_impl->dispatchPrepared = false;
     if (!m_enabled || !m_impl->params.buffer) return 0;
+    ensureSkinnedPositions(device, blases);
 
     MotionParamsGPU rec{};
     std::memcpy(rec.prevOrigin, m_impl->prevCamera[0], sizeof(rec.prevOrigin));
@@ -149,6 +272,11 @@ uint64_t VulkanMotionHistory::prepareDispatch(VulkanDevice& device, const float 
     if (m_impl->prevCameraValid) flags |= kMotionPrevCamera;
     rec.info[1] = flags;
     rec.info[2] = static_cast<uint32_t>(m_impl->dispatch);
+    const uint64_t skinnedTable = m_impl->skinnedTable.deviceAddress;
+    rec.skinInfo[0] = static_cast<uint32_t>(skinnedTable);
+    rec.skinInfo[1] = static_cast<uint32_t>(skinnedTable >> 32);
+    rec.skinInfo[2] = m_impl->skinnedTableCount;
+    rec.skinInfo[3] = m_impl->skinnedSeeded && m_impl->historyValid ? 1u : 0u;
 
     const uint32_t slot = static_cast<uint32_t>(m_impl->dispatch % kParamSlots);
     const size_t offset = size_t(slot) * sizeof(MotionParamsGPU);
@@ -159,15 +287,55 @@ uint64_t VulkanMotionHistory::prepareDispatch(VulkanDevice& device, const float 
         return 0;
     }
     if (objects) ++m_counters.object_motion_dispatches;
+    m_impl->skinnedPreparedValid = rec.skinInfo[3] != 0;
+    m_impl->dispatchPrepared = true;
     return m_impl->params.deviceAddress + offset;
+}
+
+void VulkanMotionHistory::recordSkinnedPositions(VkCommandBuffer cmd) {
+    if (!m_impl->dispatchPrepared || m_impl->skinnedCopies.empty()) {
+        return;
+    }
+
+    VkMemoryBarrier copyBarrier{};
+    copyBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+    copyBarrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+    copyBarrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
+        VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR | VK_PIPELINE_STAGE_TRANSFER_BIT,
+        VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &copyBarrier, 0, nullptr, 0, nullptr);
+
+    VkBufferCopy region{};
+    for (const auto& copy : m_impl->skinnedCopies) {
+        region.size = copy.size();
+        vkCmdCopyBuffer(cmd, copy.source, m_impl->skinnedPositions.buffer, 1, &region);
+        region.dstOffset += copy.stride();
+    }
+
+    VkBufferMemoryBarrier rayBarrier{};
+    rayBarrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    rayBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    rayBarrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    rayBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    rayBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    rayBarrier.buffer = m_impl->skinnedPositions.buffer;
+    rayBarrier.size = VK_WHOLE_SIZE;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+        VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR,
+        0, 0, nullptr, 1, &rayBarrier, 0, nullptr);
+    m_impl->skinnedRecorded = true;
 }
 
 void VulkanMotionHistory::advance() {
     std::memcpy(m_impl->prevCamera, m_impl->pendingCamera, sizeof(m_impl->prevCamera));
     m_impl->prevCameraValid = true;
-    if (m_enabled && m_impl->motion.image) {
+    m_impl->historyValid = m_impl->dispatchPrepared && m_impl->motion.image;
+    if (m_impl->historyValid) {
         m_impl->readIndex ^= 1u;
-        m_impl->historyValid = true;
+    }
+    m_impl->skinnedSeeded = m_impl->skinnedRecorded;
+    if (m_impl->skinnedPreparedValid && m_impl->skinnedRecorded) {
+        ++m_counters.skinned_motion_dispatches;
     }
     ++m_impl->dispatch;
     ++m_counters.dispatches;

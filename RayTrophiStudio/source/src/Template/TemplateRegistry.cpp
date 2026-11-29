@@ -24,6 +24,10 @@ const std::set<std::string> kCategories{
 const std::set<std::string> kPropertiesContexts{
     "scene", "render", "terrain", "water", "volumetric", "simulation", "world",
     "modeling", "hair", "system", "paint", "scatter", "stylize", "sculpt"};
+const std::set<std::string> kWorkspaceModes{
+    "scene_world", "terrain_environment", "lookdev_hair_paint", "sim_physics", "gameplay_ui"};
+const std::set<std::string> kDockPresets{
+    "default", "compact", "wide"};
 const std::set<std::string> kBottomEditors{
     "none", "dope_sheet", "graph_editor", "console", "terrain", "anim_graph",
     "timeline", "material_graph", "terrain_graph", "geometry_graph", "foliage", "mesh_overlay"};
@@ -325,10 +329,40 @@ TemplateMetadata TemplateRegistry::validateManifest(const std::filesystem::path&
         } else {
             const auto& ui = root["ui_state"];
             rejectUnknownFields(ui,
-                {"properties_context", "bottom_editor", "contextual_dock", "contextual_dock_width",
-                 "viewport_shading", "frame_target", "show_timeline"}, "ui_state", item);
-            if (auto value = stringField(ui, "properties_context", item)) item.ui_state.properties_context = *value;
-            requireEnum(item.ui_state.properties_context, kPropertiesContexts, "ui_state.properties_context", item);
+                {"properties_context", "workspace_mode", "dock_preset", "active_properties_tab",
+                 "bottom_editor", "contextual_dock", "contextual_dock_width", "viewport_shading",
+                 "frame_target", "show_timeline"}, "ui_state", item);
+            if (ui.contains("properties_context")) {
+                if (auto value = stringField(ui, "properties_context", item))
+                    item.ui_state.properties_context = *value;
+                requireEnum(item.ui_state.properties_context, kPropertiesContexts,
+                            "ui_state.properties_context", item);
+            }
+            if (ui.contains("workspace_mode")) {
+                if (auto value = stringField(ui, "workspace_mode", item))
+                    item.ui_state.workspace_mode = *value;
+                requireEnum(item.ui_state.workspace_mode, kWorkspaceModes,
+                            "ui_state.workspace_mode", item);
+            }
+            if (ui.contains("dock_preset")) {
+                if (auto value = stringField(ui, "dock_preset", item))
+                    item.ui_state.dock_preset = *value;
+                requireEnum(item.ui_state.dock_preset, kDockPresets, "ui_state.dock_preset", item);
+            }
+            if (ui.contains("active_properties_tab")) {
+                const auto& tab = ui["active_properties_tab"];
+                if (!tab.is_number_integer() || tab.get<double>() < 0.0 ||
+                    tab.get<double>() > 16.0) {
+                    addError(item, "Invalid ui_state.active_properties_tab");
+                } else {
+                    item.ui_state.legacy_active_properties_tab = tab.get<int>();
+                }
+            }
+            if (item.ui_state.properties_context.empty() &&
+                item.ui_state.workspace_mode.empty() &&
+                item.ui_state.legacy_active_properties_tab < 0) {
+                addError(item, "Missing UI properties context or semantic workspace_mode");
+            }
             if (auto value = stringField(ui, "bottom_editor", item)) item.ui_state.bottom_editor = *value;
             requireEnum(item.ui_state.bottom_editor, kBottomEditors, "ui_state.bottom_editor", item);
             if (auto value = stringField(ui, "contextual_dock", item)) item.ui_state.contextual_dock = *value;

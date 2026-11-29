@@ -591,15 +591,6 @@ public:
                 return true;
             case SDLK_F3: pacing_hz = pacing_hz == 0 ? 60 : 0; return true;
             case SDLK_F4: continuous = !continuous; return true;
-            case SDLK_F8: {
-                nlohmann::json output;
-                const auto result = rtapi::playerOperator(
-                    "game.settings.clear_paint", nlohmann::json::object(), output);
-                if (!result.ok) {
-                    SCENE_LOG_WARN("[Player] clear paint: " + result.error);
-                }
-                return true;
-            }
             case SDLK_F9: {
                 // Attendant: every module returns its play space to the start state.
                 // A kiosk key gate should limit this to the attendant role.
@@ -855,7 +846,8 @@ void drawHud(bool ipc_running, const AppRuntime::RuntimeSceneViewer& viewer,
         ImGui::Text("pacing %s%s", display.pacing_hz ? (std::to_string(display.pacing_hz) + " Hz").c_str()
                                                      : "uncapped",
                     display.continuous ? ", continuous" : "");
-        ImGui::TextDisabled("F11 fullscreen  F1 HUD  F2 console  F3 pacing  F4 continuous  F6 library  F8 clear paint");
+        ImGui::TextDisabled(
+            "F11 fullscreen  F1 HUD  F2 console  F3 pacing  F4 continuous  F6 library");
     }
     ImGui::End();
 }
@@ -1255,7 +1247,7 @@ int main(int argc, char* argv[]) {
                 (!ImGui::GetIO().WantCaptureKeyboard ||
                  ((display.resolution_menu || AppRuntime::playerOperatorOpen()) &&
                   (event.key.keysym.sym == SDLK_F2 || event.key.keysym.sym == SDLK_F6 ||
-                   event.key.keysym.sym == SDLK_F8 || event.key.keysym.sym == SDLK_ESCAPE ||
+                   event.key.keysym.sym == SDLK_ESCAPE ||
                    event.key.keysym.sym == SDLK_AC_BACK))) &&
                 display.handleKey(event.key)) {
                 frame_cycle.requestRedraw();

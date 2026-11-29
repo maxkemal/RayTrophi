@@ -26,6 +26,7 @@ public:
 
     void setInteractiveViewportSynchronousPresent(bool enabled) override;
     bool getInteractiveViewportFrameTelemetry(RasterFrameTelemetry& out) const override;
+    VulkanRT::UpscaleStats rasterFsrStatus() const;
 
 private:
 #ifdef RT_PLAYER
@@ -184,6 +185,23 @@ protected:
     // `blend` ve gecerlilik cagiranda hesaplanir; bu fonksiyon yalnizca kaydeder.
     void recordRasterTaaPass(VkCommandBuffer cmd, uint32_t width, uint32_t height,
                              const Matrix4x4& invViewProjUnjittered);
+    void rasterHistoryReprojection(float out[16]) const;
+    bool rasterHdrPassAvailable() const;
+    const char* rasterFsrEligibilityReason() const;
+    void syncRasterTemporalSettings();
+    bool prepareRasterFsr(const std::string& shaderDir, float jitter[2]);
+    bool recordRasterFsr(VkCommandBuffer cmd, bool frameRing, const float jitter[2]);
+    void destroyRasterFsr();
+    bool rasterTaaPending() const override;
+    void advanceRasterTemporalCamera(const Matrix4x4& viewProjection);
+    void invalidateRasterFsrHistory();
+    VulkanRT::VulkanFsrUpscaler m_rasterFsr;
+    struct RasterFsrInputs;
+    std::shared_ptr<RasterFsrInputs> m_rasterFsrInputs;
+    std::string m_rasterFsrInputFailure;
+    uint32_t m_rasterFsrSamples = 0;
+    uint64_t m_rasterFsrGeometryGeneration = 0;
+    bool m_rasterPreviousClipStored = false;
 
     std::shared_ptr<struct RasterSkinningBatchState> m_rasterSkinningBatch;
 };

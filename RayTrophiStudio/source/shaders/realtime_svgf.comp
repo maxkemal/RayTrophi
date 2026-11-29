@@ -105,8 +105,8 @@ float edgeWeight(Surface a, ivec2 q, int stride) {
     float scale = max(length(delta) * 0.05, 0.002 * float(stride));
     vec3 nq = normal(q);
     float nw = (dot(a.normal, a.normal) < 0.5 && dot(nq, nq) < 0.5) ? 1.0 :
-        pow(max(dot(a.normal, nq), 0.0), 32.0);
-    float aw = exp(-length(a.albedo - albedo(q)) * 4.0);
+        pow(max(dot(a.normal, nq), 0.0), 128.0);
+    float aw = exp(-length(a.albedo - albedo(q)) * 8.0);
     return nw * aw * exp(-plane / scale);
 }
 
@@ -385,13 +385,16 @@ void storeAtrous(ivec2 p, vec4 filtered) {
     imageStore(outputWork, p, filtered);
     if ((pc.historyFlags & SVGF_FILTERED_HISTORY) != 0u &&
         (pc.historyFlags & SVGF_STATIC) == 0u && pc.stepWidth == 1u) {
-        // Reuse the first, narrow spatial pass as next frame's colour history.
-        // Later, wider passes remain display-only to limit recurrent blur.
-        // Temporal wrote the length in alpha; moments remain temporal sample
-        // statistics, not the variance propagated by the spatial filter.
-        // This invocation alone accesses nextColor[p] during this dispatch.
-        float historyLength = imageLoad(nextColor, p).a;
-        imageStore(nextColor, p, vec4(filtered.rgb, historyLength));
+        // Bootstrap newly disoccluded / short-history pixels with the narrow
+        // step-1 spatial pass, then fade feedback to 0 by historyLength >= 4 so
+        // the 5x5 spatial filter does not compound recursively across 24 frames
+        // and wash out fine surface/lighting detail.
+        vec4 prevHist = imageLoad(nextColor, p);
+        float historyLength = prevHist.a;
+        float fb = clamp((4.0 - historyLength) * 0.25, 0.0, 1.0);
+        if (fb > 0.001) {
+            imageStore(nextColor, p, vec4(mix(prevHist.rgb, filtered.rgb, fb), historyLength));
+        }
     }
 }
 
@@ -481,7 +484,7 @@ void main() {
                 varWeight += k;
             }
         }
-        float phi = max(4.0 * sqrt(varSum / varWeight), 0.01);
+        float phi = max(2.2 * sqrt(varSum / varWeight), 0.01);
         const float kernel[5] = float[5](1.0, 4.0, 6.0, 4.0, 1.0);
         Surface surface = surfaceAt(p);
         vec3 sum = vec3(0.0);

@@ -2,12 +2,14 @@
 #include "RtApiInternal.h"
 #include "scene_ui.h"
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanViewportBackend.h"
 #include "globals.h"
 
 #include <cmath>
 #include <memory>
 
 extern std::unique_ptr<Backend::IBackend> g_backend;
+extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 
 namespace rtapi {
 VulkanRT::UpscaleSettings upscaleSettings() {
@@ -42,8 +44,11 @@ Result setUpscale(const std::optional<std::string>& mode,
             next.quality = UpscaleQuality::Performance;
         } else if (*quality == "ultra_performance") {
             next.quality = UpscaleQuality::UltraPerformance;
+        } else if (*quality == "native_aa") {
+            next.quality = UpscaleQuality::NativeAA;
         } else {
-            return Result::fail("quality must be quality, balanced, performance or ultra_performance");
+            return Result::fail(
+                "quality must be quality, balanced, performance, ultra_performance or native_aa");
         }
     }
     if (sharpness) {
@@ -67,11 +72,20 @@ Result setUpscale(const std::optional<std::string>& mode,
         vk->configureUpscale(next, vk->realtimeDenoiserStats(false).moving,
             ui.viewport_settings.shading_mode == 2 && !g_ctx->render_settings.is_final_render_mode);
     }
+    if (auto* viewport = dynamic_cast<Backend::VulkanViewportBackend*>(g_viewport_backend.get())) {
+        viewport->resetAccumulation();
+    }
     g_ctx->start_render = true;
     return Result::success();
 }
 
 VulkanRT::UpscaleStats upscaleStats(bool synchronize) {
+#ifdef RT_PLAYER
+    if (auto* viewport = dynamic_cast<Backend::VulkanViewportBackend*>(g_viewport_backend.get())) {
+        return viewport->directRtPresenting()
+            ? viewport->upscaleStats(synchronize) : viewport->rasterFsrStatus();
+    }
+#endif
     if (auto* vk = dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get())) {
         return vk->upscaleStats(synchronize);
     }

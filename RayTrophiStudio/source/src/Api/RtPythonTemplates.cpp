@@ -15,6 +15,9 @@ namespace {
 py::dict metadataDict(const raytrophi::templates::TemplateMetadata& item) {
     py::dict ui;
     ui["properties_context"] = item.ui_state.properties_context;
+    ui["workspace_mode"] = item.ui_state.workspace_mode;
+    ui["dock_preset"] = item.ui_state.dock_preset;
+    ui["active_properties_tab"] = item.ui_state.legacy_active_properties_tab;
     ui["bottom_editor"] = item.ui_state.bottom_editor;
     ui["contextual_dock"] = item.ui_state.contextual_dock;
     ui["contextual_dock_width"] = item.ui_state.contextual_dock_width;

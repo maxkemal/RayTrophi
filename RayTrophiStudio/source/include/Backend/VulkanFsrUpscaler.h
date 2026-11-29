@@ -17,6 +17,7 @@ public:
     void configure(const UpscaleSettings& settings, bool moving);
     bool prepare(VulkanDevice& device, const ImageHandle& raw,
                  const ImageHandle& position, const ImageHandle& motion);
+    bool prepareRaster(VulkanDevice& device, const ImageHandle& hdr);
     void setEligible(bool eligible, const char* reason);
     bool needsReset() const;
     void acceptReset(uint64_t epoch);
@@ -34,13 +35,24 @@ public:
     bool record(VulkanDevice& device, VkCommandBuffer cmd, uint32_t slot,
                 uint64_t epoch, int sample, const float camera[4][4], float fov,
                 float preExposure, bool motionHistory);
+    bool recordRaster(VulkanDevice& device, VkCommandBuffer cmd, uint32_t slot,
+                      uint64_t frame, const ImageHandle& depth, const ImageHandle& motion,
+                      const ImageHandle& reactive, const ImageHandle& output, float fov,
+                      float cameraNear, float cameraFar, bool motionHistory);
     void recordBridge(VkCommandBuffer cmd, uint64_t epoch, int sample,
                       const float camera[4][4]);
     void setSlotValid(uint32_t slot, bool valid);
     bool slotValid(uint32_t slot) const;
     UpscaleStats stats(VulkanDevice& device, bool synchronize);
+    UpscaleStats status() const;
     void destroy(VulkanDevice& device);
 private:
+    bool prepareImpl(VulkanDevice& device, const ImageHandle& raw,
+                     const ImageHandle* position, const ImageHandle* motion);
+    bool dispatch(VkCommandBuffer cmd, uint64_t epoch, int sample, const ImageHandle& depth,
+                  const ImageHandle& motion, const ImageHandle& reactive,
+                  const ImageHandle& output, float fov, float preExposure,
+                  float cameraNear, float cameraFar, bool motionHistory);
     struct Impl;
     std::unique_ptr<Impl> m_impl;
 };

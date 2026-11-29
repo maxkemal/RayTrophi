@@ -1,0 +1,53 @@
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D rasterDepth;
+layout(set = 0, binding = 1) uniform sampler2D objectMotion;
+layout(set = 0, binding = 2, r32f) uniform writeonly image2D fsrDepth;
+layout(set = 0, binding = 3, rg16f) uniform writeonly image2D fsrMotion;
+layout(set = 0, binding = 4, r8) uniform writeonly image2D fsrReactive;
+
+layout(push_constant) uniform Push {
+    mat4 reprojection;
+    uvec2 extent;
+    vec2 jitter;
+    uint historyFlags;
+} pc;
+
+void main() {
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, ivec2(pc.extent)))) {
+        return;
+    }
+
+    float depth = texelFetch(rasterDepth, pixel, 0).r;
+    vec2 extent = vec2(pc.extent);
+    vec2 current = (vec2(pixel) + 0.5 + pc.jitter) / extent;
+    vec2 motion = vec2(0.0);
+    bool valid = false;
+    if ((pc.historyFlags & 1u) != 0u) {
+        // The G-buffer already stores unjittered previous minus current UV.
+        // The positive sentinel permits camera reprojection; the negative
+        // sentinel marks a surface without an accepted previous transform.
+        vec2 objectDelta = (pc.historyFlags & 2u) != 0u
+            ? texelFetch(objectMotion, pixel, 0).xy
+            : vec2(65504.0, 0.0);
+        if (abs(objectDelta.x) <= 1000.0) {
+            motion = objectDelta;
+            valid = true;
+        } else if (objectDelta.x > 1000.0 && depth < 1.0) {
+            vec4 previous = pc.reprojection * vec4(current * 2.0 - 1.0, depth, 1.0);
+            if (previous.w > 1e-9) {
+                motion = previous.xy / previous.w * 0.5 + 0.5 - current;
+                valid = true;
+            }
+        }
+    }
+    vec2 previous = current + motion;
+    valid = valid && all(greaterThanEqual(previous, vec2(0.0))) &&
+                      all(lessThan(previous, vec2(1.0)));
+
+    imageStore(fsrDepth, pixel, vec4(depth));
+    imageStore(fsrMotion, pixel, vec4(valid ? motion * extent : vec2(0.0), 0.0, 0.0));
+    imageStore(fsrReactive, pixel, vec4(valid ? 0.0 : 1.0));
+}

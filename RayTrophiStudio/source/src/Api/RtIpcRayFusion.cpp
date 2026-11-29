@@ -1,8 +1,12 @@
 #include "RtIpcRayFusion.h"
 #include "RtIpcScreenGi.h"
 #include "RtIpcReflection.h"
+#include "Api/RtApi.h"
 #include "Api/RtApiRayFusion.h"
+#include "Api/RtApiPresentationTier.h"
 #include "Backend/PreviewBakeCounters.h"
+#include <cstdint>
+#include <optional>
 #include <stdexcept>
 
 namespace {
@@ -16,6 +20,48 @@ bool requireBool(const nlohmann::json& params, const char* key) {
 bool dispatchRayFusionIpc(const std::string& method, const nlohmann::json& params,
                          const RtIpcTemplateEnqueue& enqueue, nlohmann::json& result) {
     using json = nlohmann::json;
+    if (method == "viewport.get_presentation_status") {
+        result = enqueue([](UIContext&) {
+            json status;
+            const auto response = rtapi::getPresentationStatus(status);
+            return response.ok ? status : json{{"__error", response.error}};
+        });
+        return true;
+    }
+    if (method == "viewport.set_presentation_tier") {
+        const auto tier = params.at("tier").get<std::string>();
+        result = enqueue([tier](UIContext&) {
+            json status;
+            const auto response = rtapi::setPresentationTier(tier, status);
+            return response.ok ? status : json{{"__error", response.error}};
+        });
+        return true;
+    }
+    if (method == "viewport.set_skinned_as_policy") {
+        // Partial: omitted keys keep their value. Unknown keys and wrong types
+        // are rejected here, before any get<>() (a bad type would abort()).
+        for (const auto& item : params.items())
+            if (item.key() != "min_screen_px" && item.key() != "max_defer_frames")
+                throw std::invalid_argument("unknown parameter: " + item.key());
+        std::optional<double> minScreenPx;
+        std::optional<int64_t> maxDeferFrames;
+        if (params.contains("min_screen_px")) {
+            if (!params["min_screen_px"].is_number())
+                throw std::invalid_argument("min_screen_px must be a number");
+            minScreenPx = params["min_screen_px"].get<double>();
+        }
+        if (params.contains("max_defer_frames")) {
+            if (!params["max_defer_frames"].is_number_integer())
+                throw std::invalid_argument("max_defer_frames must be an integer");
+            maxDeferFrames = params["max_defer_frames"].get<int64_t>();
+        }
+        result = enqueue([minScreenPx, maxDeferFrames](UIContext&) {
+            json status;
+            const auto response = rtapi::setSkinnedAsPolicy(minScreenPx, maxDeferFrames, status);
+            return response.ok ? status : json{{"__error", response.error}};
+        });
+        return true;
+    }
     if (dispatchScreenGiIpc(method,params,enqueue,result)) return true;
     if (dispatchReflectionIpc(method,params,enqueue,result)) return true;
     if (method == "rayfusion.set_probe_overlay") {

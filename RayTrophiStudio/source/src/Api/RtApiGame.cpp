@@ -14,6 +14,7 @@
 #include "Game/GameDesign.h"
 #ifndef RT_PLAYER
 #include "ProjectManager.h"
+#include "Template/TemplateUiStateAdapter.h"
 #endif
 #ifndef RT_PLAYER
 #include "Core/StudioPlayPaint.h"
@@ -214,10 +215,15 @@ nlohmann::json playtestStatus() {
         }
     }
     return {{"active", p.active},
+            {"paused", p.paused},
+            {"ejected", p.ejected},
+            {"step_pending", p.step_pending},
+            {"steps_completed", p.steps_completed},
             {"mode", g_sim_timeline_mode ? "timeline" : "live"},
             {"seconds", p.active ? steadySeconds() - p.started_seconds : 0.0},
             {"particles", p.active ? "billboards" : "scene"},
-            {"background", p.active || !g_sim_timeline_mode ? "steps" : "sleeps"},
+            {"background", p.active && p.paused && !p.step_pending ? "sleeps" :
+                (p.active || !g_sim_timeline_mode ? "steps" : "sleeps")},
             {"session_configured", Game::session().configured()},
             {"third_person_ready", AppRuntime::thirdPersonController().ready()},
             {"modules", modules}};
@@ -228,12 +234,49 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
     if (!g_ctx) {
         return notBound();
     }
-    if (operation != "start" && operation != "stop" && operation != "status") {
-        return Result::fail("operation must be start, stop or status");
+    const bool transport = operation == "pause" || operation == "resume" ||
+        operation == "step" || operation == "eject" || operation == "possess";
+    if (!transport && operation != "start" && operation != "stop" && operation != "status") {
+        return Result::fail("operation must be start, stop, status, pause, resume, step, "
+                            "eject or possess");
     }
     Game::PlaytestState &p = Game::playtest();
     if (operation != "status" && (renderJobActive() || rendering_in_progress.load())) {
         return Result::fail("scene is locked by the final render job");
+    }
+    if (transport) {
+#ifdef RT_PLAYER
+        return Result::fail("Playtest transport requires Studio");
+#else
+        if (!p.active) {
+            return Result::fail("start Studio Playtest before using its transport");
+        }
+        if (g_ctx->scene.isSimulationBaking()) {
+            return Result::fail("Playtest transport is unavailable during a simulation bake");
+        }
+        if (operation == "pause") {
+            p.paused = true;
+            Game::releaseStudioPlaytestInput(false);
+        } else if (operation == "resume") {
+            p.paused = false;
+            p.step_pending = false;
+            p.stepping_frame = false;
+        } else if (operation == "step") {
+            if (!p.paused || p.step_pending) {
+                return Result::fail("step requires paused Playtest with no queued step");
+            }
+            p.step_pending = true;
+        } else {
+            if (!AppRuntime::thirdPersonController().ready()) {
+                return Result::fail("Playtest has no third-person camera to hand off");
+            }
+            p.ejected = operation == "eject";
+            Game::releaseStudioPlaytestInput(true);
+        }
+        g_ctx->start_render = true;
+        output = playtestStatus();
+        return Result::success();
+#endif
     }
     if (operation == "start" && !p.active) {
         for (const auto &hooks : Game::registry().hooks()) {
@@ -292,6 +335,67 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
     return Result::success();
 }
 
+Result gameInspectorWorkspace(const std::string& mode, nlohmann::json& output) {
+#ifdef RT_PLAYER
+    return Result::fail("Inspector workspaces require Studio");
+#else
+    if (!g_ctx || !g_ctx->scene_ui_ptr) {
+        return notBound();
+    }
+    const int tab = raytrophi::templates::TemplateUiStateAdapter::workspaceTab(mode);
+    if (tab < 0) {
+        return Result::fail("unknown Inspector workspace: " + mode);
+    }
+    auto& ui = *g_ctx->scene_ui_ptr;
+    ui.active_properties_tab = tab;
+    ui.focus_properties_panel_next_frame = true;
+    output = {{"workspace_mode", mode}, {"properties_tab", tab}};
+    return Result::success();
+#endif
+}
+
+namespace {
+GameDebugOverlaySettings debugOverlaySettings;
+}
+
+GameDebugOverlaySettings gameDebugOverlaySettings() {
+    return debugOverlaySettings;
+}
+
+Result gameDebugOverlay(const nlohmann::json& config, nlohmann::json& output) {
+#ifdef RT_PLAYER
+    return Result::fail("Playtest debug overlays require Studio");
+#else
+    if (!g_ctx) {
+        return notBound();
+    }
+    if (!config.is_object()) {
+        return Result::fail("debug overlay config must be an object");
+    }
+    auto next = debugOverlaySettings;
+    for (auto it = config.begin(); it != config.end(); ++it) {
+        const auto& key = it.key();
+        if (!it.value().is_boolean()) {
+            return Result::fail("debug overlay setting must be boolean: " + key);
+        }
+        const bool value = it.value().get<bool>();
+        if (key == "colliders") {
+            next.colliders = value;
+        } else if (key == "triggers") {
+            next.triggers = value;
+        } else if (key == "domains") {
+            next.domains = value;
+        } else {
+            return Result::fail("unknown debug overlay setting: " + key);
+        }
+    }
+    output = {{"colliders", next.colliders}, {"triggers", next.triggers},
+              {"domains", next.domains}};
+    debugOverlaySettings = next;
+    return Result::success();
+#endif
+}
+
 Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
     if (!g_ctx) {
         return notBound();
@@ -311,6 +415,9 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
 #ifndef RT_PLAYER
     if (!Game::playtestActive()) {
         return Result::fail("start Studio Playtest before injecting player input");
+    }
+    if (Game::playtest().ejected) {
+        return Result::fail("possess the Playtest character before injecting player input");
     }
 #endif
     if (!controller.ready()) {
@@ -538,7 +645,8 @@ Result gameComponentsCommand(const std::string &operation, const nlohmann::json 
     if (!g_ctx) {
         return notBound();
     }
-    const bool read_only = (operation == "status" || operation == "get");
+    const bool read_only = (operation == "status" || operation == "get" ||
+                            operation == "authored.status");
     if (!read_only && renderJobActive()) {
         return Result::fail("scene is locked by the final render job");
     }
@@ -548,6 +656,29 @@ Result gameComponentsCommand(const std::string &operation, const nlohmann::json 
     try {
         std::string error;
         auto &reg = Game::components();
+        if (operation == "authored.status") {
+            output = {{"entities", Game::authoredComponents()}};
+            return Result::success();
+        }
+        if (operation == "authored.patch") {
+#ifdef RT_PLAYER
+            return Result::fail("authored component editing requires Studio");
+#else
+            if (Game::playtestActive()) {
+                return Result::fail("stop Playtest before authoring components");
+            }
+            const auto delta = config.find("entities");
+            if (delta == config.end() || !delta->is_object()) {
+                return Result::fail("authored.patch requires an entities object");
+            }
+            if (!Game::patchAuthoredComponents(*delta, error, /*replace_existing=*/true)) {
+                return Result::fail(error);
+            }
+            ProjectManager::getInstance().markModified();
+            output = {{"entities", Game::authoredComponents()}};
+            return Result::success();
+#endif
+        }
         if (operation == "status" || operation == "get") {
             const std::string entity = config.value("entity", std::string());
             output = reg.snapshot(entity);

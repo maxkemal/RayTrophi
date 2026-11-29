@@ -14,6 +14,23 @@ HEADER = struct.Struct("<QQfffIII")
 MAGIC = 0x31565452  # RTV1
 
 
+def upright(image, rotation, cv2):
+    """Turn a camera frame clockwise by `rotation` degrees (0/90/180/270) so people stand
+    upright. A camera mounted on its side delivers people lying down; MediaPipe and the floor
+    axes (image right = camera right, image up = away) both assume upright frames."""
+    if rotation == 90:
+        return cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE)
+    if rotation == 180:
+        return cv2.rotate(image, cv2.ROTATE_180)
+    if rotation == 270:
+        return cv2.rotate(image, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    return image
+
+
+def upright_size(width, height, rotation):
+    return (height, width) if rotation in (90, 270) else (width, height)
+
+
 def _target_size(width, height):
     scale = min(1.0, MAX_SIDE / max(height, width))
     return tuple(max(16, round(side * scale / 16) * 16) for side in (width, height))
@@ -31,6 +48,10 @@ def cutout(rgb, mask, image_points, person, confidence, cv2, np):
         return None
     source_height, source_width = rgb.shape[:2]
     width, height = _target_size(source_width, source_height)
+    # MediaPipe hands out the confidence mask as (h, w, 1); cv2.resize drops that
+    # channel, so the shape depended on whether a resize happened. Always use (h, w).
+    if mask.ndim == 3:
+        mask = mask[:, :, 0]
     alpha = (mask if mask.shape[:2] == (height, width)
              else cv2.resize(mask, (width, height), interpolation=cv2.INTER_LINEAR))
     # Keep antialiased edges while suppressing low-confidence background pixels.

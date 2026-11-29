@@ -3,14 +3,17 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
+#include <vulkan/vulkan.h>
 
 namespace VulkanRT {
 
 class VulkanDevice;
+struct AccelStructHandle;
 struct ImageHandle;
 
 // Per-dispatch MotionParams record read by raygen.rgen through a buffer
-// reference. std430, mirrors `MotionParamsRef` there (7 x 16 = 112 bytes).
+// reference. std430, mirrors `MotionParamsRef` there (8 x 16 = 128 bytes).
 struct alignas(16) MotionParamsGPU {
     float prevOrigin[4];
     float prevLowerLeft[4];
@@ -19,8 +22,9 @@ struct alignas(16) MotionParamsGPU {
     float jitter[4];          // xy: sub-pixel jitter of this dispatch, pixels
     uint32_t instAddr[4];     // current instance array lo/hi, previous lo/hi
     uint32_t info[4];         // instance count, flags, dispatch index, unused
+    uint32_t skinInfo[4];     // previous-position table lo/hi, BLAS count, valid
 };
-static_assert(sizeof(MotionParamsGPU) == 112, "MotionParamsGPU must match raygen.rgen");
+static_assert(sizeof(MotionParamsGPU) == 128, "MotionParamsGPU must match raygen.rgen");
 
 enum MotionFlags : uint32_t {
     kMotionHistoryValid = 1u,   // the read history slot holds the previous dispatch
@@ -33,6 +37,7 @@ enum MotionFlags : uint32_t {
 struct MotionCounters {
     uint64_t dispatches = 0;
     uint64_t object_motion_dispatches = 0;  // dispatches with valid previous transforms
+    uint64_t skinned_motion_dispatches = 0;  // submitted with valid previous skinned positions
     uint64_t history_resets = 0;            // resize / device rebuild / explicit
 };
 
@@ -85,7 +90,10 @@ public:
     // vertical of THIS dispatch, as pushed to raygen.
     uint64_t prepareDispatch(VulkanDevice& device, const float camera[4][4],
                              uint64_t curInstances, uint64_t prevInstances,
-                             uint32_t instanceCount, bool objectMotion);
+                             uint32_t instanceCount, bool objectMotion,
+                             const std::vector<AccelStructHandle>& blases);
+    // Records current positions after the primary trace, on the trace queue.
+    void recordSkinnedPositions(VkCommandBuffer cmd);
     // Call once the dispatch was submitted: this camera becomes "previous".
     void advance();
 
@@ -110,6 +118,8 @@ public:
     uint32_t height() const;
 
 private:
+    void ensureSkinnedPositions(VulkanDevice& device,
+                                const std::vector<AccelStructHandle>& blases);
     struct Impl;
     std::unique_ptr<Impl> m_impl;
     bool m_enabled = true;

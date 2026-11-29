@@ -40,6 +40,9 @@ namespace Backend {
 
 void VulkanBackendAdapter::destroyRasterMesh(RasterMeshBuffer& mesh) {
     if (!m_device) return;
+    if (mesh.previousSkinPositionBuffer.buffer) {
+        m_device->destroyBuffer(mesh.previousSkinPositionBuffer);
+    }
     if (mesh.vertexBuffer.buffer) m_device->destroyBuffer(mesh.vertexBuffer);
     if (mesh.normalBuffer.buffer) m_device->destroyBuffer(mesh.normalBuffer);
     if (mesh.uvBuffer.buffer) m_device->destroyBuffer(mesh.uvBuffer);

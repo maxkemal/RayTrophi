@@ -274,7 +274,9 @@ bool VulkanBackendAdapter::ensureRayFusionProbeTraceResources(uint32_t capacity)
 bool VulkanBackendAdapter::traceRayFusionProbes(const float* origins, uint32_t probeCount,
                                                std::vector<RayFusion::ProbeTexel>& out) {
     out.clear();
-    if (!origins || probeCount == 0u) return false;
+    if (!allowsPresentationRayFusionAS() || !origins || probeCount == 0u) {
+        return false;
+    }
     if (!ensureRayFusionProbeTraceResources(probeCount)) return false;
     auto state = m_rayFusionProbeTrace;
     if (!state || !state->ready) return false;
@@ -288,7 +290,9 @@ bool VulkanBackendAdapter::traceRayFusionProbes(const float* origins, uint32_t p
     // ★ Sahne yapısı ÖNCE hazır olmalı. Kapı burada değil ensure'da: izlenecek
     //   bir sahne yokken ışın atmak, "her yön gökyüzü" diyen ve doğru görünen
     //   bir sonuç üretirdi — yani arızayı makul bir sayıya çevirirdi.
-    const VkAccelerationStructureKHR tlas = m_device->getTLASHandle();
+    const VkAccelerationStructureKHR tlas = allowsPresentationRayFusionAS()
+        ? m_device->getTLASHandle()
+        : VK_NULL_HANDLE;
     if (tlas == VK_NULL_HANDLE) {
         state->inactiveReason = "scene acceleration structure is not built yet";
         return false;

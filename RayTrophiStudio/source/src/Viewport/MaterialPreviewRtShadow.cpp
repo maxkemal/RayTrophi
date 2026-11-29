@@ -295,7 +295,9 @@ bool VulkanBackendAdapter::prepareRtShadowFrame(VkCommandBuffer cmd,uint32_t wid
     if(!m_interactiveViewport.depthImage.view || !m_interactiveViewport.postSampler) {
         s.reason="viewport depth image or sampler is not ready";return false;
     }
-    const VkAccelerationStructureKHR tlas=m_device->getTLASHandle();
+    const VkAccelerationStructureKHR tlas = allowsPresentationRayFusionAS()
+        ? m_device->getTLASHandle()
+        : VK_NULL_HANDLE;
     RayFusionSceneASStatus as{};getRayFusionSceneASStatus(as);
     if(tlas == VK_NULL_HANDLE || !as.ready || as.instances_skipped || as.meshes_skipped) {
         s.reason="scene TLAS is missing or incomplete; using cascades";return false;
@@ -521,6 +523,9 @@ void VulkanBackendAdapter::updateRtShadowMaterialPrograms(const std::vector<uint
     }
 }
 bool VulkanBackendAdapter::setRtShadow(bool enabled) {
+    if (enabled && !allowsPresentationRayFusionAS()) {
+        return false;
+    }
     if(m_rtShadowAllowed==enabled)return true;
     m_rtShadowAllowed=enabled;
     m_rtShadowCoveredLastFrame=false;m_rtShadowCascadesReplaced=0;

@@ -17,6 +17,9 @@ layout(location = 8) in vec4 inPreviousModel0;
 layout(location = 9) in vec4 inPreviousModel1;
 layout(location = 10) in vec4 inPreviousModel2;
 layout(location = 11) in vec4 inPreviousModel3;
+#ifdef RT_SKINNED_MOTION
+layout(location = 12) in vec3 inPreviousPosition;
+#endif
 
 // Derinlik on gecisi (material_preview_shadow.vert) AYNI ifadeyi kullanir ve o
 // da invariant; ikisinin derinligi bit bazinda esit olmak ZORUNDA.
@@ -64,8 +67,13 @@ void main() {
     previous0.w = 0.0;
     mat4 previousModel = mat4(previous0, inPreviousModel1,
         inPreviousModel2, inPreviousModel3);
+#ifdef RT_SKINNED_MOTION
+    vec3 previousPosition = inPreviousPosition;
+#else
+    vec3 previousPosition = inPosition;
+#endif
     vPreviousClip = (pc.cameraPos.w > 0.5 && rayFusionFrame.motionMeta.x > 0.5)
-        ? (rayFusionFrame.prevViewProj * previousModel * vec4(inPosition, 1.0))
+        ? (rayFusionFrame.prevViewProj * previousModel * vec4(previousPosition, 1.0))
         : vec4(0.0);
     vCurrentClip = rayFusionFrame.curViewProj * worldPos;
 

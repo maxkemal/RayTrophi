@@ -1,10 +1,13 @@
 #include "Paint/PaintPlayerHooks.h"
 #include "Api/RtApi.h" // complete rtapi::Result (RtApiPaintWet.h only forward-declares it)
 #include "Api/RtApiPaintWet.h"
+#include "Api/RtApiPlayerOperator.h"
 #include "Core/PlayerBalloonInput.h"
 #include "Game/GameModule.h"
 #include "Paint/BalloonInteraction.h"
 #include "Paint/BalloonMilestoneRewards.h"
+#include "globals.h"
+#include "json.hpp"
 
 #include <SDL.h>
 #include <string>
@@ -13,9 +16,19 @@ namespace Paint {
 
 void installPlayerInputHooks(Game::ModuleHooks& hooks) {
     // Offered after the third-person actor and the bounded camera declined the
-    // event. Only the gift-box claim consumes it; balloon input is queued and
-    // never stops later handling (debug camera accumulation).
+    // event. Clear-paint and gift-box controls consume their input; queued
+    // balloon input allows later handling (debug camera accumulation).
     hooks.route_input = [](const SDL_Event& event, const Game::PlayerInputContext& ctx) {
+        if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_F8 &&
+            !event.key.repeat && !ctx.scene_loading) {
+            nlohmann::json output;
+            const auto result = rtapi::playerOperator(
+                "game.settings.clear_paint", nlohmann::json::object(), output);
+            if (!result.ok) {
+                SCENE_LOG_WARN("[Player] clear paint: " + result.error);
+            }
+            return true;
+        }
         // Direct touch/mouse hit test for the floating 3D gift box (required on
         // Android where SDL_FINGERDOWN bypasses ImGui::InvisibleButton).
         if (!ctx.overlay_open && !ctx.scene_loading && balloonMilestones().gift_box_active) {

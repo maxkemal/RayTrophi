@@ -1358,6 +1358,7 @@ Result setPostStylizeStrength(float strength);
 // Undo / redo (thin wrappers over SceneHistory).
 // ---------------------------------------------------------------------------
 Result undo();
+Result undoTransaction(const std::string& transaction_id);
 Result redo();
 std::string undoDescription();
 std::string redoDescription();

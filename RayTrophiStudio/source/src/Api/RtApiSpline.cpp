@@ -274,15 +274,10 @@ Result raycastScene(const Vec3& origin, const Vec3& direction,
     if (!(length > 1e-6f)) return Result::fail("direction must be a non-zero vector");
 
     MeshEdit::SurfaceFilter surfaceFilter;
-    if (filter.empty() || filter == "mesh_and_terrain")
-        surfaceFilter = MeshEdit::SurfaceFilter::MeshAndTerrain;
-    else if (filter == "terrain_only") surfaceFilter = MeshEdit::SurfaceFilter::TerrainOnly;
-    else if (filter == "ground_plane") surfaceFilter = MeshEdit::SurfaceFilter::GroundPlaneOnly;
-    // Refused rather than defaulted: a typo silently falling back to the full
-    // policy would report a mesh hit to a caller that asked for terrain only,
-    // and nothing about the answer would look wrong.
-    else return Result::fail("unknown raycast filter '" + filter +
-                             "' (expected mesh_and_terrain|terrain_only|ground_plane)");
+    if (!MeshEdit::parseSurfaceFilter(filter, surfaceFilter)) {
+        return Result::fail("unknown raycast filter '" + filter +
+                            "' (expected mesh_and_terrain|terrain_only|ground_plane)");
+    }
 
     const Ray ray(origin, direction / length);
     MeshEdit::SurfaceSnapResult snap;

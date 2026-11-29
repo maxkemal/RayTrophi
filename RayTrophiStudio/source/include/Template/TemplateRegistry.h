@@ -15,6 +15,10 @@ struct TemplateUiState {
     std::string viewport_shading;
     std::string frame_target;
     bool show_timeline = false;
+    // Semantic layout hints. Empty preserves the legacy settings.
+    std::string workspace_mode;
+    std::string dock_preset;
+    int legacy_active_properties_tab = -1;
 };
 
 struct TemplateMetadata {

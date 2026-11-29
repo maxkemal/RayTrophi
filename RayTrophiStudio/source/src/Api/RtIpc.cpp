@@ -58,6 +58,7 @@
 #include "RtIpcPaintWet.h"
 #include "RtIpcBodyPose.h"
 #include "RtIpcGame.h"
+#include "Api/RtApiBatchV2.h"
 #include "RtIpcGrainGenerator.h"
 #include "RtIpcSourceSplatGeometry.h"
 #include "RtRayGpuTimingBindings.h"
@@ -1285,6 +1286,21 @@ json dispatchMethod(const std::string& method, const json& params) {
         if (!params.contains("calls") || !params["calls"].is_array())
             throw std::runtime_error("batch requires a calls array");
         const json calls = params["calls"];
+        const bool includeTransaction = params.value("include_transaction", false);
+        if (params.contains("version") && params["version"] != 1) {
+#ifndef RT_PLAYER
+            if (params["version"].is_number_integer() && params["version"] == 2) {
+                return enqueueQuery([calls, includeTransaction](UIContext&) {
+                    json result;
+                    const auto status = rtapi::runAtomicBatch(calls, result, includeTransaction);
+                    return status.ok ? std::move(result) : json{{"__error", status.error}};
+                });
+            }
+#endif
+            throw std::runtime_error("unsupported batch version");
+        }
+        if (includeTransaction)
+            throw std::runtime_error("include_transaction requires batch version 2");
         if (calls.empty() || calls.size() > 64)
             throw std::runtime_error("batch must contain between 1 and 64 calls");
         return enqueueQuery([calls](UIContext& ctx) {
@@ -5606,6 +5622,14 @@ json dispatchMethod(const std::string& method, const json& params) {
     }
 
     if (method == "undo") {
+        if (params.contains("transaction_id")) {
+#ifdef RT_PLAYER
+            throw std::runtime_error("transaction undo requires Studio");
+#else
+            const auto id = requireString(params, "transaction_id");
+            return enqueueResult([id](UIContext&) { return rtapi::undoTransaction(id); });
+#endif
+        }
         return enqueueResult([](UIContext&) { return rtapi::undo(); });
     }
     if (method == "redo") {
@@ -5799,6 +5823,7 @@ json dispatchMethod(const std::string& method, const json& params) {
                     {"height", d.height},
                     {"dispatches", d.dispatches},
                     {"object_motion_dispatches", d.object_motion_dispatches},
+                    {"skinned_motion_dispatches", d.skinned_motion_dispatches},
                     {"history_resets", d.history_resets},
                     {"raster_available", d.raster_available},
                     {"raster_objects_available", d.raster_objects_available},

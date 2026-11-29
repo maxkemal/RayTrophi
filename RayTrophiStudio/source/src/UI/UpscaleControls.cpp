@@ -21,9 +21,12 @@ void drawUpscaleControls() {
         return;
     }
     int quality = static_cast<int>(settings.quality) - 1;
-    const char* qualities[] = {"Quality", "Balanced", "Performance", "Ultra Performance"};
-    if (ImGui::Combo("FSR Quality", &quality, qualities, 4)) {
-        const char* names[] = {"quality", "balanced", "performance", "ultra_performance"};
+    const char* qualities[] = {
+        "Quality", "Balanced", "Performance", "Ultra Performance", "Native AA"};
+    const char* names[] = {
+        "quality", "balanced", "performance", "ultra_performance", "native_aa"};
+    static_assert(IM_ARRAYSIZE(qualities) == IM_ARRAYSIZE(names));
+    if (ImGui::Combo("FSR Quality", &quality, qualities, IM_ARRAYSIZE(qualities))) {
         apply(setUpscale({}, std::string(names[quality]), {}));
     }
     float sharpness = settings.sharpness;

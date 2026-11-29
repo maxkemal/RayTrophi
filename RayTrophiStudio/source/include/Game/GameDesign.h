@@ -49,6 +49,10 @@ const nlohmann::json &authoredVariables();
 bool setAuthoredVariables(const nlohmann::json &variables, std::string &error);
 const nlohmann::json &authoredComponents();
 bool setAuthoredComponents(const nlohmann::json &components, std::string &error);
+// Add fresh entity records, or remove entities with null values. Preserve the
+// live state of every untouched entity when publishing the authored delta.
+bool patchAuthoredComponents(const nlohmann::json &delta, std::string &error,
+                             bool replace_existing = false);
 const nlohmann::json &authoredRulesV2();
 bool setAuthoredRulesV2(const nlohmann::json &rules, std::string &error);
 const nlohmann::json &authoredHud();

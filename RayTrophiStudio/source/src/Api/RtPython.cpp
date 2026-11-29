@@ -300,6 +300,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         .def("__setitem__", &TransformProxy::set);
 
     py::module_ scene = module.def_submodule("scene", "Scene queries and undoable mutations");
+    rtpy::registerSceneAuthoringBindings(scene);
     scene.def("objects", [] {
         py::list result;
         for (const std::string& name : rtapi::listObjects()) {
@@ -1364,6 +1365,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     // rt.sim - control state shared by every solver.
     py::module_ sim = module.def_submodule(
         "sim", "Simulation control state: who is driving the solvers.");
+    rtpy::registerSimulationAuthoringBindings(sim);
     sim.def("control_state", []() -> py::dict {
         rtapi::SimControlStateInfo info;
         requireResult(rtapi::getSimControlState(info));
@@ -5314,6 +5316,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
 
     py::module_ nodes = module.def_submodule("nodes",
         "Node graph construction (material / geometry / terrain graphs via NodeRegistry)");
+    rtpy::registerNodeAuthoringBindings(nodes);
     nodes.def("graphs", [](const std::string& graph_type) {
         return rtapi::listNodeGraphs(graph_type);
     }, py::arg("graph_type"), "Existing graph names for material|geometry|terrain.");
@@ -6233,6 +6236,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
             e["height"] = d.height;
             e["dispatches"] = d.dispatches;
             e["object_motion_dispatches"] = d.object_motion_dispatches;
+            e["skinned_motion_dispatches"] = d.skinned_motion_dispatches;
             e["history_resets"] = d.history_resets;
             e["raster_available"] = d.raster_available;
             e["raster_objects_available"] = d.raster_objects_available;
@@ -7606,6 +7610,8 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     rtui::registerBindings(module);
 
     module.def("undo", [] { requireResult(rtapi::undo()); });
+    module.def("undo", [](const std::string& id) { requireResult(rtapi::undoTransaction(id)); },
+               py::arg("transaction_id"));
     module.def("redo", [] { requireResult(rtapi::redo()); });
     module.def("request_render", [] { requireResult(rtapi::requestRender()); });
     module.def("reset_accumulation", [] { requireResult(rtapi::resetAccumulation()); });

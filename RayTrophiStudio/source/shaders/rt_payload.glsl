@@ -4,7 +4,7 @@
 // registers/scratch across every traceRayEXT, so its size is a direct
 // occupancy cost on the whole pipeline — keep it packed.
 //
-// 22 dwords (was 29; includes the current trace's volume traversal mask).
+// 25 dwords, including the traversal mask and previous skinned hit point.
 // What got packed or dropped:
 //   - primaryAlbedo/primaryTransmission → 2x packHalf2x16 (denoiser AOV data,
 //     averaged over samples; half is far below what OIDN can resolve)
@@ -47,6 +47,7 @@ struct RayPayload {
     uint  primaryInst;    // TLAS instance index (gl_InstanceID) of the primary
                           // surface record; 0xFFFFFFFF = not a triangle surface.
                           // Read by raygen's motion AOV for rigid object motion.
+    vec3  primaryPreviousSkinPosition; // world-space, valid only with PL_PRIMARY_PREVIOUS_SKIN
 };
 
 // Reuse the traversal word on return rather than growing the RT payload. The
@@ -83,6 +84,8 @@ const uint PL_CAMERA_SEGMENT = 1u << 21;
 // Set by photon.rgen: its escaping photons carry no sky radiance, so miss
 // skips the cloud walk (it would only burn time).
 const uint PL_NO_SKY_RADIANCE = 1u << 22;
+const uint PL_PRIMARY_SKINNED = 1u << 23;
+const uint PL_PRIMARY_PREVIOUS_SKIN = 1u << 24;
 
 // Octahedral unit-vector packing for the denoiser normal AOV.
 vec2 plOctWrap(vec2 v) {

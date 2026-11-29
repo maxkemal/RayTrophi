@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.perception_bridge.bridge import confidence, convert_pose, should_send_pose_packet
-from tools.perception_bridge.calibration import GroundCalibration
+from tools.perception_bridge.calibration import GroundCalibration, RoomPlacement
 from tools.perception_bridge.fake_children import Children, load_plan, run
 from tools.perception_bridge.schema import JOINTS, validate_pose
 from tools.perception_bridge.tracking import OneEuroFilter3D, PersonTracker
@@ -75,6 +75,54 @@ class CalibrationTests(unittest.TestCase):
         self.assertAlmostEqual(x, 0)
         self.assertEqual(y, 2)
         self.assertAlmostEqual(z, -1)
+
+    def test_room_placement_centres_and_rotates_floor(self):
+        calibration = GroundCalibration(config())  # 4 x 4 m floor
+        self.assertEqual(calibration.room_center, (2.0, 2.0))
+        centred = RoomPlacement(calibration.room_center)
+        self.assertEqual(centred.apply(2.0, 2.0), (0.0, 0.0))
+        self.assertEqual(centred.apply(0.0, 0.0), (-2.0, -2.0))
+        moved = RoomPlacement(calibration.room_center, (1.0, -3.0), 90)
+        x, z = moved.apply(3.0, 2.0)  # +1 m along room X -> -Z after +90 deg about +Y
+        self.assertAlmostEqual(x, 1.0)
+        self.assertAlmostEqual(z, -4.0)
+        with self.assertRaises(ValueError):
+            RoomPlacement(calibration.room_center, (float("nan"), 0.0))
+
+    def test_camera_axes_follow_the_homography(self):
+        # config(): image right = room +X, image down = room +Z (front, toward the camera).
+        calibration = GroundCalibration(config())
+        (rx, rz), (ax, az) = calibration.camera_axes(500, 500)
+        self.assertAlmostEqual(rx, 1.0)
+        self.assertAlmostEqual(rz, 0.0)
+        self.assertAlmostEqual(ax, 0.0)
+        self.assertAlmostEqual(az, -1.0)
+        # Rotate the floor 90 degrees in the picture: the axes must turn with it, no yaw input.
+        cfg = config()
+        for pair in cfg["points"]:
+            x, z = pair["room_xz"]
+            pair["room_xz"] = [z, 4 - x]
+        (rx, rz), (ax, az) = GroundCalibration(cfg).camera_axes(500, 500)
+        self.assertAlmostEqual(rx, 0.0)
+        self.assertAlmostEqual(rz, -1.0)
+        self.assertAlmostEqual(ax, -1.0)
+        self.assertAlmostEqual(az, 0.0)
+
+    def test_contains_measured_floor_plus_margin(self):
+        calibration = GroundCalibration(config())
+        self.assertTrue(calibration.contains(-0.4, 4.4))
+        self.assertFalse(calibration.contains(-0.6, 2.0))
+        self.assertFalse(calibration.contains(2.0, 4.6))
+
+    def test_placement_mirror_and_step_scale(self):
+        mirrored = RoomPlacement((2.0, 2.0), (0.0, 0.0), 0.0, mirror=True)
+        self.assertEqual(mirrored.point(3.0, 2.0), (-1.0, 0.0))
+        self.assertEqual(mirrored.vector(0.5, 0.25), (-0.5, 0.25))
+        stretched = RoomPlacement((2.0, 2.0), (0.0, 0.0), 0.0, step_scale=2.0)
+        self.assertEqual(stretched.point(3.0, 2.5), (2.0, 1.0))
+        self.assertEqual(stretched.vector(0.5, 0.25), (0.5, 0.25))  # limbs keep real size
+        with self.assertRaises(ValueError):
+            RoomPlacement((2.0, 2.0), step_scale=2.5)
 
     def test_pitch_and_degenerate_room(self):
         cfg = config()
@@ -249,6 +297,14 @@ class ConversionTests(unittest.TestCase):
         self.assertAlmostEqual(person["joints"]["head"][0], 2)
         self.assertAlmostEqual(person["joints"]["head"][1], 0.5)
         self.assertAlmostEqual(person["joints"]["l_ankle"][1], 0)
+        calibration = GroundCalibration(config())
+        placed = convert_pose(image, world, calibration,
+                              placement=RoomPlacement(calibration.room_center))
+        validate_pose({"t": 0, "persons": [placed]})
+        for name in ("head", "pelvis", "l_ankle"):
+            self.assertAlmostEqual(placed["joints"][name][0], person["joints"][name][0] - 2)
+            self.assertAlmostEqual(placed["joints"][name][1], person["joints"][name][1])
+            self.assertAlmostEqual(placed["joints"][name][2], person["joints"][name][2] - 2)
 
     def test_hidden_feet_rejected(self):
         image = self.points()
@@ -363,6 +419,9 @@ class VideoCardTests(unittest.TestCase):
                 "r_ankle": [0.1, 0.0, 2.0, 0.9],
             },
         }
+        # MediaPipe's real confidence mask is (h, w, 1); a 2-D fixture hid the
+        # broadcast failure on the no-resize path (2026-11-29).
+        self.assertIsNotNone(cutout(rgb, mask[:, :, None], pts, person, confidence, cv2, np))
         result = cutout(rgb, mask, pts, person, confidence, cv2, np)
         self.assertIsNotNone(result)
         rgba, x, z, card_height = result

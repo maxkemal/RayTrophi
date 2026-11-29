@@ -12,17 +12,17 @@ import sys
 import threading
 
 try:
-    from .calibration import GroundCalibration
+    from .calibration import GroundCalibration, RoomPlacement
     from .schema import validate_pose
     from .tracking import PersonTracker
     from .transport import PIPE, connect, summary_ms, wait_frame
-    from .video_card import VideoCardPublisher, cutout, mask_input
+    from .video_card import VideoCardPublisher, cutout, mask_input, upright
 except ImportError:
-    from calibration import GroundCalibration
+    from calibration import GroundCalibration, RoomPlacement
     from schema import validate_pose
     from tracking import PersonTracker
     from transport import PIPE, connect, summary_ms, wait_frame
-    from video_card import VideoCardPublisher, cutout, mask_input
+    from video_card import VideoCardPublisher, cutout, mask_input, upright
 
 LANDMARKS = {"head": 0, "l_shoulder": 11, "r_shoulder": 12,
              "l_elbow": 13, "r_elbow": 14, "l_wrist": 15, "r_wrist": 16,
@@ -34,8 +34,12 @@ def confidence(point):
     return max(0.0, min(1.0, float(min(point.visibility, point.presence))))
 
 
-def convert_pose(image_points, world_points, calibration, min_confidence=0.5):
-    """Ground feet anchor + metric hip-relative MP skeleton (approximate yaw).
+def convert_pose(image_points, world_points, calibration, min_confidence=0.5, placement=None,
+                 why=None):
+    """Ground feet anchor + metric hip-relative MP skeleton.
+
+    Limb directions come from the homography (camera_axes), not a hand-entered yaw. When a
+    pose is refused and `why` is a list, the reason is appended: "no_legs" or "outside".
 
     Homography is valid on the floor only. Do not project hands through it.
     Falls back to knees or hips when ankles are occluded or out of frame.
@@ -68,6 +72,8 @@ def convert_pose(image_points, world_points, calibration, min_confidence=0.5):
             anchors = hips
             anchor_tier = "hip"
         else:
+            if why is not None:
+                why.append("no_legs")
             return None
 
         u_anchor = sum(image_points[i].x for i in anchors) / len(anchors) * calibration.width
@@ -89,6 +95,8 @@ def convert_pose(image_points, world_points, calibration, min_confidence=0.5):
         elif anchor_tier == "knee" and v_hp is not None and v_anchor - v_hp > 1e-3:
             delta_v = 1.05 * (v_anchor - v_hp)
         if delta_v is None:
+            if why is not None:
+                why.append("no_legs")
             return None
 
         u = max(0.0, min(float(calibration.width - 1), u_anchor))
@@ -112,13 +120,29 @@ def convert_pose(image_points, world_points, calibration, min_confidence=0.5):
     try:
         x, z = calibration.project(u, v)
     except ValueError:
+        if why is not None:
+            why.append("outside")
         return None
+    if not calibration.contains(x, z):
+        if why is not None:
+            why.append("outside")
+        return None
+    (rx, rz), (ax, az) = calibration.camera_axes(u, v)
+    if placement is None:
+        place_point = lambda px, pz: (px, pz)
+        place_vector = lambda vx, vz: (vx, vz)
+    else:
+        place_point, place_vector = placement.point, placement.vector
+    foot_x, foot_z = place_point(x, z)
     joints = {}
     for name, index in LANDMARKS.items():
         point = world_points[index]
-        local = calibration.rotate(point.x-anchor[0], -(point.y-anchor[1]),
-                                   point.z-anchor[2])
-        joints[name] = [x + local[0], local[1], z + local[2],
+        # MediaPipe world: x right, y down, z away from the camera. Pitch/roll (advanced
+        # calibration) straighten it; the floor axes then come from the homography.
+        right, up, away = calibration.rotate(point.x-anchor[0], -(point.y-anchor[1]),
+                                             point.z-anchor[2])
+        dx, dz = place_vector(right*rx + away*ax, right*rz + away*az)
+        joints[name] = [foot_x + dx, up, foot_z + dz,
                         min(confidence(point), confidence(image_points[index]))]
     for name, left, right in (("neck", "l_shoulder", "r_shoulder"),
                               ("pelvis", "l_hip", "r_hip")):
@@ -141,7 +165,30 @@ def should_send_pose_packet(persons, t, last_sent_empty, last_empty_t, empty_int
     return (t - last_empty_t) >= empty_interval
 
 
+class BridgeError(RuntimeError):
+    """A failure whose text this module wrote itself, so it is safe to show the operator."""
+
+
+def describe_error(exc):
+    if isinstance(exc, BridgeError):
+        return str(exc)
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    if tb is not None:
+        origin = Path(tb.tb_frame.f_code.co_filename).resolve()
+        if origin.parent == Path(__file__).resolve().parent:
+            return f"{type(exc).__name__}: {exc} ({origin.name}:{tb.tb_lineno})"
+    return type(exc).__name__
+
+
 def run(args):
+    """CLI contract: process exit code (1 on failure)."""
+    return int(run_report(args)["status"] == "FAIL")
+
+
+def run_report(args):
+    """Library contract: the report dict (status, errors, counts, timing)."""
     stop = threading.Event()
     if getattr(args, "stop_stdin", False):
         def read_stop():
@@ -155,6 +202,12 @@ def run(args):
     from mediapipe.tasks.python import vision
 
     calibration = GroundCalibration.load(args.calibration)
+    placement_config = getattr(args, "room_placement", None)
+    placement = (None if placement_config is None else
+                 RoomPlacement(calibration.room_center, placement_config["center"],
+                               placement_config["yaw_degrees"],
+                               placement_config.get("mirror", False),
+                               placement_config.get("step_scale", 1.0)))
     tracker = PersonTracker()
     capture = None
     landmarker = None
@@ -179,14 +232,18 @@ def run(args):
         capture = (cv2.VideoCapture(str(args.video)) if replay else
                    cv2.VideoCapture(args.camera, getattr(args, "camera_backend", cv2.CAP_ANY)))
         if not capture.isOpened():
-            raise RuntimeError("video could not be opened" if replay else "camera could not be opened")
+            raise BridgeError("video could not be opened" if replay else
+                                  "camera could not be opened (busy, disconnected or permission denied)")
         fps = capture.get(cv2.CAP_PROP_FPS) if replay else getattr(args, "camera_fps", 30.0)
         if not math.isfinite(fps) or fps <= 0:
-            raise ValueError("video must declare a positive frame rate")
+            raise BridgeError("video must declare a positive frame rate")
         report["target_fps"] = fps
         if not replay:
-            capture.set(cv2.CAP_PROP_FRAME_WIDTH, calibration.width)
-            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, calibration.height)
+            # The device mode is the camera's own (unrotated) size; the calibration holds the
+            # upright one.
+            native = getattr(args, "camera_size", None) or (calibration.width, calibration.height)
+            capture.set(cv2.CAP_PROP_FRAME_WIDTH, native[0])
+            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, native[1])
             capture.set(cv2.CAP_PROP_FPS, fps)
             capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # best effort; backend may ignore
         options = vision.PoseLandmarkerOptions(
@@ -200,7 +257,7 @@ def run(args):
             ipc = connect(args.pipe)
             if video_card:
                 if ipc.call("player.display").get("video_card") is not True:
-                    raise RuntimeError("enable video_card on Player before streaming")
+                    raise BridgeError("enable video_card on Player before streaming")
                 publisher = VideoCardPublisher(synthetic_depth=getattr(args, "synthetic_depth", None))
         if getattr(args, "stop_stdin", False):
             print(json.dumps({"event": "ready"}), flush=True)
@@ -227,9 +284,12 @@ def run(args):
             if not ok:
                 if replay and counts["frames"]:
                     break
-                raise RuntimeError("camera frame unavailable; reconnect/restart bridge")
+                raise BridgeError("camera frame unavailable; reconnect/restart bridge")
+            frame = upright(frame, getattr(args, "rotation", 0), cv2)
             if frame.shape[1] != calibration.width or frame.shape[0] != calibration.height:
-                raise ValueError("input resolution differs from calibration; recalibrate")
+                raise BridgeError(
+                    f"camera delivered {frame.shape[1]}x{frame.shape[0]} but calibration is "
+                    f"{calibration.width}x{calibration.height}; choose that mode or recalibrate")
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             frame_time = source_time if replay else captured - start
             timestamp = max(previous_ms + 1, int(frame_time * 1000))
@@ -240,9 +300,11 @@ def run(args):
             inferred = time.perf_counter()
             persons = []
             card = None
+            reasons = []
             for image_points, world_points in zip(result.pose_landmarks,
                                                    result.pose_world_landmarks):
-                person = convert_pose(image_points, world_points, calibration, args.confidence)
+                person = convert_pose(image_points, world_points, calibration, args.confidence,
+                                      placement, reasons)
                 if person is None:
                     counts["rejected_poses"] += 1
                 else:
@@ -250,6 +312,9 @@ def run(args):
                     if video_card and result.segmentation_masks:
                         card = cutout(rgb, result.segmentation_masks[0].numpy_view(),
                                       image_points, person, confidence, cv2, np)
+                        if card is not None and placement is not None and placement.mirror:
+                            # One mirror for everything: positions are reflected, so is the cutout.
+                            card = (np.ascontiguousarray(card[0][:, ::-1]),) + tuple(card[1:])
             t = timestamp/1000
             tracker.update_poses(persons, t)
             packet = validate_pose({"t": t, "persons": persons}, previous_t)
@@ -276,7 +341,7 @@ def run(args):
                     del timing[key][0]
             callback = getattr(args, "on_operator_frame", None)
             if callback is not None:
-                callback(frame, len(persons))
+                callback(frame, len(persons), len(reasons), reasons.count("outside"))
             counts["frames"] += 1
             counts["frames_with_pose"] += bool(persons)
             counts["accepted_poses"] += len(persons)
@@ -292,7 +357,9 @@ def run(args):
     except Exception as exc:
         report["status"] = "FAIL"
         # Error text can originate in camera/ML native code: do not persist it.
-        report["errors"].append(type(exc).__name__)
+        # Only messages this package wrote are passed through (BridgeError, or an
+        # exception raised from one of our own files, e.g. schema/calibration).
+        report["errors"].append(describe_error(exc))
     finally:
         if publisher is not None:
             try:
@@ -318,7 +385,7 @@ def run(args):
             args.metrics.parent.mkdir(parents=True, exist_ok=True)
             args.metrics.write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(json.dumps(report))
-    return int(report["status"] == "FAIL")
+    return report
 
 
 def main():
@@ -338,6 +405,14 @@ def main():
     parser.add_argument("--calibration", type=Path, required=True)
     parser.add_argument("--people", type=int, choices=range(1, 11), default=10)
     parser.add_argument("--confidence", type=float, default=0.5)
+    parser.add_argument("--room-center", type=float, nargs=2, metavar=("X", "Z"),
+                        help="place the calibrated floor centre at scene X/Z (default: raw room metres)")
+    parser.add_argument("--room-yaw", type=float, default=0.0,
+                        help="floor rotation about scene +Y in degrees (with --room-center)")
+    parser.add_argument("--room-mirror", action="store_true",
+                        help="mirror the floor left/right (with --room-center)")
+    parser.add_argument("--step-scale", type=float, default=1.0,
+                        help="foot-position stretch 1..2 around the room centre (with --room-center)")
     parser.add_argument("--seconds", type=float, default=0,
                         help="0: play to end of video or capture until Ctrl+C")
     parser.add_argument("--metrics", type=Path)
@@ -352,6 +427,9 @@ def main():
         parser.error("--synthetic-depth requires --video-card and a finite offset in [-20,20]")
     if not math.isfinite(args.seconds) or args.seconds < 0 or not 0 < args.confidence <= 1:
         parser.error("seconds must be finite >=0; confidence must be in (0,1]")
+    args.room_placement = (None if args.room_center is None else
+                           {"center": args.room_center, "yaw_degrees": args.room_yaw,
+                            "mirror": args.room_mirror, "step_scale": args.step_scale})
     return run(args)
 
 

@@ -1,6 +1,142 @@
 #include "SceneHistory.h"
 #include "globals.h"  // For SCENE_LOG_INFO
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <exception>
+#include <random>
+#include <stdexcept>
+
+namespace {
+
+std::string nextTransactionId() {
+    static const std::string session = [] {
+        std::random_device random;
+        return std::to_string(random()) + "-" + std::to_string(random()) + "-";
+    }();
+    static std::atomic<std::uint64_t> next{1};
+    return session + std::to_string(next.fetch_add(1, std::memory_order_relaxed));
+}
+
+class AtomicHistoryCommand final : public SceneCommand {
+public:
+    explicit AtomicHistoryCommand(size_t capacity) : id(nextTransactionId()) {
+        commands.reserve(capacity);
+    }
+
+    void execute(UIContext& ctx) override {
+        for (const auto& command : commands) {
+            command->execute(ctx);
+        }
+    }
+
+    void undo(UIContext& ctx) override {
+        std::exception_ptr failure;
+        for (auto it = commands.rbegin(); it != commands.rend(); ++it) {
+            try {
+                (*it)->undo(ctx);
+            } catch (...) {
+                if (!failure) {
+                    failure = std::current_exception();
+                }
+            }
+        }
+        if (failure) {
+            std::rethrow_exception(failure);
+        }
+    }
+
+    Type getType() const override {
+        return isHeavyGeometry() ? Type::Heavy : Type::Generic;
+    }
+
+    bool isHeavyGeometry() const override {
+        return std::any_of(commands.begin(), commands.end(), [](const auto& command) {
+            return command->isHeavyGeometry() || command->getType() == Type::Heavy;
+        });
+    }
+
+    size_t getTriangleCount() const override {
+        size_t count = 0;
+        for (const auto& command : commands) {
+            count += command->getTriangleCount();
+        }
+        return count;
+    }
+
+    std::string getDescription() const override {
+        return "Atomic scene batch";
+    }
+
+    const std::string id;
+    std::vector<std::unique_ptr<SceneCommand>> commands;
+};
+
+} // namespace
+
+bool SceneHistory::runAtomic(UIContext& ctx, size_t maxCommands,
+                             const std::function<bool()>& operation, std::string* transactionId) {
+    if (captured_) {
+        throw std::logic_error("nested SceneHistory transactions are not supported");
+    }
+    auto group = std::make_unique<AtomicHistoryCommand>(maxCommands);
+    std::string issued;
+    if (transactionId) {
+        transactionId->clear();
+        issued = group->id;
+    }
+    // Reserve the history slot before any scene mutation. Until commit its
+    // null entry is private to this synchronous scope.
+    undo_stack_.emplace_back();
+    captured_ = &group->commands;
+
+    bool success;
+    try {
+        success = operation();
+    } catch (...) {
+        captured_ = nullptr;
+        undo_stack_.pop_back();
+        group->undo(ctx);
+        throw;
+    }
+    captured_ = nullptr;
+
+    if (!success || group->commands.empty()) {
+        undo_stack_.pop_back();
+        if (!success) {
+            group->undo(ctx);
+        }
+        return success;
+    }
+
+    undo_stack_.back() = std::move(group);
+    redo_stack_.clear();
+    pruneUndo();
+    if (transactionId) {
+        *transactionId = std::move(issued);
+    }
+    return true;
+}
+
+bool SceneHistory::isLatestTransaction(const std::string& id) const {
+    if (captured_ || id.empty() || undo_stack_.empty()) {
+        return false;
+    }
+    const auto* latest = dynamic_cast<const AtomicHistoryCommand*>(undo_stack_.back().get());
+    return latest && latest->id == id;
+}
+
+void SceneHistory::executeAndRecord(UIContext& ctx, std::unique_ptr<SceneCommand> command) {
+    if (captured_) {
+        // Arm undo before execution so exceptions after publication can roll back.
+        auto* pending = command.get();
+        captured_->push_back(std::move(command));
+        pending->execute(ctx);
+        return;
+    }
+    command->execute(ctx);
+    record(std::move(command));
+}
 
 void SceneHistory::record(std::unique_ptr<SceneCommand> command) {
     if (!command) {
@@ -8,12 +144,16 @@ void SceneHistory::record(std::unique_ptr<SceneCommand> command) {
         return;
     }
 
-    // Clear redo stack (new action invalidates redo)
-    redo_stack_.clear();
-    
-    // Add to undo stack
+    if (captured_) {
+        captured_->push_back(std::move(command));
+        return;
+    }
     undo_stack_.push_back(std::move(command));
-    
+    redo_stack_.clear();
+    pruneUndo();
+}
+
+void SceneHistory::pruneUndo() {
     // Limit Configuration
     size_t limit_heavy = 5;      // Delete, Duplicate
     for (const auto& cmd : undo_stack_) {

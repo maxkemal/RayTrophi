@@ -2431,12 +2431,15 @@
     <ClCompile Include="source\src\Viewport\RasterObjectMotion.cpp" />
     <ClCompile Include="source\src\Viewport\RasterStageInstrumentation.cpp" />
     <ClCompile Include="source\src\Viewport\RasterStageTimings.cpp" />
+    <ClCompile Include="source\src\Viewport\RasterFsr.cpp" />
     <ClCompile Include="source\src\Viewport\RasterTaa.cpp" />
     <ClCompile Include="source\src\Viewport\RasterViewportFrameRing.cpp" />
     <ClCompile Include="source\src\Viewport\RayFusionBounce.cpp" />
     <ClCompile Include="source\src\Viewport\RayFusionProbeOverlay.cpp" />
     <ClCompile Include="source\src\Viewport\RayFusionProbeTrace.cpp" />
     <ClCompile Include="source\src\Viewport\RayFusionSceneAS.cpp" />
+    <ClCompile Include="source\src\Viewport\RenderPresentationTier.cpp" />
+    <ClCompile Include="source\src\Viewport\SkinnedMotionHistory.cpp" />
     <ClCompile Include="source\src\Viewport\RayFusionViewportPasses.cpp" />
     <ClCompile Include="source\src\Viewport\RealtimeRenderSettings.cpp" />
     <ClCompile Include="source\src\Viewport\ScreenGi.cpp" />

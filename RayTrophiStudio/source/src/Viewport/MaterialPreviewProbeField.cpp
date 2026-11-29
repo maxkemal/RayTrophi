@@ -1067,7 +1067,8 @@ bool VulkanBackendAdapter::setRayFusionProbeGrid(const RayFusion::GridRequest& r
 }
 
 bool VulkanBackendAdapter::rayFusionProbeUpdatesPending() const {
-    return m_materialPreviewProbes && m_materialPreviewProbes->pump;
+    return allowsPresentationRayFusionAS() &&
+           m_materialPreviewProbes && m_materialPreviewProbes->pump;
 }
 
 bool VulkanBackendAdapter::rayFusionProbeOverlayRequested() const {

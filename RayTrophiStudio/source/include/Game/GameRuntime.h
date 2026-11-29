@@ -44,6 +44,11 @@ void drawPlayerInteractionHint(const Camera& camera);
 // (Game panel, IPC game.playtest); the Player is always in this state.
 struct PlaytestState {
     bool active = false;
+    bool paused = false;
+    bool ejected = false;
+    bool step_pending = false;
+    bool stepping_frame = false;
+    std::uint64_t steps_completed = 0;
     bool previous_timeline_mode = true;   // restored by stop
     double started_seconds = 0.0;         // steady clock, for status
     bool restore_rendered_shading = false;
@@ -51,6 +56,10 @@ struct PlaytestState {
 PlaytestState &playtest();
 inline bool playtestActive() { return playtest().active; }
 #ifndef RT_PLAYER
+inline constexpr float kStudioPlaytestStepSeconds = 1.0f / 60.0f;
+void beginStudioPlaytestFrame(bool can_step);
+bool consumeStudioPlaytestStep();
+void releaseStudioPlaytestInput(bool clear_virtual);
 bool prepareStudioPlayer(SceneData& scene, const std::string& project_path, std::string& error);
 void stopStudioPlayer(SceneData& scene);
 bool routeStudioPlaytestInput(const SDL_Event& event, bool blocked);

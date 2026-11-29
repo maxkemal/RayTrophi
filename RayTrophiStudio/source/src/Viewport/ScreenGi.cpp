@@ -180,7 +180,10 @@ void VulkanBackendAdapter::resetScreenGiFrame(VkCommandBuffer cmd,uint32_t width
 }
 
 void VulkanBackendAdapter::prepareScreenGiFrame() {
-    if (!m_screenGiSettings.enabled || !m_screenGi || !m_screenGi->outputReady) return;
+    if (!allowsPresentationRayFusionAS() || !m_screenGiSettings.enabled ||
+        !m_screenGi || !m_screenGi->outputReady) {
+        return;
+    }
     auto& s=*m_screenGi;
     VkImageView envView=VK_NULL_HANDLE;VkSampler envSampler=VK_NULL_HANDLE;
     if (!getMaterialPreviewEnvRadiance(envView,envSampler)) {s.reason="environment radiance is unavailable";return;}
@@ -267,7 +270,9 @@ void VulkanBackendAdapter::prepareScreenGiFrame() {
     if (!Backend::MaterialTextureBinding::collect(*m_device,m_textureStorage,textures)) {
         s.reason="material texture pages unavailable";return;
     }
-    const VkAccelerationStructureKHR tlas=m_device->getTLASHandle();
+    const VkAccelerationStructureKHR tlas = allowsPresentationRayFusionAS()
+        ? m_device->getTLASHandle()
+        : VK_NULL_HANDLE;
     VkWriteDescriptorSetAccelerationStructureKHR as{};as.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR;
     as.accelerationStructureCount=1;as.pAccelerationStructures=&tlas;
     VkDescriptorBufferInfo bufferInfos[]={{s.raw.buffer,0,VK_WHOLE_SIZE},{bounce[0].buffer,0,VK_WHOLE_SIZE},

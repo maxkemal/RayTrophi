@@ -358,14 +358,13 @@ void VulkanViewportBackend::recordRasterTaaPass(VkCommandBuffer cmd,
     VulkanRT::ImageHandle& dst = m_interactiveViewport.taaHistoryImage[parity];
     VulkanRT::ImageHandle& src = m_interactiveViewport.taaHistoryImage[1u - parity];
 
-    // Derinlik: attachment -> ornekleme. recordRasterPostPass da ayni gecisi
-    // yapiyor; iki kez yapmak zararsiz (ayni layout) ama TAA once kostugu icin
-    // burada yapilmali, yoksa attachment layout'unda ornekleriz.
+    // TAA samples depth before the post pass takes its own depth transition.
     taaImageBarrier(cmd, m_interactiveViewport.depthImage.image, VK_IMAGE_ASPECT_DEPTH_BIT,
                     VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
                     VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,
                     VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
-                    VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+                    VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                        VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
                     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
     taaImageBarrier(cmd, m_interactiveViewport.hdrColorImage.image, VK_IMAGE_ASPECT_COLOR_BIT,
                     VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
@@ -395,6 +394,91 @@ void VulkanViewportBackend::recordRasterTaaPass(VkCommandBuffer cmd,
         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
 
     RasterTaaPush pc{};
+    rasterHistoryReprojection(pc.reprojection);
+
+    pc.width = width;
+    pc.height = height;
+    const bool prevCamera = m_taaHasPrevViewProj && m_taaPrevDValid;
+    bool cameraCut = false;
+    if (prevCamera) {
+        const double forwardDot =
+            m_taaCurViewD[2][0] * m_taaPrevViewD[2][0] +
+            m_taaCurViewD[2][1] * m_taaPrevViewD[2][1] +
+            m_taaCurViewD[2][2] * m_taaPrevViewD[2][2];
+        const bool orthoChanged =
+            (m_taaCurProjD[3][3] > 0.5) != (m_taaPrevProjD[3][3] > 0.5);
+        cameraCut = (forwardDot < 0.7) || orthoChanged;
+    }
+    const bool useColorHistory = prevCamera && !cameraCut;
+    // Continuous real-time TAA during motion/gameplay (blend = 0.125 with
+    // reprojection + object motion + YCoCg 3x3 clamp), smoothly tightening to
+    // the exact 1/(n+1) running average once camera and scene settle.
+    constexpr float kContinuousTaaBlend = 0.125f;
+    const uint32_t n = m_taaFrameIndex < m_taaTargetSamples ? m_taaFrameIndex
+                                                            : m_taaTargetSamples;
+    if (!useColorHistory) {
+        pc.blend = 1.0f;
+    } else if (m_taaFrameIndex == 0u) {
+        pc.blend = kContinuousTaaBlend;
+    } else {
+        const float accumBlend = 1.0f / static_cast<float>(n + 1u);
+        pc.blend = accumBlend < kContinuousTaaBlend ? accumBlend : kContinuousTaaBlend;
+    }
+    const bool hasObjectMotion =
+        m_rasterUseGlobalInstBuffer &&
+        (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion());
+    pc.historyFlags = (useColorHistory ? 1u : 0u) |
+                      (prevCamera ? 2u : 0u) | (hasObjectMotion ? 4u : 0u);
+
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_interactiveViewport.taaPipeline);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                            m_interactiveViewport.taaPipelineLayout, 0, 1,
+                            &m_interactiveViewport.taaDescSet[parity], 0, nullptr);
+    vkCmdPushConstants(cmd, m_interactiveViewport.taaPipelineLayout,
+                       VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(pc), &pc);
+    vkCmdDispatch(cmd, (width + 7u) / 8u, (height + 7u) / 8u, 1u);
+    taaImageBarrier(cmd, m_interactiveViewport.depthImage.image, VK_IMAGE_ASPECT_DEPTH_BIT,
+                    VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,
+                    VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+                    VK_ACCESS_SHADER_READ_BIT,
+                    VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                    VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                        VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT);
+
+    // ── Cozulmus kare -> post'un okudugu HDR hedefi ─────────────────────────
+    // ★★ BILINEN MALIYET, olculmek uzere birakildi: tam cozunurlukte bir
+    //   RGBA16F kopyasi. Alternatifi post'un descriptor'ini TAA ciktisina
+    //   cevirmekti; o zaman TAA'nin acik/kapali olmasi post'un descriptor
+    //   durumunu degistirirdi ve "kapaliyken hangi goruntu okunuyor" sorusu
+    //   iki yere dagilirdi. `viewport.taa` bu gecisin suresini raporluyor.
+    taaImageBarrier(cmd, dst.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    taaImageBarrier(cmd, m_interactiveViewport.hdrColorImage.image, VK_IMAGE_ASPECT_COLOR_BIT,
+                    VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    VkImageCopy copy{};
+    copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.dstSubresource = copy.srcSubresource;
+    copy.extent = {width, height, 1};
+    vkCmdCopyImage(cmd, dst.image, VK_IMAGE_LAYOUT_GENERAL,
+                   m_interactiveViewport.hdrColorImage.image, VK_IMAGE_LAYOUT_GENERAL,
+                   1, &copy);
+    taaImageBarrier(cmd, m_interactiveViewport.hdrColorImage.image, VK_IMAGE_ASPECT_COLOR_BIT,
+                    VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
+                    VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
+                    VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
+
+    m_taaHistoryParity = 1u - parity;
+    if (m_taaFrameIndex < m_taaTargetSamples) ++m_taaFrameIndex;
+    m_taaLastMs = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - started).count();
+}
+
+void VulkanViewportBackend::rasterHistoryReprojection(float out[16]) const {
     // ★★★★★ ANALİTİK DOUBLE-PRECISION REPROJEKSIYON
     //   Önceki fix (double ile çarpım, float32 giriş): EKSİKTİ.
     //   Neden: Matrix4x4::inverse() perspektif matrisine uygulanınca
@@ -467,88 +551,16 @@ void VulkanViewportBackend::recordRasterTaaPass(VkCommandBuffer cmd,
             for (int row = 0; row < 4; ++row) {
                 double val = 0.0;
                 for (int k = 0; k < 4; ++k) val += prevVP[row][k] * invVP[k][col];
-                pc.reprojection[col * 4 + row] = static_cast<float>(val);
+                out[col * 4 + row] = static_cast<float>(val);
             }
     } else {
         // Henüz geçmiş yok: birim matris (historyFlags=0 ile gelmez,
         // güvenli başlangıç değeri olarak ayarlanır).
-        pc.reprojection[0]  = 1.0f;
-        pc.reprojection[5]  = 1.0f;
-        pc.reprojection[10] = 1.0f;
-        pc.reprojection[15] = 1.0f;
+        out[0]  = 1.0f;
+        out[5]  = 1.0f;
+        out[10] = 1.0f;
+        out[15] = 1.0f;
     }
-
-    pc.width = width;
-    pc.height = height;
-    const bool prevCamera = m_taaHasPrevViewProj && m_taaPrevDValid;
-    bool cameraCut = false;
-    if (prevCamera) {
-        const double forwardDot =
-            m_taaCurViewD[2][0] * m_taaPrevViewD[2][0] +
-            m_taaCurViewD[2][1] * m_taaPrevViewD[2][1] +
-            m_taaCurViewD[2][2] * m_taaPrevViewD[2][2];
-        const bool orthoChanged =
-            (m_taaCurProjD[3][3] > 0.5) != (m_taaPrevProjD[3][3] > 0.5);
-        cameraCut = (forwardDot < 0.7) || orthoChanged;
-    }
-    const bool useColorHistory = prevCamera && !cameraCut;
-    // Continuous real-time TAA during motion/gameplay (blend = 0.125 with
-    // reprojection + object motion + YCoCg 3x3 clamp), smoothly tightening to
-    // the exact 1/(n+1) running average once camera and scene settle.
-    constexpr float kContinuousTaaBlend = 0.125f;
-    const uint32_t n = m_taaFrameIndex < m_taaTargetSamples ? m_taaFrameIndex
-                                                            : m_taaTargetSamples;
-    if (!useColorHistory) {
-        pc.blend = 1.0f;
-    } else if (m_taaFrameIndex == 0u) {
-        pc.blend = kContinuousTaaBlend;
-    } else {
-        const float accumBlend = 1.0f / static_cast<float>(n + 1u);
-        pc.blend = accumBlend < kContinuousTaaBlend ? accumBlend : kContinuousTaaBlend;
-    }
-    const bool hasObjectMotion =
-        m_rasterUseGlobalInstBuffer &&
-        (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion());
-    pc.historyFlags = (useColorHistory ? 1u : 0u) |
-                      (prevCamera ? 2u : 0u) | (hasObjectMotion ? 4u : 0u);
-
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_interactiveViewport.taaPipeline);
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
-                            m_interactiveViewport.taaPipelineLayout, 0, 1,
-                            &m_interactiveViewport.taaDescSet[parity], 0, nullptr);
-    vkCmdPushConstants(cmd, m_interactiveViewport.taaPipelineLayout,
-                       VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(pc), &pc);
-    vkCmdDispatch(cmd, (width + 7u) / 8u, (height + 7u) / 8u, 1u);
-
-    // ── Cozulmus kare -> post'un okudugu HDR hedefi ─────────────────────────
-    // ★★ BILINEN MALIYET, olculmek uzere birakildi: tam cozunurlukte bir
-    //   RGBA16F kopyasi. Alternatifi post'un descriptor'ini TAA ciktisina
-    //   cevirmekti; o zaman TAA'nin acik/kapali olmasi post'un descriptor
-    //   durumunu degistirirdi ve "kapaliyken hangi goruntu okunuyor" sorusu
-    //   iki yere dagilirdi. `viewport.taa` bu gecisin suresini raporluyor.
-    taaImageBarrier(cmd, dst.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
-                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
-    taaImageBarrier(cmd, m_interactiveViewport.hdrColorImage.image, VK_IMAGE_ASPECT_COLOR_BIT,
-                    VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
-                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
-    VkImageCopy copy{};
-    copy.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    copy.dstSubresource = copy.srcSubresource;
-    copy.extent = {width, height, 1};
-    vkCmdCopyImage(cmd, dst.image, VK_IMAGE_LAYOUT_GENERAL,
-                   m_interactiveViewport.hdrColorImage.image, VK_IMAGE_LAYOUT_GENERAL,
-                   1, &copy);
-    taaImageBarrier(cmd, m_interactiveViewport.hdrColorImage.image, VK_IMAGE_ASPECT_COLOR_BIT,
-                    VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL,
-                    VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
-                    VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
-
-    m_taaHistoryParity = 1u - parity;
-    if (m_taaFrameIndex < m_taaTargetSamples) ++m_taaFrameIndex;
-    m_taaLastMs = std::chrono::duration<double, std::milli>(
-        std::chrono::steady_clock::now() - started).count();
 }
 
 // ───────────────────────────────────────────────────────────────────────────

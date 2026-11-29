@@ -74,6 +74,9 @@ layout(push_constant) uniform CameraPC {
     float debugExposure;
     uint  debugFlags;
     float debugParam;
+    uint  rrStartBounce;
+    uint  motionParamsLo;
+    uint  motionParamsHi;
 } cam;
 
 // ============================================================
@@ -95,6 +98,7 @@ const uint MAT_FLAG_MARBLE_VOLUME = (1u << 20); // glass marble full-volume medi
 // Payload — shared ABI, single source of truth
 // ============================================================
 #include "rt_payload.glsl"
+#include "rt_motion_params.glsl"
 #include "volume_instrumentation.glsl"
 
 layout(location = 0) rayPayloadInEXT RayPayload payload;
@@ -884,6 +888,48 @@ bool buildSurfaceTBN(
 
 #include "weather_from_world.glsl"
 #include "weather_surface.glsl"
+
+// Entries use the same BLAS order as GeometryBuffer. The position data shares
+// the scalar float3 layout of the current trace geometry.
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer SkinnedPositionTable {
+    uvec4 entries[]; // previous position address lo/hi, vertex count, triangle count
+};
+
+void writePrimarySkinnedMotion(uint blas, uvec3 indices, vec3 bary) {
+    uint64_t paramsAddress = uint64_t(cam.motionParamsLo) | (uint64_t(cam.motionParamsHi) << 32);
+    if (paramsAddress == 0ul) return;
+
+    MotionParamsRef params = MotionParamsRef(paramsAddress);
+    if (blas >= params.skinInfo.z) return;
+    uint64_t tableAddress = uint64_t(params.skinInfo.x) | (uint64_t(params.skinInfo.y) << 32);
+    if (tableAddress == 0ul) return;
+
+    uvec4 entry = SkinnedPositionTable(tableAddress).entries[blas];
+    uint64_t vertexAddress = uint64_t(entry.x) | (uint64_t(entry.y) << 32);
+    if (vertexAddress == 0ul) return;
+    payload.primaryMeta |= PL_PRIMARY_SKINNED;
+
+    if (params.skinInfo.w == 0u || uint(gl_PrimitiveID) >= entry.w ||
+        any(greaterThanEqual(indices, uvec3(entry.z)))) return;
+
+    VertexBuffer previous = VertexBuffer(vertexAddress);
+    vec3 point = previous.v[indices.x] * bary.x + previous.v[indices.y] * bary.y +
+                 previous.v[indices.z] * bary.z;
+    uint inst = uint(gl_InstanceID);
+    if ((params.info.y & MOTION_FLAG_OBJECTS) != 0u && inst < params.info.x) {
+        uint64_t previousAddress = uint64_t(params.instAddr.z) |
+                                   (uint64_t(params.instAddr.w) << 32);
+        vec4 r0, r1, r2;
+        motionInstanceRows(previousAddress, inst, r0, r1, r2);
+        point = motionTransformPoint(r0, r1, r2, point);
+    } else {
+        point = gl_ObjectToWorldEXT * vec4(point, 1.0);
+    }
+    if (any(isnan(point)) || any(isinf(point))) return;
+
+    payload.primaryPreviousSkinPosition = point;
+    payload.primaryMeta |= PL_PRIMARY_PREVIOUS_SKIN;
+}
 
 // ============================================================
 // Main — Closest Hit Entry Point
@@ -1906,6 +1952,7 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
 
     const bool primarySurfacePending = (payload.primaryMeta & PL_PRIMARY_DONE) == 0u;
     if (primarySurfacePending) {
+        const bool recordMotion = (payload.primaryMeta & PL_CAMERA_SEGMENT) != 0u;
         payload.primaryARG  = packHalf2x16(albedo.rg);
         payload.primaryABT  = packHalf2x16(vec2(albedo.b, transmission));
         payload.primaryNrm  = plPackNormal(worldNormal);
@@ -1913,6 +1960,9 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
         payload.primaryMeta = (payload.primaryMeta & PL_DISP_MASK)
                             | PL_PRIMARY_DONE | (matIndex & PL_MATID_MASK);
         payload.primaryInst = uint(gl_InstanceID);
+        if (recordMotion && !foamSphereHit) {
+            writePrimarySkinnedMotion(inst.blasIndex, uvec3(i0, i1, i2), bary);
+        }
     }
     worldNormal = tangentNormal;
     worldNormal = weatherSurfaceNormal(hitPos, worldNormal, weatherSupportNormal);

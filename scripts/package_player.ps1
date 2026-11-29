@@ -269,6 +269,15 @@ if ($dumpbin) {
 }
 Copy-Item $exe $out
 foreach ($p in $localDlls.Values) { Copy-Item $p $out }
+$fsrDll = Join-Path $release 'amd_fidelityfx_vk.dll'
+$fsrLicense = Join-Path $release 'FidelityFX-LICENSE.txt'
+# FSR is loaded at run time (LoadLibrary in VulkanFsrLoader.cpp), so dumpbin never lists it.
+# A package without it still starts and silently falls back to TAA: refuse instead.
+if (-not ((Test-Path -LiteralPath $fsrDll -PathType Leaf) -and
+          (Test-Path -LiteralPath $fsrLicense -PathType Leaf))) {
+    throw 'amd_fidelityfx_vk.dll or FidelityFX-LICENSE.txt missing from x64\Release (run scripts/setup_fidelityfx.ps1).'
+}
+Copy-Item -LiteralPath $fsrDll, $fsrLicense -Destination $out
 foreach ($bad in @('cudart64_12.dll', 'embree4.dll', 'OpenImageDenoise.dll', 'python311.dll')) {
     if ($localDlls.ContainsKey($bad.ToLowerInvariant())) { Warn "Player now depends on Studio-only $bad" }
 }

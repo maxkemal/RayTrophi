@@ -163,7 +163,8 @@ def required(method, namespaces):
         return "Read"
     # Measures what is under a ray, mutates nothing. Without this the "scene."
     # namespace below would call it SceneWrite.
-    if method == "scene.raycast":
+    if method in ("scene.raycast", "blueprint.patch", "blueprint.export", "blueprint.from_yaml",
+                  "prefab.list"):
         return "Read"
     # Secim teshisi: kamera isinini kurar, iki secim yolunu ayri ayri sorar ve
     # cevaplarini raporlar. Secimi DEGISTIRMEZ, o yuzden "scene." varsayilani

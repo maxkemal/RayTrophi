@@ -33,7 +33,9 @@ bool tickSurfaces(SceneData& scene, float dt) {
 
 } // namespace
 
-SimulationClockResult SimulationClock::tick(SceneData& scene, const SimulationClockInput& input) {
+SimulationClockResult SimulationClock::tick(SceneData& scene,
+                                            const SimulationClockInput& requested_input) {
+    auto input = requested_input;
     SimulationClockResult result;
     if (!input.render_owns_sim && !scene.isSimulationBaking()) {
         for (const auto& hooks : Game::registry().hooks()) {
@@ -74,6 +76,16 @@ SimulationClockResult SimulationClock::tick(SceneData& scene, const SimulationCl
     if (input.render_owns_sim) {
         return result;
     }
+#ifndef RT_PLAYER
+    if (Game::playtestActive() && Game::playtest().paused) {
+        if (!Game::consumeStudioPlaytestStep()) {
+            return result;
+        }
+        input.dt_seconds = Game::kStudioPlaytestStepSeconds;
+        input.live_mode = true;
+        input.ui_editing = false;
+    }
+#endif
     const auto demo_frame_start = std::chrono::steady_clock::now();
     if (input.live_mode && !input.ui_editing) {
         Game::tickRuntime(scene, input.dt_seconds);

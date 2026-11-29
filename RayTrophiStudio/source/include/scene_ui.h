@@ -1454,6 +1454,13 @@ public:
     bool show_remote_ipc_panel = false;
     float bottom_panel_height = 100.0f; // Default height
     void dockToBottom(const char* window_name);
+    bool applyTemplateRailWidth(float width) {
+        if (docking_enabled) {
+            return false;
+        }
+        side_panel_width = width;
+        return true;
+    }
 private:
     // --- UI Structure ---
     void drawPanels(UIContext& ctx);

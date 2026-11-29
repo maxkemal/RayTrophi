@@ -17,6 +17,7 @@
 #include "Paint/BalloonBodyInteraction.h"
 #include "Paint/HiddenGameObjects.h"
 #include "Paint/HiddenPaintSafety.h"
+#include "Input/BodyPoseRuntime.h"
 
 #include "Api/RtApi.h"
 #include "Backend/IBackend.h"
@@ -234,6 +235,15 @@ void pushBalloonTransform(UIContext& context, const std::string& name, const Mat
     Backend::IBackend* viewport = g_viewport_backend
         ? static_cast<Backend::IBackend*>(g_viewport_backend.get()) : context.backend_ptr;
     if (viewport) {
+#ifdef RT_PLAYER
+        if (viewport->getViewportMode() == Backend::ViewportMode::Rendered) {
+            // Full Vulkan RT: let RuntimeSceneViewer batch all balloon transforms into
+            // ONE updateSceneGeometry() + ONE updateTLAS() + ONE resetAccumulation() per
+            // frame instead of N*waitIdle() and clobbering m_motionPrevInstances per balloon.
+            g_gpu_refit_pending = true;
+            return;
+        }
+#endif
         viewport->updateObjectTransform(name, matrix);
         viewport->resetAccumulation();
     }
@@ -396,7 +406,7 @@ json validatedConfig(const json& input, SceneData& scene) {
         "paint_anchor_spread", "paint_anchor_amount",
         "transmission", "opaque_balloons", "sparkles", "sparkle_trails", "drop_sparks", "drop_trails",
         "burst_clumpiness", "burst_jets_max", "soft_body", "jolt_motion", "impact_soft_body",
-        "wind_strength"
+        "wind_strength", "body_reach_height"
     };
     for (auto it = input.begin(); it != input.end(); ++it) {
         if (std::find(allowed.begin(), allowed.end(), it.key()) == allowed.end()) {
@@ -406,7 +416,7 @@ json validatedConfig(const json& input, SceneData& scene) {
     json c = {{"resolution", 1024}, {"seed", 417}, {"balloons", defaultBalloonCount},
               {"particles_per_balloon", 1800}, {"interval_min", 2.5},
               {"interval_max", 5.0}, {"autostart", true}, {"respawn_seconds", 3.5},
-              {"birth_seconds", 0.75}, {"body_controls", false},
+              {"birth_seconds", 0.75}, {"body_controls", false}, {"body_reach_height", 1.7},
               {"interaction_mode", input.contains("visual_nodes") ? "carry" : "pop"},
               {"size_min", 1.0}, {"size_max", 1.0}, {"idle_reset_seconds", 0.0},
               {"surprise_chance", 0.1}, {"room_goal", 0.5}, {"finale_reset_seconds", 10.0},
@@ -439,6 +449,12 @@ json validatedConfig(const json& input, SceneData& scene) {
     if (!c["body_controls"].is_boolean() ||
         (c["body_controls"] == true && !c.contains("visual_nodes"))) {
         throw std::runtime_error("body_controls requires bool and mesh balloon visuals");
+    }
+    // Highest point a tracked player reaches comfortably (m); with body controls balloons are
+    // born just below it. 1.7 suits adults, ~1.3 children of 6-10.
+    if (!c["body_reach_height"].is_number() || !(c["body_reach_height"].get<double>() >= 0.8) ||
+        c["body_reach_height"].get<double>() > 2.5) {
+        throw std::runtime_error("body_reach_height must be a number in 0.8..2.5 metres");
     }
     // Pop shape (Paint::balloonBurstPattern): 0 = even fine spray, 1 = ligaments,
     // clumps and blobs only; ligaments per pop are drawn from 3..burst_jets_max.
@@ -750,6 +766,31 @@ void resolveSpawnVolume(SceneData& scene) {
     state.spawn_max = hi;
 }
 
+// Where balloons are born and drift NOW. With body controls on and a tracked play area
+// published (Player camera tracking, docs/dev/PLAYER_BODY_ROOM_MAPPING.md) that is the floor
+// the players can actually stand on, 0.35 m in from its edges, at reachable heights; else the
+// room volume above. Measured 2026-11-29: balloons over a 6 x 6 m room at 1.9-2.0 m against a
+// player who covered 1.3 x 0.6 m with hands at <= 1.72 m - nothing was reachable.
+struct SpawnBox {
+    Vec3 lo, hi;
+    const char* source;
+};
+SpawnBox currentSpawnBox() {
+    const auto area = Input::bodyPlayArea();
+    if (!area.valid || !state.config.is_object() || !state.config.value("body_controls", false)) {
+        return {state.spawn_min, state.spawn_max, state.spawn_auto ? "room_auto" : "config"};
+    }
+    const float half_w = std::max(0.1f, area.width * 0.5f - 0.35f);
+    const float half_d = std::max(0.1f, area.depth * 0.5f - 0.35f);
+    const float yaw = area.yaw_degrees * 3.14159265f / 180.0f;
+    const float c = std::abs(std::cos(yaw)), s = std::abs(std::sin(yaw));
+    // Axis-aligned bounds of the turned rectangle (room X -> (cos, -sin), Z -> (sin, cos)).
+    const float ex = c * half_w + s * half_d, ez = s * half_w + c * half_d;
+    const float reach = state.config.value("body_reach_height", 1.7f);
+    return {Vec3(area.center_x - ex, std::max(0.5f, reach - 0.7f), area.center_z - ez),
+            Vec3(area.center_x + ex, reach, area.center_z + ez), "play_area"};
+}
+
 // Move only, the gizmo-drag path (scene_ui_gizmos.cpp
 // updateGizmoObjectTransformOnActiveBackends): the object's transform plus an
 // instance-transform push to the viewport and render backends. No per-vertex
@@ -831,9 +872,10 @@ void tickMotion(SceneData& scene, float dt) {
                     if (v > hi - margin) return (hi - margin - v) * 2.0f;
                     return 0.0f;
                 };
-                accel = accel + Vec3(away(b.anchor.x, state.spawn_min.x, state.spawn_max.x),
-                                     away(b.anchor.y, state.spawn_min.y, state.spawn_max.y),
-                                     away(b.anchor.z, state.spawn_min.z, state.spawn_max.z));
+                const auto box = currentSpawnBox();
+                accel = accel + Vec3(away(b.anchor.x, box.lo.x, box.hi.x),
+                                     away(b.anchor.y, box.lo.y, box.hi.y),
+                                     away(b.anchor.z, box.lo.z, box.hi.z));
                 for (size_t j = 0; j < state.balloons.size(); ++j) {
                     if (j == i || !state.balloons[j].inflated) continue;
                     const Vec3 d = b.anchor - state.balloons[j].anchor;
@@ -879,14 +921,16 @@ void inflate(SceneData& scene, Balloon& balloon) {
     // Authored fixtures provide one stable world-space point per visual. They
     // bypass random respawn and overlap retries so the authored layout remains
     // deterministic across reset/respawn.
-    if (!state.authored_spawn_positions.empty()) {
+    const auto box = currentSpawnBox();
+    // Authored positions are for the room; tracked players need the play area instead.
+    if (!state.authored_spawn_positions.empty() && std::string(box.source) != "play_area") {
         balloon.position = state.authored_spawn_positions[index];
     } else {
-        // Inside the room's spawn volume, away from one another.
+        // Inside the spawn volume, away from one another.
         for (int attempt = 0; attempt < 100; ++attempt) {
-            balloon.position = Vec3(randomRange(state.spawn_min.x, state.spawn_max.x),
-                                    randomRange(state.spawn_min.y, state.spawn_max.y),
-                                    randomRange(state.spawn_min.z, state.spawn_max.z));
+            balloon.position = Vec3(randomRange(box.lo.x, box.hi.x),
+                                    randomRange(box.lo.y, box.hi.y),
+                                    randomRange(box.lo.z, box.hi.z));
             bool overlaps = false;
             for (const auto& other : state.balloons) {
                 if (&other != &balloon && other.inflated &&
@@ -1416,6 +1460,13 @@ json status() {
             {"spawn_min", {state.spawn_min.x, state.spawn_min.y, state.spawn_min.z}},
             {"spawn_max", {state.spawn_max.x, state.spawn_max.y, state.spawn_max.z}},
             {"spawn_auto", state.spawn_auto}, {"motion_ms_max", state.motion_ms_max},
+            // Where balloons are born right now: room_auto | config | play_area (tracking).
+            {"spawn_now", [] {
+                const auto box = currentSpawnBox();
+                return json{{"min", {box.lo.x, box.lo.y, box.lo.z}},
+                            {"max", {box.hi.x, box.hi.y, box.hi.z}},
+                            {"source", box.source}};
+            }()},
             {"motion_pushes", state.motion_pushes},
             {"palette", [] {
                 json colors = json::array();

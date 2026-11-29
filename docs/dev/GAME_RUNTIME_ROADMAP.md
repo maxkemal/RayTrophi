@@ -51,6 +51,9 @@ Minik Dünya bu akışın kabul sahnesidir.
 | Taşınabilir paket | **Windows temiz klasör kabulü geçti** | Standart Minik Dünya paketi ve ZIP üretildi. ZIP'ten çıkarılan Player'da RTP profili, J/L/orta tık, kapı kuralı ve balon boyası doğrulandı. Ayrı makine kabulü bekliyor. [Paketleme kılavuzu](PLAYER_PACKAGING.md) |
 | Oyun olaylarından sentetik ses | **Windows canlı geçti** | Studio ve Player'da balon, kapı, bölge, varyant ve çift ses kontrolü geçti. Player'da gerçek bölge geçişi de sesi tetikledi. Üçlü patlamada yapılan kısa ölçüm ek CPU yükünü ayırt edemedi. |
 | Oyun Motoru v2 — Faz 1 (AI Sanal Girdi, Gözlem, Tek `JoltWorld`) | **Windows canlı geçti** | Studio ve Player'da `Minik_Dunya.rtp` üzerinde pencere odağı olmadan `game.input_inject` (`move=0.5624 m`, `yaw=0.2500 rad`, `clear`), `observe.spatial` (`29/29`), `observe.check_invariants` (`ok=True`, `0` ihlal), ortak tek `JoltWorld` (`shared_physics_world=True`, `owned_colliders=1`) + `HeightFieldShape`/`Sensor` ve `RtIpcWorkflowRecipes` 10 kırık metot düzeltmesi geçti. |
+| Oyun Motoru v2 — Faz 2 (Rules v2, HUD, Studio köprüleri, ortak döngü) | **Windows canlı geçti** | Studio ve Player Minik Dünya kabulü 6/6. Android ARM64 APK doğrulaması açık. |
+| Oyun Motoru v2 — Faz 3 (render katmanları ve WorldBlueprint) | **İlk Windows kabulü 8/9, son Player render kabulü geçti** | Native AA, render katmanları ve RT iskelet hareketi canlı ölçüldü. Durağan Tam RT birikimi ve SVGF son kare düzeltmeleri kullanıcı kabulü aldı. Blueprint patch düzeltmesi ve son Studio değişiklikleri toplu kabul bekliyor. [Kontrol listesi](NEXT_BUILD_CHECKS.md) |
+| Oyun Motoru v2 — Faz 4 (Studio oyun araçları) | **Başladı** | Üst çubuk Playtest başlat/durdur kaynakta hazır. Studio derlemesi ve canlı kabul bekliyor. |
 
 ### Sentetik oyun sesi kapsamı
 

@@ -1,5 +1,8 @@
 #include "RtIpcGame.h"
 #include "Api/RtApi.h"
+#include "Api/RtApiAuthoringGraph.h"
+#include "Api/RtApiBlueprint.h"
+#include "Api/RtApiSceneAuthoring.h"
 #include "Api/RtApiGame.h"
 #include "Api/RtApiHud.h"
 #include "Api/RtApiObserve.h"
@@ -8,6 +11,150 @@ using json = nlohmann::json;
 
 bool dispatchGameIpc(const std::string &method, const json &params,
                      const RtIpcPaintWetEnqueue &enqueue, json &output) {
+#ifndef RT_PLAYER
+    if (method == "nodes.apply_graph_json") {
+        const auto graphType = params.at("graph_type").get<std::string>();
+        const auto graphName = params.at("graph_name").get<std::string>();
+        const auto scope = params.value("scope", std::string());
+        const auto document = params.at("document");
+        output = enqueue([graphType, graphName, scope, document](UIContext&) {
+            json result;
+            const auto status = rtapi::applyGraphJson(graphType, graphName, scope,
+                                                      document, result);
+            return status.ok ? std::move(result) : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "sim.create_unified_domain") {
+        output = enqueue([params](UIContext&) {
+            json result;
+            const auto status = rtapi::createUnifiedDomain(params, result);
+            return status.ok ? std::move(result) : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "scene.create_mesh") {
+        json mesh = {
+            {"name", params.at("name")},
+            {"positions", params.at("positions")},
+            {"indices", params.at("indices")},
+        };
+        if (params.contains("normals")) {
+            mesh["normals"] = params["normals"];
+        }
+        if (params.contains("uvs")) {
+            mesh["uvs"] = params["uvs"];
+        }
+        if (params.size() != mesh.size()) {
+            output = json{{"__error", "unknown create_mesh parameter"}};
+            return true;
+        }
+        output = enqueue([mesh = std::move(mesh)](UIContext&) {
+            json result;
+            const auto status = rtapi::createSceneMesh(mesh, result);
+            return status.ok ? std::move(result) : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "scene.place_on_surface") {
+        json options = {
+            {"name", params.at("name")},
+            {"origin", params.at("origin")},
+            {"direction", params.at("direction")},
+        };
+        if (params.contains("filter")) {
+            options["filter"] = params["filter"];
+        }
+        if (params.contains("offset")) {
+            options["offset"] = params["offset"];
+        }
+        if (params.contains("align_to_normal")) {
+            options["align_to_normal"] = params["align_to_normal"];
+        }
+        output = enqueue([options = std::move(options)](UIContext&) {
+            json result;
+            const auto status = rtapi::placeObjectOnSurface(options, result);
+            return status.ok ? std::move(result) : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "blueprint.from_yaml") {
+        const auto yaml = params.value("yaml", std::string());
+        json result;
+        const auto status = rtapi::blueprintFromYaml(yaml, result);
+        output = status.ok ? std::move(result) : json{{"__error", status.error}};
+        return true;
+    }
+    if (method == "blueprint.apply") {
+        // One read per statement: the descriptor generator scans each value() call.
+        const auto documentObject = params.value("document", json(nullptr));
+        const auto documentYaml = params.value("document_yaml", json(nullptr));
+        json document;
+        const auto resolved = rtapi::resolveAuthoringDocument(
+            documentObject, documentYaml, "document", "document_yaml", false, document);
+        if (!resolved.ok) {
+            output = json{{"__error", resolved.error}};
+            return true;
+        }
+        output = enqueue([document](UIContext&) {
+            json result;
+            const auto status = rtapi::applyBlueprint(document, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "blueprint.patch") {
+        // One read per statement: the descriptor generator scans each value() call.
+        const auto documentObject = params.value("document", json(nullptr));
+        const auto documentYaml = params.value("document_yaml", json(nullptr));
+        json document;
+        const auto resolved = rtapi::resolveAuthoringDocument(
+            documentObject, documentYaml, "document", "document_yaml", false, document);
+        if (!resolved.ok) {
+            output = json{{"__error", resolved.error}};
+            return true;
+        }
+        const auto operations = params.value("operations", json(nullptr));
+        json result;
+        const auto status = rtapi::patchBlueprint(document, operations, result);
+        output = status.ok ? std::move(result) : json{{"__error", status.error}};
+        return true;
+    }
+    if (method == "blueprint.export") {
+        const auto names = params.value("names", json(nullptr));
+        output = enqueue([names](UIContext&) {
+            json result;
+            const auto status = rtapi::exportBlueprint(names, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "prefab.list") {
+        json result;
+        const auto status = rtapi::listPrefabs(result);
+        output = status.ok ? std::move(result) : json{{"__error", status.error}};
+        return true;
+    }
+    if (method == "prefab.instantiate") {
+        const auto prefabObject = params.value("prefab", json(nullptr));
+        const auto prefabYaml = params.value("prefab_yaml", json(nullptr));
+        json prefab;
+        const auto resolved = rtapi::resolveAuthoringDocument(
+            prefabObject, prefabYaml, "prefab", "prefab_yaml", true, prefab);
+        if (!resolved.ok) {
+            output = json{{"__error", resolved.error}};
+            return true;
+        }
+        const auto id = params.value("id", json(nullptr));
+        const auto arguments = params.value("arguments", json::object());
+        output = enqueue([prefab, id, arguments](UIContext&) {
+            json result;
+            const auto status = rtapi::instantiatePrefab(prefab, id, arguments, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+#endif
     if (method == "game.session") {
         const auto operation = params.value("operation", std::string("status"));
         const auto config = params.value("config", json::object());
@@ -31,6 +178,24 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         output = enqueue([operation](UIContext &) {
             json result;
             const auto status = rtapi::gamePlaytest(operation, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.inspector_workspace") {
+        const auto mode = params.value("mode", std::string{});
+        output = enqueue([mode](UIContext&) {
+            json result;
+            const auto status = rtapi::gameInspectorWorkspace(mode, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.debug_overlay") {
+        const auto config = params.value("config", json::object());
+        output = enqueue([config](UIContext&) {
+            json result;
+            const auto status = rtapi::gameDebugOverlay(config, result);
             return status.ok ? result : json{{"__error", status.error}};
         });
         return true;

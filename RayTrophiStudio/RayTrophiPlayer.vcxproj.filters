@@ -2685,6 +2685,9 @@
     <ClCompile Include="source\src\Viewport\RasterStageTimings.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\RasterFsr.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Viewport\RasterTaa.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
@@ -2724,5 +2727,7 @@
     <ClCompile Include="source\src\Viewport\ViewportSceneSync.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\RenderPresentationTier.cpp" />
+    <ClCompile Include="source\src\Viewport\SkinnedMotionHistory.cpp" />
   </ItemGroup>
 </Project>

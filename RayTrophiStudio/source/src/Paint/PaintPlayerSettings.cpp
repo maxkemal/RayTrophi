@@ -27,7 +27,8 @@ constexpr float kFullHeightContribution = 0.625f;
 constexpr const char *demo_fields[] = {
     "autostart",    "balloons",           "respawn_seconds",      "birth_seconds", "interval_min",
     "interval_max", "idle_reset_seconds", "finale_reset_seconds", "room_goal",
-    "interaction_mode", "body_controls", "wind_strength", "jolt_motion", "impact_soft_body"};
+    "interaction_mode", "body_controls", "wind_strength", "jolt_motion", "impact_soft_body",
+    "body_reach_height"};
 
 // Demo config captured when the settings session became ready.
 json authored_demo;
@@ -82,6 +83,7 @@ json values() {
         }
         result["interaction_mode"] = config.value("interaction_mode", config.contains("visual_nodes") ? "carry" : "pop");
         result["body_controls"] = config.value("body_controls", false);
+        result["body_reach_height"] = config.value("body_reach_height", 1.7);
         result["respawn_seconds"] = config.value("respawn_seconds", 3.5);
         result["birth_seconds"] = config.value("birth_seconds", 0.75);
         const int raw_particles =
@@ -170,6 +172,7 @@ void validate(SceneData &scene, const json &patch, const json &current) {
     scalar(patch, "respawn_seconds", 0.25, 60);
     scalar(patch, "birth_seconds", 0, 3);
     scalar(patch, "wind_strength", 0, 1);
+    scalar(patch, "body_reach_height", 0.8, 2.5);
     scalar(patch, "interval_min", 2, 30);
     scalar(patch, "interval_max", 2, 30);
     scalar(patch, "lifetime_seconds", 0.05, 600);

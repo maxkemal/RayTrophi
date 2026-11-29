@@ -43,6 +43,14 @@ struct TriggerVolumeComponent {
     std::string on_enter_event = "zone.enter";
     std::string on_exit_event = "zone.exit";
     bool player_inside = false;
+    // Optional press feedback: while the player is inside, the entity translation eases
+    // to base + press_offset over press_time_s and eases back on exit. Authored.
+    Vec3 press_offset{0.0f};
+    float press_time_s = 0.1f;
+    // Runtime only (never authored): 0 = rest, 1 = fully pressed; base captured at press start.
+    float press_amount = 0.0f;
+    Vec3 press_base{0.0f};
+    bool press_base_valid = false;
 };
 
 struct MoverComponent {

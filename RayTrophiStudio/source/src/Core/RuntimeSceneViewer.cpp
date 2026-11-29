@@ -296,6 +296,14 @@ rtapi::Result RuntimeSceneViewer::prepareScene() {
         playerSceneLoad().checkpoint(87, "prepare_viewport");
     }
     const auto t_vp_start = std::chrono::steady_clock::now();
+    if (backend_->getViewportMode() == Backend::ViewportMode::Rendered) {
+        backend_->setViewportMode(Backend::ViewportMode::MaterialPreview);
+        if (auto* vulkan = dynamic_cast<Backend::VulkanBackendAdapter*>(backend_)) {
+            vulkan->reclaimRayFusionSceneAS();
+        }
+    }
+    direct_rt_geometry_dirty_ = true;
+    direct_rt_unpublished_attempts_ = 0;
     buildRasterScene(*backend_, context_.scene, context_.renderer);
     const auto t_vp_raster = std::chrono::steady_clock::now();
     // Volume table after the raster build, same order as Studio's rebuild path
@@ -566,7 +574,17 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
 
     bool changed = clock.render_updated || animated || step.actor_changed ||
                    step.interaction_hint || step.foliage_updated;
-    // Same write-back servicing as Studio's frame tail, raster branch only.
+    const bool geometryChanged = g_geometry_deform_pending || g_viewport_raster_rebuild_pending;
+    const bool transformsChanged = g_gpu_refit_pending;
+    direct_rt_geometry_dirty_ = direct_rt_geometry_dirty_ || geometryChanged;
+    if (!direct_rt_geometry_dirty_ &&
+        backend_->getViewportMode() == Backend::ViewportMode::Rendered &&
+        (transformsChanged || animated)) {
+        backend_->updateSceneGeometry(scene.world.objects, context_.renderer.finalBoneMatrices);
+        backend_->resetAccumulation();
+    }
+
+    // Keep the raster scene current for a tier change or fallback.
     if (g_geometry_deform_pending) {
         g_geometry_deform_pending = false;
         const auto nodes = scene.takePendingDeformNodes();
@@ -703,6 +721,50 @@ void RuntimeSceneViewer::forceRedraw() {
     refresh_requested_ = true;
 }
 
+void RuntimeSceneViewer::rebuildDirectRtGeometry() {
+    auto& scene = context_.scene;
+    backend_->updateGeometry(scene.world.objects);
+    backend_->updateSceneGeometry(scene.world.objects, context_.renderer.finalBoneMatrices);
+    publishVolumes(scene, context_.renderer, nullptr, backend_);
+    context_.renderer.updateBackendGasVolumes(scene);
+    backend_->resetAccumulation();
+    direct_rt_geometry_dirty_ = false;
+}
+
+bool RuntimeSceneViewer::syncRenderPresentation() {
+    auto* vulkan = dynamic_cast<Backend::VulkanBackendAdapter*>(backend_);
+    if (!vulkan) {
+        return false;
+    }
+    const bool rendered = backend_->getViewportMode() == Backend::ViewportMode::Rendered;
+    const auto restoreRaster = [&] {
+        backend_->setViewportMode(Backend::ViewportMode::MaterialPreview);
+        vulkan->reclaimRayFusionSceneAS();
+        buildRasterScene(*backend_, context_.scene, context_.renderer);
+        direct_rt_geometry_dirty_ = true;
+    };
+    if (!vulkan->wantsDirectRtPresentation()) {
+        if (rendered) {
+            restoreRaster();
+        }
+        return false;
+    }
+    if (!rendered) {
+        vulkan->enterDirectRtPresentation();
+        direct_rt_geometry_dirty_ = true;
+        direct_rt_unpublished_attempts_ = 0;
+    }
+    if (direct_rt_geometry_dirty_) {
+        rebuildDirectRtGeometry();
+    }
+    if (vulkan->hasDirectRtGeometry()) {
+        return true;
+    }
+    vulkan->failDirectRtPresentation("full RT scene acceleration structure is unavailable");
+    restoreRaster();
+    return false;
+}
+
 bool RuntimeSceneViewer::render(SDL_Surface* surface, SDL_Texture* texture) {
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
     (void)texture;
@@ -720,17 +782,10 @@ bool RuntimeSceneViewer::render(SDL_Surface* surface, SDL_Texture* texture) {
             playerSceneLoad().finish(error_);
             return false;
         }
-        if (width_ != surface->w || height_ != surface->h) {
+        const bool resized = width_ != surface->w || height_ != surface->h;
+        if (resized) {
             width_ = surface->w;
             height_ = surface->h;
-            Backend::RenderParams params{};
-            params.imageWidth = width_;
-            params.imageHeight = height_;
-            params.samplesPerPixel = 1;
-            params.minSamples = 1;
-            params.maxBounces = 4;
-            params.adaptiveThreshold = 0.01f;
-            backend_->setRenderParams(params);
             if (context_.scene.camera) {
                 const float aspect = static_cast<float>(width_) / height_;
                 context_.scene.camera->aspect = aspect;
@@ -741,6 +796,7 @@ bool RuntimeSceneViewer::render(SDL_Surface* surface, SDL_Texture* texture) {
             backend_->resetAccumulation();
             framebuffer_.assign(static_cast<size_t>(width_) * height_, 0);
         }
+        const bool cameraMoving = g_camera_dirty;
         if (g_camera_dirty && context_.scene.camera) {
             backend_->syncCamera(*context_.scene.camera);
             backend_->resetAccumulation();
@@ -755,8 +811,49 @@ bool RuntimeSceneViewer::render(SDL_Surface* surface, SDL_Texture* texture) {
         const auto before = PlayerSwapchainPresenter::instance().frameSerial();
         const bool hadFrame = frame_available_ && frame_scene_revision_ == scene_revision_;
 #endif
+        const bool wasDirectRt = backend_->getViewportMode() == Backend::ViewportMode::Rendered;
+        const bool directRt = syncRenderPresentation();
+        if (resized || directRt != wasDirectRt) {
+            Backend::RenderParams params{};
+            params.imageWidth = width_;
+            params.imageHeight = height_;
+            params.samplesPerPixel = 1;
+            params.minSamples = 1;
+            params.maxBounces = 4;
+            params.adaptiveThreshold = 0.01f;
+            if (directRt) {
+                const auto& settings = context_.render_settings;
+                params.samplesPerPixel = settings.max_samples > 0 ? settings.max_samples : 100;
+                params.minSamples = settings.min_samples;
+                params.useAdaptiveSampling = settings.use_adaptive_sampling;
+                params.adaptiveThreshold = settings.variance_threshold;
+            }
+            backend_->setRenderParams(params);
+        }
+        if (directRt) {
+            auto* vulkan = static_cast<Backend::VulkanBackendAdapter*>(backend_);
+            vulkan->setMotionAovOptions(context_.render_settings.motion_aov_enabled,
+                                        context_.render_settings.motion_halton_jitter);
+            vulkan->configureRealtimeDenoiser(context_.render_settings.realtime_denoiser,
+                                              cameraMoving);
+            vulkan->configureUpscale(context_.render_settings.upscale,
+                                     vulkan->realtimeDenoiserStats(false).moving, true);
+        }
         backend_->renderProgressive(surface, nullptr, nullptr, width_, height_,
                                      &framebuffer_, nullptr);
+        if (directRt && !g_vulkan_device_lost) {
+            auto* vulkan = static_cast<Backend::VulkanBackendAdapter*>(backend_);
+            if (vulkan->directRtPresenting()) {
+                direct_rt_unpublished_attempts_ = 0;
+            } else if (++direct_rt_unpublished_attempts_ < 3) {
+                backend_->resetAccumulation();
+            } else {
+                vulkan->failDirectRtPresentation("full RT did not publish a GPU frame");
+                syncRenderPresentation();
+                backend_->renderProgressive(surface, nullptr, nullptr, width_, height_,
+                                             &framebuffer_, nullptr);
+            }
+        }
         const auto upload_start = std::chrono::steady_clock::now();
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
         const bool upload_failed = g_vulkan_device_lost;

@@ -10,6 +10,15 @@ extern bool g_material_preview_viewport_active;
 
 namespace raytrophi::templates {
 
+int TemplateUiStateAdapter::workspaceTab(const std::string& mode) {
+    static const std::unordered_map<std::string, int> tabs{
+        {"scene_world", 0}, {"terrain_environment", 2}, {"lookdev_hair_paint", 1},
+        {"sim_physics", 5}, {"gameplay_ui", 16},
+    };
+    const auto it = tabs.find(mode);
+    return it == tabs.end() ? -1 : it->second;
+}
+
 TemplateUiApplyResult TemplateUiStateAdapter::apply(const TemplateUiState& state, SceneUI& ui) {
     TemplateUiApplyResult result;
     static const std::unordered_map<std::string, int> property_tabs{
@@ -18,15 +27,30 @@ TemplateUiApplyResult TemplateUiStateAdapter::apply(const TemplateUiState& state
         {"modeling", 7}, {"hair", 8}, {"system", 9}, {"paint", 10},
         {"scatter", 11}, {"stylize", 12}, {"sculpt", 13}};
 
+    int target_tab = -1;
     const auto property = property_tabs.find(state.properties_context);
+    const int workspace = workspaceTab(state.workspace_mode);
     if (property != property_tabs.end()) {
-        ui.active_properties_tab = property->second;
+        target_tab = property->second;
+    } else if (workspace >= 0) {
+        target_tab = workspace;
+    } else if (state.legacy_active_properties_tab >= 0 && state.legacy_active_properties_tab <= 16) {
+        target_tab = state.legacy_active_properties_tab;
+    }
+    if (target_tab >= 0) {
+        ui.active_properties_tab = target_tab;
         ui.focus_properties_panel_next_frame = true;
     } else {
-        result.warnings.push_back("properties context was not applied: " + state.properties_context);
+        result.warnings.push_back("template properties context was not applied");
     }
 
     ui.show_animation_panel = state.show_timeline;
+    if (state.dock_preset == "compact" || state.dock_preset == "wide") {
+        const float width = state.dock_preset == "compact" ? 260.0f : 380.0f;
+        if (!ui.applyTemplateRailWidth(width)) {
+            result.warnings.push_back("dock_preset preserves the existing docked layout");
+        }
+    }
     ui.show_terrain_graph = state.bottom_editor == "terrain";
     ui.show_geometry_graph = state.bottom_editor == "geometry";
     ui.show_material_graph = state.bottom_editor == "material";

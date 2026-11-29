@@ -73,12 +73,48 @@ bool hitGroundPlane(const Ray& ray, float& tOut) {
     return true;
 }
 
+// When the caller needs to exclude a mesh, inspect the current flat meshes.
+// A shared BVH can still contain the excluded mesh or a previous frame.
+bool hitPlacementMesh(const SceneData& scene, const Ray& ray,
+                      const TriangleMesh* excludedMesh, HitRecord& hit) {
+    float closest = 1e9f;
+    bool found = false;
+    for (const auto& object : scene.world.objects) {
+        const auto mesh = std::dynamic_pointer_cast<TriangleMesh>(object);
+        if (!mesh || mesh.get() == excludedMesh || mesh->transient || mesh->terrain_id >= 0 ||
+            scene.isEditorPendingDeleteObjectName(mesh->nodeName)) {
+            continue;
+        }
+        HitRecord candidate;
+        if (mesh->hit(ray, 0.001f, closest, candidate)) {
+            closest = candidate.t;
+            hit = candidate;
+            found = true;
+        }
+    }
+    return found;
+}
+
 } // namespace
+
+bool parseSurfaceFilter(const std::string& label, SurfaceFilter& out) {
+    if (label.empty() || label == "mesh_and_terrain") {
+        out = SurfaceFilter::MeshAndTerrain;
+    } else if (label == "terrain_only") {
+        out = SurfaceFilter::TerrainOnly;
+    } else if (label == "ground_plane") {
+        out = SurfaceFilter::GroundPlaneOnly;
+    } else {
+        return false;
+    }
+    return true;
+}
 
 bool raycastSurface(SceneData& scene,
                     const Ray& ray,
                     SurfaceFilter filter,
-                    SurfaceSnapResult& out) {
+                    SurfaceSnapResult& out,
+                    const TriangleMesh* excludedMesh) {
     out = SurfaceSnapResult{};
 
     const bool allowMesh = (filter == SurfaceFilter::MeshAndTerrain);
@@ -86,7 +122,9 @@ bool raycastSurface(SceneData& scene,
                                filter == SurfaceFilter::TerrainOnly);
 
     HitRecord meshHit;
-    const bool gotMesh = allowMesh && hitSceneGeometry(scene, ray, meshHit);
+    const bool gotMesh = allowMesh && (excludedMesh
+        ? hitPlacementMesh(scene, ray, excludedMesh, meshHit)
+        : hitSceneGeometry(scene, ray, meshHit));
 
     float terrainT = 0.0f;
     Vec3 terrainNormal(0.0f, 1.0f, 0.0f);

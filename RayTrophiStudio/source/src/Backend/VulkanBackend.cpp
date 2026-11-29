@@ -3152,6 +3152,9 @@ uint32_t VulkanDevice::createBLAS(const BLASCreateInfo& info) {
         BufferCreateInfo geomBufInfo;
         geomBufInfo.size = totalGeomSize;
         geomBufInfo.usage = BufferUsage::ACCELERATION | BufferUsage::STORAGE | BufferUsage::TRANSFER_DST | BufferUsage::VERTEX;
+        if (info.hasSkinning) {
+            geomBufInfo.usage = geomBufInfo.usage | BufferUsage::TRANSFER_SRC;
+        }
         geomBufInfo.location = MemoryLocation::GPU_ONLY;
         geomBufInfo.initialData = nullptr;
 
@@ -7037,7 +7040,8 @@ void VulkanDevice::transitionImageLayout(VkCommandBuffer cmd, VkImage image,
 }
 
 bool VulkanDevice::traceRaysAndReadback(uint32_t w, uint32_t h,
-    const ImageHandle& outputImage, const BufferHandle& stagingBuffer) {
+    const ImageHandle& outputImage, const BufferHandle& stagingBuffer,
+    const std::function<void(VkCommandBuffer)>& afterTrace) {
     if (!m_rtPipelineReady || !fpCmdTraceRaysKHR || !m_tlas.accel) return false;
     if (!outputImage.image || !stagingBuffer.buffer) return false;
     if (outputImage.width == 0 || outputImage.height == 0) return false;
@@ -7075,6 +7079,9 @@ bool VulkanDevice::traceRaysAndReadback(uint32_t w, uint32_t h,
     endRayGpuTiming(cmd, timingToken);
 
     // ── 3. Barrier: shader write → transfer read ─────────────────────────────
+    if (afterTrace) {
+        afterTrace(cmd);
+    }
     VkImageMemoryBarrier imgBarrier{};
     imgBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     imgBarrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
@@ -7794,15 +7801,15 @@ bool VulkanDevice::submitTraceTonemapAsync(uint32_t slot, uint32_t w, uint32_t h
     const std::function<void(VkCommandBuffer)>& prepass,
     const std::function<void(VkCommandBuffer)>& beforeTonemap,
     const std::function<void(VkCommandBuffer)>& afterTonemap,
-    uint32_t renderWidth, uint32_t renderHeight) {
+    uint32_t renderWidth, uint32_t renderHeight, bool readback) {
     if (slot >= kFrameSlotCount) return false;
     if (!m_rtPipelineReady || !fpCmdTraceRaysKHR || !m_tlas.accel) return false;
     if (m_tonemapPipeline == VK_NULL_HANDLE || m_tonemapDescSet == VK_NULL_HANDLE) return false;
-    if (!hdrImage.image || !ldrImage.image || !ldrStaging.buffer) return false;
+    if (!hdrImage.image || !ldrImage.image || (readback && !ldrStaging.buffer)) return false;
     if (!ensureFrameSlotsCreated()) return false;
 
     const uint64_t requiredBytes = (uint64_t)ldrImage.width * (uint64_t)ldrImage.height * 4ull;
-    if (ldrStaging.size < requiredBytes) {
+    if (readback && ldrStaging.size < requiredBytes) {
         SCENE_LOG_WARN("[Vulkan] submitTraceTonemapAsync: LDR staging too small.");
         return false;
     }
@@ -7925,40 +7932,43 @@ bool VulkanDevice::submitTraceTonemapAsync(uint32_t slot, uint32_t w, uint32_t h
     if (afterTonemap) afterTonemap(cmd);
     recordAcousticSurface(cmd, slot, w, h, ldrImage.view);
 
-    // ── 4. Compute write → transfer read on LDR image ────────────────────────
-    VkImageMemoryBarrier ldrBarrier{};
-    ldrBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    ldrBarrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    ldrBarrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-    ldrBarrier.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
-    ldrBarrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-    ldrBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    ldrBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    ldrBarrier.image = ldrImage.image;
-    ldrBarrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    vkCmdPipelineBarrier(cmd,
-        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-        0, 0, nullptr, 0, nullptr, 1, &ldrBarrier);
+    if (readback) {
+        // ── 4. Compute write → transfer read on LDR image ────────────────────────
+        VkImageMemoryBarrier ldrBarrier{};
+        ldrBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        ldrBarrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        ldrBarrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        ldrBarrier.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+        ldrBarrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        ldrBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        ldrBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        ldrBarrier.image = ldrImage.image;
+        ldrBarrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        vkCmdPipelineBarrier(cmd,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+            0, 0, nullptr, 0, nullptr, 1, &ldrBarrier);
 
-    // ── 5. Copy LDR → this slot's staging ────────────────────────────────────
-    VkBufferImageCopy region{};
-    region.bufferOffset = 0;
-    region.bufferRowLength = 0;
-    region.bufferImageHeight = 0;
-    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    region.imageOffset = {0, 0, 0};
-    region.imageExtent = {ldrImage.width, ldrImage.height, 1};
-    vkCmdCopyImageToBuffer(cmd, ldrImage.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                           ldrStaging.buffer, 1, &region);
+        // ── 5. Copy LDR → this slot's staging ────────────────────────────────────
+        VkBufferImageCopy region{};
+        region.bufferOffset = 0;
+        region.bufferRowLength = 0;
+        region.bufferImageHeight = 0;
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageOffset = {0, 0, 0};
+        region.imageExtent = {ldrImage.width, ldrImage.height, 1};
+        vkCmdCopyImageToBuffer(cmd, ldrImage.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                               ldrStaging.buffer, 1, &region);
 
-    // ── 6. Transition LDR back to GENERAL ────────────────────────────────────
-    ldrBarrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-    ldrBarrier.dstAccessMask = 0;
-    ldrBarrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-    ldrBarrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
-    vkCmdPipelineBarrier(cmd,
-        VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-        0, 0, nullptr, 0, nullptr, 1, &ldrBarrier);
+        // ── 6. Transition LDR back to GENERAL ────────────────────────────────────
+        ldrBarrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        ldrBarrier.dstAccessMask = 0;
+        ldrBarrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        ldrBarrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        vkCmdPipelineBarrier(cmd,
+            VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+            0, 0, nullptr, 0, nullptr, 1, &ldrBarrier);
+
+    }
 
     if (acousticPass) acousticPass->record(cmd, fs.fence);
     if (vkEndCommandBuffer(cmd) != VK_SUCCESS) {
@@ -8746,6 +8756,7 @@ void VulkanBackendAdapter::shutdown() {
         m_device->destroyBuffer(m_stagingBuffer);
     }
     if (m_tonemappedImage.image) {
+        retireDirectRtImage();
         m_device->destroyImage(m_tonemappedImage);
     }
     for (auto& s : m_tonemappedStagings) {
@@ -10939,6 +10950,7 @@ void VulkanBackendAdapter::rebuildAccelerationStructure() {
             m_device->freeSkinningDescriptorSet(blas.skinningDescSet);
         }
         m_device->m_blasList.clear();
+        m_motionHistory.invalidate();
         // A pending compaction names a handle that no longer exists, and
         // Vulkan may hand that handle value to the next BLAS.
         m_device->m_pendingCompactions.clear();
@@ -16886,6 +16898,7 @@ void VulkanBackendAdapter::setViewportMode(ViewportMode mode) {
             m_interactiveViewport = {};
         }
     } else if (oldMode == ViewportMode::Rendered && mode != ViewportMode::Rendered) {
+        retireDirectRtImage();
         // Re-entering interactive modes should rebuild cleanly from scratch.
         if (m_device && m_device->isInitialized()) {
             m_device->waitIdle();
@@ -19123,6 +19136,34 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
     }
 
     if (this->m_currentSamples >= this->m_targetSamples) {
+        if (wantsDirectRtPresentation()) {
+            if (!m_tonemapRefreshPending) {
+                serviceAcousticGpuIdle();
+                return;
+            }
+            m_tonemapRefreshPending = false;
+            const bool readback = directRtCaptureRequested();
+            if (readback && !ensureTonemappedReadbackBuffers(width, height)) {
+                return;
+            }
+            updateTonemapDebugState();
+            const uint32_t slot = m_tonemappedFrameSlot;
+            if (m_device->submitTraceTonemapAsync(slot, width, height, m_outputImage,
+                    m_tonemappedImage, m_tonemappedStagings[slot], false, {}, {}, {},
+                    0, 0, readback)) {
+                m_tonemappedSlotInFlight[slot] = true;
+                publishDirectRtImage();
+                if (readback && m_device->waitFrameSlot(slot) && fb) {
+                    auto& pixels = *static_cast<std::vector<uint32_t>*>(fb);
+                    pixels.resize(static_cast<size_t>(width) * height);
+                    m_device->downloadBuffer(m_tonemappedStagings[slot], pixels.data(),
+                                             pixels.size() * sizeof(uint32_t));
+                    rePresentCachedFrame();
+                    ++m_directRtReadbacks;
+                }
+            }
+            return;
+        }
         if (!m_tonemapRefreshPending) serviceAcousticGpuIdle();
         bool tonemapRefreshed = false;
         // ── TONEMAP-ONLY PRESENTATION REFRESH ────────────────────────────────
@@ -19227,6 +19268,8 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
 
     // 1. Recreate output image if size changed
     if (m_imageWidth != width || m_imageHeight != height) {
+        drainInFlightTraces();
+        retireDirectRtImage();
         releaseUpscaleResources();
         if (m_outputImage.image) m_device->destroyImage(m_outputImage);
         if (m_varianceImage.image) m_device->destroyImage(m_varianceImage);
@@ -19329,13 +19372,9 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         m_tonemappedImage = m_device->createImage2D(
             width, height, VK_FORMAT_R8G8B8A8_UNORM,
             VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
-        VulkanRT::BufferCreateInfo tmStagingInfo;
-        tmStagingInfo.size = (uint64_t)width * height * 4ull;
-        tmStagingInfo.usage = VulkanRT::BufferUsage::TRANSFER_DST;
-        tmStagingInfo.location = VulkanRT::MemoryLocation::GPU_TO_CPU;
-        m_tonemappedStagings[0] = m_device->createBuffer(tmStagingInfo);
-        m_tonemappedStagings[1] = m_device->createBuffer(tmStagingInfo);
-        if (!m_tonemappedImage.image || !m_tonemappedStagings[0].buffer || !m_tonemappedStagings[1].buffer) {
+        const bool readbackRequired = !wantsDirectRtPresentation() || directRtCaptureRequested();
+        if (!m_tonemappedImage.image ||
+            (readbackRequired && !ensureTonemappedReadbackBuffers(width, height))) {
             SCENE_LOG_WARN("[Vulkan] Tonemap LDR target allocation failed — using CPU tonemap fallback.");
             if (m_tonemappedImage.image) m_device->destroyImage(m_tonemappedImage);
             for (auto& s : m_tonemappedStagings) {
@@ -19933,10 +19972,13 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         const uint64_t addr = m_motionHistory.prepareDispatch(
             *m_device, cameraVectors,
             m_device->motionActiveInstancesAddress(), m_device->motionPrevInstancesAddress(),
-            m_device->motionInstanceCount(), newBuild && m_device->motionPrevInstancesValid());
+            m_device->motionInstanceCount(), newBuild && m_device->motionPrevInstancesValid(),
+            m_device->m_blasList);
         pushConst.motionParamsLo = static_cast<uint32_t>(addr & 0xffffffffull);
         pushConst.motionParamsHi = static_cast<uint32_t>(addr >> 32);
-        pushConst.motionInfo = m_motionHistory.writeIndex() & 1u;
+        const uint32_t rngNonce =
+            static_cast<uint32_t>((m_motionHistory.counters().dispatches + 1u) & 0x7fffffffu);
+        pushConst.motionInfo = (m_motionHistory.writeIndex() & 1u) | (rngNonce << 1);
     }
 
     m_device->setPushConstants(&pushConst, sizeof(CameraPushConstants));
@@ -20106,10 +20148,10 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         // Prefer fused GPU path: trace + GPU tonemap + small LDR readback in one cmd buffer.
         // Falls back to legacy HDR readback + CPU tonemap loop when the tonemap pipeline or
         // LDR target are unavailable.
-        const bool useGpuTonemap = m_device->hasTonemapPipeline()
-                                && m_tonemappedImage.image
-                                && m_tonemappedStagings[0].buffer
-                                && m_tonemappedStagings[1].buffer;
+        const bool directRt = wantsDirectRtPresentation();
+        const bool rtReadback = !directRt || directRtCaptureRequested();
+        const bool useGpuTonemap = m_device->hasTonemapPipeline() && m_tonemappedImage.image &&
+            (!rtReadback || ensureTonemappedReadbackBuffers(width, height));
 
         // Aşama 2 ping-pong:
         //   submitSlot = slot we submit to this frame (GPU writes here).
@@ -20174,6 +20216,22 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
                 m_tonemappedSlotInFlight[slot] = false;
                 consumed = true;
             };
+            if (directRt) {
+                if (submitted && upscaleSlotValid(submitSlot)) {
+                    publishDirectRtImage();
+                    if (rtReadback) {
+                        consumeTonemappedSlot(submitSlot);
+                        if (consumed) {
+                            ++m_directRtReadbacks;
+                        }
+                    }
+                }
+                m_tonemappedFrameSlot = consumeSlot;
+                if (submitted) {
+                    ++m_currentSamples;
+                }
+                return;
+            }
             if (canConsume) {
                 consumeTonemappedSlot(consumeSlot);
             }
@@ -20198,9 +20256,14 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
             return;
         }
 
+        if (directRt) {
+            return;
+        }
         // Legacy synchronous path — kept for the rare case the tonemap pipeline
         // is unavailable (shader load failed, alloc failed, etc).
-        bool traceOK = m_device->traceRaysAndReadback(width, height, m_outputImage, m_stagingBuffer);
+        const bool traceOK = m_device->traceRaysAndReadback(
+            width, height, m_outputImage, m_stagingBuffer,
+            [this](VkCommandBuffer cmd) { m_motionHistory.recordSkinnedPositions(cmd); });
         if (!traceOK) {
             rePresentCachedFrame();
             return;

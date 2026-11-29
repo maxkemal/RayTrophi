@@ -5,7 +5,8 @@
 
 namespace VulkanRT {
 enum class UpscaleMode { Off, Fsr, Auto };
-enum class UpscaleQuality { Quality = 1, Balanced, Performance, UltraPerformance };
+// These values are serialized in RTP render settings.
+enum class UpscaleQuality { Quality = 1, Balanced, Performance, UltraPerformance, NativeAA = 5 };
 
 struct UpscaleSettings {
     UpscaleMode mode = UpscaleMode::Off;

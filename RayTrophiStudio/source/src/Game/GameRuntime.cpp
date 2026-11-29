@@ -409,6 +409,32 @@ void drawPlayerInteractionHint(const Camera& camera) {
 }
 
 #ifndef RT_PLAYER
+void beginStudioPlaytestFrame(bool can_step) {
+    auto& state = playtest();
+    state.stepping_frame = can_step && state.active && state.paused && state.step_pending;
+}
+
+bool consumeStudioPlaytestStep() {
+    auto& state = playtest();
+    if (!state.stepping_frame) {
+        return false;
+    }
+    state.stepping_frame = false;
+    state.step_pending = false;
+    ++state.steps_completed;
+    return true;
+}
+
+void releaseStudioPlaytestInput(bool clear_virtual) {
+    releaseStudioMouse();
+    auto& controller = AppRuntime::thirdPersonController();
+    controller.clearInput();
+    controller.setSuspended(true);
+    if (clear_virtual) {
+        controller.clearVirtualInput();
+    }
+}
+
 bool prepareStudioPlayer(SceneData& scene, const std::string& project_path, std::string& error) {
     try {
         loadPlayerController(project_path);
@@ -501,6 +527,9 @@ bool routeStudioPlaytestInput(const SDL_Event& event, bool blocked) {
         nlohmann::json output;
         return rtapi::gamePlaytest("stop", output).ok;
     }
+    if (playtest().paused || playtest().ejected) {
+        return false;
+    }
     if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
         (event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI))) {
         controller.clearInput();
@@ -526,6 +555,21 @@ bool tickStudioPlayer(SceneData& scene, float dt, bool blocked) {
         releaseStudioMouse();
         return false;
     }
+    const auto& state = playtest();
+    if (state.ejected || (state.paused && !state.stepping_frame)) {
+        releaseStudioMouse();
+        controller.setSuspended(true);
+        return false;
+    }
+    if (state.stepping_frame) {
+        releaseStudioMouse();
+        controller.setSuspended(false);
+        studio_player.elapsed += kStudioPlaytestStepSeconds;
+        const auto changed = tickPlayerController(scene, kStudioPlaytestStepSeconds);
+        g_camera_dirty |= changed.camera;
+        g_gpu_refit_pending |= changed.actor;
+        return changed.camera || changed.actor;
+    }
     if (blocked && !controller.hasVirtualInput()) {
         releaseStudioMouse();
         controller.setSuspended(true);
@@ -545,7 +589,7 @@ bool tickStudioPlayer(SceneData& scene, float dt, bool blocked) {
 }
 
 bool studioPlayerOwnsCamera() {
-    return playtestActive() && AppRuntime::thirdPersonController().ready();
+    return playtestActive() && !playtest().ejected && AppRuntime::thirdPersonController().ready();
 }
 
 bool studioPlayerOwnsInteraction() {

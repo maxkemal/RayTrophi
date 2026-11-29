@@ -80,11 +80,25 @@ Result setRealtimeDenoiser(const std::optional<std::string>& mode,
     if (auto* vk = dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get())) {
         vk->requestPresentRefresh();
     }
+#ifdef RT_PLAYER
+    if (auto* vk = dynamic_cast<Backend::VulkanBackendAdapter*>(g_ctx->backend_ptr);
+        vk && vk->directRtPresenting() && next.enabled != previous.enabled) {
+        // A settled frame's HDR accumulation is raw. Trace again so enabling
+        // SVGF publishes through the denoiser instead of tonemapping raw HDR.
+        vk->resetAccumulation();
+    }
+#endif
     g_ctx->start_render = true;
     return Result::success();
 }
 
 VulkanRT::RealtimeDenoiserStats realtimeDenoiserStats(bool synchronize) {
+#ifdef RT_PLAYER
+    if (auto* vk = g_ctx ? dynamic_cast<Backend::VulkanBackendAdapter*>(g_ctx->backend_ptr) : nullptr;
+        vk && vk->directRtPresenting()) {
+        return vk->realtimeDenoiserStats(synchronize);
+    }
+#endif
     if (auto* vk = dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get())) {
         return vk->realtimeDenoiserStats(synchronize);
     }

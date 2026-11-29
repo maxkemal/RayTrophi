@@ -1,0 +1,27 @@
+{
+  "parameters": {
+    "name": "MeshTriangle",
+    "size": 1
+  },
+  "blueprint": {
+    "version": 1,
+    "meshes": [
+      {
+        "name": {
+          "$param": "name"
+        },
+        "positions": [
+          [0, 0, 0],
+          [{"$param": "size"}, 0, 0],
+          [0, {"$param": "size"}, 0]
+        ],
+        "indices": [0, 1, 2],
+        "uvs": [
+          [0, 0],
+          [1, 0],
+          [0, 1]
+        ]
+      }
+    ]
+  }
+}

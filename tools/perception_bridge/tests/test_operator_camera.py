@@ -115,15 +115,17 @@ class LifecycleTests(unittest.TestCase):
             path.write_text("{}", encoding="utf-8")
             self.config[key] = str(path)
         self.config["pipe"] = "fixture-pipe"
-        with patch("tools.perception_bridge.bridge.run", return_value={"status": "STOPPED"}) as bridge:
+        self.config["room_placement"] = {"center": [1.5, -2.0], "yaw_degrees": 90}
+        with patch("tools.perception_bridge.bridge.run_report", return_value={"status": "STOPPED"}) as bridge:
             self.assertEqual(self.run_worker(), 0)
             args = bridge.call_args.args[0]
             self.assertEqual(args.camera_backend, self.cv.CAP_MSMF)
             self.assertEqual(args.camera, 3)
             self.assertEqual(args.pipe, "fixture-pipe")
             self.assertTrue(args.video_card)
-            args.on_operator_frame("frame", 2)
-            self.preview.frame.assert_called_once_with("frame", self.cv, 2)
+            self.assertEqual(args.room_placement, {"center": [1.5, -2.0], "yaw_degrees": 90})
+            args.on_operator_frame("frame", 2, 3, 1)
+            self.preview.frame.assert_called_once_with("frame", self.cv, 2, 3, 1)
         self.cv.VideoCapture.assert_not_called()
         self.preview.close.assert_called_once()
 
@@ -135,6 +137,22 @@ class PreviewContractTests(unittest.TestCase):
         image = SimpleNamespace(shape=(480, 640, 3))
         with self.assertRaisesRegex(ValueError, "different resolution"):
             preview.frame(image, MagicMock())
+
+    def test_rotated_camera_is_checked_upright(self):
+        preview = worker.Preview.__new__(worker.Preview)
+        preview.request = dict(request(), rotation=90)
+        # A 1280x720 camera on its side delivers 720x1280 once turned upright.
+        with self.assertRaisesRegex(ValueError, "different resolution"):
+            preview.frame(SimpleNamespace(shape=(720, 1280, 3)), MagicMock())
+        for bad in (45, "90", True):
+            with self.subTest(rotation=bad), self.assertRaises(ValueError):
+                worker.validate_request(dict(request(), rotation=bad))
+        self.assertIsNotNone(worker.validate_request(dict(request(), rotation=270)))
+
+    def test_preview_keeps_aspect_inside_640x360(self):
+        self.assertEqual(worker.preview_rect(1280, 720), (0, 0, 640, 360))
+        self.assertEqual(worker.preview_rect(640, 480), (80, 0, 480, 360))
+        self.assertEqual(worker.preview_rect(720, 1280), (218, 0, 203, 360))  # 202.5 rounds up
 
     def test_status_write_contains_only_supplied_aggregate_metadata(self):
         with tempfile.TemporaryDirectory() as directory:

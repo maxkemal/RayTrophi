@@ -1,3 +1,8 @@
 # Optional webcam tools only; core tests and fake runner use the standard library.
-mediapipe>=0.10.14,<0.11
-opencv-contrib-python>=4.8,<5
+# EXACT pins, validated together on 2026-11-29 (Windows, Python 3.10). package_runtime.py refuses
+# to package a venv whose installed versions differ. MediaPipe changed the segmentation mask
+# shape from (h, w) to (h, w, 1) inside 0.10.x; upgrade only after rerunning the bridge tests
+# and a live tracking check with ankles in view.
+mediapipe==0.10.35
+opencv-contrib-python==4.14.0.94
+numpy==2.2.6

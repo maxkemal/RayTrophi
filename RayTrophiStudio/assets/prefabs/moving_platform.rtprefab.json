@@ -1,0 +1,174 @@
+{
+  "description": "Moving platform: box slab (corner at origin) driven by a mover ping-ponging between two WORLD-SPACE positions (mover writes absolute translation each tick, so start_* is where the platform sits).",
+  "parameters": {
+    "name": "MovingPlatform",
+    "size_x": 3,
+    "size_y": 0.3,
+    "size_z": 3,
+    "start_x": 0,
+    "start_y": 0,
+    "start_z": 0,
+    "end_x": 0,
+    "end_y": 3,
+    "end_z": 0,
+    "duration_s": 4
+  },
+  "blueprint": {
+    "version": 1,
+    "meshes": [
+      {
+        "name": {
+          "$param": "name"
+        },
+        "positions": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            {
+              "$param": "size_x"
+            },
+            0,
+            0
+          ],
+          [
+            {
+              "$param": "size_x"
+            },
+            0,
+            {
+              "$param": "size_z"
+            }
+          ],
+          [
+            0,
+            0,
+            {
+              "$param": "size_z"
+            }
+          ],
+          [
+            0,
+            {
+              "$param": "size_y"
+            },
+            0
+          ],
+          [
+            {
+              "$param": "size_x"
+            },
+            {
+              "$param": "size_y"
+            },
+            0
+          ],
+          [
+            {
+              "$param": "size_x"
+            },
+            {
+              "$param": "size_y"
+            },
+            {
+              "$param": "size_z"
+            }
+          ],
+          [
+            0,
+            {
+              "$param": "size_y"
+            },
+            {
+              "$param": "size_z"
+            }
+          ]
+        ],
+        "indices": [
+          0,
+          1,
+          2,
+          0,
+          2,
+          3,
+          4,
+          6,
+          5,
+          4,
+          7,
+          6,
+          0,
+          4,
+          5,
+          0,
+          5,
+          1,
+          1,
+          5,
+          6,
+          1,
+          6,
+          2,
+          2,
+          6,
+          7,
+          2,
+          7,
+          3,
+          3,
+          7,
+          4,
+          3,
+          4,
+          0
+        ]
+      }
+    ],
+    "components": [
+      {
+        "entity": {
+          "$param": "name"
+        },
+        "components": {
+          "mover": {
+            "targets": [
+              [
+                {
+                  "$param": "start_x"
+                },
+                {
+                  "$param": "start_y"
+                },
+                {
+                  "$param": "start_z"
+                }
+              ],
+              [
+                {
+                  "$param": "end_x"
+                },
+                {
+                  "$param": "end_y"
+                },
+                {
+                  "$param": "end_z"
+                }
+              ]
+            ],
+            "duration_s": {
+              "$param": "duration_s"
+            },
+            "loop": false,
+            "ping_pong": true,
+            "active": true
+          },
+          "tags": [
+            "moving_platform"
+          ]
+        }
+      }
+    ]
+  }
+}

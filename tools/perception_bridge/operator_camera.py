@@ -11,7 +11,32 @@ import time
 import uuid
 from types import SimpleNamespace
 
+try:
+    from .video_card import upright, upright_size
+except ImportError:
+    from video_card import upright, upright_size
+
 PREVIEW_BYTES = 16 + 640 * 360 * 4
+PREVIEW_W, PREVIEW_H = 640, 360
+
+
+def preview_rect(width, height):
+    """Where a width x height image sits inside the 640 x 360 preview (aspect kept, centred).
+    The operator panel computes the same rectangle to map clicks back to camera pixels."""
+    scale = min(PREVIEW_W / width, PREVIEW_H / height)
+    # Half rounds up, as std::round in the panel (Python round() is banker's rounding).
+    w, h = max(1, int(width * scale + 0.5)), max(1, int(height * scale + 0.5))
+    return (PREVIEW_W - w) // 2, (PREVIEW_H - h) // 2, w, h
+
+
+def letterbox(image, cv2):
+    import numpy as np
+    x, y, w, h = preview_rect(image.shape[1], image.shape[0])
+    canvas = np.zeros((PREVIEW_H, PREVIEW_W, 3), dtype=image.dtype)
+    canvas[y:y + h, x:x + w] = cv2.resize(image, (w, h), interpolation=cv2.INTER_AREA)
+    return canvas
+DEFAULT_ROOM_PLACEMENT = {"center": [0.0, 0.0], "yaw_degrees": 0.0, "mirror": False,
+                          "step_scale": 1.0}
 
 
 def validate_request(request):
@@ -29,9 +54,23 @@ def validate_request(request):
     confidence = request.get("confidence", 0.5)
     if type(confidence) not in (int, float) or not math.isfinite(confidence) or not 0.1 <= confidence <= 1:
         raise ValueError("Invalid tracking confidence")
+    if request.get("rotation", 0) not in (0, 90, 180, 270) or type(request.get("rotation", 0)) is not int:
+        raise ValueError("Invalid camera rotation")
     for key in ("tracking", "mirror", "video_card"):
         if type(request.get(key)) is not bool:
             raise ValueError(f"Invalid {key}")
+    placement = request.get("room_placement")
+    if placement is not None:
+        center = placement.get("center") if isinstance(placement, dict) else None
+        yaw = placement.get("yaw_degrees") if isinstance(placement, dict) else None
+        if (not isinstance(center, list) or len(center) != 2 or
+                not all(type(v) in (int, float) and math.isfinite(v) and abs(v) <= 10000
+                        for v in center) or
+                type(yaw) not in (int, float) or not math.isfinite(yaw) or abs(yaw) > 360 or
+                type(placement.get("mirror", False)) is not bool or
+                type(placement.get("step_scale", 1.0)) not in (int, float) or
+                not 1.0 <= placement.get("step_scale", 1.0) <= 2.0):
+            raise ValueError("Invalid room placement")
     if request["tracking"] and not Path(request.get("calibration", "")).is_file():
         raise ValueError("Tracking requires a saved room calibration")
     if request["tracking"] and not Path(request.get("model", "")).is_file():
@@ -133,10 +172,12 @@ class Preview:
     def stopped(self):
         return self.kernel.WaitForSingleObject(self.stop_event, 0) == 0
 
-    def frame(self, image, cv2, people=None):
+    def frame(self, image, cv2, people=None, rejected=0, outside=0):
+        """`image` is upright (already turned by the request's rotation)."""
         now = time.monotonic()
         height, width = image.shape[:2]
-        if (width, height) != (self.request["width"], self.request["height"]):
+        if (width, height) != upright_size(self.request["width"], self.request["height"],
+                                           self.request.get("rotation", 0)):
             raise ValueError("Camera delivered a different resolution; choose a supported mode")
         self.actual = (width, height)
         self.rate_frames += 1
@@ -146,7 +187,7 @@ class Preview:
             self.rate_started = now
             self.rate_frames = 0
         if now - self.last_frame >= 1 / 15:
-            rgba = cv2.cvtColor(cv2.resize(image, (640, 360)), cv2.COLOR_BGR2RGBA)
+            rgba = cv2.cvtColor(letterbox(image, cv2), cv2.COLOR_BGR2RGBA)
             if self.request["mirror"]:
                 rgba = cv2.flip(rgba, 1)
             if self.kernel.WaitForSingleObject(self.mutex, 0) == 0:
@@ -164,6 +205,10 @@ class Preview:
                 "width": width, "height": height, "frames": self.sequence,
                 "processed_fps": self.rate, "requested_fps": self.request["fps"],
                 "people": people if people is not None else 0,
+                # Poses MediaPipe found but the floor mapping refused (no ankle/knee/hip in view).
+                "rejected": rejected,
+                # ...of those, the ones standing beyond the calibrated floor (+0.5 m).
+                "outside": outside,
                 "mirror_scope": "operator_preview_only", "image_storage": "memory_only"})
             self.last_status = now
 
@@ -183,16 +228,23 @@ def run(request):
         preview = Preview(request)
         if request["tracking"]:
             try:
-                from .bridge import run as run_bridge
+                from .bridge import run_report as run_bridge
             except ImportError:
-                from bridge import run as run_bridge
+                from bridge import run_report as run_bridge
             args = SimpleNamespace(
                 camera=index, camera_backend=cv2.CAP_MSMF, camera_fps=request["fps"],
+                camera_size=(request["width"], request["height"]),
+                rotation=request.get("rotation", 0),
                 video=None, offline=False, stop_stdin=False, video_card=request["video_card"],
                 model=Path(request["model"]), calibration=Path(request["calibration"]),
                 people=request["people"], confidence=request["confidence"], seconds=0,
+                # Player games use scene coordinates: unless the operator placed the floor,
+                # its centre sits at the scene origin (raw room metres put the first
+                # marked corner there and left most of a centred play area unreachable).
+                room_placement=request.get("room_placement") or DEFAULT_ROOM_PLACEMENT,
                 metrics=None, pipe=request["pipe"], stop_requested=preview.stopped,
-                on_operator_frame=lambda frame, people: preview.frame(frame, cv2, people))
+                on_operator_frame=lambda frame, people, rejected=0, outside=0:
+                    preview.frame(frame, cv2, people, rejected, outside))
             report = run_bridge(args)
             if report["status"] != "STOPPED":
                 raise RuntimeError("Tracking stopped: " + ", ".join(report.get("errors", [])))
@@ -209,7 +261,7 @@ def run(request):
                 ok, image = capture.read()
                 if not ok:
                     raise RuntimeError("Camera disconnected or frame unavailable")
-                preview.frame(image, cv2)
+                preview.frame(upright(image, request.get("rotation", 0), cv2), cv2)
         write_status(request["status_path"], {"state": "stopped"})
         return 0
     except Exception as error:

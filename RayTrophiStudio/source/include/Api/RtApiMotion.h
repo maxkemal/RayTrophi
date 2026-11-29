@@ -31,6 +31,7 @@ struct MotionDeviceInfo {
     uint32_t width = 0, height = 0;
     uint64_t dispatches = 0;
     uint64_t object_motion_dispatches = 0;    // first dispatch after a TLAS build with valid previous transforms
+    uint64_t skinned_motion_dispatches = 0;   // submitted with valid previous skinned positions
     uint64_t history_resets = 0;
     bool raster_objects_available = false;
     bool raster_available = false;

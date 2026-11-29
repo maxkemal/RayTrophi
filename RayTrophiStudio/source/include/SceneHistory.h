@@ -13,6 +13,7 @@
 #include "SceneCommand.h"
 #include <deque>
 #include <memory>
+#include <functional>
 
 // ============================================================================
 // SCENE HISTORY - Undo/Redo Stack Manager
@@ -28,6 +29,14 @@ public:
     
     // Record a new command (clears redo stack)
     void record(std::unique_ptr<SceneCommand> command);
+    // For reversible commands whose undo also tolerates partial execution.
+    void executeAndRecord(UIContext& ctx, std::unique_ptr<SceneCommand> command);
+
+    // For operations that record every applied mutation before returning.
+    // Captures commands without touching existing history until commit.
+    bool runAtomic(UIContext& ctx, size_t maxCommands, const std::function<bool()>& operation,
+                   std::string* transactionId = nullptr);
+    bool isLatestTransaction(const std::string& id) const;
     
     // Undo last command
     // outHandledUiCacheSync (optional) receives the applied command's
@@ -54,6 +63,8 @@ public:
     size_t getRedoCount() const { return redo_stack_.size(); }
     
 private:
+    void pruneUndo();
+    std::vector<std::unique_ptr<SceneCommand>>* captured_ = nullptr;
     std::deque<std::unique_ptr<SceneCommand>> undo_stack_;
     std::deque<std::unique_ptr<SceneCommand>> redo_stack_;
     size_t max_history_;

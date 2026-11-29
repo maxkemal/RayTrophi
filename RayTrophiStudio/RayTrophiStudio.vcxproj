@@ -988,6 +988,24 @@
     <ClInclude Include="source\src\Api\RtPythonGrainGenerator.h" />
     <ClCompile Include="source\src\UI\GrainGeneratorUI.cpp" />
     <ClCompile Include="source\src\UI\GameDesignUI.cpp" />
+    <ClCompile Include="source\src\UI\PlayTransportBar.cpp" />
+    <ClInclude Include="source\include\UI\PlayTransportBar.h" />
+    <ClInclude Include="source\include\UI\PlaytestDebugOverlay.h" />
+    <ClCompile Include="source\src\UI\PlaytestDebugOverlay.cpp" />
+    <ClCompile Include="source\src\UI\GameToolsUI.cpp" />
+    <ClInclude Include="source\include\UI\GameToolsUI.h" />
+    <ClCompile Include="source\src\UI\HudCanvasEditorUI.cpp" />
+    <ClInclude Include="source\include\UI\HudCanvasEditorUI.h" />
+    <ClCompile Include="source\src\UI\IntentPaletteUI.cpp" />
+    <ClInclude Include="source\include\UI\IntentPaletteUI.h" />
+    <ClCompile Include="source\src\UI\LiveSimDebuggerUI.cpp" />
+    <ClInclude Include="source\include\UI\LiveSimDebuggerUI.h" />
+    <ClCompile Include="source\src\UI\LogicNodeGraphUI.cpp" />
+    <ClInclude Include="source\include\UI\LogicNodeGraphUI.h" />
+    <ClCompile Include="source\src\UI\OutlinerPanel.cpp" />
+    <ClInclude Include="source\include\UI\OutlinerPanel.h" />
+    <ClCompile Include="source\src\UI\EntityInspectorPanel.cpp" />
+    <ClInclude Include="source\include\UI\EntityInspectorPanel.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="raytracing_render_code.rc" />
@@ -1899,11 +1917,14 @@
     <ClCompile Include="source\src\Viewport\MaterialPreviewProbeField.cpp" />
     <ClCompile Include="source\src\Viewport\RayFusionProbeOverlay.cpp" />
     <ClCompile Include="source\src\Viewport\RayFusionSceneAS.cpp" />
+    <ClCompile Include="source\src\Viewport\RenderPresentationTier.cpp" />
+    <ClCompile Include="source\src\Viewport\SkinnedMotionHistory.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewRtShadow.cpp" />
     <ClCompile Include="source\src\Viewport\RayFusionProbeTrace.cpp" />
     <ClCompile Include="source\src\Viewport\ScreenGi.cpp" />
     <ClCompile Include="source\src\Viewport\ObjectPick.cpp" />
     <ClCompile Include="source\src\Core\Autosave.cpp" />
+    <ClCompile Include="source\src\Viewport\RasterFsr.cpp" />
     <ClCompile Include="source\src\Viewport\RasterTaa.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewReflection.cpp" />
     <ClInclude Include="source\include\RayFusion\ScreenGi.h" />
@@ -2590,6 +2611,17 @@
     <ClCompile Include="source\src\MeshEdit\ProfileSplinePointGizmo.cpp" />
     <ClCompile Include="source\src\Api\RtPythonMeshEdit.cpp" />
     <ClCompile Include="source\src\Api\RtApiMeshTransaction.cpp" />
+    <ClCompile Include="source\src\Api\RtApiBlueprint.cpp" />
+    <ClCompile Include="source\src\Api\RtApiAuthoringGraph.cpp" />
+    <ClCompile Include="source\src\Api\RtApiAuthoringSimulation.cpp" />
+    <ClCompile Include="source\src\Api\RtApiBatchV2.cpp" />
+    <ClCompile Include="source\src\Api\RtApiSceneAuthoring.cpp" />
+    <ClCompile Include="source\src\Blueprint\BlueprintCompiler.cpp" />
+    <ClCompile Include="source\src\Blueprint\BlueprintPatch.cpp" />
+    <ClCompile Include="source\src\Blueprint\BlueprintExporter.cpp" />
+    <ClCompile Include="source\src\Blueprint\BlueprintYaml.cpp" />
+    <ClCompile Include="source\src\Prefab\PrefabRegistry.cpp" />
+    <ClCompile Include="source\src\Prefab\PrefabLibrary.cpp" />
     <ClCompile Include="source\src\UI\MeshEditToolDock.cpp" />
     <ClCompile Include="source\src\Api\RtIpcMeshTools.cpp" />
     <ClCompile Include="source\src\Api\RtIpcMeshEdit.cpp" />
@@ -2809,6 +2841,14 @@
       <RayTrophiAudioStarter Include="$(ProjectDir)assets\audio\**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(RayTrophiAudioStarter)" DestinationFiles="@(RayTrophiAudioStarter->'$(OutDir)assets\audio\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyPrefabLibrary" AfterTargets="Build"
+          Condition="Exists('$(ProjectDir)assets\prefabs')">
+    <ItemGroup>
+      <RayTrophiPrefabAsset Include="$(ProjectDir)assets\prefabs\*.rtprefab.json;$(ProjectDir)assets\prefabs\*.rtprefab.yaml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RayTrophiPrefabAsset)" Condition="'@(RayTrophiPrefabAsset)' != ''"
+          DestinationFolder="$(OutDir)assets\prefabs" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="CopyTemplatePackages" AfterTargets="Build" Condition="Exists('$(ProjectDir)assets\templates')">
     <ItemGroup>

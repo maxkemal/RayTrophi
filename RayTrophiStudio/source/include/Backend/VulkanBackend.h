@@ -1,4 +1,5 @@
-﻿#include "Backend/LensWeatherGpu.h"
+﻿#include "Viewport/RenderPresentationTier.h"
+#include "Backend/LensWeatherGpu.h"
 #include "Audio/AcousticRenderDebug.h"
 #include "PostProcess/VulkanExposure.h"
 /*
@@ -1094,7 +1095,9 @@ public:
     uint32_t beginRayGpuTiming(VkCommandBuffer command, uint32_t width, uint32_t height);
     void endRayGpuTiming(VkCommandBuffer command, uint32_t token);
     // Trace rays + image→buffer copy in a single command buffer (1 GPU sync instead of 4)
-    bool traceRaysAndReadback(uint32_t width, uint32_t height, const ImageHandle& outputImage, const BufferHandle& stagingBuffer);
+    bool traceRaysAndReadback(uint32_t width, uint32_t height, const ImageHandle& outputImage,
+                              const BufferHandle& stagingBuffer,
+                              const std::function<void(VkCommandBuffer)>& afterTrace = {});
     
     /**
      * @brief Set push constants
@@ -1444,7 +1447,8 @@ public:
                                  const std::function<void(VkCommandBuffer)>& prepass = {},
                                  const std::function<void(VkCommandBuffer)>& beforeTonemap = {},
                                  const std::function<void(VkCommandBuffer)>& afterTonemap = {},
-                                 uint32_t renderWidth = 0, uint32_t renderHeight = 0);
+                                 uint32_t renderWidth = 0, uint32_t renderHeight = 0,
+                                 bool readback = true);
     bool waitFrameSlot(uint32_t slot, uint64_t timeoutNs = UINT64_MAX);
     // Updates the persistent tonemap descriptor set with new image views. Caller MUST
     // ensure no in-flight submission references the previous binding (drain fences first).
@@ -2438,9 +2442,10 @@ public:
         if (shouldUseInteractiveViewport()) {
             return m_interactiveViewport.dirty || rayFusionProbeUpdatesPending() ||
                    m_interactiveViewport.presentationPending || rasterTaaPending() ||
+                   rayFusionSkinnedRefitsPending() ||
                    acousticGpuPending();
         }
-        return m_currentSamples < m_targetSamples || acousticGpuPending();
+        return m_currentSamples < m_targetSamples || m_tonemapRefreshPending || acousticGpuPending();
     }
 
     // ========================================================================
@@ -2492,6 +2497,18 @@ public:
     // Vulkan-specific access
     // ========================================================================
     VulkanRT::VulkanDevice* getVulkanDevice() { return m_device.get(); }
+    void setPresentationTier(RenderPresentationTier tier);
+    nlohmann::json presentationStatus() const;
+    bool wantsDirectRtPresentation() const;
+    bool hasDirectRtGeometry() const;
+    void enterDirectRtPresentation();
+    bool directRtPresenting() const { return m_directRtPresenting; }
+    void failDirectRtPresentation(std::string reason);
+    bool allowsPresentationRayFusionAS() const;
+    bool rayFusionSkinnedRefitsPending() const;
+    void prepareRasterSkinnedMotionHistory();
+    void recordRasterSkinnedMotionHistory(VkCommandBuffer cmd);
+    void commitRasterSkinnedMotionHistory(bool submitted);
     bool setRayGpuTimingCapture(bool enabled, std::string& error);
     VulkanRT::RayGpuTimingSnapshot rayGpuTimingCaptureStats();
     bool rayGpuTimingCaptureEnabled();
@@ -2770,7 +2787,7 @@ protected:
                                            const VulkanRT::ImageHandle& fallback);
     bool getMaterialPreviewIblStatus(MaterialPreviewIblStatus& out) const override;
     bool getRasterTaaStatus(RasterTaaStatus& out) const override;
-    bool rasterTaaPending() const;
+    virtual bool rasterTaaPending() const;
     bool ensureRasterObjectMotionImage(uint32_t width, uint32_t height);
     void destroyRasterObjectMotionImage();
 
@@ -3380,6 +3397,14 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     // CPU consumes slot[(N-1)%2] while GPU writes slot[N%2]. Single shared LDR image
     // is safe because both submissions go to the same queue in order.
     VulkanRT::ImageHandle m_tonemappedImage;
+    bool m_directRtPresenting = false;
+    std::string m_directRtFailure;
+    uint64_t m_directRtFrames = 0;
+    uint64_t m_directRtReadbacks = 0;
+    bool directRtCaptureRequested() const;
+    bool ensureTonemappedReadbackBuffers(uint32_t width, uint32_t height);
+    void retireDirectRtImage();
+    void publishDirectRtImage();
     VulkanRT::BufferHandle m_tonemappedStagings[2];
     bool m_tonemappedSlotInFlight[2] = {false, false};
     uint32_t m_tonemappedFrameSlot = 0;
@@ -3563,6 +3588,10 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     std::unique_ptr<Backend::MaterialTextureStorage::Storage> m_textureStorage;
     mutable std::recursive_mutex m_mutex;
     std::shared_ptr<SceneTextureManager> m_sceneTextureManager;
+    struct RasterMeshBuffer;
+    static void collectRasterSkinPalette(RasterMeshBuffer& mesh,
+                                         const std::vector<int32_t>& indices,
+                                         const std::vector<float>& weights);
     struct RasterMeshBuffer {
         struct CullingChunk {
             AABB worldBBox;
@@ -3570,6 +3599,13 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         };
 
         VulkanRT::BufferHandle vertexBuffer;   // float3 positions (GPU_ONLY)
+        VulkanRT::BufferHandle previousSkinPositionBuffer;
+        bool previousSkinPositionReady = false;
+        uint64_t previousSkinPositionGeneration = 0;
+        bool rasterSkinPositionCopySource = false;
+        std::vector<uint32_t> rasterSkinPaletteIndices;
+        uint64_t rasterSkinPaletteHash = 0;
+        uint64_t rasterSkinPaletteGeneration = 0;
         VulkanRT::BufferHandle normalBuffer;   // float3 normals  (GPU_ONLY)
         VulkanRT::BufferHandle uvBuffer;       // float2 UVs (GPU_ONLY) — for MaterialPreview
         VulkanRT::BufferHandle matIdBuffer;    // uint32 per-vertex materialID — for MaterialPreview
@@ -3844,7 +3880,10 @@ public:
     //   correct. The compute dispatch runs unconditionally; "a dispatch
     //   happened" is therefore not evidence that anything MOVED. Only
     //   noteSkinnedPose() may touch this.
+    RenderPresentationTier m_presentationTier = RenderPresentationTier::Automatic;
+    bool m_savedPresentationRtShadow = false;
     uint64_t m_rasterSkinGeneration = 0;
+    bool m_rasterSkinnedMotionVariant = false;
     uint64_t m_rasterSkinPoseHash = 0;
     const char* m_rasterBuiltGenSource = "init";
     std::string m_rayFusionShaderDir;

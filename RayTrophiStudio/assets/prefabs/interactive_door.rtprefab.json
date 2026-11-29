@@ -1,0 +1,154 @@
+{
+  "description": "Sliding door slab (corner at origin; width x height x thickness). Carries an interactable that emits the configured event with {door: name} payload. Opening is NOT built in: bind a rules_v2 rule on that event to entity.move (delta) the door. Mover only translates, so this is a sliding door, not hinged.",
+  "parameters": {
+    "name": "Door",
+    "width": 1.2,
+    "height": 2.2,
+    "thickness": 0.12,
+    "prompt": "Open door",
+    "radius": 2.5,
+    "event_name": "interaction.use"
+  },
+  "blueprint": {
+    "version": 1,
+    "meshes": [
+      {
+        "name": {
+          "$param": "name"
+        },
+        "positions": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            {
+              "$param": "width"
+            },
+            0,
+            0
+          ],
+          [
+            {
+              "$param": "width"
+            },
+            0,
+            {
+              "$param": "thickness"
+            }
+          ],
+          [
+            0,
+            0,
+            {
+              "$param": "thickness"
+            }
+          ],
+          [
+            0,
+            {
+              "$param": "height"
+            },
+            0
+          ],
+          [
+            {
+              "$param": "width"
+            },
+            {
+              "$param": "height"
+            },
+            0
+          ],
+          [
+            {
+              "$param": "width"
+            },
+            {
+              "$param": "height"
+            },
+            {
+              "$param": "thickness"
+            }
+          ],
+          [
+            0,
+            {
+              "$param": "height"
+            },
+            {
+              "$param": "thickness"
+            }
+          ]
+        ],
+        "indices": [
+          0,
+          1,
+          2,
+          0,
+          2,
+          3,
+          4,
+          6,
+          5,
+          4,
+          7,
+          6,
+          0,
+          4,
+          5,
+          0,
+          5,
+          1,
+          1,
+          5,
+          6,
+          1,
+          6,
+          2,
+          2,
+          6,
+          7,
+          2,
+          7,
+          3,
+          3,
+          7,
+          4,
+          3,
+          4,
+          0
+        ]
+      }
+    ],
+    "components": [
+      {
+        "entity": {
+          "$param": "name"
+        },
+        "components": {
+          "interactable": {
+            "prompt": {
+              "$param": "prompt"
+            },
+            "radius": {
+              "$param": "radius"
+            },
+            "event_name": {
+              "$param": "event_name"
+            },
+            "payload": {
+              "door": {
+                "$param": "name"
+              }
+            }
+          },
+          "tags": [
+            "door"
+          ]
+        }
+      }
+    ]
+  }
+}

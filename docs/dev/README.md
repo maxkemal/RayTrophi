@@ -70,6 +70,7 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 
 | Document | Area |
 |---|---|
+| [PLAYER_BODY_ROOM_MAPPING.md](PLAYER_BODY_ROOM_MAPPING.md) | **AKTİF 2026-11-30 (derlendi, yerel canlı PASS, saha testi bekliyor):** Player beden takibi — adlı kalibrasyon köşeleri (ön/arka, sol/sağ), uzuv yönü homografiden, alan sınırı, tek ayna, sahne kamerasına otomatik hizalama, balonların oyun alanında doğması, kamera döndürme, oranı korunan önizleme. |
 | [GAME_MODULE_BOUNDARY.md](GAME_MODULE_BOUNDARY.md) | **AKTİF 2026-11-29:** motor çekirdeği tek oyunu tanımaz — genellik denetimi envanteri, GameModule kaydı (adım 1 yazıldı, 2–4 sırada), `AppGameModules.cpp` bağlama kökü. |
 | [GAME_ENGINE_V2_ARCHITECTURE.md](GAME_ENGINE_V2_ARCHITECTURE.md) | **AKTİF 2026-11-28:** oyun motoru v2 hedef mimari otoritesi — tek JoltWorld, Studio sistemlerinin sıfır-tekrarlı entegrasyonu, bağımsız Player, AI-first üretim. |
 | [GAME_ENGINE_V2_TECH_PLAN.md](GAME_ENGINE_V2_TECH_PLAN.md) | **AKTİF 2026-11-29:** v2 faz bazlı teknik plan; Faz 1A/1B/1C (IPC tarifleri, `game.input_inject`, `observe.*`) Windows Studio + Player canlı PASS. |
@@ -241,6 +242,7 @@ Volume shadow implementation: [REALTIME_VOLUME_SHADOWS.md](REALTIME_VOLUME_SHADO
 | [fluid_material_coordinate_quality_notes.md](fluid_material_coordinate_quality_notes.md) | Fluid UVW quality — why the remaining difference is the method, not a bug |
 | [oidn_optimization_report.md](oidn_optimization_report.md) | OIDN denoiser CPU fallback and CUDA path |
 | [AJAN_KOORDINASYON_ARSIV.md](AJAN_KOORDINASYON_ARSIV.md) | ARŞİV 2026-11-29 — finished lines moved out of the shared agent board (§2/§3/§4, verbatim). |
+| [NEXT_BUILD_CHECKS_2026_11_29_GAME_V2.md](NEXT_BUILD_CHECKS_2026_11_29_GAME_V2.md) | ARŞİV 2026-11-29 — previous NEXT_BUILD_CHECKS (Game Engine v2 batch), preserved before the Phase 3 acceptance rewrite. |
 | [NEXT_BUILD_CHECKS_2026_11_25_ANDROID.md](NEXT_BUILD_CHECKS_2026_11_25_ANDROID.md) | ARŞİV 2026-11-25 — previous NEXT_BUILD_CHECKS (Player Android A1 batch), preserved before the 2026-11-29 rewrite. |
 
 ## Proposed, not implemented (TASLAK)

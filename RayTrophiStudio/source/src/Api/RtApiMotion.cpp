@@ -57,6 +57,7 @@ MotionStatsInfo motionStats(const std::string& sample) {
         d.height = s.height;
         d.dispatches = s.counters.dispatches;
         d.object_motion_dispatches = s.counters.object_motion_dispatches;
+        d.skinned_motion_dispatches = s.counters.skinned_motion_dispatches;
         d.history_resets = s.counters.history_resets;
         d.raster_available = s.raster_available;
         d.raster_objects_available = s.raster_objects_available;
@@ -76,7 +77,15 @@ MotionStatsInfo motionStats(const std::string& sample) {
     Backend::VulkanBackendAdapter* pick = nullptr;
     std::string pickRole;
     for (const auto& [role, vk] : devices) {
-        if (raster ? role == "viewport" : role == "render") { pick = vk; pickRole = role; }
+        if (!raster && vk->directRtPresenting()) {
+            pick = vk;
+            pickRole = role;
+            break;
+        }
+        if (raster ? role == "viewport" : role == "render") {
+            pick = vk;
+            pickRole = role;
+        }
     }
     if (!pick && !devices.empty()) { pick = devices.front().second; pickRole = devices.front().first; }
     if (!pick) {

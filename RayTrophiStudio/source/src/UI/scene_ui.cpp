@@ -3727,6 +3727,7 @@ void SceneUI::draw(UIContext& ctx)
 
     // Host the dockable layout (no-op when docking_enabled is false).
     drawDockSpaceHost(ctx);
+    GameToolsUI::draw(docking_enabled ? dock_bottom_id : 0);
 
     float left_offset = 0.0f;
     drawPanels(ctx);
@@ -3744,6 +3745,7 @@ void SceneUI::draw(UIContext& ctx)
     drawStatusAndBottom(ctx, vp_width, vp_height, left_offset);
 
     bool gizmo_hit = drawOverlays(ctx);
+    GameToolsUI::drawViewportDebug(ctx);
     
     // --- ANIMATION UPDATE ---
     processAnimations(ctx);

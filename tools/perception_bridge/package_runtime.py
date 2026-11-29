@@ -14,6 +14,18 @@ import sys
 import sysconfig
 
 
+def pinned_versions():
+    """name -> exact version from requirements.txt ('name==x.y.z' lines only)."""
+    pins = {}
+    for line in (Path(__file__).resolve().parent / "requirements.txt").read_text(
+            encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if "==" in line:
+            name, version = (part.strip() for part in line.split("==", 1))
+            pins[name.lower()] = version
+    return pins
+
+
 def package(destination, model):
     destination = Path(destination).resolve()
     model = Path(model).resolve(strict=True)
@@ -29,6 +41,14 @@ def package(destination, model):
         raise FileExistsError(destination)
     versions = {name: importlib.metadata.version(name)
                 for name in ("mediapipe", "opencv-contrib-python", "numpy")}
+    # Ship only the validated versions: MediaPipe changed its segmentation mask from (h, w) to
+    # (h, w, 1) within 0.10.x and the cutout broke silently until a pose had visible ankles.
+    pinned = pinned_versions()
+    drift = {name: (versions[name], pinned.get(name)) for name in versions
+             if versions[name] != pinned.get(name)}
+    if drift:
+        raise RuntimeError("installed bridge packages differ from requirements.txt pins "
+                           "(installed, pinned): %s" % drift)
     # Check native imports before making any output, and again from the copied runtime.
     subprocess.run([sys.executable, "-c", "import mediapipe,cv2,numpy"], check=True)
     runtime = destination / "python"

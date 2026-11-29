@@ -19,7 +19,7 @@ written by hand, keyed by method name.  Anything absent from the overlay is
 emitted with `documented = false` so `agent.discover` can report real
 documentation coverage instead of pretending.
 
-    python scripts/gen_ipc_descriptors.py            # rewrite the .cpp
+    python scripts/gen_ipc_descriptors.py            # rewrite descriptors and Python reference
     python scripts/gen_ipc_descriptors.py --check    # exit 1 if out of date
 
 `--check` is what `audit_ipc_capabilities.py` runs, so a new IPC method that
@@ -36,6 +36,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from audit_ipc_capabilities import (  # noqa: E402
     API, IPC_FILES, SECURITY, namespace_table, read, required)
+from gen_ipc_python_parity import render_reference, update_reference  # noqa: E402
 
 OVERLAY = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        "ipc_descriptor_overlay.json")
@@ -51,6 +52,7 @@ SOURCES = [p for p in IPC_FILES
 SOURCES.append(os.path.join(API, "RtApiGrainReference.cpp"))
 SOURCES.append(os.path.join(API, "RtApiMatterGrain.cpp"))
 SOURCES.append(os.path.join(API, "RtApiGrainGenerator.cpp"))
+SOURCES.append(os.path.join(API, "RtApiAuthoringSimulation.cpp"))
 SOURCES.append(os.path.join(API, "../Scene/GrainGenerator.cpp"))
 SOURCES.append(os.path.join(API, "../Physics/Fluid/MatterGrainParams.cpp"))
 # The source-geometry dispatcher delegates its JSON overlay to this shared reader.
@@ -850,7 +852,8 @@ def main(argv):
             print("  %-34s %-13s -> %s" % (method, field, target))
         return 1
 
-    if "--check" in argv:
+    check = "--check" in argv
+    if check:
         current = read(OUTPUT) if os.path.exists(OUTPUT) else ""
         if current.replace("\r\n", "\n") != text:
             print("STALE: RtIpcMethodDescriptors.cpp does not match the "
@@ -860,6 +863,16 @@ def main(argv):
             print("STALE overlay entries (method no longer dispatched): "
                   + ", ".join(sorted(stale)))
             return 1
+
+    try:
+        python_reference = render_reference(records)
+    except ValueError as error:
+        print(f"PYTHON IPC PARITY: {error}")
+        return 1
+    if not update_reference(python_reference, check):
+        return 1
+
+    if check:
         print("descriptors up to date - %d methods, %d documented, "
               "%d carry parameters" % (len(records), documented, with_params))
         return 0

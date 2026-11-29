@@ -74,6 +74,16 @@ inline bool supportsMethod(const std::string& method) {
            method == "viewport.preview_lighting" ||
            method == "viewport.set_preview_lighting" ||
            method == "viewport.taa" || method == "viewport.set_taa" ||
+           method == "viewport.get_presentation_status" ||
+           method == "viewport.set_presentation_tier" ||
+           method == "viewport.set_skinned_as_policy" ||
+           method == "render.motion_stats" || method == "render.set_motion" ||
+           method == "render.upscale_stats" || method == "render.set_upscale" ||
+           // Direct Full RT consumes realtime_denoiser every frame
+           // (RuntimeSceneViewer); without these SVGF there was reachable only
+           // through the project file and direct_rt_svgf was untestable.
+           method == "render.realtime_denoiser_stats" ||
+           method == "render.set_realtime_denoiser" ||
            method == "lights.list" || method == "lights.get" ||
            method == "lights.set_intensity" || method == "lights.set_cast_shadows" ||
            method == "lights.set_distance_falloff" ||

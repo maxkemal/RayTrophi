@@ -25,6 +25,7 @@
 struct SceneData;
 struct UIContext;
 struct ImVec2;
+class TriangleMesh;
 
 namespace MeshEdit {
 
@@ -37,6 +38,8 @@ enum class SurfaceFilter : uint8_t {
     TerrainOnly,     // Terrain (then ground plane). River keeps its semantics.
     GroundPlaneOnly  // Y=0 only; ignores everything in the scene.
 };
+
+bool parseSurfaceFilter(const std::string& label, SurfaceFilter& out);
 
 enum class SurfaceHitKind : uint8_t {
     None,
@@ -62,7 +65,8 @@ struct SurfaceSnapResult {
 bool raycastSurface(SceneData& scene,
                     const Ray& ray,
                     SurfaceFilter filter,
-                    SurfaceSnapResult& out);
+                    SurfaceSnapResult& out,
+                    const TriangleMesh* excludedMesh = nullptr);
 
 // Viewport wrapper: builds the ray from a mouse position through the scene
 // camera, using the same full-window normalization the selection tool uses.

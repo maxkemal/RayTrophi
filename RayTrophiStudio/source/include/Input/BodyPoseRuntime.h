@@ -64,4 +64,17 @@ class BodyPoseRuntime {
 
 BodyPoseRuntime &bodyPoses();
 
+// The floor area tracked players can actually stand on, in scene metres: the calibrated room
+// rectangle after its placement (centre, yaw about +Y, step scale). Published by the Player
+// operator while tracking runs; games read it to keep their targets reachable. Not valid
+// when nothing is tracking (Studio never sets it).
+struct BodyPlayArea {
+    bool valid = false;
+    float center_x = 0.0f, center_z = 0.0f;
+    float width = 0.0f, depth = 0.0f; // along the rotated room X / Z
+    float yaw_degrees = 0.0f;
+};
+void setBodyPlayArea(const BodyPlayArea &area);
+BodyPlayArea bodyPlayArea();
+
 } // namespace Input

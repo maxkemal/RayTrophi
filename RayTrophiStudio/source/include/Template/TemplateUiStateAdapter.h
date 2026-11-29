@@ -16,6 +16,7 @@ struct TemplateUiApplyResult {
 
 class TemplateUiStateAdapter {
 public:
+    static int workspaceTab(const std::string& mode);
     static TemplateUiApplyResult apply(const TemplateUiState& state, SceneUI& ui);
 };
 

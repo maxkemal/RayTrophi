@@ -452,7 +452,9 @@ void VulkanViewportBackend::serviceMaterialPreviewFeatureSpec() {
     const std::filesystem::path dir(recipe.shaderDir);
     std::vector<uint32_t> vertWords, fragWords;
     VkDevice device = m_device->getDevice();
-    if (!readSpirv(dir / "material_preview.spv", vertWords) ||
+    const char* vertexShader = recipe.bindings.size() == 7
+        ? "material_preview_skinned_motion.spv" : "material_preview.spv";
+    if (!readSpirv(dir / vertexShader, vertWords) ||
         !readSpirv(dir / "material_preview_frag.spv", fragWords)) {
         m_mpSpecFailed = true;
         SCENE_LOG_ERROR("[MaterialSpec] material_preview SPIR-V unreadable; cannot rebuild for " +
@@ -602,7 +604,9 @@ void VulkanViewportBackend::ensureMaterialPreviewGlassPipelines() {
     const std::filesystem::path dir(recipe.shaderDir);
     std::vector<uint32_t> vertWords, fragWords;
     VkDevice device = m_device->getDevice();
-    if (!readSpirv(dir / "material_preview.spv", vertWords) ||
+    const char* vertexShader = recipe.bindings.size() == 7
+        ? "material_preview_skinned_motion.spv" : "material_preview.spv";
+    if (!readSpirv(dir / vertexShader, vertWords) ||
         !readSpirv(dir / "material_preview_frag.spv", fragWords)) {
         return;
     }

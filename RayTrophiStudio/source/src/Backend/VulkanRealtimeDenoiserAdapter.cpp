@@ -1,7 +1,13 @@
 #include "Backend/VulkanBackend.h"
+#include "Api/RtApi.h"
+#if defined(RT_PLAYER) && defined(_WIN32)
+#include "Viewport/PlayerSwapchainPresenter.h"
+#endif
 #include "globals.h"
 
 #include <algorithm>
+#include <cstring>
+#include <utility>
 
 namespace Backend {
 namespace {
@@ -11,6 +17,79 @@ namespace {
 constexpr int kSceneMotionStreak = 2;
 } // namespace
 
+bool VulkanBackendAdapter::wantsDirectRtPresentation() const {
+#if defined(RT_PLAYER) && defined(_WIN32)
+    if (m_presentationTier != RenderPresentationTier::FullVulkanRT ||
+        !m_directRtFailure.empty() ||
+        !m_device || !m_device->isInitialized() ||
+        m_device->getCapabilities().rtMode != VulkanRT::RayTracingMode::HARDWARE_KHR ||
+        !AppRuntime::PlayerSwapchainPresenter::instance().active() ||
+        ::render_settings.is_final_render_mode) {
+        return false;
+    }
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(), &properties);
+    return properties.apiVersion >= VK_API_VERSION_1_3;
+#else
+    return false;
+#endif
+}
+
+void VulkanBackendAdapter::enterDirectRtPresentation() {
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    drainInteractiveViewportInFlight();
+    yieldRayFusionSceneAS();
+    setViewportMode(ViewportMode::Rendered);
+}
+
+bool VulkanBackendAdapter::hasDirectRtGeometry() const {
+    return m_device && m_device->getTLASHandle() != VK_NULL_HANDLE;
+}
+
+void VulkanBackendAdapter::failDirectRtPresentation(std::string reason) {
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    m_directRtFailure = std::move(reason);
+    retireDirectRtImage();
+    m_interactiveViewport.dirty = true;
+}
+
+bool VulkanBackendAdapter::directRtCaptureRequested() const {
+    return wantsDirectRtPresentation() && rtapi::viewportCaptureEnabled();
+}
+
+bool VulkanBackendAdapter::ensureTonemappedReadbackBuffers(uint32_t width, uint32_t height) {
+    VulkanRT::BufferCreateInfo info{};
+    info.size = uint64_t(width) * height * 4;
+    info.usage = VulkanRT::BufferUsage::TRANSFER_DST;
+    info.location = VulkanRT::MemoryLocation::GPU_TO_CPU;
+    for (auto& staging : m_tonemappedStagings) {
+        if (!staging.buffer) {
+            staging = m_device->createBuffer(info);
+        }
+        if (!staging.buffer || staging.size < info.size) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void VulkanBackendAdapter::retireDirectRtImage() {
+#if defined(RT_PLAYER) && defined(_WIN32)
+    AppRuntime::PlayerSwapchainPresenter::instance().discard(m_tonemappedImage.image);
+#endif
+    m_directRtPresenting = false;
+}
+
+void VulkanBackendAdapter::publishDirectRtImage() {
+#if defined(RT_PLAYER) && defined(_WIN32)
+    if (m_tonemappedImage.image && !g_vulkan_device_lost) {
+        AppRuntime::PlayerSwapchainPresenter::instance().publish(m_tonemappedImage);
+        m_directRtPresenting = true;
+        ++m_directRtFrames;
+    }
+#endif
+}
+
 void VulkanBackendAdapter::configureRealtimeDenoiser(
     const VulkanRT::RealtimeDenoiserSettings& settings, bool moving) {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
@@ -18,8 +97,12 @@ void VulkanBackendAdapter::configureRealtimeDenoiser(
     // the serial and its "seen" copy were both advanced inside the same
     // frame's render, so by the next policy call they were always equal and a
     // skinned scene ran the 1 spp still filter with its history wiped per frame.
+    // Keep temporal history across the first two camera-still traces while
+    // continuous scene resets establish their own motion classification.
+    const bool sceneHandoff = m_policyCameraMoving ||
+        (m_sceneResetStreak == 1 && std::strcmp(m_motionSource, "scene") == 0);
     const bool sceneMotion = settings.scene_motion && !moving &&
-        m_sceneResetStreak >= kSceneMotionStreak;
+        (m_sceneResetStreak >= kSceneMotionStreak || sceneHandoff);
     m_policyCameraMoving = moving;
     m_motionSource = moving ? "camera" : (sceneMotion ? "scene" : "none");
     m_realtimeDenoiser.configure(settings, moving || sceneMotion);
@@ -110,15 +193,20 @@ bool VulkanBackendAdapter::submitRealtimeTrace(uint32_t slot, uint32_t width, ui
                 m_upscale.recordBridge(cmd, m_accumulationEpoch, m_currentSamples + 1, vectors);
             }
         };
-        after = [this](VkCommandBuffer cmd) {
+    }
+    const bool composed = static_cast<bool>(before);
+    after = [this, composed](VkCommandBuffer cmd) {
+        if (composed) {
             m_rawGuard.restore(cmd);
             m_realtimeDenoiser.end(cmd);
-        };
-    }
+        }
+        m_motionHistory.recordSkinnedPositions(cmd);
+    };
+    const bool readback = !wantsDirectRtPresentation() || directRtCaptureRequested();
     const bool submitted = m_device->submitTraceTonemapAsync(slot, width, height, m_outputImage,
         m_tonemappedImage, m_tonemappedStagings[slot], true, prepass, before, after,
-        m_upscale.renderWidth(width), m_upscale.renderHeight(height));
-    if (submitted && m_targetSamples == 1 && !m_upscale.active() &&
+        m_upscale.renderWidth(width), m_upscale.renderHeight(height), readback);
+    if (submitted && !wantsDirectRtPresentation() && m_targetSamples == 1 && !m_upscale.active() &&
         (::render_settings.upscale.mode != VulkanRT::UpscaleMode::Off ||
          m_upscale.stats(*m_device, false).dispatches > 0)) {
         // After an extent transition a one-sample target has no previous full

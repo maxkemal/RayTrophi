@@ -57,6 +57,14 @@ struct Console {
     std::vector<ImVec2> corners;
     float room[2] = {4.0f, 3.0f};
     float angles[3]{};
+    // Fingerprint of the saved calibration / placement last copied into the fields above, so the
+    // panel shows what is saved (not its own defaults) and still lets the operator edit.
+    std::string calibration_synced;
+    std::string placement_synced;
+    float placement[3]{}; // scene centre x, z and yaw in degrees
+    float step_scale = 1.0f;
+    bool placement_manual = false;
+    int dragging = -1; // corner being moved in the preview, -1 = none
     // Layout scale for touch screens (1 on Windows, so every S() below is the identity there).
     // touch_min is the smallest finger target in pixels (48 dp), 0 when there is no touch UI.
     float scale = 1.0f;

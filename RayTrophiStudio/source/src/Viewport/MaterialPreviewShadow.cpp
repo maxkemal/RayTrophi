@@ -1,5 +1,6 @@
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanViewportBackend.h"
 #include "Viewport/ViewportPipelineCache.h"
 #include "Viewport/RasterGpuCull.h"
 #include "Viewport/RasterInstanceUpload.h"
@@ -1014,12 +1015,12 @@ void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
     // probe field, or GPU acoustics) is actually enabled. When all are off
     // (the default Player raster path), skip BLAS refit and TLAS refresh
     // completely; turning any feature on later lazily rebuilds on that frame.
-    const bool needsRayFusionAS =
-        m_rtShadowAllowed ||
-        m_screenGiSettings.enabled ||
-        m_reflectionSettings.enabled ||
-        RayFusion::playerProbeFieldEnabled() ||
-        (m_device && m_device->acousticPass != nullptr);
+    const bool needsRayFusionAS = allowsPresentationRayFusionAS() &&
+        (m_rtShadowAllowed ||
+         m_screenGiSettings.enabled ||
+         m_reflectionSettings.enabled ||
+         RayFusion::playerProbeFieldEnabled() ||
+         (m_device && m_device->acousticPass != nullptr));
     if (needsRayFusionAS) {
         ensureRayFusionSceneAS();
     }
@@ -1075,8 +1076,23 @@ void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
         // ★ Eskiden bos olan slot: kamera pozlama ucgeni. ABI (112) degismedi.
         globals.postB[3] = g_display_post.camera_exposure;
         // Vignette CPU formulunu tutturmak icin piksel boyutu gerekiyor.
-        globals.postC[0] = static_cast<float>(m_interactiveViewport.width);
-        globals.postC[1] = static_cast<float>(m_interactiveViewport.height);
+        // postC.xy is the SCENE extent, not the display extent. Consumers
+        // (glass blur texel, local-UV refraction fallback, SDF dielectric)
+        // divide gl_FragCoord of the scene pass and sample the transmission
+        // snapshot. Under reduced-scale raster FSR the scene pass draws into
+        // the render-size corner and the snapshot is resized to the render
+        // extent (RasterFsr.cpp), so both must use the render extent.
+        uint32_t sceneExtentW = m_interactiveViewport.width;
+        uint32_t sceneExtentH = m_interactiveViewport.height;
+        if (const auto* viewport = dynamic_cast<const VulkanViewportBackend*>(this)) {
+            const auto fsr = viewport->rasterFsrStatus();
+            if (fsr.active && fsr.render_w > 0u && fsr.render_h > 0u) {
+                sceneExtentW = fsr.render_w;
+                sceneExtentH = fsr.render_h;
+            }
+        }
+        globals.postC[0] = static_cast<float>(sceneExtentW);
+        globals.postC[1] = static_cast<float>(sceneExtentH);
         globals.postC[2] = 0.0f;
         globals.postC[3] = 0.0f;
 

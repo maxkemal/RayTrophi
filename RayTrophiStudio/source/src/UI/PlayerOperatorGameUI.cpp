@@ -205,7 +205,9 @@ void gameSettings() {
 #ifndef __ANDROID__
         bool body_controls = draft.values.value("body_controls", false);
         ImGui::BeginDisabled(!supports_carry);
-        if (ImGui::Checkbox(trId("player.two_hand_controls", "Two-hand body controls"),
+        // This switch gates ALL body input for the balloons (one-hand pops included); the old
+        // "Two-hand" label made an off switch look like a minor option.
+        if (ImGui::Checkbox(trId("player.body_controls", "Body controls (camera tracking)"),
                              &body_controls)) {
             change("body_controls", body_controls);
         }
@@ -213,6 +215,23 @@ void gameSettings() {
         hint(tr("player.two_hand_help",
                 "One hand touches to pop. Two hands hold and carry; separate to release. "
                 "Lost tracking cancels without popping."));
+        ImGui::BeginDisabled(!supports_carry || !body_controls);
+        float reach = number("body_reach_height", 1.7f);
+        ImGui::SetNextItemWidth(S(220));
+        if (ImGui::SliderFloat(trId("player.body_reach_height", "Highest balloon (m)"), &reach,
+                               0.8f, 2.5f, "%.2f m")) {
+            change("body_reach_height", reach);
+        }
+        ImGui::EndDisabled();
+        hint(tr("player.body_reach_height_help",
+                "With body controls, balloons are born inside the calibrated floor and up to "
+                "this height: about 1.7 m for adults, 1.3 m for children of 6-10."));
+        if (!body_controls && ui.status["camera"].value("state", "") == "tracking") {
+            label(tr("player.tracking_but_body_controls_off",
+                     "Camera tracking is running, but this game ignores it until Body controls "
+                     "is on."),
+                  IM_COL32(255, 173, 128, 255));
+        }
 #endif
         label(tr("player.balloons", "BALLOONS"), violet);
         int count = static_cast<int>(number("balloons", 5));

@@ -14,6 +14,7 @@
  */
 
 #include "Api/RtApiInternal.h"
+#include "RtApiSimGraphAuthoringInternal.h"
 #include "NodeSystem/SimulationNodes.h"
 #include "NodeSystem/NodeRegistry.h"
 #include "Fluid/FluidParticles.h"
@@ -1607,6 +1608,10 @@ std::vector<SimGraphRef> simGraphList() {
     return out;
 }
 
+Result validateSimGraphOwner(NodeSystem::Sim::GraphScope scope, const std::string& owner) {
+    return ownerExists(scope, owner);
+}
+
 Result simGraphCreate(const std::string& scope_text, const std::string& owner) {
     if (!g_ctx) return notBound();
     NodeSystem::Sim::GraphScope scope;
@@ -1683,12 +1688,17 @@ Result simGraphSetNodeText(const std::string& scope_text, const std::string& own
     SimGraphPtr graph;
     Result found = findGraph(scope_text, owner, graph);
     if (!found.ok) return found;
-    NodeSystem::NodeBase* node = graph->getNode(node_id);
+    return setSimGraphNodeText(*graph, node_id, key, value);
+}
+
+Result setSimGraphNodeText(NodeSystem::Sim::SimulationNodeGraph& graph, uint32_t node_id,
+                           const std::string& key, const std::string& value) {
+    NodeSystem::NodeBase* node = graph.getNode(node_id);
     if (!node) return Result::fail("no simulation node with id " + std::to_string(node_id));
     // ★★ The owner node names the entity the graph BELONGS to. Letting a script
     // retarget it would leave a graph filed under one name that drives another —
     // and every later reading would agree with the wrong one.
-    if (graph->isOwnerNode(node_id) && (key == "domain" || key == "object"))
+    if (graph.isOwnerNode(node_id) && (key == "domain" || key == "object"))
         return Result::fail("node " + std::to_string(node_id) +
                             " is this graph's owner node; its target is the graph's "
                             "own scope and cannot be retargeted");
@@ -1753,7 +1763,12 @@ Result simGraphSetNodeValue(const std::string& scope_text, const std::string& ow
     SimGraphPtr graph;
     Result found = findGraph(scope_text, owner, graph);
     if (!found.ok) return found;
-    NodeSystem::NodeBase* node = graph->getNode(node_id);
+    return setSimGraphNodeValue(*graph, node_id, key, value);
+}
+
+Result setSimGraphNodeValue(NodeSystem::Sim::SimulationNodeGraph& graph, uint32_t node_id,
+                            const std::string& key, float value) {
+    NodeSystem::NodeBase* node = graph.getNode(node_id);
     if (!node) return Result::fail("no simulation node with id " + std::to_string(node_id));
     if (auto* emitter = dynamic_cast<NodeSystem::Sim::EmitterNode*>(node)) {
         if (key == "fluid_substance.use") {

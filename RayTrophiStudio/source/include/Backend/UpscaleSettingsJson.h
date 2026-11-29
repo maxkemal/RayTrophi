@@ -40,7 +40,7 @@ inline UpscaleSettings deserializeUpscaleSettings(const nlohmann::json& renderSe
         static_cast<int>(UpscaleMode::Auto)));
     settings.quality = static_cast<UpscaleQuality>(readEnum(
         "quality", static_cast<int>(settings.quality), static_cast<int>(UpscaleQuality::Quality),
-        static_cast<int>(UpscaleQuality::UltraPerformance)));
+        static_cast<int>(UpscaleQuality::NativeAA)));
     const auto sharpness = entry->find("sharpness");
     if (sharpness != entry->end()) {
         if (!sharpness->is_number()) {

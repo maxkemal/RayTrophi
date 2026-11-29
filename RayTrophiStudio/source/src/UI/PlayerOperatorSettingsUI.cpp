@@ -1,4 +1,6 @@
 #include "PlayerOperatorWidgets.h"
+#include "Api/RtApi.h"
+#include "Api/RtApiPresentationTier.h"
 #include <fstream>
 
 namespace PlayerConsole {
@@ -92,6 +94,198 @@ void players() {
     }
 }
 
+static void renderSettings(const json &render) {
+    json presentation;
+    const bool hasPresentation = rtapi::getPresentationStatus(presentation).ok;
+    const std::string requested = hasPresentation
+        ? presentation.value("requested_tier", std::string("automatic")) : std::string();
+    const std::string active = hasPresentation
+        ? presentation.value("active_tier", std::string()) : std::string();
+    const bool fullRt = active == "full_vulkan_rt";
+    const bool hybrid = active == "hybrid_rayfusion_rt";
+    const bool raster = active == "automatic" || active == "fast_raster" || hybrid;
+    const bool rtPath = raster && active != "fast_raster" &&
+        presentation.value("hardware_rt", false) && presentation.value("ray_query", false);
+    const auto tierName = [](const std::string &tier) {
+        if (tier == "fast_raster") {
+            return std::string(tr("player.tier_fast_raster", "Fast Raster"));
+        }
+        if (tier == "hybrid_rayfusion_rt") {
+            return std::string(tr("player.tier_hybrid", "Hybrid RT"));
+        }
+        if (tier == "full_vulkan_rt") {
+            return std::string(tr("player.tier_full_rt", "Full RT"));
+        }
+        if (tier == "automatic") {
+            return std::string(tr("player.tier_automatic", "Automatic"));
+        }
+        return tier.empty() ? std::string(tr("player.tier_unknown", "Unknown")) : tier;
+    };
+    const auto qualityLabel = [](const std::string &value) {
+        return value == "native_aa"
+            ? std::string(tr("player.render_upscale_native_aa", "Native AA")) : value;
+    };
+    const auto combo = [&](const char *key, const char *label, const char *field,
+                           std::initializer_list<const char *> options,
+                           const char *fallback = "auto") {
+        const std::string current = render.value(field, std::string(fallback));
+        const std::string preview = qualityLabel(current);
+        ImGui::SetNextItemWidth(S(260));
+        if (ImGui::BeginCombo(trId(key, label), preview.c_str())) {
+            for (const char *option : options) {
+                const std::string display = qualityLabel(option);
+                if (ImGui::Selectable(display.c_str(), current == option)) {
+                    call("render.configure", {{field, option}});
+                }
+            }
+            ImGui::EndCombo();
+        }
+    };
+    const auto toggle = [&](const char *key, const char *label, const char *field,
+                            bool fallback = false) {
+        bool value = render.value(field, fallback);
+        if (ImGui::Checkbox(trId(key, label), &value)) {
+            call("render.configure", {{field, value}});
+        }
+        return value;
+    };
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+    label(tr("player.render_lighting", "Render & lighting"), violet);
+    ImGui::SetNextItemWidth(S(260));
+    const std::string selectedLabel = tierName(requested.empty() ? active : requested);
+    if (ImGui::BeginCombo(trId("player.presentation_tier", "Renderer"), selectedLabel.c_str())) {
+        for (const char *tier : {"automatic", "fast_raster", "hybrid_rayfusion_rt", "full_vulkan_rt"}) {
+            if (ImGui::Selectable(tierName(tier).c_str(), requested == tier)) {
+                call("render.configure", {{"presentation_tier", tier}});
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if (!raster && !fullRt) {
+        label(tr("player.presentation_unknown", "Active renderer is unavailable."), muted);
+    } else if (requested != active && !requested.empty()) {
+        const std::string status =
+            std::string(tr("player.presentation_active", "Active renderer")) + " · " +
+            tierName(active);
+        label(status.c_str(), muted);
+        const auto fallback = presentation.value("fallback_reason", std::string{});
+        if (!fallback.empty()) {
+            ImGui::TextWrapped("%s", fallback.c_str());
+        }
+    }
+
+    const bool sceneLighting = render.value("preview_lighting", std::string("scene")) == "scene";
+    if (raster) {
+        combo("player.render_quality", "Quality preset", "quality",
+              {"auto", "performance", "balanced", "quality", "full"});
+        combo("player.render_lighting_mode", "Lighting mode", "preview_lighting",
+              {"scene", "three_point"}, "scene");
+        toggle("player.render_taa", "Temporal anti-aliasing (TAA)", "taa");
+        toggle("player.render_dof", "Depth of field (DoF)", "dof");
+    }
+#ifdef _WIN32
+    if (hybrid || fullRt) {
+        const auto upscale = render.value("upscale", std::string("auto"));
+        if (hybrid && !render.value("taa", false)) {
+            label(tr("player.render_fsr_requires_taa", "Enable TAA to use FSR in Hybrid RT."), muted);
+        } else {
+            combo("player.render_upscale", "Upscaling (FSR)", "upscale", {"auto", "off", "fsr"});
+            if (upscale != "off") {
+                combo("player.render_upscale_quality", "Upscaler quality", "upscale_quality",
+                      {"auto", "quality", "balanced", "performance", "ultra_performance",
+                       "native_aa"});
+                const bool fsrActive = render.value("fsr_active", false);
+                label(fsrActive ? tr("player.render_fsr_active", "FSR active")
+                                : tr("player.render_fsr_inactive", "FSR inactive"), muted);
+            }
+        }
+    }
+#endif
+    if (fullRt) {
+        combo("player.render_denoiser", "RT denoiser (SVGF)", "denoiser", {"auto", "off", "svgf"});
+    }
+
+    if (raster &&
+        ImGui::CollapsingHeader(trId("player.render_advanced", "Advanced render controls"))) {
+        toggle("player.render_depth_prepass", "Depth prepass", "depth_prepass", true);
+        if (rtPath && sceneLighting && render.value("rt_shadow_supported", false)) {
+            toggle("player.render_rt_shadow", "RT hardware shadows", "rt_shadow");
+        }
+        if (toggle("player.render_light_probes", "Light probes (GI)", "probe_enabled")) {
+            ImGui::Indent(S(16));
+            toggle("player.render_probe_follow_camera", "Probes follow active camera",
+                   "probe_follow_camera");
+            if (rtPath) {
+                bool traced = render.value("probe_producer", std::string("sky_bake")) == "traced";
+                if (ImGui::Checkbox(trId("player.render_probe_traced", "Ray-traced probes"),
+                                    &traced)) {
+                    call("render.configure", {{"probe_producer", traced ? "traced" : "sky_bake"}});
+                }
+                if (traced) {
+                    toggle("player.render_probe_bounce", "Probe multi-bounce", "probe_bounce");
+                }
+            }
+            ImGui::Unindent(S(16));
+        }
+        if (hybrid && presentation.contains("skin_min_screen_px")) {
+            float minPx = presentation.value("skin_min_screen_px", 8.0f);
+            ImGui::SetNextItemWidth(S(180));
+            if (ImGui::SliderFloat(trId("player.skin_min_screen_px", "Skinned RT min size (px)"),
+                                   &minPx, 0.0f, 256.0f, "%.0f")) {
+                json ignored;
+                const auto result =
+                    rtapi::setSkinnedAsPolicy(static_cast<double>(minPx), std::nullopt, ignored);
+                ui.error = result.ok ? "" : result.error;
+            }
+            int defer = presentation.value("skin_max_defer_frames", 15);
+            ImGui::SetNextItemWidth(S(180));
+            if (ImGui::SliderInt(
+                    trId("player.skin_max_defer_frames", "Skinned RT max defer (frames)"),
+                    &defer, 0, 120)) {
+                json ignored;
+                const auto result =
+                    rtapi::setSkinnedAsPolicy(std::nullopt, static_cast<int64_t>(defer), ignored);
+                ui.error = result.ok ? "" : result.error;
+            }
+        }
+    }
+    if ((fullRt || (raster && sceneLighting)) &&
+        ImGui::CollapsingHeader(trId("player.scene_lights_shadows", "Scene lights"))) {
+        for (const auto &light : rtapi::listLights()) {
+            if (!light.visible) {
+                continue;
+            }
+            ImGui::PushID(light.index);
+            bool shadows = light.cast_shadows;
+            if (ImGui::Checkbox(trId("player.light_cast_shadows", "Cast Shadows"), &shadows)) {
+                const auto result = rtapi::setLightCastShadows(light.index, shadows);
+                ui.error = result.ok ? "" : result.error;
+            }
+            ImGui::SameLine();
+            const auto name = light.name.empty()
+                ? "Light #" + std::to_string(light.index) : light.name;
+            label(name.c_str());
+            if (light.type == "point" || light.type == "spot" || light.type == "area") {
+                float falloff = light.distance_falloff;
+                ImGui::SetNextItemWidth(S(160));
+                if (ImGui::SliderFloat(trId("player.light_distance_falloff", "Falloff"),
+                                       &falloff, 0.0f, 2.0f, "%.2f")) {
+                    const auto result = rtapi::setLightDistanceFalloff(light.index, falloff);
+                    ui.error = result.ok ? "" : result.error;
+                }
+            }
+            ImGui::PopID();
+        }
+    }
+    ImGui::Spacing();
+    if (action(trId("player.render_reset_defaults", "Reset render defaults"), ImVec2(S(240), 38))) {
+        call("render.reset", json::object());
+    }
+}
+
 void display() {
     heading(tr("player.display_performance", "Display & performance"),
             tr("player.set_up_the_game_screen_or_projector_then_choose_the_render_size",
@@ -164,141 +358,7 @@ void display() {
           muted);
 
     if (ui.status.contains("render") && ui.status["render"].is_object()) {
-        const auto &render = ui.status["render"];
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-        heading(tr("player.render_lighting", "Render & lighting"),
-                tr("player.render_lighting_help",
-                   "Costly options start off by default on mobile; changes are saved locally."));
-
-        const std::string curQuality = render.value("quality", std::string("auto"));
-        ImGui::SetNextItemWidth(S(260));
-        if (ImGui::BeginCombo(trId("player.render_quality", "Quality preset"),
-                              curQuality.c_str())) {
-            for (const char *preset : {"performance", "balanced", "auto", "quality", "full"}) {
-                if (ImGui::Selectable(preset, curQuality == preset)) {
-                    call("render.configure", {{"quality", preset}});
-                }
-            }
-            ImGui::EndCombo();
-        }
-
-        const std::string curLighting = render.value("preview_lighting", std::string("scene"));
-        ImGui::SetNextItemWidth(S(260));
-        if (ImGui::BeginCombo(trId("player.render_lighting_mode", "Lighting mode"),
-                              curLighting.c_str())) {
-            for (const char *mode : {"scene", "three_point"}) {
-                if (ImGui::Selectable(mode, curLighting == mode)) {
-                    call("render.configure", {{"preview_lighting", mode}});
-                }
-            }
-            ImGui::EndCombo();
-        }
-
-        bool taa = render.value("taa", false);
-        if (ImGui::Checkbox(trId("player.render_taa", "Temporal anti-aliasing (TAA)"), &taa)) {
-            call("render.configure", {{"taa", taa}});
-        }
-
-        bool dof = render.value("dof", false);
-        if (ImGui::Checkbox(trId("player.render_dof", "Depth of field (DoF)"), &dof)) {
-            call("render.configure", {{"dof", dof}});
-        }
-
-        bool depthPrepass = render.value("depth_prepass", true);
-        if (ImGui::Checkbox(trId("player.render_depth_prepass", "Depth prepass"), &depthPrepass)) {
-            call("render.configure", {{"depth_prepass", depthPrepass}});
-        }
-
-        const bool rtSupported = render.value("rt_shadow_supported", false);
-        if (rtSupported) {
-            bool rtShadow = render.value("rt_shadow", false);
-            if (ImGui::Checkbox(trId("player.render_rt_shadow", "RT hardware shadows"),
-                                &rtShadow)) {
-                call("render.configure", {{"rt_shadow", rtShadow}});
-            }
-        }
-
-        bool probeEnabled = render.value("probe_enabled", false);
-        if (ImGui::Checkbox(trId("player.render_light_probes", "Light probes (GI)"),
-                            &probeEnabled)) {
-            call("render.configure", {{"probe_enabled", probeEnabled}});
-        }
-        if (probeEnabled) {
-            ImGui::Indent(S(20));
-            bool followCam = render.value("probe_follow_camera", false);
-            if (ImGui::Checkbox(trId("player.render_probe_follow_camera",
-                                     "Probes follow active camera"),
-                                &followCam)) {
-                call("render.configure", {{"probe_follow_camera", followCam}});
-            }
-            if (rtSupported) {
-                bool traced = render.value("probe_producer", std::string("sky_bake")) == "traced";
-                if (ImGui::Checkbox(trId("player.render_probe_traced", "Ray-traced probes"),
-                                    &traced)) {
-                    call("render.configure",
-                         {{"probe_producer", traced ? "traced" : "sky_bake"}});
-                }
-                bool bounce = render.value("probe_bounce", false);
-                if (ImGui::Checkbox(trId("player.render_probe_bounce", "Probe multi-bounce"),
-                                    &bounce)) {
-                    call("render.configure", {{"probe_bounce", bounce}});
-                }
-            }
-            ImGui::Unindent(S(20));
-        }
-
-        ImGui::Spacing();
-        if (action(trId("player.render_reset_defaults", "Reset render defaults"),
-                   ImVec2(S(240), 38))) {
-            call("render.reset", json::object());
-        }
-
-        const auto lights = rtapi::listLights();
-        bool hasVisibleLight = false;
-        for (const auto &light : lights) {
-            if (light.visible) {
-                hasVisibleLight = true;
-                break;
-            }
-        }
-        if (hasVisibleLight) {
-            ImGui::Spacing();
-            ImGui::Separator();
-            label(tr("player.scene_lights_shadows", "SCENE LIGHTS"), violet);
-            for (const auto &light : lights) {
-                if (!light.visible) {
-                    continue;
-                }
-                const std::string displayName =
-                    light.name.empty() ? ("Light #" + std::to_string(light.index)) : light.name;
-                const std::string typeTag = " [" + light.type + "]";
-                ImGui::PushID(light.index);
-                bool castShadows = light.cast_shadows;
-                if (ImGui::Checkbox(trId("player.light_cast_shadows", "Cast Shadows"),
-                                    &castShadows)) {
-                    const auto result = rtapi::setLightCastShadows(light.index, castShadows);
-                    ui.error = result.ok ? "" : result.error;
-                }
-                ImGui::SameLine();
-                label(displayName.c_str());
-                ImGui::SameLine(0.0f, 0.0f);
-                label(typeTag.c_str(), muted);
-                if (light.type == "point" || light.type == "spot" || light.type == "area") {
-                    float falloff = light.distance_falloff;
-                    ImGui::Indent(S(24));
-                    ImGui::SetNextItemWidth(S(160));
-                    if (ImGui::SliderFloat(trId("player.light_distance_falloff", "Falloff"),
-                                           &falloff, 0.0f, 2.0f, "%.2f")) {
-                        const auto result = rtapi::setLightDistanceFalloff(light.index, falloff);
-                        ui.error = result.ok ? "" : result.error;
-                    }
-                    ImGui::Unindent(S(24));
-                }
-                ImGui::PopID();
-            }
-        }
+        renderSettings(ui.status["render"]);
     }
 }
 

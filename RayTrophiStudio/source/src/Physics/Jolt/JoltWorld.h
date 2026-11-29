@@ -205,6 +205,7 @@ public:
 
     // Body state (RT types; transforms are rotation+translation, no scale)
     Matrix4x4 getBodyTransform(JoltBodyHandle handle) const;
+    bool getBodyWorldBounds(JoltBodyHandle handle, Vec3& minimum, Vec3& maximum) const;
     void setBodyTransform(JoltBodyHandle handle, const Matrix4x4& transform);
     Vec3 getBodyPosition(JoltBodyHandle handle) const;
     Vec3 getBodyLinearVelocity(JoltBodyHandle handle) const;

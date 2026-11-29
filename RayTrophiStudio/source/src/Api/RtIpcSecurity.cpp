@@ -429,6 +429,9 @@ uint32_t requiredCapabilities(const std::string& method) {
     // a read-capability agent could not use the one method that tells it where a
     // surface actually is.
     if (method == "scene.raycast") return Read;
+    if (method == "blueprint.patch" || method == "blueprint.export" ||
+        method == "blueprint.from_yaml" ||
+        method == "prefab.list") return Read;
     // Teshis, yalnizca OKUR: kamera isinini kurar, iki secim yolunu ayri ayri
     // sorar ve cevaplarini raporlar. Hicbir secimi DEGISTIRMEZ -- degistirseydi
     // olctugu durumu bozan bir enstruman olurdu.
@@ -570,7 +573,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     // which cost 14 write methods; scripts/audit_ipc_capabilities.py now diffs
     // the two files so the pair cannot drift apart again.
     static const char* namespaces[] = {
-        "input.", "game.", "hud.",
+        "input.", "game.", "hud.", "blueprint.", "prefab.",
         "uv.",
         "scene.", "select.", "material.", "lights.", "timeline.", "camera.", "spline.", "geometry_cache.", "mesh.profile.",
         "world.", "post.", "anim.", "rig.", "nodes.", "modifiers.",

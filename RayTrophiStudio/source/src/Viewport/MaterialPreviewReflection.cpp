@@ -246,7 +246,9 @@ void VulkanBackendAdapter::resetReflectionFrame(uint32_t width, uint32_t height)
 }
 
 void VulkanBackendAdapter::prepareReflectionFrame() {
-    if (!m_reflectionSettings.enabled || !m_reflection) return;
+    if (!allowsPresentationRayFusionAS() || !m_reflectionSettings.enabled || !m_reflection) {
+        return;
+    }
     auto& s = *m_reflection;
     if (!s.width || !s.height) { s.reason = "viewport has no extent"; return; }
     if (m_viewportMode != ViewportMode::MaterialPreview ||
@@ -429,7 +431,9 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
         return;
     }
 
-    const VkAccelerationStructureKHR tlas = m_device->getTLASHandle();
+    const VkAccelerationStructureKHR tlas = allowsPresentationRayFusionAS()
+        ? m_device->getTLASHandle()
+        : VK_NULL_HANDLE;
     if (tlas == VK_NULL_HANDLE) { s.reason = "scene acceleration structure is unavailable"; return; }
     VkWriteDescriptorSetAccelerationStructureKHR as{};
     as.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR;

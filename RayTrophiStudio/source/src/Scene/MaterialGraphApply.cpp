@@ -65,7 +65,7 @@ bool publishVolumeProgram(UIContext& ctx, const std::string& material_name,
 
 GraphApplyReport applyMaterialGraph(UIContext& ctx, MaterialNodeGraphV2& graph,
                                     PrincipledBSDF* material, unsigned short material_id,
-                                    bool mark_project_modified) {
+                                    bool mark_project_modified, bool require_valid_volume) {
     GraphApplyReport report;
 
     const MaterialGraphResult res = evaluateMaterialGraph(graph, material);
@@ -74,9 +74,21 @@ GraphApplyReport applyMaterialGraph(UIContext& ctx, MaterialNodeGraphV2& graph,
     report.ok = res.ok;
     if (!res.ok || !material) return report;
 
-    report.texture_changed = applyShadeStateToMaterial(res.state, *material);
+    VolumeGraphResult volumeResult;
+    if (require_valid_volume) {
+        volumeResult = evaluateVolumeMaterialGraph(graph);
+        if (!volumeResult.ok) {
+            report.ok = false;
+            report.errors.insert(report.errors.end(), volumeResult.errors.begin(),
+                                 volumeResult.errors.end());
+            return report;
+        }
+    }
 
-    const VolumeGraphResult volumeResult = evaluateVolumeMaterialGraph(graph);
+    report.texture_changed = applyShadeStateToMaterial(res.state, *material);
+    if (!require_valid_volume) {
+        volumeResult = evaluateVolumeMaterialGraph(graph);
+    }
     if (volumeResult.ok) {
         publishVolumeProgram(ctx, material->materialName, volumeResult.program);
         if (volumeResult.program.density_noise_enabled && ctx.render_settings.use_optix) {

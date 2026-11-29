@@ -8,7 +8,8 @@ template<class Dict> Dict upscaleDictionary(bool synchronize = true) {
     Dict out;
     out["mode"] = settings.mode == UpscaleMode::Off ? "off" :
         settings.mode == UpscaleMode::Fsr ? "fsr" : "auto";
-    const char* quality[] = {"quality", "balanced", "performance", "ultra_performance"};
+    const char* quality[] = {
+        "quality", "balanced", "performance", "ultra_performance", "native_aa"};
     out["quality"] = quality[static_cast<int>(settings.quality) - 1];
     out["sharpness"] = settings.sharpness;
     out["rejection_reactive"] = settings.rejection_reactive;

@@ -14,11 +14,18 @@
 #include "Api/RtApiExternalBody.h"
 #include "Api/RtApiGame.h"
 #include "Api/RtApiPaintWet.h"
+#include "Api/RtApiMotion.h"
+#include "Api/RtApiPresentationTier.h"
+#include "Api/RtApiRealtimeDenoiser.h"
+#include "Api/RtApiUpscale.h"
+#include "Core/RuntimeFrameStep.h"
 #include "Audio/AudioService.h"
 #include "UIContext.h"
 #include "scene_data.h"
 #include "TriangleMesh.h"
 #include "Input/ExternalBodyRigMath.h"
+#include "Input/BodyPoseRuntime.h"
+#include "Core/PlayerBoundedCamera.h"
 #include <SDL.h>
 #include <algorithm>
 #include <chrono>
@@ -151,13 +158,96 @@ ScanResult scan(const json &roots) {
     });
     return result;
 }
+// Floor calibration v2 (docs/dev/PLAYER_BODY_ROOM_MAPPING.md): NAMED corners in camera space
+// (front = edge nearest the camera, left/right = the unmirrored camera image). Room X runs
+// left -> right, Z from the back edge (0) to the front edge, Y up - a right-handed frame, so
+// a placement is a plain rotation. v1 files (corners "1..4", any order) are not ready: their
+// axes depended on click order and twice put X into the depth.
+constexpr const char *kCornerNames[] = {"back_left", "back_right", "front_right", "front_left"};
+
+// The picture size after the rotation: what the operator clicks on and the bridge tracks.
+json uprightSize(const json &camera) {
+    const int rotation = camera.value("rotation", 0);
+    return rotation == 90 || rotation == 270 ? json::array({camera["height"], camera["width"]})
+                                             : json::array({camera["width"], camera["height"]});
+}
+
 bool calibrationReady(const json &camera) {
     const auto document = read(projectPathFromUtf8(camera.value("calibration", "")));
-    return document.is_object() && document.contains("device_id") &&
-           document["device_id"] == camera["device_id"] && document.contains("image_size") &&
-           document["image_size"] == json::array({camera["width"], camera["height"]}) &&
+    return document.is_object() && document.value("version", 0) == 2 &&
+           document.contains("device_id") && document["device_id"] == camera["device_id"] &&
+           document.value("rotation", 0) == camera.value("rotation", 0) &&
+           document.contains("image_size") && document["image_size"] == uprightSize(camera) &&
            document.contains("points") && document["points"].is_array() &&
            document["points"].size() == 4;
+}
+
+// The saved floor calibration as the panel needs it: rectangle size, advanced angles, the named
+// corner pixels (to edit them again) and how much of the picture the rectangle covers. The panel
+// used to start from 4 x 3 m and 0/0/0 whatever was saved, and a re-save wrote those back.
+json calibrationSummary(const json &camera) {
+    const auto document = read(projectPathFromUtf8(camera.value("calibration", "")));
+    if (!document.is_object() || document.value("version", 0) != 2 ||
+        !document.contains("points") || !document["points"].is_array() ||
+        !document.contains("room_size") || !document["room_size"].is_array() ||
+        document["room_size"].size() != 2 || !document["room_size"][0].is_number() ||
+        !document["room_size"][1].is_number()) {
+        return nullptr;
+    }
+    json corners = json::object();
+    double v_min = 1e9, v_max = -1e9;
+    for (const auto &point : document["points"]) {
+        if (point.contains("corner") && point["corner"].is_string() && point.contains("pixel") &&
+            point["pixel"].is_array() && point["pixel"].size() == 2 &&
+            point["pixel"][0].is_number() && point["pixel"][1].is_number()) {
+            corners[point["corner"].get<std::string>()] = point["pixel"];
+            v_min = std::min(v_min, point["pixel"][1].get<double>());
+            v_max = std::max(v_max, point["pixel"][1].get<double>());
+        }
+    }
+    const auto angle = [&](const char *name) {
+        return document.contains(name) && document[name].is_number() ? document[name].get<double>()
+                                                                       : 0.0;
+    };
+    const double height = uprightSize(camera)[1].get<double>();
+    return {{"room_size", document["room_size"]},
+            {"corners", corners},
+            // Share of the picture height the rectangle spans; below ~25 % positions get shaky.
+            {"coverage", corners.size() == 4 ? (v_max - v_min) / std::max(1.0, height) : 0.0},
+            {"camera_pitch_degrees", angle("camera_pitch_degrees")},
+            {"camera_roll_degrees", angle("camera_roll_degrees")}};
+}
+
+// A new capture mode with the SAME picture shape (e.g. 640x480 -> 1280x960) keeps the floor:
+// corner pixels scale with the picture, the room does not change. Rewrites the saved file and
+// returns true; a different shape (4:3 -> 16:9 crops or pads differently per driver) returns
+// false and the operator recalibrates.
+bool rescaleCalibration(const json &camera, const json &old_size) {
+    const auto path = projectPathFromUtf8(camera.value("calibration", ""));
+    auto document = read(path);
+    const auto size = uprightSize(camera);
+    if (!document.is_object() || document.value("version", 0) != 2 ||
+        !document.contains("image_size") || document["image_size"] != old_size ||
+        !document.contains("points") || !document["points"].is_array()) {
+        return false;
+    }
+    const double old_w = old_size[0].get<double>(), old_h = old_size[1].get<double>();
+    const double new_w = size[0].get<double>(), new_h = size[1].get<double>();
+    if (std::abs(old_w / old_h - new_w / new_h) > 0.01 * (new_w / new_h)) {
+        return false;
+    }
+    for (auto &point : document["points"]) {
+        if (!point.contains("pixel") || !point["pixel"].is_array() || point["pixel"].size() != 2 ||
+            !point["pixel"][0].is_number() || !point["pixel"][1].is_number()) {
+            return false;
+        }
+        point["pixel"] = {std::min(point["pixel"][0].get<double>() * new_w / old_w, new_w - 1),
+                          std::min(point["pixel"][1].get<double>() * new_h / old_h, new_h - 1)};
+    }
+    document["image_size"] = size;
+    std::ofstream stream(path, std::ios::binary);
+    stream << document.dump(2);
+    return static_cast<bool>(stream);
 }
 
 void validateCamera(const json &candidate) {
@@ -180,6 +270,10 @@ void validateCamera(const json &candidate) {
                 std::string("Invalid ") + key);
     }
     require(candidate["mirror"].is_boolean(), "mirror must be boolean");
+    require(candidate["rotation"].is_number_integer() &&
+                (candidate["rotation"] == 0 || candidate["rotation"] == 90 ||
+                 candidate["rotation"] == 180 || candidate["rotation"] == 270),
+            "rotation must be 0, 90, 180 or 270");
     require(candidate.contains("calibration") && candidate["calibration"].is_string(),
             "calibration must be a path string");
 }
@@ -211,6 +305,9 @@ struct State {
                           {"people", 4},
                           {"confidence", 0.5},
                           {"mirror", false},
+                          // Degrees clockwise that turn the camera picture upright (a camera
+                          // mounted on its side). Calibration and tracking use the upright size.
+                          {"rotation", 0},
                           {"calibration", ""}}},
                         {"appearance", "camera"},
                         {"avatar_profiles", json::object()},
@@ -218,7 +315,10 @@ struct State {
                         {"display", json::object()},
                         {"render", json::object()},
                         {"audio", json::object()},
-                        {"monitor", json::object()}};
+                        {"monitor", json::object()},
+                        // project path -> {center:[x,z], yaw_degrees}: where the calibrated
+                        // floor sits in that game's scene. Missing = floor centre at origin.
+                        {"room_placement", json::object()}};
     json launch_display = json::object();
     ScanResult library;
     std::future<ScanResult> scanning;
@@ -239,6 +339,11 @@ struct State {
 #endif
     std::string audio_project;
     std::string render_project;
+    // Device-aware FSR/SVGF choice: re-resolved when the active presentation
+    // tier, display height, quality tier or the saved preference changes.
+    std::string smart_key;
+    json smart_resolved = json::object();
+    int smart_tick = 0;
     UIContext *context = nullptr;
     fs::path settings = fs::absolute("player_operator.json");
     void load() {
@@ -253,7 +358,7 @@ struct State {
                 saved["version"].is_number_integer() && saved["version"].get<int>() == 1) {
                 for (const char *name : {"roots", "appearance", "avatar_profiles",
                                          "avatar_assignments", "display", "render", "audio",
-                                         "monitor", "locale"}) {
+                                         "monitor", "locale", "room_placement"}) {
                     if (saved.contains(name) && saved[name].type() == preferences[name].type()) {
                         preferences[name] = saved[name];
                         saved_locale |= std::string(name) == "locale";
@@ -370,6 +475,78 @@ json characters(State &s, UIContext &context) {
     return result;
 }
 
+// Where the calibrated floor sits in the current game's scene; the camera worker applies it to
+// every joint before poses reach Player. Saved per project as {mode, center, yaw_degrees,
+// step_scale}. mode "auto" (also when nothing is saved) follows the scene camera's home pose,
+// the broadcast model: the game camera stands where the webcam stands, so the room's front edge
+// faces it and the room centre goes to where it looks on the floor. "manual" uses center/yaw.
+// The result always carries the resolved center/yaw plus mirror (the camera mirror setting:
+// one mirror for preview, positions and cutout).
+json roomPlacement(const State &s) {
+    const auto &all = s.preferences["room_placement"];
+    json saved = !s.current_project.empty() && all.contains(s.current_project) &&
+                         all[s.current_project].is_object()
+                     ? all[s.current_project]
+                     : json::object();
+    const auto number = [&](const char *name, double fallback) {
+        return saved.contains(name) && saved[name].is_number() ? saved[name].get<double>()
+                                                               : fallback;
+    };
+    const bool manual = saved.value("mode", json("auto")) == "manual";
+    json result = {{"mode", manual ? "manual" : "auto"},
+                   {"step_scale", std::clamp(number("step_scale", 1.0), 1.0, 2.0)},
+                   {"mirror", s.preferences["camera"].value("mirror", false)}};
+    if (manual) {
+        const auto center = saved.value("center", json::array({0.0, 0.0}));
+        const bool valid = center.is_array() && center.size() == 2 && center[0].is_number() &&
+                           center[1].is_number();
+        result["center"] = valid ? center : json::array({0.0, 0.0});
+        result["yaw_degrees"] = number("yaw_degrees", 0.0);
+        return result;
+    }
+    const auto &camera = boundedCamera();
+    if (!camera.home_captured) {
+        result["center"] = {0.0, 0.0};
+        result["yaw_degrees"] = 0.0;
+        result["auto_source"] = "no_scene_camera";
+        return result;
+    }
+    const Vec3 from = camera.home_pos, forward = camera.home_forward;
+    // Where the home view meets the floor (y = 0); a level or upward view uses the focus point.
+    Vec3 look = from + forward * camera.home_focus;
+    if (forward.y < -1e-3f) {
+        const float t = -from.y / forward.y;
+        if (t > 0.0f && t < 50.0f) {
+            look = from + forward * t;
+        }
+    }
+    const float fx = forward.x, fz = forward.z;
+    const float flat = std::sqrt(fx * fx + fz * fz);
+    // Room +X (camera right) -> scene camera right, room +Z (toward the webcam) -> toward the
+    // scene camera: (cos, -sin) = right = (-fz, fx), so yaw = atan2(-fx, -fz).
+    result["yaw_degrees"] =
+        flat > 1e-4f ? std::atan2(-fx / flat, -fz / flat) * 180.0 / 3.14159265358979 : 0.0;
+    result["center"] = {look.x, look.z};
+    result["auto_source"] = "scene_camera";
+    return result;
+}
+
+// The scene-space play area the placement produces (published while tracking runs).
+Input::BodyPlayArea playArea(const json &placement, const json &summary) {
+    Input::BodyPlayArea area;
+    if (!summary.is_object()) {
+        return area;
+    }
+    const double scale = placement.value("step_scale", 1.0);
+    area.valid = true;
+    area.center_x = placement["center"][0].get<float>();
+    area.center_z = placement["center"][1].get<float>();
+    area.width = static_cast<float>(summary["room_size"][0].get<double>() * scale);
+    area.depth = static_cast<float>(summary["room_size"][1].get<double>() * scale);
+    area.yaw_degrees = placement["yaw_degrees"].get<float>();
+    return area;
+}
+
 json renderStatusSnapshot(const State &s) {
     const auto quality = rtapi::viewportQuality();
     const auto lighting = rtapi::viewportPreviewLighting();
@@ -393,14 +570,58 @@ json renderStatusSnapshot(const State &s) {
         {"probe_producer_actual", probe.producer},
         {"probe_follow_camera", probe.follow_camera},
         {"probe_bounce", probe.bounce.requested},
+        {"upscale", s.preferences["render"].value("upscale", std::string("auto"))},
+        {"upscale_quality",
+         s.preferences["render"].value("upscale_quality", std::string("auto"))},
+        {"denoiser", s.preferences["render"].value("denoiser", std::string("auto"))},
+        // What "auto" resolved to on this device right now, and why; plus the
+        // observed engine state, which can differ (missing DLL, tier fallback).
+        {"smart", s.smart_resolved},
+        {"fsr_active", rtapi::upscaleStats(false).active},
+        {"svgf_enabled", rtapi::realtimeDenoiserSettings().enabled},
         {"saved", s.preferences["render"]},
     };
+}
+
+bool oneOf(const std::string &value, std::initializer_list<const char *> options) {
+    for (const char *option : options) {
+        if (value == option) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void validateRenderConfig(const json &config) {
     keys(config, {"quality", "preview_lighting", "taa", "taa_samples", "dof",
                   "rt_shadow", "depth_prepass", "probe_enabled", "probe_producer",
-                  "probe_follow_camera", "probe_bounce"});
+                  "probe_follow_camera", "probe_bounce", "presentation_tier", "upscale",
+                  "upscale_quality", "denoiser"});
+    if (config.contains("presentation_tier")) {
+        require(config["presentation_tier"].is_string() &&
+                    oneOf(config["presentation_tier"].get<std::string>(),
+                          {"automatic", "fast_raster", "hybrid_rayfusion_rt", "full_vulkan_rt"}),
+                "presentation_tier must be automatic, fast_raster, hybrid_rayfusion_rt or "
+                "full_vulkan_rt");
+    }
+    if (config.contains("upscale")) {
+        require(config["upscale"].is_string() &&
+                    oneOf(config["upscale"].get<std::string>(), {"auto", "off", "fsr"}),
+                "upscale must be auto, off or fsr");
+    }
+    if (config.contains("upscale_quality")) {
+        require(config["upscale_quality"].is_string() &&
+                    oneOf(config["upscale_quality"].get<std::string>(),
+                          {"auto", "quality", "balanced", "performance", "ultra_performance",
+                           "native_aa"}),
+                "upscale_quality must be auto, quality, balanced, performance or "
+                "ultra_performance or native_aa");
+    }
+    if (config.contains("denoiser")) {
+        require(config["denoiser"].is_string() &&
+                    oneOf(config["denoiser"].get<std::string>(), {"auto", "off", "svgf"}),
+                "denoiser must be auto, off or svgf");
+    }
     if (config.contains("quality")) {
         require(config["quality"].is_string(), "quality must be a string");
         const auto q = config["quality"].get<std::string>();
@@ -494,6 +715,145 @@ void applyRenderSettings(State &s, const json &patch) {
     if (patch.contains("probe_bounce")) {
         rtapi::setRayFusionProbeBounce(patch["probe_bounce"].get<bool>());
     }
+    if (patch.contains("presentation_tier")) {
+        json ignored;
+        const auto res =
+            rtapi::setPresentationTier(patch["presentation_tier"].get<std::string>(), ignored);
+        require(res.ok, res.error);
+    }
+    // upscale / upscale_quality / denoiser are applied by applySmartRender,
+    // which needs the whole saved preference plus the live device state.
+}
+
+struct SmartRenderInputs {
+    std::string active_tier;
+    uint32_t display_h = 0;
+    AppRuntime::RuntimeQualityTier tier = AppRuntime::RuntimeQualityTier::DesktopBalanced;
+    bool mobile = false;
+};
+
+std::string renderPreference(const json &render, const char *key) {
+    const auto it = render.find(key);
+    return it != render.end() && it->is_string() ? it->get<std::string>() : std::string("auto");
+}
+
+// Policy for "auto" (explicit choices always win):
+// - Low-power devices (Android, mobile_low_power tier): FSR and SVGF off. The
+//   FSR runtime is a Windows DLL and SVGF costs several ms on mobile GPUs.
+// - Full Vulkan RT: SVGF on (the traced image is noisy without it) and FSR on;
+//   FSR quality steps down with display height (>=2000 px performance, >=1400
+//   balanced, else quality) and one step up on desktop_high.
+// - Hybrid raster: SVGF does not apply. FSR only at >=1400 px or on
+//   desktop_high; below that TAA is cheaper for the same picture.
+// - Fast raster / automatic legacy path: FSR and SVGF off (TAA path).
+json resolveSmartRender(const json &render, const SmartRenderInputs &in) {
+    using AppRuntime::RuntimeQualityTier;
+    const bool lowPower = in.mobile || in.tier == RuntimeQualityTier::MobileLowPower;
+    const bool fullRt = in.active_tier == "full_vulkan_rt";
+    const bool hybrid = in.active_tier == "hybrid_rayfusion_rt";
+    std::string quality = in.display_h >= 2000 ? "performance"
+                          : in.display_h >= 1400 ? "balanced"
+                                                 : "quality";
+    if (in.tier == RuntimeQualityTier::DesktopHigh) {
+        quality = quality == "performance" ? "balanced" : "quality";
+    }
+    std::string upscale = "off";
+    std::string reason;
+    if (lowPower) {
+        reason = "low-power device: FSR and SVGF stay off";
+    } else if (fullRt) {
+        upscale = "fsr";
+        reason = "full RT: SVGF denoises and FSR upscales the traced image";
+    } else if (hybrid && (in.display_h >= 1400 || in.tier == RuntimeQualityTier::DesktopHigh)) {
+        upscale = "fsr";
+        reason = "hybrid raster at high resolution: FSR replaces TAA";
+    } else if (hybrid) {
+        reason = "hybrid raster below 1440p: TAA is cheaper than FSR";
+    } else {
+        reason = "raster path: TAA, no upscaling or SVGF";
+    }
+    std::string denoiser = fullRt && !lowPower ? "svgf" : "off";
+
+    const auto upscalePref = renderPreference(render, "upscale");
+    const auto qualityPref = renderPreference(render, "upscale_quality");
+    const auto denoiserPref = renderPreference(render, "denoiser");
+    if (upscalePref != "auto") upscale = upscalePref;
+    if (qualityPref != "auto") quality = qualityPref;
+    if (denoiserPref != "auto") denoiser = denoiserPref;
+    return {{"upscale", upscale},
+            {"upscale_quality", quality},
+            {"denoiser", denoiser},
+            {"upscale_auto", upscalePref == "auto"},
+            {"upscale_quality_auto", qualityPref == "auto"},
+            {"denoiser_auto", denoiserPref == "auto"},
+            {"reason", reason},
+            {"active_tier", in.active_tier},
+            {"display_h", in.display_h},
+            {"device_tier", AppRuntime::qualityTierName(in.tier)}};
+}
+
+const char *upscaleQualityName(VulkanRT::UpscaleQuality quality) {
+    switch (quality) {
+    case VulkanRT::UpscaleQuality::Balanced: return "balanced";
+    case VulkanRT::UpscaleQuality::Performance: return "performance";
+    case VulkanRT::UpscaleQuality::UltraPerformance: return "ultra_performance";
+    case VulkanRT::UpscaleQuality::NativeAA: return "native_aa";
+    default: return "quality";
+    }
+}
+
+// Never throws: called from the frame tick. Failures land in s.error and in
+// the resolved block so the panel and IPC show them instead of a silent no-op.
+void applySmartRender(State &s, bool force) {
+    json presentation;
+    if (!rtapi::getPresentationStatus(presentation).ok) {
+        return;
+    }
+    SmartRenderInputs in;
+    in.active_tier = presentation.value("active_tier", std::string("automatic"));
+    in.display_h = rtapi::upscaleStats(false).display_h;
+    in.tier = AppRuntime::currentQualityTier();
+#ifdef __ANDROID__
+    in.mobile = true;
+#endif
+    const json &render = s.preferences["render"];
+    const std::string key = in.active_tier + "|" + std::to_string(in.display_h) + "|" +
+        AppRuntime::qualityTierName(in.tier) + "|" + renderPreference(render, "upscale") + "|" +
+        renderPreference(render, "upscale_quality") + "|" + renderPreference(render, "denoiser");
+    if (!force && key == s.smart_key) {
+        return;
+    }
+    s.smart_key = key;
+    json resolved = resolveSmartRender(render, in);
+    std::string failure;
+    const auto upscale = resolved["upscale"].get<std::string>();
+    const auto quality = resolved["upscale_quality"].get<std::string>();
+    const auto denoiser = resolved["denoiser"].get<std::string>();
+    if (upscale != "off" || denoiser != "off") {
+        // FSR refuses to run without the motion AOV and SVGF needs it as well.
+        const auto motion = rtapi::setMotion(true, std::nullopt);
+        if (!motion.ok) failure = motion.error;
+    }
+    const auto current = rtapi::upscaleSettings();
+    const bool currentOn = current.mode != VulkanRT::UpscaleMode::Off;
+    // setUpscale resets accumulation: only call it on a real change.
+    if (failure.empty() && ((upscale != "off") != currentOn ||
+                            (upscale != "off" && quality != upscaleQualityName(current.quality)))) {
+        const auto result = rtapi::setUpscale(upscale, quality, std::nullopt, std::nullopt);
+        if (!result.ok) failure = result.error;
+    }
+    if (failure.empty() &&
+        (denoiser == "svgf") != rtapi::realtimeDenoiserSettings().enabled) {
+        const auto result = rtapi::setRealtimeDenoiser(denoiser, std::nullopt, std::nullopt,
+                                                       std::nullopt, std::nullopt, std::nullopt,
+                                                       std::nullopt);
+        if (!result.ok) failure = result.error;
+    }
+    if (!failure.empty()) {
+        resolved["error"] = failure;
+        s.error = "Smart render setting unavailable: " + failure;
+    }
+    s.smart_resolved = std::move(resolved);
 }
 
 void restoreRenderSettings(State &s) {
@@ -514,6 +874,7 @@ void restoreRenderSettings(State &s) {
     } catch (const std::exception &error) {
         s.error = std::string("Saved render setting unavailable: ") + error.what();
     }
+    applySmartRender(s, true);
 }
 } // namespace
 
@@ -546,6 +907,7 @@ void tickPlayerOperator() {
     const bool active = s.camera.status().value("active", false);
     if (s.camera_was_active && !active) {
         rtapi::clearBodyPoses();
+        Input::setBodyPlayArea({}); // games fall back to their own room
         if (s.camera_owns_card) {
             setRuntimeDisplay({{"video_card", false}});
             s.camera_owns_card = false;
@@ -610,6 +972,11 @@ void tickPlayerOperator() {
         s.render_restored = true;
         s.render_project = s.current_project;
         restoreRenderSettings(s);
+    } else if (++s.smart_tick >= 30) {
+        // The active tier can change without a settings call (a full RT
+        // fallback, a device that loses ray query); re-resolve "auto" cheaply.
+        s.smart_tick = 0;
+        applySmartRender(s, false);
     }
     if (!s.pending_open.empty()) {
         const auto path = std::exchange(s.pending_open, std::string());
@@ -767,6 +1134,16 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             }
             output["language"] = Localization::status();
             output["calibration_ready"] = calibrationReady(s.preferences["camera"]);
+            output["calibration_summary"] = calibrationSummary(s.preferences["camera"]);
+            output["room_placement"] = roomPlacement(s);
+            output["room_placement"]["saved"] =
+                s.preferences["room_placement"].contains(s.current_project);
+            const auto area = Input::bodyPlayArea();
+            output["play_area"] = area.valid
+                ? json{{"center", {area.center_x, area.center_z}},
+                       {"size", {area.width, area.depth}},
+                       {"yaw_degrees", area.yaw_degrees}}
+                : json(nullptr);
             output["monitors"] = json::array();
             for (int index = 0; index < SDL_GetNumVideoDisplays(); ++index) {
                 const auto *name = SDL_GetDisplayName(index);
@@ -829,16 +1206,20 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                 return result;
             }
         } else if (operation == "camera.configure") {
-            keys(config, {"device_id", "width", "height", "fps", "people", "confidence", "mirror"});
+            keys(config, {"device_id", "width", "height", "fps", "people", "confidence", "mirror",
+                          "rotation"});
             require(!s.camera.status().value("active", false),
                     "Stop camera input before changing its settings");
             auto candidate = s.preferences["camera"];
             candidate.update(config);
             validateCamera(candidate);
-            for (const auto *key : {"device_id", "width", "height"}) {
-                if (candidate[key] != s.preferences["camera"][key]) {
-                    candidate["calibration"] = "";
-                }
+            const auto &previous = s.preferences["camera"];
+            if (candidate["device_id"] != previous["device_id"] ||
+                candidate["rotation"] != previous["rotation"]) {
+                candidate["calibration"] = "";
+            } else if (uprightSize(candidate) != uprightSize(previous) &&
+                       !rescaleCalibration(candidate, uprightSize(previous))) {
+                candidate["calibration"] = "";
             }
             s.preferences["camera"] = candidate;
             s.save();
@@ -899,6 +1280,11 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             request["worker"] = projectPathToUtf8(worker);
             request["model"] = projectPathToUtf8(model);
             request["tracking"] = tracking;
+            const auto placement = roomPlacement(s);
+            request["room_placement"] = {{"center", placement["center"]},
+                                         {"yaw_degrees", placement["yaw_degrees"]},
+                                         {"mirror", placement["mirror"]},
+                                         {"step_scale", placement["step_scale"]}};
             request["video_card"] = tracking && s.preferences["appearance"] == "camera";
             request["pipe"] = R"(\\.\pipe\RayTrophiPlayer)";
             const bool previous_card = playerVideoCardEnabled();
@@ -918,6 +1304,10 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             }
             s.camera_was_active = true;
             s.camera_owns_card = request["video_card"].get<bool>();
+            if (tracking) {
+                Input::setBodyPlayArea(
+                    playArea(placement, calibrationSummary(s.preferences["camera"])));
+            }
         } else if (operation == "camera.stop") {
             keys(config, {});
             const auto result = s.camera.command("stop", config);
@@ -941,6 +1331,7 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             applyRenderSettings(s, config);
             s.preferences["render"].update(config);
             s.save();
+            applySmartRender(s, true);
             output = renderStatusSnapshot(s);
         } else if (operation == "render.reset") {
             keys(config, {});
@@ -962,8 +1353,10 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                 {"probe_enabled", false},
                 {"probe_follow_camera", false},
                 {"probe_bounce", false},
+                {"presentation_tier", "automatic"},
             };
             applyRenderSettings(s, resetDefaults);
+            applySmartRender(s, true);
             output = renderStatusSnapshot(s);
         } else if (operation == "display.monitor") {
             keys(config, {"index"});
@@ -982,58 +1375,81 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             require(!camera_state.value("active", false) ||
                         camera_state.value("state", "") == "preview",
                     "Stop tracking before saving a new floor calibration");
-            keys(config,
-                 {"points", "camera_yaw_degrees", "camera_pitch_degrees", "camera_roll_degrees"});
-            auto document = config;
+            // config: corners {back_left, back_right, front_right, front_left: [u, v] camera
+            // pixels, unmirrored}, room_size [width, depth] metres, optional advanced
+            // camera_pitch_degrees / camera_roll_degrees. The room coordinates are assigned
+            // here from the corner NAMES, so click order can no longer turn the axes.
+            keys(config, {"corners", "room_size", "camera_pitch_degrees", "camera_roll_degrees"});
             const auto &camera = s.preferences["camera"];
             require(!camera.value("device_id", "").empty(), "Select a camera before calibration");
-            require(document.contains("points") && document["points"].is_array() &&
-                        document["points"].size() == 4,
-                    "Choose four measured floor corners");
-            for (const auto &point : document["points"]) {
-                for (const auto *name : {"pixel", "room_xz"}) {
-                    require(point.contains(name) && point[name].is_array() &&
-                                point[name].size() == 2,
-                            "Calibration points require pixel and room_xz pairs");
-                    for (const auto &value : point[name]) {
-                        require(value.is_number() && std::isfinite(value.get<double>()) &&
-                                    std::abs(value.get<double>()) < 10000,
-                                "Invalid calibration coordinate");
-                    }
-                }
-                require(point["pixel"][0].get<double>() >= 0 &&
-                            point["pixel"][0].get<double>() < camera["width"].get<int>() &&
-                            point["pixel"][1].get<double>() >= 0 &&
-                            point["pixel"][1].get<double>() < camera["height"].get<int>(),
+            require(config.contains("corners") && config["corners"].is_object() &&
+                        config["corners"].size() == 4,
+                    "Mark the four named floor corners");
+            require(config.contains("room_size") && config["room_size"].is_array() &&
+                        config["room_size"].size() == 2 && config["room_size"][0].is_number() &&
+                        config["room_size"][1].is_number(),
+                    "room_size must be [width, depth] in metres");
+            const double width = config["room_size"][0].get<double>();
+            const double depth = config["room_size"][1].get<double>();
+            require(std::isfinite(width) && std::isfinite(depth) && width >= 0.2 &&
+                        depth >= 0.2 && width <= 30 && depth <= 30,
+                    "Floor width and depth must be 0.2..30 m");
+            std::map<std::string, std::pair<double, double>> pixel;
+            for (const auto *name : kCornerNames) {
+                require(config["corners"].contains(name), std::string("Missing corner ") + name);
+                const auto &p = config["corners"][name];
+                require(p.is_array() && p.size() == 2 && p[0].is_number() && p[1].is_number() &&
+                            std::isfinite(p[0].get<double>()) && std::isfinite(p[1].get<double>()),
+                        "Corner pixels must be [u, v]");
+                const double u = p[0].get<double>(), v = p[1].get<double>();
+                const auto upright = uprightSize(camera);
+                require(u >= 0 && u < upright[0].get<int>() && v >= 0 &&
+                            v < upright[1].get<int>(),
                         "Floor corner is outside the camera image");
+                pixel[name] = {u, v};
             }
-            // Reject duplicate/collinear correspondences before publishing the document.
-            for (const auto *name : {"pixel", "room_xz"}) {
-                for (int omitted = 0; omitted < 4; ++omitted) {
-                    std::vector<json> triangle;
-                    for (int i = 0; i < 4; ++i) {
-                        if (i != omitted) {
-                            triangle.push_back(document["points"][i][name]);
-                        }
-                    }
-                    const double ax = triangle[1][0].get<double>() - triangle[0][0].get<double>();
-                    const double ay = triangle[1][1].get<double>() - triangle[0][1].get<double>();
-                    const double bx = triangle[2][0].get<double>() - triangle[0][0].get<double>();
-                    const double by = triangle[2][1].get<double>() - triangle[0][1].get<double>();
-                    require(std::abs(ax * by - ay * bx) > 1e-6,
-                            "Floor corners must be distinct and must not be collinear");
-                }
+            // The names must match the picture, or the axes come out turned or mirrored.
+            require((pixel["front_left"].second + pixel["front_right"].second) * 0.5 >
+                        (pixel["back_left"].second + pixel["back_right"].second) * 0.5 + 2.0,
+                    "Front corners must be lower in the picture than back corners (front = "
+                    "nearest the camera)");
+            require(pixel["front_left"].first < pixel["front_right"].first &&
+                        pixel["back_left"].first < pixel["back_right"].first,
+                    "Left corners must be left of right corners");
+            // Convex, non-degenerate quad in corner order (consistent turn direction).
+            double turn = 0.0;
+            for (int i = 0; i < 4; ++i) {
+                const auto &a = pixel[kCornerNames[i]];
+                const auto &b = pixel[kCornerNames[(i + 1) % 4]];
+                const auto &c = pixel[kCornerNames[(i + 2) % 4]];
+                const double cross = (b.first - a.first) * (c.second - b.second) -
+                                     (b.second - a.second) * (c.first - b.first);
+                require(std::abs(cross) > 1.0 && (turn == 0.0 || (cross > 0) == (turn > 0)),
+                        "Floor corners must form a convex four-sided shape");
+                turn = cross;
             }
-            for (const auto *name :
-                 {"camera_yaw_degrees", "camera_pitch_degrees", "camera_roll_degrees"}) {
-                if (!document.contains(name)) {
-                    document[name] = 0.0;
-                }
-                require(document[name].is_number() && std::isfinite(document[name].get<double>()) &&
-                            std::abs(document[name].get<double>()) <= 360,
-                        "Invalid camera orientation");
+            const std::map<std::string, std::pair<double, double>> room = {
+                {"back_left", {0.0, 0.0}},
+                {"back_right", {width, 0.0}},
+                {"front_right", {width, depth}},
+                {"front_left", {0.0, depth}}};
+            json document = {{"version", 2}, {"room_size", {width, depth}}};
+            document["points"] = json::array();
+            for (const auto *name : kCornerNames) {
+                document["points"].push_back(
+                    {{"corner", name},
+                     {"pixel", {pixel[name].first, pixel[name].second}},
+                     {"room_xz", {room.at(name).first, room.at(name).second}}});
             }
-            document["image_size"] = {camera["width"], camera["height"]};
+            for (const auto *name : {"camera_pitch_degrees", "camera_roll_degrees"}) {
+                const json value = config.contains(name) ? config[name] : json(0.0);
+                require(value.is_number() && std::isfinite(value.get<double>()) &&
+                            std::abs(value.get<double>()) <= 90,
+                        "Camera pitch and roll must be within -90..90 degrees");
+                document[name] = value;
+            }
+            document["image_size"] = uprightSize(camera);
+            document["rotation"] = camera.value("rotation", 0);
             document["device_id"] = camera["device_id"];
             const auto path = s.settings.parent_path() / "player_floor_calibration.json";
             {
@@ -1044,6 +1460,66 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             s.preferences["camera"]["calibration"] = projectPathToUtf8(path);
             s.save();
             output = {{"ok", true}, {"path", projectPathToUtf8(path)}};
+        } else if (operation == "calibration.placement") {
+            // Places the calibrated floor in the current game's scene. mode "auto" follows the
+            // scene camera; giving center = [x, z] and/or yaw_degrees switches to "manual".
+            // step_scale 1..2 stretches foot positions (limbs keep their size). reset = true
+            // forgets this game's placement (auto, scale 1). Read back via status.
+            keys(config, {"mode", "center", "yaw_degrees", "step_scale", "reset"});
+            require(!s.current_project.empty(), "Open a game before placing the floor");
+            require(!s.camera.status().value("active", false),
+                    "Stop the camera before moving the floor placement");
+            // value() on a non-boolean aborts (exceptions are off): check the type first.
+            require(!config.contains("reset") || config["reset"].is_boolean(),
+                    "reset must be a boolean");
+            if (config.contains("reset") && config["reset"].get<bool>()) {
+                require(config.size() == 1, "reset cannot be combined with other fields");
+                s.preferences["room_placement"].erase(s.current_project);
+            } else {
+                const auto resolved = roomPlacement(s);
+                json placement = {{"mode", resolved["mode"]},
+                                  {"center", resolved["center"]},
+                                  {"yaw_degrees", resolved["yaw_degrees"]},
+                                  {"step_scale", resolved["step_scale"]}};
+                if (config.contains("mode")) {
+                    require(config["mode"] == "auto" || config["mode"] == "manual",
+                            "mode must be auto or manual");
+                    placement["mode"] = config["mode"];
+                }
+                if (config.contains("center") || config.contains("yaw_degrees")) {
+                    require(!config.contains("mode") || config["mode"] == "manual",
+                            "center/yaw_degrees are manual placement");
+                    placement["mode"] = "manual";
+                }
+                if (config.contains("step_scale")) {
+                    require(config["step_scale"].is_number() &&
+                                config["step_scale"].get<double>() >= 1.0 &&
+                                config["step_scale"].get<double>() <= 2.0,
+                            "step_scale must be within 1..2");
+                    placement["step_scale"] = config["step_scale"];
+                }
+                if (config.contains("center")) {
+                    const auto &center = config["center"];
+                    require(center.is_array() && center.size() == 2 && center[0].is_number() &&
+                                center[1].is_number() &&
+                                std::isfinite(center[0].get<double>()) &&
+                                std::isfinite(center[1].get<double>()) &&
+                                std::abs(center[0].get<double>()) <= 10000 &&
+                                std::abs(center[1].get<double>()) <= 10000,
+                            "center must be [x, z] in scene metres");
+                    placement["center"] = center;
+                }
+                if (config.contains("yaw_degrees")) {
+                    require(config["yaw_degrees"].is_number() &&
+                                std::isfinite(config["yaw_degrees"].get<double>()) &&
+                                std::abs(config["yaw_degrees"].get<double>()) <= 360,
+                            "yaw_degrees must be within -360..360");
+                    placement["yaw_degrees"] = config["yaw_degrees"];
+                }
+                s.preferences["room_placement"][s.current_project] = placement;
+            }
+            s.save();
+            output = roomPlacement(s);
         } else if (operation == "audio.configure") {
             keys(config, {"gain", "muted"});
             require(context.scene.audio != nullptr, "Audio service unavailable");

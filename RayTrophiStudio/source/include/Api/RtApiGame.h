@@ -9,12 +9,20 @@ Result postGameEvent(const nlohmann::json &event);
 Result getGameRules(nlohmann::json &output);
 // Registered game modules: {modules, actions[{type,module}], events[{type,module}]}.
 Result gameModules(nlohmann::json &output);
-// Studio play test (Game::PlaytestState): operation start | stop | status.
+// Studio play test: start | stop | status | pause | resume | step | eject | possess.
 // start: live simulation clock, the balloon demo started when its design says
 // autostart (as a Player project load does), particles as billboards only,
 // background stepping. stop restores the previous clock mode and stops a demo
 // the play test started; paint and balloons stay as they are.
 Result gamePlaytest(const std::string &operation, nlohmann::json &output);
+struct GameDebugOverlaySettings {
+    bool colliders = false;
+    bool triggers = false;
+    bool domains = false;
+};
+GameDebugOverlaySettings gameDebugOverlaySettings();
+Result gameDebugOverlay(const nlohmann::json& config, nlohmann::json& output);
+Result gameInspectorWorkspace(const std::string& mode, nlohmann::json& output);
 // Virtual player input injection (works in Studio Playtest and Player without OS focus).
 Result gameInputInject(const nlohmann::json &config, nlohmann::json &output);
 // Scoped gameplay blackboard (persistent/scene/entity variables + built-in timers).

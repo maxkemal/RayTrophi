@@ -1,0 +1,29 @@
+{
+  "parameters": {
+    "name": "MeshQuad",
+    "size": 1
+  },
+  "blueprint": {
+    "version": 1,
+    "meshes": [
+      {
+        "name": {
+          "$param": "name"
+        },
+        "positions": [
+          [0, 0, 0],
+          [{"$param": "size"}, 0, 0],
+          [{"$param": "size"}, {"$param": "size"}, 0],
+          [0, {"$param": "size"}, 0]
+        ],
+        "indices": [0, 1, 2, 0, 2, 3],
+        "uvs": [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0, 1]
+        ]
+      }
+    ]
+  }
+}

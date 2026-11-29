@@ -190,12 +190,9 @@ bool VulkanRealtimeDenoiser::wantsFrame(uint64_t epoch, int sample, int targetSa
     if (!s.status.moving && sample >= 8) {
         s.warm = false;
     }
-    // Up to and INCLUDING the frame left on screen. The async ping-pong shows
-    // the previous submit, so the converged view is sample target-1; it stays
-    // filtered wherever the measured noise is still above still_noise. The old
-    // rule (cap at target-1 plus a raw ramp over the last quarter, B3c "the
-    // converged frame is never filtered") handed a clean SVGF image back to a
-    // visibly noisy raw 128 spp interior at the very end (user, 2026-10-27).
+    // The readback ping-pong displays the previous submit, but direct Player
+    // presentation displays this submit, including the final sample. Keep it
+    // filtered wherever the measured noise is still above still_noise.
     // Pixels that did converge are already raw by the per-pixel weight; the
     // accumulator itself is never modified. 0 = no target (endless
     // progressive): only the measured noise ends still filtering.
@@ -203,8 +200,7 @@ bool VulkanRealtimeDenoiser::wantsFrame(uint64_t epoch, int sample, int targetSa
     const bool complete = s.stillComplete && s.stillCompleteEpoch == epoch;
     s.status.still_complete = complete;
     s.staticFrame = !s.status.moving && staticAllowed && s.settings.still_noise > 0.0f &&
-                    !complete && (s.staticLimit == 0 || (s.staticLimit > 1 &&
-                    sample < s.staticLimit));
+                    !complete && (s.staticLimit == 0 || sample <= s.staticLimit);
     const bool wanted = s.settings.enabled && !finalRender && !debug &&
         (s.status.moving || s.staticFrame || (s.warm && sample < 8));
     if (!wanted) {
