@@ -72,12 +72,17 @@ def main():
         report["checks"].append("one v2 mutation is one undo/redo step")
 
         tracked = primitive + "_tracked"
-        receipt = client.call("batch", version=2, include_transaction=True, calls=[
+        receipt = client.call("batch", version=2, ai_title="Create test mesh", calls=[
             {"method": "scene.create_mesh", "params": _mesh(tracked)},
+            {"method": "scene.object_exists", "params": {"name": tracked}},
         ])
         undo_steps += 1
         transaction = receipt["transaction_id"]
         assert isinstance(transaction, str) and transaction, receipt
+        assert receipt["ai_summary"] == {
+            "title": "Create test mesh",
+            "calls_by_method": {"scene.create_mesh": 1, "scene.object_exists": 1},
+        }, receipt
         client.call("scene.add_primitive", type="cube", name=redo_name, size=0.2)
         undo_steps += 1
         ok, _ = client.try_call("undo", transaction_id=transaction)
@@ -92,10 +97,17 @@ def main():
         assert client.call("scene.object_exists", name=tracked)
         client.call("undo", transaction_id=transaction)
         undo_steps -= 1
-        read_receipt = client.call("batch", version=2, include_transaction=True, calls=[
+        read_receipt = client.call("batch", version=2, ai_title="Read test mesh", calls=[
             {"method": "scene.object_exists", "params": {"name": tracked}},
         ])
         assert read_receipt == {"results": [{"result": False}], "transaction_id": None}
+        invalid_title, _ = client.try_call(
+            "batch", version=2, ai_title="Invalid\nTitle", calls=[
+                {"method": "scene.create_mesh", "params": _mesh(tracked)},
+            ],
+        )
+        assert not invalid_title and not client.call("scene.object_exists", name=tracked)
+        report["checks"].append("AI summary is emitted only for a committed, labelled edit")
         report["checks"].append("transaction IDs survive redo and refuse to undo newer edits")
 
         blueprint_batch = _batch(client, [

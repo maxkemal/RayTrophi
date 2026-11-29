@@ -84,14 +84,16 @@ void registerSceneAuthoringBindings(py::module_& scene) {
 }
 
 void registerGameBindings(py::module_ &module) {
-    module.def("batch", [](const py::list& calls, int version, bool includeTransaction) {
+    module.def("batch", [](const py::list& calls, int version, bool includeTransaction,
+                           const std::string& aiTitle) {
         if (version != 2) {
             throw py::value_error("Python batch requires version 2");
         }
         nlohmann::json output;
-        requireResult(rtapi::runAtomicBatch(fromPython(calls), output, includeTransaction));
+        requireResult(rtapi::runAtomicBatch(fromPython(calls), output, includeTransaction, aiTitle));
         return toPython(output);
-    }, py::arg("calls"), py::arg("version") = 2, py::arg("include_transaction") = false);
+    }, py::arg("calls"), py::arg("version") = 2, py::arg("include_transaction") = false,
+       py::arg("ai_title") = "");
 
     auto blueprint = module.def_submodule("blueprint", "Declarative scene authoring");
     blueprint.def("from_yaml", [](const std::string& yaml) {

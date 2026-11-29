@@ -38,6 +38,11 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 2. Arayüz değişiklikleri (diğer ajanı ilgilendirebilir)
 
+- 2026-11-30 Codex — Studio batch v2 ve Python `rt.batch` isteğe bağlı
+  `ai_title` kabul ediyor. Etiketli ve düzenleme kaydetmiş batch,
+  `ai_summary` ile işlem kimliği döndürüyor. Kart aynı sahne geçmişi
+  korumasını ve mevcut `observe.check_invariants` işlemini kullanıyor.
+
 - 2026-11-29 Claude — **Beden pozlarının koordinat anlamı değişti (Player operatör yolu):**
   eklemler sahne X/Z'sinde (yerleşim: otomatik sahne kamerası ya da elle, ayna, adım ölçeği).
   **Kalibrasyon belgesi v2:** adlı köşeler (`back_left`…), `room_size`, `version: 2`; v1 hazır
@@ -362,6 +367,10 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 - 2026-11-29 Claude — Kural eylem/olay türleri artık `Game::registry()` (Game/GameModule.h) üzerinden gelir; `game.modules` IPC ile listelenir. Oyuna özgü yeni eylem/olay = kendi modülünde kaydet (Paint/PaintGameModule.cpp), GameRules.cpp/GameRuntime.cpp içine ASLA.
 
 ## 3. Derleme bekleyen işler
+
+- 2026-11-30 Codex — Artımlı Studio derlemesine viewport istatistiklerinin
+  çizim sırası düzeltmesi eklendi. Merkez dock ve yüzen pencere kabulü
+  `NEXT_BUILD_CHECKS.md` içinde.
 
 - 2026-11-29 Claude — Player artımlı + Studio iki dosya: beden takibi oda↔sahne eşlemesi v2
   (`PlayerOperator.cpp`, `PlayerOperatorCameraUI.cpp`, `PlayerOperatorGameUI.cpp`,

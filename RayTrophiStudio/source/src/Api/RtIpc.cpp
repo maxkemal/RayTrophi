@@ -1287,20 +1287,21 @@ json dispatchMethod(const std::string& method, const json& params) {
             throw std::runtime_error("batch requires a calls array");
         const json calls = params["calls"];
         const bool includeTransaction = params.value("include_transaction", false);
+        const auto aiTitle = params.value("ai_title", std::string{});
         if (params.contains("version") && params["version"] != 1) {
 #ifndef RT_PLAYER
             if (params["version"].is_number_integer() && params["version"] == 2) {
-                return enqueueQuery([calls, includeTransaction](UIContext&) {
+                return enqueueQuery([calls, includeTransaction, aiTitle](UIContext&) {
                     json result;
-                    const auto status = rtapi::runAtomicBatch(calls, result, includeTransaction);
+                    const auto status = rtapi::runAtomicBatch(calls, result, includeTransaction, aiTitle);
                     return status.ok ? std::move(result) : json{{"__error", status.error}};
                 });
             }
 #endif
             throw std::runtime_error("unsupported batch version");
         }
-        if (includeTransaction)
-            throw std::runtime_error("include_transaction requires batch version 2");
+        if (includeTransaction || !aiTitle.empty())
+            throw std::runtime_error("include_transaction and ai_title require batch version 2");
         if (calls.empty() || calls.size() > 64)
             throw std::runtime_error("batch must contain between 1 and 64 calls");
         return enqueueQuery([calls](UIContext& ctx) {

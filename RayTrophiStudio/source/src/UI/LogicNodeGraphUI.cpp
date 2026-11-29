@@ -2,6 +2,7 @@
 
 #include "Api/RtApi.h"
 #include "Api/RtApiGame.h"
+#include "Game/GameModule.h"
 #include "Game/GameRuntime.h"
 #include "imgui.h"
 

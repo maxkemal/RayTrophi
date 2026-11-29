@@ -1,6 +1,7 @@
 #include "UI/IntentPaletteUI.h"
 
 #include "Api/RtApi.h"
+#include "SceneSelection.h"
 #include "UIContext.h"
 
 #include <imgui.h>
@@ -110,10 +111,12 @@ void draw() {
         visible_commands[visible_count++] = &command;
     }
     if (visible_count > 0) {
-        if (ImGui::IsKeyPressed(ImGuiKey_Down))
+        if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) {
             selected_index = (selected_index + 1) % visible_count;
-        if (ImGui::IsKeyPressed(ImGuiKey_Up))
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) {
             selected_index = (selected_index + visible_count - 1) % visible_count;
+        }
         selected_index = (selected_index < visible_count) ? selected_index : 0;
     }
 

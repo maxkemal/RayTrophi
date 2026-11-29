@@ -14,6 +14,7 @@ namespace {
 using json = nlohmann::json;
 constexpr size_t MaxCalls = 512;
 constexpr size_t MaxResultBytes = 8 * 1024 * 1024;
+rtapi::AiTurnSummary lastAiTurn;
 
 bool isDigit(char value) {
     return value >= '0' && value <= '9';
@@ -115,14 +116,23 @@ rtapi::Result runCall(const std::string& method, const json& params, json& resul
 
 namespace rtapi {
 
+const AiTurnSummary& latestAiTurn() {
+    return lastAiTurn;
+}
+
+bool canUndoAiTurn(const std::string& transaction_id) {
+    return g_history && g_history->isLatestTransaction(transaction_id);
+}
+
 Result undoTransaction(const std::string& transaction_id) {
-    if (!g_history || !g_history->isLatestTransaction(transaction_id)) {
+    if (!canUndoAiTurn(transaction_id)) {
         return Result::fail("transaction is not the latest undo entry");
     }
     return undo();
 }
 
-Result runAtomicBatch(const json& calls, json& output, bool include_transaction) {
+Result runAtomicBatch(const json& calls, json& output, bool include_transaction,
+                      const std::string& ai_title) {
     if (!g_ctx || !g_history) {
         return Result::fail("rtapi is not bound to SceneHistory");
     }
@@ -132,6 +142,11 @@ Result runAtomicBatch(const json& calls, json& output, bool include_transaction)
     if (!calls.is_array() || calls.empty() || calls.size() > MaxCalls) {
         return Result::fail("batch v2 requires between 1 and 512 calls");
     }
+    if (ai_title.size() > 160 || ai_title.find_first_of("\r\n\t") != std::string::npos) {
+        return Result::fail("ai_title must fit on one line and at most 160 UTF-8 bytes");
+    }
+    const bool aiTurn = !ai_title.empty();
+    include_transaction = include_transaction || aiTurn;
 
     size_t step = 0;
     for (const auto& call : calls) {
@@ -153,8 +168,17 @@ Result runAtomicBatch(const json& calls, json& output, bool include_transaction)
     size_t resultBytes = 2;
     std::string transactionId;
     json receipt;
+    AiTurnSummary turn;
     step = 0;
     try {
+        if (aiTurn) {
+            json counts = json::object();
+            for (const auto& call : calls) {
+                const auto& method = call["method"].get_ref<const std::string&>();
+                counts[method] = counts.value(method, 0) + 1;
+            }
+            turn.summary = {{"title", ai_title}, {"calls_by_method", std::move(counts)}};
+        }
         const bool ok = g_history->runAtomic(*g_ctx, calls.size(), [&] {
             for (const auto& call : calls) {
                 ++step;
@@ -177,6 +201,10 @@ Result runAtomicBatch(const json& calls, json& output, bool include_transaction)
             }
             if (include_transaction) {
                 receipt = {{"results", std::move(results)}, {"transaction_id", ""}};
+                if (aiTurn) {
+                    receipt["ai_summary"] = turn.summary;
+                    receipt.at("transaction_id").get_ref<std::string&>().reserve(64);
+                }
             }
             return true;
         }, include_transaction ? &transactionId : nullptr);
@@ -185,8 +213,13 @@ Result runAtomicBatch(const json& calls, json& output, bool include_transaction)
                 auto& id = receipt.at("transaction_id");
                 if (transactionId.empty()) {
                     id = nullptr;
+                    receipt.erase("ai_summary");
+                } else if (aiTurn) {
+                    id.get_ref<std::string&>().assign(transactionId);
+                    turn.transaction_id = std::move(transactionId);
+                    lastAiTurn = std::move(turn);
                 } else {
-                    id.get_ref<json::string_t&>().swap(transactionId);
+                    id.get_ref<std::string&>().swap(transactionId);
                 }
                 output = std::move(receipt);
             } else {

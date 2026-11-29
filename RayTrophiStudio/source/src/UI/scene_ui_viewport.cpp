@@ -1963,7 +1963,22 @@ void SceneUI::drawViewportMessages(UIContext& ctx, float left_offset) {
     if (active_messages.empty() && !ctx.selection.hasSelection() && !ctx.scene.initialized) return;
 
     ImGuiIO& io = ImGui::GetIO();
-    float dt = io.DeltaTime;
+    for (auto it = active_messages.begin(); it != active_messages.end();) {
+        it->time_remaining -= io.DeltaTime;
+        if (it->time_remaining <= 0.0f) {
+            it = active_messages.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    // The passthrough central node is the viewport only while it is empty.
+    if (docking_enabled && dockspace_id != 0) {
+        const auto* central = ImGui::DockBuilderGetCentralNode(dockspace_id);
+        if (central && !central->IsEmpty()) {
+            return;
+        }
+    }
 
     const auto formatCompactCount = [](size_t value) -> std::string {
         char buffer[32];
@@ -1987,6 +2002,8 @@ void SceneUI::drawViewportMessages(UIContext& ctx, float left_offset) {
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | 
                              ImGuiWindowFlags_NoResize | 
                              ImGuiWindowFlags_AlwaysAutoResize | 
+                             ImGuiWindowFlags_NoDocking |
+                             ImGuiWindowFlags_NoBringToFrontOnFocus |
                              ImGuiWindowFlags_NoMove |
                              ImGuiWindowFlags_NoInputs; // Pass-through clicks
 
@@ -1994,6 +2011,7 @@ void SceneUI::drawViewportMessages(UIContext& ctx, float left_offset) {
     
     // Transparent window container
     if (ImGui::Begin("##ViewportMessages", nullptr, flags)) {
+        ImGui::BringWindowToDisplayBack(ImGui::GetCurrentWindow());
         ImFont* tinyFont = io.Fonts->Fonts.size() > 1 ? io.Fonts->Fonts.back() : nullptr;
         if (tinyFont) ImGui::PushFont(tinyFont);
         
@@ -2305,16 +2323,6 @@ void SceneUI::drawViewportMessages(UIContext& ctx, float left_offset) {
         }
 
         // 3. Dynamic Messages (BELOW SELECTION)
-        for (auto it = active_messages.begin(); it != active_messages.end();) {
-            it->time_remaining -= dt;
-            if (it->time_remaining <= 0.0f) {
-                it = active_messages.erase(it);
-            } else {
-                ++it;
-            }
-        }
-        
-        // Draw messages
         for (const auto& msg : active_messages) {
             // Fade out
             float alpha = 1.0f;

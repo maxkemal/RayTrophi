@@ -991,6 +991,8 @@
     <ClCompile Include="source\src\UI\PlayTransportBar.cpp" />
     <ClInclude Include="source\include\UI\PlayTransportBar.h" />
     <ClInclude Include="source\include\UI\PlaytestDebugOverlay.h" />
+    <ClInclude Include="source\include\UI\AiActionCardUI.h" />
+    <ClCompile Include="source\src\UI\AiActionCardUI.cpp" />
     <ClCompile Include="source\src\UI\PlaytestDebugOverlay.cpp" />
     <ClCompile Include="source\src\UI\GameToolsUI.cpp" />
     <ClInclude Include="source\include\UI\GameToolsUI.h" />

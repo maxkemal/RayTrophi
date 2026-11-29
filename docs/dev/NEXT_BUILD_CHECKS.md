@@ -98,6 +98,14 @@ Full RT Native AA 1,000, Balanced raster 0,587. Karakter `3` klibi ilerlerken
   ayrı ayrı açıp kamera hareketinde hizalamayı kontrol et.
   Geçici sahnede `python scripts/test/rt_atomic_batch_v2_ipc.py` ile işlem
   kimliği, daha yeni düzenleme varken ret ve redo sonrası kimliği doğrula.
+  AI Action Card için geçici sahnede `ai_title` verilmiş bir batch v2
+  düzenlemesi uygula ve **View → Game Tools → AI Action Card** panelini aç.
+  Başlığı, çağrı sayılarını ve **Test & Verify** sonucunu kontrol et. Daha
+  yeni bir düzenleme kartı gizlemeli. O düzenlemeyi geri alıp **Undo AI Turn**
+  ile yalnızca etiketli batch grubunun geri alındığını doğrula.
+  Viewport istatistikleri açıkken kartı önce merkez dock'ta, sonra yüzen
+  pencere olarak istatistiklerin üstünde aç. İstatistikler kartın arkasında
+  kalmalı ve kart kapandığında viewport'ta geri görünmeli.
 
 - `crate_breakable`, `torch_ignitable`, `patrol_npc` prefabları yazılmadı. Eksik bileşen ve kancalar `WORLD_BLUEPRINT.md` içinde.
 - `interactive_door` kayan kapı olarak yazıldı (mover yalnız öteleme yapıyor). Açılması için olayına bir rules_v2 `entity.move` kuralı bağlanmalı.

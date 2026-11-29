@@ -11,17 +11,18 @@ schemas, runtime behavior, or the rest of the Python API.
 
 ## `rt.batch`
 
-`rt.batch(calls, version=2, include_transaction=False)`
+`rt.batch(calls, version=2, include_transaction=False, ai_title='')`
 
 Execute a legacy IPC batch or a Studio atomic authoring batch
 
-Default version 1 runs up to 64 children independently. Studio version 2 accepts up to 512 audited calls with scalar references such as $1.name. Failed v2 batches roll back mutations and preserve undo and redo. With include_transaction=true, v2 returns {results, transaction_id}; transaction_id is an opaque session identifier or null for a read-only batch. Otherwise the result remains an array. A committed mutation group creates one undo entry. Remote children retain individual authorization.
+Default version 1 runs up to 64 children independently. Studio version 2 accepts up to 512 audited calls with scalar references such as $1.name. Failed v2 batches roll back mutations and preserve undo and redo. With include_transaction=true, v2 returns {results, transaction_id}; transaction_id is an opaque session identifier or null for a read-only batch. A nonempty ai_title implies include_transaction and adds ai_summary on committed edits only. Otherwise the result remains an array. A committed mutation group creates one undo entry. Remote children retain individual authorization.
 
 | Parameter | IPC type | Required | IPC default | Values or description |
 | --- | --- | --- | --- | --- |
 | `calls` | array | Yes |  |  |
 | `version` | int | No | 1 |  |
 | `include_transaction` | boolean | No | False |  |
+| `ai_title` | string | No |  | Studio batch v2. One-line AI Action Card title, up to 160 UTF-8 bytes. |
 
 ## `rt.blueprint.apply`
 

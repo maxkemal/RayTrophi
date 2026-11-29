@@ -329,11 +329,17 @@ Jolt rigid-body sınırlarını, trigger hacimlerini ve sim grid domain
 sınırlarını gösterir. Jolt gövdesi oluşmadan önce düz mesh sınırı kullanılır.
 Atomik batch v2 isteğe bağlı işlem kimliği döndürür.
 Kimlikli geri alma yalnız eşleşen son geçmiş kaydını kabul eder.
+Studio batch v2 ve Python `rt.batch` için `ai_title` verildiğinde, başarılı
+bir düzenleme `ai_summary` altında başlık ve yöntem başına çağrı sayısı
+döndürür. **View → Game Tools → AI Action Card** son geçmiş girdisiyle
+eşleşen özeti gösterir. **Test & Verify** sahne genelinde
+`observe.check_invariants` çalıştırır ve o andaki bulguları gösterir.
 
 Kalan kapsam Jolt şekil geometrisi, nav katmanı, eylem parametre düzenleme,
 HUD canlı bağlama ve boyutlandırma, modül bazlı fizik/sim bütçe grafikleri,
-prefab rozetleri, AI kartının eylem özeti ve doğrulama rozeti ile paketli
-çapraz kabuldür. Studio toplu derlemesi ve canlı kabul açık.
+prefab rozetleri ve paketli çapraz kabuldür. Faz 4 IPC duman testi, işlem
+kimliği ve Minik Dünya'da Eject/Possess canlı geçti. AI kartının canlı
+kabulü açık.
 
 Tüm UI panelleri `TEMPLATE_HUB_UX_ROADMAP.md` ilkelerine uygun (viewport-first, büyük kalıcı raf yok) ve `< 2000` satır bağımsız modüller olarak yazılır; `RayTrophiStudio/source/src/UI/scene_ui.cpp` yalnız ince render/kablolama çağrısı alır:
 
@@ -353,9 +359,41 @@ Tüm UI panelleri `TEMPLATE_HUB_UX_ROADMAP.md` ilkelerine uygun (viewport-first,
 
 ---
 
-## 6. Özet ABI / Derleme / Doğrulama Matrisi
+## 6. Faz 5 — Game Design Çalışma Alanı ve HUD Düzenleme
 
-### 6.1 Derleme ve Shader Dağıtım Matrisi
+Game bağlamı sol raydan seçildiğinde viewport açık kalır. İlk kullanımda sağ
+bağlamsal dock seçim ve özellikleri, alt editör ise HUD Canvas, Gameplay Rules
+ve Live Debugger sekmelerini taşır. AI Action Card sağdaki araç grubundan
+açılır. Game bağlamına dönüş kullanıcının son sekmesini ve panel boyutlarını
+hatırlar. Bağlamdan çıkış önceki çalışma alanına döner.
+
+1. **Varsayılan yerleşim ve ölçekleme.** İlk açılışta ve Game yerleşimi
+   sıfırlandığında paneller mevcut dock alanlarına yerleşir. Geniş pencerede
+   sağ panel özellikleri açık gösterir. Dar pencerede sağ panel daraltılır
+   veya tek araç görünümüne geçer. Ölçüler kullanılabilir alana ve UI
+   ölçeğine göre hesaplanır. Kullanıcının taşıdığı veya yeniden boyutlandırdığı
+   paneller korunur.
+2. **HUD yazımı.** Tuvalde hedef ekran oranı, güvenli alan, hizalama ve
+   ankraj görünür. Önizleme ekrana sığar, sürükleme ve boyutlandırma hedef HUD
+   koordinatlarında kaydedilir. Yazı boyutu, hizası, metin kaydırma ve
+   Blackboard bağlamaları seçili öğenin özelliklerinde düzenlenir.
+   Canlı önizleme ile Playtest aynı yerleşim hesabını kullanır.
+3. **Ortak işlemler.** Düzenleme ve doğrulama mevcut HUD servisinde
+   birleştirilir. Yeni işlemler Studio UI, Python ve IPC tarafından aynı
+   doğrulama ve hata davranışıyla kullanılır. Eski HUD belgeleri açılır.
+
+**Kabul** için dar ve geniş Studio pencerelerinde, %100 ve %150 UI
+ölçeğinde Game bağlamına giriş, çıkış ve geri dönüş sınanır. Eski kaydedilmiş
+bir dock düzeni ve ilk açılış ayrı ayrı denenir. HUD metni yazma, sürükleme,
+boyutlandırma ve canlı bağlama 16:9 ile 4:3 önizlemelerinde Playtest ile
+karşılaştırılır. Viewport istatistikleri dock içindeki ve yüzen panellerin
+arkasında kalır. Yeni HUD işlemleri IPC ve Python üzerinden doğrulanır.
+
+---
+
+## 7. Özet ABI / Derleme / Doğrulama Matrisi
+
+### 7.1 Derleme ve Shader Dağıtım Matrisi
 
 | Faz | C++ Derleme Türü | Etkilenen Paylaşılan Header / ABI | Shader Değişiklikleri ve Dağıtım Hedefleri |
 |---|---|---|---|
@@ -364,7 +402,7 @@ Tüm UI panelleri `TEMPLATE_HUB_UX_ROADMAP.md` ilkelerine uygun (viewport-first,
 | **Faz 3** | **1× TAM** (`VulkanBackend.h`, `SkinnedAsScheduler`, `RtApi.h`), sonra **ARTIMLI** | `VulkanBackend.h` (per-BLAS dirty + motion history buffer), `RtApi.h`, `player_shader_manifest.json` (`HardwareRT` koşullu grubu) | `skinning.comp`, `material_preview.vert`, `raygen.rgen` (+ Tier 1/2 adaptasyon shader'ları) → `spirv-val` + 4 hedef klasör; `amd_fidelityfx_vk.dll` opsiyonel kopyalama. |
 | **Faz 4** | **ARTIMLI** (yalnızca UI modülleri + `TemplateUiStateAdapter` + `scene_ui.cpp` ince bağlantı) | `TemplateUiState.h` / `TemplateUiStateAdapter.h` (eski `active_properties_tab` eşlemesiyle uyumlu) | Yok. |
 
-### 6.2 Faz Bazlı Canlı Kabul ve CI Doğrulama Matrisi
+### 7.2 Faz Bazlı Canlı Kabul ve CI Doğrulama Matrisi
 
 | Faz | Otomatik Statik / Şema Kontrolü | Canlı IPC & Player Kabul Testleri | Geçiş Kriteri |
 |---|---|---|---|

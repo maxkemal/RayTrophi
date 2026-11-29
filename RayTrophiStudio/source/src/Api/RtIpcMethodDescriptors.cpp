@@ -771,16 +771,17 @@ static const MethodParam params_batch[] = {
     {"calls", "array", true, "", nullptr, nullptr, nullptr, false},
     {"version", "int", false, "", "1", nullptr, nullptr, false},
     {"include_transaction", "boolean", false, "", "False", nullptr, "bool", false},
+    {"ai_title", "string", false, "Studio batch v2. One-line AI Action Card title, up to 160 UTF-8 bytes.", "", nullptr, "string", false},
 };
 static const MethodDescriptor desc_batch = {
     "batch", "batch",
     "Execute a legacy IPC batch or a Studio atomic authoring batch",
-    "Default version 1 runs up to 64 children independently. Studio version 2 accepts up to 512 audited calls with scalar references such as $1.name. Failed v2 batches roll back mutations and preserve undo and redo. With include_transaction=true, v2 returns {results, transaction_id}; transaction_id is an opaque session identifier or null for a read-only batch. Otherwise the result remains an array. A committed mutation group creates one undo entry. Remote children retain individual authorization.",
+    "Default version 1 runs up to 64 children independently. Studio version 2 accepts up to 512 audited calls with scalar references such as $1.name. Failed v2 batches roll back mutations and preserve undo and redo. With include_transaction=true, v2 returns {results, transaction_id}; transaction_id is an opaque session identifier or null for a read-only batch. A nonempty ai_title implies include_transaction and adds ai_summary on committed edits only. Otherwise the result remains an array. A committed mutation group creates one undo entry. Remote children retain individual authorization.",
     "read", "Read", false, "any",
     "batch|sequence|bulk|transaction",
     "blueprint.apply|prefab.instantiate|scene.add_primitive|scene.create_mesh|scene.object_exists",
     nullptr, nullptr, nullptr, nullptr,
-    params_batch, 3,
+    params_batch, 4,
     true
 };
 static const MethodRegistration reg_batch(desc_batch);

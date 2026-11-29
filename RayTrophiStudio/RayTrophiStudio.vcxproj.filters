@@ -2467,6 +2467,12 @@
     <ClInclude Include="source\include\UI\PlaytestDebugOverlay.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
+    <ClInclude Include="source\include\UI\AiActionCardUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\AiActionCardUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\UI\PlaytestDebugOverlay.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>

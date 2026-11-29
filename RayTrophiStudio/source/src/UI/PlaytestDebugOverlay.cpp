@@ -146,10 +146,14 @@ void drawTriggerOverlay(ImDrawList& draw, const Projection& projection, SceneDat
 
 void drawDomainOverlay(ImDrawList& draw, const Projection& projection, const SceneData& scene) {
     for (const auto& system : scene.particle_systems) {
-        if (!system.runtime) continue;
-        for (const auto& domain : system.runtime->gridDomains()) {
-            if (!domain.logical_bounds_valid) continue;
-            drawAabb(draw, projection, domain.logical_bounds_min, domain.logical_bounds_max,
+        if (!system.runtime) {
+            continue;
+        }
+        for (const auto& state : system.runtime->gridDomainStates()) {
+            if (!state.valid || !state.logical_bounds_valid) {
+                continue;
+            }
+            drawAabb(draw, projection, state.logical_bounds_min, state.logical_bounds_max,
                      IM_COL32(80, 220, 140, 180));
         }
     }

@@ -2,6 +2,7 @@
 
 #include "Api/RtApi.h"
 #include "Api/RtApiGame.h"
+#include "UI/AiActionCardUI.h"
 #include "UI/EntityInspectorPanel.h"
 #include "UI/HudCanvasEditorUI.h"
 #include "UI/IntentPaletteUI.h"
@@ -18,6 +19,7 @@ bool showDebugger = false;
 bool showRules = false;
 bool showOutliner = false;
 bool showInspector = false;
+bool showAiTurn = false;
 
 void drawPanel(const char* title, bool& open, ImGuiID bottomDockId, void (*contents)()) {
     if (!open) {
@@ -41,6 +43,7 @@ void drawViewMenu() {
         ImGui::MenuItem("Gameplay Rules", nullptr, &showRules);
         ImGui::MenuItem("Game Outliner", nullptr, &showOutliner);
         ImGui::MenuItem("Entity Components", nullptr, &showInspector);
+        ImGui::MenuItem("AI Action Card", nullptr, &showAiTurn);
         if (ImGui::BeginMenu("Viewport Debug")) {
             nlohmann::json settings;
             if (rtapi::gameDebugOverlay(nlohmann::json::object(), settings).ok) {
@@ -73,5 +76,6 @@ void draw(unsigned int bottomDockId) {
     drawPanel("Gameplay Rules", showRules, bottomDockId, LogicNodeGraphUI::draw);
     drawPanel("Game Outliner", showOutliner, bottomDockId, OutlinerPanel::draw);
     drawPanel("Entity Components", showInspector, bottomDockId, EntityInspectorPanel::draw);
+    drawPanel("AI Action Card", showAiTurn, bottomDockId, AiActionCardUI::draw);
 }
 }

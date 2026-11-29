@@ -1510,7 +1510,7 @@
   },
   "batch": {
     "summary": "Execute a legacy IPC batch or a Studio atomic authoring batch",
-    "notes": "Default version 1 runs up to 64 children independently. Studio version 2 accepts up to 512 audited calls with scalar references such as $1.name. Failed v2 batches roll back mutations and preserve undo and redo. With include_transaction=true, v2 returns {results, transaction_id}; transaction_id is an opaque session identifier or null for a read-only batch. Otherwise the result remains an array. A committed mutation group creates one undo entry. Remote children retain individual authorization.",
+    "notes": "Default version 1 runs up to 64 children independently. Studio version 2 accepts up to 512 audited calls with scalar references such as $1.name. Failed v2 batches roll back mutations and preserve undo and redo. With include_transaction=true, v2 returns {results, transaction_id}; transaction_id is an opaque session identifier or null for a read-only batch. A nonempty ai_title implies include_transaction and adds ai_summary on committed edits only. Otherwise the result remains an array. A committed mutation group creates one undo entry. Remote children retain individual authorization.",
     "tags": "sequence|bulk|transaction",
     "params": {
       "calls": {
@@ -1525,6 +1525,11 @@
       "include_transaction": {
         "type": "boolean",
         "default": false
+      },
+      "ai_title": {
+        "type": "string",
+        "default": "",
+        "description": "Studio batch v2. One-line AI Action Card title, up to 160 UTF-8 bytes."
       }
     },
     "related": "blueprint.apply|prefab.instantiate|scene.add_primitive|scene.create_mesh|scene.object_exists"
