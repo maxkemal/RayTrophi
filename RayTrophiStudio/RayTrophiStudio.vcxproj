@@ -2252,11 +2252,17 @@
     <ClInclude Include="source\include\Api\RtApiCharacter.h" />
     <ClInclude Include="source\include\UI\CharacterLifecycleUI.h" />
     <ClInclude Include="source\src\Api\RtPythonExternalBody.h" />
+    <ClCompile Include="source\src\Game\GameBlackboard.cpp" />
+    <ClCompile Include="source\src\Game\GameComponents.cpp" />
     <ClCompile Include="source\src\Game\GameRules.cpp" />
+    <ClCompile Include="source\src\Game\GameRulesV2.cpp" />
     <ClCompile Include="source\src\Game\GameDesign.cpp" />
     <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Game\GameSession.cpp" />
     <ClCompile Include="source\src\Game\GameRuntime.cpp" />
+    <ClCompile Include="source\src\Game\HudCanvas.cpp" />
+    <ClCompile Include="source\src\Game\SurfaceQuery.cpp" />
+    <ClCompile Include="source\src\Game\GameSimBridge.cpp" />
     <ClCompile Include="source\src\Api\RtApiBodyPose.cpp" />
     <ClCompile Include="source\src\Core\PlayerCamera.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -2265,6 +2271,7 @@
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="source\src\Core\PlayerThirdPersonController.cpp" />
+    <ClCompile Include="source\src\Core\RuntimeFrameStep.cpp" />
     <ClCompile Include="source\src\UI\PlayerOperatorGameUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
@@ -2294,6 +2301,7 @@
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtApiGame.cpp" />
+    <ClCompile Include="source\src\Api\RtApiHud.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
     <ClCompile Include="source\src\Api\RtPythonBodyPose.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>

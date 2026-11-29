@@ -31,6 +31,7 @@
       "raster_cull.spv",
       "raster_post_fast.spv",
       "raster_post_fast_frag.spv",
+      "stylize_post.spv",
       "raster_taa.spv",
       "reflection_trace.spv",
       "reflection_filter.spv"

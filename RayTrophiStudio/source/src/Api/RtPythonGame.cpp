@@ -1,5 +1,6 @@
 #include "RtPythonGame.h"
 #include "Api/RtApiGame.h"
+#include "Api/RtApiHud.h"
 #include "Api/RtApiObserve.h"
 #include "RtPyCommon.h"
 
@@ -62,6 +63,51 @@ void registerGameBindings(py::module_ &module) {
         py::arg("config") = py::dict(),
         "Inject virtual player input (move, look_delta, action, sprint, interact, "
         "duration_s, replace, clear) without requiring OS window focus.");
+    game.def(
+        "blackboard",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameBlackboardCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Manage scoped gameplay blackboard variables (persistent/scene/entity:<id>) and timers.");
+    game.def(
+        "components",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameComponentsCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Manage entity components (interactable, trigger_volume, mover, health, tags).");
+    game.def(
+        "rules_v2",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameRulesV2Command(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Configure, inspect, reset, or clear Rules v2 condition-tree rules.");
+    game.def(
+        "surface_query",
+        [](const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameSurfaceQuery(fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("config") = py::dict(),
+        "Query terrain/fluid surface properties (height, material_tag, friction, wetness, ice, snow, flow).");
+    game.def(
+        "runtime_tier",
+        [](const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameRuntimeTier(fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("config") = py::dict(),
+        "Get or set explicit RuntimeQualityTier (mobile_low_power | desktop_balanced | desktop_high).");
 
     auto observe = module.def_submodule("observe", "Bulk spatial observation and scene invariants");
     observe.def(
@@ -82,5 +128,51 @@ void registerGameBindings(py::module_ &module) {
         },
         py::arg("config") = py::dict(),
         "Run engine-side scene invariants (bounds_finite, grounded_on_terrain, no_interpenetration).");
+
+    auto hud = module.def_submodule("hud", "Data-driven HUDCanvas widgets and toast notifications");
+    hud.def("status", [] {
+        nlohmann::json output;
+        requireResult(rtapi::hudCommand("status", nlohmann::json::object(), output));
+        return toPython(output);
+    });
+    hud.def(
+        "configure",
+        [](const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::hudCommand("configure", fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("config") = py::dict());
+    hud.def(
+        "set_widget",
+        [](const py::dict &widget) {
+            nlohmann::json output;
+            requireResult(rtapi::hudCommand("set_widget", fromPython(widget), output));
+            return toPython(output);
+        },
+        py::arg("widget") = py::dict());
+    hud.def(
+        "remove_widget",
+        [](const std::string &id) {
+            nlohmann::json output;
+            nlohmann::json cfg = nlohmann::json::object();
+            cfg["id"] = id;
+            requireResult(rtapi::hudCommand("remove_widget", cfg, output));
+            return toPython(output);
+        },
+        py::arg("id"));
+    hud.def("clear", [] {
+        nlohmann::json output;
+        requireResult(rtapi::hudCommand("clear", nlohmann::json::object(), output));
+        return toPython(output);
+    });
+    hud.def(
+        "toast",
+        [](const std::string &text, double duration_s) {
+            nlohmann::json output;
+            requireResult(rtapi::hudToast(text, duration_s, output));
+            return toPython(output);
+        },
+        py::arg("text"), py::arg("duration_s") = 3.0);
 }
 } // namespace rtpy

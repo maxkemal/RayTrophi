@@ -160,6 +160,7 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         if ($shader.Name -in @(
                 'material_preview_sky_vert.vert', 'raster_post.comp',
                 'raster_post_fast.vert', 'raster_post_fast_frag.frag',
+                'stylize_post.comp',
                 'particle_viewport.vert', 'particle_viewport_pull.vert', 'particle_viewport_frag.frag',
                 'particle_viewport_compact.comp',
                 'player_depth_card.vert', 'player_depth_card_frag.frag',

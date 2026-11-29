@@ -2931,6 +2931,40 @@ static const MethodDescriptor desc_forcefield_types = {
 };
 static const MethodRegistration reg_forcefield_types(desc_forcefield_types);
 
+static const MethodParam params_game_blackboard[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_blackboard = {
+    "game.blackboard", "game",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "game|blackboard",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_blackboard, 2,
+    false
+};
+static const MethodRegistration reg_game_blackboard(desc_game_blackboard);
+
+static const MethodParam params_game_components[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_components = {
+    "game.components", "game",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "game|components",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_components, 2,
+    false
+};
+static const MethodRegistration reg_game_components(desc_game_components);
+
 static const MethodParam params_game_input_inject[] = {
     {"config", "any", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -3005,6 +3039,36 @@ static const MethodDescriptor desc_game_rules = {
 };
 static const MethodRegistration reg_game_rules(desc_game_rules);
 
+static const MethodParam params_game_rules_v2[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_rules_v2 = {
+    "game.rules_v2", "game",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "game|rules|v2",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_rules_v2, 2,
+    false
+};
+static const MethodRegistration reg_game_rules_v2(desc_game_rules_v2);
+
+static const MethodDescriptor desc_game_runtime_tier = {
+    "game.runtime_tier", "game",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "game|runtime|tier",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_game_runtime_tier(desc_game_runtime_tier);
+
 static const MethodParam params_game_session[] = {
     {"operation", "string", false, "", "status", nullptr, "string", false},
     {"config", "object", false, "", "{}", nullptr, nullptr, false},
@@ -3021,6 +3085,19 @@ static const MethodDescriptor desc_game_session = {
     true
 };
 static const MethodRegistration reg_game_session(desc_game_session);
+
+static const MethodDescriptor desc_game_surface_query = {
+    "game.surface_query", "game",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "game|surface|query",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_game_surface_query(desc_game_surface_query);
 
 static const MethodParam params_gas_clear[] = {
     {"domain", "string", true, "", nullptr, nullptr, "string", false},
@@ -3792,6 +3869,88 @@ static const MethodDescriptor desc_hair_update = {
     true
 };
 static const MethodRegistration reg_hair_update(desc_hair_update);
+
+static const MethodDescriptor desc_hud_clear = {
+    "hud.clear", "hud",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "hud|clear",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_hud_clear(desc_hud_clear);
+
+static const MethodDescriptor desc_hud_configure = {
+    "hud.configure", "hud",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "hud|configure",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_hud_configure(desc_hud_configure);
+
+static const MethodDescriptor desc_hud_remove_widget = {
+    "hud.remove_widget", "hud",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "hud|remove|widget",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_hud_remove_widget(desc_hud_remove_widget);
+
+static const MethodDescriptor desc_hud_set_widget = {
+    "hud.set_widget", "hud",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "hud|set|widget",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_hud_set_widget(desc_hud_set_widget);
+
+static const MethodDescriptor desc_hud_status = {
+    "hud.status", "hud",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "hud|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_hud_status(desc_hud_status);
+
+static const MethodParam params_hud_toast[] = {
+    {"duration_s", "float", false, "", "3.0", nullptr, "number", false},
+    {"text", "string", false, "", "", nullptr, "string", false},
+};
+static const MethodDescriptor desc_hud_toast = {
+    "hud.toast", "hud",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "hud|toast",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_hud_toast, 2,
+    false
+};
+static const MethodRegistration reg_hud_toast(desc_hud_toast);
 
 static const MethodDescriptor desc_input_body_poses = {
     "input.body_poses", "input",

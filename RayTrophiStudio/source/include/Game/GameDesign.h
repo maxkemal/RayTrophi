@@ -45,6 +45,14 @@ bool setAuthoredInteractionTargets(SceneData &scene, const nlohmann::json &targe
                                    std::string &error);
 const nlohmann::json &authoredAudioCues();
 bool setAuthoredAudioCues(SceneData &scene, const nlohmann::json &cues, std::string &error);
+const nlohmann::json &authoredVariables();
+bool setAuthoredVariables(const nlohmann::json &variables, std::string &error);
+const nlohmann::json &authoredComponents();
+bool setAuthoredComponents(const nlohmann::json &components, std::string &error);
+const nlohmann::json &authoredRulesV2();
+bool setAuthoredRulesV2(const nlohmann::json &rules, std::string &error);
+const nlohmann::json &authoredHud();
+bool setAuthoredHud(const nlohmann::json &hud, std::string &error);
 
 // Registered as "game.core" hooks by registerCoreGameModule:
 // prune interaction targets of deleted objects / apply the queued document.

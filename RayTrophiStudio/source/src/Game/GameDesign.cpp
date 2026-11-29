@@ -2,8 +2,12 @@
 #include "Audio/AudioService.h"
 #include "AnimationController.h"
 #include "Core/PlayerThirdPersonController.h"
+#include "Game/GameBlackboard.h"
+#include "Game/GameComponents.h"
 #include "Game/GameModule.h"
+#include "Game/GameRulesV2.h"
 #include "Game/GameRuntime.h"
+#include "Game/HudCanvas.h"
 #include "globals.h"
 #include "scene_data.h"
 
@@ -21,6 +25,10 @@ json pending_design;          // null: nothing queued
 json authored_controller;     // null: no authored profile (legacy fallback)
 json authored_interaction_targets = json::array();
 json authored_audio_cues = json::array();
+json authored_variables = json::object();
+json authored_components = json::object();
+json authored_rules_v2 = json::array();
+json authored_hud = json::array();
 std::uint64_t authored_interaction_revision = 0;
 std::uint64_t checked_interaction_geometry = 0;
 constexpr size_t kMaxInteractionTargets = 128;
@@ -45,7 +53,8 @@ json saveGameDesign(const std::string& project_filepath,
     }
     if (fragments.empty() && authored_controller.is_null() &&
         authored_interaction_targets.empty() && authored_audio_cues.empty() &&
-        authoredSession().is_null()) {
+        authoredSession().is_null() && authored_variables.empty() &&
+        authored_components.empty() && authored_rules_v2.empty() && authored_hud.empty()) {
         return nullptr;
     }
     json design = {{"version", 1}};
@@ -60,6 +69,18 @@ json saveGameDesign(const std::string& project_filepath,
     }
     if (!authoredSession().is_null()) {
         design["game_session"] = authoredSession();
+    }
+    if (!authored_variables.empty()) {
+        design["variables"] = authored_variables;
+    }
+    if (!authored_components.empty()) {
+        design["components"] = authored_components;
+    }
+    if (!authored_rules_v2.empty()) {
+        design["rules_v2"] = authored_rules_v2;
+    }
+    if (!authored_hud.empty()) {
+        design["hud"] = authored_hud;
     }
     for (const auto& fragment : fragments) {
         for (auto it = fragment.begin(); it != fragment.end(); ++it) {
@@ -91,6 +112,10 @@ void queueGameDesign(const json& design) {
         ? design.value("third_person_controller", json()) : json();
     authored_interaction_targets.clear();
     authored_audio_cues.clear();
+    authored_variables = json::object();
+    authored_components = json::object();
+    authored_rules_v2 = json::array();
+    authored_hud = json::array();
     ++authored_interaction_revision;
     apply_status.clear();
     for (const auto& hooks : registry().hooks()) {
@@ -104,6 +129,14 @@ void resetGameDesign() {
     authored_controller = json();
     authored_interaction_targets.clear();
     authored_audio_cues.clear();
+    authored_variables = json::object();
+    authored_components = json::object();
+    authored_rules_v2 = json::array();
+    authored_hud = json::array();
+    blackboard().clearSceneAndEntities();
+    components().clear();
+    rulesV2().clear();
+    hudCanvas().clear();
     ++authored_interaction_revision;
     pending_design = json();
     apply_status.clear();
@@ -120,6 +153,77 @@ const json& authoredThirdPersonController() {
 
 const json& authoredAudioCues() {
     return authored_audio_cues;
+}
+
+const json& authoredVariables() {
+    return authored_variables;
+}
+
+bool setAuthoredVariables(const json& variables, std::string& error) {
+    if (variables.is_null()) {
+        authored_variables = json::object();
+        return true;
+    }
+    if (!variables.is_object()) {
+        error = "variables must be a JSON object";
+        return false;
+    }
+    if (!blackboard().configureFromJson(variables, error)) {
+        return false;
+    }
+    authored_variables = variables;
+    return true;
+}
+
+const json& authoredComponents() {
+    return authored_components;
+}
+
+bool setAuthoredComponents(const json& comp_spec, std::string& error) {
+    if (comp_spec.is_null()) {
+        authored_components = json::object();
+        components().clear();
+        return true;
+    }
+    if (!components().configureFromJson(comp_spec, error)) {
+        return false;
+    }
+    authored_components = components().toAuthoredJson();
+    return true;
+}
+
+const json& authoredRulesV2() {
+    return authored_rules_v2;
+}
+
+bool setAuthoredRulesV2(const json& rules, std::string& error) {
+    if (rules.is_null()) {
+        authored_rules_v2 = json::array();
+        rulesV2().clear();
+        return true;
+    }
+    if (!rulesV2().configure(rules, error)) {
+        return false;
+    }
+    authored_rules_v2 = rulesV2().toAuthoredJson();
+    return true;
+}
+
+const json& authoredHud() {
+    return authored_hud;
+}
+
+bool setAuthoredHud(const json& hud, std::string& error) {
+    if (hud.is_null()) {
+        authored_hud = json::array();
+        hudCanvas().clear();
+        return true;
+    }
+    if (!hudCanvas().configureFromJson(hud, error)) {
+        return false;
+    }
+    authored_hud = hudCanvas().toAuthoredJson();
+    return true;
 }
 
 bool setAuthoredAudioCues(SceneData& scene, const json& cues, std::string& error) {
@@ -321,6 +425,30 @@ void tickGameDesign(SceneData& scene) {
         std::string error;
         if (!setAuthoredInteractionTargets(scene, design.at("interaction_targets"), error)) {
             note(error);
+        }
+    }
+    if (design.contains("variables")) {
+        std::string error;
+        if (!setAuthoredVariables(design.at("variables"), error)) {
+            note("variables: " + error);
+        }
+    }
+    if (design.contains("components")) {
+        std::string error;
+        if (!setAuthoredComponents(design.at("components"), error)) {
+            note("components: " + error);
+        }
+    }
+    if (design.contains("rules_v2")) {
+        std::string error;
+        if (!setAuthoredRulesV2(design.at("rules_v2"), error)) {
+            note("rules_v2: " + error);
+        }
+    }
+    if (design.contains("hud")) {
+        std::string error;
+        if (!setAuthoredHud(design.at("hud"), error)) {
+            note("hud: " + error);
         }
     }
     // Module sections: each module applies only its own keys.

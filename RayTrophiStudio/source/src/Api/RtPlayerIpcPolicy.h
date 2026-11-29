@@ -89,8 +89,13 @@ inline bool supportsMethod(const std::string& method) {
            method == "input.set_body_poses" || method == "input.body_poses" ||
            method == "input.clear_body_poses" || method == "game.session" ||
            method == "game.rules" || method == "game.modules" || method == "game.post_event" ||
-           method == "game.input_inject" ||
+           method == "game.input_inject" || method == "game.blackboard" ||
+           method == "game.components" || method == "game.rules_v2" ||
+           method == "game.surface_query" || method == "game.runtime_tier" ||
            method == "observe.spatial" || method == "observe.check_invariants" ||
+           method == "hud.status" || method == "hud.configure" ||
+           method == "hud.set_widget" || method == "hud.remove_widget" ||
+           method == "hud.clear" || method == "hud.toast" ||
            method == "anim.set_external_pose" || method == "anim.external_poses" ||
            method == "anim.clear_external_pose" || method == "anim.characters" ||
            method == "anim.character" || method == "rig.list_bones" ||

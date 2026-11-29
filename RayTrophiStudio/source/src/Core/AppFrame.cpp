@@ -6,6 +6,8 @@
 
 #include "Api/RtApi.h"
 #include "Api/RtIpc.h"
+#include "Game/GameRuntime.h"
+#include "Game/HudCanvas.h"
 
 #ifdef RT_PLAYER
 #include "Core/PlayerVideoCard.h"
@@ -121,6 +123,7 @@ void FrameCycle::beginUiFrame(bool draw_runtime_overlays) {
 #ifdef RT_PLAYER
     if (draw_runtime_overlays && !playerOperatorOpen()) {
         Paint::drawBalloonMilestoneHud();
+        Game::hudCanvas().draw();
     }
     if (draw_runtime_overlays && original_surface &&
         (playerBodyOverlayEnabled() || playerVideoCardEnabled())) {
@@ -132,6 +135,9 @@ void FrameCycle::beginUiFrame(bool draw_runtime_overlays) {
     }
 #else
     (void)draw_runtime_overlays;
+    if (Game::playtestActive()) {
+        Game::hudCanvas().draw();
+    }
 #endif
 }
 

@@ -2,9 +2,14 @@
 #include "Audio/AudioService.h"
 #include "Camera.h"
 #include "Core/PlayerThirdPersonController.h"
+#include "Core/RuntimeFrameStep.h"
+#include "Game/GameBlackboard.h"
+#include "Game/GameComponents.h"
 #include "Game/GameModule.h"
+#include "Game/GameRulesV2.h"
 #include "Game/GameRuntime.h"
 #include "Game/GameSession.h"
+#include "Game/SurfaceQuery.h"
 #include "RtApiInternal.h"
 #include "Game/GameDesign.h"
 #ifndef RT_PLAYER
@@ -390,6 +395,363 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
         return Result::fail("virtual input queue is full or controller is unavailable");
     }
     output = controller.virtualInputStatus();
+    return Result::success();
+}
+
+Result gameBlackboardCommand(const std::string &operation, const nlohmann::json &config,
+                             nlohmann::json &output) {
+    if (!g_ctx) {
+        return notBound();
+    }
+    const bool read_only = (operation == "status" || operation == "get");
+    if (!read_only && renderJobActive()) {
+        return Result::fail("scene is locked by the final render job");
+    }
+    if (!config.is_object()) {
+        return Result::fail("game.blackboard config must be an object");
+    }
+    try {
+        std::string error;
+        auto &bb = Game::blackboard();
+        if (operation == "status") {
+            const std::string scope = config.value("scope", std::string());
+            output = bb.snapshot(scope);
+            output["authored"] = Game::authoredVariables();
+            return Result::success();
+        }
+        if (operation == "get") {
+            const std::string scope = config.value("scope", std::string("scene"));
+            if (!config.contains("name") || !config["name"].is_string()) {
+                return Result::fail("blackboard get requires string name");
+            }
+            const auto &name = config["name"].get_ref<const std::string &>();
+            const auto val = bb.get(scope, name);
+            output = nlohmann::json::object();
+            output["scope"] = scope;
+            output["name"] = name;
+            output["exists"] = val.has_value();
+            output["value"] = val ? Game::Blackboard::valueToJson(*val) : nlohmann::json(nullptr);
+            return Result::success();
+        }
+        if (operation == "set") {
+            const std::string scope = config.value("scope", std::string("scene"));
+            if (!config.contains("name") || !config["name"].is_string() ||
+                !config.contains("value")) {
+                return Result::fail("blackboard set requires name and value");
+            }
+            if (!bb.setJson(scope, config["name"].get_ref<const std::string &>(), config["value"],
+                            error)) {
+                return Result::fail(error);
+            }
+            output = bb.snapshot(scope);
+            return Result::success();
+        }
+        if (operation == "add") {
+            const std::string scope = config.value("scope", std::string("scene"));
+            if (!config.contains("name") || !config["name"].is_string() ||
+                !config.contains("delta") || !config["delta"].is_number()) {
+                return Result::fail("blackboard add requires name and numeric delta");
+            }
+            if (!bb.add(scope, config["name"].get_ref<const std::string &>(),
+                        config["delta"].get<double>(), error)) {
+                return Result::fail(error);
+            }
+            output = bb.snapshot(scope);
+            return Result::success();
+        }
+        if (operation == "toggle") {
+            const std::string scope = config.value("scope", std::string("scene"));
+            if (!config.contains("name") || !config["name"].is_string()) {
+                return Result::fail("blackboard toggle requires name");
+            }
+            if (!bb.toggle(scope, config["name"].get_ref<const std::string &>(), error)) {
+                return Result::fail(error);
+            }
+            output = bb.snapshot(scope);
+            return Result::success();
+        }
+        if (operation == "remove") {
+            const std::string scope = config.value("scope", std::string("scene"));
+            if (!config.contains("name") || !config["name"].is_string()) {
+                return Result::fail("blackboard remove requires name");
+            }
+            const bool removed = bb.remove(scope, config["name"].get_ref<const std::string &>());
+            output = nlohmann::json::object();
+            output["removed"] = removed;
+            return Result::success();
+        }
+        if (operation == "clear") {
+            const std::string scope = config.value("scope", std::string());
+            if (scope.empty()) {
+                bb.clearSceneAndEntities();
+            } else if (scope == "all") {
+                bb.clearAll();
+            } else {
+                bb.clearScope(scope);
+            }
+            output = bb.snapshot();
+            return Result::success();
+        }
+        if (operation == "configure") {
+            const auto vars = config.contains("variables") ? config["variables"] : config;
+            if (!Game::setAuthoredVariables(vars, error)) {
+                return Result::fail(error);
+            }
+#ifndef RT_PLAYER
+            ProjectManager::getInstance().markModified();
+#endif
+            output = bb.snapshot();
+            output["authored"] = Game::authoredVariables();
+            return Result::success();
+        }
+        if (operation == "start_timer") {
+            if (!config.contains("id") || !config["id"].is_string() ||
+                !config.contains("duration_s") || !config["duration_s"].is_number()) {
+                return Result::fail("blackboard start_timer requires id and duration_s");
+            }
+            if (!bb.startTimer(config["id"].get<std::string>(), config["duration_s"].get<double>(),
+                               config.value("repeat", false),
+                               config.value("event_type", std::string("timer.fired")),
+                               config.value("target", std::string()), error)) {
+                return Result::fail(error);
+            }
+            output = bb.snapshot();
+            return Result::success();
+        }
+        if (operation == "stop_timer") {
+            if (!config.contains("id") || !config["id"].is_string()) {
+                return Result::fail("blackboard stop_timer requires id");
+            }
+            const bool stopped = bb.stopTimer(config["id"].get_ref<const std::string &>());
+            output = nlohmann::json::object();
+            output["stopped"] = stopped;
+            return Result::success();
+        }
+        return Result::fail("unknown game.blackboard operation: " + operation);
+    } catch (const std::exception &ex) {
+        return Result::fail(std::string("game.blackboard error: ") + ex.what());
+    }
+}
+
+Result gameComponentsCommand(const std::string &operation, const nlohmann::json &config,
+                             nlohmann::json &output) {
+    if (!g_ctx) {
+        return notBound();
+    }
+    const bool read_only = (operation == "status" || operation == "get");
+    if (!read_only && renderJobActive()) {
+        return Result::fail("scene is locked by the final render job");
+    }
+    if (!config.is_object()) {
+        return Result::fail("game.components config must be an object");
+    }
+    try {
+        std::string error;
+        auto &reg = Game::components();
+        if (operation == "status" || operation == "get") {
+            const std::string entity = config.value("entity", std::string());
+            output = reg.snapshot(entity);
+            return Result::success();
+        }
+        if (operation == "configure") {
+            const auto spec = config.contains("components") ? config["components"] : config;
+            if (!Game::setAuthoredComponents(spec, error)) {
+                return Result::fail(error);
+            }
+#ifndef RT_PLAYER
+            ProjectManager::getInstance().markModified();
+#endif
+            output = reg.snapshot();
+            return Result::success();
+        }
+        if (operation == "set") {
+            if (!config.contains("entity") || !config["entity"].is_string() ||
+                !config.contains("components") || !config["components"].is_object()) {
+                return Result::fail("components set requires entity string and components object");
+            }
+            if (!reg.setEntity(config["entity"].get<std::string>(), config["components"], error)) {
+                return Result::fail(error);
+            }
+            output = reg.snapshot(config["entity"].get_ref<const std::string &>());
+            return Result::success();
+        }
+        if (operation == "remove") {
+            if (!config.contains("entity") || !config["entity"].is_string()) {
+                return Result::fail("components remove requires entity string");
+            }
+            const bool removed = reg.removeEntity(config["entity"].get_ref<const std::string &>());
+            output = nlohmann::json::object();
+            output["removed"] = removed;
+            return Result::success();
+        }
+        if (operation == "clear") {
+            (void)Game::setAuthoredComponents(nlohmann::json(), error);
+#ifndef RT_PLAYER
+            ProjectManager::getInstance().markModified();
+#endif
+            output = reg.snapshot();
+            return Result::success();
+        }
+        if (operation == "damage") {
+            if (!config.contains("entity") || !config["entity"].is_string() ||
+                !config.contains("amount") || !config["amount"].is_number()) {
+                return Result::fail("components damage requires entity and numeric amount");
+            }
+            std::vector<Game::Event> emitted;
+            const double now = std::chrono::duration<double>(
+                                   std::chrono::steady_clock::now().time_since_epoch())
+                                   .count();
+            if (!reg.applyDamage(config["entity"].get<std::string>(), config["amount"].get<float>(),
+                                 now, emitted, error)) {
+                return Result::fail(error);
+            }
+            for (auto &ev : emitted) {
+                Game::postEvent(std::move(ev));
+            }
+            output = reg.snapshot(config["entity"].get_ref<const std::string &>());
+            return Result::success();
+        }
+        if (operation == "heal") {
+            if (!config.contains("entity") || !config["entity"].is_string() ||
+                !config.contains("amount") || !config["amount"].is_number()) {
+                return Result::fail("components heal requires entity and numeric amount");
+            }
+            if (!reg.heal(config["entity"].get<std::string>(), config["amount"].get<float>(),
+                          error)) {
+                return Result::fail(error);
+            }
+            output = reg.snapshot(config["entity"].get_ref<const std::string &>());
+            return Result::success();
+        }
+        if (operation == "add_tag") {
+            if (!config.contains("entity") || !config["entity"].is_string() ||
+                !config.contains("tag") || !config["tag"].is_string()) {
+                return Result::fail("components add_tag requires entity and tag");
+            }
+            if (!reg.addTag(config["entity"].get<std::string>(), config["tag"].get<std::string>(),
+                            error)) {
+                return Result::fail(error);
+            }
+            output = reg.snapshot(config["entity"].get_ref<const std::string &>());
+            return Result::success();
+        }
+        if (operation == "remove_tag") {
+            if (!config.contains("entity") || !config["entity"].is_string() ||
+                !config.contains("tag") || !config["tag"].is_string()) {
+                return Result::fail("components remove_tag requires entity and tag");
+            }
+            const bool removed =
+                reg.removeTag(config["entity"].get_ref<const std::string &>(),
+                              config["tag"].get_ref<const std::string &>());
+            output = nlohmann::json::object();
+            output["removed"] = removed;
+            return Result::success();
+        }
+        return Result::fail("unknown game.components operation: " + operation);
+    } catch (const std::exception &ex) {
+        return Result::fail(std::string("game.components error: ") + ex.what());
+    }
+}
+
+Result gameRulesV2Command(const std::string &operation, const nlohmann::json &config,
+                          nlohmann::json &output) {
+    if (!g_ctx) {
+        return notBound();
+    }
+    const bool read_only = (operation == "status");
+    if (!read_only && renderJobActive()) {
+        return Result::fail("scene is locked by the final render job");
+    }
+    if (!config.is_object()) {
+        return Result::fail("game.rules_v2 config must be an object");
+    }
+    try {
+        std::string error;
+        auto &r = Game::rulesV2();
+        if (operation == "status") {
+            output = r.snapshot();
+            return Result::success();
+        }
+        if (operation == "configure") {
+            if (!config.contains("rules") || !config["rules"].is_array()) {
+                return Result::fail("game.rules_v2 configure requires a rules array");
+            }
+            if (!Game::setAuthoredRulesV2(config["rules"], error)) {
+                return Result::fail(error);
+            }
+#ifndef RT_PLAYER
+            ProjectManager::getInstance().markModified();
+#endif
+            output = r.snapshot();
+            return Result::success();
+        }
+        if (operation == "clear") {
+            (void)Game::setAuthoredRulesV2(nlohmann::json(), error);
+#ifndef RT_PLAYER
+            ProjectManager::getInstance().markModified();
+#endif
+            output = r.snapshot();
+            return Result::success();
+        }
+        if (operation == "reset") {
+            r.resetRuntime();
+            output = r.snapshot();
+            return Result::success();
+        }
+        return Result::fail("unknown game.rules_v2 operation: " + operation);
+    } catch (const std::exception &ex) {
+        return Result::fail(std::string("game.rules_v2 error: ") + ex.what());
+    }
+}
+
+Result gameSurfaceQuery(const nlohmann::json &config, nlohmann::json &output) {
+    if (!g_ctx) {
+        return notBound();
+    }
+    if (!config.is_object()) {
+        return Result::fail("game.surface_query requires a JSON object");
+    }
+    float x = 0.0f;
+    float z = 0.0f;
+    if (config.contains("position") && config["position"].is_array() &&
+        config["position"].size() >= 3 && config["position"][0].is_number() &&
+        config["position"][2].is_number()) {
+        x = config["position"][0].get<float>();
+        z = config["position"][2].get<float>();
+    } else if (config.contains("x") && config.contains("z") && config["x"].is_number() &&
+               config["z"].is_number()) {
+        x = config["x"].get<float>();
+        z = config["z"].get<float>();
+    } else if (AppRuntime::thirdPersonController().ready()) {
+        const Vec3 p = AppRuntime::thirdPersonController().position();
+        x = p.x;
+        z = p.z;
+    } else if (g_ctx->scene.camera) {
+        x = g_ctx->scene.camera->lookfrom.x;
+        z = g_ctx->scene.camera->lookfrom.z;
+    }
+    const auto sample = Game::querySurface(g_ctx->scene, x, z);
+    output = Game::surfaceSampleToJson(sample);
+    output["x"] = x;
+    output["z"] = z;
+    return Result::success();
+}
+
+Result gameRuntimeTier(const nlohmann::json &config, nlohmann::json &output) {
+    if (!config.is_object()) {
+        return Result::fail("game.runtime_tier requires a JSON object");
+    }
+    if (config.contains("tier")) {
+        if (!config["tier"].is_string()) {
+            return Result::fail("tier must be a string (mobile_low_power|desktop_balanced|desktop_high)");
+        }
+        AppRuntime::RuntimeQualityTier parsed;
+        if (!AppRuntime::parseQualityTier(config["tier"].get_ref<const std::string &>(), parsed)) {
+            return Result::fail("unknown runtime quality tier: " + config["tier"].get<std::string>());
+        }
+        AppRuntime::setQualityTier(parsed);
+    }
+    output = AppRuntime::qualityTierProfileJson(AppRuntime::currentQualityTier());
     return Result::success();
 }
 } // namespace rtapi

@@ -252,7 +252,7 @@ def required(method, namespaces):
                   "nodes.graphs", "attr.stats", "terrain.erosion_stats",
                   "terrain.landform_stats",
                   "terrain.field_stats",
-                  "input.body_poses", "game.rules", "game.modules",
+                  "input.body_poses", "game.rules", "game.modules", "game.surface_query",
                   "anim.external_poses",
                   "paint.wet_status", "paint.wet_coverage", "paint.wet_design",
                   "forcefield.evaluate", "particle.stats",

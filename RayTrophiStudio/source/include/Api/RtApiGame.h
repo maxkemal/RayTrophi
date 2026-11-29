@@ -17,4 +17,17 @@ Result gameModules(nlohmann::json &output);
 Result gamePlaytest(const std::string &operation, nlohmann::json &output);
 // Virtual player input injection (works in Studio Playtest and Player without OS focus).
 Result gameInputInject(const nlohmann::json &config, nlohmann::json &output);
+// Scoped gameplay blackboard (persistent/scene/entity variables + built-in timers).
+Result gameBlackboardCommand(const std::string &operation, const nlohmann::json &config,
+                             nlohmann::json &output);
+// Entity component registry (interactable, trigger_volume, mover, health, tags).
+Result gameComponentsCommand(const std::string &operation, const nlohmann::json &config,
+                             nlohmann::json &output);
+// Generalized Rules v2 (condition trees + delayed sequential action runner).
+Result gameRulesV2Command(const std::string &operation, const nlohmann::json &config,
+                          nlohmann::json &output);
+// Query terrain/fluid surface properties (height, material_tag, friction, wetness, ice, snow, flow).
+Result gameSurfaceQuery(const nlohmann::json &config, nlohmann::json &output);
+// Read or override the explicit RuntimeQualityTier (mobile_low_power | desktop_balanced | desktop_high).
+Result gameRuntimeTier(const nlohmann::json &config, nlohmann::json &output);
 } // namespace rtapi

@@ -54,7 +54,7 @@ set(RT_DEP_LIST RT_SDL2_DIR RT_SDL2_IMAGE_DIR)
 set(RT_DEP_RT_SDL2_DIR_TARGET SDL2)
 set(RT_DEP_RT_SDL2_IMAGE_DIR_TARGET SDL2_image)
 
-# Player sources (873, of which 5 are Android stubs).
+# Player sources (881, of which 5 are Android stubs).
 set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/external/imgui-knobs/imgui-knobs.cpp"
     "${RT_PROJECT_DIR}/external/imgui/imgui.cpp"
@@ -309,6 +309,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Api/RtApiGrainGenerator.cpp"
     "${RT_PROJECT_DIR}/source/src/Api/RtApiGrainReference.cpp"
     "${RT_PROJECT_DIR}/source/src/Api/RtApiHair.cpp"
+    "${RT_PROJECT_DIR}/source/src/Api/RtApiHud.cpp"
     "${RT_PROJECT_DIR}/source/src/Api/RtApiKinematicCollider.cpp"
     "${RT_PROJECT_DIR}/source/src/Api/RtApiLights.cpp"
     "${RT_PROJECT_DIR}/source/src/Api/RtApiMassTransfer.cpp"
@@ -483,6 +484,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Core/ProjectManager.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/ProjectTimelineReset.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/RenderStateManager.cpp"
+    "${RT_PROJECT_DIR}/source/src/Core/RuntimeFrameStep.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/RuntimeProjectHost.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/RuntimeSceneViewer.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/RuntimeSimulationClock.cpp"
@@ -491,11 +493,17 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Core/VulkanSceneSync.cpp"
     "${RT_PROJECT_DIR}/source/src/Device/SimulationComputeVulkan.cpp"
     "${RT_PROJECT_DIR}/source/src/Device/SimulationPipelineCache.cpp"
+    "${RT_PROJECT_DIR}/source/src/Game/GameBlackboard.cpp"
+    "${RT_PROJECT_DIR}/source/src/Game/GameComponents.cpp"
     "${RT_PROJECT_DIR}/source/src/Game/GameDesign.cpp"
     "${RT_PROJECT_DIR}/source/src/Game/GameModule.cpp"
     "${RT_PROJECT_DIR}/source/src/Game/GameRules.cpp"
+    "${RT_PROJECT_DIR}/source/src/Game/GameRulesV2.cpp"
     "${RT_PROJECT_DIR}/source/src/Game/GameRuntime.cpp"
     "${RT_PROJECT_DIR}/source/src/Game/GameSession.cpp"
+    "${RT_PROJECT_DIR}/source/src/Game/GameSimBridge.cpp"
+    "${RT_PROJECT_DIR}/source/src/Game/HudCanvas.cpp"
+    "${RT_PROJECT_DIR}/source/src/Game/SurfaceQuery.cpp"
     "${RT_PROJECT_DIR}/source/src/Hair/HairBSDF.cpp"
     "${RT_PROJECT_DIR}/source/src/Hair/HairQueryHost.cpp"
     "${RT_PROJECT_DIR}/source/src/Hair/HairStrand.cpp"

@@ -831,6 +831,9 @@
     <ClCompile Include="source\src\Api\RtApiHair.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiHud.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiKinematicCollider.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1359,6 +1362,9 @@
     <ClCompile Include="source\src\Core\RenderStateManager.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\RuntimeFrameStep.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\RuntimeProjectHost.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1383,6 +1389,12 @@
     <ClCompile Include="source\src\Device\SimulationPipelineCache.cpp">
       <Filter>source\src\Device</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\GameBlackboard.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameComponents.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\GameDesign.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
@@ -1392,10 +1404,22 @@
     <ClCompile Include="source\src\Game\GameRules.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\GameRulesV2.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\GameRuntime.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameSession.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameSimBridge.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\HudCanvas.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\SurfaceQuery.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Hair\HairBSDF.cpp">

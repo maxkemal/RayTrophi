@@ -1420,6 +1420,7 @@
     <ClCompile Include="source\src\Api\RtApiGrainGenerator.cpp" />
     <ClCompile Include="source\src\Api\RtApiGrainReference.cpp" />
     <ClCompile Include="source\src\Api\RtApiHair.cpp" />
+    <ClCompile Include="source\src\Api\RtApiHud.cpp" />
     <ClCompile Include="source\src\Api\RtApiKinematicCollider.cpp" />
     <ClCompile Include="source\src\Api\RtApiLights.cpp" />
     <ClCompile Include="source\src\Api\RtApiMassTransfer.cpp" />
@@ -1726,6 +1727,7 @@
     <ClCompile Include="source\src\Core\ProjectManager.cpp" />
     <ClCompile Include="source\src\Core\ProjectTimelineReset.cpp" />
     <ClCompile Include="source\src\Core\RenderStateManager.cpp" />
+    <ClCompile Include="source\src\Core\RuntimeFrameStep.cpp" />
     <ClCompile Include="source\src\Core\RuntimeProjectHost.cpp" />
     <ClCompile Include="source\src\Core\RuntimeSceneViewer.cpp" />
     <ClCompile Include="source\src\Core\RuntimeSimulationClock.cpp" />
@@ -1734,11 +1736,17 @@
     <ClCompile Include="source\src\Core\VulkanSceneSync.cpp" />
     <ClCompile Include="source\src\Device\SimulationComputeVulkan.cpp" />
     <ClCompile Include="source\src\Device\SimulationPipelineCache.cpp" />
+    <ClCompile Include="source\src\Game\GameBlackboard.cpp" />
+    <ClCompile Include="source\src\Game\GameComponents.cpp" />
     <ClCompile Include="source\src\Game\GameDesign.cpp" />
     <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Game\GameRules.cpp" />
+    <ClCompile Include="source\src\Game\GameRulesV2.cpp" />
     <ClCompile Include="source\src\Game\GameRuntime.cpp" />
     <ClCompile Include="source\src\Game\GameSession.cpp" />
+    <ClCompile Include="source\src\Game\GameSimBridge.cpp" />
+    <ClCompile Include="source\src\Game\HudCanvas.cpp" />
+    <ClCompile Include="source\src\Game\SurfaceQuery.cpp" />
     <ClCompile Include="source\src\Hair\HairBSDF.cpp" />
     <ClCompile Include="source\src\Hair\HairQueryHost.cpp" />
     <ClCompile Include="source\src\Hair\HairStrand.cpp" />

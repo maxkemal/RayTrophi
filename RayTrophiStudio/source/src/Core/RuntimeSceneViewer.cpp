@@ -4,6 +4,7 @@
 #endif
 #include <sstream>
 #include "Core/RuntimeSceneViewer.h"
+#include "Core/RuntimeFrameStep.h"
 #include "Core/PlayerThirdPersonController.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Core/PlayerSceneLoad.h"
@@ -83,32 +84,13 @@ rtapi::Result validateProjectSlice(const std::string& path) {
     // editor materialization is involved on a Vulkan device, so it is accepted.
     // VDB / gas volumes publish through the shared volume table service
     // (AppRuntime::publishVolumes); fracture still needs editor finalization.
+    // Water surfaces (baked flat geometry + shared material rendering) and hair
+    // grooms (shared hairLinePipeline) now load in Player. Only fracture_recipes
+    // still requires editor finalization before Player load.
     for (const char* key : {"fracture_recipes"}) {
         const auto found = metadata.find(key);
         if (found != metadata.end() && !found->is_null() && !found->empty()) {
             return rtapi::Result::fail(std::string("unsupported_in_player_scene: ") + key);
-        }
-    }
-    const auto water = metadata.find("water");
-    if (water != metadata.end() && !water->is_null()) {
-        if (water->is_object()) {
-            // Current Studio files always carry water settings, even with no
-            // surfaces. Settings alone do not require the excluded water runtime.
-            const auto surfaces = water->find("water_surfaces");
-            if (surfaces != water->end() && !surfaces->empty()) {
-                return rtapi::Result::fail("unsupported_in_player_scene: water");
-            }
-        } else if (!water->empty()) {
-            return rtapi::Result::fail("unsupported_in_player_scene: water");
-        }
-    }
-    // Particle systems run on the shared simulation clock and draw through the
-    // shared raster billboard pass (Core/VulkanSceneSync); no longer refused.
-    const auto hair = metadata.find("hair");
-    if (hair != metadata.end() && hair->is_object()) {
-        const auto grooms = hair->find("grooms");
-        if (grooms != hair->end() && !grooms->empty()) {
-            return rtapi::Result::fail("unsupported_in_player_scene: hair");
         }
     }
     return rtapi::Result::success();
@@ -547,38 +529,29 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // raster viewport does read simulation buffers (vertex-pulled particles, wet
     // paint atlas) and orders that with a barrier at the start of its frame, so
     // the tick submits its compute work once, asynchronously.
-    SimulationClockInput input;
-    input.dt_seconds = dt_seconds;
-    input.defer_compute_submit = true;
-    // `playing` means TIMELINE playback. updateSimulationTimeline free-runs only
-    // for live_mode && !playing; playing=true takes the timeline-bake path, and
-    // with a playhead parked at 0 that path never steps (first live test: the
-    // clock ticked 184 times while a dropped box stayed at y=3).
-    input.playing = false;
-    input.live_mode = true;
-    // Evaluate before physics consumes character collider poses. Raster skinning
-    // uses the shared viewport service below, not the static SoA sculpt refit.
     animation_time_s_ += dt_seconds > 0.0f
         ? (std::min)(static_cast<double>(dt_seconds), 0.25) : 0.0;
-    const auto third_person = Game::tickPlayerController(scene, dt_seconds);
-    if (third_person.camera) {
+    FrameStepInput step_in;
+    step_in.dt_seconds = dt_seconds;
+    step_in.animation_time_s = static_cast<float>(animation_time_s_);
+    step_in.live_mode = true;
+    step_in.playing = false;
+    step_in.defer_compute_submit = true;
+    step_in.backend = backend_;
+    const FrameStepResult step = [&] {
+        RTPERF_FRAME_SCOPE("player.advance.simulation_tick");
+        return stepRuntimeFrame(scene, context_.renderer, step_in);
+    }();
+    if (step.camera_changed) {
         g_camera_dirty = true;
         refresh_requested_ = true;
     }
-    if (third_person.actor) {
-        g_gpu_refit_pending = true;
-    }
-    const bool animated = context_.renderer.updateAnimationState(
-        scene, static_cast<float>(animation_time_s_), false, false);
     ++animation_ticks_;
-    if (animated) {
+    if (step.animation_updated) {
         ++animation_updates_;
-        g_gpu_refit_pending = true;
     }
-    const SimulationClockResult clock = [&] {
-        RTPERF_FRAME_SCOPE("player.advance.simulation_tick");
-        return simulationClock().tick(scene, input);
-    }();
+    const bool animated = step.animation_updated;
+    const SimulationClockResult &clock = step.clock;
     if (load.busy() && load.stage() == "game_design" && !Game::modulesSetupPending()) {
         const std::string status = Game::modulesSetupStatus();
         load.setDetail(status);
@@ -591,8 +564,8 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         SCENE_LOG_WARN("[Player] Simulation stopped: " + simulation_error_);
     }
 
-    bool changed = clock.render_updated || animated || third_person.actor ||
-                   third_person.interaction_hint;
+    bool changed = clock.render_updated || animated || step.actor_changed ||
+                   step.interaction_hint || step.foliage_updated;
     // Same write-back servicing as Studio's frame tail, raster branch only.
     if (g_geometry_deform_pending) {
         g_geometry_deform_pending = false;

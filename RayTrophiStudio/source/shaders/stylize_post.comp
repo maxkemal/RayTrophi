@@ -1,0 +1,135 @@
+#version 450
+
+// RayTrophi Stylize GPU Compute Post-Process (Vulkan 1.1 & 1.2 compatible).
+// Ports the painterly brush modulation, color simplification, palette influence,
+// and depth/luminance outline detection from Stylize/StylizeCore.h so Vulkan
+// Studio & Player viewports can run stylization without CPU readback.
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, rgba16f) uniform readonly image2D uInputColor;
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D uOutputColor;
+layout(set = 0, binding = 2, r32f) uniform readonly image2D uInputDepth;
+
+layout(push_constant) uniform StylizePushConstants {
+    uint width;
+    uint height;
+    float global_strength;
+    float brush_scale;
+
+    float brush_strength;
+    float outline_strength;
+    float outline_width;
+    float depth_sensitivity;
+
+    float palette_influence;
+    float color_simplification;
+    uint flags; // bit 0: material painterly, bit 1: outline, bit 2: palette remap
+    float time_s;
+
+    vec4 palette_shadow;    // xyz = color, w = unused
+    vec4 palette_mid;       // xyz = color, w = unused
+    vec4 palette_highlight; // xyz = color, w = unused
+    vec4 outline_color;     // xyz = color, w = unused
+} pc;
+
+float luminance(vec3 c) {
+    return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+float hash21(vec2 p) {
+    uvec2 q = uvec2(ivec2(floor(p)));
+    uint h = q.x * 374761393u + q.y * 668265263u;
+    h = (h ^ (h >> 13u)) * 1274126177u;
+    return float(h ^ (h >> 16u)) * (1.0 / 4294967295.0);
+}
+
+float valueNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+ivec2 clampCoord(ivec2 coord) {
+    return clamp(coord, ivec2(0), ivec2(int(pc.width) - 1, int(pc.height) - 1));
+}
+
+void main() {
+    ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
+    if (gid.x >= int(pc.width) || gid.y >= int(pc.height)) {
+        return;
+    }
+
+    vec4 src = imageLoad(uInputColor, gid);
+    vec3 color = src.rgb;
+    float strength = clamp(pc.global_strength, 0.0, 1.0);
+    if (strength <= 0.0001) {
+        imageStore(uOutputColor, gid, src);
+        return;
+    }
+
+    vec3 stylized = color;
+    float centerDepth = imageLoad(uInputDepth, gid).r;
+
+    // 1. Painterly brush stroke & color simplification
+    if ((pc.flags & 1u) != 0u) {
+        float scale = max(pc.brush_scale, 1.0);
+        vec2 brushCoord = vec2(gid) / scale;
+        float n0 = valueNoise(brushCoord);
+        float n1 = valueNoise(brushCoord * 2.13 + vec2(17.3, 9.1));
+        float stroke = mix(n0, n1, 0.35);
+
+        int tap = max(1, int(round(scale * 0.35)));
+        vec3 sL = imageLoad(uInputColor, clampCoord(gid + ivec2(-tap, 0))).rgb;
+        vec3 sR = imageLoad(uInputColor, clampCoord(gid + ivec2(tap, 0))).rgb;
+        vec3 sU = imageLoad(uInputColor, clampCoord(gid + ivec2(0, -tap))).rgb;
+        vec3 sD = imageLoad(uInputColor, clampCoord(gid + ivec2(0, tap))).rgb;
+        vec3 avg = (color * 2.0 + sL + sR + sU + sD) * (1.0 / 6.0);
+
+        float simp = clamp(pc.color_simplification, 0.0, 1.0);
+        stylized = mix(stylized, avg, simp * 0.75);
+
+        float bristle = (stroke - 0.5) * 0.18 * clamp(pc.brush_strength, 0.0, 1.0);
+        stylized = max(vec3(0.0), stylized + vec3(bristle));
+    }
+
+    // 2. Three-tone palette influence
+    if ((pc.flags & 4u) != 0u && pc.palette_influence > 0.001) {
+        float l = clamp(luminance(stylized), 0.0, 1.0);
+        vec3 pal = (l < 0.5)
+            ? mix(pc.palette_shadow.rgb, pc.palette_mid.rgb, l * 2.0)
+            : mix(pc.palette_mid.rgb, pc.palette_highlight.rgb, (l - 0.5) * 2.0);
+        stylized = mix(stylized, pal, clamp(pc.palette_influence, 0.0, 1.0) * 0.65);
+    }
+
+    // 3. Depth & luminance Sobel outline
+    if ((pc.flags & 2u) != 0u && pc.outline_strength > 0.001) {
+        int rad = max(1, int(round(pc.outline_width)));
+        float dL = imageLoad(uInputDepth, clampCoord(gid + ivec2(-rad, 0))).r;
+        float dR = imageLoad(uInputDepth, clampCoord(gid + ivec2(rad, 0))).r;
+        float dU = imageLoad(uInputDepth, clampCoord(gid + ivec2(0, -rad))).r;
+        float dD = imageLoad(uInputDepth, clampCoord(gid + ivec2(0, rad))).r;
+
+        float depthDelta = (abs(dL - centerDepth) + abs(dR - centerDepth) +
+                            abs(dU - centerDepth) + abs(dD - centerDepth)) *
+                           max(pc.depth_sensitivity, 0.0);
+
+        float lC = luminance(color);
+        float lL = luminance(imageLoad(uInputColor, clampCoord(gid + ivec2(-rad, 0))).rgb);
+        float lR = luminance(imageLoad(uInputColor, clampCoord(gid + ivec2(rad, 0))).rgb);
+        float lU = luminance(imageLoad(uInputColor, clampCoord(gid + ivec2(0, -rad))).rgb);
+        float lD = luminance(imageLoad(uInputColor, clampCoord(gid + ivec2(0, rad))).rgb);
+        float lumaDelta = abs(lL - lC) + abs(lR - lC) + abs(lU - lC) + abs(lD - lC);
+
+        float edge = smoothstep(0.18, 0.65, depthDelta + lumaDelta * 0.55);
+        stylized = mix(stylized, pc.outline_color.rgb, edge * clamp(pc.outline_strength, 0.0, 1.0));
+    }
+
+    vec3 finalRgb = mix(color, stylized, strength);
+    imageStore(uOutputColor, gid, vec4(finalRgb, src.a));
+}

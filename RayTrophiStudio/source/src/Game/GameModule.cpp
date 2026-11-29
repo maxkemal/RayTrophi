@@ -1,11 +1,21 @@
 #include "Game/GameModule.h"
+#include "Game/GameBlackboard.h"
+#include "Game/GameComponents.h"
 #include "Game/GameDesign.h"
 #include "GameDoors.h"
 #include "Game/GameRules.h"
+#include "Game/GameRulesV2.h"
+#include "Game/GameSession.h"
+#include "Game/GameSimBridge.h"
+#include "Game/HudCanvas.h"
+#include "Matrix4x4.h"
+#include "Transform.h"
+#include "TriangleMesh.h"
 #include "globals.h"
 #include "scene_data.h"
 
 #include <algorithm>
+#include <chrono>
 #include <set>
 #include <vector>
 
@@ -292,6 +302,466 @@ void registerCoreGameModule(ModuleRegistry &registry) {
     actions.push_back({"audio.play", kModule, validate_audio(false), execute_audio(false)});
     actions.push_back({"audio.cue", kModule, validate_audio(true), execute_audio(true)});
 
+    auto resolveEntity = [](const ActionContext &context, const std::string &raw) -> std::string {
+        return raw == "$target" ? context.command.event.target : raw;
+    };
+
+    // --- Blackboard variable actions ---
+    actions.push_back(
+        {"var.set", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "scope", "name", "value"}, error)) {
+                 return false;
+             }
+             const std::string scope = action.value("scope", std::string("scene"));
+             if (!Blackboard::isValidScope(scope)) {
+                 error = "invalid_blackboard_scope: " + scope;
+                 return false;
+             }
+             if (!action.contains("name") || !action["name"].is_string() ||
+                 !Blackboard::isValidName(action["name"].get_ref<const std::string &>())) {
+                 error = "var_set_requires_valid_name";
+                 return false;
+             }
+             if (!action.contains("value")) {
+                 error = "var_set_requires_value";
+                 return false;
+             }
+             BlackboardValue parsed;
+             return Blackboard::valueFromJson(action["value"], parsed, error);
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string scope = a.value("scope", std::string("scene"));
+             const auto &name = a["name"].get_ref<const std::string &>();
+             return blackboard().setJson(scope, name, a["value"], error);
+         }});
+
+    actions.push_back(
+        {"var.add", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "scope", "name", "delta"}, error)) {
+                 return false;
+             }
+             const std::string scope = action.value("scope", std::string("scene"));
+             if (!Blackboard::isValidScope(scope)) {
+                 error = "invalid_blackboard_scope: " + scope;
+                 return false;
+             }
+             if (!action.contains("name") || !action["name"].is_string() ||
+                 !Blackboard::isValidName(action["name"].get_ref<const std::string &>())) {
+                 error = "var_add_requires_valid_name";
+                 return false;
+             }
+             if (!action.contains("delta") || !jsonScalar(action["delta"], -1e12, 1e12)) {
+                 error = "var_add_requires_finite_delta";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string scope = a.value("scope", std::string("scene"));
+             const auto &name = a["name"].get_ref<const std::string &>();
+             return blackboard().add(scope, name, a["delta"].get<double>(), error);
+         }});
+
+    actions.push_back(
+        {"var.toggle", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "scope", "name"}, error)) {
+                 return false;
+             }
+             const std::string scope = action.value("scope", std::string("scene"));
+             if (!Blackboard::isValidScope(scope)) {
+                 error = "invalid_blackboard_scope: " + scope;
+                 return false;
+             }
+             if (!action.contains("name") || !action["name"].is_string() ||
+                 !Blackboard::isValidName(action["name"].get_ref<const std::string &>())) {
+                 error = "var_toggle_requires_valid_name";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string scope = a.value("scope", std::string("scene"));
+             const auto &name = a["name"].get_ref<const std::string &>();
+             return blackboard().toggle(scope, name, error);
+         }});
+
+    // --- Timer actions ---
+    actions.push_back(
+        {"timer.start", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "id", "duration_s", "repeat", "event_type",
+                                        "target"},
+                               error)) {
+                 return false;
+             }
+             if (!action.contains("id") || !action["id"].is_string() ||
+                 !Blackboard::isValidName(action["id"].get_ref<const std::string &>())) {
+                 error = "timer_start_requires_valid_id";
+                 return false;
+             }
+             if (!action.contains("duration_s") || !jsonScalar(action["duration_s"], 0.001, 86400)) {
+                 error = "timer_start_requires_duration_s";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             return blackboard().startTimer(
+                 a["id"].get<std::string>(), a["duration_s"].get<double>(),
+                 a.value("repeat", false), a.value("event_type", std::string("timer.fired")),
+                 a.value("target", std::string()), error);
+         }});
+
+    actions.push_back(
+        {"timer.stop", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "id"}, error)) {
+                 return false;
+             }
+             if (!action.contains("id") || !action["id"].is_string() ||
+                 action["id"].get<std::string>().empty()) {
+                 error = "timer_stop_requires_id";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &) {
+             blackboard().stopTimer(context.command.action["id"].get_ref<const std::string &>());
+             return true;
+         }});
+
+    // --- Entity / flat-mesh actions ---
+    actions.push_back(
+        {"entity.set_visible", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "entity", "visible"}, error)) {
+                 return false;
+             }
+             if (!action.contains("entity") || !action["entity"].is_string() ||
+                 action["entity"].get<std::string>().empty() || !action.contains("visible") ||
+                 !action["visible"].is_boolean()) {
+                 error = "entity_set_visible_requires_entity_and_visible";
+                 return false;
+             }
+             return true;
+         },
+         [resolveEntity](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string ent = resolveEntity(context, a["entity"].get<std::string>());
+             auto *mesh = context.scene.getFlatNodeMesh(ent);
+             if (!mesh) {
+                 error = "entity_not_found: " + ent;
+                 return false;
+             }
+             mesh->visible = a["visible"].get<bool>();
+             g_gpu_refit_pending = true;
+             return true;
+         }});
+
+    actions.push_back(
+        {"entity.move", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "entity", "position", "delta"}, error)) {
+                 return false;
+             }
+             if (!action.contains("entity") || !action["entity"].is_string() ||
+                 action["entity"].get<std::string>().empty()) {
+                 error = "entity_move_requires_entity";
+                 return false;
+             }
+             const bool has_pos = action.contains("position");
+             const bool has_delta = action.contains("delta");
+             if (has_pos == has_delta) {
+                 error = "entity_move_requires_position_or_delta";
+                 return false;
+             }
+             const auto &vec = has_pos ? action["position"] : action["delta"];
+             if (!jsonVector(vec, 3, -1e6, 1e6)) {
+                 error = "entity_move_requires_vec3";
+                 return false;
+             }
+             return true;
+         },
+         [resolveEntity](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string ent = resolveEntity(context, a["entity"].get<std::string>());
+             auto *mesh = context.scene.getFlatNodeMesh(ent);
+             if (!mesh || !mesh->transform) {
+                 error = "entity_transform_not_found: " + ent;
+                 return false;
+             }
+             Matrix4x4 mat = mesh->transform->current;
+             if (a.contains("position")) {
+                 const auto &p = a["position"];
+                 mat.m[0][3] = p[0].get<float>();
+                 mat.m[1][3] = p[1].get<float>();
+                 mat.m[2][3] = p[2].get<float>();
+             } else {
+                 const auto &d = a["delta"];
+                 mat.m[0][3] += d[0].get<float>();
+                 mat.m[1][3] += d[1].get<float>();
+                 mat.m[2][3] += d[2].get<float>();
+             }
+             mesh->transform->setCurrent(mat);
+             g_gpu_refit_pending = true;
+             return true;
+         }});
+
+    actions.push_back(
+        {"entity.damage", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "entity", "amount"}, error)) {
+                 return false;
+             }
+             if (!action.contains("entity") || !action["entity"].is_string() ||
+                 !action.contains("amount") || !jsonScalar(action["amount"], 0, 1e9)) {
+                 error = "entity_damage_requires_entity_and_amount";
+                 return false;
+             }
+             return true;
+         },
+         [resolveEntity](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string ent = resolveEntity(context, a["entity"].get<std::string>());
+             std::vector<Event> emitted;
+             if (!components().applyDamage(ent, a["amount"].get<float>(),
+                                           context.command.event.time_s, emitted, error)) {
+                 return false;
+             }
+             for (auto &ev : emitted) {
+                 postEvent(std::move(ev));
+             }
+             return true;
+         }});
+
+    actions.push_back(
+        {"entity.heal", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "entity", "amount"}, error)) {
+                 return false;
+             }
+             if (!action.contains("entity") || !action["entity"].is_string() ||
+                 !action.contains("amount") || !jsonScalar(action["amount"], 0, 1e9)) {
+                 error = "entity_heal_requires_entity_and_amount";
+                 return false;
+             }
+             return true;
+         },
+         [resolveEntity](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string ent = resolveEntity(context, a["entity"].get<std::string>());
+             return components().heal(ent, a["amount"].get<float>(), error);
+         }});
+
+    actions.push_back(
+        {"entity.tag_add", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "entity", "tag"}, error)) {
+                 return false;
+             }
+             if (!action.contains("entity") || !action["entity"].is_string() ||
+                 !action.contains("tag") || !action["tag"].is_string() ||
+                 action["tag"].get<std::string>().empty()) {
+                 error = "entity_tag_add_requires_entity_and_tag";
+                 return false;
+             }
+             return true;
+         },
+         [resolveEntity](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string ent = resolveEntity(context, a["entity"].get<std::string>());
+             return components().addTag(ent, a["tag"].get<std::string>(), error);
+         }});
+
+    actions.push_back(
+        {"entity.tag_remove", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "entity", "tag"}, error)) {
+                 return false;
+             }
+             if (!action.contains("entity") || !action["entity"].is_string() ||
+                 !action.contains("tag") || !action["tag"].is_string() ||
+                 action["tag"].get<std::string>().empty()) {
+                 error = "entity_tag_remove_requires_entity_and_tag";
+                 return false;
+             }
+             return true;
+         },
+         [resolveEntity](ActionContext &context, std::string &) {
+             const auto &a = context.command.action;
+             const std::string ent = resolveEntity(context, a["entity"].get<std::string>());
+             components().removeTag(ent, a["tag"].get_ref<const std::string &>());
+             return true;
+         }});
+
+    // --- HUD & generic game flow actions ---
+    actions.push_back(
+        {"hud.toast", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "text", "duration_s"}, error)) {
+                 return false;
+             }
+             if (!action.contains("text") || !action["text"].is_string() ||
+                 action["text"].get<std::string>().empty()) {
+                 error = "hud_toast_requires_text";
+                 return false;
+             }
+             if (action.contains("duration_s") && !jsonScalar(action["duration_s"], 0.1, 60.0)) {
+                 error = "hud_toast_invalid_duration_s";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             std::string formatted;
+             blackboard().formatTemplate(a["text"].get_ref<const std::string &>(), formatted);
+             if (!blackboard().set("scene", "hud.last_toast", formatted, error)) {
+                 return false;
+             }
+             const double duration = a.value("duration_s", 3.0);
+             (void)blackboard().set("scene", "hud.last_toast_duration_s", duration, error);
+             hudCanvas().pushToast(formatted, duration);
+             Event ev;
+             ev.type = "hud.toast";
+             ev.target = formatted;
+             ev.value = static_cast<float>(duration);
+             ev.time_s = context.command.event.time_s;
+             postEvent(std::move(ev));
+             return true;
+         }});
+
+    actions.push_back(
+        {"game.state", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "state"}, error)) {
+                 return false;
+             }
+             if (!action.contains("state") || !action["state"].is_string() ||
+                 action["state"].get<std::string>().empty()) {
+                 error = "game_state_requires_state";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const std::string next_state = context.command.action["state"].get<std::string>();
+             if (!blackboard().set("scene", "game.state", next_state, error)) {
+                 return false;
+             }
+             Event ev;
+             ev.type = "session.state";
+             ev.target = next_state;
+             ev.time_s = context.command.event.time_s;
+             postEvent(std::move(ev));
+             return true;
+         }});
+
+    actions.push_back(
+        {"game.win", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             return jsonOnlyKeys(action, {"type", "reason"}, error);
+         },
+         [](ActionContext &context, std::string &error) {
+             (void)blackboard().set("scene", "game.outcome", std::string("win"), error);
+             Event ev;
+             ev.type = "game.win";
+             ev.target = context.command.action.value("reason", std::string("win"));
+             ev.time_s = context.command.event.time_s;
+             postEvent(std::move(ev));
+             return true;
+         }});
+
+    actions.push_back(
+        {"game.lose", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             return jsonOnlyKeys(action, {"type", "reason"}, error);
+         },
+         [](ActionContext &context, std::string &error) {
+             (void)blackboard().set("scene", "game.outcome", std::string("lose"), error);
+             Event ev;
+             ev.type = "game.lose";
+             ev.target = context.command.action.value("reason", std::string("lose"));
+             ev.time_s = context.command.event.time_s;
+             postEvent(std::move(ev));
+             return true;
+         }});
+
+    actions.push_back(
+        {"physics.impulse", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "entity", "impulse"}, error)) {
+                 return false;
+             }
+             if (!action.contains("entity") || !action["entity"].is_string() ||
+                 action["entity"].get<std::string>().empty()) {
+                 error = "physics_impulse_requires_entity";
+                 return false;
+             }
+             if (!action.contains("impulse") || !jsonVector(action["impulse"], 3, -1e5, 1e5)) {
+                 error = "physics_impulse_requires_vec3";
+                 return false;
+             }
+             return true;
+         },
+         [resolveEntity](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string ent = resolveEntity(context, a["entity"].get<std::string>());
+             const auto &v = a["impulse"];
+             const Vec3 imp(v[0].get<float>(), v[1].get<float>(), v[2].get<float>());
+             return SimBridge::applyPhysicsImpulse(context.scene, ent, imp, error);
+         }});
+
+    actions.push_back(
+        {"light.set", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "index", "light", "intensity", "color", "visible",
+                                        "cast_shadows"},
+                               error)) {
+                 return false;
+             }
+             if (!action.contains("index") && !action.contains("light")) {
+                 error = "light_set_requires_index_or_light";
+                 return false;
+             }
+             if (action.contains("intensity") && !jsonScalar(action["intensity"], 0.0, 1e6)) {
+                 error = "light_set_invalid_intensity";
+                 return false;
+             }
+             if (action.contains("color")) {
+                 if (!jsonVector(action["color"], 3, 0.0, 100.0)) {
+                     error = "light_set_invalid_color";
+                     return false;
+                 }
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             return SimBridge::setLightParams(context.scene, context.command.action, error);
+         }});
+
+    actions.push_back(
+        {"game.restart", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             return jsonOnlyKeys(action, {"type"}, error);
+         },
+         [](ActionContext &context, std::string &error) {
+             rulesV2().resetRuntime();
+             (void)blackboard().set("scene", "game.outcome", std::string(), error);
+             Event ev;
+             ev.type = "game.restart";
+             ev.time_s = context.command.event.time_s;
+             postEvent(std::move(ev));
+             return true;
+         }});
+
     InteractionProvider doors;
     doors.kind = "door";
     doors.module = kModule;
@@ -308,15 +778,46 @@ void registerCoreGameModule(ModuleRegistry &registry) {
         SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + provider_error);
     }
 
+    InteractionProvider interactables;
+    interactables.kind = "interactable";
+    interactables.module = kModule;
+    interactables.reach_animation = false;
+    interactables.visit = [](SceneData &scene,
+                             const std::function<void(const InteractionCandidate &)> &visit) {
+        components().visitInteractables(scene, visit);
+    };
+    interactables.activate = [](SceneData &scene, const InteractionTarget &target) {
+        const double now = std::chrono::duration<double>(
+                               std::chrono::steady_clock::now().time_since_epoch())
+                               .count();
+        return components().activateInteractable(scene, target, now);
+    };
+    provider_error.clear();
+    if (!registry.registerInteractionProvider(std::move(interactables), provider_error)) {
+        SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + provider_error);
+    }
+
     // The generic game_design document (controller, interaction targets, audio
-    // cues, session). game.core registers first, so it applies before any
-    // module's own sections.
+    // cues, session, variables, components, rules_v2). game.core registers first,
+    // so it applies before any module's own sections.
     ModuleHooks hooks;
     hooks.module = kModule;
     hooks.setup_pending = [] { return gameDesignPending(); };
     hooks.setup_status = [] { return gameDesignStatus(); };
     hooks.reconcile = [](SceneData &scene) { return reconcileGameDesign(scene); };
     hooks.apply_setup = [](SceneData &scene) { tickGameDesign(scene); };
+    hooks.on_event = [](const Event &event, std::vector<RuleAction> &actions) {
+        if (rulesV2().empty()) {
+            return;
+        }
+        std::string current_state;
+        if (const auto state_var = blackboard().get("scene", "game.state")) {
+            current_state = Blackboard::asString(*state_var);
+        } else if (session().configured()) {
+            current_state = session().snapshot().value("state", std::string());
+        }
+        rulesV2().evaluate(event, current_state, event.time_s, actions);
+    };
     std::string hooks_error;
     if (!registry.registerHooks(std::move(hooks), hooks_error)) {
         SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + hooks_error);
@@ -324,8 +825,10 @@ void registerCoreGameModule(ModuleRegistry &registry) {
 
     registerAll(registry, kModule,
                 {"gesture.stomp", "gesture.arms_up", "gesture.reach", "contact", "zone.enter",
-                 "zone.exit", "coverage.threshold", "timer", "session.state",
-                 "interaction.door"},
+                 "zone.exit", "coverage.threshold", "timer", "session.state", "interaction.door",
+                 "interaction.use", "entity.damaged", "entity.died", "timer.fired", "game.win",
+                 "game.lose", "game.restart", "hud.toast", "hazard.fire", "fluid.submerged",
+                 "structure.melted", "anim.footstep"},
                 std::move(actions));
 }
 

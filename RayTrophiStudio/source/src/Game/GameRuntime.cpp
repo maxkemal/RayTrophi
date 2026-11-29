@@ -1,7 +1,12 @@
 #include "Game/GameRuntime.h"
 #include "GameDoors.h"
+#include "Game/GameBlackboard.h"
+#include "Game/GameComponents.h"
 #include "Game/GameSession.h"
 #include "Game/GameModule.h"
+#include "Game/GameRulesV2.h"
+#include "Game/GameSimBridge.h"
+#include "Game/HudCanvas.h"
 #include "Game/InteractionTargetScorer.h"
 #include "Camera.h"
 #include "Core/PlayerThirdPersonController.h"
@@ -30,8 +35,9 @@
 namespace Game {
 namespace {
 double coverage_time = 0.0;
-// Module-reported game metrics (see ModuleHooks::sample_metrics); only "coverage"
-// is consumed by the session today.
+double runtime_clock_s = 0.0;
+// Module-reported game metrics (see ModuleHooks::sample_metrics); mirrored into
+// Game::blackboard() under scope "scene" and consumed by Session::tick.
 std::map<std::string, double, std::less<>> metrics;
 double contact_time = 0.0;
 std::vector<std::string> contact_targets;
@@ -190,6 +196,8 @@ bool execute(SceneData &scene, const RuleAction &command, std::string &error) {
     }
     ActionContext context{scene, command, [](std::string_view metric, double value) {
                               metrics[std::string(metric)] = value;
+                              std::string ignored;
+                              (void)blackboard().set("scene", metric, value, ignored);
                           }};
     return spec->execute(context, error);
 }
@@ -264,8 +272,13 @@ void resetRuntime() {
 #endif
     Input::resetExternalBodyRigs();
     session().clear();
+    blackboard().clearSceneAndEntities();
+    components().clear();
+    rulesV2().clear();
+    hudCanvas().clear();
+    simBridge().reset();
     Input::bodyPoses().clear();
-    coverage_time = contact_time = 0.0;
+    coverage_time = contact_time = runtime_clock_s = 0.0;
     metrics.clear();
     contact_targets.clear();
     std::vector<Event> discarded;
@@ -356,7 +369,7 @@ bool activateDoor(SceneData& scene, const InteractionTarget& target) {
         transform->setCurrent(door.closed_pose);
     }
     g_gpu_refit_pending = true;
-    if (session().configured()) {
+    if (session().configured() || !rulesV2().empty()) {
         Event event;
         event.type = "interaction.door";
         event.target = door.object;
@@ -364,6 +377,7 @@ bool activateDoor(SceneData& scene, const InteractionTarget& target) {
         event.position[1] = target.position.y;
         event.position[2] = target.position.z;
         event.value = door.open ? 1.f : 0.f;
+        event.time_s = runtime_clock_s;
         postEvent(std::move(event));
     }
     return true;
@@ -644,40 +658,83 @@ bool runtimeCommand(SceneData &scene, const std::string &operation, const nlohma
 void tickRuntime(SceneData &scene, double dt) {
     Input::bodyPoses().tick(dt);
     Input::tickExternalBodyRigs(scene);
-    if (!session().configured()) {
-        return;
-    }
     if (!std::isfinite(dt) || dt < 0) {
         return;
     }
-    coverage_time += std::min(dt, 0.25);
-    contact_time += std::min(dt, 0.25);
+    const double clamped_dt = (std::min)(dt, 0.25);
+    runtime_clock_s += clamped_dt;
+
+    const auto &controller = AppRuntime::thirdPersonController();
+    const Vec3 *player_feet = controller.ready() ? &controller.position() : nullptr;
+
+    std::vector<Event> v2_emitted;
+    blackboard().tickTimers(clamped_dt, runtime_clock_s, v2_emitted);
+    components().tick(scene, clamped_dt, runtime_clock_s, player_feet, v2_emitted);
+    simBridge().tick(scene, clamped_dt, runtime_clock_s, player_feet, v2_emitted);
+    hudCanvas().tick(clamped_dt);
+    for (auto &ev : v2_emitted) {
+        postEvent(std::move(ev));
+    }
+
+    const bool has_session = session().configured();
+    const bool has_v2 = !rulesV2().empty() || !components().empty() ||
+                        blackboard().hasActiveTimers();
+    if (!has_session && !has_v2) {
+        return;
+    }
+
+    coverage_time += clamped_dt;
+    contact_time += clamped_dt;
     if (coverage_time >= 0.5) {
         coverage_time = 0.0;
         const MetricSink sink = [](std::string_view metric, double value) {
             metrics[std::string(metric)] = value;
+            std::string ignored;
+            (void)blackboard().set("scene", metric, value, ignored);
         };
-        for (const auto& hooks : registry().hooks()) {
+        for (const auto &hooks : registry().hooks()) {
             if (hooks.sample_metrics) {
                 hooks.sample_metrics(scene, sink);
             }
         }
     }
-    const auto people = Input::bodyPoses().persons();
-    if (contact_time >= 0.1) {
-        contact_time = 0.0;
-        sampleContacts(scene, people);
-    }
+
     std::vector<RuleAction> actions;
-    const auto& controller = AppRuntime::thirdPersonController();
-    const auto coverage_metric = metrics.find("coverage");
-    session().tick(dt, people, coverage_metric != metrics.end() ? coverage_metric->second : 0.0,
-                   actions,
-                   controller.ready() ? &controller.position() : nullptr);
+    if (has_session) {
+        const auto people = Input::bodyPoses().persons();
+        if (contact_time >= 0.1) {
+            contact_time = 0.0;
+            sampleContacts(scene, people);
+        }
+        const auto coverage_metric = metrics.find("coverage");
+        session().tick(dt, people, coverage_metric != metrics.end() ? coverage_metric->second : 0.0,
+                       actions, player_feet);
+    } else {
+        std::vector<Event> events;
+        drainEvents(events);
+        for (auto &event : events) {
+            if (event.time_s <= 0.0) {
+                event.time_s = runtime_clock_s;
+            }
+            for (const auto &hooks : registry().hooks()) {
+                if (hooks.on_event) {
+                    hooks.on_event(event, actions);
+                }
+            }
+        }
+    }
+
+    rulesV2().tickDelayed(runtime_clock_s, actions);
+
     for (const auto &action : actions) {
         std::string error;
         const bool ok = execute(scene, action, error);
-        session().actionResult(ok, error.empty() && !ok ? "game_action_failed" : error);
+        if (has_session) {
+            session().actionResult(ok, error.empty() && !ok ? "game_action_failed" : error);
+        } else if (!ok) {
+            SCENE_LOG_WARN("[GameRulesV2] action failed: " +
+                           (error.empty() ? std::string("game_action_failed") : error));
+        }
     }
 }
 
