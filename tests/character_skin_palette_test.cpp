@@ -34,6 +34,15 @@ int main() {
     near(palette[2].transform_point(Vec3(0, 0, 0)), Vec3(0, 12, 0));
     near(palette[0].transform_point(Vec3(1, 2, 3)), Vec3(1, 2, 3));
 
+    const auto expected = palette[7];
+    std::vector<int> runtimeJointBySlot(8, -1);
+    runtimeJointBySlot[7] = 0;
+    Animation::publishOzzModelPalette(bones, "A", runtimeJointBySlot,
+        {globals.at("A_hand")}, palette);
+    near(palette[7].transform_point(Vec3(10, 0, 0)),
+        expected.transform_point(Vec3(10, 0, 0)));
+    near(palette[2].transform_point(Vec3(0, 0, 0)), Vec3(0, 12, 0));
+
     // A missing weighted global must not publish a partial new pose.
     bones.boneNameToIndex["A_elbow"] = 4;
     bones.weightedBoneNames.insert("A_elbow");

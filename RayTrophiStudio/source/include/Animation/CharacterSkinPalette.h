@@ -74,9 +74,11 @@ inline bool publishCharacterSkinPalette(
     return true;
 }
 
-// Fast O(totalBones) contiguous scatter for Ozz runtime joints, avoiding
-// per-bone unordered_map iteration and string prefix allocations.
+// Ozz LocalToModel produces joint globals. Convert to the same skin space as
+// the graph and controller before publishing into the scene's bone slots.
 inline void publishOzzModelPalette(
+    const BoneData& bones,
+    const std::string& character,
     const std::vector<int>& sceneBoneToRuntimeJoint,
     const std::vector<Matrix4x4>& modelBoneMatrices,
     std::vector<Matrix4x4>& palette) {
@@ -84,13 +86,23 @@ inline void publishOzzModelPalette(
         ? palette.size()
         : sceneBoneToRuntimeJoint.size();
     const size_t runtimeCount = modelBoneMatrices.size();
+    const auto modelInverse = bones.perModelInverses.find(character);
+    const Matrix4x4& inverse = modelInverse != bones.perModelInverses.end()
+        ? modelInverse->second : bones.globalInverseTransform;
     for (size_t globalIdx = 0; globalIdx < limit; ++globalIdx) {
         const int runtimeJointIndex = sceneBoneToRuntimeJoint[globalIdx];
         if (runtimeJointIndex < 0 ||
             static_cast<size_t>(runtimeJointIndex) >= runtimeCount) {
             continue;
         }
-        palette[globalIdx] = modelBoneMatrices[static_cast<size_t>(runtimeJointIndex)];
+        const auto& name = bones.getBoneNameByIndex(static_cast<unsigned int>(globalIdx));
+        if (name.empty()) {
+            continue;
+        }
+        const auto offset = bones.boneOffsetMatrices.find(name);
+        const Matrix4x4 world = inverse * modelBoneMatrices[static_cast<size_t>(runtimeJointIndex)];
+        palette[globalIdx] = offset != bones.boneOffsetMatrices.end()
+            ? world * offset->second : world;
     }
 }
 

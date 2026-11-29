@@ -1038,6 +1038,7 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
                             ctx.loggedOzzRuntimeUsage = true;
                         }
                         Animation::publishOzzModelPalette(
+                            scene.boneData, ctx.importName,
                             ctx.ozzAnimationSet->sceneBoneToRuntimeJoint,
                             modelBoneMatrices,
                             this->finalBoneMatrices);
@@ -1063,6 +1064,7 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
                                 ctx.loggedOzzRuntimeUsage = true;
                             }
                             Animation::publishOzzModelPalette(
+                                scene.boneData, ctx.importName,
                                 ctx.ozzAnimationSet->sceneBoneToRuntimeJoint,
                                 modelBoneMatrices,
                                 this->finalBoneMatrices);
@@ -1146,12 +1148,12 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
                 for (auto& member : ctx.members) {
                     auto tri = std::dynamic_pointer_cast<Triangle>(member);
                     if (tri && tri->hasSkinData()) {
-                        tri->apply_skinning(modelBoneMatrices);
+                        tri->apply_skinning(this->finalBoneMatrices);
                         continue;
                     }
                     auto mesh = std::dynamic_pointer_cast<TriangleMesh>(member);
                     if (mesh && mesh->hasSkinWeights()) {
-                        mesh->applySkinning(modelBoneMatrices);
+                        mesh->applySkinning(this->finalBoneMatrices);
                     }
                 }
             }
