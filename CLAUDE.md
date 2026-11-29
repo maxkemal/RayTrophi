@@ -159,6 +159,30 @@ tablosuna dokunuyordu; biri diğerinin bağlama sayısını ezseydi DEM sahneler
 
 ---
 
+## 9. Motor çekirdeği tek bir oyunu TANIMAZ — oyunlar modüldür
+
+Asıl hedef **genel bir oyun motoru**; Boyama Odası (balon + ıslak boya) ve Minik Dünya
+**demo**dur. 2026-11-29'dan beri çekirdek (`src/Game/`, `include/Game/`,
+`RuntimeSimulationClock`, `RuntimeSceneViewer`, `RtApiGame.cpp`, `PlayerMain.cpp`,
+`PlayerGameSettings.cpp`) **hiçbir `Paint/` header'ı include etmez** ve hiçbir oyunun olay,
+aksiyon, nesne, ayar ya da durum adını bilmez.
+
+- Oyuna özgü her şey bir **modül**dür ve `Game::registry()`'ye kendini kaydeder
+  (`include/Game/GameModule.h`): kural aksiyonları + olay türleri, `ModuleHooks` (proje
+  yaşam döngüsü, sim saati fazları, sunum, metrikler, olay tepkisi, playtest, Player girdisi,
+  operatör ayarları, `game_design` bölümleri), etkileşim sağlayıcıları (`kind` string).
+- Somut modülleri adıyla bilen TEK dosya bağlama kökü `src/Core/AppGameModules.cpp`.
+  Örnek modül: `src/Paint/PaintGameModule.cpp` (+ `PaintDesign`, `PaintPlayerInput`,
+  `PaintPlayerSettings`).
+- RTP `game_design` belgesi `Game/GameDesign.{h,cpp}`'de; genel bölümler (kontrolcü,
+  etkileşim hedefleri, ses ipuçları, oturum) orada, modül bölümleri `design_*` kancalarıyla.
+- Kayıtlı olanı gör: IPC `game.modules`. Yeni bir oyun motoru değiştirmeden eklenebilmeli —
+  çekirdeğe `if (type == "balloon…")` yazmak istediğin an, o şey bir modül kancasıdır.
+
+Ayrıntı, envanter ve kalan iş: `docs/dev/GAME_MODULE_BOUNDARY.md`.
+
+---
+
 ## Uygulamayı sürmek
 
 ```powershell

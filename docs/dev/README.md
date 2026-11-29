@@ -1,4 +1,3 @@
-| [AJAN_KOORDINASYON.md](AJAN_KOORDINASYON.md) | **CANLI 2026-11-10:** aynı ağaçta çalışan Claude ve Codex'in ortak panosu — çalışılan dosyalar, derlemeyi bozabilecek arayüz değişiklikleri, derleme bekleyen partiler, fikir/iş bölümü. Ortak dosyaya dokunmadan önce okunur. |
 # RayTrophi — engineering notes index
 - [Karakter silme ve Player klip oynatma — Player yürüyüş/ölçek canlı PASS, silme kabulü bekliyor](PLAYER_CHARACTER_LIFECYCLE.md)
 - [Dış beden pozu → rig/IK → mevcut domain vekilleri — C2 kaynak hazır, build/kabul bekliyor](PLAYER_EXTERNAL_BODY_RIG.md)
@@ -71,6 +70,10 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 
 | Document | Area |
 |---|---|
+| [GAME_MODULE_BOUNDARY.md](GAME_MODULE_BOUNDARY.md) | **AKTİF 2026-11-29:** motor çekirdeği tek oyunu tanımaz — genellik denetimi envanteri, GameModule kaydı (adım 1 yazıldı, 2–4 sırada), `AppGameModules.cpp` bağlama kökü. |
+| [GAME_ENGINE_V2_ARCHITECTURE.md](GAME_ENGINE_V2_ARCHITECTURE.md) | **AKTİF 2026-11-28:** oyun motoru v2 hedef mimari otoritesi — tek JoltWorld, Studio sistemlerinin sıfır-tekrarlı entegrasyonu, bağımsız Player, AI-first üretim. |
+| [GAME_ENGINE_V2_TECH_PLAN.md](GAME_ENGINE_V2_TECH_PLAN.md) | **AKTİF 2026-11-29:** v2 faz bazlı teknik plan; Faz 1A/1B/1C (IPC tarifleri, `game.input_inject`, `observe.*`) Windows Studio + Player canlı PASS. |
+| [GAME_RUNTIME_ROADMAP.md](GAME_RUNTIME_ROADMAP.md) | **AKTİF 2026-11-29:** oyun çalışma zamanı fazlarının canlı kabul durumu, test komutları ve devir otoritesi. |
 | [PLAYER_ANDROID_PERF_PLAN.md](PLAYER_ANDROID_PERF_PLAN.md) | **AKTİF 2026-11-23:** Mali-G52 tablette 1920×1200 ≈3,8 s/kare ölçümünün koddaki karşılığı: TBDR'de "sky" = ana geçiş, 651 KB uber-shader, 6×PCF gölge, mip'siz RGBA32F HDRI, transmission'ın ham HDRI okuması, kare süresine bağlı açılış; görüntüyü değiştirmeyen sıralı plan O1–O9. |
 | [WET_PAINT_CANVAS_UV.md](WET_PAINT_CANVAS_UV.md) | **AKTİF 2026-11-24:** ıslak boya tuvali + gizli resim döşemeli duvar dokusuyla birlikte tekrarlanıyordu; çözüm: malzeme çekirdeğinde `paint_base_tex` (boş pad sözcüğü), tuval ham UV'de önceden çarpılmış örtü, UV dönüşümü yalnız tabana. Mod malzemeden otomatik (`canvas_mode`). Tam derleme + Player kabulü bekliyor. |
 | [MATERIAL_TEXTURE_ARRAYS.md](MATERIAL_TEXTURE_ARRAYS.md) | **AKTİF 2026-11-22:** Android 512 staging, Mali-G52 için Vulkan doku dizileri, kova birleşimi, async yerleşim ve kabul planı. |
@@ -237,6 +240,8 @@ Volume shadow implementation: [REALTIME_VOLUME_SHADOWS.md](REALTIME_VOLUME_SHADO
 | [VOLUME_RAYMARCH_FOUNDATION_AUDIT.md](VOLUME_RAYMARCH_FOUNDATION_AUDIT.md) | Three-backend volume parity audit, 2026-07-23 |
 | [fluid_material_coordinate_quality_notes.md](fluid_material_coordinate_quality_notes.md) | Fluid UVW quality — why the remaining difference is the method, not a bug |
 | [oidn_optimization_report.md](oidn_optimization_report.md) | OIDN denoiser CPU fallback and CUDA path |
+| [AJAN_KOORDINASYON_ARSIV.md](AJAN_KOORDINASYON_ARSIV.md) | ARŞİV 2026-11-29 — finished lines moved out of the shared agent board (§2/§3/§4, verbatim). |
+| [NEXT_BUILD_CHECKS_2026_11_25_ANDROID.md](NEXT_BUILD_CHECKS_2026_11_25_ANDROID.md) | ARŞİV 2026-11-25 — previous NEXT_BUILD_CHECKS (Player Android A1 batch), preserved before the 2026-11-29 rewrite. |
 
 ## Proposed, not implemented (TASLAK)
 
@@ -267,6 +272,7 @@ Volume shadow implementation: [REALTIME_VOLUME_SHADOWS.md](REALTIME_VOLUME_SHADO
 
 ## Rewritten every batch (CANLI)
 
+- [AJAN_KOORDINASYON.md](AJAN_KOORDINASYON.md) — **CANLI 2026-11-10:** shared board for the Claude and Codex agents working in the same tree: files in use, interface changes that can break the other's build, batches awaiting build, ideas and work split. Read before touching a shared file.
 - [NEXT_BUILD_CHECKS.md](NEXT_BUILD_CHECKS.md) — the ordered check list for the
   most recent batch of work. It is overwritten each time, so it describes only
   what is waiting to be verified right now.

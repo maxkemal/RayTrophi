@@ -83,6 +83,26 @@ kamerayla uçtan uca oyun kabulü yapılmadı; bu paket kamera saha testi içind
 Panelin pozitif köşe koordinatları ile salonun negatif koordinatlarının
 hizalanması gerektiği test notunda açıkça belirtilir; gerçek RGB-D sensör
 entegresi doğrulanmış diye sunulmaz. C++ build/app launch yapılmadı.
+## RTP bağımlılık ön kontrolü
+
+Paket yayınlamadan RTP ve varlıklarını denetlemek için repo kökünden çalıştırın.
+
+```powershell
+.\scripts\package_player.ps1 -ScenePreflightOnly -Scenes 'local_assets/minik_dunya/adventure/input_acceptance/Minik_Dunya.rtp'
+```
+
+Bu yol Release ikilisini veya shader'ları kullanmaz. Sahne başına paket hedefini,
+göreli dosya listesini ve korunacak oyun tasarımı alanlarını gösterir. RTP 3.0+
+için `.rtp.bin` ve `.rtp.shared` gerekir. Harici doku, HDRI, gökyüzü kaplaması,
+gizli resim ve ses yolları sahne klasörü içindeki mevcut dosyalara işaret etmeli.
+Farklı kaynak klasörleri aynı paket klasörüne yazamaz.
+
+Normal paketleme aynı listeyi kullanarak göreli varlıkları kopyalar.
+Eski `.distribution.json` dosyası balon, boya ve gizli nesne ayarlarını uygular.
+RTP'deki karakter profili, girdi bağları, etkileşim hedefleri ve oturum kuralları
+paket kopyasında korunur. Son taşınabilirlik kabulü için paket ayrı bir klasöre
+veya makineye alınarak Player'da açılmalı.
+
 ## Shader envanteri
 
 `scripts/player_shader_manifest.json` RayFusion, balon boyası, derinlik kartı

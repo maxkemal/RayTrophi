@@ -4,6 +4,9 @@
 
 ## Devir notu (her partide güncellenir)
 
+RTP oyun yazarlığı, Studio Playtest ve Player ortak kural yürütmesi için güncel
+aşamalar ve kabul komutları [oyun çalışma zamanı yol haritasında](GAME_RUNTIME_ROADMAP.md).
+
 ### 2026-11-19 — Personel Oyun Ayarları / KAYNAK HAZIR
 
 Aynı konsola Game settings sekmesi: Calm/Balanced/Lively taslakları; manuel/otomatik,
