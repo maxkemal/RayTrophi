@@ -3885,7 +3885,15 @@ void SceneUI::draw(UIContext& ctx)
     // pools, droplets twice - so Studio measured and looked like another game.
     // Collapsing keeps the slots (no TLAS topology change, see the bridge).
     if (!render_owns_sim) {
-        ctx.scene.syncParticleRenderInstances(ctx.particle_display_mode != 1 && !Game::playtestActive());
+        const bool playtest = Game::playtestActive();
+        ctx.scene.syncParticleRenderInstances(ctx.particle_display_mode != 1 && !playtest);
+        // The collapse above is for particle-system pools only, but it returns
+        // before the liquid bridges run, so a splat-mode liquid/Matter domain
+        // vanished during play test. Run them as the Player does.
+        if (playtest && ctx.particle_display_mode != 1) {
+            ctx.scene.syncDomainFluidParticleInstances(true);
+            ctx.scene.syncFluidFoamRenderInstances(true);
+        }
         uploadParticleBillboards(ctx);
     }
 

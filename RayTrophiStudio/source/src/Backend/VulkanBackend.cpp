@@ -11103,6 +11103,21 @@ void VulkanBackendAdapter::updateSceneGeometry(const std::vector<std::shared_ptr
             }
         }
 
+        // Procedural sphere cloud (splat liquids / whitewater). Its BLAS is built
+        // from the live InstanceManager groups, which nothing above re-reads, so a
+        // splat liquid froze at its first build in full RT while the sim ran on.
+        // Only updateInstanceTransforms refreshed it, and that path waitIdles and
+        // rebuilds the instance mapping (too costly per frame). The in-flight trace
+        // is already drained above; the refit below picks up a mask change. No
+        // cloud -> no cost. Capacity overflow needs the full build next call.
+        if (m_foamSphereBlasIndex != UINT32_MAX) {
+            bool sphereMaskChanged = false;
+            if (!updateProceduralSphereCloud(sphereMaskChanged)) {
+                m_topology_dirty = true;
+                g_vulkan_rebuild_pending = true;
+            }
+        }
+
         // 2. TLAS. When the GPU hair prepass will rebuild the TLAS this frame — it does so
         // from m_vkInstances + m_hairVkInstances INSIDE the async trace command buffer,
         // guarded by the ping-pong fence — refitting it again here is a redundant full

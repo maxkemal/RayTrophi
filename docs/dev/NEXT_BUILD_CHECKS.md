@@ -1,6 +1,62 @@
 # Sıradaki derleme kontrolleri
 
-> **Durum:** CANLI — 2026-12-01 gece: üstte **kamera eşleme + beden vekili tur 2** (tek ARTIMLI derleme, `/Zs` Studio+Player PASS). GERÇEK KURULUMDA test edilecek; geliştirici salonu (iVCam, tutarsız kalibrasyon) referans değil.
+> **Durum:** CANLI — 2026-12-02: üstte **Player sıvı splat görünümü** (2 .cpp, header yok, artımlı). Altında 2026-12-01 **kamera eşleme + beden vekili tur 2** (gerçek kurulum testi, hâlâ geçerli).
+
+## ★ Player / playtest sıvı splat görünümü (Claude, 2026-12-02)
+
+**Sonuç:** madde 1–2 ✔ CANLI (kullanıcı: RayFusion + tam RT akış doğrulandı). 3+5 ✔ kullanıcı: balon sahnesi,
+parçacıklar iki kez çizilmedi. Bütçe sınırı ✔ canlı (500k → %1 pay → 495k'da durur, 60 s sabit).
+Skin regresyonu ✔ canlı (`E:\rt_k\skin_animation.rtp`, 2 mixamo karakter, 68 kemik, Player continuous, 6 sn pencere):
+raster 56 Hz / advance 0,76 ms; tam RT 58 Hz / advance 1,24 ms / render 0,07 ms, ~58 RT karesi/sn, animasyon
+~58 güncelleme/sn — vsync'e (≈17,2 ms) bağlı, RT'de takılma yok.
+**A/B ✔ (pacing_hz=0, continuous, aynı sahne, 2×8 sn RT):** ESKİ `dist` exe RT 85,8/85,9 Hz, advance 11,21/11,18 ms;
+YENİ `x64/Release` exe RT 84,4/84,5 Hz, advance 11,08/11,16 ms → advance aynı. Hz farkı (~%1,7) sunum maliyeti:
+eski pencere sunmuyordu (present 0,0 ms), yeni öndeydi (present ~0,4 ms). Raster 887 vs 812 Hz, aynı sebep.
+Not (önceden var, bu partiyle ilgisiz): skinned sahnede tam RT'de advance ~11 ms/kare — `updateSceneGeometry`
+hızlı yolundaki `drainInFlightTraces` + skinning; büyük kısmı GPU izini beklemek olabilir, ölçülmedi.
+Açık: 4 (splat sahnesinde maliyet ölçümü).
+
+**Ne değişti:** Player `syncDomainFluidParticleInstances` + `syncFluidFoamRenderInstances`'ı hiç çağırmıyordu
+(Studio bunları UI döngüsünde `syncParticleRenderInstances` içinden çalıştırıyor). Splat (Particles) modundaki
+sıvı/Matter domain'i tam maliyetle simüle ediliyor ama instance grubu hiç oluşmuyordu → raster'da da RT'de de görüntü
+yok; GPU küre vekili de grup kimliğine bağlı olduğu için onu da atlıyordu. Studio playtest'i aynı yere düşüyordu
+(`syncParticleRenderInstances(false)` sıvı köprülerine ulaşmadan dönüyor). Dosyalar: `Core/RuntimeSceneViewer.cpp`
+(`advance` içinde sim adımından hemen sonra), `UI/scene_ui.cpp` (playtest dalı). Derleme: Studio + Player artımlı, shader yok.
+
+Canlı bulgu (eski Player, `E:\rt_k\cikolata.rtp`): Matter domain 188 000 parçacık, `render_mode=particles`,
+`particle_draws=0`, `vdb_volumes=0`, ilerletme ~200 ms/kare (≈5 FPS) — maliyet var, görüntü yok.
+
+1. **Player'da çikolata görünüyor (Material/RayFusion).** `cikolata.rtp`'yi aç: akış küre/splat olarak görünür ve akar.
+   *Görünmüyorsa:* Player logunda `Created group '[FluidDomParticles] … D0'` var mı bak. Yoksa köprü erken dönüyor
+   (`g_viewport_rebuild_in_progress` takılı olabilir); varsa sorun raster yeniden kurulumunda.
+2. **Rendered (RT) katmanında da görünüyor VE AKIYOR.** `viewport.set_presentation_tier` ile RT'ye geç. *Görünmüyorsa:*
+   grup `rendered_rt_excluded=true` (görünüm planı splat demiyor) ya da RT geometri yeniden kurulumu tetiklenmedi.
+   ★ **Tur 2 (2026-12-02):** ilk düzeltmeden sonra RayFusion akışı çizdi, ama tam RT'de görüntü ilk kurulumda DONDU
+   (canlı: saat 594→603 tik ilerliyor, `raster_rebuilds` sabit). Sebep: Player RT hareketinde yalnız
+   `updateSceneGeometry` çağırıyordu; onun hızlı yolu TLAS'ı önbellekteki listeden yeniler, prosedürel küre bulutunu ve
+   InstanceManager gruplarını okumaz. `updateInstanceTransforms` çağırmak ÇÖZÜM DEĞİL (waitIdle + eşleme yeniden kurulumu;
+   skin animasyonlarında bu yüzden kaçınılmıştı). Bunun yerine `VulkanBackend.cpp::updateSceneGeometry` hızlı yoluna,
+   iz zaten boşaltıldıktan sonra yalnız `updateProceduralSphereCloud` eklendi (bulut yoksa maliyet sıfır; kapasite
+   taşarsa `m_topology_dirty` → bir sonraki çağrıda tam kurulum). Player artık yalnız `updateSceneGeometry` çağırıyor.
+   *Hâlâ donuyorsa:* küre bulutu hiç kurulmamış olabilir (`m_foamSphereBlasIndex` yok — splat ilk RT kurulumunda boştu;
+   bu yol bulutu SIFIRDAN kurmaz, ancak tam kurulum kurar) ya da `shouldUseProceduralSpherePath` kapalı ve splat üçgen
+   mesh örneği olarak çiziliyor (mesh splat/köpük örnekleri bu hızlı yolda HÂLÂ tazelenmiyor — bilinen sınır).
+   ★ Sinsi: Studio Rendered + skin animasyonu + splat sıvı birlikteyse bulut karede iki kez güncellenir
+   (`updateSceneGeometry` + `updateInstanceTransforms`); doğru ama gereksiz maliyet.
+   Kullanıcı belirtisi (eski binary): RT görüntüsü donuk; pencereden çıkıp geri gelince birikmiş çikolata görünüyor.
+   Açıklama: odak dışında Player render ETMEZ ama sim ilerler; havuz büyüyünce yapısal değişiklik → bir sonraki
+   render'da tam RT kurulumu → güncel konumlar bir kez görünür. Düzeltme sonrası odakta da sürekli akmalı.
+   **Skin regresyonu:** splat'sız skinned sahnede Studio Rendered ve Player RT kare süresi değişmemeli.
+3. **Studio'da playtest başlat/durdur:** splat domain'i playtest sırasında kaybolmamalı. Boya damlaları (parçacık sistemi)
+   **ikinci kez** çizilmemeli — 4×62k havuz meselesi yalnız parçacık sistemlerindeydi ve o çöküş korunuyor.
+4. **Maliyet:** `player.display` → `advance_ms_avg` önceki ~200 ms'den belirgin artmamalı; `perf.list` içinde
+   `player.advance.fluid_splat_instances`'a bak. 188k parçacıkta CPU köprüsü birkaç ms ise normal (Studio da aynısını ödüyor).
+   ★ **Sinsi durum:** akış görünür ama her karede donup takılır → yapısal değişiklik her karede tam raster yeniden kurulum
+   yapıyordur (`raster_rebuilds` sayacı kare sayısıyla birlikte artıyorsa bu). Normalde yalnız `raster_refits`/transform yolu artmalı.
+5. **Boyama Odası regresyonu:** balon sahnesi eskisi gibi açılır, damlalar ve ıslak boya değişmez, FPS düşmez.
+
+SurfaceSDF ve sis görünümleri ayrı yoldan (saatteki `syncSimulationRenderVolumes` → hacim tablosu) yayınlanıyor;
+bu partide değişmedi, ayrıca canlı doğrulanmadı.
 
 ## ★ Gerçek kurulum testi — kamera eşleme + beden vekili (Claude, 2026-12-01 gece)
 

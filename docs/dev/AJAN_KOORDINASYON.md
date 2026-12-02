@@ -737,6 +737,8 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 | Claude | MPM P2G birleşik + var_sv* geri alma DERLENDİ (15:07), canlı PASS; bekleyen parti yok | — | `NEXT_BUILD_CHECKS.md` başı |
 | Codex | DEM compaction canlı PASS; Apply reset kabulü FAIL | Reset çalışan build/yol incelemesi bekliyor; bu ölçümde kaynak değişmedi | `DEM_BOND_COST_LIVE.json`, `NEXT_BUILD_CHECKS.md` |
 
+- 2026-12-02 Claude: Player/playtest sıvı splat görünümü — `Core/RuntimeSceneViewer.cpp` + `UI/scene_ui.cpp` + `Backend/VulkanBackend.cpp` (`updateSceneGeometry` hızlı yolu küre bulutunu da tazeler; yalnız .cpp, header/ABI yok). ✔ DERLENDİ, canlı PASS (RT akış, balon, skin A/B), commit edildi. Ayrıntı: `NEXT_BUILD_CHECKS.md` başı.
+
 - 2026-11-30 Claude: `physics.*` çalışma zamanı yüzeyi (RtApiPhysicsRuntime/RtIpcPhysicsRuntime/RtPythonPhysicsRuntime, 3 yeni .cpp vcxproj'da) + fizik->oyun olayları (GameRuntime.cpp pumpPhysicsEvents, GameComponents.cpp detect_bodies) YAZILDI, DERLENMEDİ. TAM derleme (Event struct). Kontrol sırası: (1) derleme hatası yok; (2) `python scripts/test/rt_physics_runtime_ipc.py` Studio açıkken ALL PASSED; (3) playtestte iki kutu çarpışınca `game.post_event` yerine kural `physics.impact` ile tetiklensin (sessizce olay gelmemesi en sinsi başarısızlık: Event.other dolu mu bak); (4) TriggerVolume detect_bodies=true, kutu düşür, zone.enter other=gövde adı. Panel: detect_bodies onay kutusu UI/ bileşen editöründe eksik.
 
 ## 4. Fikir / soru / iş bölümü

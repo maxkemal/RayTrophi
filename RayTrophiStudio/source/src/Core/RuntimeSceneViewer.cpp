@@ -572,6 +572,19 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         SCENE_LOG_WARN("[Player] Simulation stopped: " + simulation_error_);
     }
 
+    // Liquid / Matter splat and whitewater instances: the same bridges Studio's
+    // frame tail reaches through syncParticleRenderInstances. The Player never
+    // ran them, so a domain in Particles (splat) mode simulated at full cost but
+    // owned no instance group: nothing in raster, nothing in RT, and the GPU
+    // sphere proxy (keyed by that group id) skipped it as well. Called directly
+    // so particle-system pools stay billboard-only, as before. Volume views
+    // (SurfaceSDF, fog) are published by the clock's syncSimulationRenderVolumes.
+    {
+        RTPERF_FRAME_SCOPE("player.advance.fluid_splat_instances");
+        scene.syncDomainFluidParticleInstances(true);
+        scene.syncFluidFoamRenderInstances(true);
+    }
+
     bool changed = clock.render_updated || animated || step.actor_changed ||
                    step.interaction_hint || step.foliage_updated;
     const bool geometryChanged = g_geometry_deform_pending || g_viewport_raster_rebuild_pending;
@@ -580,6 +593,9 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     if (!direct_rt_geometry_dirty_ &&
         backend_->getViewportMode() == Backend::ViewportMode::Rendered &&
         (transformsChanged || animated)) {
+        // Its fast path also refreshes the procedural sphere cloud (splat liquids),
+        // so no updateInstanceTransforms here: that one waitIdles and rebuilds the
+        // instance mapping, which is what made skinned scenes expensive.
         backend_->updateSceneGeometry(scene.world.objects, context_.renderer.finalBoneMatrices);
         backend_->resetAccumulation();
     }
