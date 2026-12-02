@@ -117,8 +117,9 @@ bool SimBridge::applyPhysicsImpulse(SceneData &scene, const std::string &entity,
     }
     for (const auto &rb : scene.rigid_bodies) {
         if (rb.source_name == entity && rb.created && rb.handle != 0xffffffffu) {
-            const Vec3 cur = world->getBodyLinearVelocity(rb.handle);
-            world->setBodyLinearVelocity(rb.handle, cur + impulse);
+            // A real impulse (kg*m/s): heavy bodies move less. Until 2026-11-30 this
+            // added the value straight to the velocity (a mass-independent push).
+            world->addImpulse(rb.handle, impulse);
             return true;
         }
     }

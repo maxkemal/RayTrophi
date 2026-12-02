@@ -1055,7 +1055,9 @@ struct SceneData {
         for (auto& system : particle_systems) {
             if (!system.runtime) continue;
             for (auto& collider : system.runtime->colliders()) {
-                if (!collider.enabled) continue;
+                if (!collider.enabled || isRigidBodyProxyCollider(collider, rb.source_name)) {
+                    continue;
+                }
                 if (!rb.collider_name.empty() && collider.name == rb.collider_name) return &collider;
             }
         }
@@ -1073,7 +1075,9 @@ struct SceneData {
         for (const auto& system : particle_systems) {
             if (!system.runtime) continue;
             for (const auto& collider : system.runtime->colliders()) {
-                if (!collider.enabled) continue;
+                if (!collider.enabled || isRigidBodyProxyCollider(collider, rb.source_name)) {
+                    continue;
+                }
                 if (!rb.collider_name.empty() && collider.name == rb.collider_name) return &collider;
             }
         }

@@ -5,6 +5,8 @@
 #include "Backend/VulkanViewportBackend.h"
 #include "Backend/VulkanFailureReporting.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
+#include "Viewport/BodyCapsuleShadows.h"
+#include "Input/BodyProxy.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Viewport/ViewportPipelineCache.h"
 
@@ -656,11 +658,12 @@ void VulkanBackendAdapter::updateMaterialPreviewSceneLightBindings() {
     // Scene globals: light counts plus canonical world/HDRI parameters.
     if (!m_interactiveViewport.materialPreviewSceneGlobals.buffer) {
         VulkanRT::BufferCreateInfo ci{};
-        // ★★ 144 = SceneGlobals (MaterialPreviewShadow.cpp) ile ayni. Bu sayi
-        //   UC yerde yasiyor: burada, oradaki static_assert'te ve asagidaki
-        //   memset'te. Kucuk kalirsa post alanlari buffer'in DISINA duser.
-        ci.size = 144;
-        ci.usage = VulkanRT::BufferUsage::STORAGE;
+        // ★★ 144 = SceneGlobals (MaterialPreviewShadow.cpp) ile ayni; arkasinda
+        //   beden vekili kapsul golgeleri (Viewport/BodyCapsuleShadows.h) durur ve
+        //   komut tamponunda vkCmdUpdateBuffer ile yazilir (TRANSFER_DST). Kucuk
+        //   kalirsa post alanlari ya da kapsuller buffer'in DISINA duser.
+        ci.size = RayFusion::kPreviewSceneGlobalsBufferBytes;
+        ci.usage = VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_DST;
         ci.location = VulkanRT::MemoryLocation::CPU_TO_GPU;
         m_interactiveViewport.materialPreviewSceneGlobals = m_device->createBuffer(ci);
         if (m_interactiveViewport.materialPreviewSceneGlobals.buffer) {
@@ -669,7 +672,8 @@ void VulkanBackendAdapter::updateMaterialPreviewSceneLightBindings() {
             // Ilk kare Scene modunda acilirsa sifirlanmamis bellek isik sayisi
             // olarak okunurdu; sahne rastgele sayida hayalet isikla aydinlanir.
             if (m_interactiveViewport.materialPreviewSceneGlobalsMapped) {
-                std::memset(m_interactiveViewport.materialPreviewSceneGlobalsMapped, 0, 144);
+                std::memset(m_interactiveViewport.materialPreviewSceneGlobalsMapped, 0,
+                            RayFusion::kPreviewSceneGlobalsBufferBytes);
             }
         }
     }
@@ -4246,6 +4250,9 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void* s, int width, in
         recordRayFusionFrameUniform(
             cmd, m_interactiveViewport.materialPreviewFrameUniform.buffer,
             viewCol, curVpCol, prevVpCol, m_taaHasPrevViewProj);
+        // Tracked people cast shadows through their body proxy capsules.
+        RayFusion::recordBodyCapsuleShadows(
+            cmd, m_interactiveViewport.materialPreviewSceneGlobals.buffer);
     }
     recordMaterialPreviewShadowPass(cmd);
     // A cached atlas was not rasterised this frame; report it as not run so
@@ -5131,6 +5138,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void* s, int width, in
 #ifdef RT_PLAYER
         float depthCardViewProj[16];
         matrixToGL(viewProjUnjittered, depthCardViewProj);
+        m_playerDepthCard.updateAmbientTint(Input::bodyProxies().config().card_ambient_tint);
         m_playerDepthCard.draw(cmd, depthCardViewProj, particleView);
 #endif
         recordParticleBillboards(cmd, particleViewProj, particleView, usingFrameRing);

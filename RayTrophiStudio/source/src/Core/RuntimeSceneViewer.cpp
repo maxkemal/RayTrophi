@@ -689,6 +689,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         std::vector<std::uint16_t> published_materials;
         bool published = false;
         for (const auto& hooks : Game::registry().hooks()) {
+            if (!Game::registry().isModuleEnabled(hooks.module)) continue;
             if (hooks.publish && hooks.publish(backend_, published_materials)) published = true;
         }
         if (published) {

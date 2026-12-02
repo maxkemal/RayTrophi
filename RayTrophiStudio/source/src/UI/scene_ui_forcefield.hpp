@@ -40,6 +40,7 @@
 #include "scene_ui_substance_editor.hpp"
 #include "scene_ui_particle_usage.hpp"
 #include "UI/ParticleSystemAuthoringUI.h"
+#include "UI/RigidConstraintsPanel.h"
 #include "UI/KinematicColliderAuthoringUI.h"
 #include "UI/ParticleAppearanceUI.h"
 #include <algorithm>
@@ -2663,6 +2664,12 @@ inline void drawForceFieldPanel(SceneUI& ui, UIContext& ui_ctx, SceneData& scene
                         ImGui::EndDisabled();
                         ImGui::EndTabItem();
                     }
+                }
+
+                if (ImGui::BeginTabItem("Joints")) {
+                    if (scene.rigid_body_system)
+                        RigidConstraintsUI::drawJointsPanel(scene, *scene.rigid_body_system, rb.source_name);
+                    ImGui::EndTabItem();
                 }
 
                 ImGui::EndTabBar();

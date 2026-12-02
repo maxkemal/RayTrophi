@@ -118,7 +118,10 @@ inline void makeCloudLightningGPU(const atmosphere::CloudState& clouds, float ti
     const auto& lightning = clouds.lightning;
     // Flashes come only from mature storm cells (ATMOSPHERE_STORMS.md §3):
     // no cells, no lightning.
-    if (!lightning.enabled || lightning.rate_per_minute <= 0.0f ||
+    // rate 0 silences the time-driven flashes only; forced one-shot strikes
+    // (atmosphere::requestForcedLightning) still fire.
+    const bool regular = lightning.rate_per_minute > 0.0f;
+    if (!lightning.enabled || (!regular && !atmosphere::anyForcedLightning()) ||
         lightning.intensity <= 0.0f || !std::isfinite(time) || !clouds.storms.enabled) {
         return;
     }
@@ -157,17 +160,41 @@ inline void makeCloudLightningGPU(const atmosphere::CloudState& clouds, float ti
         (sourceMaterial.scattering_coefficient + sourceMaterial.absorption_coefficient);
     // Four staggered lanes preserve long flashes instead of replacing an old
     // event in the middle of its growth. Duration bounds the effective rate.
-    const double period = 240.0 / lightningEffectiveRate(lightning);
+    const double period = regular ? 240.0 / lightningEffectiveRate(lightning) : 0.0;
     for (int i = 0; i < kCloudLightningEvents; ++i) {
         atmosphere::publishLightningStrike(i, {});
-        const double offset = period * static_cast<double>(i) / kCloudLightningEvents;
-        const double eventSlot = std::floor((static_cast<double>(time) - offset) / period);
-        // Hash wraps intentionally without overflowing signed conversion.
-        const double wrapped = eventSlot - std::floor(eventSlot / 4294967296.0) * 4294967296.0;
-        uint32_t seed = lightningHash(static_cast<uint32_t>(wrapped) ^ clouds.weather.seed ^
-                                     lightningHash(static_cast<uint32_t>(i + 1)));
-        const double onset = offset + eventSlot * period +
-                             period * (0.03 + 0.07 * lightningRandom(seed));
+        // A forced strike preempts this lane while its flash lasts.
+        atmosphere::ForcedLightning forced;
+        bool isForced = false;
+        uint32_t seed = 0;
+        double onset = 0.0;
+        if (atmosphere::forcedLightningForLane(i, static_cast<double>(time), forced)) {
+            uint32_t forcedSeed = lightningHash(forced.serial ^ clouds.weather.seed ^ 0x7f4a7c15u ^
+                                                lightningHash(static_cast<uint32_t>(i + 1)));
+            uint32_t sizeSeed = forcedSeed;
+            (void)lightningRandom(sizeSeed);   // same draw order as the regular path
+            const float forcedSize = 0.65f + lightningRandom(sizeSeed) * 0.70f;
+            const double forcedAge = static_cast<double>(time) - forced.onset_s;
+            if (forcedAge >= 0.0 &&
+                forcedAge - clouds.shutter_s < static_cast<double>(lightning.duration_s * forcedSize)) {
+                isForced = true;
+                seed = forcedSeed;
+                onset = forced.onset_s;
+                (void)lightningRandom(seed);   // keep the draw order of the regular path
+            }
+        }
+        if (!isForced) {
+            if (!regular) continue;
+            const double offset = period * static_cast<double>(i) / kCloudLightningEvents;
+            const double eventSlot = std::floor((static_cast<double>(time) - offset) / period);
+            // Hash wraps intentionally without overflowing signed conversion.
+            const double wrapped = eventSlot - std::floor(eventSlot / 4294967296.0) * 4294967296.0;
+            seed = lightningHash(static_cast<uint32_t>(wrapped) ^ clouds.weather.seed ^
+                                 lightningHash(static_cast<uint32_t>(i + 1)));
+            onset = offset + eventSlot * period +
+                    period * (0.03 + 0.07 * lightningRandom(seed));
+        }
+        const bool forcedAimed = isForced && forced.has_position;
         const float size = 0.65f + lightningRandom(seed) * 0.70f;
         const float duration = lightning.duration_s * size;
         const float leaderFraction = lightning.leader_fraction;
@@ -183,9 +210,16 @@ inline void makeCloudLightningGPU(const atmosphere::CloudState& clouds, float ti
         float pulse = 0.0f;
         if (shutter > 0.0f) {
             constexpr int kShutterSamples = 8;
-            for (int k = 0; k < kShutterSamples; ++k)
-                pulse += lightningPulse(age - shutter * (float(k) + 0.5f) / kShutterSamples,
-                                        duration, leaderFraction);
+            // A forced strike starts exactly at the current cloud time, so the
+            // exposure window before its onset is clamped to age 0: otherwise a
+            // clock that is not advancing (age == 0 for ever) averages only
+            // negative ages and the strike never appears, although the call
+            // that requested it returned OK.
+            for (int k = 0; k < kShutterSamples; ++k) {
+                float sampleAge = age - shutter * (float(k) + 0.5f) / kShutterSamples;
+                if (isForced) sampleAge = (std::max)(sampleAge, 0.0f);
+                pulse += lightningPulse(sampleAge, duration, leaderFraction);
+            }
             pulse /= kShutterSamples;
         } else {
             pulse = lightningPulse(age, duration, leaderFraction);
@@ -203,12 +237,24 @@ inline void makeCloudLightningGPU(const atmosphere::CloudState& clouds, float ti
         float total = 0.0f;
         for (int k = 0; k < cellCount; ++k) total += cells[k].lightning;
         const float pick = lightningRandom(seed) * total;
-        if (total <= 0.0f) {
+        if (cellCount <= 0 || (total <= 0.0f && !forcedAimed)) {
             continue;
         }
         int chosen = 0;
-        for (float acc = cells[0].lightning; chosen + 1 < cellCount && pick > acc;
-             acc += cells[++chosen].lightning) {}
+        if (forcedAimed) {
+            // Aimed strike: the cell nearest to the requested point hosts it.
+            float best = std::numeric_limits<float>::max();
+            for (int k = 0; k < cellCount; ++k) {
+                const float dx = cells[k].x - forced.x, dz = cells[k].z - forced.z;
+                if (dx * dx + dz * dz < best) {
+                    best = dx * dx + dz * dz;
+                    chosen = k;
+                }
+            }
+        } else {
+            for (float acc = cells[0].lightning; chosen + 1 < cellCount && pick > acc;
+                 acc += cells[++chosen].lightning) {}
+        }
         const atmosphere::StormCellState& cell = cells[chosen];
         // The charge regions scale with THIS cell's column, not the full
         // troposphere: a weak cell (low peak -> low tower) is a short cloud,
@@ -225,8 +271,8 @@ inline void makeCloudLightningGPU(const atmosphere::CloudState& clouds, float ti
         event.start[2] = cell.z + std::sin(coreAngle) * coreRadius + wind_mps.z * age;
         float startAltitude = spanBase + cellDepth *
             (column ? 0.3f + lightningRandom(seed) * 0.15f : 0.35f + lightningRandom(seed) * 0.3f);
-        event.start[3] = lightning.intensity * pulse;
-        const bool ground = lightningRandom(seed) < lightning.ground_strike_fraction;
+        event.start[3] = lightning.intensity * pulse * (isForced ? forced.intensity_scale : 1.0f);
+        const bool ground = lightningRandom(seed) < lightning.ground_strike_fraction || forcedAimed;
         // In-cloud kind in a column (own hash, the draw sequence above is
         // unchanged): 1 vertical, negative -> upper positive (the most common
         // flash in a thunderstorm); 2 down to the base; 3 anvil crawler,
@@ -251,6 +297,12 @@ inline void makeCloudLightningGPU(const atmosphere::CloudState& clouds, float ti
         if (icKind == 3 && windLength > 0.5f) {   // the anvil spreads downwind
             dirX = wind_mps.x / windLength;
             dirZ = wind_mps.z / windLength;
+        }
+        if (forcedAimed) {
+            // The ground end of the channel lands on the requested point (the
+            // wind carries the cloud end, as for every strike).
+            event.start[0] = forced.x - dirX * span + wind_mps.x * age;
+            event.start[2] = forced.z - dirZ * span + wind_mps.z * age;
         }
         event.end[0] = event.start[0] + dirX * span;
         event.end[2] = event.start[2] + dirZ * span;

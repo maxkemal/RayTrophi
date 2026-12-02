@@ -169,7 +169,7 @@ layout(set = 0, binding = 5, std430) readonly buffer PreviewLightBuffer {
 // kayitlarda tutulur; ana material push ABI'si bu nedenle degismez.
 layout(set = 0, binding = 6, std430) readonly buffer PreviewSceneGlobalsBuffer {
     uint sceneLightCount;
-    uint sceneFlags;       // bit0=shadow, bit1=env, bit2=overlay, bit3=atmos LUT, bit4=unused (was sky-sun shadow), bit5=HDRI IBL, bit6=cloud shadow (26/27)
+    uint sceneFlags;       // bit0=shadow, bit1=env, bit2=overlay, bit3=atmos LUT, bit4=unused (was sky-sun shadow), bit5=HDRI IBL, bit6=cloud shadow (26/27), bit7=body capsule block present
     uint shadowedLightCount;
     uint worldMode;        // 0=color, 1=HDRI, 2=Nishita
     vec4 worldColor;       // rgb + color intensity
@@ -185,6 +185,10 @@ layout(set = 0, binding = 6, std430) readonly buffer PreviewSceneGlobalsBuffer {
     vec4 postA;            // x=exposure y=gamma z=saturation w=colorTemperature
     vec4 postB;            // x=vignetteStrength y=toneMappingType z=vignetteEnabled w=(bos)
     vec4 postC;            // x=viewportWidth y=viewportHeight (vignette icin)
+    // Body proxy capsule shadows (Viewport/BodyCapsuleShadows.h), written per frame with
+    // vkCmdUpdateBuffer. Other shaders binding 6 read only the prefix above.
+    uvec4 bodyCapsuleMeta; // x = capsule count (0 = nobody tracked)
+    vec4 bodyCapsules[];   // 2 per capsule: (a.xyz, radius), (b.xyz, 0)
 };
 
 RtPostParams previewPostParams() {
@@ -373,8 +377,73 @@ uint pointShadowFace(vec3 d) {
     return d.z >= 0.0 ? 4u : 5u;
 }
 
+// Closest approach between the shadow ray segment P..P+L*rayLength and capsule axis a..b.
+// Returns the visibility through one capsule: soft edge whose penumbra widens with the
+// distance s from the receiver to the occluder (contact shadows stay sharp).
+float bodyCapsuleVisibility(vec3 P, vec3 L, float rayLength, vec3 a, vec3 b, float radius) {
+    vec3 d1 = L * rayLength;
+    vec3 d2 = b - a;
+    vec3 r = P - a;
+    float aa = dot(d1, d1);
+    float ee = dot(d2, d2);
+    float ff = dot(d2, r);
+    float s;
+    float t;
+    if (ee <= 1e-8) {
+        s = clamp(-dot(d1, r) / aa, 0.0, 1.0);
+        t = 0.0;
+    } else {
+        float c = dot(d1, r);
+        float bb = dot(d1, d2);
+        float denom = aa * ee - bb * bb;
+        s = denom > 1e-8 ? clamp((bb * ff - c * ee) / denom, 0.0, 1.0) : 0.0;
+        t = (bb * s + ff) / ee;
+        if (t < 0.0) {
+            t = 0.0;
+            s = clamp(-c / aa, 0.0, 1.0);
+        } else if (t > 1.0) {
+            t = 1.0;
+            s = clamp((bb - c) / aa, 0.0, 1.0);
+        }
+    }
+    float dist = length((P + d1 * s) - (a + d2 * t));
+    float along = s * rayLength;
+    // Receivers inside the capsule (feet on the floor, the body itself) are not self-shadowed.
+    if (along < 0.02) {
+        return 1.0;
+    }
+    float penumbra = max(radius * 0.5 + along * 0.06, 1e-3);
+    return smoothstep(0.0, 1.0, (dist - radius * 0.7) / penumbra);
+}
+
+float bodyCapsuleShadow(uint lightIndex, vec3 P, vec3 L, vec3 lightPosition) {
+    uint count = min(bodyCapsuleMeta.x, 64u);
+    if (count == 0u) {
+        return 1.0;
+    }
+    int type = int(sceneLights[lightIndex].position.w + 0.5);
+    float rayLength = type == 1 ? 30.0 : max(length(lightPosition - P) - 0.01, 0.0);
+    if (rayLength <= 0.02) {
+        return 1.0;
+    }
+    float visibility = 1.0;
+    for (uint i = 0u; i < count && visibility > 0.001; ++i) {
+        vec4 a = bodyCapsules[2u * i];
+        vec4 b = bodyCapsules[2u * i + 1u];
+        visibility *= bodyCapsuleVisibility(P, L, rayLength, a.xyz, b.xyz, a.w);
+    }
+    return visibility;
+}
+
 mediump float evaluatePreviewShadow(uint lightIndex, vec3 P, mediump vec3 N, mediump vec3 L, vec3 lightPosition) {
-    return rtPreviewShadow(lightIndex, P, N, L, lightPosition, previewQualityMode());
+    mediump float visibility =
+        rtPreviewShadow(lightIndex, P, N, L, lightPosition, previewQualityMode());
+    // sceneFlags bit7: this binary sized the buffer for the capsule block. An older exe
+    // with this shader has a 144-byte buffer, and bodyCapsuleMeta would read past it.
+    if (visibility > 0.0 && (sceneFlags & 128u) != 0u && bodyCapsuleMeta.x != 0u) {
+        visibility *= bodyCapsuleShadow(lightIndex, P, L, lightPosition);
+    }
+    return visibility;
 }
 
 #include "canonical_world.glsl"
@@ -1144,6 +1213,13 @@ void main() {
         vec3 support = normalize(mix(normalize(vWorldNormal), N, 0.85));
         applyWeatherSurface(vWorldPos, N, support, albedo, roughness, metallic);
         N = weatherSurfaceNormal(vWorldPos, N, support);
+    }
+
+    // Double-sided opaque parity with RT (VK_CULL_MODE_NONE renders backfaces):
+    // flip shading normal on non-transmissive backfaces so thin single-sided
+    // geometry (petals, foliage, cloth) never clamps NdotV to 0 (dark grazing mirror).
+    if (!transmissiveFragment && !gl_FrontFacing) {
+        N = -N;
     }
 
     // Specular anti-aliasing: at authored Roughness=0 a curved highlight can

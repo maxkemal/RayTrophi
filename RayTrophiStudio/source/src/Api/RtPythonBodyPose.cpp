@@ -24,5 +24,20 @@ void registerBodyPoseBindings(py::module_ &module) {
         return py::module_::import("json").attr("loads")(value.dump());
     });
     input.def("clear_body_poses", [] { requireResult(rtapi::clearBodyPoses()); });
+    input.def("body_proxies", [] {
+        nlohmann::json value;
+        requireResult(rtapi::getBodyProxies(value));
+        return py::module_::import("json").attr("loads")(value.dump());
+    });
+    input.def(
+        "body_proxy_config",
+        [](const py::dict &config) {
+            const auto codec = py::module_::import("json");
+            const auto text = py::cast<std::string>(codec.attr("dumps")(config));
+            nlohmann::json value;
+            requireResult(rtapi::setBodyProxyConfig(nlohmann::json::parse(text), value));
+            return codec.attr("loads")(value.dump());
+        },
+        py::arg("config") = py::dict());
 }
 } // namespace rtpy

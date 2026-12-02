@@ -21,6 +21,10 @@ void step(FluidParticles& particles,
     return;
 #endif
 
+    std::optional<rtperf::FrameScope> mpmTiming;
+    if (params.granular_enabled) {
+        mpmTiming.emplace("sim.mpm.cpu");
+    }
     const auto total_begin = SolverClock::now();
 
 

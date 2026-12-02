@@ -29,14 +29,16 @@ void VulkanBackendAdapter::setPresentationTier(RenderPresentationTier tier) {
     if (tier != RenderPresentationTier::FullVulkanRT) {
         retireDirectRtImage();
     }
-    if (m_presentationTier == RenderPresentationTier::Automatic) {
+    const bool wasFastRaster = m_presentationTier == RenderPresentationTier::FastRaster;
+    const bool isFastRaster = tier == RenderPresentationTier::FastRaster;
+    if (isFastRaster && !wasFastRaster) {
         m_savedPresentationRtShadow = rtShadowAllowed();
     }
     m_presentationTier = tier;
-    if (tier == RenderPresentationTier::Automatic) {
+    if (isFastRaster) {
+        setRtShadow(false);
+    } else if (wasFastRaster) {
         setRtShadow(m_savedPresentationRtShadow);
-    } else {
-        setRtShadow(allowsPresentationRayFusionAS());
     }
     m_interactiveViewport.dirty = true;
     requestPresentRefresh();

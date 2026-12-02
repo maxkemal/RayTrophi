@@ -170,6 +170,14 @@ class TrackingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tracker.update([(float("nan"), 0)], 0.2)
 
+    def test_jittery_single_person_keeps_identity(self):
+        # Measured 2026-12-01 (phone camera): the floor point jumps up to ~0.9 m per frame.
+        tracker = PersonTracker()
+        zs = [-1.5, -2.4, -1.6, -2.3, -1.5, -2.1, -0.9, -1.9]
+        ids = {tracker.update([(1.3, z)], i * 0.1)[0] for i, z in enumerate(zs)}
+        self.assertEqual(ids, {1})
+        self.assertLessEqual(max(abs(v) for v in tracker.tracks[1]["v"]), 2.5)
+
     def test_ten_people(self):
         tracker = PersonTracker()
         points = [(i*2, 0) for i in range(10)]

@@ -26,6 +26,7 @@ namespace {
 bool tickSurfaces(SceneData& scene, float dt) {
     bool changed = false;
     for (const auto& hooks : Game::registry().hooks()) {
+        if (!Game::registry().isModuleEnabled(hooks.module)) continue;
         if (hooks.surface_tick && hooks.surface_tick(scene, dt)) changed = true;
     }
     return changed;
@@ -39,6 +40,7 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     SimulationClockResult result;
     if (!input.render_owns_sim && !scene.isSimulationBaking()) {
         for (const auto& hooks : Game::registry().hooks()) {
+            if (!Game::registry().isModuleEnabled(hooks.module)) continue;
             if (hooks.reconcile) result.render_updated |= hooks.reconcile(scene);
         }
     }
@@ -46,6 +48,7 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
         // A just-opened project's game design (paint surfaces, demo). Applied
         // here, not in the loader, so it lands on a ready scene in both apps.
         for (const auto& hooks : Game::registry().hooks()) {
+            if (!Game::registry().isModuleEnabled(hooks.module)) continue;
             if (hooks.setup_pending && hooks.apply_setup && hooks.setup_pending()) {
                 hooks.apply_setup(scene);
             }
@@ -92,6 +95,7 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     }
     if (input.live_mode && !input.ui_editing) {
         for (const auto& hooks : Game::registry().hooks()) {
+            if (!Game::registry().isModuleEnabled(hooks.module)) continue;
             if (hooks.live_tick) hooks.live_tick(scene, input.dt_seconds);
         }
     }
@@ -195,6 +199,7 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     const double frame_ms = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - demo_frame_start).count();
     for (const auto& hooks : Game::registry().hooks()) {
+        if (!Game::registry().isModuleEnabled(hooks.module)) continue;
         if (hooks.frame_end) hooks.frame_end(frame_ms, input.dt_seconds);
     }
     return result;

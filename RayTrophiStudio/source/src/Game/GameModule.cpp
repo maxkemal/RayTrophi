@@ -1,7 +1,9 @@
 #include "Game/GameModule.h"
+#include "Game/GameScript.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
 #include "Game/GameDesign.h"
+#include "Game/GameFlow.h"
 #include "GameDoors.h"
 #include "Game/GameRules.h"
 #include "Game/GameRulesV2.h"
@@ -63,6 +65,9 @@ const InteractionProvider *ModuleRegistry::findInteractionProvider(std::string_v
 
 bool modulesSetupPending() {
     for (const auto &hooks : registry().hooks()) {
+        if (!registry().isModuleEnabled(hooks.module)) {
+            continue;
+        }
         if (hooks.setup_pending && hooks.setup_pending()) {
             return true;
         }
@@ -73,6 +78,9 @@ bool modulesSetupPending() {
 std::string modulesSetupStatus() {
     std::string joined;
     for (const auto &hooks : registry().hooks()) {
+        if (!registry().isModuleEnabled(hooks.module)) {
+            continue;
+        }
         if (!hooks.setup_status) {
             continue;
         }
@@ -125,6 +133,104 @@ bool ModuleRegistry::hasEventType(std::string_view type) const {
     return events_.find(type) != events_.end();
 }
 
+bool ModuleRegistry::isOptionalModule(std::string_view module) const {
+    if (module == "game.core") {
+        return false;
+    }
+    for (const auto &hooks : hooks_) {
+        if (hooks.module == module) {
+            return hooks.optional;
+        }
+    }
+    return false;
+}
+
+bool ModuleRegistry::isModuleEnabled(std::string_view module) const {
+    if (module == "game.core") {
+        return true;
+    }
+    for (const auto &hooks : hooks_) {
+        if (hooks.module == module) {
+            if (!hooks.optional) {
+                return true;
+            }
+            return enabled_modules_.find(module) != enabled_modules_.end();
+        }
+    }
+    return enabled_modules_.find(module) != enabled_modules_.end();
+}
+
+bool ModuleRegistry::setModuleEnabled(std::string_view module, bool enabled, std::string &error) {
+    const ModuleHooks *found = nullptr;
+    for (const auto &hooks : hooks_) {
+        if (hooks.module == module) {
+            found = &hooks;
+            break;
+        }
+    }
+    if (!found) {
+        error = "unknown_game_module: " + std::string(module);
+        return false;
+    }
+    if (!found->optional) {
+        if (!enabled) {
+            error = "core_module_cannot_be_disabled: " + std::string(module);
+            return false;
+        }
+        return true;
+    }
+    if (enabled) {
+        enabled_modules_.insert(found->module);
+    } else {
+        enabled_modules_.erase(found->module);
+    }
+    return true;
+}
+
+void ModuleRegistry::resetEnabledModules() {
+    enabled_modules_.clear();
+}
+
+std::vector<std::string> ModuleRegistry::enabledOptionalModules() const {
+    return std::vector<std::string>(enabled_modules_.begin(), enabled_modules_.end());
+}
+
+bool ModuleRegistry::anyEnabledModulePrefersBoundedCamera() const {
+    for (const auto &hooks : hooks_) {
+        if (hooks.prefers_bounded_camera && isModuleEnabled(hooks.module)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void ModuleRegistry::autoEnableFromDesign(const nlohmann::json &design) {
+    if (!design.is_object()) {
+        return;
+    }
+    if (design.contains("enabled_modules") && design["enabled_modules"].is_array()) {
+        for (const auto &item : design["enabled_modules"]) {
+            if (item.is_string()) {
+                const auto name = item.get<std::string>();
+                if (isOptionalModule(name)) {
+                    enabled_modules_.insert(name);
+                }
+            }
+        }
+    }
+    for (const auto &hooks : hooks_) {
+        if (!hooks.optional) {
+            continue;
+        }
+        for (const auto &key : hooks.auto_enable_design_keys) {
+            if (design.contains(key) && !design[key].is_null()) {
+                enabled_modules_.insert(hooks.module);
+                break;
+            }
+        }
+    }
+}
+
 nlohmann::json ModuleRegistry::describe() const {
     std::set<std::string> modules;
     auto action_list = nlohmann::json::array();
@@ -171,6 +277,7 @@ nlohmann::json ModuleRegistry::describe() const {
         add("surface_tick", static_cast<bool>(hooks.surface_tick));
         add("frame_end", static_cast<bool>(hooks.frame_end));
         add("publish", static_cast<bool>(hooks.publish));
+        add("draw_runtime_overlay", static_cast<bool>(hooks.draw_runtime_overlay));
         add("sample_metrics", static_cast<bool>(hooks.sample_metrics));
         add("on_event", static_cast<bool>(hooks.on_event));
         add("route_input", static_cast<bool>(hooks.route_input));
@@ -204,6 +311,26 @@ nlohmann::json ModuleRegistry::describe() const {
                                  {"reach_animation", provider.reach_animation}});
     }
     result["interaction_providers"] = std::move(provider_list);
+    auto enabled_list = nlohmann::json::array();
+    for (const auto &mod : enabled_modules_) {
+        enabled_list.push_back(mod);
+    }
+    result["enabled_modules"] = std::move(enabled_list);
+    auto catalog = nlohmann::json::array();
+    for (const auto &hooks : hooks_) {
+        auto auto_keys = nlohmann::json::array();
+        for (const auto &key : hooks.auto_enable_design_keys) {
+            auto_keys.push_back(key);
+        }
+        catalog.push_back({{"id", hooks.module},
+                           {"display_name",
+                            hooks.display_name.empty() ? hooks.module : hooks.display_name},
+                           {"description", hooks.description},
+                           {"optional", hooks.optional},
+                           {"enabled", isModuleEnabled(hooks.module)},
+                           {"auto_enable_design_keys", std::move(auto_keys)}});
+    }
+    result["catalog"] = std::move(catalog);
     return result;
 }
 
@@ -241,6 +368,9 @@ bool registerAll(ModuleRegistry &registry, const char *module,
     return ok;
 }
 } // namespace
+
+// Defined in GameCoreActionsWorld.cpp (kept out of this file for size).
+void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actions);
 
 void registerCoreGameModule(ModuleRegistry &registry) {
     static constexpr const char *kModule = "game.core";
@@ -303,7 +433,9 @@ void registerCoreGameModule(ModuleRegistry &registry) {
     actions.push_back({"audio.cue", kModule, validate_audio(true), execute_audio(true)});
 
     auto resolveEntity = [](const ActionContext &context, const std::string &raw) -> std::string {
-        return raw == "$target" ? context.command.event.target : raw;
+        return raw == "$target" ? context.command.event.target
+               : raw == "$other" ? context.command.event.other
+                                 : raw;
     };
 
     // --- Blackboard variable actions ---
@@ -497,19 +629,22 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                  error = "entity_transform_not_found: " + ent;
                  return false;
              }
-             Matrix4x4 mat = mesh->transform->current;
+             // Both modes work in WORLD space: final = current * base, so a
+             // world move is a pre-multiplied translation on `current`.
+             const Matrix4x4 &world = mesh->transform->getFinal();
+             Vec3 target(world.m[0][3], world.m[1][3], world.m[2][3]);
              if (a.contains("position")) {
                  const auto &p = a["position"];
-                 mat.m[0][3] = p[0].get<float>();
-                 mat.m[1][3] = p[1].get<float>();
-                 mat.m[2][3] = p[2].get<float>();
+                 target = Vec3(p[0].get<float>(), p[1].get<float>(), p[2].get<float>());
              } else {
                  const auto &d = a["delta"];
-                 mat.m[0][3] += d[0].get<float>();
-                 mat.m[1][3] += d[1].get<float>();
-                 mat.m[2][3] += d[2].get<float>();
+                 target = target + Vec3(d[0].get<float>(), d[1].get<float>(), d[2].get<float>());
              }
-             mesh->transform->setCurrent(mat);
+             Matrix4x4 desired = mesh->transform->current * mesh->transform->base;
+             desired.m[0][3] = target.x;
+             desired.m[1][3] = target.y;
+             desired.m[2][3] = target.z;
+             mesh->transform->setCurrent(desired * mesh->transform->base.inverse());
              g_gpu_refit_pending = true;
              return true;
          }});
@@ -762,6 +897,8 @@ void registerCoreGameModule(ModuleRegistry &registry) {
              return true;
          }});
 
+    registerCoreWorldActions(kModule, actions);
+
     InteractionProvider doors;
     doors.kind = "door";
     doors.module = kModule;
@@ -802,11 +939,20 @@ void registerCoreGameModule(ModuleRegistry &registry) {
     // so it applies before any module's own sections.
     ModuleHooks hooks;
     hooks.module = kModule;
+    hooks.display_name = "Core Engine";
+    hooks.description = "Core gameplay runtime, rules, components, HUD, and navigation";
+    hooks.optional = false;
     hooks.setup_pending = [] { return gameDesignPending(); };
     hooks.setup_status = [] { return gameDesignStatus(); };
     hooks.reconcile = [](SceneData &scene) { return reconcileGameDesign(scene); };
     hooks.apply_setup = [](SceneData &scene) { tickGameDesign(scene); };
     hooks.on_event = [](const Event &event, std::vector<RuleAction> &actions) {
+        trace().recordEvent(event);
+        std::vector<Event> script_emitted;
+        script().onEvent(event, script_emitted);
+        for (auto &se : script_emitted) {
+            postEvent(std::move(se));
+        }
         if (rulesV2().empty()) {
             return;
         }
@@ -828,7 +974,8 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                  "zone.exit", "coverage.threshold", "timer", "session.state", "interaction.door",
                  "interaction.use", "entity.damaged", "entity.died", "timer.fired", "game.win",
                  "game.lose", "game.restart", "hud.toast", "hazard.fire", "fluid.submerged",
-                 "structure.melted", "anim.footstep"},
+                 "structure.melted", "anim.footstep", "physics.impact", "scene.load_requested",
+                 "npc.spotted", "npc.lost_target", "npc.reached"},
                 std::move(actions));
 }
 

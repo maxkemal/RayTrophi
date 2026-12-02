@@ -27,5 +27,6 @@ Result instantiatePrefab(const nlohmann::json& prefab, const nlohmann::json& arg
                          nlohmann::json& output);
 Result instantiatePrefab(const nlohmann::json& prefab, const nlohmann::json& id,
                          const nlohmann::json& arguments, nlohmann::json& output);
+Result generateMap(const nlohmann::json& config, nlohmann::json& output);
 
 } // namespace rtapi

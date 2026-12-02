@@ -20,6 +20,7 @@
 #include "RtIpcAgentDiscovery.h"
 #include "RtIpcMethodRegistry.h"
 #include "RtIpcWorkflowRecipes.h"
+#include "Api/RtApiObserve.h"
 #include "api/RtApi.h"
 #include "scene_ui.h"
 
@@ -471,6 +472,15 @@ bool dispatchAgentMethod(const std::string& method,
                 json out = {{"method", target}, {"example_call", call}};
                 if (!contexts.empty()) out["used_by_workflows"] = contexts;
                 return out;
+            });
+            return true;
+        }
+
+        if (method == "agent.get_diagnostics") {
+            out_result = enqueue([params](auto&) {
+                json result;
+                const auto status = rtapi::agentGetDiagnostics(params, result);
+                return status.ok ? result : json{{"__error", status.error}};
             });
             return true;
         }

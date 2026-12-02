@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="title description">
+  <title id="title">Gas and Smoke Simulation</title>
+  <desc id="description">A volumetric gas plume with a warm fire core on a dark studio grid.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#35373e"/>
+      <stop offset="1" stop-color="#202126"/>
+    </linearGradient>
+    <radialGradient id="smoke" cx="50%" cy="42%" r="58%">
+      <stop offset="0" stop-color="#c7c3b2" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#666b73" stop-opacity="0.1"/>
+    </radialGradient>
+    <radialGradient id="fire" cx="50%" cy="70%" r="60%">
+      <stop offset="0" stop-color="#ffe28a"/>
+      <stop offset="0.45" stop-color="#e77c42"/>
+      <stop offset="1" stop-color="#9d3d32" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" rx="14" fill="url(#background)"/>
+  <g fill="none" stroke="#565b66" stroke-width="1" opacity="0.42">
+    <path d="M320 151 45 360M320 151 125 360M320 151 205 360M320 151 435 360M320 151 515 360M320 151 595 360"/>
+    <path d="M256 196h128M216 235h208M161 286h318M86 350h468"/>
+  </g>
+  <ellipse cx="320" cy="274" rx="74" ry="30" fill="url(#fire)"/>
+  <path d="M273 262c-18-34 22-43 13-81 34 28 37 53 25 70 21-19 26-43 18-70 43 39 50 78 15 95-27 13-59 8-71-14z" fill="url(#fire)"/>
+  <path d="M288 205c-16-27 11-50 29-62-4 27 17 33 9 58 26-20 39-45 34-70 35 46 25 85-1 101-25 15-56 3-71-27z" fill="url(#smoke)" opacity="0.82"/>
+  <path d="M340 178c-11-27 18-47 28-70 19 35 5 56 20 75 17-11 22-27 21-46 24 35 12 71-15 83-24 11-45-10-54-42z" fill="url(#smoke)" opacity="0.65"/>
+  <circle cx="438" cy="94" r="11" fill="#d8bd66"/>
+  <path d="m430 108-24 40" stroke="#d8bd66" stroke-width="2" opacity="0.65"/>
+  <text x="28" y="38" fill="#e0e2e7" font-family="Segoe UI, sans-serif" font-size="18">Gas &amp; Smoke</text>
+  <text x="28" y="61" fill="#969ca7" font-family="Segoe UI, sans-serif" font-size="12">Volumetric domain · fire · smoke presets</text>
+</svg>

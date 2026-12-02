@@ -57,4 +57,26 @@ bool resolveLightningStrike(uint32_t eventKey, float x, float z, float topY,
 void publishLightningStrike(int lane, const LightningStrikeTarget& target);
 LightningStrikeTarget lightningStrikeForLane(int lane);
 
+// One-shot strikes requested from outside the time-driven lane clock (game
+// rules, scripts). Lightning is a pure function of (seed, cloud time); a forced
+// strike is a record that PREEMPTS one lane for the duration of its flash, so
+// it flows through the same producer as every other strike (bolt geometry,
+// lit base, attachment). Transient: never saved.
+struct ForcedLightning {
+    bool used = false;
+    uint32_t serial = 0;
+    double onset_s = 0.0;           // cloud time of the flash onset
+    bool has_position = false;      // true: ground strike aimed at (x, z)
+    float x = 0.0f, z = 0.0f;
+    float intensity_scale = 1.0f;   // multiplies CloudLightning::intensity
+};
+
+// Claims the next lane (round robin) and returns its index.
+int requestForcedLightning(double onset_s, bool has_position, float x, float z,
+                           float intensity_scale);
+// The record bound to `lane`, if any. Records older than 30 s expire.
+bool forcedLightningForLane(int lane, double time_s, ForcedLightning& out);
+// True while at least one record is held (cheap early-out for the producer).
+bool anyForcedLightning();
+
 } // namespace atmosphere

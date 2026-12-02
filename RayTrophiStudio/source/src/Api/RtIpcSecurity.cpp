@@ -284,7 +284,15 @@ uint32_t requiredCapabilities(const std::string& method) {
         return Addons;
     // project.new discards the current scene like project.open replaces it.
     if (method == "project.new") return SceneWrite;
-    if (method == "project.open" || method == "scene.import_model" ||
+    // scene.load only queues a project open for the Player's frame loop (Studio
+    // defers it), so it carries the same authority as project.open.
+    // Progress saves live in the per-game pref folder, never a caller path:
+    // writing/deleting them is FilesWrite, restoring them also reads the file
+    // and rewrites Blackboard state (and may queue a scene load).
+    if (method == "game.save_progress" || method == "game.delete_progress")
+        return FilesWrite;
+    if (method == "game.load_progress") return FilesRead | SceneWrite;
+    if (method == "project.open" || method == "scene.load" || method == "scene.import_model" ||
         method == "scene.import_vdb" ||
         method == "terrain.import_heightmap" || method == "paint.import_channel")
         return FilesRead | SceneWrite;
@@ -356,6 +364,10 @@ uint32_t requiredCapabilities(const std::string& method) {
     if (method == "fluid.set_grain_settings") return SceneWrite;
     if (method == "fluid.settle") return SceneWrite;
     if (method == "fluid.run") return SceneWrite;
+    // Runtime physics queries against the live Jolt world; the writers (add/remove_constraint,
+    // set_constraint_motor, apply_impulse, set_velocity) stay in the physics. namespace class.
+    // list_constraints is Read through the ".list" heuristic; the two below need naming.
+    if (method == "physics.raycast" || method == "physics.overlap_sphere") return Read;
     if (method == "physics.collider.proxy_set.list" ||
         method == "physics.collider.proxy_set.get" ||
         method == "physics.collider.proxy_set.sample" ||
@@ -526,8 +538,9 @@ uint32_t requiredCapabilities(const std::string& method) {
         // coverage reduction. Neither writes paint; "wet_status" / "wet_coverage"
         // match none of the substring heuristics, so without this line they
         // would fall through to the paint. namespace as SceneWrite.
-        method == "input.body_poses" || method == "game.rules" || method == "game.modules" ||
-        method == "game.surface_query" ||
+        method == "input.body_poses" || method == "input.body_proxies" ||
+        method == "game.rules" || method == "game.modules" ||
+        method == "game.surface_query" || method == "game.list_progress" ||
         method == "anim.external_poses" ||
         method == "paint.wet_status" || method == "paint.wet_coverage" ||
         method == "paint.wet_design" ||
@@ -558,6 +571,8 @@ uint32_t requiredCapabilities(const std::string& method) {
         method == "world.sample_weather_local" || method == "world.local_weather_stats" ||
         method == "observe.spatial" || method == "observe.check_invariants")
         return Read;
+    // Writes a JPEG to the caller's path, so it carries FilesWrite like render.start.
+    if (method == "observe.snapshot") return Read | FilesWrite;
     const bool read_method = method == "version" || method == "project.path" ||
         method == "undo_description" || method == "redo_description" ||
         method.find(".get") != std::string::npos || method.find(".list") != std::string::npos ||
@@ -755,7 +770,8 @@ bool authorizePath(const std::string& method, const std::string& path,
                    std::string& error) {
     const bool output = method == "project.save" || method == "terrain.export_heightmap" ||
                         method == "paint.export_channel" || method == "render.start" ||
-                        method == "render.start_sequence" || method == "ipc.admin.audit.export";
+                        method == "render.start_sequence" || method == "ipc.admin.audit.export" ||
+                        method == "observe.snapshot";
     const char* root_text = std::getenv(output ? "RAYTROPHI_REMOTE_IPC_EXPORT_ROOT"
                                                : "RAYTROPHI_REMOTE_IPC_WORKSPACE_ROOT");
     if (!root_text || !*root_text) return true;

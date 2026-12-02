@@ -1058,7 +1058,9 @@ void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
                         (hasPrefilteredIbl ? 32u : 0u) |
                         // Cloud shadow map bound (26/27) and clouds rendering.
                         ((m_cloudShadowBound && m_cloudRtRendering &&
-                          m_cloudBoundPreviewSet == m_interactiveViewport.materialPreviewDescSet) ? 64u : 0u);
+                          m_cloudBoundPreviewSet == m_interactiveViewport.materialPreviewDescSet) ? 64u : 0u) |
+                        // The buffer carries the body capsule shadow block (BodyCapsuleShadows.h).
+                        128u;
         globals.shadowedCount = state ? state->shadowedLights : 0u;
         globals.worldMode = static_cast<uint32_t>(m_cachedWorld.mode);
 

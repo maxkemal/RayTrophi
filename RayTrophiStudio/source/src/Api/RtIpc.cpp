@@ -55,6 +55,7 @@
 #include "RtIpcAudit.h"
 #include "RtIpcTransport.h"
 #include "RtIpcFracture.h"
+#include "RtIpcPhysicsRuntime.h"
 #include "RtIpcPaintWet.h"
 #include "RtIpcBodyPose.h"
 #include "RtIpcGame.h"
@@ -1881,6 +1882,9 @@ json dispatchMethod(const std::string& method, const json& params) {
                      {"meshes", info.mesh_count},
                      {"has_bounds", info.has_bounds},
                      {"visible", info.visible}};
+            if (!info.prefab_source_id.empty()) {
+                out["prefab_source_id"] = info.prefab_source_id;
+            }
             // ★ Bounds are what lets an automated caller MEASURE an assembly
             // instead of eyeballing a screenshot. They are absent -- not
             // zeroed -- when the object carries no geometry, so "no bounds"
@@ -2920,6 +2924,22 @@ json dispatchMethod(const std::string& method, const json& params) {
             return json::parse(out);
         });
     }
+    if (method == "world.trigger_lightning") {
+        // One flash now. position [x, y, z] (only x, z used) aims a ground strike;
+        // without it the system picks a storm cell. intensity multiplies
+        // lightning.intensity.
+        rtapi::LightningStrikeRequest request;
+        request.has_position = params.contains("position");
+        if (request.has_position) request.position = requireVec3(params, "position");
+        request.intensity = optionalFloat(params, "intensity", 1.0f);
+        return enqueueQuery([request](UIContext&) {
+            rtapi::LightningStrikeInfo info;
+            rtapi::Result r = rtapi::triggerLightning(request, info);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"ok", true}, {"lane", info.lane}, {"onset_s", info.onset_s},
+                        {"duration_s", info.duration_s}, {"aimed", info.aimed}};
+        });
+    }
     if (method == "world.sample_clouds") {
         // mode, points | segments, steps, backend -- validated in rtapi.
         if (params.contains("mode")) (void)requireString(params, "mode");
@@ -3377,6 +3397,12 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (method == "physics.set_gravity") {
         Vec3 g = requireVec3(params, "gravity");
         return enqueueResult([g](UIContext&) { return rtapi::setPhysicsGravity(g); });
+    }
+    json physics_runtime_result;
+    if (dispatchPhysicsRuntimeIpc(method, params,
+            [](RtIpcPaintWetQuery query) { return enqueueQuery(std::move(query)); },
+            physics_runtime_result)) {
+        return physics_runtime_result;
     }
     json fracture_result;
     if (dispatchFractureIpc(
@@ -4874,6 +4900,26 @@ json dispatchMethod(const std::string& method, const json& params) {
                 {"vapour_vented_kg", b.vapour_vented_kg},
                 {"mean_kg_m2", b.mean_kg_m2}, {"max_kg_m2", b.max_kg_m2},
                 {"wet_elements", b.wet_elements}};
+        });
+    }
+    if (method == "msf.ignite") {
+        // position [x, y, z] + radius, or entity (+ optional radius).
+        rtapi::MsfIgniteRequest request;
+        request.has_position = params.contains("position");
+        if (request.has_position) request.position = requireVec3(params, "position");
+        request.entity = optionalString(params, "entity", "");
+        request.radius = optionalFloat(params, "radius", 0.0f);
+        request.delta_kelvin = optionalFloat(params, "delta_kelvin", 900.0f);
+        request.duration_s = optionalFloat(params, "duration_s", 1.0f);
+        return enqueueQuery([request](UIContext&) {
+            rtapi::MsfIgniteInfo info;
+            rtapi::Result r = rtapi::msfIgnite(request, info);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"ok", true}, {"field", info.field_name},
+                        {"position", {info.position.x, info.position.y, info.position.z}},
+                        {"radius", info.radius}, {"start_frame", info.start_frame},
+                        {"end_frame", info.end_frame},
+                        {"fields_in_scene", info.fields_in_scene}};
         });
     }
     if (method == "msf.fields") {
@@ -7210,6 +7256,13 @@ json dispatchMethod(const std::string& method, const json& params) {
             return json(rtapi::currentFrame());
         });
     }
+    if (method == "timeline.set_range") {
+        int start_frame = requireInt(params, "start_frame");
+        int end_frame = requireInt(params, "end_frame");
+        return enqueueResult([start_frame, end_frame](UIContext&) {
+            return rtapi::setTimelineRange(start_frame, end_frame);
+        });
+    }
     if (method == "timeline.set_frame") {
         int frame = requireInt(params, "frame");
         return enqueueResult([frame](UIContext&) {
@@ -8187,13 +8240,14 @@ bool authorizeRemoteCall(uint32_t capabilities, const std::string& method,
     if (!rtipc_security::authorize(capabilities, method, error)) return false;
     const char* key = nullptr;
     if (method == "scene.import_model" || method == "scene.import_vdb" ||
-        method == "project.open" ||
+        method == "project.open" || method == "scene.load" ||
         method == "project.save" || method == "script.run_file") key = "path";
     else if (method == "sim_cache.bake") key = "cache_dir";
     else if (method == "terrain.import_heightmap" || method == "terrain.export_heightmap" ||
              method == "paint.import_channel" || method == "paint.export_channel" ||
              method == "ipc.admin.audit.export") key = "filepath";
     else if (method == "render.start") key = "output_path";
+    else if (method == "observe.snapshot") key = "path";
     else if (method == "render.start_sequence") key = "output_dir";
     if (!key) return true;
     if (!params.contains(key) || !params[key].is_string() ||

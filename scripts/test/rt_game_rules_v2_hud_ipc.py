@@ -116,6 +116,145 @@ def main() -> int:
         assert rem["removed"] is True and rem["count"] == 3
         print("[PASS] hud.configure / set_widget / remove_widget")
 
+        # 3b. Read-only canvas preview: live Blackboard bindings, anchored geometry,
+        # and a draft widget must not mutate the authored HUD.
+        client.call("game.blackboard", operation="set",
+                    config={"scope": "scene", "name": "__hud_probe_value", "value": 25})
+        client.call("game.blackboard", operation="set",
+                    config={"scope": "scene", "name": "__hud_probe_max", "value": 100})
+        client.call("game.blackboard", operation="set",
+                    config={"scope": "scene", "name": "__hud_probe_visible", "value": True})
+        authored_before_preview = client.call("hud.status")
+        draft = {
+            "id": "__hud_preview_probe",
+            "type": "progress_bar",
+            "anchor": "bottom_right",
+            "offset": [-10, -20],
+            "size": [100, 40],
+            "text": "Value {scene:__hud_probe_value}",
+            "visible_expr": "scene:__hud_probe_visible",
+            "value_var": "scene:__hud_probe_value",
+            "max_var": "scene:__hud_probe_max",
+        }
+        preview = client.call("hud.status", canvas_size=[800, 600], widget=draft)
+        row = next(item for item in preview["preview"] if item["id"] == draft["id"])
+        assert row["rect"] == [690.0, 540.0, 100.0, 40.0], row
+        assert row["visible"] is True and row["text"] == "Value 25", row
+        assert row["fraction"] == 0.25, row
+        assert client.call("hud.status")["revision"] == authored_before_preview["revision"]
+
+        # 3c. Read-only authored toast message effects: the preview exposes a
+        # deterministic pose at an explicit elapsed time without mutating HUD state.
+        message_draft = {
+            "id": "__hud_message_preview",
+            "type": "toast",
+            "anchor": "top_center",
+            "offset": [0, 24],
+            "size": [320, 48],
+            "text_align": "center",
+            "text_wrap": True,
+            "message": {
+                "fade_in_s": 0.5,
+                "fade_out_s": 0.5,
+                "slide_y": 24.0,
+                "entry_scale": 1.2,
+            },
+        }
+        message_before = client.call("hud.status")
+        message_start = client.call("hud.status", canvas_size=[960, 540],
+                                    widget=message_draft, message_time_s=0.0)
+        message_mid = client.call("hud.status", canvas_size=[960, 540],
+                                  widget=message_draft, message_time_s=1.5)
+        message_exit = client.call("hud.status", canvas_size=[960, 540],
+                                   widget=message_draft, message_time_s=3.0)
+        start_row = next(item for item in message_start["preview"]
+                         if item["id"] == message_draft["id"])
+        mid_row = next(item for item in message_mid["preview"]
+                       if item["id"] == message_draft["id"])
+        exit_row = next(item for item in message_exit["preview"]
+                        if item["id"] == message_draft["id"])
+        start_pose = start_row["message_pose"]
+        assert start_pose["opacity"] == 0.0 and start_pose["slide_y"] == 24.0, start_row
+        assert abs(start_pose["scale"] - 1.2) < 1e-6, start_row
+        assert mid_row["message_pose"] == {
+            "opacity": 1.0,
+            "slide_y": 0.0,
+            "scale": 1.0,
+        }, mid_row
+        assert exit_row["message_pose"] == {
+            "opacity": 0.0,
+            "slide_y": -24.0,
+            "scale": 1.0,
+        }, exit_row
+        assert client.call("hud.status")["revision"] == message_before["revision"]
+
+        for bad_message in (
+            {"message": []},
+            {"message": {"fade_in_s": -0.1}},
+            {"message": {"fade_out_s": "slow"}},
+            {"message": {"slide_y": "24"}},
+            {"message": {"entry_scale": 0.0}},
+        ):
+            bad_draft = {**message_draft, **bad_message}
+            try:
+                client.call("hud.status", canvas_size=[960, 540], widget=bad_draft,
+                            message_time_s=1.5)
+            except rt_ipc.RtIpcError:
+                pass
+            else:
+                raise AssertionError(f"accepted invalid HUD message config: {bad_draft}")
+        assert client.call("hud.status")["revision"] == message_before["revision"]
+        saved_messages = client.call("hud.set_widget", widget=message_draft)["widgets"]
+        saved_message = next(w for w in saved_messages if w["id"] == message_draft["id"])
+        assert saved_message["text_align"] == "center" and saved_message["text_wrap"] is True
+        assert abs(saved_message["message"]["entry_scale"] - 1.2) < 1e-6, saved_message
+        assert client.call("hud.remove_widget", id=message_draft["id"])["removed"] is True
+        authored_before_preview = client.call("hud.status")
+        print("[PASS] HUD toast message pose preview, timing and draft isolation")
+
+        client.call("game.blackboard", operation="set",
+                    config={"scope": "scene", "name": "__hud_probe_value", "value": 75})
+        client.call("game.blackboard", operation="set",
+                    config={"scope": "scene", "name": "__hud_probe_visible", "value": False})
+        client.call("game.blackboard", operation="set",
+                    config={"scope": "scene", "name": "__hud_probe_max", "value": 150})
+        updated = client.call("hud.status", canvas_size=[400, 300], widget=draft)
+        row = next(item for item in updated["preview"] if item["id"] == draft["id"])
+        assert row["rect"] == [290.0, 240.0, 100.0, 40.0], row
+        assert row["visible"] is False and row["text"] == "Value 75", row
+        assert row["fraction"] == 0.5, row
+
+        for bad in (
+            {"canvas_size": [0, 600]},
+            {"canvas_size": [800, -1]},
+            {"canvas_size": [800]},
+            {"canvas_size": [800, 600], "message_time_s": -0.01},
+            {"canvas_size": [800, 600], "message_time_s": 3.01},
+            {"message_time_s": 1.0},
+            {"canvas_size": [800, 600], "widget": {"id": "bad", "type": "text",
+                                                       "size": [0, 20]}},
+        ):
+            try:
+                client.call("hud.status", **bad)
+            except rt_ipc.RtIpcError:
+                pass
+            else:
+                raise AssertionError(f"accepted invalid HUD preview request: {bad}")
+        assert client.call("hud.status")["revision"] == authored_before_preview["revision"]
+        client.call("hud.set_widget", widget=draft)
+        resized = {**draft, "size": [140, 50], "offset": [30, -20]}
+        proposed = client.call("hud.status", canvas_size=[400, 300], widget=resized)
+        rows = [item for item in proposed["preview"] if item["id"] == draft["id"]]
+        assert len(rows) == 1 and rows[0]["rect"] == [290, 230, 140, 50], rows
+        saved = next(item for item in proposed["widgets"] if item["id"] == draft["id"])
+        assert saved["size"] == draft["size"] and saved["offset"] == draft["offset"], saved
+        client.call("hud.set_widget", widget=resized)
+        committed = client.call("hud.status", canvas_size=[400, 300])
+        row = next(item for item in committed["preview"] if item["id"] == draft["id"])
+        assert row["rect"] == rows[0]["rect"], row
+        client.call("hud.remove_widget", id=draft["id"])
+        print("[PASS] HUD live bindings, anchored resize, draft isolation and validation")
+
         # 4. Trigger Rules v2 -> verify Blackboard update + HUDCanvas toast push + delayed action.
         # Note: in Studio, Rules v2 ticks when live simulation mode / playtest is active.
         if not args.player:
@@ -139,17 +278,23 @@ def main() -> int:
                 delayed_ok = True
                 break
 
+        # Read runtime HUD state BEFORE stopping: Playtest Stop restores the scene and
+        # clears runtime toasts (PlaytestSnapshot), like any engine's play mode.
+        hud_now = client.call("hud.status")
+        toasts = [t["text"] for t in hud_now.get("toasts", [])]
+
         if started_playtest:
             client.try_call("game.playtest", operation="stop")
 
         assert delayed_ok, "delayed_done was not set"
-        hud_now = client.call("hud.status")
-        toasts = [t["text"] for t in hud_now.get("toasts", [])]
         assert "Skor: 35" in toasts, f"expected 'Skor: 35' in active HUD toasts, got {toasts}"
 
         # Direct hud.toast with {var} interpolation.
         toast_res = client.call("hud.toast", text="Final: {score}", duration_s=1.5)
-        assert toast_res["formatted_text"] == "Final: 35"
+        # Studio: Stop restored the Blackboard to its pre-play value (10).
+        # Player: no playtest was started, the rule's +25 stays (35).
+        expected_score = 10 if started_playtest else 35
+        assert toast_res["formatted_text"] == f"Final: {expected_score}", toast_res
         print(f"[PASS] Rules v2 + HUDCanvas toast integration: {toasts}")
 
         # Cleanup

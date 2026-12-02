@@ -151,6 +151,19 @@ static const MethodDescriptor desc_agent_discover = {
 };
 static const MethodRegistration reg_agent_discover(desc_agent_discover);
 
+static const MethodDescriptor desc_agent_get_diagnostics = {
+    "agent.get_diagnostics", "agent",
+    "Read-only diagnostics: perf counters, rules v2 trigger counts, playtest state, rigid body and object counts, presentation tier, VRAM",
+    "max_perf_sections 0..1024 (64) caps the perf list. Each field comes from an existing reader; a source that cannot answer (for example VRAM without VK_EXT_memory_budget) is omitted and listed under unavailable, never reported as zero.",
+    "read", "Read", false, "any",
+    "agent|get|diagnostics|perf|rules|playtest|vram|qa",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_agent_get_diagnostics(desc_agent_get_diagnostics);
+
 static const MethodParam params_agent_get_examples[] = {
     {"method", "string", false, "Method to show examples for, e.g. 'fluid.create_domain'", "", nullptr, "string", false},
     {"workflow", "string", false, "Recipe id from agent.search_capabilities, e.g. 'combustion_setup'", "", nullptr, "string", false},
@@ -834,6 +847,22 @@ static const MethodDescriptor desc_blueprint_from_yaml = {
     true
 };
 static const MethodRegistration reg_blueprint_from_yaml(desc_blueprint_from_yaml);
+
+static const MethodParam params_blueprint_generate_map[] = {
+    {"config", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_blueprint_generate_map = {
+    "blueprint.generate_map", "blueprint",
+    "Generate a deterministic procedural WorldBlueprint map with patrol NPCs and optional NavGrid bake",
+    "Studio authoring. Accepts preset (arena|dungeon|village|obstacle_course), seed, width, depth, wall_height, density, npc_count, prefix, apply (default true), bake_nav (default true), and cell_size. When apply is true, mutates the scene via undoable blueprint.apply and optionally bakes the 2.5D navigation grid in one call.",
+    "write", "SceneWrite", false, "any",
+    "blueprint|generate|map",
+    "blueprint.apply|game.navigation|game.npc|undo",
+    nullptr, nullptr, nullptr, nullptr,
+    params_blueprint_generate_map, 1,
+    true
+};
+static const MethodRegistration reg_blueprint_generate_map(desc_blueprint_generate_map);
 
 static const MethodParam params_blueprint_patch[] = {
     {"document", "object", false, "", nullptr, nullptr, nullptr, false},
@@ -3018,6 +3047,22 @@ static const MethodDescriptor desc_game_blackboard = {
 };
 static const MethodRegistration reg_game_blackboard(desc_game_blackboard);
 
+static const MethodParam params_game_build_package[] = {
+    {"config", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_game_build_package = {
+    "game.build_package", "game",
+    "Preflight or build a standalone RayTrophiPlayer distribution via scripts/package_player.ps1",
+    "Studio-only. Accepts scene_path (defaults to current saved .rtp), scene_name, zip (default false), and preflight_only (default false). Outputs to canonical dist/RayTrophiPlayer.",
+    "write", "SceneWrite", false, "any",
+    "game|build|package",
+    "project.save|game.playtest",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_build_package, 1,
+    true
+};
+static const MethodRegistration reg_game_build_package(desc_game_build_package);
+
 static const MethodParam params_game_components[] = {
     {"config", "object", false, "", nullptr, nullptr, nullptr, false},
     {"operation", "string", false, "", "status", nullptr, "string", false},
@@ -3041,7 +3086,7 @@ static const MethodParam params_game_debug_overlay[] = {
 static const MethodDescriptor desc_game_debug_overlay = {
     "game.debug_overlay", "game",
     "Read or update Studio's Playtest debug overlays",
-    "An empty config reads the current settings. Specify one or more boolean keys: colliders, triggers, domains. Validation is atomic. Settings are session-local.",
+    "An empty config reads session-local settings; boolean keys colliders, triggers, domains, paths update them atomically. Pass only collider_object with an enabled rigid body's scene name for a read-only snapshot of the cooked Jolt shape and world-space triangles (pending before creation; truncated above 1024 triangles). Pass only path_object with a flat mesh mover's scene name for its waypoints, active state, segment index, direction, loop and ping_pong.",
     "write", "SceneWrite", false, "any",
     "game|debug|overlay",
     nullptr,
@@ -3051,13 +3096,29 @@ static const MethodDescriptor desc_game_debug_overlay = {
 };
 static const MethodRegistration reg_game_debug_overlay(desc_game_debug_overlay);
 
+static const MethodParam params_game_delete_progress[] = {
+    {"slot", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_game_delete_progress = {
+    "game.delete_progress", "game",
+    "Delete one progress slot file",
+    "slot (required). Unknown slot is an error. Only touches the per-game saves folder.",
+    "write", "FilesWrite", false, "any",
+    "game|delete|progress",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_delete_progress, 1,
+    true
+};
+static const MethodRegistration reg_game_delete_progress(desc_game_delete_progress);
+
 static const MethodParam params_game_input_inject[] = {
     {"config", "any", false, "", nullptr, nullptr, nullptr, false},
 };
 static const MethodDescriptor desc_game_input_inject = {
     "game.input_inject", "game",
     "Inject virtual third-person player input (move, look, action, sprint, interact) for scripted playtests",
-    "Empty config or status_only=true only returns the virtual input queue status. Otherwise requires the third-person controller to be ready, no final render job running, and (Studio only) an active game.playtest. Fields: move [x,y] numbers, look_delta [dx,dy] numbers, action string forward|back|left|right|sprint|interact (sets the matching axis or flag), sprint bool, interact bool, duration_s number (how long the command holds), clear bool (drop queued input first), replace bool (replace instead of append). Fails when the queue is full. Returns the virtual input status.",
+    "Empty config or status_only=true only returns the virtual input queue status. Otherwise requires the third-person controller to be ready, no final render job running, and (Studio only) an active game.playtest. Fields: move [x,y] numbers, look_delta [dx,dy] numbers, action string forward|back|left|right|sprint|interact|jump (sets the matching axis or flag; jump is one-shot and needs a ready player with jump_speed > 0), sprint bool, interact bool, duration_s number (how long the command holds), clear bool (drop queued input first), replace bool (replace instead of append). Fails when the queue is full. Returns the virtual input status.",
     "write", "SceneWrite", false, "any",
     "game|input|inject|playtest|player|controller|move|look",
     nullptr,
@@ -3083,6 +3144,35 @@ static const MethodDescriptor desc_game_inspector_workspace = {
 };
 static const MethodRegistration reg_game_inspector_workspace(desc_game_inspector_workspace);
 
+static const MethodDescriptor desc_game_list_progress = {
+    "game.list_progress", "game",
+    "List saved progress slots with version, scene and timestamp",
+    "Returns {slots[{slot,valid,version?,scene?,saved_at?}],directory}. valid=false marks a file that is not parseable JSON. Read only.",
+    "read", "Read", false, "any",
+    "game|list|progress",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_game_list_progress(desc_game_list_progress);
+
+static const MethodParam params_game_load_progress[] = {
+    {"slot", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_game_load_progress = {
+    "game.load_progress", "game",
+    "Restore the Blackboard persistent scope from a progress slot and queue its scene when it differs",
+    "slot (required). Corrupt JSON, wrong version or an invalid value is an error and leaves the Blackboard untouched. If the saved scene differs from the open project a scene.load is requested (Player loads it; Studio reports deferred_in_studio under scene_load); a missing scene file fails before any variable is restored. Returns {slot,variables,saved_at,scene_load}. Same Rules v2 action: game.load {slot}.",
+    "write", "FilesRead|SceneWrite", false, "any",
+    "game|load|progress|persistent",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_load_progress, 1,
+    true
+};
+static const MethodRegistration reg_game_load_progress(desc_game_load_progress);
+
 static const MethodDescriptor desc_game_modules = {
     "game.modules", "game",
     "List registered game modules with their rule action types and event types",
@@ -3095,6 +3185,57 @@ static const MethodDescriptor desc_game_modules = {
     true
 };
 static const MethodRegistration reg_game_modules(desc_game_modules);
+
+static const MethodParam params_game_navigation[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_navigation = {
+    "game.navigation", "game",
+    "Bake and query the 2.5D navigation grid and A* pathfinder",
+    "Operations: status, bake (optional cell_size, agent_radius, agent_height, max_step_height, max_slope_deg, bounds_min, bounds_max, ignore_entities), find_path (start, goal), sample (position or x/z), clear. Works in both Studio and Player.",
+    "write", "SceneWrite", false, "any",
+    "game|navigation",
+    "game.npc|blueprint.generate_map|physics.raycast",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_navigation, 2,
+    true
+};
+static const MethodRegistration reg_game_navigation(desc_game_navigation);
+
+static const MethodParam params_game_npc[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_npc = {
+    "game.npc", "game",
+    "Inspect or command runtime NPC agents (patrol, chase, flee, move_to)",
+    "Operations: status (optional entity filter), set_goal (entity, goal), clear_goal (entity), set_state (entity, state), set_waypoints (entity, waypoints, loop_patrol). Authoring npc_agent definitions uses game.components authored.patch.",
+    "write", "SceneWrite", false, "any",
+    "game|npc",
+    "game.navigation|game.components|game.rules_v2",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_npc, 2,
+    true
+};
+static const MethodRegistration reg_game_npc(desc_game_npc);
+
+static const MethodParam params_game_player_camera[] = {
+    {"config", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_player_camera = {
+    "game.player_camera", "game",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "game|player|camera",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_player_camera, 2,
+    false
+};
+static const MethodRegistration reg_game_player_camera(desc_game_player_camera);
 
 static const MethodParam params_game_playtest[] = {
     {"operation", "string", false, "", "status", "['status', 'start', 'stop', 'pause', 'resume', 'step', 'eject', 'possess']", "string", false},
@@ -3127,6 +3268,23 @@ static const MethodDescriptor desc_game_post_event = {
     true
 };
 static const MethodRegistration reg_game_post_event(desc_game_post_event);
+
+static const MethodParam params_game_rl[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_rl = {
+    "game.rl", "game",
+    "Deterministic NPC reinforcement learning episode control and live PolicyBrain MLP attachment",
+    "Operations: status, reset (entity, spawn, goal, random_spawn, max_steps), step (action [move, turn], substeps, dt), observe (entity, goal), attach_policy (entity, policy JSON MLP), detach_policy (entity). Works in both Studio and Player.",
+    "write", "SceneWrite", false, "any",
+    "game|rl",
+    "game.npc|game.navigation|blueprint.generate_map",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_rl, 2,
+    true
+};
+static const MethodRegistration reg_game_rl(desc_game_rl);
 
 static const MethodDescriptor desc_game_rules = {
     "game.rules", "game",
@@ -3171,6 +3329,39 @@ static const MethodDescriptor desc_game_runtime_tier = {
 };
 static const MethodRegistration reg_game_runtime_tier(desc_game_runtime_tier);
 
+static const MethodParam params_game_save_progress[] = {
+    {"slot", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_game_save_progress = {
+    "game.save_progress", "game",
+    "Write the Blackboard persistent scope and scene path to a progress slot (separate from the project file)",
+    "slot (required) must match ^[A-Za-z0-9_-]{1,32}$. File: SDL_GetPrefPath(RayTrophi, <project stem>)/saves/<slot>.json, written via temp file + rename, schema version 1. Returns {slot,path,version,variables,scene}. Same Rules v2 action: game.save {slot}.",
+    "write", "FilesWrite", false, "any",
+    "game|save|progress|persistent",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_save_progress, 1,
+    true
+};
+static const MethodRegistration reg_game_save_progress(desc_game_save_progress);
+
+static const MethodParam params_game_script[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_script = {
+    "game.script", "game",
+    "Load, inspect, or run sandboxed Lua-style runtime gameplay scripts",
+    "Operations: status, load (source), run (source), clear, set_enabled (enabled). Supports on_tick(dt) and on_event(event, target, value) with built-in get_var, set_var, toast, post_event, npc_set_goal, npc_set_state, log. Works identically in Studio Playtest, Windows Player, and Android Player.",
+    "write", "SceneWrite", false, "any",
+    "game|script",
+    "game.rules_v2|game.blackboard|game.npc",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_script, 2,
+    true
+};
+static const MethodRegistration reg_game_script(desc_game_script);
+
 static const MethodParam params_game_session[] = {
     {"operation", "string", false, "", "status", nullptr, "string", false},
     {"config", "object", false, "", "{}", nullptr, nullptr, false},
@@ -3188,6 +3379,23 @@ static const MethodDescriptor desc_game_session = {
 };
 static const MethodRegistration reg_game_session(desc_game_session);
 
+static const MethodParam params_game_set_module_enabled[] = {
+    {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"module", "string", false, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_set_module_enabled = {
+    "game.set_module_enabled", "game",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "game|set|module|enabled",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_set_module_enabled, 2,
+    false
+};
+static const MethodRegistration reg_game_set_module_enabled(desc_game_set_module_enabled);
+
 static const MethodDescriptor desc_game_surface_query = {
     "game.surface_query", "game",
     nullptr,
@@ -3200,6 +3408,19 @@ static const MethodDescriptor desc_game_surface_query = {
     false
 };
 static const MethodRegistration reg_game_surface_query(desc_game_surface_query);
+
+static const MethodDescriptor desc_game_trace = {
+    "game.trace", "game",
+    "Record and read a per-frame playtest trace (player pos/vel, events consumed, Rules v2 rules fired)",
+    "op start|stop|status|read (default status). start: max_frames 1..20000 (600) ring buffer, clears the old trace. read: since (cursor from the previous read, 0), limit 1..20000 (2000); returns {records[{frame,t,dt,player{pos,vel},input{virtual_active},events[{type,target,other}],rules[id],notes}],cursor,dropped,active}. dropped counts records the ring overwrote before you read them. Recorded by the game frame loop (Game::tickRuntime) in Studio Playtest and Player alike; this call never steps frames, so pair it with game.input_inject (duration_s) and wait. player.vel is the finite difference of positions; there is no grounded flag (the controller exposes none). Events are the ones the rule engine consumed: with no rules, components or timers configured the engine does not drain the queue and events stay absent. Authority: SceneWrite (start/stop change recorder state; one method name cannot split read ops).",
+    "write", "SceneWrite", false, "any",
+    "game|trace|playtest|qa|bot|events|rules",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_game_trace(desc_game_trace);
 
 static const MethodParam params_gas_clear[] = {
     {"domain", "string", true, "", nullptr, nullptr, "string", false},
@@ -4024,16 +4245,21 @@ static const MethodDescriptor desc_hud_set_widget = {
 };
 static const MethodRegistration reg_hud_set_widget(desc_hud_set_widget);
 
+static const MethodParam params_hud_status[] = {
+    {"canvas_size", "array", false, "", nullptr, nullptr, nullptr, false},
+    {"message_time_s", "number", false, "", nullptr, nullptr, nullptr, false},
+    {"widget", "object", false, "", nullptr, nullptr, nullptr, false},
+};
 static const MethodDescriptor desc_hud_status = {
     "hud.status", "hud",
-    nullptr,
-    nullptr,
+    "Read HUD widgets and optionally resolve live bindings and layout",
+    "With canvas_size, preview contains each widget's id, rect [x,y,width,height], Blackboard visibility, resolved text, and progress fraction when applicable. A draft widget is validated without modifying authored HUD state. message_time_s optionally samples toast opacity, vertical slide, and scale from 0 to 3 seconds.",
     "read", "Read", false, "any",
     "hud|status",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    nullptr, 0,
-    false
+    params_hud_status, 3,
+    true
 };
 static const MethodRegistration reg_hud_status(desc_hud_status);
 
@@ -4066,6 +4292,35 @@ static const MethodDescriptor desc_input_body_poses = {
     true
 };
 static const MethodRegistration reg_input_body_poses(desc_input_body_poses);
+
+static const MethodDescriptor desc_input_body_proxies = {
+    "input.body_proxies", "input",
+    "Read the body proxy: per tracked person ten capsules (head, torso, arms, legs) derived from the live poses",
+    "Scene metres, same space as input.set_body_poses. Per person id, height (head->ankle estimate, drives radii), samples, steady (4 smooth samples since a restart), jumps, bones[{bone, a, b, radius, velocity, tip_velocity (end b, the hand for a forearm, smoothed ~0.08 s), active}]. Bones: head (sphere, a==b), torso, l/r_upper_arm, l/r_forearm (extends hand_extension_m past the wrist), l/r_thigh, l/r_shin. Joints are smoothed per packet, the room camera-depth axis (from the play area yaw) harder than the lateral axes; velocity is the filtered centre velocity capped at max_speed_m_s. active = both joints and the person above min_confidence. Pure data: physics worlds mirror it as kinematic capsules (paint.wet_demo body_proxy reports that side), the RayFusion raster uses active capsules as analytic shadow occluders. Reading folds in any new pose packet; no tick owner.",
+    "read", "Read", false, "any",
+    "input|body|proxies",
+    "input.body_proxy_config|input.set_body_poses|paint.wet_demo",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_input_body_proxies(desc_input_body_proxies);
+
+static const MethodParam params_input_body_proxy_config[] = {
+    {"config", "object", false, "", "{}", nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_input_body_proxy_config = {
+    "input.body_proxy_config", "input",
+    "Read or change the body proxy filter settings (partial update)",
+    "config object, any of: min_confidence 0..1 (0.5), lateral_smoothing_s 0..1 (0.06), depth_smoothing_s 0..1 (0.20, along the room camera-depth axis), max_speed_m_s 0.5..20 (4; proxy surfaces never move faster, so a tracking jump cannot fling what it touches), radius_scale 0.3..3 (1), hand_extension_m 0..0.3 (0.08), card_ambient_tint 0..1 (0.6: how strongly the Player camera card takes the scene ambient at the chest, read from the RayFusion probe field - its hue and its brightness relative to the field mean; 0 = untouched camera image; the operator saves it as card_light). jump_reset_m 0.2..5 (0.5: a pelvis move larger than this in ONE pose sample is a tracking glitch - the proxy restarts at the new place, epoch++, and the person is unsteady for 4 samples). Empty config only reads. Atomic: an invalid field changes nothing. Transient, not saved with the project.",
+    "write", "SceneWrite", false, "any",
+    "input|body|proxy|config",
+    "input.body_proxies",
+    nullptr, nullptr, nullptr, nullptr,
+    params_input_body_proxy_config, 1,
+    true
+};
+static const MethodRegistration reg_input_body_proxy_config(desc_input_body_proxy_config);
 
 static const MethodDescriptor desc_input_clear_body_poses = {
     "input.clear_body_poses", "input",
@@ -5299,6 +5554,26 @@ static const MethodDescriptor desc_msf_fields = {
 };
 static const MethodRegistration reg_msf_fields(desc_msf_fields);
 
+static const MethodParam params_msf_ignite[] = {
+    {"delta_kelvin", "float", false, "", "900.0", nullptr, "number", false},
+    {"duration_s", "float", false, "", "1.0", nullptr, "number", false},
+    {"entity", "string", false, "", "", nullptr, "string", false},
+    {"position", "vec3", false, "", nullptr, nullptr, "vec3", false},
+    {"radius", "float", false, "", "0.0", nullptr, "number", false},
+};
+static const MethodDescriptor desc_msf_ignite = {
+    "msf.ignite", "msf",
+    "One-shot ignition: a short Thermal heat pulse on the surfaces within radius of a point, or on a whole object",
+    "Place by position [x,y,z] + radius (required: ignition is a coverage condition, the source must overlap the surface) or by entity (an object listed by msf.fields; radius optional, default its bounding radius). Implemented as an ephemeral Thermal force field (sphere, falloff radius = radius, inner = half) that relaxes the surface toward ambient + delta_kelvin (default 900) for duration_s (default 1, sim time), then expires by its own end_frame; expired ones are removed on the next call. Whether the surface then burns is the substance's call (ignition_kelvin, fuel). Fails with 'no MSF domain in scene' when no object carries a Material State Field. Reply: field name, resolved position/radius, start_frame/end_frame, fields_in_scene.",
+    "write", "SceneWrite", false, "any",
+    "msf|ignite|substance|thermal|burn|fire|oneshot",
+    "msf.fields|forcefield.create",
+    nullptr, nullptr, nullptr, nullptr,
+    params_msf_ignite, 5,
+    true
+};
+static const MethodRegistration reg_msf_ignite(desc_msf_ignite);
+
 static const MethodDescriptor desc_msf_water_budget = {
     "msf.water_budget", "msf",
     "Report the last frame's surface-water budget: kg absorbed from liquid, evaporated, vented to the atmosphere, and the latent heat paid",
@@ -5661,8 +5936,8 @@ static const MethodRegistration reg_nodes_types(desc_nodes_types);
 
 static const MethodDescriptor desc_observe_check_invariants = {
     "observe.check_invariants", "observe",
-    "Check scene invariants (finite bounds, grounded on terrain, no interpenetration) and list violations",
-    "checks array of strings from bounds_finite|grounded_on_terrain|no_interpenetration (default all three). ground_tolerance >=0 (0.5) is the allowed gap above terrain, max_violations 1..512 (64) caps the reported list. Read only; use after game.input_inject or physics steps to catch objects that fell through, floated or exploded.",
+    "Check scene invariants (finite bounds, grounded, interpenetration, reachable from spawn, light luminance, zero raster AS) and list violations",
+    "checks array of strings from bounds_finite|grounded_on_terrain|no_interpenetration (default these three)|reachable_from_spawn|light_luminance_ok|zero_raster_as_invariant. reachable_from_spawn: target [x,y,z] or object name (required), from [x,y,z] (default third-person spawn), sample_step 0.05..50 (0.5), max_step (0.45), max_slope_deg (45), probe_height (1.0), max_samples (4096); result method=straight_line_ground_probe, NOT a navmesh. light_luminance_ok: min_luma (0.02), max_luma (0.98) on the captured viewport frame mean; needs viewport.capture and a frame. zero_raster_as_invariant: only when active_tier is fast_raster, tlas_recorded_refreshes must be 0 (zero_raster_baseline subtracts an earlier reading). Unmeasurable checks are listed in not_measured and excluded from ok; non-applicable ones in skipped; per-check detail in results. ground_tolerance >=0 (0.5) is the allowed gap above terrain, max_violations 1..512 (64) caps the reported list. Read only; use after game.input_inject or physics steps to catch objects that fell through, floated or exploded.",
     "read", "Read", false, "any",
     "observe|check|invariants|validation|terrain|collision|qa",
     nullptr,
@@ -5671,6 +5946,19 @@ static const MethodDescriptor desc_observe_check_invariants = {
     true
 };
 static const MethodRegistration reg_observe_check_invariants(desc_observe_check_invariants);
+
+static const MethodDescriptor desc_observe_snapshot = {
+    "observe.snapshot", "observe",
+    "Write the current captured viewport frame to a JPEG file and return its luminance probe",
+    "path (required) must end in .jpg/.jpeg and its folder must exist; overwrite true replaces an existing file. width/height are accepted only if they equal the captured frame size (no resizing). Camera presets or poses are not supported and are rejected. Needs viewport.capture enabled and one rendered frame. Returns {path, format, bytes, width, height, probe}.",
+    "read", "Read|FilesWrite", false, "any",
+    "observe|snapshot|screenshot|viewport|luminance|qa",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_observe_snapshot(desc_observe_snapshot);
 
 static const MethodDescriptor desc_observe_spatial = {
     "observe.spatial", "observe",
@@ -6056,7 +6344,7 @@ static const MethodParam params_paint_wet_demo[] = {
 static const MethodDescriptor desc_paint_wet_demo = {
     "paint.wet_demo", "paint",
     "Prepare and run the seeded balloon paint room, or read every-frame burst cost windows",
-    "Shared core for Python rt.paint.wet_demo and IPC. operation configure takes config surfaces (four flat mesh names), resolution 32..2048, seed 0..2147483647, balloons 3..24, particles_per_balloon 32..8192 (product <=131072), interval_min/max seconds (2 <= min <= max <=30), autostart boolean. Prepares CPU/GPU atlas once before any event, reserves pools and warms collisions. Requires the four BalloonPaintRed/Blue/Yellow/Green fixture systems with four analytic colliders and no domains. status reads CPU counters without GPU wait; start/stop control automatic scheduling; burst config count integer 1..3 triggers a one-shot group of random balloons. pop bursts ONE chosen balloon: config is exactly one of balloon (id from status) or screen ([x, y] in 0..1 of the window, origin top-left; the nearest inflated balloon within 0.4 m of the camera ray through that point). The result adds popped = that balloon id, or -1 when nothing was under the point or the balloon is not inflated (not an error, no event). Player mouse input uses operation pointer (action down/move/up/wheel/cancel, optional screen and owner; wheel delta -100..100). interaction config mode pop|carry changes controls without rebuilding pools; configure interaction_mode defaults carry for mesh visuals, pop for particle fallback; explicit legacy pop remains supported. Carry is mesh-only; wheel moves camera depth, up moves then pops at the accepted world position, cancel never pops. Pointer returns held/owner/depth/moved/popped, other operations retain full status. Status adds interaction and balloons[].held. F5 debug camera keeps mouse input. Static flat meshes constrain carry with a cached swept sphere; world pointer accepts position [x,y,z] instead of screen, optional balloon id on down, and uses the same collision/move/pop core. Operation body takes optional boolean enabled; configure body_controls defaults false and is saved. With body controls enabled, fresh world l_wrist/r_wrist packets drive single-hand touch (0.24s), two-hand opposite-side grip (0.12s), midpoint carry and deliberate two-hand separation release (0.15s). Missing/low-confidence hands freeze and cancel after 0.8s, never pop; held identity cannot be stolen. Status body_interaction exposes phases and counters. Real and synthetic input.set_body_poses use this same path. A popped balloon comes back at a new position after config respawn_seconds (0.25..60, default 3.5) game seconds. Flat mesh balloons inflate from 8 percent size with a gentle overshoot and squash/stretch over config birth_seconds (0..3, default 0.75; 0 is instant). Appearance only: burst size and paint budget stay unchanged. Status balloons add birth_active and visual_scale (local XYZ multipliers relative to target size). Birth runs with bob/drift disabled and returns exactly to identity; the legacy particle fallback stays instant, with or without autostart. stop leaves droplets and wet paint settling. reset_balloons renews only popped balloons without clearing paint, cancels pending finale cascade/reset, and preserves the automatic mode. Events contain following-three-game-second maxima recorded every simulation clock tick; simulation_ms excludes texture publication/render/present, frame_interval_ms is the supplied clock dt, not a GPU timer. Windows may overlap. configure without surfaces (and without resolution) paints the scene's existing wet paint surfaces with their own settings and splat rules - the form the project's game design (paint.wet_design) saves; configure with surfaces builds those surfaces itself with the room look and replaces all wet surfaces. A project saves the prepared demo under game_design; a .balloons.json sidecar is only the fallback when the project has none. Paint itself is never serialized. preparation failure stops partial configuration. All operations require SceneWrite at the command endpoint. set_collider (2026-11-16, works before configure): config {object, mode none|aabb|obb|mesh_sdf, sdf_resolution_mode 0|1|2 = 32/64/128} writes the SAME existing simulation collider (ParticleColliderDesc, source_name = object, so it follows the object) into all four droplet systems as '<object> PaintCollider'; none removes it. It is saved with the particle systems, not in the game design. mesh_sdf cooks asynchronously per system; configure refuses while any enabled collider of the droplet systems is still cooking (GPU-required pools), and a project load waits for the cook before preparing the demo (paint.wet_design status 'waiting for collider SDF: <name>'). Every result carries colliders: [{name, object, mode, enabled, sdf_resolution_mode, ready, in_all_systems, managed}] - every collider of the droplet systems, hand-made ones included. config pop_sound = an audio source id: each popped balloon plays its asset once at the balloon position through audio.play_at (independent voices, so simultaneous pops do not cut each other, slight random pitch 0.92..1.08); status reports pop_sounds_played / pop_sounds_dropped / pop_sound_error, and a missing or dropped sound never fails a pop. reset (2026-11-16): clean room - wet paint cleared, every popped balloon respawned, pools kept (no re-warm); drops still in flight land within their 2.8 s lifetime, so the paint is cleared once more 3 s later. Without a prepared demo it only clears the paint. The Player F9 attendant key and the game session's end (action room.reset) use the same reset. config size_min/size_max (0.3..2.0, default 1/1): every respawn picks a size; the balloon mesh is its geometry times size (the mesh transform's own scale is dropped, rotation kept, so sizes never compound across save/load), the pick radius scales with it, drops = particles_per_balloon * size^2 (min 32; the budget is balloons * particles_per_balloon * size_max^2 <= 131072), spawn spread scales with size and the pop sound pitch is size^-0.7 (times the 0.92..1.08 spread). Per-drop splat radius stays the global paint.wet_set_splat radius. idle_reset_seconds (0 = off, else 10..3600): reset after that long without a PLAYER pop (pop / burst operations) once something was popped; attract-mode pops paint but do not count as activity. Status adds per-balloon size, per-event drops/size, resets, dirty, idle_seconds. config colors (2026-11-17): 2..8 LINEAR [r,g,b] 0..1 (as material base_color); default 8 vivid colours (red, orange, yellow, lime, turquoise, blue, purple, hot pink) with secondary channels near 0 (linear 0.08 is 31 % on screen). Colour c drops come from droplet system kSystems[c % 4] (a system carries several profiles, named 'Paint Drops #RRGGBB' so a changed palette never reuses an old profile); the paint colour is the drop profile's colour. Status adds palette; balloon color is an index into it. Surprise balloons (2026-11-17): config surprise_chance 0..0.5 (default 0.1) - each respawn rolls; a surprise mesh balloon is gold metal (base_color [1,0.62,0.08] linear, metallic 1; every respawn sets metallic back to 0 for a normal one), a particle balloon uses the 'Balloon Surprise Gold' profile. Its pop throws 1.5x drops, each in a random palette colour (rainbow paint; a drop goes to the droplet system that holds its colour's profile), spawns 220 confetti cards in the BalloonConfetti CPU system (quads, light gravity, strong drag, NO collision events so confetti never paints; since 2026-11-17 it bounces off the room, see sparkles) and plays surprise_sound (an audio source id) or, without one, pop_sound 1.25x higher. Status adds per-balloon surprise, per-event surprise, surprise_pops. Shared room goal (2026-11-17): config room_goal (0 = off, else 0.05..1, default 0.5) = the fraction of paintable texels that counts as a full room; coverage is measured twice a second (paint.wet_coverage's reduction) and room_progress = ratio / room_goal. At 25/50/75 % a show of 1/2/3 confetti bursts in the air, at 100 % confetti rain over the room, four bursts and every inflated balloon popping in a cascade (0.18 s apart); celebrate_sound (audio source id, optional) plays at the room centre, pitch rising per level. finale_reset_seconds (0 = never, else 3..120, default 10) then resets the room (paint, balloons, progress). No flashes. Each show is an event {type: milestone, level, room_progress}. Status adds room_progress, milestones (0..4), shows, finale_cascade_left. Floating (2026-11-17): float_amplitude (0..0.5 m, default 0.08) bob and drift_speed (0..1 m/s, default 0.12; divided by sqrt(size)) wander steering off the spawn volume's walls and other balloons; mesh balloons only, transforms pushed at 30 Hz (translation + size scale, never the material); status motion_ms_max / motion_pushes. Spawn volume: spawn_min/spawn_max [x,y,z] (together, >= 0.2 m per axis) or, without them, automatic from the union of the wet paint surfaces' bounds - 0.9 m in from the walls, 0.8 m above the floor, 1.0 m under the ceiling (fallback: the old fixed 8 m room box). Status spawn_min/spawn_max/spawn_auto. Body play area (2026-11-29): with body_controls on and Player tracking a calibrated floor (Input::bodyPlayArea), balloons are born and drift inside that floor 0.35 m in from its edges, between max(0.5, body_reach_height - 0.7) and body_reach_height (config, 0.8..2.5 m, default 1.7); authored spawn_positions are ignored then. Status spawn_now {min, max, source room_auto|config|play_area}. Sparkles (2026-11-17): config sparkles (integer 0..400, default 90, 0 = off) firework sparks per surprise pop and per milestone burst, in the CPU system BalloonSparkles (additive, white-hot core cooling to a random palette colour or gold, emission only decays - no strobe), and sparkle_trails (boolean, default true): 30 times a second every live spark leaves a 0.3 s fading dot in BalloonSparkleTrails. Confetti and sparkles BOUNCE off mirrored copies of every collider of the first droplet system (confetti restitution 0.12 friction 0.7, sparkles 0.35/0.3; replaced on configure and on set_collider; mesh_sdf cooks per system) and record no events, so they never paint; trails have no colliders. 2026-11-18: sparkles and trails draw ONLY as additive billboards (render_in_raytrace false - the RT instance bridge gave the system one orange material that saturated to white and hid the colour); heads 0.11 m, trails in the spark's own colour 0.45 s; a head whose velocity jumps more than gravity+drag explain (> 1.5 m/s, at most 2 per spark) bounced and throws 6 impact sparks off the surface; heads shed glitter (12 % per trail tick, 2.2..3.2 s, four dimming glints ~1.3..1.8 Hz, own phase each). The demo replaces its profile curves on configure (a saved project keeps no stale look). Status effects adds glitter_spawned, impacts, impact_sparks. Paint drop sparks (2026-11-18): config drop_sparks 0..1 (default 0.25, 0 = off) = chance that a sampled paint drop contact throws 3 sparks off the surface in the drop's colour (no trails, at most 96 sparks per frame). Contacts come from the drop GHOSTS (see drop_trails): a ghost that vanishes before its lifetime ended died on a collider, so its drop landed there; sparks fly back opposite the arrival direction (ghosts exist when drop_trails or drop_sparks > 0). Since 2026-11-18 nothing is read from the GPU: the first version downloaded the droplets' device event slots each frame (31 ms on the first pop in a fresh process, ~5 ms every frame after - synchronous transfers on the simulation context waited for frame work). The effects now live in Paint/BalloonEffects.cpp; mirrored SDF colliders SHARE the droplet collider's cooked grid (no second bake). Status effects adds drop_contacts_seen (ghost deaths), drop_sparks_spawned. Each event adds stage maxima: demo_tick_ms_max, fx_contacts_ms_max, fx_drop_trails_ms_max, fx_sparkles_ms_max, effects_step_ms_max, droplet_step_ms_max (next to paint_ms_max). Colour-true look (2026-11-18): every spark, trail, drop spark and glitter profile is ALPHA blended in the palette colour (no white core) with emission above 1 - the shader outputs rgb * emission and the palette's secondary channels are ~0, so the hue holds: heads/impact/drop sparks 3, sparkle trails 2, drop trails 1.6, each decaying to 0.3x with age; glitter pulses 1..4. The additive white-hot look read as white in a lit room; emission 1 lost the glow. Confetti shrinks away over its last 20 %. config drop_trails (boolean, default true): paint drops leave 0.3 s trail dots in their colour - every 8th drop the demo spawns gets an invisible CPU twin in BalloonDropGhosts (the droplets' gravity and drag, Die on the mirrored colliders, emitter_only so it simulates but is never drawn, at most 600 alive) and the trail follows the twin, two dots per 1/30 s; nothing is read back from the GPU (the first version used syncHostState on the droplet systems every frame: +36 ms simulation with 3 balloons in the air). Status effects adds drop_trail_spawned, ghosts_spawned and a BalloonDropGhosts row in systems. BUDGETS (2026-11-18, supersede the numbers above): the first cut peaked at 12.8k live trail particles and +12 ms simulation in the Player (3 balloons at once; frame rate halved). Now: sparkle trail dots 0.2 s (impact 0.12 s), drop trail dots 0.15 s and ~256 per tick, glitter 5 % per head per trail tick living 1.2..1.8 s with TWO glints (1.1..1.7 Hz), 4 sparks per sparkle bounce, at most 48 drop sparks per frame, and a hard cap: no trail dot or glitter is spawned while BalloonSparkleTrails holds 3000 live particles. The finale confetti rain starts 0.3..0.6 m above spawn_max inside spawn_min/max x/z (it used to start at a fixed y 3.0..3.3, above a low ceiling). Status effects = {systems: {BalloonConfetti|BalloonSparkles|BalloonSparkleTrails: {alive, min_y (lowest live particle, null when none), colliders, colliders_ready}}, sparkles_spawned, trail_spawned}. Pop shape (2026-11-18): drops no longer leave as an even sphere. config burst_clumpiness 0..1 (default 0.7; 0 = even fine spray only) and burst_jets_max integer 3..24 (default 10). Each pop draws (from the demo seed) a tear direction (that side up to 1.4x faster, far side 0.6x), a fine-spray share ~(1-clumpiness)*U(0.75,1.25)+0.06, 1..3 heavy slow blobs (2..5 % of the drops each, falling, size 1.3..1.9), and 3..burst_jets_max ligaments whose drop shares are gamma(0.6)-distributed (very unequal); along a ligament tip beads fly faster and larger, beads come in geometric clumps of 1..8 co-moving drops (a clump lands as one thick splat, since the splat radius is fixed). A surprise balloon colours a whole clump alike. Speeds are capped at 12 m/s. Per-balloon event entries add burst {jets, blobs, clumps, jet_drops, blob_drops, spray_drops, heaviest_jet_share, tear}. Code: Paint::balloonBurstPattern (BalloonEffects.cpp).",
+    "Shared core for Python rt.paint.wet_demo and IPC. operation configure takes config surfaces (four flat mesh names), resolution 32..2048, seed 0..2147483647, balloons 3..24, particles_per_balloon 32..8192 (product <=131072), interval_min/max seconds (2 <= min <= max <=30), autostart boolean. Prepares CPU/GPU atlas once before any event, reserves pools and warms collisions. Requires the four BalloonPaintRed/Blue/Yellow/Green fixture systems with four analytic colliders and no domains. status reads CPU counters without GPU wait; start/stop control automatic scheduling; burst config count integer 1..3 triggers a one-shot group of random balloons. pop bursts ONE chosen balloon: config is exactly one of balloon (id from status) or screen ([x, y] in 0..1 of the window, origin top-left; the nearest inflated balloon within 0.4 m of the camera ray through that point). The result adds popped = that balloon id, or -1 when nothing was under the point or the balloon is not inflated (not an error, no event). Player mouse input uses operation pointer (action down/move/up/wheel/cancel, optional screen and owner; wheel delta -100..100). interaction config mode pop|carry changes controls without rebuilding pools; configure interaction_mode defaults carry for mesh visuals, pop for particle fallback; explicit legacy pop remains supported. Carry is mesh-only; wheel moves camera depth, up moves then pops at the accepted world position, cancel never pops. Pointer returns held/owner/depth/moved/popped, other operations retain full status. Status adds interaction and balloons[].held. F5 debug camera keeps mouse input. Static flat meshes constrain carry with a cached swept sphere; world pointer accepts position [x,y,z] instead of screen, optional balloon id on down, and uses the same collision/move/pop core. Operation body takes optional boolean enabled; configure body_controls defaults false and is saved. With body controls enabled, fresh world l_wrist/r_wrist packets drive single-hand touch (0.24s), two-hand opposite-side grip (0.12s), midpoint carry and deliberate two-hand separation release (0.15s). Missing/low-confidence hands freeze and cancel after 0.8s, never pop; held identity cannot be stolen. Status body_interaction exposes phases and counters. Real and synthetic input.set_body_poses use this same path. A popped balloon comes back at a new position after config respawn_seconds (0.25..60, default 3.5) game seconds. Flat mesh balloons inflate from 8 percent size with a gentle overshoot and squash/stretch over config birth_seconds (0..3, default 0.75; 0 is instant). Appearance only: burst size and paint budget stay unchanged. Status balloons add birth_active and visual_scale (local XYZ multipliers relative to target size). Birth runs with bob/drift disabled and returns exactly to identity; the legacy particle fallback stays instant, with or without autostart. stop leaves droplets and wet paint settling. reset_balloons renews only popped balloons without clearing paint, cancels pending finale cascade/reset, and preserves the automatic mode. Events contain following-three-game-second maxima recorded every simulation clock tick; simulation_ms excludes texture publication/render/present, frame_interval_ms is the supplied clock dt, not a GPU timer. Windows may overlap. configure without surfaces (and without resolution) paints the scene's existing wet paint surfaces with their own settings and splat rules - the form the project's game design (paint.wet_design) saves; configure with surfaces builds those surfaces itself with the room look and replaces all wet surfaces. A project saves the prepared demo under game_design; a .balloons.json sidecar is only the fallback when the project has none. Paint itself is never serialized. preparation failure stops partial configuration. All operations require SceneWrite at the command endpoint. set_collider (2026-11-16, works before configure): config {object, mode none|aabb|obb|mesh_sdf, sdf_resolution_mode 0|1|2 = 32/64/128} writes the SAME existing simulation collider (ParticleColliderDesc, source_name = object, so it follows the object) into all four droplet systems as '<object> PaintCollider'; none removes it. It is saved with the particle systems, not in the game design. mesh_sdf cooks asynchronously per system; configure refuses while any enabled collider of the droplet systems is still cooking (GPU-required pools), and a project load waits for the cook before preparing the demo (paint.wet_design status 'waiting for collider SDF: <name>'). Every result carries colliders: [{name, object, mode, enabled, sdf_resolution_mode, ready, in_all_systems, managed}] - every collider of the droplet systems, hand-made ones included. config pop_sound = an audio source id: each popped balloon plays its asset once at the balloon position through audio.play_at (independent voices, so simultaneous pops do not cut each other, slight random pitch 0.92..1.08); status reports pop_sounds_played / pop_sounds_dropped / pop_sound_error, and a missing or dropped sound never fails a pop. reset (2026-11-16): clean room - wet paint cleared, every popped balloon respawned, pools kept (no re-warm); drops still in flight land within their 2.8 s lifetime, so the paint is cleared once more 3 s later. Without a prepared demo it only clears the paint. The Player F9 attendant key and the game session's end (action room.reset) use the same reset. config size_min/size_max (0.3..2.0, default 1/1): every respawn picks a size; the balloon mesh is its geometry times size (the mesh transform's own scale is dropped, rotation kept, so sizes never compound across save/load), the pick radius scales with it, drops = particles_per_balloon * size^2 (min 32; the budget is balloons * particles_per_balloon * size_max^2 <= 131072), spawn spread scales with size and the pop sound pitch is size^-0.7 (times the 0.92..1.08 spread). Per-drop splat radius stays the global paint.wet_set_splat radius. idle_reset_seconds (0 = off, else 10..3600): reset after that long without a PLAYER pop (pop / burst operations) once something was popped; attract-mode pops paint but do not count as activity. Status adds per-balloon size, per-event drops/size, resets, dirty, idle_seconds. config colors (2026-11-17): 2..8 LINEAR [r,g,b] 0..1 (as material base_color); default 8 vivid colours (red, orange, yellow, lime, turquoise, blue, purple, hot pink) with secondary channels near 0 (linear 0.08 is 31 % on screen). Colour c drops come from droplet system kSystems[c % 4] (a system carries several profiles, named 'Paint Drops #RRGGBB' so a changed palette never reuses an old profile); the paint colour is the drop profile's colour. Status adds palette; balloon color is an index into it. Surprise balloons (2026-11-17): config surprise_chance 0..0.5 (default 0.1) - each respawn rolls; a surprise mesh balloon is gold metal (base_color [1,0.62,0.08] linear, metallic 1; every respawn sets metallic back to 0 for a normal one), a particle balloon uses the 'Balloon Surprise Gold' profile. Its pop throws 1.5x drops, each in a random palette colour (rainbow paint; a drop goes to the droplet system that holds its colour's profile), spawns 220 confetti cards in the BalloonConfetti CPU system (quads, light gravity, strong drag, NO collision events so confetti never paints; since 2026-11-17 it bounces off the room, see sparkles) and plays surprise_sound (an audio source id) or, without one, pop_sound 1.25x higher. Status adds per-balloon surprise, per-event surprise, surprise_pops. Shared room goal (2026-11-17): config room_goal (0 = off, else 0.05..1, default 0.5) = the fraction of paintable texels that counts as a full room; coverage is measured twice a second (paint.wet_coverage's reduction) and room_progress = ratio / room_goal. At 25/50/75 % a show of 1/2/3 confetti bursts in the air, at 100 % confetti rain over the room, four bursts and every inflated balloon popping in a cascade (0.18 s apart); celebrate_sound (audio source id, optional) plays at the room centre, pitch rising per level. finale_reset_seconds (0 = never, else 3..120, default 10) then resets the room (paint, balloons, progress). No flashes. Each show is an event {type: milestone, level, room_progress}. Status adds room_progress, milestones (0..4), shows, finale_cascade_left. Floating (2026-11-17): float_amplitude (0..0.5 m, default 0.08) bob and drift_speed (0..1 m/s, default 0.12; divided by sqrt(size)) wander steering off the spawn volume's walls and other balloons; mesh balloons only, transforms pushed at 30 Hz (translation + size scale, never the material); status motion_ms_max / motion_pushes. Spawn volume: spawn_min/spawn_max [x,y,z] (together, >= 0.2 m per axis) or, without them, automatic from the union of the wet paint surfaces' bounds - 0.9 m in from the walls, 0.8 m above the floor, 1.0 m under the ceiling (fallback: the old fixed 8 m room box). Status spawn_min/spawn_max/spawn_auto. Body play area (2026-11-29): with body_controls on and Player tracking a calibrated floor (Input::bodyPlayArea), balloons are born and drift inside that floor 0.35 m in from its edges, between max(0.5, body_reach_height - 0.7) and body_reach_height (config, 0.8..2.5 m, default 1.7); authored spawn_positions are ignored then. Status spawn_now {min, max, source room_auto|config|play_area}. Sparkles (2026-11-17): config sparkles (integer 0..400, default 90, 0 = off) firework sparks per surprise pop and per milestone burst, in the CPU system BalloonSparkles (additive, white-hot core cooling to a random palette colour or gold, emission only decays - no strobe), and sparkle_trails (boolean, default true): 30 times a second every live spark leaves a 0.3 s fading dot in BalloonSparkleTrails. Confetti and sparkles BOUNCE off mirrored copies of every collider of the first droplet system (confetti restitution 0.12 friction 0.7, sparkles 0.35/0.3; replaced on configure and on set_collider; mesh_sdf cooks per system) and record no events, so they never paint; trails have no colliders. 2026-11-18: sparkles and trails draw ONLY as additive billboards (render_in_raytrace false - the RT instance bridge gave the system one orange material that saturated to white and hid the colour); heads 0.11 m, trails in the spark's own colour 0.45 s; a head whose velocity jumps more than gravity+drag explain (> 1.5 m/s, at most 2 per spark) bounced and throws 6 impact sparks off the surface; heads shed glitter (12 % per trail tick, 2.2..3.2 s, four dimming glints ~1.3..1.8 Hz, own phase each). The demo replaces its profile curves on configure (a saved project keeps no stale look). Status effects adds glitter_spawned, impacts, impact_sparks. Paint drop sparks (2026-11-18): config drop_sparks 0..1 (default 0.25, 0 = off) = chance that a sampled paint drop contact throws 3 sparks off the surface in the drop's colour (no trails, at most 96 sparks per frame). Contacts come from the drop GHOSTS (see drop_trails): a ghost that vanishes before its lifetime ended died on a collider, so its drop landed there; sparks fly back opposite the arrival direction (ghosts exist when drop_trails or drop_sparks > 0). Since 2026-11-18 nothing is read from the GPU: the first version downloaded the droplets' device event slots each frame (31 ms on the first pop in a fresh process, ~5 ms every frame after - synchronous transfers on the simulation context waited for frame work). The effects now live in Paint/BalloonEffects.cpp; mirrored SDF colliders SHARE the droplet collider's cooked grid (no second bake). Status effects adds drop_contacts_seen (ghost deaths), drop_sparks_spawned. Each event adds stage maxima: demo_tick_ms_max, fx_contacts_ms_max, fx_drop_trails_ms_max, fx_sparkles_ms_max, effects_step_ms_max, droplet_step_ms_max (next to paint_ms_max). Colour-true look (2026-11-18): every spark, trail, drop spark and glitter profile is ALPHA blended in the palette colour (no white core) with emission above 1 - the shader outputs rgb * emission and the palette's secondary channels are ~0, so the hue holds: heads/impact/drop sparks 3, sparkle trails 2, drop trails 1.6, each decaying to 0.3x with age; glitter pulses 1..4. The additive white-hot look read as white in a lit room; emission 1 lost the glow. Confetti shrinks away over its last 20 %. config drop_trails (boolean, default true): paint drops leave 0.3 s trail dots in their colour - every 8th drop the demo spawns gets an invisible CPU twin in BalloonDropGhosts (the droplets' gravity and drag, Die on the mirrored colliders, emitter_only so it simulates but is never drawn, at most 600 alive) and the trail follows the twin, two dots per 1/30 s; nothing is read back from the GPU (the first version used syncHostState on the droplet systems every frame: +36 ms simulation with 3 balloons in the air). Status effects adds drop_trail_spawned, ghosts_spawned and a BalloonDropGhosts row in systems. BUDGETS (2026-11-18, supersede the numbers above): the first cut peaked at 12.8k live trail particles and +12 ms simulation in the Player (3 balloons at once; frame rate halved). Now: sparkle trail dots 0.2 s (impact 0.12 s), drop trail dots 0.15 s and ~256 per tick, glitter 5 % per head per trail tick living 1.2..1.8 s with TWO glints (1.1..1.7 Hz), 4 sparks per sparkle bounce, at most 48 drop sparks per frame, and a hard cap: no trail dot or glitter is spawned while BalloonSparkleTrails holds 3000 live particles. The finale confetti rain starts 0.3..0.6 m above spawn_max inside spawn_min/max x/z (it used to start at a fixed y 3.0..3.3, above a low ceiling). Status effects = {systems: {BalloonConfetti|BalloonSparkles|BalloonSparkleTrails: {alive, min_y (lowest live particle, null when none), colliders, colliders_ready}}, sparkles_spawned, trail_spawned}. Pop shape (2026-11-18): drops no longer leave as an even sphere. config burst_clumpiness 0..1 (default 0.7; 0 = even fine spray only) and burst_jets_max integer 3..24 (default 10). Each pop draws (from the demo seed) a tear direction (that side up to 1.4x faster, far side 0.6x), a fine-spray share ~(1-clumpiness)*U(0.75,1.25)+0.06, 1..3 heavy slow blobs (2..5 % of the drops each, falling, size 1.3..1.9), and 3..burst_jets_max ligaments whose drop shares are gamma(0.6)-distributed (very unequal); along a ligament tip beads fly faster and larger, beads come in geometric clumps of 1..8 co-moving drops (a clump lands as one thick splat, since the splat radius is fixed). A surprise balloon colours a whole clump alike. Speeds are capped at 12 m/s. Per-balloon event entries add burst {jets, blobs, clumps, jet_drops, blob_drops, spray_drops, heaviest_jet_share, tear}. Code: Paint::balloonBurstPattern (BalloonEffects.cpp). Body proxy (2026-12-01, docs/dev/PLAYER_BODY_PROXY.md): body controls ALWAYS run on Jolt (enabling body on a demo prepared without jolt_motion builds the Jolt motion around the live balloons; disabling drops it unless jolt_motion). Tracked people are kinematic capsules (input.body_proxies) moved with MoveKinematic, speed-capped, that push balloons; the wrist swipe sweep is gone - a pop bone (body_pop_bones hands|hands_head|all, default hands = forearms) touching a balloon with closing speed >= body_pop_speed (0.3..6 m/s, default 1.8 since 2026-12-01) pops it - only when the person is steady (input.body_proxies), the hand's own smoothed tip speed also reaches body_pop_speed, and the balloon is not the one this person is reaching for (touch/grip pending); slower contact pushes. hand_contact auto|solid|sensor (auto: carry -> sensor hands that never push so the two-hand grip still forms, pop -> solid). The single-hand 0.24 s dwell pop and the two-hand carry are unchanged. jolt_drop_cycle (bool, default false): the old periodic let-go-and-fall phase; false = hover at home with a float_amplitude bob of period 3 + 1.5*size s (the scripted-motion look). The held balloon now moves with MoveKinematic inside the physics step (no teleport). Operation body_proxy: partial {jolt_drop_cycle, hand_contact, body_pop_speed, body_pop_bones}, empty reads; returns {physics{enabled, bodies, sensor_bones, created, settled, capped_steps, contacts, new_contacts, max_closing_speed, restarts}, the four fields, sensor_bones, pops, pushes, slow_touches, unsteady_skips, reach_skips, last_pop_speed, last_pop_bone}; status adds body_proxy (same shape).",
     "write", "SceneWrite", false, "any",
     "paint|wet|demo|balloon|burst|player|game|startup|atlas|performance",
     "paint.wet_status|paint.wet_coverage|player.display|project.open",
@@ -7073,6 +7361,32 @@ static const MethodDescriptor desc_physics_add_body = {
 };
 static const MethodRegistration reg_physics_add_body(desc_physics_add_body);
 
+static const MethodParam params_physics_add_constraint[] = {
+    {"id", "string", true, "Unique constraint id", nullptr, nullptr, nullptr, false},
+    {"type", "string", true, "Joint kind", nullptr, "fixed|hinge|slider|distance", nullptr, false},
+    {"body_a", "string", true, "Scene node name of the first rigid body", nullptr, nullptr, nullptr, false},
+    {"body_b", "string", false, "Second body; empty = world", nullptr, nullptr, nullptr, false},
+    {"anchor", "array", true, "World pivot (point on A for distance)", nullptr, nullptr, nullptr, false},
+    {"anchor_b", "array", false, "Distance only: world point on B", nullptr, nullptr, nullptr, false},
+    {"axis", "array", false, "World hinge axis or slider direction", nullptr, nullptr, nullptr, false},
+    {"limits", "object", false, "{min,max} hinge radians / slider metres", nullptr, nullptr, nullptr, false},
+    {"min_distance", "number", false, "Distance joint minimum length (<0 = current)", nullptr, nullptr, nullptr, false},
+    {"max_distance", "number", false, "Distance joint maximum length (<0 = current)", nullptr, nullptr, nullptr, false},
+    {"motor_max_force", "number", false, "Motor force (N) or torque (N*m), default 1000", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_physics_add_constraint = {
+    "physics.add_constraint", "physics",
+    "Create a joint (fixed, hinge, slider or distance) between two named rigid bodies",
+    "Definitions are stored by id and rebuilt in Jolt at the start of the next physics step once both bodies exist, so a joint survives resets; read list_constraints live/value to see whether it is built. body_b omitted or empty attaches body_a to the world. anchor/anchor_b/axis are world space. limits {min,max}: radians for hinge, metres for slider. Unknown keys and wrong types return an error. Triggers are not physics.* - a trigger volume is the TriggerVolume component (game.components).",
+    "write", "SceneWrite", false, "any",
+    "physics|add|constraint|joint|hinge|slider|distance|door",
+    "physics.list_constraints|physics.set_constraint_motor|physics.remove_constraint",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_add_constraint, 11,
+    true
+};
+static const MethodRegistration reg_physics_add_constraint(desc_physics_add_constraint);
+
 static const MethodParam params_physics_apply_fracture_impulse[] = {
     {"group", "string", true, "", nullptr, nullptr, "string", true},
     {"direction", "any", false, "", nullptr, nullptr, "number[]", false},
@@ -7091,6 +7405,23 @@ static const MethodDescriptor desc_physics_apply_fracture_impulse = {
     true
 };
 static const MethodRegistration reg_physics_apply_fracture_impulse(desc_physics_apply_fracture_impulse);
+
+static const MethodParam params_physics_apply_impulse[] = {
+    {"object", "string", true, "Rigid body scene node name", nullptr, nullptr, nullptr, false},
+    {"impulse", "array", true, "Velocity delta [x,y,z]", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_physics_apply_impulse = {
+    "physics.apply_impulse", "physics",
+    "Apply an impulse (kg*m/s) to a rigid body (same path as the physics.impulse rule action)",
+    "Impulse [x,y,z] in kg*m/s; the velocity change is impulse / mass (Jolt AddImpulse), so heavy bodies move less. The Rules v2 physics.impulse action uses the same path. Components within +-1e5. Needs a running physics world (playtest or simulation); errors with 'physics world not running' otherwise.",
+    "write", "SceneWrite", false, "any",
+    "physics|apply|impulse|push|velocity",
+    "physics.set_velocity",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_apply_impulse, 2,
+    true
+};
+static const MethodRegistration reg_physics_apply_impulse(desc_physics_apply_impulse);
 
 static const MethodParam params_physics_break_fracture_group[] = {
     {"group", "string", true, "", nullptr, nullptr, "string", true},
@@ -7371,6 +7702,19 @@ static const MethodDescriptor desc_physics_get_fracture_group = {
 };
 static const MethodRegistration reg_physics_get_fracture_group(desc_physics_get_fracture_group);
 
+static const MethodDescriptor desc_physics_list_constraints = {
+    "physics.list_constraints", "physics",
+    "List joint definitions with their live state and current value",
+    "Returns {count, constraints[], world_running}. Each row has the spec fields plus live (a Jolt joint exists) and value (hinge angle rad, slider position m, distance length m) when live. Triggers are not here: use the TriggerVolume component (game.components) for zones.",
+    "read", "Read", false, "any",
+    "physics|list|constraints|joint|constraint|read",
+    "physics.add_constraint",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_physics_list_constraints(desc_physics_list_constraints);
+
 static const MethodParam params_physics_make_fracture_group[] = {
     {"group", "string", true, "", nullptr, nullptr, "string", true},
     {"break_velocity", "float", false, "", "5.0", nullptr, "number", false},
@@ -7393,6 +7737,42 @@ static const MethodDescriptor desc_physics_make_fracture_group = {
 };
 static const MethodRegistration reg_physics_make_fracture_group(desc_physics_make_fracture_group);
 
+static const MethodParam params_physics_overlap_sphere[] = {
+    {"center", "array", true, "Sphere centre", nullptr, nullptr, nullptr, false},
+    {"radius", "number", true, "Sphere radius > 0", nullptr, nullptr, nullptr, false},
+    {"include_sensors", "boolean", false, "Also report sensor volumes", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_physics_overlap_sphere = {
+    "physics.overlap_sphere", "physics",
+    "Names of physics bodies whose shape overlaps a sphere",
+    "Returns {objects[], untracked_bodies}. Sensors are excluded unless include_sensors. A trigger zone is the TriggerVolume component (game.components, detect_bodies=true reports bodies entering it as events); this query is for one-shot proximity checks. Needs a running physics world.",
+    "read", "Read", false, "any",
+    "physics|overlap|sphere|query|proximity",
+    "physics.raycast",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_overlap_sphere, 3,
+    true
+};
+static const MethodRegistration reg_physics_overlap_sphere(desc_physics_overlap_sphere);
+
+static const MethodParam params_physics_raycast[] = {
+    {"origin", "array", true, "Ray origin", nullptr, nullptr, nullptr, false},
+    {"direction", "array", true, "Ray direction", nullptr, nullptr, nullptr, false},
+    {"max_distance", "number", false, "Maximum distance, default 1000", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_physics_raycast = {
+    "physics.raycast", "physics",
+    "Closest-hit ray against physics colliders (for visual meshes use scene.raycast)",
+    "Returns {hit:false} or {hit:true, object, point, distance}; object is empty for an untracked collider (terrain heightfield, static proxy). direction need not be normalized. Needs a running physics world.",
+    "read", "Read", false, "any",
+    "physics|raycast|query|collider",
+    "physics.overlap_sphere",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_raycast, 3,
+    true
+};
+static const MethodRegistration reg_physics_raycast(desc_physics_raycast);
+
 static const MethodParam params_physics_remove_body[] = {
     {"object", "string", true, "", nullptr, nullptr, "string", false},
 };
@@ -7409,6 +7789,22 @@ static const MethodDescriptor desc_physics_remove_body = {
 };
 static const MethodRegistration reg_physics_remove_body(desc_physics_remove_body);
 
+static const MethodParam params_physics_remove_constraint[] = {
+    {"id", "string", true, "Constraint id", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_physics_remove_constraint = {
+    "physics.remove_constraint", "physics",
+    "Remove a joint by id",
+    "Errors when the id is unknown.",
+    "write", "SceneWrite", false, "any",
+    "physics|remove|constraint|joint",
+    "physics.add_constraint",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_remove_constraint, 1,
+    true
+};
+static const MethodRegistration reg_physics_remove_constraint(desc_physics_remove_constraint);
+
 static const MethodDescriptor desc_physics_reset = {
     "physics.reset", "physics",
     "Reset the rigid-body simulation to its initial state",
@@ -7421,6 +7817,24 @@ static const MethodDescriptor desc_physics_reset = {
     true
 };
 static const MethodRegistration reg_physics_reset(desc_physics_reset);
+
+static const MethodParam params_physics_set_constraint_motor[] = {
+    {"id", "string", true, "Constraint id", nullptr, nullptr, nullptr, false},
+    {"mode", "string", true, "Motor mode", nullptr, "off|velocity|position", nullptr, false},
+    {"target", "number", false, "Velocity or position target", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_physics_set_constraint_motor = {
+    "physics.set_constraint_motor", "physics",
+    "Drive a hinge or slider joint with a velocity or position motor",
+    "mode off|velocity|position. target is rad/s or m/s for velocity, rad or m for position. Only hinge and slider joints have motors; others return an error.",
+    "write", "SceneWrite", false, "any",
+    "physics|set|constraint|motor|joint|door|actuator",
+    "physics.add_constraint|physics.list_constraints",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_set_constraint_motor, 3,
+    true
+};
+static const MethodRegistration reg_physics_set_constraint_motor(desc_physics_set_constraint_motor);
 
 static const MethodParam params_physics_set_gravity[] = {
     {"gravity", "vec3", true, "", nullptr, nullptr, "vec3", false},
@@ -7437,6 +7851,24 @@ static const MethodDescriptor desc_physics_set_gravity = {
     true
 };
 static const MethodRegistration reg_physics_set_gravity(desc_physics_set_gravity);
+
+static const MethodParam params_physics_set_velocity[] = {
+    {"object", "string", true, "Rigid body scene node name", nullptr, nullptr, nullptr, false},
+    {"linear", "array", false, "Linear velocity [x,y,z] m/s", nullptr, nullptr, nullptr, false},
+    {"angular", "array", false, "Angular velocity [x,y,z] rad/s", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_physics_set_velocity = {
+    "physics.set_velocity", "physics",
+    "Set the linear and/or angular velocity of a rigid body and wake it",
+    "At least one of linear/angular is required. Returns the velocities read back from the world. Needs a running physics world.",
+    "write", "SceneWrite", false, "any",
+    "physics|set|velocity|rigid",
+    "physics.apply_impulse",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_set_velocity, 3,
+    true
+};
+static const MethodRegistration reg_physics_set_velocity(desc_physics_set_velocity);
 
 static const MethodParam params_physics_step[] = {
     {"dt", "float", false, "", "0.0166667", nullptr, "number", false},
@@ -7490,7 +7922,7 @@ static const MethodParam params_player_operator[] = {
 static const MethodDescriptor desc_player_operator = {
     "player.operator", "player",
     "Control the Player operator console services: library, cameras and player appearance",
-    "Player only; UI and Python rt.player.operator use this same service. operation: status; console.open (config.page: games|settings|display|audio|camera|players)/console.close/console.status (the operator console; returns {open,page}; on Android it is shown only when opened this way); launcher.status/show/select/exit (launcher.exit quits the app via SDL_QUIT; Android kid launcher, the visible library/loading/pause screens as values: status returns {screen: playing|library|loading|pause, games, selected_index, project, muted, phase/progress/error while loading}; show config.screen library|pause|playing; select config.index starts opening that library card exactly like a tap; the Android Back button toggles playing and pause; other platforms fail); language.status/set (set config.locale to a code from language.status.available; persists operator locale, no gameplay changes); game.settings.status/apply/save/preset/restore/clear_paint/renew_balloons (gameplay settings, local per-project profiles, draft presets, restore schedules authored scene reload); library.refresh/add/remove/open (path for add/remove/open); camera.refresh/configure/preview/start/stop (configure rotation 0|90|180|270 = degrees clockwise that make the picture upright; calibration, preview and tracking use the upright size; a device or rotation change drops the calibration, a new mode with the same picture shape rescales the saved corners, another shape drops it; the preview is letterboxed into 640x360 with the aspect kept); calibration.save (v2, docs/dev/PLAYER_BODY_ROOM_MAPPING.md: config corners {back_left, back_right, front_right, front_left: [u,v] unmirrored camera pixels; front = floor edge nearest the camera}, room_size [width, depth] 0.2..30 m, optional camera_pitch_degrees/camera_roll_degrees -90..90; room X left->right, Z back(0)->front; refuses front-not-below-back, swapped left/right and non-convex corners; v1 files are not ready); calibration.placement (per current project: mode auto|manual, center [x,z] and yaw_degrees imply manual, step_scale 1..2 stretches foot positions only, reset true = auto/1; auto follows the scene camera home pose - room front edge faces it, centre where it looks on the floor; refused while the camera runs); status adds room_placement {mode, center, yaw_degrees, step_scale, mirror, saved, auto_source}, play_area {center, size, yaw_degrees} while tracking (null otherwise), calibration_summary {room_size, corners, coverage, camera_pitch_degrees, camera_roll_degrees}; camera mirror is ONE mirror for preview, positions and cutout; camera status while tracking has people, rejected and outside (beyond the calibrated floor + 0.5 m); display.configure/monitor; audio.configure; avatar.bind; appearance.camera; game.start/stop/reset. config is an object; unknown fields/operations fail. Library scans are asynchronous, deduplicated, depth <=6, <=50000 entries per root, <=4096 projects and <=16 roots. library.open schedules project.open outside the UI frame. Camera uses stable Windows MF symbolic device IDs and native modes, never silently switches devices. Preview is shared-memory only. Stop is asynchronous; settings cannot change while a camera worker runs. Tracking requires floor calibration and packaged model/runtime. Camera appearance uses existing video_card; avatar.bind requires character/person_id and a prepared mapping or saved profile. Avatar binding uses the existing external-pose solver. Operator settings are local to player_operator.json. Mutation failures from file I/O or existing services can leave partial results; errors are reported. This multi-operation endpoint requires Admin, SceneWrite, FilesRead and FilesWrite capabilities, including for status.",
+    "Player only; UI and Python rt.player.operator use this same service. operation: status; console.open (config.page: games|settings|display|audio|camera|players)/console.close/console.status (the operator console; returns {open,page}; on Android it is shown only when opened this way); launcher.status/show/select/exit (launcher.exit quits the app via SDL_QUIT; Android kid launcher, the visible library/loading/pause screens as values: status returns {screen: playing|library|loading|pause, games, selected_index, project, muted, phase/progress/error while loading}; show config.screen library|pause|playing; select config.index starts opening that library card exactly like a tap; the Android Back button toggles playing and pause; other platforms fail); language.status/set (set config.locale to a code from language.status.available; persists operator locale, no gameplay changes); game.settings.status/apply/save/preset/restore/clear_paint/renew_balloons (gameplay settings, local per-project profiles, draft presets, restore schedules authored scene reload); library.refresh/add/remove/open (path for add/remove/open); camera.refresh/configure/preview/start/stop (configure rotation 0|90|180|270 = degrees clockwise that make the picture upright; calibration, preview and tracking use the upright size; a device or rotation change drops the calibration, a new mode with the same picture shape rescales the saved corners, another shape drops it; the preview is letterboxed into 640x360 with the aspect kept); calibration.save (v2, docs/dev/PLAYER_BODY_ROOM_MAPPING.md: config corners {back_left, back_right, front_right, front_left: [u,v] unmirrored camera pixels; front = floor edge nearest the camera}, room_size [width, depth] 0.2..30 m, optional camera_pitch_degrees/camera_roll_degrees -90..90; room X left->right, Z back(0)->front; refuses front-not-below-back, swapped left/right and non-convex corners; v1 files are not ready); calibration.placement (per current project: mode auto|manual, center [x,z] and yaw_degrees imply manual, step_scale 1..2 stretches foot positions only, reset true = auto/1; auto follows the scene camera home pose - room front edge faces it, centre where it looks on the floor; refused while the camera runs); status adds room_placement {mode, center, yaw_degrees, step_scale, mirror, saved, auto_source}, play_area {center, size, yaw_degrees} while tracking (null otherwise), calibration_summary {room_size, corners, coverage, camera_pitch_degrees, camera_roll_degrees}; camera mirror is ONE mirror for preview, positions and cutout; camera status while tracking has people, rejected and outside (beyond the calibrated floor + 0.5 m); display.configure/monitor; audio.configure; avatar.bind; appearance.camera; game.start/stop/reset. config is an object; unknown fields/operations fail. Library scans are asynchronous, deduplicated, depth <=6, <=50000 entries per root, <=4096 projects and <=16 roots. library.open schedules project.open outside the UI frame. Camera uses stable Windows MF symbolic device IDs and native modes, never silently switches devices. Preview is shared-memory only. Stop is asynchronous; settings cannot change while a camera worker runs. Tracking requires floor calibration and packaged model/runtime. Camera appearance uses existing video_card; avatar.bind requires character/person_id and a prepared mapping or saved profile. Avatar binding uses the existing external-pose solver. Operator settings are local to player_operator.json. Mutation failures from file I/O or existing services can leave partial results; errors are reported. This multi-operation endpoint requires Admin, SceneWrite, FilesRead and FilesWrite capabilities, including for status. Camera match (2026-12-01, docs/dev/PLAYER_CAMERA_MATCH.md): calibration.camera_match {enabled?: bool, vfov_degrees?: 0 (estimate from the floor corners) or 20..110} - while tracking runs the scene camera takes the webcam's pose and vertical field of view, estimated from the saved floor calibration (homography, principal point = picture centre) and moved into the scene by the room placement (mirror and step_scale included); the game's authored camera is restored when the camera stops, matching is disabled or the game changes. Auto room placement keeps following the authored camera while matched. status adds camera_match {enabled, vfov_degrees, active, coverage, error, estimate {valid, error, focal_source, focal_px, vfov_degrees, position_room, forward_room, up_room, height_m, pitch_degrees, roll_degrees, depth_cm_per_px {back, front}}, issues [coverage_low (<30 % of the picture height), depth_coarse (> 3 cm per pixel at the back edge), pose_unknown, camera_height_implausible (outside 0.4..3.5 m: room size or corners do not match), fov_implausible, camera_tilted_sideways (> 8 deg roll)]} and card_light. appearance.card_light {value 0..1} sets and saves the camera card's scene light share (input.body_proxy_config card_ambient_tint).",
     "write", "Admin|SceneWrite|FilesRead|FilesWrite", false, "any",
     "player|operator|console|library|camera|avatar|configuration",
     "player.display|player.set_display|input.body_poses|anim.external_poses",
@@ -10925,6 +11357,23 @@ static const MethodDescriptor desc_scene_list_objects = {
 };
 static const MethodRegistration reg_scene_list_objects(desc_scene_list_objects);
 
+static const MethodParam params_scene_load[] = {
+    {"path", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"spawn", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_scene_load = {
+    "scene.load", "scene",
+    "Queue a level transition: the Player loads the scene on a later frame, Studio only reports the request",
+    "path (required): .rtp project; relative paths resolve against the current project folder; a missing file is an error. spawn [x,y,z] optional player spawn override (Player). Player: returns {queued,path,replaced_pending}; the load runs between frames, the Blackboard persistent scope survives (authored persistent defaults no longer overwrite live values), scene/entity scopes reset as on any project open. Studio: never replaces the author's open scene; returns {deferred_in_studio:true,path}, posts a scene.load_requested event, a HUD toast and a trace note. Same Rules v2 action: scene.load {path, spawn?}.",
+    "write", "FilesRead|SceneWrite", false, "any",
+    "scene|load|level|transition|player",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_scene_load, 2,
+    true
+};
+static const MethodRegistration reg_scene_load(desc_scene_load);
+
 static const MethodParam params_scene_object_exists[] = {
     {"name", "string", true, "", nullptr, nullptr, "string", false},
 };
@@ -13054,6 +13503,23 @@ static const MethodDescriptor desc_timeline_set_frame = {
 };
 static const MethodRegistration reg_timeline_set_frame(desc_timeline_set_frame);
 
+static const MethodParam params_timeline_set_range[] = {
+    {"end_frame", "int", true, "", nullptr, nullptr, "number", false},
+    {"start_frame", "int", true, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_timeline_set_range = {
+    "timeline.set_range", "timeline",
+    "Set the authored timeline range [start_frame, end_frame] (saved with the project)",
+    "Requires 0 <= start_frame < end_frame. A playhead outside the new range is moved to its nearest end. timeline.set_frame refuses frames outside the range instead of silently clamping; the cloud clock is frame / animation_fps, so long storms need a wider range.",
+    "write", "SceneWrite", false, "any",
+    "timeline|set|range|frames|animation",
+    "timeline.set_frame",
+    nullptr, nullptr, nullptr, nullptr,
+    params_timeline_set_range, 2,
+    true
+};
+static const MethodRegistration reg_timeline_set_range(desc_timeline_set_range);
+
 static const MethodDescriptor desc_timeline_transport = {
     "timeline.transport", "timeline",
     "Read real timeline playback, simulation mode and cache state",
@@ -14088,5 +14554,22 @@ static const MethodDescriptor desc_world_set_thermal = {
     true
 };
 static const MethodRegistration reg_world_set_thermal(desc_world_set_thermal);
+
+static const MethodParam params_world_trigger_lightning[] = {
+    {"intensity", "float", false, "", "1.0", nullptr, "number", false},
+    {"position", "vec3", false, "", nullptr, nullptr, "vec3", false},
+};
+static const MethodDescriptor desc_world_trigger_lightning = {
+    "world.trigger_lightning", "world",
+    "Fire one lightning flash now (optionally aimed at a ground point) through the normal bolt producer",
+    "Lightning is time-driven by lightning.rate_per_minute; this adds ONE flash starting at the current cloud time, claiming one of the four lanes for the flash duration (it preempts that lane's regular event). position [x,y,z] (only x,z used) makes a ground strike hosted by the nearest storm cell; without it a cell is chosen by lightning weight. intensity multiplies lightning.intensity. Needs lightning.enabled, storms.enabled, an enabled cloud layer and a live storm cell, else the error names the missing prerequisite; rate_per_minute 0 is allowed. The flash is only seen while the cloud clock advances (paused Studio timeline shows nothing). Verify with world.cloud_stats backends[].lightning (poll). Forced flashes do not drive thunder audio.",
+    "write", "SceneWrite", false, "any",
+    "world|trigger|lightning|clouds|storm|oneshot|atmosphere",
+    "world.cloud_stats|world.set_clouds",
+    nullptr, nullptr, nullptr, nullptr,
+    params_world_trigger_lightning, 2,
+    true
+};
+static const MethodRegistration reg_world_trigger_lightning(desc_world_trigger_lightning);
 
 } // namespace

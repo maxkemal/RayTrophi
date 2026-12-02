@@ -1,4 +1,22 @@
 {
+  "hud.status": {
+    "summary": "Read HUD widgets and optionally resolve live bindings and layout",
+    "notes": "With canvas_size, preview contains each widget's id, rect [x,y,width,height], Blackboard visibility, resolved text, and progress fraction when applicable. A draft widget is validated without modifying authored HUD state. message_time_s optionally samples toast opacity, vertical slide, and scale from 0 to 3 seconds.",
+    "params": {
+      "canvas_size": {
+        "type": "array",
+        "required": false
+      },
+      "message_time_s": {
+        "type": "number",
+        "required": false
+      },
+      "widget": {
+        "type": "object",
+        "required": false
+      }
+    }
+  },
   "viewport.get_presentation_status": {
     "summary": "Read the Vulkan interactive presentation tier and RayFusion AS status",
     "notes": "Reports the requested and active tiers, fallback reason, RT capabilities, AS counters, direct-present and capture counts, and raster FSR status."
@@ -163,6 +181,11 @@
     },
     "related": "prefab.instantiate|undo|redo"
   },
+  "blueprint.generate_map": {
+    "summary": "Generate a deterministic procedural WorldBlueprint map with patrol NPCs and optional NavGrid bake",
+    "notes": "Studio authoring. Accepts preset (arena|dungeon|village|obstacle_course), seed, width, depth, wall_height, density, npc_count, prefix, apply (default true), bake_nav (default true), and cell_size. When apply is true, mutates the scene via undoable blueprint.apply and optionally bakes the 2.5D navigation grid in one call.",
+    "related": "blueprint.apply|game.navigation|game.npc|undo"
+  },
   "blueprint.patch": {
     "summary": "Apply RFC 6902 operations to a detached WorldBlueprint document",
     "notes": "Studio. Accepts up to 128 operations and returns the validated v1 document. Does not change the scene. Call blueprint.apply to add its meshes. Supply exactly one of document or document_yaml (YAML subset string). operations is an array and must be present (it is optional in the signature only so the Python keyword form works).",
@@ -292,6 +315,24 @@
     "summary": "Clear transient people and restart the sender timestamp epoch",
     "notes": "Counters remain cumulative. Does not clear the game event queue. No scene geometry is modified."
   },
+  "input.body_proxies": {
+    "summary": "Read the body proxy: per tracked person ten capsules (head, torso, arms, legs) derived from the live poses",
+    "notes": "Scene metres, same space as input.set_body_poses. Per person id, height (head->ankle estimate, drives radii), samples, steady (4 smooth samples since a restart), jumps, bones[{bone, a, b, radius, velocity, tip_velocity (end b, the hand for a forearm, smoothed ~0.08 s), active}]. Bones: head (sphere, a==b), torso, l/r_upper_arm, l/r_forearm (extends hand_extension_m past the wrist), l/r_thigh, l/r_shin. Joints are smoothed per packet, the room camera-depth axis (from the play area yaw) harder than the lateral axes; velocity is the filtered centre velocity capped at max_speed_m_s. active = both joints and the person above min_confidence. Pure data: physics worlds mirror it as kinematic capsules (paint.wet_demo body_proxy reports that side), the RayFusion raster uses active capsules as analytic shadow occluders. Reading folds in any new pose packet; no tick owner.",
+    "access": "read",
+    "related": "input.body_proxy_config|input.set_body_poses|paint.wet_demo"
+  },
+  "input.body_proxy_config": {
+    "summary": "Read or change the body proxy filter settings (partial update)",
+    "notes": "config object, any of: min_confidence 0..1 (0.5), lateral_smoothing_s 0..1 (0.06), depth_smoothing_s 0..1 (0.20, along the room camera-depth axis), max_speed_m_s 0.5..20 (4; proxy surfaces never move faster, so a tracking jump cannot fling what it touches), radius_scale 0.3..3 (1), hand_extension_m 0..0.3 (0.08), card_ambient_tint 0..1 (0.6: how strongly the Player camera card takes the scene ambient at the chest, read from the RayFusion probe field - its hue and its brightness relative to the field mean; 0 = untouched camera image; the operator saves it as card_light). jump_reset_m 0.2..5 (0.5: a pelvis move larger than this in ONE pose sample is a tracking glitch - the proxy restarts at the new place, epoch++, and the person is unsteady for 4 samples). Empty config only reads. Atomic: an invalid field changes nothing. Transient, not saved with the project.",
+    "params": {
+      "config": {
+        "type": "object",
+        "required": false,
+        "default": {}
+      }
+    },
+    "related": "input.body_proxies"
+  },
   "game.session": {
     "summary": "Configure, start, stop, reset or read the shared paint-room session",
     "notes": "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), coverage_goal 0.001..1 (0.65), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only.",
@@ -315,7 +356,16 @@
     "params": {
       "operation": {
         "type": "string",
-        "enum": ["status", "start", "stop", "pause", "resume", "step", "eject", "possess"]
+        "enum": [
+          "status",
+          "start",
+          "stop",
+          "pause",
+          "resume",
+          "step",
+          "eject",
+          "possess"
+        ]
       }
     },
     "tags": "game|playtest|play|studio|live|billboard|background"
@@ -326,7 +376,7 @@
   },
   "game.debug_overlay": {
     "summary": "Read or update Studio's Playtest debug overlays",
-    "notes": "An empty config reads the current settings. Specify one or more boolean keys: colliders, triggers, domains. Validation is atomic. Settings are session-local.",
+    "notes": "An empty config reads session-local settings; boolean keys colliders, triggers, domains, paths update them atomically. Pass only collider_object with an enabled rigid body's scene name for a read-only snapshot of the cooked Jolt shape and world-space triangles (pending before creation; truncated above 1024 triangles). Pass only path_object with a flat mesh mover's scene name for its waypoints, active state, segment index, direction, loop and ping_pong.",
     "params": {
       "config": {
         "type": "object"
@@ -340,13 +390,44 @@
       "mode": {
         "type": "string",
         "required": true,
-        "enum": ["scene_world", "terrain_environment", "lookdev_hair_paint", "sim_physics", "gameplay_ui"]
+        "enum": [
+          "scene_world",
+          "terrain_environment",
+          "lookdev_hair_paint",
+          "sim_physics",
+          "gameplay_ui"
+        ]
       }
     }
   },
   "game.components": {
     "summary": "Inspect runtime components or edit the authored entity component document",
     "notes": "authored.status returns {entities}. authored.patch accepts config.entities as an object keyed by entity name and updates the RTP authoring document as well as the live registry. Null removes an entry. Authored changes require Studio with Playtest stopped. Existing operations such as status and set operate on the live registry."
+  },
+  "game.navigation": {
+    "summary": "Bake and query the 2.5D navigation grid and A* pathfinder",
+    "notes": "Operations: status, bake (optional cell_size, agent_radius, agent_height, max_step_height, max_slope_deg, bounds_min, bounds_max, ignore_entities), find_path (start, goal), sample (position or x/z), clear. Works in both Studio and Player.",
+    "related": "game.npc|blueprint.generate_map|physics.raycast"
+  },
+  "game.npc": {
+    "summary": "Inspect or command runtime NPC agents (patrol, chase, flee, move_to)",
+    "notes": "Operations: status (optional entity filter), set_goal (entity, goal), clear_goal (entity), set_state (entity, state), set_waypoints (entity, waypoints, loop_patrol). Authoring npc_agent definitions uses game.components authored.patch.",
+    "related": "game.navigation|game.components|game.rules_v2"
+  },
+  "game.rl": {
+    "summary": "Deterministic NPC reinforcement learning episode control and live PolicyBrain MLP attachment",
+    "notes": "Operations: status, reset (entity, spawn, goal, random_spawn, max_steps), step (action [move, turn], substeps, dt), observe (entity, goal), attach_policy (entity, policy JSON MLP), detach_policy (entity). Works in both Studio and Player.",
+    "related": "game.npc|game.navigation|blueprint.generate_map"
+  },
+  "game.script": {
+    "summary": "Load, inspect, or run sandboxed Lua-style runtime gameplay scripts",
+    "notes": "Operations: status, load (source), run (source), clear, set_enabled (enabled). Supports on_tick(dt) and on_event(event, target, value) with built-in get_var, set_var, toast, post_event, npc_set_goal, npc_set_state, log. Works identically in Studio Playtest, Windows Player, and Android Player.",
+    "related": "game.rules_v2|game.blackboard|game.npc"
+  },
+  "game.build_package": {
+    "summary": "Preflight or build a standalone RayTrophiPlayer distribution via scripts/package_player.ps1",
+    "notes": "Studio-only. Accepts scene_path (defaults to current saved .rtp), scene_name, zip (default false), and preflight_only (default false). Outputs to canonical dist/RayTrophiPlayer.",
+    "related": "project.save|game.playtest"
   },
   "game.modules": {
     "summary": "List registered game modules with their rule action types and event types",
@@ -365,7 +446,7 @@
   },
   "game.input_inject": {
     "summary": "Inject virtual third-person player input (move, look, action, sprint, interact) for scripted playtests",
-    "notes": "Empty config or status_only=true only returns the virtual input queue status. Otherwise requires the third-person controller to be ready, no final render job running, and (Studio only) an active game.playtest. Fields: move [x,y] numbers, look_delta [dx,dy] numbers, action string forward|back|left|right|sprint|interact (sets the matching axis or flag), sprint bool, interact bool, duration_s number (how long the command holds), clear bool (drop queued input first), replace bool (replace instead of append). Fails when the queue is full. Returns the virtual input status.",
+    "notes": "Empty config or status_only=true only returns the virtual input queue status. Otherwise requires the third-person controller to be ready, no final render job running, and (Studio only) an active game.playtest. Fields: move [x,y] numbers, look_delta [dx,dy] numbers, action string forward|back|left|right|sprint|interact|jump (sets the matching axis or flag; jump is one-shot and needs a ready player with jump_speed > 0), sprint bool, interact bool, duration_s number (how long the command holds), clear bool (drop queued input first), replace bool (replace instead of append). Fails when the queue is full. Returns the virtual input status.",
     "tags": "game|input|playtest|player|controller|move|look"
   },
   "observe.spatial": {
@@ -375,10 +456,53 @@
     "tags": "observe|spatial|objects|frustum|visibility|physics"
   },
   "observe.check_invariants": {
-    "summary": "Check scene invariants (finite bounds, grounded on terrain, no interpenetration) and list violations",
-    "notes": "checks array of strings from bounds_finite|grounded_on_terrain|no_interpenetration (default all three). ground_tolerance >=0 (0.5) is the allowed gap above terrain, max_violations 1..512 (64) caps the reported list. Read only; use after game.input_inject or physics steps to catch objects that fell through, floated or exploded.",
+    "summary": "Check scene invariants (finite bounds, grounded, interpenetration, reachable from spawn, light luminance, zero raster AS) and list violations",
+    "notes": "checks array of strings from bounds_finite|grounded_on_terrain|no_interpenetration (default these three)|reachable_from_spawn|light_luminance_ok|zero_raster_as_invariant. reachable_from_spawn: target [x,y,z] or object name (required), from [x,y,z] (default third-person spawn), sample_step 0.05..50 (0.5), max_step (0.45), max_slope_deg (45), probe_height (1.0), max_samples (4096); result method=straight_line_ground_probe, NOT a navmesh. light_luminance_ok: min_luma (0.02), max_luma (0.98) on the captured viewport frame mean; needs viewport.capture and a frame. zero_raster_as_invariant: only when active_tier is fast_raster, tlas_recorded_refreshes must be 0 (zero_raster_baseline subtracts an earlier reading). Unmeasurable checks are listed in not_measured and excluded from ok; non-applicable ones in skipped; per-check detail in results. ground_tolerance >=0 (0.5) is the allowed gap above terrain, max_violations 1..512 (64) caps the reported list. Read only; use after game.input_inject or physics steps to catch objects that fell through, floated or exploded.",
     "access": "read",
     "tags": "observe|invariants|validation|terrain|collision|qa"
+  },
+  "observe.snapshot": {
+    "summary": "Write the current captured viewport frame to a JPEG file and return its luminance probe",
+    "notes": "path (required) must end in .jpg/.jpeg and its folder must exist; overwrite true replaces an existing file. width/height are accepted only if they equal the captured frame size (no resizing). Camera presets or poses are not supported and are rejected. Needs viewport.capture enabled and one rendered frame. Returns {path, format, bytes, width, height, probe}.",
+    "access": "read",
+    "tags": "observe|snapshot|screenshot|viewport|luminance|qa"
+  },
+  "game.trace": {
+    "summary": "Record and read a per-frame playtest trace (player pos/vel, events consumed, Rules v2 rules fired)",
+    "notes": "op start|stop|status|read (default status). start: max_frames 1..20000 (600) ring buffer, clears the old trace. read: since (cursor from the previous read, 0), limit 1..20000 (2000); returns {records[{frame,t,dt,player{pos,vel},input{virtual_active},events[{type,target,other}],rules[id],notes}],cursor,dropped,active}. dropped counts records the ring overwrote before you read them. Recorded by the game frame loop (Game::tickRuntime) in Studio Playtest and Player alike; this call never steps frames, so pair it with game.input_inject (duration_s) and wait. player.vel is the finite difference of positions; there is no grounded flag (the controller exposes none). Events are the ones the rule engine consumed: with no rules, components or timers configured the engine does not drain the queue and events stay absent. Authority: SceneWrite (start/stop change recorder state; one method name cannot split read ops).",
+    "tags": "game|trace|playtest|qa|bot|events|rules"
+  },
+  "scene.load": {
+    "summary": "Queue a level transition: the Player loads the scene on a later frame, Studio only reports the request",
+    "notes": "path (required): .rtp project; relative paths resolve against the current project folder; a missing file is an error. spawn [x,y,z] optional player spawn override (Player). Player: returns {queued,path,replaced_pending}; the load runs between frames, the Blackboard persistent scope survives (authored persistent defaults no longer overwrite live values), scene/entity scopes reset as on any project open. Studio: never replaces the author's open scene; returns {deferred_in_studio:true,path}, posts a scene.load_requested event, a HUD toast and a trace note. Same Rules v2 action: scene.load {path, spawn?}.",
+    "tags": "scene|load|level|transition|player"
+  },
+  "game.save_progress": {
+    "summary": "Write the Blackboard persistent scope and scene path to a progress slot (separate from the project file)",
+    "notes": "slot (required) must match ^[A-Za-z0-9_-]{1,32}$. File: SDL_GetPrefPath(RayTrophi, <project stem>)/saves/<slot>.json, written via temp file + rename, schema version 1. Returns {slot,path,version,variables,scene}. Same Rules v2 action: game.save {slot}.",
+    "tags": "game|save|progress|persistent"
+  },
+  "game.load_progress": {
+    "summary": "Restore the Blackboard persistent scope from a progress slot and queue its scene when it differs",
+    "notes": "slot (required). Corrupt JSON, wrong version or an invalid value is an error and leaves the Blackboard untouched. If the saved scene differs from the open project a scene.load is requested (Player loads it; Studio reports deferred_in_studio under scene_load); a missing scene file fails before any variable is restored. Returns {slot,variables,saved_at,scene_load}. Same Rules v2 action: game.load {slot}.",
+    "tags": "game|load|progress|persistent"
+  },
+  "game.list_progress": {
+    "summary": "List saved progress slots with version, scene and timestamp",
+    "notes": "Returns {slots[{slot,valid,version?,scene?,saved_at?}],directory}. valid=false marks a file that is not parseable JSON. Read only.",
+    "access": "read",
+    "tags": "game|progress|list"
+  },
+  "game.delete_progress": {
+    "summary": "Delete one progress slot file",
+    "notes": "slot (required). Unknown slot is an error. Only touches the per-game saves folder.",
+    "tags": "game|progress|delete"
+  },
+  "agent.get_diagnostics": {
+    "summary": "Read-only diagnostics: perf counters, rules v2 trigger counts, playtest state, rigid body and object counts, presentation tier, VRAM",
+    "notes": "max_perf_sections 0..1024 (64) caps the perf list. Each field comes from an existing reader; a source that cannot answer (for example VRAM without VK_EXT_memory_budget) is omitted and listed under unavailable, never reported as zero.",
+    "access": "read",
+    "tags": "agent|diagnostics|perf|rules|playtest|vram|qa"
   },
   "fluid.visual_samples": {
     "summary": "Read field-sample settings, publication status and an optional bounded sample page",
@@ -1804,12 +1928,16 @@
   },
   "player.operator": {
     "summary": "Control the Player operator console services: library, cameras and player appearance",
-    "notes": "Player only; UI and Python rt.player.operator use this same service. operation: status; console.open (config.page: games|settings|display|audio|camera|players)/console.close/console.status (the operator console; returns {open,page}; on Android it is shown only when opened this way); launcher.status/show/select/exit (launcher.exit quits the app via SDL_QUIT; Android kid launcher, the visible library/loading/pause screens as values: status returns {screen: playing|library|loading|pause, games, selected_index, project, muted, phase/progress/error while loading}; show config.screen library|pause|playing; select config.index starts opening that library card exactly like a tap; the Android Back button toggles playing and pause; other platforms fail); language.status/set (set config.locale to a code from language.status.available; persists operator locale, no gameplay changes); game.settings.status/apply/save/preset/restore/clear_paint/renew_balloons (gameplay settings, local per-project profiles, draft presets, restore schedules authored scene reload); library.refresh/add/remove/open (path for add/remove/open); camera.refresh/configure/preview/start/stop (configure rotation 0|90|180|270 = degrees clockwise that make the picture upright; calibration, preview and tracking use the upright size; a device or rotation change drops the calibration, a new mode with the same picture shape rescales the saved corners, another shape drops it; the preview is letterboxed into 640x360 with the aspect kept); calibration.save (v2, docs/dev/PLAYER_BODY_ROOM_MAPPING.md: config corners {back_left, back_right, front_right, front_left: [u,v] unmirrored camera pixels; front = floor edge nearest the camera}, room_size [width, depth] 0.2..30 m, optional camera_pitch_degrees/camera_roll_degrees -90..90; room X left->right, Z back(0)->front; refuses front-not-below-back, swapped left/right and non-convex corners; v1 files are not ready); calibration.placement (per current project: mode auto|manual, center [x,z] and yaw_degrees imply manual, step_scale 1..2 stretches foot positions only, reset true = auto/1; auto follows the scene camera home pose - room front edge faces it, centre where it looks on the floor; refused while the camera runs); status adds room_placement {mode, center, yaw_degrees, step_scale, mirror, saved, auto_source}, play_area {center, size, yaw_degrees} while tracking (null otherwise), calibration_summary {room_size, corners, coverage, camera_pitch_degrees, camera_roll_degrees}; camera mirror is ONE mirror for preview, positions and cutout; camera status while tracking has people, rejected and outside (beyond the calibrated floor + 0.5 m); display.configure/monitor; audio.configure; avatar.bind; appearance.camera; game.start/stop/reset. config is an object; unknown fields/operations fail. Library scans are asynchronous, deduplicated, depth <=6, <=50000 entries per root, <=4096 projects and <=16 roots. library.open schedules project.open outside the UI frame. Camera uses stable Windows MF symbolic device IDs and native modes, never silently switches devices. Preview is shared-memory only. Stop is asynchronous; settings cannot change while a camera worker runs. Tracking requires floor calibration and packaged model/runtime. Camera appearance uses existing video_card; avatar.bind requires character/person_id and a prepared mapping or saved profile. Avatar binding uses the existing external-pose solver. Operator settings are local to player_operator.json. Mutation failures from file I/O or existing services can leave partial results; errors are reported. This multi-operation endpoint requires Admin, SceneWrite, FilesRead and FilesWrite capabilities, including for status.",
+    "notes": "Player only; UI and Python rt.player.operator use this same service. operation: status; console.open (config.page: games|settings|display|audio|camera|players)/console.close/console.status (the operator console; returns {open,page}; on Android it is shown only when opened this way); launcher.status/show/select/exit (launcher.exit quits the app via SDL_QUIT; Android kid launcher, the visible library/loading/pause screens as values: status returns {screen: playing|library|loading|pause, games, selected_index, project, muted, phase/progress/error while loading}; show config.screen library|pause|playing; select config.index starts opening that library card exactly like a tap; the Android Back button toggles playing and pause; other platforms fail); language.status/set (set config.locale to a code from language.status.available; persists operator locale, no gameplay changes); game.settings.status/apply/save/preset/restore/clear_paint/renew_balloons (gameplay settings, local per-project profiles, draft presets, restore schedules authored scene reload); library.refresh/add/remove/open (path for add/remove/open); camera.refresh/configure/preview/start/stop (configure rotation 0|90|180|270 = degrees clockwise that make the picture upright; calibration, preview and tracking use the upright size; a device or rotation change drops the calibration, a new mode with the same picture shape rescales the saved corners, another shape drops it; the preview is letterboxed into 640x360 with the aspect kept); calibration.save (v2, docs/dev/PLAYER_BODY_ROOM_MAPPING.md: config corners {back_left, back_right, front_right, front_left: [u,v] unmirrored camera pixels; front = floor edge nearest the camera}, room_size [width, depth] 0.2..30 m, optional camera_pitch_degrees/camera_roll_degrees -90..90; room X left->right, Z back(0)->front; refuses front-not-below-back, swapped left/right and non-convex corners; v1 files are not ready); calibration.placement (per current project: mode auto|manual, center [x,z] and yaw_degrees imply manual, step_scale 1..2 stretches foot positions only, reset true = auto/1; auto follows the scene camera home pose - room front edge faces it, centre where it looks on the floor; refused while the camera runs); status adds room_placement {mode, center, yaw_degrees, step_scale, mirror, saved, auto_source}, play_area {center, size, yaw_degrees} while tracking (null otherwise), calibration_summary {room_size, corners, coverage, camera_pitch_degrees, camera_roll_degrees}; camera mirror is ONE mirror for preview, positions and cutout; camera status while tracking has people, rejected and outside (beyond the calibrated floor + 0.5 m); display.configure/monitor; audio.configure; avatar.bind; appearance.camera; game.start/stop/reset. config is an object; unknown fields/operations fail. Library scans are asynchronous, deduplicated, depth <=6, <=50000 entries per root, <=4096 projects and <=16 roots. library.open schedules project.open outside the UI frame. Camera uses stable Windows MF symbolic device IDs and native modes, never silently switches devices. Preview is shared-memory only. Stop is asynchronous; settings cannot change while a camera worker runs. Tracking requires floor calibration and packaged model/runtime. Camera appearance uses existing video_card; avatar.bind requires character/person_id and a prepared mapping or saved profile. Avatar binding uses the existing external-pose solver. Operator settings are local to player_operator.json. Mutation failures from file I/O or existing services can leave partial results; errors are reported. This multi-operation endpoint requires Admin, SceneWrite, FilesRead and FilesWrite capabilities, including for status. Camera match (2026-12-01, docs/dev/PLAYER_CAMERA_MATCH.md): calibration.camera_match {enabled?: bool, vfov_degrees?: 0 (estimate from the floor corners) or 20..110} - while tracking runs the scene camera takes the webcam's pose and vertical field of view, estimated from the saved floor calibration (homography, principal point = picture centre) and moved into the scene by the room placement (mirror and step_scale included); the game's authored camera is restored when the camera stops, matching is disabled or the game changes. Auto room placement keeps following the authored camera while matched. status adds camera_match {enabled, vfov_degrees, active, coverage, error, estimate {valid, error, focal_source, focal_px, vfov_degrees, position_room, forward_room, up_room, height_m, pitch_degrees, roll_degrees, depth_cm_per_px {back, front}}, issues [coverage_low (<30 % of the picture height), depth_coarse (> 3 cm per pixel at the back edge), pose_unknown, camera_height_implausible (outside 0.4..3.5 m: room size or corners do not match), fov_implausible, camera_tilted_sideways (> 8 deg roll)]} and card_light. appearance.card_light {value 0..1} sets and saves the camera card's scene light share (input.body_proxy_config card_ambient_tint).",
     "tags": "player|operator|console|library|camera|avatar|configuration",
     "related": "player.display|player.set_display|input.body_poses|anim.external_poses",
     "params": {
-      "operation": {"description": "Operation name; defaults to status"},
-      "config": {"description": "Operation-specific settings object"}
+      "operation": {
+        "description": "Operation name; defaults to status"
+      },
+      "config": {
+        "description": "Operation-specific settings object"
+      }
     }
   },
   "player.display": {
@@ -2837,6 +2965,12 @@
     "notes": "Water on surfaces is mass (kg/m2). stale=true means a wet surface waited for a fresh host copy and the budget did not run that frame.",
     "tags": "substance|thermal|water|evaporation|measure|verify|ledger",
     "related": "msf.fields"
+  },
+  "msf.ignite": {
+    "summary": "One-shot ignition: a short Thermal heat pulse on the surfaces within radius of a point, or on a whole object",
+    "notes": "Place by position [x,y,z] + radius (required: ignition is a coverage condition, the source must overlap the surface) or by entity (an object listed by msf.fields; radius optional, default its bounding radius). Implemented as an ephemeral Thermal force field (sphere, falloff radius = radius, inner = half) that relaxes the surface toward ambient + delta_kelvin (default 900) for duration_s (default 1, sim time), then expires by its own end_frame; expired ones are removed on the next call. Whether the surface then burns is the substance's call (ignition_kelvin, fuel). Fails with 'no MSF domain in scene' when no object carries a Material State Field. Reply: field name, resolved position/radius, start_frame/end_frame, fields_in_scene.",
+    "tags": "substance|thermal|burn|ignite|fire|oneshot",
+    "related": "msf.fields|forcefield.create"
   },
   "msf.fields": {
     "summary": "Report the live material state fields (temperature, surface water kg/m2, char, mass) per object",
@@ -7324,6 +7458,12 @@
     "tags": "clouds|measure|diagnostics|atmosphere",
     "related": "world.sample_clouds|world.get_clouds"
   },
+  "world.trigger_lightning": {
+    "summary": "Fire one lightning flash now (optionally aimed at a ground point) through the normal bolt producer",
+    "notes": "Lightning is time-driven by lightning.rate_per_minute; this adds ONE flash starting at the current cloud time, claiming one of the four lanes for the flash duration (it preempts that lane's regular event). position [x,y,z] (only x,z used) makes a ground strike hosted by the nearest storm cell; without it a cell is chosen by lightning weight. intensity multiplies lightning.intensity. Needs lightning.enabled, storms.enabled, an enabled cloud layer and a live storm cell, else the error names the missing prerequisite; rate_per_minute 0 is allowed. The flash is only seen while the cloud clock advances (paused Studio timeline shows nothing). Verify with world.cloud_stats backends[].lightning (poll). Forced flashes do not drive thunder audio.",
+    "tags": "clouds|lightning|storm|oneshot|atmosphere",
+    "related": "world.cloud_stats|world.set_clouds"
+  },
   "world.sample_clouds": {
     "summary": "Measure the cloud field on the GPU: density (1/m), precipitation (mm/h / form / near-camera drop state) at points, or transmittance along segments",
     "notes": "Runs the SAME cloudDensity() the renderers use (shaders/cloud_common.glsl) -- no CPU mirror. mode density|base_density need points [[x,y,z],...] in scene metres; transmittance needs segments [[[ax,ay,az],[bx,by,bz]],...] and integrates with `steps` midpoint samples. mode precipitation returns the local rain/snow rate (mm/h, cloudPrecipAt: layer 0 weather-map B channel under cloud, slanted by wind, virga cut) at points. mode precipitation_form returns the dominant precipitation FORM per point as an id plus `forms` names (none|rain|drizzle|snow|sleet|graupel|hail|freezing_rain|ice_pellets): it follows the column through the climate temperature profile (snow above the freezing level, a sleet band, rain below; freezing rain / ice pellets under an inversion; graupel/hail in storm-cell updrafts; drizzle from shallow stratiform cloud) -- docs/dev/ATMOSPHERE_PRECIP_TYPES.md. backend render|viewport picks the device (both must agree: same shader, same packet). Works with clouds off (measures 0). mode volume_sdf returns the storm cell VOLUME signed distance at points (m, negative inside the cloud surface; 1e6 outside every volume box or with volumes off) -- docs/dev/ATMOSPHERE_CLOUD_VOLUMES.md; compare it with the generator's shape, density only says how much cloud the marcher sees. mode near_precip returns per point the state the near-camera drops are DRAWN from (shaders/near_precip.glsl, the same function the RT callable and RayFusion cloud_scene call; docs/dev/ATMOSPHERE_NEAR_PRECIP.md): points[] {rate_mm_h, dominant_form, forms [{form, share, number_density_per_m3, drawn}] (the two largest shares; the second is drawn above 5%), number_density_per_m3 (drawn total), streak_length_m (= |fall + surface wind| x shutter_s), fall_speed_mps, radius_m, near_range_m = curtain_start_m (camera rays' curtain march starts there; 0 = near drops off)} plus top-level shutter_s. Sample at the camera position to see why drops are (not) there: no rate at the camera = no drops, by design (rain comes from the atmosphere only; the old manual weather overlay is gone).",
@@ -8220,7 +8360,7 @@
   },
   "paint.wet_demo": {
     "summary": "Prepare and run the seeded balloon paint room, or read every-frame burst cost windows",
-    "notes": "Shared core for Python rt.paint.wet_demo and IPC. operation configure takes config surfaces (four flat mesh names), resolution 32..2048, seed 0..2147483647, balloons 3..24, particles_per_balloon 32..8192 (product <=131072), interval_min/max seconds (2 <= min <= max <=30), autostart boolean. Prepares CPU/GPU atlas once before any event, reserves pools and warms collisions. Requires the four BalloonPaintRed/Blue/Yellow/Green fixture systems with four analytic colliders and no domains. status reads CPU counters without GPU wait; start/stop control automatic scheduling; burst config count integer 1..3 triggers a one-shot group of random balloons. pop bursts ONE chosen balloon: config is exactly one of balloon (id from status) or screen ([x, y] in 0..1 of the window, origin top-left; the nearest inflated balloon within 0.4 m of the camera ray through that point). The result adds popped = that balloon id, or -1 when nothing was under the point or the balloon is not inflated (not an error, no event). Player mouse input uses operation pointer (action down/move/up/wheel/cancel, optional screen and owner; wheel delta -100..100). interaction config mode pop|carry changes controls without rebuilding pools; configure interaction_mode defaults carry for mesh visuals, pop for particle fallback; explicit legacy pop remains supported. Carry is mesh-only; wheel moves camera depth, up moves then pops at the accepted world position, cancel never pops. Pointer returns held/owner/depth/moved/popped, other operations retain full status. Status adds interaction and balloons[].held. F5 debug camera keeps mouse input. Static flat meshes constrain carry with a cached swept sphere; world pointer accepts position [x,y,z] instead of screen, optional balloon id on down, and uses the same collision/move/pop core. Operation body takes optional boolean enabled; configure body_controls defaults false and is saved. With body controls enabled, fresh world l_wrist/r_wrist packets drive single-hand touch (0.24s), two-hand opposite-side grip (0.12s), midpoint carry and deliberate two-hand separation release (0.15s). Missing/low-confidence hands freeze and cancel after 0.8s, never pop; held identity cannot be stolen. Status body_interaction exposes phases and counters. Real and synthetic input.set_body_poses use this same path. A popped balloon comes back at a new position after config respawn_seconds (0.25..60, default 3.5) game seconds. Flat mesh balloons inflate from 8 percent size with a gentle overshoot and squash/stretch over config birth_seconds (0..3, default 0.75; 0 is instant). Appearance only: burst size and paint budget stay unchanged. Status balloons add birth_active and visual_scale (local XYZ multipliers relative to target size). Birth runs with bob/drift disabled and returns exactly to identity; the legacy particle fallback stays instant, with or without autostart. stop leaves droplets and wet paint settling. reset_balloons renews only popped balloons without clearing paint, cancels pending finale cascade/reset, and preserves the automatic mode. Events contain following-three-game-second maxima recorded every simulation clock tick; simulation_ms excludes texture publication/render/present, frame_interval_ms is the supplied clock dt, not a GPU timer. Windows may overlap. configure without surfaces (and without resolution) paints the scene's existing wet paint surfaces with their own settings and splat rules - the form the project's game design (paint.wet_design) saves; configure with surfaces builds those surfaces itself with the room look and replaces all wet surfaces. A project saves the prepared demo under game_design; a .balloons.json sidecar is only the fallback when the project has none. Paint itself is never serialized. preparation failure stops partial configuration. All operations require SceneWrite at the command endpoint. set_collider (2026-11-16, works before configure): config {object, mode none|aabb|obb|mesh_sdf, sdf_resolution_mode 0|1|2 = 32/64/128} writes the SAME existing simulation collider (ParticleColliderDesc, source_name = object, so it follows the object) into all four droplet systems as '<object> PaintCollider'; none removes it. It is saved with the particle systems, not in the game design. mesh_sdf cooks asynchronously per system; configure refuses while any enabled collider of the droplet systems is still cooking (GPU-required pools), and a project load waits for the cook before preparing the demo (paint.wet_design status 'waiting for collider SDF: <name>'). Every result carries colliders: [{name, object, mode, enabled, sdf_resolution_mode, ready, in_all_systems, managed}] - every collider of the droplet systems, hand-made ones included. config pop_sound = an audio source id: each popped balloon plays its asset once at the balloon position through audio.play_at (independent voices, so simultaneous pops do not cut each other, slight random pitch 0.92..1.08); status reports pop_sounds_played / pop_sounds_dropped / pop_sound_error, and a missing or dropped sound never fails a pop. reset (2026-11-16): clean room - wet paint cleared, every popped balloon respawned, pools kept (no re-warm); drops still in flight land within their 2.8 s lifetime, so the paint is cleared once more 3 s later. Without a prepared demo it only clears the paint. The Player F9 attendant key and the game session's end (action room.reset) use the same reset. config size_min/size_max (0.3..2.0, default 1/1): every respawn picks a size; the balloon mesh is its geometry times size (the mesh transform's own scale is dropped, rotation kept, so sizes never compound across save/load), the pick radius scales with it, drops = particles_per_balloon * size^2 (min 32; the budget is balloons * particles_per_balloon * size_max^2 <= 131072), spawn spread scales with size and the pop sound pitch is size^-0.7 (times the 0.92..1.08 spread). Per-drop splat radius stays the global paint.wet_set_splat radius. idle_reset_seconds (0 = off, else 10..3600): reset after that long without a PLAYER pop (pop / burst operations) once something was popped; attract-mode pops paint but do not count as activity. Status adds per-balloon size, per-event drops/size, resets, dirty, idle_seconds. config colors (2026-11-17): 2..8 LINEAR [r,g,b] 0..1 (as material base_color); default 8 vivid colours (red, orange, yellow, lime, turquoise, blue, purple, hot pink) with secondary channels near 0 (linear 0.08 is 31 % on screen). Colour c drops come from droplet system kSystems[c % 4] (a system carries several profiles, named 'Paint Drops #RRGGBB' so a changed palette never reuses an old profile); the paint colour is the drop profile's colour. Status adds palette; balloon color is an index into it. Surprise balloons (2026-11-17): config surprise_chance 0..0.5 (default 0.1) - each respawn rolls; a surprise mesh balloon is gold metal (base_color [1,0.62,0.08] linear, metallic 1; every respawn sets metallic back to 0 for a normal one), a particle balloon uses the 'Balloon Surprise Gold' profile. Its pop throws 1.5x drops, each in a random palette colour (rainbow paint; a drop goes to the droplet system that holds its colour's profile), spawns 220 confetti cards in the BalloonConfetti CPU system (quads, light gravity, strong drag, NO collision events so confetti never paints; since 2026-11-17 it bounces off the room, see sparkles) and plays surprise_sound (an audio source id) or, without one, pop_sound 1.25x higher. Status adds per-balloon surprise, per-event surprise, surprise_pops. Shared room goal (2026-11-17): config room_goal (0 = off, else 0.05..1, default 0.5) = the fraction of paintable texels that counts as a full room; coverage is measured twice a second (paint.wet_coverage's reduction) and room_progress = ratio / room_goal. At 25/50/75 % a show of 1/2/3 confetti bursts in the air, at 100 % confetti rain over the room, four bursts and every inflated balloon popping in a cascade (0.18 s apart); celebrate_sound (audio source id, optional) plays at the room centre, pitch rising per level. finale_reset_seconds (0 = never, else 3..120, default 10) then resets the room (paint, balloons, progress). No flashes. Each show is an event {type: milestone, level, room_progress}. Status adds room_progress, milestones (0..4), shows, finale_cascade_left. Floating (2026-11-17): float_amplitude (0..0.5 m, default 0.08) bob and drift_speed (0..1 m/s, default 0.12; divided by sqrt(size)) wander steering off the spawn volume's walls and other balloons; mesh balloons only, transforms pushed at 30 Hz (translation + size scale, never the material); status motion_ms_max / motion_pushes. Spawn volume: spawn_min/spawn_max [x,y,z] (together, >= 0.2 m per axis) or, without them, automatic from the union of the wet paint surfaces' bounds - 0.9 m in from the walls, 0.8 m above the floor, 1.0 m under the ceiling (fallback: the old fixed 8 m room box). Status spawn_min/spawn_max/spawn_auto. Body play area (2026-11-29): with body_controls on and Player tracking a calibrated floor (Input::bodyPlayArea), balloons are born and drift inside that floor 0.35 m in from its edges, between max(0.5, body_reach_height - 0.7) and body_reach_height (config, 0.8..2.5 m, default 1.7); authored spawn_positions are ignored then. Status spawn_now {min, max, source room_auto|config|play_area}. Sparkles (2026-11-17): config sparkles (integer 0..400, default 90, 0 = off) firework sparks per surprise pop and per milestone burst, in the CPU system BalloonSparkles (additive, white-hot core cooling to a random palette colour or gold, emission only decays - no strobe), and sparkle_trails (boolean, default true): 30 times a second every live spark leaves a 0.3 s fading dot in BalloonSparkleTrails. Confetti and sparkles BOUNCE off mirrored copies of every collider of the first droplet system (confetti restitution 0.12 friction 0.7, sparkles 0.35/0.3; replaced on configure and on set_collider; mesh_sdf cooks per system) and record no events, so they never paint; trails have no colliders. 2026-11-18: sparkles and trails draw ONLY as additive billboards (render_in_raytrace false - the RT instance bridge gave the system one orange material that saturated to white and hid the colour); heads 0.11 m, trails in the spark's own colour 0.45 s; a head whose velocity jumps more than gravity+drag explain (> 1.5 m/s, at most 2 per spark) bounced and throws 6 impact sparks off the surface; heads shed glitter (12 % per trail tick, 2.2..3.2 s, four dimming glints ~1.3..1.8 Hz, own phase each). The demo replaces its profile curves on configure (a saved project keeps no stale look). Status effects adds glitter_spawned, impacts, impact_sparks. Paint drop sparks (2026-11-18): config drop_sparks 0..1 (default 0.25, 0 = off) = chance that a sampled paint drop contact throws 3 sparks off the surface in the drop's colour (no trails, at most 96 sparks per frame). Contacts come from the drop GHOSTS (see drop_trails): a ghost that vanishes before its lifetime ended died on a collider, so its drop landed there; sparks fly back opposite the arrival direction (ghosts exist when drop_trails or drop_sparks > 0). Since 2026-11-18 nothing is read from the GPU: the first version downloaded the droplets' device event slots each frame (31 ms on the first pop in a fresh process, ~5 ms every frame after - synchronous transfers on the simulation context waited for frame work). The effects now live in Paint/BalloonEffects.cpp; mirrored SDF colliders SHARE the droplet collider's cooked grid (no second bake). Status effects adds drop_contacts_seen (ghost deaths), drop_sparks_spawned. Each event adds stage maxima: demo_tick_ms_max, fx_contacts_ms_max, fx_drop_trails_ms_max, fx_sparkles_ms_max, effects_step_ms_max, droplet_step_ms_max (next to paint_ms_max). Colour-true look (2026-11-18): every spark, trail, drop spark and glitter profile is ALPHA blended in the palette colour (no white core) with emission above 1 - the shader outputs rgb * emission and the palette's secondary channels are ~0, so the hue holds: heads/impact/drop sparks 3, sparkle trails 2, drop trails 1.6, each decaying to 0.3x with age; glitter pulses 1..4. The additive white-hot look read as white in a lit room; emission 1 lost the glow. Confetti shrinks away over its last 20 %. config drop_trails (boolean, default true): paint drops leave 0.3 s trail dots in their colour - every 8th drop the demo spawns gets an invisible CPU twin in BalloonDropGhosts (the droplets' gravity and drag, Die on the mirrored colliders, emitter_only so it simulates but is never drawn, at most 600 alive) and the trail follows the twin, two dots per 1/30 s; nothing is read back from the GPU (the first version used syncHostState on the droplet systems every frame: +36 ms simulation with 3 balloons in the air). Status effects adds drop_trail_spawned, ghosts_spawned and a BalloonDropGhosts row in systems. BUDGETS (2026-11-18, supersede the numbers above): the first cut peaked at 12.8k live trail particles and +12 ms simulation in the Player (3 balloons at once; frame rate halved). Now: sparkle trail dots 0.2 s (impact 0.12 s), drop trail dots 0.15 s and ~256 per tick, glitter 5 % per head per trail tick living 1.2..1.8 s with TWO glints (1.1..1.7 Hz), 4 sparks per sparkle bounce, at most 48 drop sparks per frame, and a hard cap: no trail dot or glitter is spawned while BalloonSparkleTrails holds 3000 live particles. The finale confetti rain starts 0.3..0.6 m above spawn_max inside spawn_min/max x/z (it used to start at a fixed y 3.0..3.3, above a low ceiling). Status effects = {systems: {BalloonConfetti|BalloonSparkles|BalloonSparkleTrails: {alive, min_y (lowest live particle, null when none), colliders, colliders_ready}}, sparkles_spawned, trail_spawned}. Pop shape (2026-11-18): drops no longer leave as an even sphere. config burst_clumpiness 0..1 (default 0.7; 0 = even fine spray only) and burst_jets_max integer 3..24 (default 10). Each pop draws (from the demo seed) a tear direction (that side up to 1.4x faster, far side 0.6x), a fine-spray share ~(1-clumpiness)*U(0.75,1.25)+0.06, 1..3 heavy slow blobs (2..5 % of the drops each, falling, size 1.3..1.9), and 3..burst_jets_max ligaments whose drop shares are gamma(0.6)-distributed (very unequal); along a ligament tip beads fly faster and larger, beads come in geometric clumps of 1..8 co-moving drops (a clump lands as one thick splat, since the splat radius is fixed). A surprise balloon colours a whole clump alike. Speeds are capped at 12 m/s. Per-balloon event entries add burst {jets, blobs, clumps, jet_drops, blob_drops, spray_drops, heaviest_jet_share, tear}. Code: Paint::balloonBurstPattern (BalloonEffects.cpp).",
+    "notes": "Shared core for Python rt.paint.wet_demo and IPC. operation configure takes config surfaces (four flat mesh names), resolution 32..2048, seed 0..2147483647, balloons 3..24, particles_per_balloon 32..8192 (product <=131072), interval_min/max seconds (2 <= min <= max <=30), autostart boolean. Prepares CPU/GPU atlas once before any event, reserves pools and warms collisions. Requires the four BalloonPaintRed/Blue/Yellow/Green fixture systems with four analytic colliders and no domains. status reads CPU counters without GPU wait; start/stop control automatic scheduling; burst config count integer 1..3 triggers a one-shot group of random balloons. pop bursts ONE chosen balloon: config is exactly one of balloon (id from status) or screen ([x, y] in 0..1 of the window, origin top-left; the nearest inflated balloon within 0.4 m of the camera ray through that point). The result adds popped = that balloon id, or -1 when nothing was under the point or the balloon is not inflated (not an error, no event). Player mouse input uses operation pointer (action down/move/up/wheel/cancel, optional screen and owner; wheel delta -100..100). interaction config mode pop|carry changes controls without rebuilding pools; configure interaction_mode defaults carry for mesh visuals, pop for particle fallback; explicit legacy pop remains supported. Carry is mesh-only; wheel moves camera depth, up moves then pops at the accepted world position, cancel never pops. Pointer returns held/owner/depth/moved/popped, other operations retain full status. Status adds interaction and balloons[].held. F5 debug camera keeps mouse input. Static flat meshes constrain carry with a cached swept sphere; world pointer accepts position [x,y,z] instead of screen, optional balloon id on down, and uses the same collision/move/pop core. Operation body takes optional boolean enabled; configure body_controls defaults false and is saved. With body controls enabled, fresh world l_wrist/r_wrist packets drive single-hand touch (0.24s), two-hand opposite-side grip (0.12s), midpoint carry and deliberate two-hand separation release (0.15s). Missing/low-confidence hands freeze and cancel after 0.8s, never pop; held identity cannot be stolen. Status body_interaction exposes phases and counters. Real and synthetic input.set_body_poses use this same path. A popped balloon comes back at a new position after config respawn_seconds (0.25..60, default 3.5) game seconds. Flat mesh balloons inflate from 8 percent size with a gentle overshoot and squash/stretch over config birth_seconds (0..3, default 0.75; 0 is instant). Appearance only: burst size and paint budget stay unchanged. Status balloons add birth_active and visual_scale (local XYZ multipliers relative to target size). Birth runs with bob/drift disabled and returns exactly to identity; the legacy particle fallback stays instant, with or without autostart. stop leaves droplets and wet paint settling. reset_balloons renews only popped balloons without clearing paint, cancels pending finale cascade/reset, and preserves the automatic mode. Events contain following-three-game-second maxima recorded every simulation clock tick; simulation_ms excludes texture publication/render/present, frame_interval_ms is the supplied clock dt, not a GPU timer. Windows may overlap. configure without surfaces (and without resolution) paints the scene's existing wet paint surfaces with their own settings and splat rules - the form the project's game design (paint.wet_design) saves; configure with surfaces builds those surfaces itself with the room look and replaces all wet surfaces. A project saves the prepared demo under game_design; a .balloons.json sidecar is only the fallback when the project has none. Paint itself is never serialized. preparation failure stops partial configuration. All operations require SceneWrite at the command endpoint. set_collider (2026-11-16, works before configure): config {object, mode none|aabb|obb|mesh_sdf, sdf_resolution_mode 0|1|2 = 32/64/128} writes the SAME existing simulation collider (ParticleColliderDesc, source_name = object, so it follows the object) into all four droplet systems as '<object> PaintCollider'; none removes it. It is saved with the particle systems, not in the game design. mesh_sdf cooks asynchronously per system; configure refuses while any enabled collider of the droplet systems is still cooking (GPU-required pools), and a project load waits for the cook before preparing the demo (paint.wet_design status 'waiting for collider SDF: <name>'). Every result carries colliders: [{name, object, mode, enabled, sdf_resolution_mode, ready, in_all_systems, managed}] - every collider of the droplet systems, hand-made ones included. config pop_sound = an audio source id: each popped balloon plays its asset once at the balloon position through audio.play_at (independent voices, so simultaneous pops do not cut each other, slight random pitch 0.92..1.08); status reports pop_sounds_played / pop_sounds_dropped / pop_sound_error, and a missing or dropped sound never fails a pop. reset (2026-11-16): clean room - wet paint cleared, every popped balloon respawned, pools kept (no re-warm); drops still in flight land within their 2.8 s lifetime, so the paint is cleared once more 3 s later. Without a prepared demo it only clears the paint. The Player F9 attendant key and the game session's end (action room.reset) use the same reset. config size_min/size_max (0.3..2.0, default 1/1): every respawn picks a size; the balloon mesh is its geometry times size (the mesh transform's own scale is dropped, rotation kept, so sizes never compound across save/load), the pick radius scales with it, drops = particles_per_balloon * size^2 (min 32; the budget is balloons * particles_per_balloon * size_max^2 <= 131072), spawn spread scales with size and the pop sound pitch is size^-0.7 (times the 0.92..1.08 spread). Per-drop splat radius stays the global paint.wet_set_splat radius. idle_reset_seconds (0 = off, else 10..3600): reset after that long without a PLAYER pop (pop / burst operations) once something was popped; attract-mode pops paint but do not count as activity. Status adds per-balloon size, per-event drops/size, resets, dirty, idle_seconds. config colors (2026-11-17): 2..8 LINEAR [r,g,b] 0..1 (as material base_color); default 8 vivid colours (red, orange, yellow, lime, turquoise, blue, purple, hot pink) with secondary channels near 0 (linear 0.08 is 31 % on screen). Colour c drops come from droplet system kSystems[c % 4] (a system carries several profiles, named 'Paint Drops #RRGGBB' so a changed palette never reuses an old profile); the paint colour is the drop profile's colour. Status adds palette; balloon color is an index into it. Surprise balloons (2026-11-17): config surprise_chance 0..0.5 (default 0.1) - each respawn rolls; a surprise mesh balloon is gold metal (base_color [1,0.62,0.08] linear, metallic 1; every respawn sets metallic back to 0 for a normal one), a particle balloon uses the 'Balloon Surprise Gold' profile. Its pop throws 1.5x drops, each in a random palette colour (rainbow paint; a drop goes to the droplet system that holds its colour's profile), spawns 220 confetti cards in the BalloonConfetti CPU system (quads, light gravity, strong drag, NO collision events so confetti never paints; since 2026-11-17 it bounces off the room, see sparkles) and plays surprise_sound (an audio source id) or, without one, pop_sound 1.25x higher. Status adds per-balloon surprise, per-event surprise, surprise_pops. Shared room goal (2026-11-17): config room_goal (0 = off, else 0.05..1, default 0.5) = the fraction of paintable texels that counts as a full room; coverage is measured twice a second (paint.wet_coverage's reduction) and room_progress = ratio / room_goal. At 25/50/75 % a show of 1/2/3 confetti bursts in the air, at 100 % confetti rain over the room, four bursts and every inflated balloon popping in a cascade (0.18 s apart); celebrate_sound (audio source id, optional) plays at the room centre, pitch rising per level. finale_reset_seconds (0 = never, else 3..120, default 10) then resets the room (paint, balloons, progress). No flashes. Each show is an event {type: milestone, level, room_progress}. Status adds room_progress, milestones (0..4), shows, finale_cascade_left. Floating (2026-11-17): float_amplitude (0..0.5 m, default 0.08) bob and drift_speed (0..1 m/s, default 0.12; divided by sqrt(size)) wander steering off the spawn volume's walls and other balloons; mesh balloons only, transforms pushed at 30 Hz (translation + size scale, never the material); status motion_ms_max / motion_pushes. Spawn volume: spawn_min/spawn_max [x,y,z] (together, >= 0.2 m per axis) or, without them, automatic from the union of the wet paint surfaces' bounds - 0.9 m in from the walls, 0.8 m above the floor, 1.0 m under the ceiling (fallback: the old fixed 8 m room box). Status spawn_min/spawn_max/spawn_auto. Body play area (2026-11-29): with body_controls on and Player tracking a calibrated floor (Input::bodyPlayArea), balloons are born and drift inside that floor 0.35 m in from its edges, between max(0.5, body_reach_height - 0.7) and body_reach_height (config, 0.8..2.5 m, default 1.7); authored spawn_positions are ignored then. Status spawn_now {min, max, source room_auto|config|play_area}. Sparkles (2026-11-17): config sparkles (integer 0..400, default 90, 0 = off) firework sparks per surprise pop and per milestone burst, in the CPU system BalloonSparkles (additive, white-hot core cooling to a random palette colour or gold, emission only decays - no strobe), and sparkle_trails (boolean, default true): 30 times a second every live spark leaves a 0.3 s fading dot in BalloonSparkleTrails. Confetti and sparkles BOUNCE off mirrored copies of every collider of the first droplet system (confetti restitution 0.12 friction 0.7, sparkles 0.35/0.3; replaced on configure and on set_collider; mesh_sdf cooks per system) and record no events, so they never paint; trails have no colliders. 2026-11-18: sparkles and trails draw ONLY as additive billboards (render_in_raytrace false - the RT instance bridge gave the system one orange material that saturated to white and hid the colour); heads 0.11 m, trails in the spark's own colour 0.45 s; a head whose velocity jumps more than gravity+drag explain (> 1.5 m/s, at most 2 per spark) bounced and throws 6 impact sparks off the surface; heads shed glitter (12 % per trail tick, 2.2..3.2 s, four dimming glints ~1.3..1.8 Hz, own phase each). The demo replaces its profile curves on configure (a saved project keeps no stale look). Status effects adds glitter_spawned, impacts, impact_sparks. Paint drop sparks (2026-11-18): config drop_sparks 0..1 (default 0.25, 0 = off) = chance that a sampled paint drop contact throws 3 sparks off the surface in the drop's colour (no trails, at most 96 sparks per frame). Contacts come from the drop GHOSTS (see drop_trails): a ghost that vanishes before its lifetime ended died on a collider, so its drop landed there; sparks fly back opposite the arrival direction (ghosts exist when drop_trails or drop_sparks > 0). Since 2026-11-18 nothing is read from the GPU: the first version downloaded the droplets' device event slots each frame (31 ms on the first pop in a fresh process, ~5 ms every frame after - synchronous transfers on the simulation context waited for frame work). The effects now live in Paint/BalloonEffects.cpp; mirrored SDF colliders SHARE the droplet collider's cooked grid (no second bake). Status effects adds drop_contacts_seen (ghost deaths), drop_sparks_spawned. Each event adds stage maxima: demo_tick_ms_max, fx_contacts_ms_max, fx_drop_trails_ms_max, fx_sparkles_ms_max, effects_step_ms_max, droplet_step_ms_max (next to paint_ms_max). Colour-true look (2026-11-18): every spark, trail, drop spark and glitter profile is ALPHA blended in the palette colour (no white core) with emission above 1 - the shader outputs rgb * emission and the palette's secondary channels are ~0, so the hue holds: heads/impact/drop sparks 3, sparkle trails 2, drop trails 1.6, each decaying to 0.3x with age; glitter pulses 1..4. The additive white-hot look read as white in a lit room; emission 1 lost the glow. Confetti shrinks away over its last 20 %. config drop_trails (boolean, default true): paint drops leave 0.3 s trail dots in their colour - every 8th drop the demo spawns gets an invisible CPU twin in BalloonDropGhosts (the droplets' gravity and drag, Die on the mirrored colliders, emitter_only so it simulates but is never drawn, at most 600 alive) and the trail follows the twin, two dots per 1/30 s; nothing is read back from the GPU (the first version used syncHostState on the droplet systems every frame: +36 ms simulation with 3 balloons in the air). Status effects adds drop_trail_spawned, ghosts_spawned and a BalloonDropGhosts row in systems. BUDGETS (2026-11-18, supersede the numbers above): the first cut peaked at 12.8k live trail particles and +12 ms simulation in the Player (3 balloons at once; frame rate halved). Now: sparkle trail dots 0.2 s (impact 0.12 s), drop trail dots 0.15 s and ~256 per tick, glitter 5 % per head per trail tick living 1.2..1.8 s with TWO glints (1.1..1.7 Hz), 4 sparks per sparkle bounce, at most 48 drop sparks per frame, and a hard cap: no trail dot or glitter is spawned while BalloonSparkleTrails holds 3000 live particles. The finale confetti rain starts 0.3..0.6 m above spawn_max inside spawn_min/max x/z (it used to start at a fixed y 3.0..3.3, above a low ceiling). Status effects = {systems: {BalloonConfetti|BalloonSparkles|BalloonSparkleTrails: {alive, min_y (lowest live particle, null when none), colliders, colliders_ready}}, sparkles_spawned, trail_spawned}. Pop shape (2026-11-18): drops no longer leave as an even sphere. config burst_clumpiness 0..1 (default 0.7; 0 = even fine spray only) and burst_jets_max integer 3..24 (default 10). Each pop draws (from the demo seed) a tear direction (that side up to 1.4x faster, far side 0.6x), a fine-spray share ~(1-clumpiness)*U(0.75,1.25)+0.06, 1..3 heavy slow blobs (2..5 % of the drops each, falling, size 1.3..1.9), and 3..burst_jets_max ligaments whose drop shares are gamma(0.6)-distributed (very unequal); along a ligament tip beads fly faster and larger, beads come in geometric clumps of 1..8 co-moving drops (a clump lands as one thick splat, since the splat radius is fixed). A surprise balloon colours a whole clump alike. Speeds are capped at 12 m/s. Per-balloon event entries add burst {jets, blobs, clumps, jet_drops, blob_drops, spray_drops, heaviest_jet_share, tear}. Code: Paint::balloonBurstPattern (BalloonEffects.cpp). Body proxy (2026-12-01, docs/dev/PLAYER_BODY_PROXY.md): body controls ALWAYS run on Jolt (enabling body on a demo prepared without jolt_motion builds the Jolt motion around the live balloons; disabling drops it unless jolt_motion). Tracked people are kinematic capsules (input.body_proxies) moved with MoveKinematic, speed-capped, that push balloons; the wrist swipe sweep is gone - a pop bone (body_pop_bones hands|hands_head|all, default hands = forearms) touching a balloon with closing speed >= body_pop_speed (0.3..6 m/s, default 1.8 since 2026-12-01) pops it - only when the person is steady (input.body_proxies), the hand's own smoothed tip speed also reaches body_pop_speed, and the balloon is not the one this person is reaching for (touch/grip pending); slower contact pushes. hand_contact auto|solid|sensor (auto: carry -> sensor hands that never push so the two-hand grip still forms, pop -> solid). The single-hand 0.24 s dwell pop and the two-hand carry are unchanged. jolt_drop_cycle (bool, default false): the old periodic let-go-and-fall phase; false = hover at home with a float_amplitude bob of period 3 + 1.5*size s (the scripted-motion look). The held balloon now moves with MoveKinematic inside the physics step (no teleport). Operation body_proxy: partial {jolt_drop_cycle, hand_contact, body_pop_speed, body_pop_bones}, empty reads; returns {physics{enabled, bodies, sensor_bones, created, settled, capped_steps, contacts, new_contacts, max_closing_speed, restarts}, the four fields, sensor_bones, pops, pushes, slow_touches, unsteady_skips, reach_skips, last_pop_speed, last_pop_bone}; status adds body_proxy (same shape).",
     "params": {
       "operation": {
         "type": "string",
@@ -8330,5 +8470,197 @@
     "notes": "Read-only. design is the document saved under the project key game_design (null when the scene has no wet paint surface and no prepared demo): wet_paint.surfaces [{object, material_id, resolution, settings}], wet_paint.splat, balloon_demo (the demo config without surfaces/resolution; on load the demo paints the surfaces restored from wet_paint). There is no second copy: it is read from the live atlas and demo, so paint.wet_add_surface / wet_set_settings / wet_set_splat / wet_demo configure and the Studio Game Design panel all change it. pending = a just-opened project's document is queued and the shared simulation clock applies it on its next tick (Studio and Player); status = the last apply report ('applied: N paint surface(s)' or the objects that could not be restored, e.g. renamed). The project's game_design wins over a .balloons.json sidecar; the sidecar is only read by the Player when the project has none. Paint itself is session state and is never saved.",
     "tags": "paint|wet|game|design|project|save|load",
     "related": "paint.wet_demo|paint.wet_status|project.save|project.open"
+  },
+  "physics.add_constraint": {
+    "summary": "Create a joint (fixed, hinge, slider or distance) between two named rigid bodies",
+    "notes": "Definitions are stored by id and rebuilt in Jolt at the start of the next physics step once both bodies exist, so a joint survives resets; read list_constraints live/value to see whether it is built. body_b omitted or empty attaches body_a to the world. anchor/anchor_b/axis are world space. limits {min,max}: radians for hinge, metres for slider. Unknown keys and wrong types return an error. Triggers are not physics.* - a trigger volume is the TriggerVolume component (game.components).",
+    "tags": "physics|joint|constraint|hinge|slider|distance|door",
+    "related": "physics.list_constraints|physics.set_constraint_motor|physics.remove_constraint",
+    "params": {
+      "id": {
+        "description": "Unique constraint id",
+        "type": "string",
+        "required": true
+      },
+      "type": {
+        "description": "Joint kind",
+        "type": "string",
+        "required": true,
+        "enum": "fixed|hinge|slider|distance"
+      },
+      "body_a": {
+        "description": "Scene node name of the first rigid body",
+        "type": "string",
+        "required": true
+      },
+      "body_b": {
+        "description": "Second body; empty = world",
+        "type": "string"
+      },
+      "anchor": {
+        "description": "World pivot (point on A for distance)",
+        "type": "array",
+        "required": true
+      },
+      "anchor_b": {
+        "description": "Distance only: world point on B",
+        "type": "array"
+      },
+      "axis": {
+        "description": "World hinge axis or slider direction",
+        "type": "array"
+      },
+      "limits": {
+        "description": "{min,max} hinge radians / slider metres",
+        "type": "object"
+      },
+      "min_distance": {
+        "description": "Distance joint minimum length (<0 = current)",
+        "type": "number"
+      },
+      "max_distance": {
+        "description": "Distance joint maximum length (<0 = current)",
+        "type": "number"
+      },
+      "motor_max_force": {
+        "description": "Motor force (N) or torque (N*m), default 1000",
+        "type": "number"
+      }
+    }
+  },
+  "physics.remove_constraint": {
+    "summary": "Remove a joint by id",
+    "notes": "Errors when the id is unknown.",
+    "tags": "physics|joint|constraint",
+    "related": "physics.add_constraint",
+    "params": {
+      "id": {
+        "description": "Constraint id",
+        "type": "string",
+        "required": true
+      }
+    }
+  },
+  "physics.set_constraint_motor": {
+    "summary": "Drive a hinge or slider joint with a velocity or position motor",
+    "notes": "mode off|velocity|position. target is rad/s or m/s for velocity, rad or m for position. Only hinge and slider joints have motors; others return an error.",
+    "tags": "physics|joint|motor|door|actuator",
+    "related": "physics.add_constraint|physics.list_constraints",
+    "params": {
+      "id": {
+        "description": "Constraint id",
+        "type": "string",
+        "required": true
+      },
+      "mode": {
+        "description": "Motor mode",
+        "type": "string",
+        "required": true,
+        "enum": "off|velocity|position"
+      },
+      "target": {
+        "description": "Velocity or position target",
+        "type": "number"
+      }
+    }
+  },
+  "physics.list_constraints": {
+    "summary": "List joint definitions with their live state and current value",
+    "notes": "Returns {count, constraints[], world_running}. Each row has the spec fields plus live (a Jolt joint exists) and value (hinge angle rad, slider position m, distance length m) when live. Triggers are not here: use the TriggerVolume component (game.components) for zones.",
+    "tags": "physics|joint|constraint|read",
+    "related": "physics.add_constraint",
+    "access": "read",
+    "params": {}
+  },
+  "physics.apply_impulse": {
+    "summary": "Apply an impulse (kg*m/s) to a rigid body (same path as the physics.impulse rule action)",
+    "notes": "Impulse [x,y,z] in kg*m/s; the velocity change is impulse / mass (Jolt AddImpulse), so heavy bodies move less. The Rules v2 physics.impulse action uses the same path. Components within +-1e5. Needs a running physics world (playtest or simulation); errors with 'physics world not running' otherwise.",
+    "tags": "physics|impulse|push|velocity",
+    "related": "physics.set_velocity",
+    "params": {
+      "object": {
+        "description": "Rigid body scene node name",
+        "type": "string",
+        "required": true
+      },
+      "impulse": {
+        "description": "Velocity delta [x,y,z]",
+        "type": "array",
+        "required": true
+      }
+    }
+  },
+  "physics.set_velocity": {
+    "summary": "Set the linear and/or angular velocity of a rigid body and wake it",
+    "notes": "At least one of linear/angular is required. Returns the velocities read back from the world. Needs a running physics world.",
+    "tags": "physics|velocity|rigid",
+    "related": "physics.apply_impulse",
+    "params": {
+      "object": {
+        "description": "Rigid body scene node name",
+        "type": "string",
+        "required": true
+      },
+      "linear": {
+        "description": "Linear velocity [x,y,z] m/s",
+        "type": "array"
+      },
+      "angular": {
+        "description": "Angular velocity [x,y,z] rad/s",
+        "type": "array"
+      }
+    }
+  },
+  "physics.raycast": {
+    "summary": "Closest-hit ray against physics colliders (for visual meshes use scene.raycast)",
+    "notes": "Returns {hit:false} or {hit:true, object, point, distance}; object is empty for an untracked collider (terrain heightfield, static proxy). direction need not be normalized. Needs a running physics world.",
+    "tags": "physics|raycast|query|collider",
+    "related": "physics.overlap_sphere",
+    "access": "read",
+    "params": {
+      "origin": {
+        "description": "Ray origin",
+        "type": "array",
+        "required": true
+      },
+      "direction": {
+        "description": "Ray direction",
+        "type": "array",
+        "required": true
+      },
+      "max_distance": {
+        "description": "Maximum distance, default 1000",
+        "type": "number"
+      }
+    }
+  },
+  "physics.overlap_sphere": {
+    "summary": "Names of physics bodies whose shape overlaps a sphere",
+    "notes": "Returns {objects[], untracked_bodies}. Sensors are excluded unless include_sensors. A trigger zone is the TriggerVolume component (game.components, detect_bodies=true reports bodies entering it as events); this query is for one-shot proximity checks. Needs a running physics world.",
+    "tags": "physics|overlap|query|proximity",
+    "related": "physics.raycast",
+    "access": "read",
+    "params": {
+      "center": {
+        "description": "Sphere centre",
+        "type": "array",
+        "required": true
+      },
+      "radius": {
+        "description": "Sphere radius > 0",
+        "type": "number",
+        "required": true
+      },
+      "include_sensors": {
+        "description": "Also report sensor volumes",
+        "type": "boolean"
+      }
+    }
+  },
+  "timeline.set_range": {
+    "summary": "Set the authored timeline range [start_frame, end_frame] (saved with the project)",
+    "notes": "Requires 0 <= start_frame < end_frame. A playhead outside the new range is moved to its nearest end. timeline.set_frame refuses frames outside the range instead of silently clamping; the cloud clock is frame / animation_fps, so long storms need a wider range.",
+    "tags": "timeline|range|frames|animation",
+    "related": "timeline.set_frame"
   }
 }

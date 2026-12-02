@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="title description">
+  <title id="title">Fluid Studio</title>
+  <desc id="description">A fluid domain with a reconstructed surface and a cool studio light.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#303940"/>
+      <stop offset="1" stop-color="#1d2429"/>
+    </linearGradient>
+    <linearGradient id="fluid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#62d5d1"/>
+      <stop offset="1" stop-color="#287c99"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" rx="14" fill="url(#background)"/>
+  <g fill="none" stroke="#59666d" stroke-width="1" opacity="0.45">
+    <path d="M320 145 45 360M320 145 125 360M320 145 205 360M320 145 435 360M320 145 515 360M320 145 595 360"/>
+    <path d="M254 194h132M210 232h220M155 282h330M78 348h484"/>
+  </g>
+  <path d="M205 207c18-25 45-28 64-13 21-35 68-34 88-2 25-20 70-5 78 26 18 3 31 16 31 33H193c-2-17 2-32 12-44z" fill="url(#fluid)" opacity="0.92"/>
+  <path d="M220 247c46 13 115 17 207 3" fill="none" stroke="#a6eeea" stroke-width="3" opacity="0.72"/>
+  <path d="M240 264c47 10 103 12 166 2" fill="none" stroke="#4eb7bd" stroke-width="2" opacity="0.72"/>
+  <circle cx="438" cy="91" r="11" fill="#d8bd66"/>
+  <path d="m430 105-24 40" stroke="#d8bd66" stroke-width="2" opacity="0.65"/>
+  <text x="28" y="38" fill="#e0e2e7" font-family="Segoe UI, sans-serif" font-size="18">Fluid Studio</text>
+  <text x="28" y="61" fill="#969ca7" font-family="Segoe UI, sans-serif" font-size="12">GPU domain · reconstructed surface · presets</text>
+</svg>

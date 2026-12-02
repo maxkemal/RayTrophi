@@ -7,9 +7,15 @@
 #include <string_view>
 #include <vector>
 
+struct ImDrawList;
+struct ImVec2;
+
 namespace Game {
 
 void hudAnchorNormalized(std::string_view anchor, float& x, float& y);
+void drawHudText(ImDrawList &draw, const ImVec2 &origin, const ImVec2 &bounds,
+                 std::uint32_t color, const std::string &text, float font_scale,
+                 std::string_view alignment, bool wrap);
 
 struct HudColor {
     std::uint8_t r = 255;
@@ -30,6 +36,12 @@ struct HudWidget {
     float height = 36.0f;
     std::string text;
     float font_scale = 1.0f;
+    std::string text_align = "left";
+    bool text_wrap = false;
+    float fade_in_s = 0.0f;
+    float fade_out_s = 0.4f;
+    float slide_y = 0.0f;
+    float entry_scale = 1.0f;
 
     HudColor color{255, 255, 255, 255};
     HudColor bg_color{20, 24, 30, 185};
@@ -67,8 +79,11 @@ public:
     void clearToasts();
     void tick(double dt);
     void draw() const;
+    void draw(const ImVec2 &origin, const ImVec2 &display) const;
 
     nlohmann::json snapshot() const;
+    bool preview(float width, float height, const nlohmann::json *draft,
+                 nlohmann::json &output, std::string &error, float message_time_s = -1.0f) const;
     nlohmann::json toAuthoredJson() const;
 
 private:

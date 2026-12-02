@@ -23,12 +23,14 @@
 #include "Fluid/GranularConstitutive.h"
 #include "Fluid/GranularCounters.h"
 #include "MaterialStateField.h"
+#include "PerfProfile.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <random>
 #include <vector>
 

@@ -4,8 +4,12 @@
 #include "Core/Localization.h"
 #include "Core/PlayerCamera.h"
 #include "Core/PlayerGameSettings.h"
+#include "Paint/LocalBalloonModule.h"
+#if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/HiddenGameObjects.h"
+#endif
 #include "Core/RuntimeProjectHost.h"
+#include "Game/GameFlow.h"
 #include "Api/RtApiPlayerOperator.h"
 #include "UI/PlayerOperatorUI.h"
 #include "Api/RtApi.h"
@@ -26,6 +30,8 @@
 #include "Input/ExternalBodyRigMath.h"
 #include "Input/BodyPoseRuntime.h"
 #include "Core/PlayerBoundedCamera.h"
+#include "Core/PlayerCameraMatch.h"
+#include "Input/BodyProxy.h"
 #include <SDL.h>
 #include <algorithm>
 #include <chrono>
@@ -318,7 +324,12 @@ struct State {
                         {"monitor", json::object()},
                         // project path -> {center:[x,z], yaw_degrees}: where the calibrated
                         // floor sits in that game's scene. Missing = floor centre at origin.
-                        {"room_placement", json::object()}};
+                        {"room_placement", json::object()},
+                        // Scene camera = real camera while tracking (PlayerCameraMatch.h).
+                        // vfov_degrees 0 = estimated from the floor corners.
+                        {"camera_match", {{"enabled", false}, {"vfov_degrees", 0.0}}},
+                        // Share of the scene's ambient light the camera card takes (0..1).
+                        {"card_light", 0.6}};
     json launch_display = json::object();
     ScanResult library;
     std::future<ScanResult> scanning;
@@ -332,6 +343,8 @@ struct State {
     bool saved_locale = false;
     bool camera_was_active = false;
     bool camera_owns_card = false;
+    bool card_light_applied = false;
+    std::string camera_match_error;
 #ifdef __ANDROID__
     bool dof_enabled = false;
 #else
@@ -363,6 +376,22 @@ struct State {
                         preferences[name] = saved[name];
                         saved_locale |= std::string(name) == "locale";
                     }
+                }
+                if (saved.contains("camera_match") && saved["camera_match"].is_object()) {
+                    const auto &match = saved["camera_match"];
+                    if (match.contains("enabled") && match["enabled"].is_boolean()) {
+                        preferences["camera_match"]["enabled"] = match["enabled"];
+                    }
+                    if (match.contains("vfov_degrees") && match["vfov_degrees"].is_number() &&
+                        match["vfov_degrees"].get<double>() >= 0.0 &&
+                        match["vfov_degrees"].get<double>() <= 120.0) {
+                        preferences["camera_match"]["vfov_degrees"] = match["vfov_degrees"];
+                    }
+                }
+                if (saved.contains("card_light") && saved["card_light"].is_number() &&
+                    saved["card_light"].get<double>() >= 0.0 &&
+                    saved["card_light"].get<double>() <= 1.0) {
+                    preferences["card_light"] = saved["card_light"];
                 }
                 if (saved.contains("camera") && saved["camera"].is_object()) {
                     preferences["camera"].update(saved["camera"]);
@@ -505,15 +534,18 @@ json roomPlacement(const State &s) {
         return result;
     }
     const auto &camera = boundedCamera();
-    if (!camera.home_captured) {
+    Vec3 from = camera.home_pos, forward = camera.home_forward;
+    float focus = camera.home_focus;
+    // While the scene camera is matched to the webcam, keep following the GAME's camera.
+    const bool authored = cameraMatchAuthoredHome(from, forward, focus);
+    if (!authored && !camera.home_captured) {
         result["center"] = {0.0, 0.0};
         result["yaw_degrees"] = 0.0;
         result["auto_source"] = "no_scene_camera";
         return result;
     }
-    const Vec3 from = camera.home_pos, forward = camera.home_forward;
     // Where the home view meets the floor (y = 0); a level or upward view uses the focus point.
-    Vec3 look = from + forward * camera.home_focus;
+    Vec3 look = from + forward * focus;
     if (forward.y < -1e-3f) {
         const float t = -from.y / forward.y;
         if (t > 0.0f && t < 50.0f) {
@@ -545,6 +577,44 @@ Input::BodyPlayArea playArea(const json &placement, const json &summary) {
     area.depth = static_cast<float>(summary["room_size"][1].get<double>() * scale);
     area.yaw_degrees = placement["yaw_degrees"].get<float>();
     return area;
+}
+
+// Camera match status for the panel: the pose estimated from the saved calibration (with the
+// manual field of view when set), its plausibility verdicts and whether it is applied now.
+json cameraMatchStatus(const State &s) {
+    const auto &match = s.preferences["camera_match"];
+    const double vfov = match.value("vfov_degrees", 0.0);
+    double coverage = 0.0;
+    const auto document = read(projectPathFromUtf8(s.preferences["camera"].value("calibration", "")));
+    const auto pose = cameraPoseFromCalibration(document, vfov, coverage);
+    auto issues = json::array();
+    if (document.is_object()) {
+        for (const auto &issue : CoreCamera::floorCalibrationIssues(pose, coverage)) {
+            issues.push_back(issue);
+        }
+    }
+    return {{"enabled", match.value("enabled", false)}, {"vfov_degrees", vfov},
+            {"active", cameraMatchActive()}, {"coverage", coverage},
+            {"error", s.camera_match_error},
+            {"estimate", CoreCamera::floorCameraPoseJson(pose)}, {"issues", issues}};
+}
+
+bool applyCurrentCameraMatch(const State &s, UIContext &context, const json &placement,
+                             std::string &error) {
+    const auto document = read(projectPathFromUtf8(s.preferences["camera"].value("calibration", "")));
+    double coverage = 0.0;
+    const auto pose = cameraPoseFromCalibration(
+        document, s.preferences["camera_match"].value("vfov_degrees", 0.0), coverage);
+    json resolved = placement;
+    resolved["mirror"] = s.preferences["camera"].value("mirror", false);
+    return applyCameraMatch(context, pose, resolved,
+                            document.is_object() ? document.value("room_size", json()) : json(),
+                            error);
+}
+
+void applyCardLight(const State &s) {
+    std::string ignored;
+    Input::bodyProxies().setConfig({{"card_ambient_tint", s.preferences["card_light"]}}, ignored);
 }
 
 json renderStatusSnapshot(const State &s) {
@@ -881,8 +951,15 @@ void restoreRenderSettings(State &s) {
 void tickPlayerOperator() {
     auto &s = state();
     s.camera.tick();
+    if (s.loaded && !s.card_light_applied) {
+        s.card_light_applied = true;
+        applyCardLight(s);
+    }
     if (s.context && !s.context->active_model_path.empty()) {
         const auto project = pathKey(projectPathFromUtf8(s.context->active_model_path));
+        if (!s.current_project.empty() && s.current_project != project) {
+            forgetCameraMatch(); // never restore one game's camera onto another
+        }
         if (!s.current_project.empty() && s.current_project != project &&
             s.camera.status().value("active", false)) {
             s.camera.command("stop", json::object());
@@ -908,6 +985,9 @@ void tickPlayerOperator() {
     if (s.camera_was_active && !active) {
         rtapi::clearBodyPoses();
         Input::setBodyPlayArea({}); // games fall back to their own room
+        if (s.context) {
+            restoreCameraMatch(*s.context); // the game's own camera comes back
+        }
         if (s.camera_owns_card) {
             setRuntimeDisplay({{"video_card", false}});
             s.camera_owns_card = false;
@@ -977,6 +1057,16 @@ void tickPlayerOperator() {
         // fallback, a device that loses ray query); re-resolve "auto" cheaply.
         s.smart_tick = 0;
         applySmartRender(s, false);
+    }
+    // Game-requested level transition (rules `scene.load`, IPC `game.load_progress`).
+    // Consumed here, between frames, never inside the rule that asked for it. The
+    // Blackboard persistent scope is kept: only scene/entity scopes are reset by a
+    // project open, and authored persistent defaults no longer overwrite live values.
+    if (s.pending_open.empty() && !playerSceneLoad().busy()) {
+        if (auto request = Game::takeSceneLoadRequest()) {
+            Game::noteSceneLoadStarted(*request);
+            s.pending_open = request->path;
+        }
     }
     if (!s.pending_open.empty()) {
         const auto path = std::exchange(s.pending_open, std::string());
@@ -1089,11 +1179,15 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             return rtapi::Result::success();
         }
         if (operation.rfind("game.hidden.", 0) == 0) {
+#if RT_HAS_BALLOON_GAME_MODULE
             auto input = config;
             input["operation"] = operation.substr(12);
             std::string error;
             return Paint::hiddenGameObjectsCommand(context.scene, input, output, error)
                 ? rtapi::Result::success() : rtapi::Result::fail(error);
+#else
+            return rtapi::Result::fail("hidden objects module is not installed in this build");
+#endif
         }
         if (operation.rfind("game.settings.", 0) == 0) {
             if (operation == "game.settings.restore" && s.camera.status().value("active", false)) {
@@ -1127,14 +1221,18 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                                                                json::object(), game_settings);
             output["game_settings"] = game_result.ok ? game_settings :
                 json{{"ready", false}, {"error", game_result.error}};
+#if RT_HAS_BALLOON_GAME_MODULE
             json hidden;
             std::string hidden_error;
             if (Paint::hiddenGameObjectsCommand(context.scene, json::object(), hidden, hidden_error)) {
                 output["hidden_objects"] = std::move(hidden);
             }
+#endif
             output["language"] = Localization::status();
             output["calibration_ready"] = calibrationReady(s.preferences["camera"]);
             output["calibration_summary"] = calibrationSummary(s.preferences["camera"]);
+            output["camera_match"] = cameraMatchStatus(s);
+            output["card_light"] = s.preferences["card_light"];
             output["room_placement"] = roomPlacement(s);
             output["room_placement"]["saved"] =
                 s.preferences["room_placement"].contains(s.current_project);
@@ -1305,8 +1403,16 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             s.camera_was_active = true;
             s.camera_owns_card = request["video_card"].get<bool>();
             if (tracking) {
-                Input::setBodyPlayArea(
-                    playArea(placement, calibrationSummary(s.preferences["camera"])));
+                const auto summary = calibrationSummary(s.preferences["camera"]);
+                Input::setBodyPlayArea(playArea(placement, summary));
+                if (s.preferences["camera_match"].value("enabled", false) && summary.is_object()) {
+                    std::string match_error;
+                    // A failed match leaves tracking running with the game's camera; the reason
+                    // stays in camera_match.error (s.error is cleared after every operation).
+                    s.camera_match_error =
+                        applyCurrentCameraMatch(s, context, placement, match_error) ? ""
+                                                                                    : match_error;
+                }
             }
         } else if (operation == "camera.stop") {
             keys(config, {});
@@ -1564,6 +1670,41 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                 config.value("person_id", json(0));
             s.preferences["appearance"] = "avatar";
             setRuntimeDisplay({{"video_card", false}});
+            s.save();
+        } else if (operation == "calibration.camera_match") {
+            // enabled: scene camera = real camera while tracking; vfov_degrees: 0 = estimate
+            // from the floor corners, else the lens's vertical field of view (20..110).
+            keys(config, {"enabled", "vfov_degrees"});
+            require(!config.contains("enabled") || config["enabled"].is_boolean(),
+                    "enabled must be a boolean");
+            require(!config.contains("vfov_degrees") ||
+                        (config["vfov_degrees"].is_number() &&
+                         (config["vfov_degrees"].get<double>() == 0.0 ||
+                          (config["vfov_degrees"].get<double>() >= 20.0 &&
+                           config["vfov_degrees"].get<double>() <= 110.0))),
+                    "vfov_degrees must be 0 (estimate) or 20..110");
+            auto &match = s.preferences["camera_match"];
+            if (config.contains("enabled")) match["enabled"] = config["enabled"];
+            if (config.contains("vfov_degrees")) match["vfov_degrees"] = config["vfov_degrees"];
+            s.save();
+            if (s.camera.status().value("active", false) && s.context) {
+                if (match.value("enabled", false)) {
+                    std::string match_error;
+                    require(applyCurrentCameraMatch(s, *s.context, roomPlacement(s), match_error),
+                            match_error);
+                } else {
+                    restoreCameraMatch(*s.context);
+                }
+            }
+            output = cameraMatchStatus(s);
+        } else if (operation == "appearance.card_light") {
+            keys(config, {"value"});
+            require(config.contains("value") && config["value"].is_number() &&
+                        config["value"].get<double>() >= 0.0 &&
+                        config["value"].get<double>() <= 1.0,
+                    "value must be a number in 0..1");
+            s.preferences["card_light"] = config["value"];
+            applyCardLight(s);
             s.save();
         } else if (operation == "appearance.camera") {
             keys(config, {});

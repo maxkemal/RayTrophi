@@ -2,6 +2,7 @@
 #include "Backend/VulkanBackend.h"
 #include "RayFusion/ProbeField.h"
 #include "RayFusion/ProbeSettings.h"
+#include "Viewport/ProbeAmbientSample.h"
 #include "globals.h"
 
 #include <algorithm>
@@ -255,7 +256,7 @@ public:
     // second code path: 1b has to be comparable against 1a on the same scene,
     // and a fix (or a producer) that cannot be switched off also destroys the
     // measurement that would have judged it.
-    bool preferTraced = true;
+    bool preferTraced = RayFusion::probeProducerTraced().load() != 0;
     bool overlay = false, overlayReady = false, followCamera = false;
     // Otomatik yerlesim VARSAYILAN ACIK. Kapatilabilir olmasi sart: bir
     // duzeltmeyi kapatamamak, onu yargilayacak A/B olcumunu de yok eder.
@@ -461,8 +462,12 @@ void VulkanBackendAdapter::applyMaterialPreviewProbeAutoFit(
     m_interactiveViewport.dirty = true;
 }
 
+// The field sampleProbeAmbient reads (CPU side, e.g. the Player camera card tint).
+static std::weak_ptr<MaterialPreviewProbeResources> g_ambientProbes;
+
 void VulkanBackendAdapter::serviceMaterialPreviewProbeField() {
     auto state = m_materialPreviewProbes;
+    g_ambientProbes = state;
     if (state) state->pump = false;
     if (!::RayFusion::playerProbeFieldEnabled()) {
         if (state && state->ready && state->uploaded && m_device) {
@@ -1121,7 +1126,62 @@ void VulkanBackendAdapter::destroyMaterialPreviewProbeResources() {
     m_materialPreviewProbes.reset();
 }
 
+bool sampleAmbientProbesAt(float x, float y, float z, float rgb[3], float* mean_luminance) {
+    const auto state = g_ambientProbes.lock();
+    if (!state || !state->ready || !::RayFusion::playerProbeFieldEnabled()) {
+        return false;
+    }
+    const auto& grid = state->field.grid();
+    if (!(grid.spacing > 0.0f)) {
+        return false;
+    }
+    const float point[3] = {x, y, z};
+    RayFusion::Cell cell{};
+    for (int axis = 0; axis < 3; ++axis) {
+        cell[axis] = static_cast<int64_t>(std::floor(point[axis] / grid.spacing));
+    }
+    const auto* packet = state->field.lookup(cell);
+    if (!packet || (*packet)[0].irradiance[3] < 0.5f) {
+        return false;
+    }
+    double sum[3] = {0.0, 0.0, 0.0};
+    for (const auto& texel : *packet) {
+        for (int c = 0; c < 3; ++c) {
+            sum[c] += texel.irradiance[c];
+        }
+    }
+    for (int c = 0; c < 3; ++c) {
+        rgb[c] = static_cast<float>(sum[c] / static_cast<double>(packet->size()));
+    }
+    if (mean_luminance) {
+        double total = 0.0;
+        size_t cells = 0;
+        for (uint32_t gz = 0; gz < grid.counts[2]; ++gz)
+            for (uint32_t gy = 0; gy < grid.counts[1]; ++gy)
+                for (uint32_t gx = 0; gx < grid.counts[0]; ++gx) {
+                    const RayFusion::Cell other{grid.minimum[0] + static_cast<int64_t>(gx),
+                                                grid.minimum[1] + static_cast<int64_t>(gy),
+                                                grid.minimum[2] + static_cast<int64_t>(gz)};
+                    const auto* stored = state->field.lookup(other);
+                    if (!stored || (*stored)[0].irradiance[3] < 0.5f) continue;
+                    for (const auto& texel : *stored) {
+                        total += 0.2126 * texel.irradiance[0] + 0.7152 * texel.irradiance[1] +
+                                 0.0722 * texel.irradiance[2];
+                    }
+                    cells += stored->size();
+                }
+        *mean_luminance = cells ? static_cast<float>(total / static_cast<double>(cells)) : 0.0f;
+    }
+    return std::isfinite(rgb[0]) && std::isfinite(rgb[1]) && std::isfinite(rgb[2]);
+}
+
 } // namespace Backend
+
+namespace RayFusion {
+bool sampleProbeAmbient(float x, float y, float z, float rgb[3], float* mean_luminance) {
+    return Backend::sampleAmbientProbesAt(x, y, z, rgb, mean_luminance);
+}
+} // namespace RayFusion
 
 namespace RayFusion {
 

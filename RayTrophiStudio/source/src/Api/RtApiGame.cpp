@@ -6,13 +6,20 @@
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
 #include "Game/GameModule.h"
+#include "Game/GameNavigation.h"
+#include "Game/GameNpc.h"
+#include "Game/GameRl.h"
 #include "Game/GameRulesV2.h"
 #include "Game/GameRuntime.h"
+#include "Game/GameScript.h"
 #include "Game/GameSession.h"
+#include "Game/PlaytestSnapshot.h"
 #include "Game/SurfaceQuery.h"
 #include "RtApiInternal.h"
 #include "Game/GameDesign.h"
+#include "Game/GameDesignEditCommand.h"
 #ifndef RT_PLAYER
+#include "../Physics/Jolt/JoltWorld.h"
 #include "ProjectManager.h"
 #include "Template/TemplateUiStateAdapter.h"
 #endif
@@ -129,6 +136,27 @@ Result gameSessionCommand(const std::string &operation, const nlohmann::json &co
             }
 #endif
             output = {{"third_person_controller", Game::authoredThirdPersonController()}};
+            if (operation == "controller.configure") {
+                // The authored document only reaches the live controller when it is
+                // (re)prepared. Without this the Player answered OK and kept the
+                // old movement until the next project open (which re-reads the file
+                // and drops the change) - a configure that silently did nothing.
+#ifdef RT_PLAYER
+                if (AppRuntime::thirdPersonController().ready()) {
+                    Game::loadPlayerController(g_ctx->active_model_path);
+                    if (!Game::preparePlayerController(g_ctx->scene)) {
+                        return Result::fail("controller config stored, but the live player could "
+                                            "not be re-prepared with it");
+                    }
+                    output["applied"] = "live (player returned to spawn)";
+                } else {
+                    output["applied"] = "on next project open";
+                }
+#else
+                output["applied"] = Game::playtestActive() ? "on next Playtest start"
+                                                           : "on Playtest start";
+#endif
+            }
             return Result::success();
         }
         if (operation == "interaction.status" || operation == "interaction.configure") {
@@ -200,6 +228,38 @@ Result gameModules(nlohmann::json &output) {
     return Result::success();
 }
 
+Result setGameModuleEnabled(const std::string &module, bool enabled, nlohmann::json &output) {
+    if (module.empty()) {
+        return Result::fail("module is required");
+    }
+    std::string error;
+    if (!Game::registry().setModuleEnabled(module, enabled, error)) {
+        return Result::fail(error);
+    }
+    output = Game::registry().describe();
+    return Result::success();
+}
+
+Result gamePlayerCamera(const std::string &operation, const nlohmann::json &config,
+                        nlohmann::json &output) {
+    const std::string op = operation.empty() ? "status" : operation;
+    if (op == "set") {
+        if (!config.is_object() || !config.contains("mode") || !config.at("mode").is_string()) {
+            return Result::fail("game.player_camera set requires string config.mode");
+        }
+        std::string error;
+        if (!Game::setAuthoredPlayerCameraMode(config.at("mode").get<std::string>(), error)) {
+            return Result::fail(error);
+        }
+    } else if (op != "status") {
+        return Result::fail("unknown game.player_camera operation: " + op);
+    }
+    output = {{"mode", Game::authoredPlayerCameraMode()},
+              {"resolved_mode", Game::resolvedPlayerCameraMode()},
+              {"third_person_enabled", AppRuntime::thirdPersonController().config().enabled}};
+    return Result::success();
+}
+
 namespace {
 double steadySeconds() {
     return std::chrono::duration<double>(
@@ -210,6 +270,9 @@ nlohmann::json playtestStatus() {
     const Game::PlaytestState &p = Game::playtest();
     nlohmann::json modules = nlohmann::json::object();
     for (const auto &hooks : Game::registry().hooks()) {
+        if (!Game::registry().isModuleEnabled(hooks.module)) {
+            continue;
+        }
         if (hooks.playtest_status) {
             modules[hooks.module] = hooks.playtest_status(g_ctx->scene);
         }
@@ -226,6 +289,7 @@ nlohmann::json playtestStatus() {
                 (p.active || !g_sim_timeline_mode ? "steps" : "sleeps")},
             {"session_configured", Game::session().configured()},
             {"third_person_ready", AppRuntime::thirdPersonController().ready()},
+            {"snapshot", Game::playtestSnapshot().status()},
             {"modules", modules}};
 }
 } // namespace
@@ -280,6 +344,9 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
     }
     if (operation == "start" && !p.active) {
         for (const auto &hooks : Game::registry().hooks()) {
+            if (!Game::registry().isModuleEnabled(hooks.module)) {
+                continue;
+            }
             std::string refusal;
             if (hooks.playtest_can_start && !hooks.playtest_can_start(refusal)) {
                 return Result::fail(refusal);
@@ -294,6 +361,8 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
             Game::stopStudioPlayer(g_ctx->scene);
             return Result::fail(controller_error);
         }
+        // Stop returns the authored scene to this exact state (Unity behaviour).
+        Game::playtestSnapshot().capture(g_ctx->scene);
 #endif
         p = Game::PlaytestState{};
         p.previous_timeline_mode = g_sim_timeline_mode;
@@ -306,6 +375,9 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
 #endif
         SimulationTransport::setTimelineMode(*g_ctx, false);
         for (const auto &hooks : Game::registry().hooks()) {
+            if (!Game::registry().isModuleEnabled(hooks.module)) {
+                continue;
+            }
             if (hooks.playtest_start) {
                 hooks.playtest_start(g_ctx->scene);
             }
@@ -319,10 +391,19 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
         Game::endAuthoredSession();
 #endif
         for (const auto &hooks : Game::registry().hooks()) {
+            if (!Game::registry().isModuleEnabled(hooks.module)) {
+                continue;
+            }
             if (hooks.playtest_stop) {
                 hooks.playtest_stop(g_ctx->scene);
             }
         }
+        Game::restoreRuntimeEntities(g_ctx->scene);
+#ifndef RT_PLAYER
+        // After the spawned/despawned entities are undone: put every remaining object,
+        // light, field, climate, joint and game-state value back to its Play-time value.
+        Game::playtestSnapshot().restore(g_ctx->scene);
+#endif
         SimulationTransport::setTimelineMode(*g_ctx, p.previous_timeline_mode);
         if (p.restore_rendered_shading && g_ctx->scene_ui_ptr &&
             g_ctx->scene_ui_ptr->viewport_settings.shading_mode == 1) {
@@ -356,6 +437,40 @@ Result gameInspectorWorkspace(const std::string& mode, nlohmann::json& output) {
 
 namespace {
 GameDebugOverlaySettings debugOverlaySettings;
+
+#ifndef RT_PLAYER
+Result colliderDebugSnapshot(const SceneData& scene, const std::string& name,
+                             nlohmann::json& output) {
+    for (const auto& body : scene.rigid_bodies) {
+        if (!body.enabled || body.kind != RayTrophiSim::BodyKind::Rigid ||
+            body.source_name != name) {
+            continue;
+        }
+        using RayTrophiSim::JoltIntegration::JoltColliderGeometry;
+        JoltColliderGeometry geometry;
+        const auto* world = scene.rigid_body_system ? scene.rigid_body_system->sharedWorld()
+                                                   : nullptr;
+        const bool live = world && body.created &&
+            world->getBodyColliderGeometry(body.handle, JoltColliderGeometry::maxDebugTriangles,
+                                           geometry);
+        auto triangles = nlohmann::json::array();
+        for (const auto& triangle : geometry.triangles) {
+            triangles.push_back({
+                {triangle[0].x, triangle[0].y, triangle[0].z},
+                {triangle[1].x, triangle[1].y, triangle[1].z},
+                {triangle[2].x, triangle[2].y, triangle[2].z},
+            });
+        }
+        output = {{"object", name}, {"state", live ? "live" : "pending"},
+                  {"triangles", std::move(triangles)}, {"truncated", geometry.truncated}};
+        if (live) {
+            output["shape"] = std::string(geometry.shape);
+        }
+        return Result::success();
+    }
+    return Result::fail("enabled rigid collider not found: " + name);
+}
+#endif
 }
 
 GameDebugOverlaySettings gameDebugOverlaySettings() {
@@ -372,6 +487,32 @@ Result gameDebugOverlay(const nlohmann::json& config, nlohmann::json& output) {
     if (!config.is_object()) {
         return Result::fail("debug overlay config must be an object");
     }
+    if (const auto object = config.find("collider_object"); object != config.end()) {
+        if (config.size() != 1 || !object->is_string() ||
+            object->get_ref<const std::string&>().empty()) {
+            return Result::fail("debug overlay collider_object requires one nonempty object name");
+        }
+        return colliderDebugSnapshot(g_ctx->scene, object->get_ref<const std::string&>(), output);
+    }
+    if (const auto object = config.find("path_object"); object != config.end()) {
+        if (config.size() != 1 || !object->is_string() ||
+            object->get_ref<const std::string&>().empty()) {
+            return Result::fail("debug overlay path_object requires one nonempty object name");
+        }
+        const auto& name = object->get_ref<const std::string&>();
+        const auto* mover = Game::components().findMoverPath(g_ctx->scene, name);
+        if (!mover) {
+            return Result::fail("enabled mover path not found: " + name);
+        }
+        auto points = nlohmann::json::array();
+        for (const Vec3& point : mover->targets) {
+            points.push_back({point.x, point.y, point.z});
+        }
+        output = {{"object", name}, {"points", std::move(points)}, {"active", mover->active},
+                  {"segment_index", mover->segment_index}, {"direction", mover->direction},
+                  {"loop", mover->loop}, {"ping_pong", mover->ping_pong}};
+        return Result::success();
+    }
     auto next = debugOverlaySettings;
     for (auto it = config.begin(); it != config.end(); ++it) {
         const auto& key = it.key();
@@ -385,12 +526,14 @@ Result gameDebugOverlay(const nlohmann::json& config, nlohmann::json& output) {
             next.triggers = value;
         } else if (key == "domains") {
             next.domains = value;
+        } else if (key == "paths") {
+            next.paths = value;
         } else {
             return Result::fail("unknown debug overlay setting: " + key);
         }
     }
     output = {{"colliders", next.colliders}, {"triggers", next.triggers},
-              {"domains", next.domains}};
+              {"domains", next.domains}, {"paths", next.paths}};
     debugOverlaySettings = next;
     return Result::success();
 #endif
@@ -474,6 +617,13 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
             cmd.sprint = true;
         } else if (action == "interact") {
             cmd.interact = true;
+        } else if (action == "jump") {
+            // One-shot, not a held command: consumed by the next character step
+            if (!controller.requestJump()) {
+                return Result::fail("jump needs a ready player and jump_speed > 0");
+            }
+            output = controller.virtualInputStatus();
+            return Result::success();
         } else {
             return Result::fail("unknown action: " + action);
         }
@@ -601,9 +751,12 @@ Result gameBlackboardCommand(const std::string &operation, const nlohmann::json 
         }
         if (operation == "configure") {
             const auto vars = config.contains("variables") ? config["variables"] : config;
+            const nlohmann::json before = Game::authoredVariables();
             if (!Game::setAuthoredVariables(vars, error)) {
                 return Result::fail(error);
             }
+            Game::recordVariablesEdit(g_history, "Variables: configure", before,
+                                      Game::authoredVariables());
 #ifndef RT_PLAYER
             ProjectManager::getInstance().markModified();
 #endif
@@ -671,9 +824,12 @@ Result gameComponentsCommand(const std::string &operation, const nlohmann::json 
             if (delta == config.end() || !delta->is_object()) {
                 return Result::fail("authored.patch requires an entities object");
             }
+            const nlohmann::json before = Game::authoredComponents();
             if (!Game::patchAuthoredComponents(*delta, error, /*replace_existing=*/true)) {
                 return Result::fail(error);
             }
+            Game::recordComponentsEdit(g_history, "Components: authored patch", before,
+                                       Game::authoredComponents());
             ProjectManager::getInstance().markModified();
             output = {{"entities", Game::authoredComponents()}};
             return Result::success();
@@ -686,9 +842,12 @@ Result gameComponentsCommand(const std::string &operation, const nlohmann::json 
         }
         if (operation == "configure") {
             const auto spec = config.contains("components") ? config["components"] : config;
+            const nlohmann::json before = Game::authoredComponents();
             if (!Game::setAuthoredComponents(spec, error)) {
                 return Result::fail(error);
             }
+            Game::recordComponentsEdit(g_history, "Components: configure", before,
+                                       Game::authoredComponents());
 #ifndef RT_PLAYER
             ProjectManager::getInstance().markModified();
 #endif
@@ -716,7 +875,10 @@ Result gameComponentsCommand(const std::string &operation, const nlohmann::json 
             return Result::success();
         }
         if (operation == "clear") {
+            const nlohmann::json before = Game::authoredComponents();
             (void)Game::setAuthoredComponents(nlohmann::json(), error);
+            Game::recordComponentsEdit(g_history, "Components: clear", before,
+                                       Game::authoredComponents());
 #ifndef RT_PLAYER
             ProjectManager::getInstance().markModified();
 #endif
@@ -807,9 +969,12 @@ Result gameRulesV2Command(const std::string &operation, const nlohmann::json &co
             if (!config.contains("rules") || !config["rules"].is_array()) {
                 return Result::fail("game.rules_v2 configure requires a rules array");
             }
+            const nlohmann::json before = Game::authoredRulesV2();
             if (!Game::setAuthoredRulesV2(config["rules"], error)) {
                 return Result::fail(error);
             }
+            Game::recordRulesV2Edit(g_history, "Rules: configure", before,
+                                    Game::authoredRulesV2());
 #ifndef RT_PLAYER
             ProjectManager::getInstance().markModified();
 #endif
@@ -817,7 +982,9 @@ Result gameRulesV2Command(const std::string &operation, const nlohmann::json &co
             return Result::success();
         }
         if (operation == "clear") {
+            const nlohmann::json before = Game::authoredRulesV2();
             (void)Game::setAuthoredRulesV2(nlohmann::json(), error);
+            Game::recordRulesV2Edit(g_history, "Rules: clear", before, Game::authoredRulesV2());
 #ifndef RT_PLAYER
             ProjectManager::getInstance().markModified();
 #endif
@@ -884,5 +1051,377 @@ Result gameRuntimeTier(const nlohmann::json &config, nlohmann::json &output) {
     }
     output = AppRuntime::qualityTierProfileJson(AppRuntime::currentQualityTier());
     return Result::success();
+}
+
+Result gameNavigationCommand(const std::string &operation, const nlohmann::json &config,
+                             nlohmann::json &output) {
+    if (!g_ctx) {
+        return Result::fail("Scene context is not bound");
+    }
+    if (!config.is_object()) {
+        return Result::fail("game.navigation config must be a JSON object");
+    }
+    auto parseVec3 = [](const nlohmann::json &arr, Vec3 &out) -> bool {
+        if (!arr.is_array() || arr.size() != 3 || !arr[0].is_number() ||
+            !arr[1].is_number() || !arr[2].is_number()) {
+            return false;
+        }
+        out = Vec3(arr[0].get<float>(), arr[1].get<float>(), arr[2].get<float>());
+        return std::isfinite(out.x) && std::isfinite(out.y) && std::isfinite(out.z);
+    };
+    if (operation == "status" || operation.empty()) {
+        output = Game::navigation().statusJson();
+        return Result::success();
+    }
+    if (operation == "clear") {
+        Game::navigation().clear();
+        output = Game::navigation().statusJson();
+        return Result::success();
+    }
+    if (operation == "bake") {
+        Game::NavGridConfig cfg;
+        if (config.contains("cell_size") && config["cell_size"].is_number()) {
+            cfg.cell_size = config["cell_size"].get<float>();
+        }
+        if (config.contains("agent_radius") && config["agent_radius"].is_number()) {
+            cfg.agent_radius = config["agent_radius"].get<float>();
+        }
+        if (config.contains("agent_height") && config["agent_height"].is_number()) {
+            cfg.agent_height = config["agent_height"].get<float>();
+        }
+        if (config.contains("max_step_height") && config["max_step_height"].is_number()) {
+            cfg.max_step_height = config["max_step_height"].get<float>();
+        }
+        if (config.contains("max_slope_deg") && config["max_slope_deg"].is_number()) {
+            cfg.max_slope_deg = config["max_slope_deg"].get<float>();
+        }
+        if (config.contains("bounds_min")) {
+            parseVec3(config["bounds_min"], cfg.bounds_min);
+        }
+        if (config.contains("bounds_max")) {
+            parseVec3(config["bounds_max"], cfg.bounds_max);
+        }
+        if (config.contains("ignore_entities") && config["ignore_entities"].is_array()) {
+            for (const auto &item : config["ignore_entities"]) {
+                if (item.is_string()) {
+                    cfg.ignore_entities.push_back(item.get<std::string>());
+                }
+            }
+        }
+        std::string error;
+        if (!Game::navigation().bake(g_ctx->scene, cfg, error)) {
+            return Result::fail(error);
+        }
+        output = Game::navigation().statusJson();
+        return Result::success();
+    }
+    if (operation == "find_path") {
+        Vec3 start, goal;
+        if (!config.contains("start") || !parseVec3(config["start"], start) ||
+            !config.contains("goal") || !parseVec3(config["goal"], goal)) {
+            return Result::fail("find_path requires numeric [x,y,z] start and goal");
+        }
+        std::vector<Vec3> path;
+        std::string error;
+        if (!Game::navigation().findPath(start, goal, path, error)) {
+            return Result::fail(error);
+        }
+        nlohmann::json pts = nlohmann::json::array();
+        for (const auto &p : path) {
+            pts.push_back(nlohmann::json::array({p.x, p.y, p.z}));
+        }
+        output = nlohmann::json{{"found", true}, {"count", pts.size()}, {"path", std::move(pts)}};
+        return Result::success();
+    }
+    if (operation == "sample") {
+        float x = 0.0f;
+        float z = 0.0f;
+        if (config.contains("position") && config["position"].is_array() &&
+            config["position"].size() >= 3 && config["position"][0].is_number() &&
+            config["position"][2].is_number()) {
+            x = config["position"][0].get<float>();
+            z = config["position"][2].get<float>();
+        } else if (config.contains("x") && config.contains("z") &&
+                   config["x"].is_number() && config["z"].is_number()) {
+            x = config["x"].get<float>();
+            z = config["z"].get<float>();
+        } else {
+            return Result::fail("sample requires position [x,y,z] or numeric x and z");
+        }
+        float y = 0.0f;
+        const bool walkable = Game::navigation().sampleHeight(x, z, y);
+        output = nlohmann::json{{"walkable", walkable}, {"x", x}, {"y", y}, {"z", z}};
+        return Result::success();
+    }
+    return Result::fail("unknown game.navigation operation: " + operation);
+}
+
+Result gameNpcCommand(const std::string &operation, const nlohmann::json &config,
+                      nlohmann::json &output) {
+    if (!g_ctx) {
+        return Result::fail("Scene context is not bound");
+    }
+    if (!config.is_object()) {
+        return Result::fail("game.npc config must be a JSON object");
+    }
+    if (operation == "status" || operation.empty()) {
+        const std::string filter =
+            (config.contains("entity") && config["entity"].is_string())
+                ? config["entity"].get<std::string>()
+                : std::string();
+        output = Game::npcStatusJson(filter);
+        return Result::success();
+    }
+    if (!config.contains("entity") || !config["entity"].is_string() ||
+        config["entity"].get<std::string>().empty()) {
+        return Result::fail("game.npc requires non-empty string entity");
+    }
+    const std::string entity = config["entity"].get<std::string>();
+    std::string error;
+    if (operation == "set_goal") {
+        if (!config.contains("goal") || !config["goal"].is_array() ||
+            config["goal"].size() != 3 || !config["goal"][0].is_number() ||
+            !config["goal"][1].is_number() || !config["goal"][2].is_number()) {
+            return Result::fail("set_goal requires numeric [x,y,z] goal");
+        }
+        const Vec3 goal(config["goal"][0].get<float>(),
+                        config["goal"][1].get<float>(),
+                        config["goal"][2].get<float>());
+        if (!Game::setNpcGoal(entity, goal, error)) {
+            return Result::fail(error);
+        }
+        output = Game::npcStatusJson(entity);
+        return Result::success();
+    }
+    if (operation == "clear_goal") {
+        if (!Game::clearNpcGoal(entity, error)) {
+            return Result::fail(error);
+        }
+        output = Game::npcStatusJson(entity);
+        return Result::success();
+    }
+    if (operation == "set_state") {
+        if (!config.contains("state") || !config["state"].is_string()) {
+            return Result::fail("set_state requires string state");
+        }
+        if (!Game::setNpcState(entity, config["state"].get<std::string>(), error)) {
+            return Result::fail(error);
+        }
+        output = Game::npcStatusJson(entity);
+        return Result::success();
+    }
+    if (operation == "set_waypoints") {
+        if (!config.contains("waypoints") || !config["waypoints"].is_array()) {
+            return Result::fail("set_waypoints requires array waypoints");
+        }
+        std::vector<Vec3> pts;
+        for (const auto &pt : config["waypoints"]) {
+            if (!pt.is_array() || pt.size() != 3 || !pt[0].is_number() ||
+                !pt[1].is_number() || !pt[2].is_number()) {
+                return Result::fail("each waypoint must be numeric [x,y,z]");
+            }
+            pts.emplace_back(pt[0].get<float>(), pt[1].get<float>(), pt[2].get<float>());
+        }
+        const bool loop = config.value("loop_patrol", true);
+        if (!Game::setNpcWaypoints(entity, pts, loop, error)) {
+            return Result::fail(error);
+        }
+        output = Game::npcStatusJson(entity);
+        return Result::success();
+    }
+    return Result::fail("unknown game.npc operation: " + operation);
+}
+
+Result gameRlCommand(const std::string &operation, const nlohmann::json &config,
+                     nlohmann::json &output) {
+    if (!g_ctx) {
+        return Result::fail("Scene context is not bound");
+    }
+    if (!config.is_object()) {
+        return Result::fail("game.rl config must be a JSON object");
+    }
+    if (operation == "status" || operation.empty()) {
+        output = Game::rl().statusJson();
+        return Result::success();
+    }
+    std::string error;
+    if (operation == "reset") {
+        if (!Game::rl().resetEpisode(g_ctx->scene, config, output, error)) {
+            return Result::fail(error);
+        }
+        return Result::success();
+    }
+    if (operation == "step") {
+        if (!Game::rl().stepEpisode(g_ctx->scene, config, output, error)) {
+            return Result::fail(error);
+        }
+        return Result::success();
+    }
+    if (operation == "observe") {
+        if (!Game::rl().observeEpisode(g_ctx->scene, config, output, error)) {
+            return Result::fail(error);
+        }
+        return Result::success();
+    }
+    if (operation == "attach_policy") {
+        if (!config.contains("entity") || !config["entity"].is_string() ||
+            !config.contains("policy") || !config["policy"].is_object()) {
+            return Result::fail("attach_policy requires string entity and object policy");
+        }
+        if (!Game::rl().attachPolicy(config["entity"].get<std::string>(), config["policy"], error)) {
+            return Result::fail(error);
+        }
+        output = Game::rl().statusJson();
+        return Result::success();
+    }
+    if (operation == "detach_policy") {
+        if (!config.contains("entity") || !config["entity"].is_string()) {
+            return Result::fail("detach_policy requires string entity");
+        }
+        Game::rl().detachPolicy(config["entity"].get<std::string>());
+        output = Game::rl().statusJson();
+        return Result::success();
+    }
+    return Result::fail("unknown game.rl operation: " + operation);
+}
+
+Result gameScriptCommand(const std::string &operation, const nlohmann::json &config,
+                         nlohmann::json &output) {
+    if (!config.is_object()) {
+        return Result::fail("game.script config must be a JSON object");
+    }
+    if (operation == "status" || operation.empty()) {
+        output = Game::script().statusJson();
+        return Result::success();
+    }
+    if (operation == "clear") {
+        Game::script().clear();
+        output = Game::script().statusJson();
+        return Result::success();
+    }
+    if (operation == "set_enabled") {
+        Game::script().setEnabled(config.value("enabled", true));
+        output = Game::script().statusJson();
+        return Result::success();
+    }
+    std::string error;
+    if (operation == "load") {
+        if (!config.contains("source") || !config["source"].is_string()) {
+            return Result::fail("game.script load requires string source");
+        }
+        if (!Game::script().loadSource(config["source"].get<std::string>(), error)) {
+            return Result::fail(error);
+        }
+        output = Game::script().statusJson();
+        return Result::success();
+    }
+    if (operation == "run") {
+        if (!config.contains("source") || !config["source"].is_string()) {
+            return Result::fail("game.script run requires string source");
+        }
+        std::string res_str;
+        if (!Game::script().runSnippet(config["source"].get<std::string>(), res_str, error)) {
+            return Result::fail(error);
+        }
+        output = Game::script().statusJson();
+        output["result"] = res_str;
+        return Result::success();
+    }
+    return Result::fail("unknown game.script operation: " + operation);
+}
+
+Result gameBuildPackage(const nlohmann::json &config, nlohmann::json &output) {
+#ifdef RT_PLAYER
+    (void)config;
+    (void)output;
+    return Result::fail("game.build_package is Studio-only");
+#else
+    if (!config.is_object()) {
+        return Result::fail("game.build_package requires a JSON object");
+    }
+    std::string scene_path =
+        (config.contains("scene_path") && config["scene_path"].is_string())
+            ? config["scene_path"].get<std::string>()
+            : ProjectManager::getInstance().getCurrentFilePath();
+    if (scene_path.empty()) {
+        return Result::fail("Save the project (.rtp) first or pass scene_path");
+    }
+    std::string scene_name =
+        (config.contains("scene_name") && config["scene_name"].is_string())
+            ? config["scene_name"].get<std::string>()
+            : ProjectManager::getInstance().getProjectName();
+    if (scene_name.empty()) {
+        scene_name = "RayTrophi Game";
+    }
+    auto hasUnsafeChars = [](const std::string &s) {
+        return s.find_first_of("\";|&`$\r\n") != std::string::npos;
+    };
+    if (hasUnsafeChars(scene_path) || hasUnsafeChars(scene_name)) {
+        return Result::fail("scene_path and scene_name must not contain shell metacharacters");
+    }
+    const bool zip = config.value("zip", false);
+    const bool preflight = config.value("preflight_only", false);
+
+    std::string script_path = "scripts\\package_player.ps1";
+    {
+        std::error_code ec;
+        std::filesystem::path dir = std::filesystem::current_path(ec);
+        for (int up = 0; up < 5 && !ec && !dir.empty(); ++up) {
+            const auto cand = dir / "scripts" / "package_player.ps1";
+            if (std::filesystem::exists(cand, ec)) {
+                script_path = cand.string();
+                break;
+            }
+            const auto parent = dir.parent_path();
+            if (parent == dir) break;
+            dir = parent;
+        }
+    }
+
+    std::string cmd =
+        "powershell -NoProfile -ExecutionPolicy Bypass -File \"" + script_path + "\" "
+        "-Scenes \"" + scene_path + "\" -SceneNames \"" + scene_name + "\"";
+    if (zip) {
+        cmd += " -Zip";
+    }
+    if (preflight) {
+        cmd += " -ScenePreflightOnly";
+    }
+    cmd += " 2>&1";
+
+    std::string log;
+    int exit_code = -1;
+#ifdef _WIN32
+    FILE *pipe = _popen(cmd.c_str(), "r");
+    if (!pipe) {
+        return Result::fail("Failed to launch scripts/package_player.ps1");
+    }
+    char buf[512];
+    while (std::fgets(buf, sizeof(buf), pipe) != nullptr) {
+        log += buf;
+        if (log.size() > 32768) {
+            log.resize(32768);
+            log += "\n...[truncated]...";
+            break;
+        }
+    }
+    exit_code = _pclose(pipe);
+#else
+    return Result::fail("game.build_package is only supported on Windows Studio");
+#endif
+
+    output = nlohmann::json{
+        {"ok", exit_code == 0},
+        {"exit_code", exit_code},
+        {"out_dir", "dist/RayTrophiPlayer"},
+        {"scene_path", scene_path},
+        {"scene_name", scene_name},
+        {"preflight_only", preflight},
+        {"zip", zip},
+        {"log", log}
+    };
+    return exit_code == 0 ? Result::success()
+                          : Result::fail("package_player.ps1 exited with code " + std::to_string(exit_code));
+#endif
 }
 } // namespace rtapi

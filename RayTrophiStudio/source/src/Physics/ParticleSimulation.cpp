@@ -8198,6 +8198,7 @@ void ParticleSimulationSystem::stepGridDomains(const SimulationContext& context)
             continue;
         }
         const auto gas_step_begin = SimulationClock::now();
+        RTPERF_FRAME_SCOPE("sim.gas.grid");
         state.gas_stats = SimulationGasStats{};
         state.gas_stats.stepped = true;
 

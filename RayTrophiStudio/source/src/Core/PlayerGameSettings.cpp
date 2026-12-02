@@ -112,6 +112,9 @@ void writeProfiles(const json &value) {
 std::vector<const Game::ModuleHooks *> settingsModules() {
     std::vector<const Game::ModuleHooks *> modules;
     for (const auto &hooks : Game::registry().hooks()) {
+        if (!Game::registry().isModuleEnabled(hooks.module)) {
+            continue;
+        }
         if (hooks.settings_values) {
             modules.push_back(&hooks);
         }
@@ -352,6 +355,9 @@ json status(UIContext &context) {
 const std::function<bool(SceneData &, const json &, json &, std::string &)> *
 findAction(const std::string &name) {
     for (const auto &hooks : Game::registry().hooks()) {
+        if (!Game::registry().isModuleEnabled(hooks.module)) {
+            continue;
+        }
         const auto found = hooks.settings_actions.find(name);
         if (found != hooks.settings_actions.end()) {
             return &found->second;

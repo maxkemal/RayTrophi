@@ -141,6 +141,111 @@ void editSavedCorners(bool mirror) {
     }
 }
 
+void hoverHint(const char *text);
+
+// What the saved calibration says about the real camera, and what to fix. The verdicts come
+// from the core (player.operator status camera_match), the panel only words them.
+const char *issueText(const std::string &code) {
+    if (code == "coverage_low")
+        return tr("player.issue_coverage_low",
+                  "The rectangle is too small in the picture: aim the camera lower or mark a "
+                  "deeper rectangle.");
+    if (code == "depth_coarse")
+        return tr("player.issue_depth_coarse",
+                  "One pixel of foot error moves a player more than 3 cm at the back edge: "
+                  "players will jitter in depth. Bring the back edge up into the picture.");
+    if (code == "pose_unknown")
+        return tr("player.issue_pose_unknown",
+                  "The camera position cannot be worked out from these corners: check the corner "
+                  "names, or enter the lens's field of view below.");
+    if (code == "camera_height_implausible")
+        return tr("player.issue_camera_height",
+                  "The estimated camera height is not realistic: the entered floor size does not "
+                  "match the marked corners. Measure the rectangle again and re-mark the corners.");
+    if (code == "fov_implausible")
+        return tr("player.issue_fov",
+                  "The estimated field of view is unusual: enter the lens's vertical field of "
+                  "view below (phone main cameras are about 45-55 degrees).");
+    if (code == "camera_tilted_sideways")
+        return tr("player.issue_roll",
+                  "The camera is tilted sideways: level it, then calibrate again.");
+    return code.c_str();
+}
+
+void calibrationCheck(bool active) {
+    const auto match = ui.status.value("camera_match", json());
+    if (!match.is_object() || !ui.status.value("calibration_summary", json()).is_object()) {
+        return;
+    }
+    ImGui::Spacing();
+    label(tr("player.calibration_check", "CALIBRATION CHECK"), mint);
+    const auto estimate = match.value("estimate", json::object());
+    if (estimate.value("valid", false)) {
+        ImGui::Text(tr("player.camera_estimate",
+                       "Camera: %.2f m high, looking %.0f deg down, field of view %.0f deg (%s)"),
+                    estimate.value("height_m", 0.0), -estimate.value("pitch_degrees", 0.0),
+                    estimate.value("vfov_degrees", 0.0),
+                    estimate.value("focal_source", std::string()) == "manual"
+                        ? tr("player.fov_manual", "entered")
+                        : tr("player.fov_estimated", "estimated"));
+    }
+    const auto depth = estimate.value("depth_cm_per_px", json::object());
+    ImGui::Text(tr("player.depth_resolution",
+                   "Depth precision: %.1f cm per pixel at the back, %.1f at the front"),
+                depth.value("back", 0.0), depth.value("front", 0.0));
+    const auto issues = match.value("issues", json::array());
+    if (issues.empty()) {
+        label(tr("player.calibration_good", "Calibration looks consistent."), mint);
+    }
+    for (const auto &issue : issues) {
+        if (issue.is_string()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, color(kWarn));
+            ImGui::TextWrapped("- %s", issueText(issue.get_ref<const std::string &>()));
+            ImGui::PopStyleColor();
+        }
+    }
+    bool enabled = match.value("enabled", false);
+    if (ImGui::Checkbox(trId("player.camera_match", "Scene camera = real camera"), &enabled)) {
+        call("calibration.camera_match", {{"enabled", enabled}});
+    }
+    hoverHint(tr("player.camera_match_help",
+                 "While tracking runs, the game camera takes the real camera's position, tilt and "
+                 "field of view, so the camera cutout has exactly the perspective it was filmed "
+                 "with and stands on the floor. The game's own camera comes back when tracking "
+                 "stops. Needs a calibration without warnings."));
+    float vfov = static_cast<float>(match.value("vfov_degrees", 0.0));
+    ImGui::SetNextItemWidth(200);
+    if (ImGui::SliderFloat(trId("player.camera_match_vfov", "Lens field of view (vertical)"),
+                           &vfov, 0.0f, 110.0f, vfov <= 0.0f ? tr("player.fov_auto", "estimate")
+                                                             : "%.0f deg")) {
+        // 0 = estimate; values 1..19 snap to the 20 degree minimum.
+        if (vfov > 0.0f && vfov < 20.0f) vfov = 20.0f;
+        call("calibration.camera_match", {{"vfov_degrees", vfov}});
+    }
+    hoverHint(tr("player.camera_match_vfov_help",
+                 "Leave at estimate when the calibration check shows no warnings. Otherwise enter "
+                 "the lens's vertical field of view (phone main cameras about 45-55 degrees, "
+                 "webcams 40-50)."));
+    const auto error = match.value("error", std::string());
+    if (!error.empty()) {
+        label(error.c_str(), kWarn);
+    }
+    if (enabled && active && !match.value("active", false)) {
+        label(tr("player.camera_match_not_applied",
+                 "Camera match is on but not applied: see the warnings above."),
+              kWarn);
+    }
+    float light = ui.status.value("card_light", 0.6f);
+    ImGui::SetNextItemWidth(200);
+    if (ImGui::SliderFloat(trId("player.card_light", "Scene light on the camera card"), &light,
+                           0.0f, 1.0f, "%.2f")) {
+        call("appearance.card_light", {{"value", light}});
+    }
+    hoverHint(tr("player.card_light_help",
+                 "How much the camera cutout takes the scene's light where the player stands: "
+                 "its colour and how bright or dark that spot is. 0 = the raw camera picture."));
+}
+
 void hoverHint(const char *text) {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
         tooltipText(text);
@@ -272,6 +377,22 @@ void calibration(const json &settings, bool active) {
                "1. Measure a rectangle on the floor that covers the play area and enter its size. "
                "2. Test camera. 3. Mark its corners as named below; FRONT is the edge nearest the "
                "camera. 4. Drag any corner until the grid lies on the floor. 5. Save."));
+    if (ImGui::TreeNode(tr("player.setup_guide", "Camera setup guide"))) {
+        wrapped(tr("player.setup_guide_text",
+                   "- Camera 1.2-2.0 m high, tilted down so the whole play area and the players' "
+                   "FEET stay in the picture everywhere, including at the front edge.\n"
+                   "- The marked rectangle should fill at least a third of the picture height: "
+                   "every pixel of foot error then moves a player only 1-2 cm. A rectangle squeezed "
+                   "at the bottom of the picture makes players jump back and forth.\n"
+                   "- Measure the rectangle with a tape and mark its corners with tape: the size "
+                   "you enter must be the real size, or every position is wrong.\n"
+                   "- Keep the camera level (no sideways tilt) and fixed: if it moves, calibrate "
+                   "again.\n"
+                   "- After saving, read Calibration check below: it estimates where the camera "
+                   "stands. A camera height that is not the real one means the size or the corners "
+                   "are wrong."));
+        ImGui::TreePop();
+    }
     ImGui::SetNextItemWidth(200);
     ImGui::InputFloat2(trId("player.floor_width_depth_m", "Floor width / depth (m)"), ui.room,
                        "%.2f");
@@ -322,11 +443,11 @@ void calibration(const json &settings, bool active) {
             v_max = std::max(v_max, c.y);
         }
         const float coverage = (v_max - v_min) / std::max(1.0f, uprightSize(settings).y);
-        if (coverage < 0.25f) {
+        if (coverage < 0.30f) {
             ImGui::PushStyleColor(ImGuiCol_Text, color(kWarn));
             ImGui::TextWrapped(tr("player.coverage_low",
                                   "The rectangle spans only %.0f%% of the picture height. Below "
-                                  "25%% depth gets shaky: mark a deeper rectangle or aim the "
+                                  "30%% depth gets shaky: mark a deeper rectangle or aim the "
                                   "camera lower."),
                                coverage * 100.0f);
             ImGui::PopStyleColor();
@@ -353,6 +474,7 @@ void calibration(const json &settings, bool active) {
                            ? tr("player.ready_for_this_camera_and_resolution",
                                 "Ready for this camera and resolution")
                            : tr("player.not_ready", "Not ready"));
+    calibrationCheck(active);
     if (ImGui::TreeNode(tr("player.calibration_advanced", "Advanced: camera tilt"))) {
         ImGui::SetNextItemWidth(200);
         ImGui::InputFloat2(trId("player.camera_pitch_roll", "Camera pitch / roll (degrees)"),

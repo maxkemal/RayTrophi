@@ -22,7 +22,7 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
    gereken şeyi kullanıcıya da söyle; bu pano kullanıcı onayı yerine geçmez.
 6. Shader derleyen ajan yalnız KENDİ değiştirdiği shader'ları derler, `.spv`'yi iki yere koyar
    (`RayTrophiStudio/source/shaders/` ve `x64/Release/shaders/`) ve `.bat` listesine ekler.
-7. **Player paketlemesi TEK:** `scripts/package_player.ps1` -> `dist/RayTrophiPlayer`.
+7. **Player paketlemesi TEK:** `scripts/package_player.ps1` -> `dist/RayTrophiPlayer`, Android APK için `scripts/Build-PlayerApk.ps1` -> `dist/android`.
    Normal teslimde sesler ve algı runtime/model dahil; `-NoSceneAudio` / `-NoPerception`
    kullanılmaz. Özellik/tarih adına paralel aktif dağıtım oluşturmayın. Önce §1'e
    paketlemeyi yazın. Süreç ve kontrol: `docs/dev/PLAYER_PACKAGING.md`.
@@ -37,6 +37,132 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 
 ## 2. Arayüz değişiklikleri (diğer ajanı ilgilendirebilir)
+
+- 2026-12-02 Antigravity — **Yerel-Opsiyonel Balon Oyunu Modülü Ayrımı (`Paint/LocalBalloonModule.h`)**:
+  - Balon / Boyama Odası oyun modülü (`Balloon*`, `Hidden*`, `PaintDesign`, `PaintGameModule`, `PaintPlayer*`, `ParkFlowerMeshes.h`, `PlayerBalloonInput`, `BalloonMilestoneHud`) `.gitignore` kapsamına alındı ve `git rm --cached` ile indeksten çıkarıldı (dosyalar diskte yerelde korunur).
+  - `include/Paint/LocalBalloonModule.h` (`RT_HAS_BALLOON_GAME_MODULE`, `__has_include` ile otomatik algılama) ve 7 çekirdek entegrasyon noktasında (`AppGameModules.cpp`, `RtApiPaintWet.cpp`, `WetPaintGpu.cpp`, `PlayerVideoCard.h`, `PlayerDepthCard.h`, `BodyPoseRuntime.cpp`, `PlayerOperator.cpp`) koruma eklendi; `RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj` (`Condition="Exists(...)"`) ve `gen_player_android_cmake.py` (`if(EXISTS ...)` in `player_sources.cmake`) 16 yerel `.cpp` dosyasını otomatik/koşullu bağlar.
+  - Genel GPU WetPaint alt sistemi (`WetPaintGpu`, `MeshPaintAdapter`, `TerrainPaintAdapter`, `PaintLayerStack`, `PaintTextureSet`) depoda kalır; modül yokken (`RT_HAS_BALLOON_GAME_MODULE=0`) temiz derlenip link olur.
+
+- 2026-12-02 Antigravity — **Raster Çift Taraflı Opak Arka Yüz Normali (`material_preview_frag.frag`)**:
+  - Opak çift taraflı (`VK_CULL_MODE_NONE`) geometrilerde `!transmissiveFragment && !gl_FrontFacing` durumunda `N = -N;` çevrimi eklendi; tek katlı taç yapraklar/yapraklar alttan bakıldığında koyu ayna gibi görünmüyor.
+  - Yalnız `material_preview_frag.spv` ve `material_preview_covered.spv` (Masaüstü Vulkan 1.2: `source/shaders`, `x64/Release/shaders`, `dist/RayTrophiPlayer/shaders`; Android Vulkan 1.1: `x64/Release/shaders_vk11`) derlendi ve `spirv-val` doğrulaması geçti (binding/push-constant düzeni değişmedi).
+
+- 2026-12-02 Antigravity — **Yaşayan Park (`Paint::BalloonParkLife`) — Stilize Çiçekler + Neşelenen Park Objeleri**:
+  - Yeni modül: `include/Paint/BalloonParkLife.h` + `include/Paint/ParkFlowerMeshes.h` (Blender 5.3 üretimi tek katlı, yumuşak normalli 5 stilize çiçek türü + `scripts/assets/generate_park_flowers_blender.py` + `local_assets/park_flowers/park_flowers.{glb,blend}`) + `src/Paint/BalloonParkLife.cpp` (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj*` ve `player_sources.cmake` kayıtlı; `audit_player_includes.py` 749/749 temiz, `audit_ipc_capabilities.py` OK).
+  - `Cube_1` (veya `park_life.ground_object`) üzerindeki yol (`14_Park_Floor`) ve objelerle kapanmayan açık zemin noktalarını otomatik raycast ile bulup yol kenarı öncelikli ~180 buket (~540 Blender çiçek, ~45–55 mekânsal yama mesh'i = düşük draw call, kökten uca gradyan dokular, collider/wet-paint yok, sıfır TLAS rebuild) yerleştirir; boya oranı arttıkça ve yakında balon patladıkça blob animasyonuyla açılırlar, açılmış çiçekler yakında tekrar patlama olunca dalgalı şekilde yeniden blob yaparlar.
+  - `13_Park_Playhouse`, `13_Park_MushroomGarden`, `13_Park_Slide` (özelleştirilebilir `park_life.cheer_props`) boya arttıkça, milestone'larda ve yakında balon patlayınca taban pivotu etrafında yumuşak blob + neşeli kıpırdama yapar; sıfırlamada tam orijinal transform geri yüklenir.
+  - `paint.wet_demo` içinde `park_life` işlemi (`status|bloom_all|cheer|reset`, ayrıca canlı `flowers_enabled` / `props_enabled` anahtarları) ve `status["park_life"]` eklendi. Player Oyun Ayarları (`PaintPlayerSettings.cpp` / `PlayerOperatorGameUI.cpp`: `park_flowers`, `park_prop_blob`) ve Studio `GameDesignUI.cpp` üzerinden bağımsız olarak açılıp kapatılabilir. **Derleme:** `RayTrophiStudio` + `RayTrophiPlayer` artımlı derleme (shader/ortak struct değişikliği yok).
+
+- 2026-12-01 Antigravity — **3D Etkileşimli Hediye Paketi (`Paint/BalloonGiftBox.{h,cpp}`)**:
+  - 2D ImGui hediye kutusu yerine gerçek 3D `TriangleMesh` (`__BalloonGiftBoxBase` + `__BalloonGiftBoxLid`) hediye paketi eklendi; `RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj*` ve `player_sources.cmake` (Android) kayıtlı.
+  - Kamera beden takibinde el/kafa kapsülü temasıyla (`Input::bodyProxies()`) veya fare/dokunmatik ışınla açılır; kapak havaya açılıp kutu blob ile sıkışıp küçülürken içinden 5 adede kadar sürpriz hediye balonu küçükten (`0.06x`) canlı `balloonGiftBirthScale` esnemesiyle büyüyerek odaya saçılır.
+
+- 2026-12-01 Antigravity — **Proje bazlı genel `enabled_modules` (Addon aç/kapa) + Rules v1/v2 UI temizliği**:
+  - `GameModule.h` (`ModuleHooks` yeni metadata alanları: `display_name`, `description`, `auto_enable_design_keys`, `optional`; `ModuleRegistry`: `isModuleEnabled`, `isOptionalModule`, `setModuleEnabled`, `resetEnabledModules`, `autoEnableFromDesign`, `enabledOptionalModules`).
+  - `GameDesign.cpp`: `game_design.enabled_modules` kalıcı kaydedilir; açılışta `autoEnableFromDesign` mevcut Boyama Odası `.rtp` projelerini (`wet_paint`/`balloon_demo`/`hidden_objects`) otomatik etkinleştirir. `BalloonPaintDemo::prepare` ve `WetPaintGpu::addSurface` doğrudan çağrıldığında da `"paint"` otomatik etkinleşir.
+  - Runtime/Playtest/Player kancaları (`RuntimeSimulationClock`, `RuntimeSceneViewer`, `PlayerMain`, `PlayerGameSettings`, `AppFrame`, `RtApiGame`, `GameRuntime`) yalnızca etkin modüller için çalışır.
+  - Yeni IPC/Python yüzeyi: `game.set_module_enabled` (`SceneWrite`, `module`, `enabled`) + `rt.game.set_module_enabled(module, enabled)` (Studio + Player). `game.modules` (Read) yanıtına `enabled_modules` ve `catalog` eklendi.
+  - Studio UI (`GameDesignUI.cpp`, `LogicNodeGraphUI.cpp`): Genel **`Project Addons / Modules`** kartı eklendi (`Paint` kartı yalnızca `"paint"` etkinse görünür); `Legacy v1 Rules` kutusu ve `Rules v2` etiketi kaldırıldı.
+  - Genel **Player kamera modu** (`game_design.player_camera.mode`: `auto|free|bounded|fixed`; IPC `game.player_camera`, Python `rt.game.player_camera`, Studio `GameDesignUI` `Player camera` seçici): `ModuleHooks::prefers_bounded_camera` (`paint` için `true`) ile `auto` modda Boyama Odası `bounded`, diğer sahneler `free` (LMB orbit, RMB/MMB pan, wheel zoom) çalışır.
+
+- 2026-12-01 Claude — **Player manifestine `src/Blueprint/*` ve `src/Prefab/*` eklendi** (`scripts/player_include_manifest.json`). Player `RtIpcGame.cpp` blueprint çağırıyor ama derleyici kaynakları manifestte yoktu; checked-in Player vcxproj bayattı, yeniden üretilince LNK2001 `Blueprint::compileDocument` verdi. Yeni bir kaynak klasörü eklerken manifesti ve `gen_player_vcxproj.py`'yi unutmayın.
+- 2026-12-01 Claude — **Kamera eşleme** (`docs/dev/PLAYER_CAMERA_MATCH.md`): `player.operator` yeni işlemler `calibration.camera_match`, `appearance.card_light`; `status`'a `camera_match`, `card_light`. Takip sürerken sahne kamerası ve sınırlı kameranın ev pozu değişir (takip durunca geri yüklenir). Operatör tercihlerine `camera_match`, `card_light` anahtarları. Yeni `.cpp`: `Core/FloorCameraPose`, `Core/PlayerCameraMatch`. `ProbeAmbientSample` imzasına isteğe bağlı `mean_luminance`.
+- 2026-12-01 Claude — **Beden vekili** (`docs/dev/PLAYER_BODY_PROXY.md`):
+  - **Sahne-globals SSBO'su (binding 6) 144 → 2208 bayt** (`RayFusion::kPreviewSceneGlobalsBufferBytes`), kullanım
+    `STORAGE|TRANSFER_DST`. 144. bayttan sonrası kapsül gölgesi bloğu (`uvec4 bodyCapsuleMeta; vec4 bodyCapsules[]`),
+    her kare `vkCmdUpdateBuffer` ile. `sceneFlags` **bit7** = blok var. binding 6'yı okuyan diğer shader'lar (sky, sdf_surface,
+    volume) yalnız öneki okur — onlara dokunulmadı. Bu tampon 7/23/ScreenGi için kukla olarak da bağlanıyor; içerik sihirli
+    sayıyı tutmadığı için etkisiz.
+  - `material_preview_frag.frag` `evaluatePreviewShadow` artık kapsül görünürlüğüyle çarpıyor (Windows + `shaders_vk11`
+    derlendi). `player_depth_card.vert` push'unda `right.w/up.w/image.z` = kart tonu − 1 (push boyutu 128, değişmedi).
+  - `JoltWorld`: yeni üye `moveKinematic`, `getBodyMotionType` (düzen aynı). `paint.wet_demo`: yeni işlem `body_proxy`,
+    yeni config alanları `jolt_drop_cycle`, `hand_contact`, `body_pop_speed`, `body_pop_bones`; **anlam değişikliği:**
+    Jolt varsayılanı artık süzülme (periyodik düşüş `jolt_drop_cycle:true` ile), `body_controls` açıkken Jolt zorunlu,
+    bilek süpürme patlatması yok. Yeni IPC `input.body_proxies`, `input.body_proxy_config`.
+
+- 2026-12-01 Antigravity — **Paket B: Sıfır-Bağımlılıklı Lua-Tarzı Runtime `GameScript` + 1-Tık `Build Game` + Paket A Pivot/Engel/Rules Düzeltmeleri**:
+  - Yeni Player+Studio+Android modülü (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj*`, `player_sources.cmake` kayıtlı): `include/Game/GameScript.h` + `src/Game/GameScript.cpp` — kum havuzlu (4096 op/çağrı bütçeli), `on_tick(dt)` / `on_event(event, target, value)` destekli, `get_var/set_var/toast/post_event/npc_set_goal/npc_set_state/log` gömülü Lua-tarzı runtime script motoru (`GameRuntime.cpp` + `GameModule.cpp` bağlı).
+  - Yeni IPC + Python (`rt.*`) yüzeyleri: `game.script` / `rt.game.script` (Studio + Player) ve `game.build_package` / `rt.game.build_package` (Studio-only, kanonik `scripts/package_player.ps1` -> `dist/RayTrophiPlayer`).
+  - Studio UI (`MapNpcAuthoringPanel.cpp` + `IntentPaletteUI.cpp`): **`Gameplay Script (Lua)`** ve **`Build Game`** alt sekmeleri + `Ctrl+K` Build/Preflight kısayolları.
+  - Paket A düzeltmeleri (aynı derlemede): `GameNpc.cpp` / `GameRl.cpp` / `PlaytestDebugOverlay.cpp` yerel ayak pivotu + engel geçiş koruması + engelli hücreden kaçış (`!isWalkable(pos)`) + Player'da otomatik NavGrid bake + net `+`/`x` NavGrid çizimi; `GameNavigation.cpp` 1-hücre engel tamponu; `RtApiBlueprint.cpp` `playable_demo` Rules v2 şema düzeltmesi; `RtApi.cpp` `importModel` sonrası `scheduleSceneMutationRebuilds` raster/skinning yenilemesi; `GameScript.cpp` locale-bağımsız `.` ondalık ayrıştırıcı; `RtApiGame.cpp` `gameBuildPackage` üst dizin `package_player.ps1` çözümlemesi.
+  - **Derleme notu (§3):** `RayTrophiStudio` + `RayTrophiPlayer` tek artımlı derleme gerekir (shader değişikliği yok).
+
+- 2026-12-01 Antigravity — **Paket A: 3D Viewport AI Debug + Terrain-Uyumlu Açık Dünya MapGenerator + 1-Tık Playable Demo Scene**:
+  - `PlaytestDebugOverlay.cpp` (`Viewport Debug → Nav / Paths`): 2.5D NavGrid hücreleri (yeşil=yürünebilir, turuncu=çamur/kar, kırmızı=engel), NPC görüş konileri (uyarıda kırmızı), devriye noktaları, canlı A\* rotaları ve NPC durum etiketleri 3D ekranda çizilir (`NavigationGrid::visitCells` & `EntityComponentRegistry::visitNpcAgents` eklendi).
+  - `MapGenerator.{h,cpp}` + `RtApiBlueprint.cpp`: `conform_to_terrain` (varsayılan `true`, sahnede `Terrain` varsa zemin plakasını atlayıp yapıları/hedefi gerçek arazi yüksekliğine oturtur ve sudan kaçınır) ve `playable_demo` (harita + NavGrid + hazır `Rules v2` kazanma/uyarı kuralları).
+  - `MapNpcAuthoringPanel.cpp` + `IntentPaletteUI.cpp`: tek tık **`Create Playable Demo Scene`** ve **`Show/Hide 3D Nav/NPC Overlay`** butonları.
+  - **Derleme notu (§3):** `RayTrophiStudio` + `RayTrophiPlayer` artımlı derleme gerekir (shader değişikliği yok).
+
+- 2026-12-01 Antigravity — **Terrain-Farkındalıklı NavGrid + Ayrı `Map & NPC AI` Paneli + NPC Waypoint Editörü**:
+  - `src/Game/GameNavigation.cpp`: `Game::querySurface` üzerinden aktif `TerrainManager` yüksekliği, eğim (sonlu fark), su/nehir engeli (`material_tag == "water"` / `flow > 0.35`) ve biyom geçiş maliyeti (`mud/snow/ice = 2`, `grass = 1`) doğrudan 2.5D NavGrid bake işlemine bağlandı.
+  - Yeni Studio paneli: `include/UI/MapNpcAuthoringPanel.h` + `src/UI/MapNpcAuthoringPanel.cpp` (`RayTrophiStudio.vcxproj` kayıtlı; `GameToolsUI` içinde ayrı **`Map & NPC AI`** sekmesi: `Map & NavGrid`, `NPC Roster`, `RL Training & PolicyBrain` + Studio içi sıfır-terminal **`Quick Train (In-Studio)`**).
+  - `src/UI/EntityInspectorPanel.cpp`: `NPC Agent` kartında tekil `DragFloat3` waypoint düzenleme + tekil silme.
+  - **Derleme notu (§3):** `RayTrophiStudio` + `RayTrophiPlayer` (`GameNavigation.cpp`) artımlı derleme gerekir (ortak struct/shader değişikliği yok).
+
+- 2026-12-01 Antigravity — **Katman 3 (NPC RL Eğitimi + Canlı C++ `PolicyBrain` + Python Gym) + `MapGenerator` 24-Köşe Flat Normals**:
+  - Yeni Player+Studio çekirdek modülü (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj*`, `player_sources.cmake` kayıtlı; `audit_player_includes.py` 734/734 temiz):
+    - `include/Game/GameRl.h` + `src/Game/GameRl.cpp`: Sıfır dış bağımlılıklı C++ MLP `PolicyNetwork` (`tanh|relu|linear`), 12-float NPC gözlem vektörü (yerel hedef yönü/mesafe + 5 ışınlı engel tarayıcı + hız/yön), deterministik `RlManager` (`reset|step|observe|attach_policy|detach_policy|status`).
+    - `src/Game/GameNpc.cpp`: `PolicyBrain` bağlı NPC'ler Playtest sırasında canlı olarak MLP ile sürülür.
+  - Yeni IPC + Python (`rt.*`) yüzeyi (`audit_ipc_capabilities.py` 846/846 PASS): `game.rl` / `rt.game.rl(operation, config)` (Studio + Player).
+  - Yeni Python eğitim araçları: `scripts/ai/raytrophi_gym_env.py` (Gymnasium uyumlu IPC ortamı) ve `scripts/ai/train_npc_policy.py` (sıfır dış bağımlılıklı evrimsel MLP eğitici + canlı `attach_policy`).
+  - `src/Blueprint/MapGenerator.cpp`: 24 köşeli yüzey-başına keskin normal + UV üretimi.
+  - Studio UI: `PrefabBlueprintPanel.cpp` (`NPC Training & PolicyBrain (RL)` kartı — `Reset Episode`, `Step Forward`, `Attach Demo Policy`, `Detach Policy`) + `IntentPaletteUI.cpp` (`Ctrl+K` RL kısayolları).
+  - **Derleme notu (§3):** `RayTrophiStudio` + `RayTrophiPlayer` artımlı derleme gerekir (ortak struct değişmedi, shader değişikliği yok).
+
+- 2026-12-01 Antigravity — **Katman 1 (2.5D NavGrid/A*) + Katman 2 (`NpcAgent` & Procedural `MapGenerator`) + Faz 2 Kapanış Temizliği**:
+  - Yeni Player+Studio çekirdek modülleri (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `player_sources.cmake` kayıtlı; `audit_player_includes.py` 733/733 temiz):
+    - `include/Game/GameNavigation.h` + `src/Game/GameNavigation.cpp`: 2.5D `NavigationGrid` (auto-bounds, Jolt raycast + flat `TriangleMesh` fallback, agent radius dilation, 8-yönlü A*, string-pulling smoother).
+    - `include/Game/GameNpc.h` + `src/Game/GameNpc.cpp`: `NpcAgentComponent` (`EntityRecord::npc_agent` — `GameComponents.h` struct güncellemesi; `idle|patrol|guard|chase|flee`, görüş konisi + Jolt LOS raycast, NavGrid takibi, `npc.spotted` / `npc.lost_target` / `npc.reached` olayları `game.core`'da kayıtlı).
+  - Yeni Studio harita üretici: `include/Blueprint/MapGenerator.h` + `src/Blueprint/MapGenerator.cpp` (seed tabanlı deterministik `arena|dungeon|village|obstacle_course` WorldBlueprint v1 üreticisi).
+  - Yeni IPC + Python (`rt.*`) + RtApi yüzeyleri (`audit_ipc_capabilities.py` 845/845 PASS):
+    - `game.navigation` / `rt.game.navigation(operation, config)` (`status|bake|find_path|sample|clear`, Studio + Player).
+    - `game.npc` / `rt.game.npc(operation, config)` (`status|set_goal|clear_goal|set_state|set_waypoints`, Studio + Player).
+    - `blueprint.generate_map` / `rt.blueprint.generate_map(config)` (Studio, tek çağrıda üret + undoable uygula + NavGrid bake).
+    - `physics.raycast` yanıtına eklemeli `"normal": [x,y,z]` alanı eklendi (`RtApiPhysicsRuntime.cpp`).
+  - Studio UI (`UI::Authoring`): `EntityInspectorPanel.cpp` (`NPC Agent` kartı + `[+ Add Component]`), `PrefabBlueprintPanel.cpp` (`Procedural Map & Navigation` kartı), `IntentPaletteUI.cpp` (`Ctrl+K` harita/nav kısayolları), `LiveSimDebuggerUI.cpp` (exception-free parsing + güvenli JSON okuma).
+  - **Derleme notu (§3):** `GameComponents.h` değiştiği için **RayTrophiStudio** ve **RayTrophiPlayer** artımlı/ilgili TU derlemesi gerekir (shader değişikliği yok).
+
+- 2026-11-30 Antigravity — **Studio UI Tasarım Sistemi Faz 1 + Faz 2 (Oyun Panelleri Pilotu)** (yalnız Studio; Player, IPC ve shader ABI AYNI):
+  - Yeni kanonik belge: `docs/dev/STUDIO_UI_DESIGN_SYSTEM.md`.
+  - Faz 1 yeni tema-bağlı çekirdek UI modülleri (`RayTrophiStudio.vcxproj` + `.filters` kayıtlı, sıfır sabit koyu/açık renk, sıfır `Paint/` bağı):
+    - `include/UI/AuthoringKit.h` + `src/UI/AuthoringKit.cpp` (`UI::Authoring`: `beginCard/endCard`, 2-sütun hizalı `floatRow/sliderFloatRow/intRow/checkboxRow/textRow/comboRow/segmentedRow/vec3Row/referencePickerRow`, gömülü birim + reset noktası + tooltip, `beginAdvanced/endAdvanced`, `validationBanner`, `emptyStateRecipes`, `chip`).
+    - `include/UI/Canvas2D.h` + `src/UI/Canvas2D.cpp` (`UI::Canvas2D`: imleç merkezli wheel zoom, MMB / `Space+LMB` pan, `F`/`1`/`0`, ızgara, checkerboard, kompakt köşe araç çubuğu).
+    - `include/UI/ImagePreview.h` + `src/UI/ImagePreview.cpp` (`UI::ImagePreview`: `Canvas2D` üstünde aspect-ratio korumalı, per-id SDL önbellekli, HDR/LDR alpha checkerboard'lı resim kontrolü).
+  - `include/scene_ui.h` (`dock_right_id`) + `src/UI/scene_ui.cpp`: `RayTrophiDockSpace_v4` gerçek `dock_right` düğümü eklendi; `hover_anim`/`hold_timers`/`flash_timers` dizileri 16→17 yapılarak Tab 16 OOB düzeltildi.
+  - `include/UI/GameToolsUI.h` (`draw(..., rightDockId, ...)` imza güncellemesi) + `src/UI/GameToolsUI.cpp`: `Game Inspector` artık yüzen pencere değil gerçek `dock_right_id`'ye yerleşir; `Components` / `AI Action Card` sekmeli.
+  - `src/UI/PlayTransportBar.cpp`: 1-tık `Play/Stop`, `Pause/Resume`, `Step`, `Eject/Possess` düğmeleri + tema renkli canlı `Tier:` rozeti + `Gizmos` hızlı menüsü.
+  - Faz 2 Oyun Panelleri Pilotu (`UI::Authoring` + `UI::Canvas2D`):
+  - Faz 2 Kapanış Paketi (2026-11-30): `include/UI/PrefabBlueprintPanel.h` + `src/UI/PrefabBlueprintPanel.cpp` (`RayTrophiStudio.vcxproj*` kayıtlı; `GameToolsUI` 4. sekme `"Prefabs & Blueprints"` — `assets/prefabs/` tarama/spawn + `WorldBlueprint` Export/Apply); `src/UI/OutlinerPanel.cpp` v2 (arama/filtre, tıklanabilir `GameMode`, bileşen sayısı rozeti, ışıklar, sağ tık menüsü); `src/UI/IntentPaletteUI.cpp` v2 (`Ctrl+K` komut/Playtest/Render Tier/Workspace/Invariant Verify/canlı Prefab spawn paleti). Durum ve Faz 3 devir notu: `docs/dev/STUDIO_UI_DESIGN_SYSTEM.md`.
+    - `src/UI/EntityInspectorPanel.cpp`: Ham 32 KB JSON kutusu yerine `[+ Add Component]`, tipli `Interactable/TriggerVolume/Mover/Health/Tags` kartları, `emptyStateRecipes`, anlık/drag-sonu `authored.patch` undo kaydı + katlanabilir `Advanced: Raw Component JSON`.
+    - `src/UI/LogicNodeGraphUI.cpp`: `UI::Canvas2D` üstünde mouse zoom/pan destekli etkileşimli `WHEN -> DO` düğüm grafiği + `Blackboard` değişken ekleme/düzenleme + `+ Add/Duplicate/Delete Rule` + tipli aksiyon editörleri + tek tık başlangıç reçeteleri.
+    - `src/UI/HudCanvasEditorUI.cpp`: `UI::Canvas2D` imleç merkezli zoom/pan önizleme + `Style & Colors` (`ColorEdit4`) kartı + `Game::registry()` buton olay seçicisi + `UI::Authoring` hizalı inspector.
+    - `src/UI/GameDesignUI.cpp`: Genel ayarlar (`Player Character & Camera`, `Game Audio Cues`, `Interaction Targets`, `Session & Legacy v1 Rules`) ile isteğe bağlı `Paint Module (Boyama Odasi)` kartı ayrıldı; mükerrer `Play in Studio` kaldırıldı.
+
+- 2026-11-30 Claude — `Game::Event` sonuna `std::string other` eklendi (GameEvents.h, yaygın struct: TAM DERLEME) ve
+  `RigidBodySystem::eventSerial()` (RigidBodySystem.h). `TriggerVolumeComponent`e `detect_bodies` + runtime `bodies_inside`.
+  Yeni olay `physics.impact` (target=gövde, other=karşı gövde, value=impuls). Yeni IPC `physics.add_constraint|remove_constraint|
+  set_constraint_motor|list_constraints|apply_impulse|set_velocity|raycast|overlap_sphere` (RtApiPhysicsRuntime).
+
+- 2026-11-30 Codex — Faz 5 `HudWidget` metin yerleşimi ve mesaj zamanlaması
+  için yeni alanlar aldı. IPC/Python `hud.status` isteğe bağlı
+  `message_time_s` ve `preview[].message_pose` destekler.
+
+- 2026-11-30 Codex — Studio `game.debug_overlay` ve `rt.game.debug_overlay`
+  durumuna `paths` eklendi. Tek başına `path_object` mover rotasını okur.
+  `GameDebugOverlaySettings` yerleşimine bir bool eklendi.
+
+- 2026-11-30 Codex — Studio `game.debug_overlay` ve `rt.game.debug_overlay`
+  yalnız `collider_object` ile canlı cooked Jolt şeklinin dünya üçgenlerini
+  döndürür. Ayar yanıtı ve mevcut boolean alanlar aynı.
+
+- 2026-11-30 Codex — `hud.status` ve `rt.hud.status` isteğe bağlı
+  `canvas_size` ve `widget` ile salt okunur `preview` döndürür. Varsayılan
+  yanıt aynı. HUD struct yerleşimi ve shader değişmedi.
+
+- 2026-11-30 Codex — Prefab kaynak kimliği `TriangleMesh` ve `rtapi::ObjectInfo`
+  yerleşimlerini değiştirdi. Studio `scene.object_info` ve `rt.scene.objects()`
+  isteğe bağlı `prefab_source_id` döndürür. RTP JSON'daki isteğe bağlı
+  `prefab_sources` alanı mesh sırasına bağlıdır. RTP ikili geometri sürümü aynı.
 
 - 2026-11-30 Codex — Studio batch v2 ve Python `rt.batch` isteğe bağlı
   `ai_title` kabul ediyor. Etiketli ve düzenleme kaydetmiş batch,
@@ -368,6 +494,81 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 3. Derleme bekleyen işler
 
+- 2026-12-01 Antigravity — **3D Hediye Paketi (`BalloonGiftBox.{h,cpp}`) + Studio Playtest taşıma düzeltmesi**: Studio + Player **ARTIMLI** derleme (yeni `.cpp`: `src/Paint/BalloonGiftBox.cpp`; shader/GPU ABI değişikliği yok).
+
+- 2026-12-01 Antigravity — **Studio Playtest girdi yönlendirmesi (`GameRuntime.cpp`, `scene_ui_selection.cpp`)**: Yalnız **RayTrophiStudio ARTIMLI** derleme (2 TU; balon taşıma/sürükleme Player ile eşitlendi).
+
+- 2026-12-01 Antigravity — **Genel `enabled_modules` Addon sistemi + Rules v1/v2 UI temizliği**: Studio + Player **ARTIMLI** derleme (`GameModule.h` değiştiği için onu include eden ~25 TU yeniden derlenir; shader/GPU ABI değişikliği yok).
+
+- 2026-12-01 Antigravity — **Play `SIGABRT` crash düzeltmesi (`BalloonBodyProxy.h`, `PaintGameModule.cpp`)**: Studio + Player **ARTIMLI** derleme (`BalloonPaintDemo.cpp`, `PaintPlayerSettings.cpp`, `PaintGameModule.cpp`; struct/ABI/shader değişikliği yok). `state.config` `null` iken `balloonBodyProxyStatus` içindeki `config.value(...)` çağrısı `JSON_NOEXCEPTION` altında `abort()` tetikliyordu.
+
+- 2026-12-01 Claude — **Beden vekili tur 2 + kamera eşleme**: Studio + Player ARTIMLI (yeni `.cpp` `Core/FloorCameraPose`, `Core/PlayerCameraMatch`; Player vcxproj + cmake üretildi). `BodyProxy.h`, `PlayerDepthCard.h`, `BalloonBodyInteraction.h`, `BodyProxyJoltMirror.h` değişti. Shader değişikliği yok. Liste: `NEXT_BUILD_CHECKS.md` başı.
+- 2026-12-01 Claude — **Beden vekili V1–V3**: Studio + Player **ARTIMLI** (yeni `.cpp`: `Input/BodyProxy`, `Physics/Jolt/BodyProxyJoltMirror`,
+  `Viewport/BodyCapsuleShadows`; vcxproj'lar + `player_sources.cmake` üretildi). Değişen başlıklar: `JoltWorld.h`, `PlayerDepthCard.h`
+  (her Player viewport birimini derletir), `BalloonJoltMotion.h`, `RtApiBodyPose.h`. Shader'lar zaten derlendi (iki yer + vk11).
+  Kontrol listesi `NEXT_BUILD_CHECKS.md` başında.
+
+- 2026-12-01 Codex — RayFusion RT Shadow ve ray-traced probe varsayılanları kapalı.
+  Studio ve Player artımlı C++ derlemesi gerekir. Shader değişikliği yok.
+  Kayıtlı probe tercihi olmayan projeyi açıp iki seçeneğin kapalı başladığını
+  ve Render ayarlarından ayrı ayrı açılabildiğini kontrol edin.
+
+- 2026-11-30 Antigravity — **Studio UI Tasarım Sistemi Faz 1 + Faz 2 (Oyun Panelleri Pilotu)** (yalnız **Studio ARTIMLI** derleme; `scene_ui.h` 1 alan + 3 yeni `.cpp` + 4 yenilenen oyun UI `.cpp`; Player / IPC / shader değişmedi; `audit_ipc_capabilities.py` 842/842 PASS, `audit_player_includes.py` 731/731 temiz).
+
+- 2026-11-30 Codex — Windows Studio/Player ve Android ARM64 Release APK
+  derlemeleri başarılı. Android derlemesi mevcut sahne ve shader paketini
+  kullandı. Cihaz testi yapılmadı.
+
+- 2026-11-30 Claude — **Faz 1 kapanış partisi, TAM derleme (Studio + Player).** Yaygın struct düzeni değişti:
+  `Game::Event` (+`other`), `RigidBodySystem` (+`constraints_`, `eventSerial`), `ModuleHooks` (+`draw_runtime_overlay`),
+  `TriggerVolumeComponent` (+`detect_bodies`). Artımlı derleme eski .obj bırakır → erişim ihlali kod hatası sanılır.
+  `/Zs` Studio+Player PASS (`scripts/dev/Invoke-ZsCheck.ps1`). Sıralı kontrol: `NEXT_BUILD_CHECKS.md` başı.
+  Parti 2 aynı derlemeye dahil: `PlaytestSnapshot`, `GameDesignEditCommand`, `GameFlow` (trace/scene.load/save progress), yeni IPC
+  `game.trace`, `scene.load`, `game.*_progress`; `ConditionNode` (+other/other_tag) struct düzeni değişti.
+
+- 2026-11-30 Codex — Faz 5 Game Design dock düzeltmesi Studio'da canlı
+  doğrulandı. Playtest HUD viewport sınırı düzeltmesi için Studio
+  Release x64 artımlı derlemesi ve canlı tekrar bekliyor.
+  Sonuçlar `NEXT_BUILD_CHECKS.md` başında.
+
+- 2026-11-30 Codex — Faz 4 ilk canlı kabulünde iki düzeltme yazıldı.
+  `scene_data.h` Jolt authored collider aramasında kendi proxy'sini eliyor.
+  `OutlinerPanel.cpp` bekleyen silmeleri filtreliyor. Yeni Studio'da
+  proxy duman testi ve Outliner doğrulandı. Güncel Player ve temiz ZIP
+  kabulü geçti. HUD %100 dar/geniş dock ve köşe sürükleme geçti.
+  %150 HUD dar/geniş dock kabulü geçti. Faz 4 kapandı.
+  İlk kabul sonuçları `NEXT_BUILD_CHECKS.md` başında.
+
+- 2026-11-30 Codex — Faz 4 kapanış paketi `NEXT_BUILD_CHECKS.md` başında.
+  Kullanıcı Release x64 Studio ve Player temiz derlemesi yapacak. Fluid/Gas
+  şablon varlıkları ve Player İngilizce yardım metni bu partiye dahil.
+  Canlı IPC, panel ve taşınabilir paket kabulü yeni ikilileri bekliyor.
+
+- 2026-11-30 Codex — Live Sim Debugger bütçe grafikleri ve modül zamanlayıcıları
+  Studio/Player artımlı derleme bekliyor. Sayaçlar mevcut `perf.list` ile
+  okunur. Canlı kabul `NEXT_BUILD_CHECKS.md` içinde.
+
+- 2026-11-30 Codex — Nav / Paths için artımlı Studio ve Player derlemesinde
+  `RtApiGame.h` ve `GameComponents.h` bağımlılarını yeniden derle. Canlı
+  Studio kabulü `NEXT_BUILD_CHECKS.md` içinde.
+
+- 2026-11-30 Codex — Faz 4 Jolt tel kafesi için artımlı Studio/Player
+  derlemesinde `JoltWorld.h` bağımlılarını yeniden derle. Studio IPC ve
+  Viewport Debug kabul adımları `NEXT_BUILD_CHECKS.md` içinde.
+
+- 2026-11-30 Codex — Faz 4 HUD canlı bağlama ve dört köşe boyutlandırma,
+  Studio ve Player artımlı derlemesini bekliyor. `HudCanvas.h` bağımlılarını
+  yeniden derle. IPC ve panel kabulü `NEXT_BUILD_CHECKS.md` içinde.
+
+- 2026-11-30 Codex — Faz 4 prefab rozetleri için paylaşılan `TriangleMesh.h`
+  ve `RtApi.h` nedeniyle Windows Studio ve Player temiz derlemesi bekliyor.
+  RTP ve Outliner kabul adımları `NEXT_BUILD_CHECKS.md` içinde.
+
+- 2026-11-30 Codex — Faz 4 toplu artımlı Studio derlemesine
+  `LogicNodeGraphUI.cpp` eylem parametresi editörü eklendi. Panel kabulü
+  `NEXT_BUILD_CHECKS.md` içinde. Ortak servis regresyonu
+  `rt_ui_engine_v2_smoke_ipc.py --exercise-disposable`.
+
 - 2026-11-30 Codex — Artımlı Studio derlemesine viewport istatistiklerinin
   çizim sırası düzeltmesi eklendi. Merkez dock ve yüzen pencere kabulü
   `NEXT_BUILD_CHECKS.md` içinde.
@@ -535,6 +736,8 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 | Codex | RayFusionViewportPasses.h/.cpp, VulkanBackend.cpp, VulkanStartupDiagnostics.h, RuntimeSceneViewer.h/.cpp, Android port ve kabul notları | Vulkan sürüm kapısı ve tanılama | 2026-11-22 |
 | Claude | MPM P2G birleşik + var_sv* geri alma DERLENDİ (15:07), canlı PASS; bekleyen parti yok | — | `NEXT_BUILD_CHECKS.md` başı |
 | Codex | DEM compaction canlı PASS; Apply reset kabulü FAIL | Reset çalışan build/yol incelemesi bekliyor; bu ölçümde kaynak değişmedi | `DEM_BOND_COST_LIVE.json`, `NEXT_BUILD_CHECKS.md` |
+
+- 2026-11-30 Claude: `physics.*` çalışma zamanı yüzeyi (RtApiPhysicsRuntime/RtIpcPhysicsRuntime/RtPythonPhysicsRuntime, 3 yeni .cpp vcxproj'da) + fizik->oyun olayları (GameRuntime.cpp pumpPhysicsEvents, GameComponents.cpp detect_bodies) YAZILDI, DERLENMEDİ. TAM derleme (Event struct). Kontrol sırası: (1) derleme hatası yok; (2) `python scripts/test/rt_physics_runtime_ipc.py` Studio açıkken ALL PASSED; (3) playtestte iki kutu çarpışınca `game.post_event` yerine kural `physics.impact` ile tetiklensin (sessizce olay gelmemesi en sinsi başarısızlık: Event.other dolu mu bak); (4) TriggerVolume detect_bodies=true, kutu düşür, zone.enter other=gövde adı. Panel: detect_bodies onay kutusu UI/ bileşen editöründe eksik.
 
 ## 4. Fikir / soru / iş bölümü
 

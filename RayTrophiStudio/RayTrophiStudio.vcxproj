@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|ARM">
@@ -490,6 +490,8 @@
     <ClInclude Include="source\include\KinematicColliderScene.h" />
     <ClInclude Include="source\include\KinematicColliderSerialization.h" />
     <ClInclude Include="source\include\KinematicColliderVoxelizer.h" />
+    <ClInclude Include="source\include\UI\RigidConstraintsPanel.h" />
+    <ClInclude Include="source\include\ProjectRigidConstraints.h" />
     <ClInclude Include="source\include\UI\KinematicColliderAuthoringUI.h" />
     <ClInclude Include="source\include\UI\KinematicColliderOverlay.h" />
     <ClInclude Include="source\include\UI\GizmoOcclusion.h" />
@@ -996,6 +998,16 @@
     <ClCompile Include="source\src\UI\PlaytestDebugOverlay.cpp" />
     <ClCompile Include="source\src\UI\GameToolsUI.cpp" />
     <ClInclude Include="source\include\UI\GameToolsUI.h" />
+    <ClCompile Include="source\src\UI\AuthoringKit.cpp" />
+    <ClInclude Include="source\include\UI\AuthoringKit.h" />
+    <ClCompile Include="source\src\UI\Canvas2D.cpp" />
+    <ClInclude Include="source\include\UI\Canvas2D.h" />
+    <ClCompile Include="source\src\UI\ImagePreview.cpp" />
+    <ClInclude Include="source\include\UI\ImagePreview.h" />
+    <ClCompile Include="source\src\UI\PrefabBlueprintPanel.cpp" />
+    <ClCompile Include="source\src\UI\MapNpcAuthoringPanel.cpp" />
+    <ClInclude Include="source\include\UI\PrefabBlueprintPanel.h" />
+    <ClInclude Include="source\include\UI\MapNpcAuthoringPanel.h" />
     <ClCompile Include="source\src\UI\HudCanvasEditorUI.cpp" />
     <ClInclude Include="source\include\UI\HudCanvasEditorUI.h" />
     <ClCompile Include="source\src\UI\IntentPaletteUI.cpp" />
@@ -1982,6 +1994,7 @@
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RayFusionViewportPasses.cpp" />
+    <ClCompile Include="source\src\Viewport\BodyCapsuleShadows.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewTransmission.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewCoverage.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewSdfSurface.cpp" />
@@ -2082,6 +2095,8 @@
     <ClCompile Include="source\src\Api\RtApiMatterExchange.cpp" />
     <ClCompile Include="source\src\Api\RtApiKinematicCollider.cpp" />
     <ClCompile Include="source\src\Api\RtApiFracture.cpp" />
+    <ClCompile Include="source\src\Api\RtApiPhysicsRuntime.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcPhysicsRuntime.cpp" />
     <ClCompile Include="source\src\Api\RtApiDebris.cpp" />
     <ClCompile Include="source\src\Api\RtApiMassTransfer.cpp" />
     <ClCompile Include="source\src\Api\RtIpcFracture.cpp" />
@@ -2089,6 +2104,9 @@
     <ClCompile Include="source\src\Api\RtIpcKinematicCollider.cpp" />
     <ClCompile Include="source\src\Api\RtIpcTemplates.cpp" />
     <ClCompile Include="source\src\Api\RtApiTemplates.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonPhysicsRuntime.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonFracture.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
@@ -2121,6 +2139,7 @@
     <ClCompile Include="source\src\Api\RtApiTerrain.cpp" />
     <ClCompile Include="source\src\Api\RtApiPerf.cpp" />
     <ClCompile Include="source\src\Api\RtApiGpuMemory.cpp" />
+    <ClCompile Include="source\src\Api\RtApiObserveChecks.cpp" />
     <ClCompile Include="source\src\Api\RtApiSimNodes.cpp" />
     <ClCompile Include="source\src\Api\RtApiViewport.cpp" />
     <ClCompile Include="source\src\Api\RtIpcViewportCutout.cpp" />
@@ -2244,6 +2263,8 @@
     <ClCompile Include="source\src\Physics\KinematicColliderScene.cpp" />
     <ClCompile Include="source\src\Physics\KinematicColliderSerialization.cpp" />
     <ClCompile Include="source\src\Physics\KinematicColliderVoxelizer.cpp" />
+    <ClCompile Include="source\src\UI\RigidConstraintsPanel.cpp" />
+    <ClCompile Include="source\src\Core\ProjectRigidConstraints.cpp" />
     <ClCompile Include="source\src\UI\KinematicColliderAuthoringUI.cpp" />
     <ClCompile Include="source\src\UI\KinematicColliderOverlay.cpp" />
     <ClCompile Include="source\src\UI\GizmoOcclusion.cpp" />
@@ -2263,6 +2284,7 @@
     <ClInclude Include="source\include\Api\RtApiParticleCollision.h" />
     <ClCompile Include="source\src\Paint\WetPaintGpu.cpp" />
     <ClCompile Include="source\src\Input\BodyPoseRuntime.cpp" />
+    <ClCompile Include="source\src\Input\BodyProxy.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRigMath.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRig.cpp" />
     <ClCompile Include="source\src\Api\RtApiExternalBody.cpp" />
@@ -2275,14 +2297,28 @@
     <ClInclude Include="source\include\Api\RtApiCharacter.h" />
     <ClInclude Include="source\include\UI\CharacterLifecycleUI.h" />
     <ClInclude Include="source\src\Api\RtPythonExternalBody.h" />
+    <ClInclude Include="source\include\Game\GameNavigation.h" />
+    <ClInclude Include="source\include\Game\GameNpc.h" />
+    <ClInclude Include="source\include\Game\GameRl.h" />
+    <ClInclude Include="source\include\Game\GameScript.h" />
+    <ClInclude Include="source\include\Blueprint\MapGenerator.h" />
     <ClCompile Include="source\src\Game\GameBlackboard.cpp" />
     <ClCompile Include="source\src\Game\GameComponents.cpp" />
+    <ClCompile Include="source\src\Game\GameNavigation.cpp" />
+    <ClCompile Include="source\src\Game\GameNpc.cpp" />
+    <ClCompile Include="source\src\Game\GameRl.cpp" />
+    <ClCompile Include="source\src\Game\GameScript.cpp" />
+    <ClCompile Include="source\src\Blueprint\MapGenerator.cpp" />
     <ClCompile Include="source\src\Game\GameRules.cpp" />
     <ClCompile Include="source\src\Game\GameRulesV2.cpp" />
     <ClCompile Include="source\src\Game\GameDesign.cpp" />
+    <ClCompile Include="source\src\Game\GameDesignEditCommand.cpp" />
+    <ClCompile Include="source\src\Game\GameCoreActionsWorld.cpp" />
     <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Game\GameSession.cpp" />
     <ClCompile Include="source\src\Game\GameRuntime.cpp" />
+    <ClCompile Include="source\src\Game\GameFlow.cpp" />
+    <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp" />
     <ClCompile Include="source\src\Game\HudCanvas.cpp" />
     <ClCompile Include="source\src\Game\SurfaceQuery.cpp" />
     <ClCompile Include="source\src\Game\GameSimBridge.cpp" />
@@ -2301,6 +2337,8 @@
     <ClCompile Include="source\src\Core\Localization.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
+    <ClCompile Include="source\src\Core\PlayerCameraMatch.cpp" />
+    <ClCompile Include="source\src\Core\FloorCameraPose.cpp" />
     <ClCompile Include="source\src\Core\PlayerOperator.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
@@ -2325,6 +2363,7 @@
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtApiGame.cpp" />
     <ClCompile Include="source\src\Api\RtApiHud.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameFlow.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
     <ClCompile Include="source\src\Api\RtPythonBodyPose.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -2332,49 +2371,52 @@
     <ClCompile Include="source\src\Api\RtPythonGame.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\BalloonEffects.cpp" />
-    <ClCompile Include="source\src\Paint\BalloonPaintDemo.cpp" />
-    <ClCompile Include="source\src\Paint\PaintGameModule.cpp" />
-    <ClCompile Include="source\src\Paint\PaintPlayerInput.cpp">
+    <ClCompile Include="source\src\Paint\BalloonEffects.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonEffects.cpp')" />
+    <ClCompile Include="source\src\Paint\BalloonPaintDemo.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonPaintDemo.cpp')" />
+    <ClCompile Include="source\src\Paint\BalloonGiftBox.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonGiftBox.cpp')" />
+    <ClCompile Include="source\src\Paint\BalloonParkLife.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonParkLife.cpp')" />
+    <ClCompile Include="source\src\Paint\PaintGameModule.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintGameModule.cpp')" />
+    <ClCompile Include="source\src\Paint\PaintPlayerInput.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintPlayerInput.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\PaintPlayerSettings.cpp">
+    <ClCompile Include="source\src\Paint\PaintPlayerSettings.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintPlayerSettings.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="source\src\Core\AppGameModules.cpp" />
-    <ClCompile Include="source\src\Paint\HiddenObjectMotion.cpp">
+    <ClCompile Include="source\src\Paint\HiddenObjectMotion.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenObjectMotion.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\HiddenPaintSafety.cpp">
+    <ClCompile Include="source\src\Paint\HiddenPaintSafety.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenPaintSafety.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\HiddenGameObjects.cpp">
+    <ClCompile Include="source\src\Paint\HiddenGameObjects.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenGameObjects.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\HiddenGamePlacement.cpp">
+    <ClCompile Include="source\src\Paint\HiddenGamePlacement.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenGamePlacement.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\HiddenPlayerCollision.cpp">
+    <ClCompile Include="source\src\Paint\HiddenPlayerCollision.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenPlayerCollision.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorHiddenUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\BalloonBodyInteraction.cpp">
+    <ClCompile Include="source\src\Paint\BalloonBodyInteraction.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonBodyInteraction.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\BalloonInteraction.cpp">
+    <ClCompile Include="source\src\Paint\BalloonInteraction.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonInteraction.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Core\PlayerBalloonInput.cpp">
+    <ClCompile Include="source\src\Core\PlayerBalloonInput.cpp" Condition="Exists('$(ProjectDir)source\src\Core\PlayerBalloonInput.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\PaintDesign.cpp" />
+    <ClCompile Include="source\src\Paint\PaintDesign.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintDesign.cpp')" />
     <ClCompile Include="source\src\Api\RtApiPaintWet.cpp" />
     <ClCompile Include="source\src\Api\RtIpcPaintWet.cpp" />
     <ClCompile Include="source\src\Api\RtPythonPaintWet.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
+    <ClInclude Include="source\include\Paint\LocalBalloonModule.h" />
     <ClInclude Include="source\include\Paint\WetPaintGpu.h" />
     <ClInclude Include="source\include\Api\RtApiPaintWet.h" />
     <ClInclude Include="source\src\Api\RtIpcPaintWet.h" />
@@ -2728,7 +2770,9 @@
     <ClCompile Include="source\src\Physics\SimulationWorld.cpp" />
     <ClCompile Include="source\src\Physics\Jolt\JoltSmokeTest.cpp" />
     <ClCompile Include="source\src\Physics\Jolt\JoltWorld.cpp" />
+    <ClCompile Include="source\src\Physics\Jolt\BodyProxyJoltMirror.cpp" />
     <ClCompile Include="source\src\Physics\Jolt\RigidBodySystem.cpp" />
+    <ClCompile Include="source\src\Physics\Jolt\RigidConstraintSet.cpp" />
     <ClCompile Include="source\src\Physics\SurfaceFlowField.cpp" />
     <ClCompile Include="source\src\Physics\TerrainErosionLem.cpp" />
     <ClCompile Include="source\src\Physics\TerrainManager.cpp" />

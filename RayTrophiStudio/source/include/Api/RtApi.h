@@ -163,6 +163,7 @@ struct ObjectInfo {
     // Outliner eye state: true only when EVERY scene entry carrying the name
     // is visible. See getObjectVisibility for the per-backend breakdown.
     bool visible = true;
+    std::string prefab_source_id;
 };
 
 // ★★★★★ SECIM TESHISI. Bu depoda secim IPC'de HIC YOKTU, ve kuralin kendi
@@ -3057,6 +3058,9 @@ Result viewportRetryDeviceRecovery();
 Result openProject(const std::string& filepath);
 int currentFrame();
 Result setFrame(int frame);
+// Authored timeline range [start_frame, end_frame] (saved with the project).
+// setFrame refuses frames outside it rather than silently clamping.
+Result setTimelineRange(int start_frame, int end_frame);
 
 // ---------------------------------------------------------------------------
 // Keyframes (Faz 3c). Inserts a transform key on the object's timeline track at
@@ -3574,6 +3578,26 @@ Result getWaterWind(const std::string& surface, WaterWindInfo& out);
 // (instability) and world.set_clouds (derive_from_climate).
 Result getWeatherJson(std::string& out_json);
 Result getCloudsJson(std::string& out_json);
+// One-shot lightning strike (RtApiClouds.cpp). Lightning is time-driven by
+// lightning.rate_per_minute; this adds ONE flash that starts at the current
+// cloud time and flows through the same producer (bolt, lit base, attachment).
+// Needs lightning.enabled, storms.enabled, a cloud layer and a live storm
+// cell, else fails with the missing prerequisite; rate_per_minute 0 is fine.
+// position (x, z used): aimed ground strike, hosted by the nearest cell; unset:
+// the system picks a cell by its lightning weight. intensity multiplies
+// lightning.intensity. The flash is visible while the cloud clock advances.
+struct LightningStrikeRequest {
+    bool has_position = false;
+    Vec3 position;
+    float intensity = 1.0f;
+};
+struct LightningStrikeInfo {
+    int lane = -1;
+    double onset_s = 0.0;
+    float duration_s = 0.0f;   // nominal; each flash scales it 0.65..1.35
+    bool aimed = false;
+};
+Result triggerLightning(const LightningStrikeRequest& request, LightningStrikeInfo& out);
 Result setCloudsJson(const std::string& patch_json);
 Result applyCloudPreset(const std::string& name);
 // Per-backend cloud resource counters (JSON): textures built, generations,
@@ -5841,6 +5865,32 @@ struct MaterialFieldInfo {
 
 // Read-only Phase-0 field-contract view used by scripts and diagnostics.
 Result listMaterialFields(std::vector<MaterialFieldInfo>& out_fields);
+// One-shot ignition (RtApiFluid.cpp). There is no direct "set surface
+// temperature" path: MSF surfaces are heated by Thermal force fields, so this
+// places a short-lived Thermal field (sphere, `radius` = falloff radius) that
+// relaxes the surface under it toward ambient + delta_kelvin, then expires by
+// its own end_frame (expired ones are removed on the next call). Whether the
+// surface then burns is the substance's call (ignition_kelvin, fuel).
+// entity: heats the object's whole MSF field (radius <= 0: its bounding
+// radius). position: needs radius > 0. Fails with "no MSF domain in scene"
+// when no object carries a Material State Field.
+struct MsfIgniteRequest {
+    bool has_position = false;
+    Vec3 position;
+    std::string entity;
+    float radius = 0.0f;
+    float delta_kelvin = 900.0f;
+    float duration_s = 1.0f;
+};
+struct MsfIgniteInfo {
+    std::string field_name;    // the ephemeral Thermal force field
+    Vec3 position;
+    float radius = 0.0f;
+    int start_frame = 0;
+    int end_frame = 0;
+    int fields_in_scene = 0;   // MSF fields existing (objects that can burn)
+};
+Result msfIgnite(const MsfIgniteRequest& request, MsfIgniteInfo& out);
 
 // The host surface-water budget of the last frame (2026-10-18): water is mass,
 // taken from liquid parcels (absorbed) and released as vapour into a gas

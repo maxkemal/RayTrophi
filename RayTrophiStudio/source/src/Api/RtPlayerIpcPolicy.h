@@ -45,6 +45,8 @@ inline bool supportsMethod(const std::string& method) {
            // The runtime viewer consumes the shared world dirty flags before rendering.
            method == "world.get" || method == "world.set_mode" ||
            method == "world.set_background_color" ||
+           // One-shot lightning (game rules call it in-process; this is the test door).
+           method == "world.trigger_lightning" ||
            // Shared scene grading, consumed by the existing raster post pass.
            method == "post.get" || method == "post.set_exposure" ||
            method == "post.set_gamma" || method == "post.set_saturation" ||
@@ -97,12 +99,21 @@ inline bool supportsMethod(const std::string& method) {
            // GPU wet paint (step 3/4): surfaces, dabs, splat rules, reset, coverage.
            method.rfind("paint.wet_", 0) == 0 ||
            method == "input.set_body_poses" || method == "input.body_poses" ||
-           method == "input.clear_body_poses" || method == "game.session" ||
-           method == "game.rules" || method == "game.modules" || method == "game.post_event" ||
+           method == "input.clear_body_poses" || method == "input.body_proxies" ||
+           method == "input.body_proxy_config" || method == "game.session" ||
+           method == "game.rules" || method == "game.modules" ||
+           method == "game.set_module_enabled" || method == "game.player_camera" ||
+           method == "game.post_event" ||
            method == "game.input_inject" || method == "game.blackboard" ||
            method == "game.components" || method == "game.rules_v2" ||
            method == "game.surface_query" || method == "game.runtime_tier" ||
+           method == "game.navigation" || method == "game.npc" || method == "game.rl" ||
+           method == "game.script" ||
+           method == "game.trace" || method == "scene.load" ||
+           method == "game.save_progress" || method == "game.load_progress" ||
+           method == "game.list_progress" || method == "game.delete_progress" ||
            method == "observe.spatial" || method == "observe.check_invariants" ||
+           method == "observe.snapshot" || method == "agent.get_diagnostics" ||
            method == "hud.status" || method == "hud.configure" ||
            method == "hud.set_widget" || method == "hud.remove_widget" ||
            method == "hud.clear" || method == "hud.toast" ||
@@ -116,6 +127,11 @@ inline bool supportsMethod(const std::string& method) {
            method == "anim.graph_status" ||
            method == "anim.set_graph_param" || method == "anim.trigger_graph_param" ||
            method == "anim.state_machines" || method == "anim.force_state" ||
+           // Runtime physics (Jolt world is shared with the Player game runtime).
+           method == "physics.list_constraints" || method == "physics.raycast" ||
+           method == "physics.overlap_sphere" || method == "physics.add_constraint" ||
+           method == "physics.remove_constraint" || method == "physics.set_constraint_motor" ||
+           method == "physics.apply_impulse" || method == "physics.set_velocity" ||
            method.rfind("physics.collider.proxy_set.", 0) == 0 ||
            method == "physics.collider.proxy.set" || method == "physics.collider.proxy.delete";
 }

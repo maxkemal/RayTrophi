@@ -56,6 +56,18 @@ A parameter reference uses the exact object form `{"$param":"name"}`. Arguments
 override defaults. The result is the same `{ "created": [names] }`
 shape as `blueprint.apply`.
 
+Library instances record the requested source ID on each created flat mesh.
+Inline JSON and YAML prefabs can supply a top-level `id` using the same ID
+syntax as the library. An invalid inline ID rejects the operation before any
+scene edits. Anonymous inline prefabs and direct blueprint objects have no
+source ID.
+
+Studio Outliner rows display `[Prefab] <id>`. IPC `scene.object_info` and
+Python `rt.scene.objects()` expose the same optional `prefab_source_id`
+field. The ID survives RTP save and reopen, rename, duplication, and
+undo/redo. RTP files without source metadata open without badges.
+WorldBlueprint export contains the resulting geometry and authored components.
+
 Apply and instantiate validate completely before mutating the scene and are recorded
 as one undoable operation. Invalid versions, names, topology, vectors,
 duplicate names, unknown/missing parameters, or malformed references return an

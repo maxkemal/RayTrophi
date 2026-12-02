@@ -6,6 +6,7 @@
  */
 
 #include "GasSimulator.h"
+#include "PerfProfile.h"
 #include "ForceField.h"
 #include "CurlNoise.h"
 #include "globals.h" // For SCENE_LOG_*
@@ -316,6 +317,7 @@ void GasSimulator::step(float dt, const Matrix4x4& world_matrix) {
         return;
     }
     
+    RTPERF_FRAME_SCOPE("sim.gas.legacy");
     auto start = std::chrono::high_resolution_clock::now();
     
     // Apply time scale for simulation speed control

@@ -226,6 +226,46 @@ void gameSettings() {
         hint(tr("player.body_reach_height_help",
                 "With body controls, balloons are born inside the calibrated floor and up to "
                 "this height: about 1.7 m for adults, 1.3 m for children of 6-10."));
+        if (draft.values.contains("body_pop_speed")) {
+            ImGui::BeginDisabled(!supports_carry || !body_controls);
+            field("body_pop_speed", tr("player.body_pop_speed", "Pop speed"), 0.3f, 6.0f,
+                  1.8f, "%.2f m/s",
+                  tr("player.body_pop_speed_help",
+                     "A body part that hits a balloon at least this fast pops it; slower "
+                     "contact pushes the balloon away."));
+            const std::string bones = draft.values.value("body_pop_bones", std::string("hands"));
+            label(tr("player.body_pop_bones", "What pops"));
+            if (ImGui::RadioButton(trId("player.body_pop_hands", "Hands"), bones == "hands")) {
+                change("body_pop_bones", "hands");
+            }
+            ImGui::SameLine();
+            if (ImGui::RadioButton(trId("player.body_pop_hands_head", "Hands and head"),
+                                   bones == "hands_head")) {
+                change("body_pop_bones", "hands_head");
+            }
+            ImGui::SameLine();
+            if (ImGui::RadioButton(trId("player.body_pop_all", "Whole body"), bones == "all")) {
+                change("body_pop_bones", "all");
+            }
+            const std::string hands = draft.values.value("hand_contact", std::string("auto"));
+            label(tr("player.hand_contact", "Hands push balloons"));
+            if (ImGui::RadioButton(trId("player.hand_contact_auto", "Automatic"), hands == "auto")) {
+                change("hand_contact", "auto");
+            }
+            ImGui::SameLine();
+            if (ImGui::RadioButton(trId("player.hand_contact_solid", "Yes"), hands == "solid")) {
+                change("hand_contact", "solid");
+            }
+            ImGui::SameLine();
+            if (ImGui::RadioButton(trId("player.hand_contact_sensor", "No"), hands == "sensor")) {
+                change("hand_contact", "sensor");
+            }
+            ImGui::EndDisabled();
+            hint(tr("player.hand_contact_help",
+                    "Automatic: hands push in Touch and pop, and only touch in Hold to carry "
+                    "(pushing hands would knock the balloon out of a two-hand grip). Body "
+                    "controls always use Jolt physics."));
+        }
         if (!body_controls && ui.status["camera"].value("state", "") == "tracking") {
             label(tr("player.tracking_but_body_controls_off",
                      "Camera tracking is running, but this game ignores it until Body controls "
@@ -254,19 +294,30 @@ void gameSettings() {
         hint(tr("player.game_paint_amount_hint",
                 "Paint drops released by each popped balloon."));
         if (draft.values.contains("wind_strength")) {
-            const bool jolt = draft.values.value("jolt_motion", false);
+            // Body controls always run on Jolt (Paint/BalloonBodyProxy.h).
+            const bool jolt = draft.values.value("jolt_motion", false) ||
+                              draft.values.value("body_controls", false);
             ImGui::BeginDisabled(!jolt);
             field("wind_strength", tr("player.wind_strength", "Wind strength"),
                   0.0f, 1.0f, 0.25f, "%.2f",
                   tr("player.wind_strength_hint", "Set to 0 for still air."));
             ImGui::EndDisabled();
             if (ImGui::TreeNode(trId("player.balloon_physics", "Balloon physics"))) {
-                bool enabled = jolt;
+                bool enabled = draft.values.value("jolt_motion", false);
                 if (ImGui::Checkbox(trId("player.jolt_motion", "Jolt physics"), &enabled)) {
                     change("jolt_motion", enabled);
                 }
+                bool drop_cycle = draft.values.value("jolt_drop_cycle", false);
+                ImGui::BeginDisabled(!jolt);
+                if (ImGui::Checkbox(trId("player.jolt_drop_cycle", "Balloons sometimes drop"),
+                                    &drop_cycle)) {
+                    change("jolt_drop_cycle", drop_cycle);
+                }
+                ImGui::EndDisabled();
+                hint(tr("player.jolt_drop_cycle_help",
+                        "Off: balloons hover and bob gently where they were born."));
                 bool shells = draft.values.value("impact_soft_body", true);
-                ImGui::BeginDisabled(!enabled);
+                ImGui::BeginDisabled(!jolt);
                 if (ImGui::Checkbox(trId("player.impact_soft_body", "Soft-body impacts"), &shells)) {
                     change("impact_soft_body", shells);
                 }
@@ -293,6 +344,26 @@ void gameSettings() {
               tr("player.must_be_at_least_the_minimum_interval",
                  "Must be at least the minimum interval."));
         ImGui::EndDisabled();
+        if (draft.values.contains("park_flowers") || draft.values.contains("park_prop_blob")) {
+            ImGui::Separator();
+            if (draft.values.contains("park_flowers")) {
+                bool park_flowers = draft.values.value("park_flowers", true);
+                if (ImGui::Checkbox(trId("player.park_flowers", "Park flowers"), &park_flowers)) {
+                    change("park_flowers", park_flowers);
+                }
+                hint(tr("player.park_flowers_help",
+                        "Stylized flowers bloom around the park as paint spreads."));
+            }
+            if (draft.values.contains("park_prop_blob")) {
+                bool park_prop_blob = draft.values.value("park_prop_blob", true);
+                if (ImGui::Checkbox(trId("player.park_prop_blob", "Living park objects (blob)"),
+                                    &park_prop_blob)) {
+                    change("park_prop_blob", park_prop_blob);
+                }
+                hint(tr("player.park_prop_blob_help",
+                        "Park objects gently bounce when painted."));
+            }
+        }
     }
     if (draft.values.contains("bounded_camera")) {
         ImGui::Separator();
@@ -314,7 +385,7 @@ void gameSettings() {
         field("paint_thickness", tr("player.paint_thickness", "Paint thickness"),
               0.0f, 1.0f, 0.56f, "%.2f",
               tr("player.paint_thickness_hint",
-                 "Controls how much relief new paint leaves on every paintable surface."));
+                 "Sets the relief limit for new paint on every paintable surface."));
         field("diffusion", tr("player.paint_spread", "Paint spread"), 0, 2, .24f, "%.2f",
               tr("player.higher_lets_wet_colour_spread_farther",
                  "Higher lets wet colour spread farther."));

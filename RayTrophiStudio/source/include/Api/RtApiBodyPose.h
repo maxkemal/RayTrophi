@@ -8,4 +8,8 @@ struct Result;
 Result setBodyPoses(const nlohmann::json &packet);
 Result getBodyPoses(nlohmann::json &output);
 Result clearBodyPoses();
+// Body proxy (Input/BodyProxy.h): capsules derived from the live poses, and their filter
+// settings (partial update; an empty object only reads).
+Result getBodyProxies(nlohmann::json &output);
+Result setBodyProxyConfig(const nlohmann::json &input, nlohmann::json &output);
 } // namespace rtapi

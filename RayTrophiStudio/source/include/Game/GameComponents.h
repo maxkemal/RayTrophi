@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game/GameEvents.h"
+#include "Game/GameNpc.h"
 #include "Game/GameModule.h"
 #include "Vec3.h"
 #include "json.hpp"
@@ -40,6 +41,11 @@ struct TriggerVolumeComponent {
     float half_height = 1.0f;
     bool local_to_entity = true;
     std::vector<std::string> filter_tags;
+    // When true, rigid bodies of the physics world entering/leaving the volume also raise
+    // on_enter_event/on_exit_event (target = this entity, other = body name). Authored.
+    bool detect_bodies = false;
+    // Runtime only: bodies currently inside (by scene node name).
+    std::set<std::string> bodies_inside;
     std::string on_enter_event = "zone.enter";
     std::string on_exit_event = "zone.exit";
     bool player_inside = false;
@@ -82,6 +88,7 @@ struct EntityRecord {
     TriggerVolumeComponent trigger_volume;
     MoverComponent mover;
     HealthComponent health;
+    NpcAgentComponent npc_agent;
     std::vector<std::string> tags;
 };
 
@@ -96,6 +103,11 @@ public:
 
     const EntityRecord *find(std::string_view entity_id) const;
     EntityRecord *findMutable(std::string_view entity_id);
+    const MoverComponent *findMoverPath(SceneData &scene,
+                                        std::string_view entity_id) const;
+    void visitMoverPaths(SceneData &scene,
+                         const std::function<void(const EntityRecord &)> &visit) const;
+    void visitNpcAgents(const std::function<void(const EntityRecord &)> &visit) const;
 
     bool hasTag(std::string_view entity_id, std::string_view tag) const;
     bool addTag(const std::string &entity_id, const std::string &tag, std::string &error);

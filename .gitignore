@@ -211,3 +211,37 @@ docs/dev/grain_suite/
 /scripts/test/rt_workshop_balloons_ipc.py
 
 local_assets/
+
+# Local temporary workspace and demo workshop outputs
+/tmp/
+
+# Local-only Balloon / Boyama Odasi game module (optional C++ module + tests + generator).
+# The engine, Studio, Player, and GPU WetPaint subsystem build and link cleanly without these
+# files via Paint/LocalBalloonModule.h and Exists() build conditions.
+/RayTrophiStudio/source/include/Paint/Balloon*.h
+/RayTrophiStudio/source/include/Paint/ParkFlowerMeshes.h
+/RayTrophiStudio/source/include/Paint/HiddenGameObjects.h
+/RayTrophiStudio/source/include/Paint/HiddenPaintSafety.h
+/RayTrophiStudio/source/include/Paint/PaintDesign.h
+/RayTrophiStudio/source/include/Paint/PaintGameModule.h
+/RayTrophiStudio/source/include/Paint/PaintPlayerHooks.h
+/RayTrophiStudio/source/include/Paint/GameDesignStartupHelper.h
+/RayTrophiStudio/source/include/UI/BalloonMilestoneHud.h
+/RayTrophiStudio/source/include/Core/PlayerBalloonInput.h
+/RayTrophiStudio/source/src/Core/PlayerBalloonInput.cpp
+/RayTrophiStudio/source/src/Paint/Balloon*.cpp
+/RayTrophiStudio/source/src/Paint/HiddenGameObjects.cpp
+/RayTrophiStudio/source/src/Paint/HiddenGameObjectsInternal.h
+/RayTrophiStudio/source/src/Paint/HiddenGamePlacement.cpp
+/RayTrophiStudio/source/src/Paint/HiddenObjectMotion.cpp
+/RayTrophiStudio/source/src/Paint/HiddenPaintSafety.cpp
+/RayTrophiStudio/source/src/Paint/HiddenPlayerCollision.cpp
+/RayTrophiStudio/source/src/Paint/PaintDesign.cpp
+/RayTrophiStudio/source/src/Paint/PaintGameModule.cpp
+/RayTrophiStudio/source/src/Paint/PaintPlayerInput.cpp
+/RayTrophiStudio/source/src/Paint/PaintPlayerSettings.cpp
+/scripts/assets/generate_park_flowers_blender.py
+/tests/balloon_birth_animation_test.cpp
+/scripts/test/rt_balloon_*.py
+/scripts/test/test_balloon_input_probe.py
+/tools/perception_bridge/balloon_input_probe.py

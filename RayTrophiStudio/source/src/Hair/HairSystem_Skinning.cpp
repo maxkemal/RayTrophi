@@ -1,5 +1,6 @@
 ﻿
 #include "Hair/HairSystem.h"
+#include "PerfProfile.h"
 #include "Triangle.h"
 #include "TriangleMesh.h"
 #include "Quaternion.h"
@@ -49,6 +50,7 @@ void HairSystem::updateSkinnedGroom(const std::string& groomName, const std::vec
 
     // Also check if groom itself is dirty (e.g. from UI parameter change)
     if (!matricesChanged && !groom.isDirty && !forceWake) return;
+    RTPERF_FRAME_SCOPE("sim.hair.step");
 
     lastMatrices = boneMatrices;
     lastEnvTime  = m_envTime;

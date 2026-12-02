@@ -1,6 +1,8 @@
 #include "Game/GameRuntime.h"
+#include "Game/GameScript.h"
 #include "GameDoors.h"
 #include "Game/GameBlackboard.h"
+#include "Game/GameFlow.h"
 #include "Game/GameComponents.h"
 #include "Game/GameSession.h"
 #include "Game/GameModule.h"
@@ -24,6 +26,7 @@
 #include "Input/ExternalBodyRig.h"
 #include "TriangleMesh.h"
 #include "scene_data.h"
+#include "RigidBodySystem.h"
 
 #include <algorithm>
 #include <cmath>
@@ -51,6 +54,99 @@ struct PreviousSession {
     std::vector<std::string> targets;
 };
 std::optional<PreviousSession> previous_session;
+
+// Bridges rigid-body contact/sensor events into the game event queue while the game
+// runtime ticks. Contact capture may already be on for another consumer (fracture), so
+// the previous flag is remembered and restored; the system's sensor flag is write-only
+// here, and nothing else consumes sensor events, so it is restored to off.
+struct PhysicsEventTap {
+    std::weak_ptr<RayTrophiSim::RigidBodySystem> system;
+    bool engaged = false;
+    bool previous_contact = false;
+    std::uint64_t serial = 0;
+};
+PhysicsEventTap physics_tap;
+constexpr float kMinImpactImpulse = 0.5f;
+constexpr std::size_t kMaxPhysicsEventsPerTick = 256;
+
+void releasePhysicsEventTap() {
+    if (physics_tap.engaged) {
+        if (auto system = physics_tap.system.lock()) {
+            system->setContactEventsEnabled(physics_tap.previous_contact);
+            system->setSensorEventsEnabled(false);
+        }
+    }
+    physics_tap = {};
+}
+
+void pumpPhysicsEvents(SceneData &scene, double time_s, std::vector<Event> &emitted) {
+    auto *system = scene.rigid_body_system.get();
+    if (!system) {
+        releasePhysicsEventTap();
+        return;
+    }
+    if (physics_tap.system.lock().get() != system) {
+        releasePhysicsEventTap();
+        physics_tap.system = scene.rigid_body_system;
+    }
+    if (!physics_tap.engaged) {
+        physics_tap.previous_contact = system->contactEventsEnabled();
+        physics_tap.engaged = true;
+        physics_tap.serial = system->eventSerial();  // events already in the buffer are stale
+        system->setContactEventsEnabled(true);
+        system->setSensorEventsEnabled(true);
+        return;
+    }
+    if (system->eventSerial() == physics_tap.serial) {
+        return;  // no physics step since the last poll; the buffers still hold old events
+    }
+    physics_tap.serial = system->eventSerial();
+    std::size_t budget = kMaxPhysicsEventsPerTick;
+    for (const auto &impact : system->contactEvents()) {
+        if (budget == 0) {
+            break;
+        }
+        if (!impact.is_new || impact.impulse < kMinImpactImpulse) {
+            continue;
+        }
+        const bool a_named = !impact.source_a.empty();
+        if (!a_named && impact.source_b.empty()) {
+            continue;
+        }
+        Event ev;
+        ev.type = "physics.impact";
+        ev.target = a_named ? impact.source_a : impact.source_b;
+        ev.other = a_named ? impact.source_b : impact.source_a;
+        ev.value = impact.impulse;
+        ev.position[0] = impact.point.x;
+        ev.position[1] = impact.point.y;
+        ev.position[2] = impact.point.z;
+        // Contact normal points from body A toward B; flip it when B is the target.
+        const float flip = a_named ? 1.0f : -1.0f;
+        ev.normal[0] = impact.normal.x * flip;
+        ev.normal[1] = impact.normal.y * flip;
+        ev.normal[2] = impact.normal.z * flip;
+        ev.time_s = time_s;
+        emitted.push_back(std::move(ev));
+        --budget;
+    }
+    for (const auto &zone : system->sensorEvents()) {
+        if (budget == 0) {
+            break;
+        }
+        if (zone.sensor.empty()) {
+            continue;
+        }
+        Event ev;
+        ev.type = zone.entered ? "zone.enter" : "zone.exit";
+        ev.target = zone.sensor;
+        ev.other = zone.other;
+        ev.value = zone.entered ? 1.0f : 0.0f;
+        ev.time_s = time_s;
+        emitted.push_back(std::move(ev));
+        --budget;
+    }
+}
 
 bool collectContactTargets(SceneData& scene, const nlohmann::json& config,
                            std::vector<std::string>& targets, std::string& error) {
@@ -237,7 +333,10 @@ void sampleContacts(SceneData &scene, const std::map<int, Input::BodyPerson> &pe
                     event.type = "contact";
                     event.target = mesh->nodeName;
                     event.person = person.id;
-                    event.time_s = Input::bodyPoses().seconds();
+                    // The game clock (runtime_clock_s, clamped per frame) is what Rules v2
+                    // cooldowns and delay_ms compare against; the body-pose clock is not
+                    // clamped and runs ahead after any hitch, parking delayed actions.
+                    event.time_s = runtime_clock_s;
                     event.value = 1.0f;
                     for (int axis = 0; axis < 3; ++axis) {
                         event.position[axis] = static_cast<float>(point[axis]);
@@ -277,6 +376,7 @@ void resetRuntime() {
     rulesV2().clear();
     hudCanvas().clear();
     simBridge().reset();
+    releasePhysicsEventTap();
     Input::bodyPoses().clear();
     coverage_time = contact_time = runtime_clock_s = 0.0;
     metrics.clear();
@@ -288,8 +388,16 @@ void resetRuntime() {
 void loadPlayerController(const std::string& project_path) {
     const auto& authored = Game::authoredThirdPersonController();
     auto& controller = AppRuntime::thirdPersonController();
+    // A queued scene.load may carry a spawn position for the player (one shot).
+    const auto with_spawn_override = [](nlohmann::json config) {
+        float position[3];
+        if (config.is_object() && Game::takeSpawnOverride(position)) {
+            config["spawn"] = {position[0], position[1], position[2]};
+        }
+        return config;
+    };
     if (!authored.is_null()) {
-        controller.configure(AppRuntime::parseThirdPersonConfig(authored));
+        controller.configure(AppRuntime::parseThirdPersonConfig(with_spawn_override(authored)));
         return;
     }
     if (!project_path.empty()) {
@@ -298,7 +406,8 @@ void loadPlayerController(const std::string& project_path) {
         sidecar += ".controller.json";
         if (std::filesystem::exists(sidecar)) {
             std::ifstream stream(sidecar);
-            controller.configure(AppRuntime::parseThirdPersonConfig(nlohmann::json::parse(stream)));
+            controller.configure(AppRuntime::parseThirdPersonConfig(
+                with_spawn_override(nlohmann::json::parse(stream))));
             return;
         }
     }
@@ -319,6 +428,9 @@ InteractionTarget pickInteractionTarget(SceneData& scene, const JoltWorld& colli
     const InteractionTargetScorer scorer(player, view_origin, view_direction, reach);
     InteractionQuery query{collision, player, scorer, {}};
     for (const auto& provider : registry().interactionProviders()) {
+        if (!registry().isModuleEnabled(provider.module)) {
+            continue;
+        }
         provider.visit(scene, [&](const InteractionCandidate& candidate) {
             query.consider({provider.kind, candidate.index, candidate.position,
                             candidate.revision, provider.reach_animation},
@@ -475,6 +587,7 @@ bool prepareStudioPlayer(SceneData& scene, const std::string& project_path, std:
 
 void stopStudioPlayer(SceneData& scene) {
     releaseStudioMouse();
+    releasePhysicsEventTap();
     g_gpu_refit_pending |= resetDoors();
     AppRuntime::thirdPersonController().configure({});
     if (auto camera = studio_player.camera.lock()) {
@@ -509,12 +622,61 @@ void stopStudioPlayer(SceneData& scene) {
             (void)RigAuthoring::setPoseView(scene, studio_player.character, "rest", ignored);
         }
     }
+    for (const auto& hooks : registry().hooks()) {
+        if (hooks.cancel_input) {
+            hooks.cancel_input();
+        }
+    }
     studio_player = {};
 }
 
 bool routeStudioPlaytestInput(const SDL_Event& event, bool blocked) {
     auto& controller = AppRuntime::thirdPersonController();
-    if (!playtestActive() || !controller.ready()) {
+    if (!playtestActive()) {
+        return false;
+    }
+    if (!controller.ready()) {
+        if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+            for (const auto& hooks : registry().hooks()) {
+                if (hooks.cancel_input) {
+                    hooks.cancel_input();
+                }
+            }
+            return false;
+        }
+        if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE && !blocked) {
+            nlohmann::json output;
+            return rtapi::gamePlaytest("stop", output).ok;
+        }
+        if (playtest().paused || playtest().ejected) {
+            return false;
+        }
+        PlayerInputContext ctx;
+        ctx.window = SDL_GetMouseFocus();
+        if (!ctx.window) {
+            if (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP) {
+                ctx.window = SDL_GetWindowFromID(event.button.windowID);
+            } else if (event.type == SDL_MOUSEMOTION) {
+                ctx.window = SDL_GetWindowFromID(event.motion.windowID);
+            } else if (event.type == SDL_MOUSEWHEEL) {
+                ctx.window = SDL_GetWindowFromID(event.wheel.windowID);
+            } else if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) {
+                ctx.window = SDL_GetWindowFromID(event.key.windowID);
+            }
+        }
+        ctx.overlay_open = false;
+        ctx.scene_loading = false;
+        ctx.ui_captures_mouse = blocked;
+        ctx.actor_interacts = false;
+        ctx.window_focused = true;
+        for (const auto& hooks : registry().hooks()) {
+            if (!registry().isModuleEnabled(hooks.module)) {
+                continue;
+            }
+            if (hooks.route_input && hooks.route_input(event, ctx)) {
+                return true;
+            }
+        }
         return false;
     }
     if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -551,9 +713,33 @@ bool routeStudioPlaytestInput(const SDL_Event& event, bool blocked) {
 
 bool tickStudioPlayer(SceneData& scene, float dt, bool blocked) {
     auto& controller = AppRuntime::thirdPersonController();
-    if (!playtestActive() || !controller.ready()) {
+    if (!playtestActive()) {
         releaseStudioMouse();
         return false;
+    }
+    if (!controller.ready()) {
+        releaseStudioMouse();
+        const auto& state = playtest();
+        if (state.ejected || (state.paused && !state.stepping_frame)) {
+            return false;
+        }
+        PlayerInputContext ctx;
+        ctx.window = SDL_GetMouseFocus();
+        ctx.overlay_open = false;
+        ctx.scene_loading = false;
+        ctx.ui_captures_mouse = blocked;
+        ctx.actor_interacts = false;
+        ctx.window_focused = !blocked;
+        bool changed = false;
+        for (const auto& hooks : registry().hooks()) {
+            if (!registry().isModuleEnabled(hooks.module)) {
+                continue;
+            }
+            if (hooks.flush_input && hooks.flush_input(ctx)) {
+                changed = true;
+            }
+        }
+        return changed;
     }
     const auto& state = playtest();
     if (state.ejected || (state.paused && !state.stepping_frame)) {
@@ -708,6 +894,22 @@ void tickRuntime(SceneData &scene, double dt) {
     const double clamped_dt = (std::min)(dt, 0.25);
     runtime_clock_s += clamped_dt;
 
+    // One trace record per game frame, whichever early return leaves below.
+    // Studio Playtest and the Player both step the game here (the shared
+    // simulation clock), so the trace is identical in both hosts.
+    struct TraceFrameScope {
+        double dt;
+        ~TraceFrameScope() {
+            if (!Game::trace().active()) {
+                return;
+            }
+            const auto &tpc = AppRuntime::thirdPersonController();
+            const Vec3 *feet = tpc.ready() ? &tpc.position() : nullptr;
+            const bool virtual_active = tpc.ready() && tpc.hasVirtualInput();
+            Game::trace().endFrame(runtime_clock_s, dt, feet, virtual_active);
+        }
+    } trace_scope{clamped_dt};
+
     const auto &controller = AppRuntime::thirdPersonController();
     const Vec3 *player_feet = controller.ready() ? &controller.position() : nullptr;
 
@@ -715,6 +917,8 @@ void tickRuntime(SceneData &scene, double dt) {
     blackboard().tickTimers(clamped_dt, runtime_clock_s, v2_emitted);
     components().tick(scene, clamped_dt, runtime_clock_s, player_feet, v2_emitted);
     simBridge().tick(scene, clamped_dt, runtime_clock_s, player_feet, v2_emitted);
+    pumpPhysicsEvents(scene, runtime_clock_s, v2_emitted);
+    script().tick(clamped_dt, runtime_clock_s, v2_emitted);
     hudCanvas().tick(clamped_dt);
     for (auto &ev : v2_emitted) {
         postEvent(std::move(ev));
@@ -722,7 +926,7 @@ void tickRuntime(SceneData &scene, double dt) {
 
     const bool has_session = session().configured();
     const bool has_v2 = !rulesV2().empty() || !components().empty() ||
-                        blackboard().hasActiveTimers();
+                        blackboard().hasActiveTimers() || script().hasActiveScript();
     if (!has_session && !has_v2) {
         return;
     }
@@ -737,6 +941,9 @@ void tickRuntime(SceneData &scene, double dt) {
             (void)blackboard().set("scene", metric, value, ignored);
         };
         for (const auto &hooks : registry().hooks()) {
+            if (!registry().isModuleEnabled(hooks.module)) {
+                continue;
+            }
             if (hooks.sample_metrics) {
                 hooks.sample_metrics(scene, sink);
             }
@@ -761,6 +968,9 @@ void tickRuntime(SceneData &scene, double dt) {
                 event.time_s = runtime_clock_s;
             }
             for (const auto &hooks : registry().hooks()) {
+                if (!registry().isModuleEnabled(hooks.module)) {
+                    continue;
+                }
                 if (hooks.on_event) {
                     hooks.on_event(event, actions);
                 }
@@ -800,7 +1010,9 @@ bool postExternalEvent(const nlohmann::json &value, std::string &error) {
             return false;
         }
         event.person = value.value("person", -1);
-        event.time_s = Input::bodyPoses().seconds();
+        // Stamp with the game clock (see the contact event above): a body-pose
+        // timestamp parked delay_ms actions forever after a long frame.
+        event.time_s = runtime_clock_s;
         if (value.contains("value")) {
             if (!value["value"].is_number() || !std::isfinite(value["value"].get<double>()) ||
                 std::abs(value["value"].get<double>()) > 1e9) {

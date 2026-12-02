@@ -83,6 +83,11 @@ PlayerThirdPersonConfig parseThirdPersonConfig(const json& value) {
     if (!value.is_object()) {
         throw std::invalid_argument("third person configuration must be an object");
     }
+    if (value.contains("movement")) {
+        throw std::invalid_argument(
+            "movement was removed (2026-11-30): the controller always uses the Jolt character; "
+            "delete this key");
+    }
     PlayerThirdPersonConfig c;
     c.enabled = value.value("enabled", false);
     c.character = value.value("character", std::string());
@@ -122,6 +127,10 @@ PlayerThirdPersonConfig parseThirdPersonConfig(const json& value) {
     c.capsule_radius = scalar(value, "capsule_radius", c.capsule_radius, .1f, 1.f);
     c.capsule_height = scalar(value, "capsule_height", c.capsule_height, 2.f * c.capsule_radius, 4.f);
     c.ground_snap = scalar(value, "ground_snap", c.ground_snap, .05f, 10.f);
+    c.jump_speed = scalar(value, "jump_speed", c.jump_speed, 0.f, 20.f);
+    c.gravity = scalar(value, "gravity", c.gravity, 0.f, 100.f);
+    c.max_slope_deg = scalar(value, "max_slope_deg", c.max_slope_deg, 1.f, 89.f);
+    c.step_height = scalar(value, "step_height", c.step_height, 0.f, 2.f);
     c.colliders = value.value("colliders", std::vector<std::string>{});
     if (value.contains("spawn") && !value["spawn"].is_null()) {
         c.spawn = vector(value["spawn"]);
@@ -160,7 +169,10 @@ json thirdPersonConfigJson(const PlayerThirdPersonConfig& c) {
             {"reach_duration", c.reach_duration},
             {"reach_contact_fraction", c.reach_contact_fraction},
             {"capsule_radius", c.capsule_radius}, {"capsule_height", c.capsule_height},
-            {"ground_snap", c.ground_snap}, {"colliders", c.colliders},
+            {"ground_snap", c.ground_snap},
+            {"jump_speed", c.jump_speed}, {"gravity", c.gravity},
+            {"max_slope_deg", c.max_slope_deg}, {"step_height", c.step_height},
+            {"colliders", c.colliders},
             {"spawn", c.has_spawn ? json{c.spawn.x, c.spawn.y, c.spawn.z} : json(nullptr)},
             {"world_center", c.radial ? json{c.world_center.x, c.world_center.y, c.world_center.z}
                                      : json(nullptr)}};
@@ -205,11 +217,15 @@ void PlayerThirdPersonController::reset() {
     transforms_.clear();
     initial_transforms_.clear();
     if (JoltWorld* world = activeCollisionWorld(); world && world->isInitialized()) {
+        releaseCharacter();
         for (const uint32_t handle : owned_collider_bodies_) {
             world->removeBody(handle);
         }
     }
     owned_collider_bodies_.clear();
+    character_handle_ = kInvalidCharacter;
+    character_on_ground_ = character_on_steep_ = jump_pending_ = false;
+    character_velocity_ = Vec3(0.0f);
     shared_physics_system_.reset();
     fallback_world_.reset();
     clearInput();
@@ -225,6 +241,16 @@ void PlayerThirdPersonController::reset() {
     pending_target_ = {};
     yaw_ = accumulator_ = 0.f;
     pitch_ = .08f;
+}
+
+void PlayerThirdPersonController::releaseCharacter() {
+    if (character_handle_ == kInvalidCharacter) {
+        return;
+    }
+    if (JoltWorld* world = activeCollisionWorld()) {
+        world->removeCharacter(character_handle_);
+    }
+    character_handle_ = kInvalidCharacter;
 }
 
 Vec3 PlayerThirdPersonController::upAt(const Vec3& position) const {
@@ -406,6 +432,18 @@ bool PlayerThirdPersonController::prepare(SceneData& scene, Camera& camera) {
     active_world->optimizeBroadPhase();
     spawn_ = feet_ = previous_feet_ = config_.spawn;
     const auto up = upAt(feet_);
+    JoltCharacterDesc character;
+    character.radius = config_.capsule_radius;
+    character.height = config_.capsule_height;
+    character.max_slope_deg = config_.max_slope_deg;
+    character.feet = feet_;
+    character.up = up;
+    character_handle_ = active_world->createCharacter(character);
+    if (character_handle_ == kInvalidCharacter) {
+        reset();
+        return false;
+    }
+    active_world->setCharacterFeet(character_handle_, feet_);
     spawn_forward_ = turn(tangent(camera.lookat - camera.lookfrom, up), up,
                           config_.spawn_yaw * kDegrees);
     reference_forward_ = facing_ = spawn_forward_;
@@ -435,6 +473,14 @@ bool PlayerThirdPersonController::requestInteraction() {
     return true;
 }
 
+bool PlayerThirdPersonController::requestJump() {
+    if (!prepared_ || suspended_ || config_.jump_speed <= 0.f || reaching_) {
+        return false;
+    }
+    jump_pending_ = true;
+    return true;
+}
+
 bool PlayerThirdPersonController::injectVirtualInput(
     const VirtualInputCommand& command, bool replace) {
     if (!prepared_) {
@@ -460,7 +506,9 @@ nlohmann::json PlayerThirdPersonController::virtualInputStatus() const {
         {"owned_colliders", owned_collider_bodies_.size()},
         {"position", {feet_.x, feet_.y, feet_.z}},
         {"yaw", yaw_},
-        {"pitch", pitch_}
+        {"pitch", pitch_},
+        {"on_ground", character_on_ground_},
+        {"velocity", {character_velocity_.x, character_velocity_.y, character_velocity_.z}}
     };
 }
 
@@ -495,6 +543,15 @@ bool PlayerThirdPersonController::handleEvent(const SDL_Event& event, bool ui_ca
         }
         const auto key = event.key.keysym.scancode;
         const auto& actions = config_.input_bindings.keys;
+        if (key == SDL_SCANCODE_SPACE &&
+            std::none_of(actions.begin(), actions.end(), [](const auto& bound) {
+                return std::find(bound.begin(), bound.end(), SDL_SCANCODE_SPACE) != bound.end();
+            })) {
+            if (down && !event.key.repeat) {
+                requestJump();
+            }
+            return true;
+        }
         for (size_t i = 0; i < actions.size(); ++i) {
             const auto& bindings = actions[i];
             if (std::find(bindings.begin(), bindings.end(), key) == bindings.end()) {
@@ -570,44 +627,57 @@ bool PlayerThirdPersonController::handleEvent(const SDL_Event& event, bool ui_ca
     return false;
 }
 
-bool PlayerThirdPersonController::step(const Vec3& input, float dt) {
-    previous_feet_ = feet_;
-    if (input.length_squared() < kSmall) {
-        return false;
-    }
-    const auto up = upAt(feet_);
-    const Vec3 heading = config_.camera_relative_movement
-        ? turn(reference_forward_, up, yaw_) : tangent(facing_, up);
-    const Vec3 right = Vec3::cross(heading, up);
-    const Vec3 direction = tangent(heading * input.z + right * input.x, up);
-    const bool running = actionDown(PlayerInputAction::Sprint);
-    float travel = dt * (running ? config_.run_speed : config_.move_speed) *
-                   (std::min)(1.f, input.length());
-    RaycastHit hit;
+bool PlayerThirdPersonController::stepCharacter(const Vec3& input, float dt) {
     JoltWorld* world = activeCollisionWorld();
-    if (!world) {
+    if (!world || character_handle_ == kInvalidCharacter) {
+        jump_pending_ = false;
         return false;
     }
-    const Vec3 center = feet_ + up * (config_.capsule_height * .5f + kSkin);
-    if (world->capsuleCast(center, up, config_.capsule_radius,
-                           config_.capsule_height, direction, travel, hit) &&
-        Vec3::dot(hit.normal, up) < .65f) {
-        travel = (std::max)(0.f, hit.distance - kSkin);
+    const Vec3 up = upAt(feet_);
+    Vec3 desired(0.0f);
+    Vec3 heading = tangent(facing_, up);
+    float commanded = 0.f;
+    if (input.length_squared() >= kSmall) {
+        heading = config_.camera_relative_movement
+            ? turn(reference_forward_, up, yaw_) : tangent(facing_, up);
+        const Vec3 right = Vec3::cross(heading, up);
+        const Vec3 direction = tangent(heading * input.z + right * input.x, up);
+        const bool running = actionDown(PlayerInputAction::Sprint);
+        commanded = (running ? config_.run_speed : config_.move_speed) *
+                    (std::min)(1.f, input.length());
+        desired = direction * commanded;
     }
-    if (travel < kSmall) {
+    JoltCharacterStep request;
+    request.desired_velocity = desired;
+    request.jump = jump_pending_ && config_.jump_speed > 0.f;
+    request.jump_speed = config_.jump_speed;
+    request.up = up;
+    request.gravity = up * -config_.gravity;   // radial worlds pull toward the centre
+    request.walk_stairs = config_.step_height;
+    request.stick_to_floor = config_.ground_snap;
+    jump_pending_ = false;
+
+    previous_feet_ = feet_;
+    JoltCharacterState state;
+    if (!world->stepCharacter(character_handle_, dt, request, state)) {
         return false;
     }
-    const auto candidate = feet_ + direction * travel;
-    const auto next_up = upAt(candidate);
-    const float snap = config_.ground_snap;
-    if (!world->raycast(candidate + next_up * snap, next_up * -1.f, 2.f * snap, hit) ||
-        Vec3::dot(hit.normal, next_up) < .62f) {
-        return false;
-    }
-    feet_ = hit.point + next_up * kSkin;
+    feet_ = state.feet;
+    character_velocity_ = state.velocity;
+    character_on_ground_ = state.on_ground;
+    character_on_steep_ = state.on_steep;
+    const Vec3 next_up = upAt(feet_);
     reference_forward_ = tangent(reference_forward_, next_up);
-    facing_ = tangent(heading, next_up);
-    return true;
+    // "Moving" is the realised horizontal displacement, so pushing into a wall does not
+    // keep the Walk clip playing.
+    const Vec3 delta = feet_ - previous_feet_;
+    const Vec3 lateral = delta - next_up * Vec3::dot(delta, next_up);
+    const bool moving = commanded > 0.f &&
+        lateral.length() / dt > (std::max)(0.1f, 0.25f * commanded);
+    if (moving) {
+        facing_ = tangent(heading, next_up);
+    }
+    return moving;
 }
 
 void PlayerThirdPersonController::play(int clip) {
@@ -739,7 +809,7 @@ PlayerThirdPersonChanges PlayerThirdPersonController::tick(float dt, Camera& cam
     const bool stepping = accumulator_ >= kStep;
     bool moving = false;
     for (; accumulator_ >= kStep; accumulator_ -= kStep) {
-        moving = step(reaching ? Vec3(0.f) : input, kStep);
+        moving = stepCharacter(reaching ? Vec3(0.f) : input, kStep);
     }
     if (stepping && !reaching) {
         int clip = 0;

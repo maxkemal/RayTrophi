@@ -7,6 +7,7 @@
 #include "imgui.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 
 namespace Game {
@@ -104,13 +105,13 @@ void scaleDrawListVertices(ImDrawList *dl, int vtx_begin, ImVec2 pivot, float sc
 }
 
 void drawScaledText(ImDrawList *dl, ImFont *font, ImVec2 pos, ImU32 color, const std::string &text,
-                    float scale) {
+                    float scale, float wrap_width = 0.0f) {
     if (!dl || text.empty()) {
         return;
     }
     const float base_size = ImGui::GetFontSize();
     const int vtx_begin = dl->VtxBuffer.Size;
-    dl->AddText(font, base_size, pos, color, text.c_str(), text.c_str() + text.size());
+    dl->AddText(font, base_size, pos, color, text.c_str(), text.c_str() + text.size(), wrap_width);
     scaleDrawListVertices(dl, vtx_begin, pos, scale);
 }
 
@@ -126,7 +127,84 @@ std::optional<BlackboardValue> lookupVar(std::string_view ref) {
     return val;
 }
 
+ImVec2 widgetPosition(const HudWidget &w, float width, float height) {
+    float ax = 0.0f;
+    float ay = 0.0f;
+    hudAnchorNormalized(w.anchor, ax, ay);
+    return {(width - w.width) * ax + w.offset_x,
+            (height - w.height) * ay + w.offset_y};
+}
+
+float progressFraction(const HudWidget &w) {
+    double current = 0.0;
+    if (!w.value_var.empty()) {
+        if (const auto value = lookupVar(w.value_var)) {
+            (void)Blackboard::asDouble(*value, current);
+        }
+    }
+    double maximum = w.max_value;
+    if (!w.max_var.empty()) {
+        if (const auto value = lookupVar(w.max_var)) {
+            double parsed = 0.0;
+            if (Blackboard::asDouble(*value, parsed) && parsed > 1e-6) {
+                maximum = parsed;
+            }
+        }
+    }
+    return static_cast<float>(std::clamp(current / (std::max)(maximum, 1e-6), 0.0, 1.0));
+}
+
+void resolveText(const HudWidget &w, std::string &output) {
+    if (w.type == "interaction_prompt" && w.text.empty()) {
+        output = "[E] Interact";
+    } else {
+        blackboard().formatTemplate(w.text, output);
+    }
+}
+
+struct MessagePose {
+    float opacity;
+    float slide;
+    float scale;
+};
+
+MessagePose messagePose(const HudWidget &widget, double elapsed, double duration) {
+    const double transition = static_cast<double>(widget.fade_in_s) + widget.fade_out_s;
+    const double fit = widget.fade_in_s > 0.0f && transition > duration
+        ? duration / transition
+        : 1.0;
+    const double enter = widget.fade_in_s * fit;
+    const double exit = widget.fade_out_s * fit;
+    const float in = enter > 0.0 ? static_cast<float>(std::clamp(elapsed / enter, 0.0, 1.0))
+                                 : 1.0f;
+    const float out = exit > 0.0
+        ? static_cast<float>(std::clamp((duration - elapsed) / exit, 0.0, 1.0))
+        : 1.0f;
+    const float lead = (1.0f - in) * (1.0f - in);
+    return {in * out, widget.slide_y * (lead - (1.0f - out)),
+            1.0f + (widget.entry_scale - 1.0f) * lead};
+}
+
 } // namespace
+
+void drawHudText(ImDrawList &draw, const ImVec2 &origin, const ImVec2 &bounds,
+                 std::uint32_t color, const std::string &text, float font_scale,
+                 std::string_view alignment, bool wrap) {
+    ImFont *font = ImGui::GetFont();
+    const float available = (std::max)(0.0f, bounds.x - origin.x);
+    if (available <= 0.0f || text.empty() || font_scale <= 0.0f) {
+        return;
+    }
+    const float wrap_width = wrap ? available / font_scale : 0.0f;
+    ImVec2 pos = origin;
+    if (alignment != "left") {
+        const float width = font->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, wrap_width,
+                                                text.c_str()).x * font_scale;
+        const float space = (std::max)(0.0f, available - width);
+        pos.x += alignment == "center" ? space * 0.5f : space;
+    }
+    drawScaledText(&draw, font, pos, color, text, font_scale, wrap_width);
+}
 
 bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string &error) {
     if (!j.is_object()) {
@@ -139,6 +217,17 @@ bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string
     }
     HudWidget w;
     w.id = j["id"].get<std::string>();
+    for (const char *key : {"type", "anchor", "visible_expr"}) {
+        const auto field = j.find(key);
+        if (field != j.end() && !field->is_string()) {
+            error = std::string("invalid_hud_") + key + ": " + w.id;
+            return false;
+        }
+    }
+    if (j.contains("visible") && !j["visible"].is_boolean()) {
+        error = "invalid_hud_visible: " + w.id;
+        return false;
+    }
     w.type = j.value("type", std::string("text"));
     if (!isValidWidgetType(w.type)) {
         error = "invalid_hud_widget_type: " + w.type;
@@ -159,6 +248,10 @@ bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string
         }
         w.offset_x = o[0].get<float>();
         w.offset_y = o[1].get<float>();
+        if (!std::isfinite(w.offset_x) || !std::isfinite(w.offset_y)) {
+            error = "invalid_hud_offset: " + w.id;
+            return false;
+        }
     }
     if (j.contains("size")) {
         const auto &s = j["size"];
@@ -169,6 +262,10 @@ bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string
         }
         w.width = s[0].get<float>();
         w.height = s[1].get<float>();
+        if (!std::isfinite(w.width) || !std::isfinite(w.height)) {
+            error = "invalid_hud_size: " + w.id;
+            return false;
+        }
     }
     if (j.contains("text")) {
         if (!j["text"].is_string()) {
@@ -178,12 +275,29 @@ bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string
         w.text = j["text"].get<std::string>();
     }
     if (j.contains("font_scale")) {
-        if (!j["font_scale"].is_number() || j["font_scale"].get<float>() < 0.25f ||
+        if (!j["font_scale"].is_number() || !std::isfinite(j["font_scale"].get<float>()) ||
+            j["font_scale"].get<float>() < 0.25f ||
             j["font_scale"].get<float>() > 6.0f) {
             error = "invalid_hud_font_scale: " + w.id;
             return false;
         }
         w.font_scale = j["font_scale"].get<float>();
+    }
+    if (j.contains("text_align")) {
+        const auto &alignment = j["text_align"];
+        if (!alignment.is_string() ||
+            (alignment != "left" && alignment != "center" && alignment != "right")) {
+            error = "invalid_hud_text_align: " + w.id;
+            return false;
+        }
+        w.text_align = alignment.get<std::string>();
+    }
+    if (j.contains("text_wrap")) {
+        if (!j["text_wrap"].is_boolean()) {
+            error = "invalid_hud_text_wrap: " + w.id;
+            return false;
+        }
+        w.text_wrap = j["text_wrap"].get<bool>();
     }
     if (j.contains("color") && !parseColor(j["color"], w.color)) {
         error = "invalid_hud_color: " + w.id;
@@ -208,7 +322,8 @@ bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string
         w.max_var = j["max_var"].get<std::string>();
     }
     if (j.contains("max_value")) {
-        if (!j["max_value"].is_number() || j["max_value"].get<double>() <= 0.0) {
+        if (!j["max_value"].is_number() || !std::isfinite(j["max_value"].get<double>()) ||
+            j["max_value"].get<double>() <= 0.0) {
             error = "invalid_hud_max_value: " + w.id;
             return false;
         }
@@ -219,6 +334,33 @@ bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string
     }
     if (j.contains("event_target") && j["event_target"].is_string()) {
         w.event_target = j["event_target"].get<std::string>();
+    }
+    if (const auto message = j.find("message"); message != j.end()) {
+        if (w.type != "toast" || !message->is_object()) {
+            error = "invalid_hud_message: " + w.id;
+            return false;
+        }
+        const auto read = [&](const char *key, float minimum, float maximum, float &value) {
+            const auto found = message->find(key);
+            if (found == message->end()) {
+                return true;
+            }
+            if (found->is_number()) {
+                const float next = found->get<float>();
+                if (std::isfinite(next) && next >= minimum && next <= maximum) {
+                    value = next;
+                    return true;
+                }
+            }
+            error = std::string("invalid_hud_message_") + key + ": " + w.id;
+            return false;
+        };
+        if (!read("fade_in_s", 0.0f, 10.0f, w.fade_in_s) ||
+            !read("fade_out_s", 0.0f, 10.0f, w.fade_out_s) ||
+            !read("slide_y", -1024.0f, 1024.0f, w.slide_y) ||
+            !read("entry_scale", 0.1f, 3.0f, w.entry_scale)) {
+            return false;
+        }
     }
     out = std::move(w);
     return true;
@@ -245,6 +387,12 @@ nlohmann::json HudCanvas::serializeWidget(const HudWidget &w) {
         j["text"] = w.text;
     }
     j["font_scale"] = w.font_scale;
+    if (w.text_align != "left") {
+        j["text_align"] = w.text_align;
+    }
+    if (w.text_wrap) {
+        j["text_wrap"] = true;
+    }
     j["color"] = colorToJson(w.color);
     j["bg_color"] = colorToJson(w.bg_color);
     j["border_color"] = colorToJson(w.border_color);
@@ -261,6 +409,11 @@ nlohmann::json HudCanvas::serializeWidget(const HudWidget &w) {
     if (w.type == "button") {
         j["event_type"] = w.event_type;
         j["event_target"] = w.event_target;
+    }
+    if (w.type == "toast" && (w.fade_in_s != 0.0f || w.fade_out_s != 0.4f ||
+                              w.slide_y != 0.0f || w.entry_scale != 1.0f)) {
+        j["message"] = {{"fade_in_s", w.fade_in_s}, {"fade_out_s", w.fade_out_s},
+                        {"slide_y", w.slide_y}, {"entry_scale", w.entry_scale}};
     }
     return j;
 }
@@ -357,7 +510,7 @@ void HudCanvas::clear() {
 }
 
 void HudCanvas::pushToast(const std::string &text, double duration_s) {
-    if (text.empty()) {
+    if (text.empty() || !std::isfinite(duration_s)) {
         return;
     }
     if (toasts_.size() >= kMaxActiveToasts) {
@@ -390,11 +543,16 @@ void HudCanvas::tick(double dt) {
 }
 
 void HudCanvas::draw() const {
+    if (ImGui::GetCurrentContext()) {
+        draw(ImVec2(0.0f, 0.0f), ImGui::GetIO().DisplaySize);
+    }
+}
+
+void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
     if ((widgets_.empty() && toasts_.empty()) || !ImGui::GetCurrentContext()) {
         return;
     }
     const ImGuiIO &io = ImGui::GetIO();
-    const ImVec2 display = io.DisplaySize;
     if (display.x <= 1.0f || display.y <= 1.0f) {
         return;
     }
@@ -404,46 +562,33 @@ void HudCanvas::draw() const {
     }
     ImFont *font = ImGui::GetFont();
     bool has_toast_widget = false;
+    const ImVec2 end(origin.x + display.x, origin.y + display.y);
+    dl->PushClipRect(origin, end, true);
 
     for (const auto &w : widgets_) {
         if (!w.visible || !evaluateVisibleExpr(w.visible_expr)) {
             continue;
         }
-        float ax = 0.0f;
-        float ay = 0.0f;
-        hudAnchorNormalized(w.anchor, ax, ay);
-        const float x = display.x * ax - w.width * ax + w.offset_x;
-        const float y = display.y * ay - w.height * ay + w.offset_y;
-        const ImVec2 p0(x, y);
+        ImVec2 p0 = widgetPosition(w, display.x, display.y);
+        p0.x += origin.x;
+        p0.y += origin.y;
+        const float x = p0.x;
+        const float y = p0.y;
         const ImVec2 p1(x + w.width, y + w.height);
 
         if (w.type == "text") {
-            blackboard().formatTemplate(w.text, w.formatted_cache);
+            resolveText(w, w.formatted_cache);
             if (w.bg_color.a > 0) {
                 dl->AddRectFilled(p0, p1, toImU32(w.bg_color), 6.0f);
             }
             if (w.border_color.a > 0) {
                 dl->AddRect(p0, p1, toImU32(w.border_color), 6.0f, 0, 1.0f);
             }
-            drawScaledText(dl, font, ImVec2(x + 10.0f, y + 8.0f), toImU32(w.color),
-                           w.formatted_cache, w.font_scale);
+            drawHudText(*dl, {x + 10.0f, y + 8.0f}, {p1.x - 10.0f, p1.y},
+                        toImU32(w.color), w.formatted_cache, w.font_scale, w.text_align,
+                        w.text_wrap);
         } else if (w.type == "progress_bar") {
-            double cur = 0.0;
-            if (!w.value_var.empty()) {
-                if (const auto val = lookupVar(w.value_var)) {
-                    (void)Blackboard::asDouble(*val, cur);
-                }
-            }
-            double denom = w.max_value;
-            if (!w.max_var.empty()) {
-                if (const auto mv = lookupVar(w.max_var)) {
-                    double parsed_max = denom;
-                    if (Blackboard::asDouble(*mv, parsed_max) && parsed_max > 1e-6) {
-                        denom = parsed_max;
-                    }
-                }
-            }
-            const float frac = static_cast<float>(std::clamp(cur / (std::max)(denom, 1e-6), 0.0, 1.0));
+            const float frac = progressFraction(w);
             dl->AddRectFilled(p0, p1, toImU32(w.bg_color), 6.0f);
             if (frac > 0.001f) {
                 dl->AddRectFilled(p0, ImVec2(x + w.width * frac, y + w.height),
@@ -451,25 +596,22 @@ void HudCanvas::draw() const {
             }
             dl->AddRect(p0, p1, toImU32(w.border_color), 6.0f, 0, 1.5f);
             if (!w.text.empty()) {
-                blackboard().formatTemplate(w.text, w.formatted_cache);
-                drawScaledText(dl, font, ImVec2(x + 10.0f, y + 6.0f), toImU32(w.color),
-                               w.formatted_cache, w.font_scale);
+                resolveText(w, w.formatted_cache);
+                drawHudText(*dl, {x + 10.0f, y + 6.0f}, {p1.x - 10.0f, p1.y},
+                            toImU32(w.color), w.formatted_cache, w.font_scale, w.text_align,
+                            w.text_wrap);
             }
         } else if (w.type == "interaction_prompt") {
             const auto &target = AppRuntime::thirdPersonController().interactionTarget();
             if (!target) {
                 continue;
             }
-            w.formatted_cache.clear();
-            if (!w.text.empty()) {
-                blackboard().formatTemplate(w.text, w.formatted_cache);
-            } else {
-                w.formatted_cache = "[E] Interact";
-            }
+            resolveText(w, w.formatted_cache);
             dl->AddRectFilled(p0, p1, toImU32(w.bg_color), 8.0f);
             dl->AddRect(p0, p1, toImU32(w.border_color), 8.0f, 0, 1.5f);
-            drawScaledText(dl, font, ImVec2(x + 12.0f, y + 8.0f), toImU32(w.color),
-                           w.formatted_cache, w.font_scale);
+            drawHudText(*dl, {x + 12.0f, y + 8.0f}, {p1.x - 12.0f, p1.y},
+                        toImU32(w.color), w.formatted_cache, w.font_scale, w.text_align,
+                        w.text_wrap);
         } else if (w.type == "crosshair") {
             const ImVec2 c(x + w.width * 0.5f, y + w.height * 0.5f);
             const float arm = (std::min)(w.width, w.height) * 0.4f;
@@ -480,25 +622,34 @@ void HudCanvas::draw() const {
             has_toast_widget = true;
             float ty = y;
             for (const auto &toast : toasts_) {
-                const float fade = static_cast<float>(std::clamp(toast.remaining_s * 2.5, 0.0, 1.0));
-                const ImVec2 tp0(x, ty);
-                const ImVec2 tp1(x + w.width, ty + w.height);
+                const auto pose = messagePose(w, toast.duration_s - toast.remaining_s,
+                                              toast.duration_s);
+                const float fade = pose.opacity;
+                const float tx = x + w.width * (1.0f - pose.scale) * 0.5f;
+                const float top = ty + pose.slide + w.height * (1.0f - pose.scale) * 0.5f;
+                const ImVec2 tp0(tx, top);
+                const ImVec2 tp1(tx + w.width * pose.scale, top + w.height * pose.scale);
                 dl->AddRectFilled(tp0, tp1, toImU32(w.bg_color, fade), 8.0f);
                 dl->AddRect(tp0, tp1, toImU32(w.border_color, fade), 8.0f, 0, 1.0f);
-                drawScaledText(dl, font, ImVec2(x + 12.0f, ty + 8.0f), toImU32(w.color, fade),
-                               toast.text, w.font_scale);
+                drawHudText(*dl, {tx + 12.0f * pose.scale, top + 8.0f * pose.scale},
+                            {tp1.x - 12.0f * pose.scale, tp1.y}, toImU32(w.color, fade),
+                            toast.text, w.font_scale * pose.scale, w.text_align, w.text_wrap);
                 ty += w.height + 8.0f;
             }
         } else if (w.type == "button") {
             const ImVec2 mp = io.MousePos;
-            const bool hovered = mp.x >= p0.x && mp.x <= p1.x && mp.y >= p0.y && mp.y <= p1.y;
+            const bool in_viewport = mp.x >= origin.x && mp.x < end.x &&
+                                     mp.y >= origin.y && mp.y < end.y;
+            const bool hovered = in_viewport && mp.x >= p0.x && mp.x <= p1.x &&
+                                 mp.y >= p0.y && mp.y <= p1.y;
             const bool clicked = hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
             const ImU32 bg = hovered ? toImU32(w.fill_color) : toImU32(w.bg_color);
             dl->AddRectFilled(p0, p1, bg, 8.0f);
             dl->AddRect(p0, p1, toImU32(w.border_color), 8.0f, 0, hovered ? 2.0f : 1.0f);
-            blackboard().formatTemplate(w.text, w.formatted_cache);
-            drawScaledText(dl, font, ImVec2(x + 12.0f, y + 8.0f), toImU32(w.color),
-                           w.formatted_cache, w.font_scale);
+            resolveText(w, w.formatted_cache);
+            drawHudText(*dl, {x + 12.0f, y + 8.0f}, {p1.x - 12.0f, p1.y},
+                        toImU32(w.color), w.formatted_cache, w.font_scale, w.text_align,
+                        w.text_wrap);
             if (clicked && !w.event_type.empty()) {
                 Event ev;
                 ev.type = w.event_type;
@@ -513,8 +664,8 @@ void HudCanvas::draw() const {
     if (!has_toast_widget && !toasts_.empty()) {
         const float w = (std::min)(420.0f, display.x * 0.6f);
         const float h = 38.0f;
-        const float x = (display.x - w) * 0.5f;
-        float ty = 24.0f;
+        const float x = origin.x + (display.x - w) * 0.5f;
+        float ty = origin.y + 24.0f;
         for (const auto &toast : toasts_) {
             const float fade = static_cast<float>(std::clamp(toast.remaining_s * 2.5, 0.0, 1.0));
             dl->AddRectFilled(ImVec2(x, ty), ImVec2(x + w, ty + h),
@@ -526,6 +677,54 @@ void HudCanvas::draw() const {
             ty += h + 8.0f;
         }
     }
+    dl->PopClipRect();
+}
+
+bool HudCanvas::preview(float width, float height, const nlohmann::json *draft,
+                        nlohmann::json &output, std::string &error, float message_time_s) const {
+    if (!std::isfinite(width) || !std::isfinite(height) || width <= 0.0f || height <= 0.0f) {
+        error = "hud.status canvas_size requires positive finite dimensions";
+        return false;
+    }
+    HudWidget proposed;
+    if (draft && !parseWidget(*draft, proposed, error)) {
+        return false;
+    }
+
+    output = nlohmann::json::array();
+    const auto append = [&](const HudWidget &widget) {
+        const ImVec2 position = widgetPosition(widget, width, height);
+        std::string text;
+        resolveText(widget, text);
+        nlohmann::json item{
+            {"id", widget.id},
+            {"rect", {position.x, position.y, widget.width, widget.height}},
+            {"visible", widget.visible && evaluateVisibleExpr(widget.visible_expr)},
+            {"text", std::move(text)},
+        };
+        if (widget.type == "progress_bar") {
+            item["fraction"] = progressFraction(widget);
+        }
+        if (widget.type == "toast" && message_time_s >= 0.0f) {
+            const auto pose = messagePose(widget, message_time_s, 3.0);
+            item["message_pose"] = {{"opacity", pose.opacity}, {"slide_y", pose.slide},
+                                    {"scale", pose.scale}};
+        }
+        output.push_back(std::move(item));
+    };
+    bool replaced = false;
+    for (const HudWidget &widget : widgets_) {
+        if (draft && widget.id == proposed.id) {
+            append(proposed);
+            replaced = true;
+        } else {
+            append(widget);
+        }
+    }
+    if (draft && !replaced) {
+        append(proposed);
+    }
+    return true;
 }
 
 nlohmann::json HudCanvas::snapshot() const {

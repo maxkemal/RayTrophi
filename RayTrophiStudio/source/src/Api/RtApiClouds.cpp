@@ -26,6 +26,7 @@
 #include "json.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 extern void markWorldDirty();
@@ -539,6 +540,51 @@ Result localWeatherStatsJson(std::string& out_json) {
     describe("viewport", ::g_viewport_backend.get());
     j["backends"] = rows;
     out_json = j.dump();
+    return Result::success();
+}
+
+// One-shot strike. Lightning is a pure function of (seed, cloud time); this
+// claims one of the four lanes for a flash that starts at the current cloud
+// time (atmosphere::requestForcedLightning), so it is built by the same
+// producer as every time-driven strike -- bolt network, lit base, attachment.
+Result triggerLightning(const LightningStrikeRequest& request, LightningStrikeInfo& out) {
+    if (!g_ctx) return notBound();
+    const World& world = g_ctx->renderer.world;
+    const atmosphere::CloudState& clouds = world.getClouds();
+    if (!clouds.lightning.enabled)
+        return Result::fail("lightning is off (set world.set_clouds lightning.enabled=true)");
+    if (!(clouds.lightning.intensity > 0.0f))
+        return Result::fail("lightning.intensity is 0: the flash would be invisible");
+    if (!clouds.storms.enabled)
+        return Result::fail("no storm cells: flashes come only from storm cells "
+                            "(set world.set_clouds storms.enabled=true)");
+    bool host = false;
+    for (int i = 0; i < atmosphere::kMaxCloudLayers; ++i) {
+        host = host || (clouds.layers[i].enabled && clouds.layers[i].extinction_per_m > 0.0f);
+    }
+    if (!host) return Result::fail("no enabled cloud layer can host a flash");
+    if (!(request.intensity > 0.0f) || !std::isfinite(request.intensity))
+        return Result::fail("intensity must be a finite number > 0 (multiplier of lightning.intensity)");
+    const float time = world.getCloudTime();
+    atmosphere::StormCellState cells[atmosphere::kMaxStormCells];
+    const int count = atmosphere::evaluateStormCells(clouds, time, world.cloudWindVelocity(), cells);
+    if (count <= 0) return Result::fail("no live storm cell at the current cloud time");
+    if (!request.has_position) {
+        float weight = 0.0f;
+        for (int i = 0; i < count; ++i) weight += cells[i].lightning;
+        if (!(weight > 0.0f))
+            return Result::fail("no storm cell is mature enough to flash yet "
+                                "(pass a position to aim the strike regardless)");
+    } else if (!std::isfinite(request.position.x) || !std::isfinite(request.position.z)) {
+        return Result::fail("position must be finite");
+    }
+    out = LightningStrikeInfo{};
+    out.onset_s = time;
+    out.aimed = request.has_position;
+    out.lane = atmosphere::requestForcedLightning(
+        static_cast<double>(time), request.has_position, request.position.x, request.position.z,
+        request.intensity);
+    out.duration_s = clouds.lightning.duration_s;
     return Result::success();
 }
 

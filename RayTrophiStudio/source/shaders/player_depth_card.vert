@@ -4,10 +4,10 @@ layout(location = 1) in float depthOffset;
 layout(location = 0) flat out vec4 color;
 layout(push_constant) uniform Card {
     mat4 viewProj;
-    vec4 right;
-    vec4 up;
+    vec4 right;  // w = ambient tint red - 1
+    vec4 up;     // w = ambient tint green - 1
     vec4 anchor; // xyz floor anchor, w physical height
-    vec4 image;  // width, height, reserved
+    vec4 image;  // width, height, ambient tint blue - 1, reserved
 } pc;
 
 void main() {
@@ -21,6 +21,8 @@ void main() {
     vec3 world = pc.anchor.xyz + pc.right.xyz * ((uv.x - 0.5) * physicalWidth)
                + pc.up.xyz * ((1.0 - uv.y) * pc.anchor.w) + forward * depthOffset;
     color = unpackUnorm4x8(rgba);
+    // Scene ambient hue at the chest (PlayerDepthCard::updateAmbientTint); 0 = none.
+    color.rgb = clamp(color.rgb * (vec3(1.0) + vec3(pc.right.w, pc.up.w, pc.image.z)), 0.0, 1.0);
     gl_Position = pc.viewProj * vec4(world, 1);
     if (isnan(depthOffset) || isinf(depthOffset) || abs(depthOffset) > 20.0) {
         gl_Position = vec4(2, 2, 2, 1);

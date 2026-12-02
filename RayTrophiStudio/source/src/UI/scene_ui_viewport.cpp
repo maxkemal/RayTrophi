@@ -1,4 +1,4 @@
-﻿// ═══════════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════════
 // SCENE UI - VIEWPORT OVERLAYS
 // ═══════════════════════════════════════════════════════════════════════════════
 // This file contains viewport overlay components:
@@ -54,7 +54,7 @@ void SceneUI::drawViewportControls(UIContext& ctx) {
     const float btn_h = 28.0f;
     const float pad_x = 6.0f;
 
-    const float right_margin = 18.0f + getPaintBrushDockWidth();
+    const float right_margin = 18.0f + getEffectiveRightInset();
 
     // Calculate dynamic toolbar width for right alignment inside main menu bar
     const bool can_edit_object_pivot =
@@ -1475,8 +1475,8 @@ void SceneUI::drawExposureInfo(UIContext& ctx) {
     // Clamp EV to reasonable range
     ev = std::max(-6.0f, std::min(ev, 20.0f));
 
-    // Position: Right side, middle height (Foreground)
-    float margin_right = 30.0f;
+    // Position: Right side, middle height (Foreground), shifted left of any right dock
+    float margin_right = 30.0f + getEffectiveRightInset();
     float triangle_size = 85.0f;
 
     float cx = io.DisplaySize.x - margin_right - triangle_size * 0.7f;

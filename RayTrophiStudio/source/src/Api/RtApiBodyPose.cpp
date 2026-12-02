@@ -1,5 +1,6 @@
 #include "Api/RtApiBodyPose.h"
 #include "Input/BodyPoseRuntime.h"
+#include "Input/BodyProxy.h"
 #include "Input/ExternalBodyRig.h"
 #include "RtApiInternal.h"
 
@@ -37,7 +38,30 @@ Result clearBodyPoses() {
         return notBound();
     }
     Input::bodyPoses().clear();
+    Input::bodyProxies().clear();
     Input::tickExternalBodyRigs(g_ctx->scene);
+    return Result::success();
+}
+
+Result getBodyProxies(nlohmann::json &output) {
+    if (!g_ctx) {
+        return notBound();
+    }
+    Input::bodyPoses().expire();
+    Input::bodyProxies().refresh(Input::bodyPoses());
+    output = Input::bodyProxies().snapshot();
+    return Result::success();
+}
+
+Result setBodyProxyConfig(const nlohmann::json &input, nlohmann::json &output) {
+    if (!g_ctx) {
+        return notBound();
+    }
+    std::string error;
+    if (!Input::bodyProxies().setConfig(input, error)) {
+        return Result::fail(error);
+    }
+    output = Input::bodyProxies().configJson();
     return Result::success();
 }
 

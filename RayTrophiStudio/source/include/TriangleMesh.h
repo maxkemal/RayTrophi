@@ -25,6 +25,7 @@ public:
     
     // Metadata
     std::string nodeName;
+    std::string prefabSourceId; // Empty for meshes without a declared prefab source.
     std::shared_ptr<Transform> transform;
     // Runtime-derived meshes (simulation surfaces, previews) participate in
     // every renderer but are rebuilt from their authority and never serialized.

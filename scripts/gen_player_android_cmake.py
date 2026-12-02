@@ -145,33 +145,42 @@ def source_set(studio: str, manifest: dict, android: dict):
     if len(set(stubs)) != len(stubs):
         fail("duplicate stub entries")
 
-    # Sources that exist only conditionally (xatlas has two possible layouts).
+    # Sources that exist only conditionally (xatlas has two possible layouts,
+    # or optional local game modules marked Condition="Exists(...)").
     final = []
+    optional = []
     for path, raw in kept:
+        is_optional = 'Condition="Exists(' in raw and "xatlas" not in path
+        sync = "<ExceptionHandling>Sync</ExceptionHandling>" in raw
+        norm = path.replace("\\", "/")
+        if is_optional:
+            optional.append((norm, sync))
+            continue
         if not os.path.isfile(os.path.join(g.PROJECT_DIR, path)):
             if "xatlas" in path:
                 continue
             fail("source listed by the project does not exist: " + path)
-        sync = "<ExceptionHandling>Sync</ExceptionHandling>" in raw
-        final.append((path.replace("\\", "/"), sync))
+        final.append((norm, sync))
     for stub in stubs:
         final.append(("source/" + stub, False))
     final.sort(key=lambda it: it[0].lower())
-    return final, removed, stubs
+    optional.sort(key=lambda it: it[0].lower())
+    return final, optional, removed, stubs
 
 
 def build(studio: str, manifest: dict, android: dict):
     prolog = g.build_prolog(studio)
     settings = release_group(prolog)
-    files, removed, stubs = source_set(studio, manifest, android)
+    files, optional, removed, stubs = source_set(studio, manifest, android)
     inc = include_dirs(settings, android)
     defs = defines(settings, android)
     std = cxx_standard(settings)
     exception_sources = {"source/" + path for path in android.get("exception_sources", [])}
-    missing = exception_sources - {path for path, _ in files}
+    missing = exception_sources - {path for path, _ in files} - {path for path, _ in optional}
     if missing:
         fail("exception source not in the Android source set: " + ", ".join(sorted(missing)))
     sync = [path for path, enabled in files if enabled or path in exception_sources]
+    opt_sync = [path for path, enabled in optional if enabled or path in exception_sources]
 
     L = []
     w = L.append
@@ -219,10 +228,31 @@ def build(studio: str, manifest: dict, android: dict):
         w('    "%s/%s"' % (PROJ, p))
     w(")")
     w("")
+    if optional:
+        w("# Optional local sources (included automatically when present on disk).")
+        w("foreach(_rt_opt_src")
+        for p, _ in optional:
+            w('    "%s/%s"' % (PROJ, p))
+        w(")")
+        w('    if(EXISTS "${_rt_opt_src}")')
+        w('        list(APPEND RT_PLAYER_SOURCES "${_rt_opt_src}")')
+        w("    endif()")
+        w("endforeach()")
+        w("")
+    if opt_sync:
+        w("foreach(_rt_opt_src")
+        for p in opt_sync:
+            w('    "%s/%s"' % (PROJ, p))
+        w(")")
+        w('    if(EXISTS "${_rt_opt_src}")')
+        w('        list(APPEND RT_PLAYER_EXCEPTION_SOURCES "${_rt_opt_src}")')
+        w("    endif()")
+        w("endforeach()")
+        w("")
     w("# Excluded for Android (data: android_exclude in player_android_manifest.json):")
     for r in sorted(removed):
         w("#   " + r)
-    return "\n".join(L) + "\n", len(files), removed, stubs
+    return "\n".join(L) + "\n", len(files) + len(optional), removed, stubs
 
 
 def main() -> int:

@@ -1093,6 +1093,118 @@ Result getSurfaceWaterBudget(SurfaceWaterBudgetInfo& out) {
     return Result::success();
 }
 
+namespace {
+// Thermal fields msfIgnite created and has not yet removed.
+std::vector<std::string> g_igniteFields;
+} // namespace
+
+Result msfIgnite(const MsfIgniteRequest& request, MsfIgniteInfo& out) {
+    if (!g_ctx) return notBound();
+    auto& runtime = scriptSimulationRuntime();
+    const auto& fields = runtime.materialStateFields();
+    if (fields.empty()) {
+        return Result::fail("no MSF domain in scene: no object carries a Material State Field "
+                            "(a collider with a substance, inside a simulation domain)");
+    }
+    if (!(request.delta_kelvin > 0.0f) || !std::isfinite(request.delta_kelvin))
+        return Result::fail("delta_kelvin must be a finite number > 0");
+    if (!(request.duration_s > 0.0f) || !std::isfinite(request.duration_s))
+        return Result::fail("duration_s must be a finite number > 0");
+    if (!std::isfinite(request.radius) || request.radius < 0.0f)
+        return Result::fail("radius must be a finite number >= 0");
+
+    Vec3 position = request.position;
+    float radius = request.radius;
+    if (!request.entity.empty()) {
+        // Object keys are collider source names; accept any letter case.
+        auto lower = [](std::string text) {
+            std::transform(text.begin(), text.end(), text.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return text;
+        };
+        const std::string wanted = lower(request.entity);
+        const RayTrophiSim::MaterialStateField* found = nullptr;
+        for (const auto& entry : fields) {
+            if (entry.first == request.entity || lower(entry.first) == wanted) {
+                found = &entry.second;
+                break;
+            }
+        }
+        if (!found) return Result::fail("no MSF field for object '" + request.entity +
+                                        "' (msf.fields lists the objects that have one)");
+        const std::size_t n = found->elementCount();
+        if (n == 0) return Result::fail("the object's MSF field has no elements yet");
+        float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+        for (std::size_t e = 0; e < n; ++e) {
+            for (int a = 0; a < 3; ++a) {
+                const float v = found->centers[e * 4u + static_cast<std::size_t>(a)];
+                lo[a] = std::min(lo[a], v);
+                hi[a] = std::max(hi[a], v);
+            }
+        }
+        position = Vec3(0.5f * (lo[0] + hi[0]), 0.5f * (lo[1] + hi[1]), 0.5f * (lo[2] + hi[2]));
+        if (!(radius > 0.0f)) {
+            const float dx = hi[0] - lo[0], dy = hi[1] - lo[1], dz = hi[2] - lo[2];
+            radius = std::max(0.05f, 0.5f * std::sqrt(dx * dx + dy * dy + dz * dz) * 1.05f);
+        }
+    } else if (!request.has_position) {
+        return Result::fail("msf.ignite needs a position or an entity");
+    } else if (!(radius > 0.0f)) {
+        return Result::fail("msf.ignite with a position needs radius > 0 "
+                            "(ignition is a coverage condition: the source must overlap the surface)");
+    }
+
+    // The field is active over sim frames [start, end]; frames are the sim
+    // world's fixed steps, the same clock the snapshot rebuilds against.
+    const auto context = g_ctx->scene.getSimulationWorld().makeContext(0.0f, 0, 1);
+    const int frame = context.frame;
+    const float fixed_dt = context.fixed_dt > 0.0f ? context.fixed_dt : (1.0f / 60.0f);
+    const int span = std::max(2, static_cast<int>(std::ceil(request.duration_s / fixed_dt)));
+
+    // Sweep fields that already ran out (or whose frame lies in the future:
+    // the sim was reset to an earlier time).
+    for (auto it = g_igniteFields.begin(); it != g_igniteFields.end();) {
+        ForceFieldInfo old;
+        const Result lookup = getForceField(*it, old);
+        if (!lookup.ok) { it = g_igniteFields.erase(it); continue; }
+        const bool expired = old.end_frame >= 0.0f && static_cast<float>(frame) > old.end_frame + 2.0f;
+        const bool future = static_cast<float>(frame) + 1.0f < old.start_frame;
+        if ((expired || future) && removeForceField(*it).ok) {
+            it = g_igniteFields.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    ForceFieldInfo info;
+    Result created = createForceField("thermal", "MsfIgnite", info);
+    if (!created.ok) return created;
+    info.shape = "sphere";
+    info.falloff = "smooth";
+    info.position = position;
+    info.falloff_radius = radius;
+    info.inner_radius = 0.5f * radius;
+    info.thermal_delta_kelvin = request.delta_kelvin;
+    info.thermal_rate_per_s = 8.0f;
+    info.start_frame = static_cast<float>(frame);
+    info.end_frame = static_cast<float>(frame + span);
+    const std::string name = info.name;
+    Result updated = updateForceField(name, info);
+    if (!updated.ok) {
+        removeForceField(name);
+        return updated;
+    }
+    g_igniteFields.push_back(name);
+    out = MsfIgniteInfo{};
+    out.field_name = name;
+    out.position = position;
+    out.radius = radius;
+    out.start_frame = frame;
+    out.end_frame = frame + span;
+    out.fields_in_scene = static_cast<int>(fields.size());
+    return Result::success();
+}
+
 Result listMaterialFields(std::vector<MaterialFieldInfo>& out_fields) {
     if (!g_ctx) return notBound();
     out_fields.clear();

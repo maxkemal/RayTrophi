@@ -4,6 +4,12 @@
 
 Güncelleme: 2026-11-29. Bu belge, RayTrophi Oyun Motoru v2 mimarisinin faz bazlı mühendislik yol haritası ve teknik sözleşmesidir.
 
+> ★ **2026-11-30 denetim düzeltmesi (Claude) — aşağıdaki özetten ÖNCE oku:** [GAME_ENGINE_V2_AUDIT_2026_11_30.md](GAME_ENGINE_V2_AUDIT_2026_11_30.md).
+> Faz 1.1 satırındaki "`Layers::SENSOR` + `IgnoreSensorObjectLayerFilter`" kodda yoktu (yalnız `is_sensor` bayrağı ve statik `HeightField` vardı);
+> `JoltCharacterVirtual`, eklemler, `physics.*` IPC, `game.bot_step`, `observe.snapshot`, `agent.get_diagnostics` ve 12 kural aksiyonu yazılmamıştı;
+> `zone.enter/exit` Jolt'tan değil `GameSession`/`TriggerVolume` geometri testinden geliyor. Studio Playtest `stepRuntimeFrame` kullanmıyor (§3.4 karşılanmadı).
+> 2026-11-30 kapanış partisi bunları yazıyor (derleme bekliyor) — durum: `NEXT_BUILD_CHECKS.md`.
+
 > **Canlı Durum ve Devir Özeti (2026-11-29 — Antigravity):**
 > - **Faz 1A (Kırık IPC Tarifleri + CI):** **✔ TAMAMLANDI** (`RtIpcWorkflowRecipes.cpp` 10 kırık metot düzeltildi, `scripts/audit_ipc_capabilities.py` içine `audit_workflow_recipes` CI kontrolü eklendi; 796 dispatched method, 0 kırık tarif).
 > - **Faz 1B (`VirtualInputQueue` + `game.input_inject`):** **✔ WINDOWS STUDIO & PLAYER CANLI PASS** (`include/Core/VirtualInputQueue.h`, `PlayerThirdPersonController`, `GameRuntime`, `RtApiGame`, `RtIpcGame`, `RtPythonGame`, `RtPlayerIpcPolicy`, `RtIpcMethodDescriptors`; odak olmadan `move=0.5624m`, `yaw=0.2500rad`, `clear=true` doğrulandı; test: `scripts/test/rt_game_virtual_input_ipc.py --exercise-disposable [--player]`).
@@ -324,9 +330,20 @@ Canlı hata ayıklayıcı ölçülen viewport/AS/CPU/GPU maliyetlerini okuyabili
 ipuçlarını da kabul eder ve mevcut dock'lu kullanıcı yerleşimini korur.
 
 Inspector beş çalışma alanını mevcut Properties sekmelerine yönlendirir.
-Gameplay Rules olaydan sıralı eylemlere bağlantı çizer. Viewport Debug
-Jolt rigid-body sınırlarını, trigger hacimlerini ve sim grid domain
-sınırlarını gösterir. Jolt gövdesi oluşmadan önce düz mesh sınırı kullanılır.
+Gameplay Rules olaydan sıralı eylemlere bağlantı çizer. Her eylemin parametreleri
+JSON nesnesi olarak düzenlenebilir. Apply, IPC `game.rules_v2` ve Python
+`rt.game.rules_v2` ile aynı `configure` doğrulamasını kullanır. Açık taslak
+sırasında kayıtlı kurallar değişirse Apply devre dışı kalır. Viewport Debug
+canlı Jolt rigid-body şekillerini, trigger hacimlerini ve sim grid sınırlarını
+gösterir. Jolt gövdesi oluşana kadar düz mesh sınırı soluk çizilir. Tel kafes
+gövdenin anlık pozunu ve bileşik şekillerin alt parçalarını izler.
+`game.debug_overlay` ve `rt.game.debug_overlay` için yalnız
+`{"collider_object": "<nesne>"}` gönderilirse aynı Jolt geometrisi salt okunur
+olarak döner. Yoğun şekillerde sınıra ulaşan sorgu `truncated: true` döndürür.
+**Nav / Paths** etkin Mover bileşenlerinin rota noktalarını ve hareket
+yönünü çiziyor. IPC ve Python'da `paths` katmanı açar, `path_object` bir
+nesnenin rotasını ve hareket durumunu salt okunur döndürür. Navmesh ve genel
+yol bulma henüz motor verisi üretmiyor.
 Atomik batch v2 isteğe bağlı işlem kimliği döndürür.
 Kimlikli geri alma yalnız eşleşen son geçmiş kaydını kabul eder.
 Studio batch v2 ve Python `rt.batch` için `ai_title` verildiğinde, başarılı
@@ -335,11 +352,27 @@ döndürür. **View → Game Tools → AI Action Card** son geçmiş girdisiyle
 eşleşen özeti gösterir. **Test & Verify** sahne genelinde
 `observe.check_invariants` çalıştırır ve o andaki bulguları gösterir.
 
-Kalan kapsam Jolt şekil geometrisi, nav katmanı, eylem parametre düzenleme,
-HUD canlı bağlama ve boyutlandırma, modül bazlı fizik/sim bütçe grafikleri,
-prefab rozetleri ve paketli çapraz kabuldür. Faz 4 IPC duman testi, işlem
-kimliği ve Minik Dünya'da Eject/Possess canlı geçti. AI kartının canlı
-kabulü açık.
+Outliner, kimliği bulunan prefab örneklerinde kaynak kimliğini gösterir.
+RTP bu kimliği düz mesh kaydıyla saklar. Studio IPC `scene.object_info`
+ve Python `rt.scene.objects()` aynı `prefab_source_id` alanını döndürür.
+
+HUD Canvas, Playtest ile ortak ankraj ve Blackboard çözümlemesiyle metin,
+ilerleme ve koşullu görünürlüğü canlı gösterir. Boyut önayarları, kapsamlı
+değişken araması, dört köşe tutamacı ve sayısal ölçüler desteklenir.
+Taslak Apply ile kaydedilir. Esc sürüklemeyi, Revert tüm taslağı geri alır.
+`hud.status(canvas_size, widget)` ve `rt.hud.status(canvas_size, widget)`
+isteğe bağlı taslağı sahneyi değiştirmeden çözümler.
+
+Live Sim Debugger, Jolt, Fluid/Matter, MPM CPU, Gas, Hair ve AS için
+çağrı başına host duvar süresi grafikleri gösterir. Sayaçlar `perf.list` /
+`rt.perf.list()` ile okunur. GPU çekirdek süreleri ayrı ölçülür.
+Referans çizgisi panelde değiştirilebilir. Yeni ölçüm gelmeyen aralıklar boş kalır.
+
+Faz 4 Windows Studio ve taşınabilir Player kabulü 2026-11-30'da tamamlandı.
+HUD Canvas dar/geniş dock kabulü %100 ve %150 ölçeklerde tamamlandı.
+Faz 4 IPC duman testi, işlem kimliği, Minik Dünya'da Eject/Possess, AI kartı,
+prefab rozetleri ve HUD etkileşimleri doğrulandı. Ayrıntılı kabul kaydı
+`NEXT_BUILD_CHECKS.md` başında.
 
 Tüm UI panelleri `TEMPLATE_HUB_UX_ROADMAP.md` ilkelerine uygun (viewport-first, büyük kalıcı raf yok) ve `< 2000` satır bağımsız modüller olarak yazılır; `RayTrophiStudio/source/src/UI/scene_ui.cpp` yalnız ince render/kablolama çağrısı alır:
 
@@ -350,7 +383,7 @@ Tüm UI panelleri `TEMPLATE_HUB_UX_ROADMAP.md` ilkelerine uygun (viewport-first,
 | `OutlinerPanel.h/.cpp` | Sol kalıcı Outliner: ebeveyn-çocuk sahne hiyerarşisi, prefab örnek rozetleri ve en üstte `World / GameMode` kök düğümü. |
 | `EntityInspectorPanel.h/.cpp` | Sağ bağlamsal Inspector: 5 Workspace Mode geçişi (`Scene/World`, `Terrain & Env`, `Lookdev & Hair/Paint`, `Sim & Physics`, `Gameplay & UI`), `EntityComponentRegistry` kartları, `[+ Add Component]` menüsü ve boyama/arazi için ince 44px dikey fırça şeridi. |
 | `LogicNodeGraphUI.h/.cpp` | `NodeEditorUIV2` üzerinde `Gameplay/Logic` domain'i: olay → koşul ağacı → aksiyon zinciri görsel grafiği ve Playtest sırasında tetiklenen kuralların canlı parlaması. |
-| `HudCanvasEditorUI.h/.cpp` | Alt çekmece sekmesi: 2D `HUDCanvas` yerleşim önizleme, sürükle-bırak ankraj düzenleme ve `{var}` Blackboard veri bağlama. |
+| `HudCanvasEditorUI.h/.cpp` | Alt çekmece sekmesi: 2D `HUDCanvas` yerleşim önizleme, ankraj kılavuzu, taşıma, boyutlandırma ve canlı Blackboard veri bağlama. |
 | `LiveSimDebuggerUI.h/.cpp` | Alt çekmece sekmesi: Jolt/MPM/Gas/Hair/AS bütçe grafikleri, canlı `GameBlackboard` değer izleyici, olay/kural akış günlüğü ve 3D gizmo toggle'ları. |
 | `AiActionCardUI.h/.cpp` | AI ajan dönüş özeti kartı: `CompositeSceneCommand` ile tek-tık `[Undo AI Turn]` (`Ctrl+Z` eşdeğeri) ve `observe.check_invariants` sonucunu gösteren "Test & Verify" rozeti. |
 
@@ -360,6 +393,11 @@ Tüm UI panelleri `TEMPLATE_HUB_UX_ROADMAP.md` ilkelerine uygun (viewport-first,
 ---
 
 ## 6. Faz 5 — Game Design Çalışma Alanı ve HUD Düzenleme
+
+**Kaynak paketi hazır, Windows kabulü bekliyor.** Game Design açıldığında
+Game Editors mevcut alt dock'a yerleşir. Genişte sağ bağlam penceresi,
+darda Inspector sekmesi kullanılır. `View → Game Tools → Reset Game Layout`
+varsayılan yerleşimi yeniden uygular.
 
 Game bağlamı sol raydan seçildiğinde viewport açık kalır. İlk kullanımda sağ
 bağlamsal dock seçim ve özellikleri, alt editör ise HUD Canvas, Gameplay Rules
@@ -381,6 +419,13 @@ hatırlar. Bağlamdan çıkış önceki çalışma alanına döner.
 3. **Ortak işlemler.** Düzenleme ve doğrulama mevcut HUD servisinde
    birleştirilir. Yeni işlemler Studio UI, Python ve IPC tarafından aynı
    doğrulama ve hata davranışıyla kullanılır. Eski HUD belgeleri açılır.
+4. **Mesajlar.** Toast öğesinin `message` alanı `fade_in_s`, `fade_out_s`,
+   `slide_y` ve `entry_scale` destekler. Yayın süresi `hud.toast` veya
+   kural eyleminin `duration_s` alanından gelir. Üç saniyelik editör
+   oynatma/sürükleme örneği aynı çalışma zamanı hesabını kullanır.
+   IPC `hud.status` ve Python `rt.hud.status` üzerinden `canvas_size` ile
+   birlikte `message_time_s` (0–3) gönderildiğinde `preview[].message_pose`
+   döner. `text_align` ve `text_wrap` `hud.set_widget` ile kaydedilir.
 
 **Kabul** için dar ve geniş Studio pencerelerinde, %100 ve %150 UI
 ölçeğinde Game bağlamına giriş, çıkış ve geri dönüş sınanır. Eski kaydedilmiş
@@ -400,7 +445,7 @@ arkasında kalır. Yeni HUD işlemleri IPC ve Python üzerinden doğrulanır.
 | **Faz 1** | **1× TAM** (başlangıç header'ları), sonra **ARTIMLI** | `JoltWorld.h`, `PlayerThirdPersonController.h`, `GameRuntime.h`, `RtApi.h` (`AJAN_KOORDINASYON.md` §2'ye yazılır) | Yok (mevcut shader seti korunur). |
 | **Faz 2** | **1× TAM** (`RuntimeSceneViewer.h` / `GameRules` / `Stylize`), sonra **ARTIMLI** | `GameRules.h`, `GameDesign.h`, `IBackend.h` (Stylize compute arayüzü) | Yeni `stylize_post.comp` → `compile_shaders.ps1` + `player_shader_manifest.json` → `source/shaders/`, `x64/Release/shaders/`, `dist/RayTrophiPlayer/shaders/`, `x64/Release/shaders_vk11/` (+ Android `stage_player_android_assets.py`). |
 | **Faz 3** | **1× TAM** (`VulkanBackend.h`, `SkinnedAsScheduler`, `RtApi.h`), sonra **ARTIMLI** | `VulkanBackend.h` (per-BLAS dirty + motion history buffer), `RtApi.h`, `player_shader_manifest.json` (`HardwareRT` koşullu grubu) | `skinning.comp`, `material_preview.vert`, `raygen.rgen` (+ Tier 1/2 adaptasyon shader'ları) → `spirv-val` + 4 hedef klasör; `amd_fidelityfx_vk.dll` opsiyonel kopyalama. |
-| **Faz 4** | **ARTIMLI** (yalnızca UI modülleri + `TemplateUiStateAdapter` + `scene_ui.cpp` ince bağlantı) | `TemplateUiState.h` / `TemplateUiStateAdapter.h` (eski `active_properties_tab` eşlemesiyle uyumlu) | Yok. |
+| **Faz 4** | **TAM Windows Studio + Player** (toplu kapanış) | `TriangleMesh.h`, `RtApi.h`, `RtApiGame.h`, HUD ve oyun/simülasyon başlıkları. Kabul sırası `NEXT_BUILD_CHECKS.md` içinde. | Yok. |
 
 ### 7.2 Faz Bazlı Canlı Kabul ve CI Doğrulama Matrisi
 

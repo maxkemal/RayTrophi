@@ -11,9 +11,11 @@
 // via a pimpl, so consumers (RigidBodySystem, UI, serializer) never need to
 // include Jolt headers or match Jolt's compile-time defines.
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include "Vec3.h"
@@ -134,6 +136,79 @@ struct RaycastHit {
     float distance = 0.0f;
 };
 
+// ---- Constraints (joints) ----------------------------------------------------
+enum class JoltConstraintType { Fixed, Hinge, Slider, Distance };
+enum class JoltMotorMode { Off, Velocity, Position };
+using JoltConstraintHandle = uint32_t;
+static constexpr JoltConstraintHandle kInvalidConstraint = 0xffffffffu;
+
+struct JoltConstraintDesc {
+    JoltConstraintType type = JoltConstraintType::Hinge;
+    JoltBodyHandle body_a = kInvalidBody;   // required
+    JoltBodyHandle body_b = kInvalidBody;   // kInvalidBody => attached to the static world
+    Vec3 anchor = Vec3(0.0f);               // world-space pivot (Hinge/Slider), point on A (Distance)
+    Vec3 anchor_b = Vec3(0.0f);             // Distance only: world-space point on B
+    Vec3 axis = Vec3(0.0f, 1.0f, 0.0f);     // world hinge axis / slider direction (normalized internally)
+    bool limits_enabled = false;
+    float limit_min = 0.0f;                 // Hinge: radians ([-pi,0]), Slider: metres (<=0)
+    float limit_max = 0.0f;                 // Hinge: radians ([0,pi]), Slider: metres (>=0)
+    float min_distance = -1.0f;             // Distance: <0 => use current distance
+    float max_distance = -1.0f;
+    float motor_max_force = 1000.0f;        // N (Slider) / N*m torque (Hinge)
+};
+
+// One sensor enter/exit transition (drained after each update).
+struct SensorEvent {
+    JoltBodyHandle sensor = kInvalidBody;
+    JoltBodyHandle other = kInvalidBody;
+    bool entered = true;
+};
+
+// ---- Kinematic character (JPH::CharacterVirtual) -------------------------------
+// A virtual capsule that slides along walls, walks up steps, sticks to slopes and
+// falls under gravity. It is NOT a physics body: other bodies see it only through
+// the impulses it applies while pushing. `feet` is the capsule's bottom point.
+using JoltCharacterHandle = uint32_t;
+static constexpr JoltCharacterHandle kInvalidCharacter = 0xffffffffu;
+
+struct JoltCharacterDesc {
+    float radius = 0.3f;
+    float height = 1.8f;           // total height, feet -> top of the capsule
+    float max_slope_deg = 50.0f;   // steeper surfaces are not walkable
+    float mass = 70.0f;            // kg, weight applied to bodies it stands on
+    float max_strength = 100.0f;   // N, maximum force used to push dynamic bodies
+    Vec3 feet = Vec3(0.0f);
+    Vec3 up = Vec3(0.0f, 1.0f, 0.0f);
+};
+
+struct JoltCharacterStep {
+    Vec3 desired_velocity = Vec3(0.0f);   // world-space, perpendicular to `up`
+    bool jump = false;                    // honoured only while standing on walkable ground
+    float jump_speed = 0.0f;              // m/s along `up`
+    Vec3 gravity = Vec3(0.0f, -9.81f, 0.0f);
+    Vec3 up = Vec3(0.0f, 1.0f, 0.0f);
+    float stick_to_floor = 0.5f;          // m, max step-down that keeps the character grounded
+    float walk_stairs = 0.4f;             // m, max step-up height (0 disables)
+};
+
+struct JoltCharacterState {
+    Vec3 feet = Vec3(0.0f);
+    Vec3 velocity = Vec3(0.0f);
+    bool on_ground = false;               // standing on walkable ground
+    bool on_steep = false;                // touching ground that is too steep to stand on
+    Vec3 ground_normal = Vec3(0.0f, 1.0f, 0.0f);
+    Vec3 ground_velocity = Vec3(0.0f);
+    JoltBodyHandle ground_body = kInvalidBody;
+};
+
+struct JoltColliderGeometry {
+    static constexpr std::size_t maxDebugTriangles = 1024;
+    using Triangle = std::array<Vec3, 3>;
+    std::vector<Triangle> triangles;
+    std::string_view shape;
+    bool truncated = false;
+};
+
 class JoltWorld {
 public:
     struct Config {
@@ -206,7 +281,15 @@ public:
     // Body state (RT types; transforms are rotation+translation, no scale)
     Matrix4x4 getBodyTransform(JoltBodyHandle handle) const;
     bool getBodyWorldBounds(JoltBodyHandle handle, Vec3& minimum, Vec3& maximum) const;
+    // Reads the cooked rigid shape at its live pose. Returns false for a stale
+    // handle or a body that is unavailable in the broad phase.
+    bool getBodyColliderGeometry(JoltBodyHandle handle, std::size_t maxTriangles,
+                                 JoltColliderGeometry& output) const;
     void setBodyTransform(JoltBodyHandle handle, const Matrix4x4& transform);
+    // Kinematic bodies: reach `transform` at the end of the next `dt` step by setting the
+    // body's velocity (Jolt MoveKinematic). Unlike setBodyTransform (a teleport), dynamic
+    // bodies in the way are pushed with the real motion and contacts see its speed.
+    void moveKinematic(JoltBodyHandle handle, const Matrix4x4& transform, float dt);
     Vec3 getBodyPosition(JoltBodyHandle handle) const;
     Vec3 getBodyLinearVelocity(JoltBodyHandle handle) const;
     void setBodyLinearVelocity(JoltBodyHandle handle, const Vec3& v);
@@ -218,6 +301,8 @@ public:
     // see the rotational part of the body's motion.
     Vec3 getBodyPointVelocity(JoltBodyHandle handle, const Vec3& world_point) const;
     bool isBodyActive(JoltBodyHandle handle) const;
+    // Static for a stale handle or an uninitialised world.
+    JoltMotionType getBodyMotionType(JoltBodyHandle handle) const;
     void activateBody(JoltBodyHandle handle);
 
     // ---- External forces (accumulated, consumed by the next update()) --------
@@ -228,6 +313,10 @@ public:
     void addForceAtPoint(JoltBodyHandle handle, const Vec3& force,
                          const Vec3& world_point, bool wake = true);
     void addTorque(JoltBodyHandle handle, const Vec3& torque, bool wake = true);
+    // Instantaneous impulse in kg*m/s (Jolt divides by mass: dv = J / m). Wakes the
+    // body. The point form also adds the angular part about the centre of mass.
+    void addImpulse(JoltBodyHandle handle, const Vec3& impulse);
+    void addImpulseAtPoint(JoltBodyHandle handle, const Vec3& impulse, const Vec3& world_point);
 
     // ---- Contact events (impact detection; foundation for fracture) ----------
     // Off by default (zero cost). Enable when a consumer needs impact data; the
@@ -237,6 +326,31 @@ public:
     void setContactCaptureEnabled(bool enabled);
     bool contactCaptureEnabled() const;
     void drainContactEvents(std::vector<ContactEvent>& out);  // swaps out + clears the buffer
+
+    // ---- Sensor enter/exit events --------------------------------------------
+    // Off by default. Independent of contact capture. Drain on the main thread
+    // after update(); entered=true on the first touching shape pair, entered=false
+    // when the last one separates. Removing a body drops its pairs silently.
+    void setSensorEventsEnabled(bool enabled);
+    void drainSensorEvents(std::vector<SensorEvent>& out);  // swap + clear
+
+    // ---- Constraints ---------------------------------------------------------
+    // Joints are removed automatically when either body is removed.
+    JoltConstraintHandle createConstraint(const JoltConstraintDesc& desc);
+    void removeConstraint(JoltConstraintHandle handle);
+    void clearConstraints();
+    // Velocity: rad/s (hinge) or m/s (slider); Position: rad / m target. Only Hinge
+    // & Slider; returns false otherwise (or for a stale handle).
+    bool setConstraintMotor(JoltConstraintHandle handle, JoltMotorMode mode, float target);
+    // Hinge: current angle (rad); Slider: current position (m); Distance: current
+    // length; Fixed: 0. False if stale.
+    bool getConstraintValue(JoltConstraintHandle handle, float& out) const;
+    std::size_t constraintCount() const;
+
+    // Bodies whose shape overlaps the sphere. Sensors excluded unless include_sensors.
+    std::size_t overlapSphere(const Vec3& center, float radius,
+                              std::vector<JoltBodyHandle>& out,
+                              bool include_sensors = false) const;
 
     // Closest collision along a world-space ray. `direction` need not be
     // normalized; max_distance is expressed in the same units as the world.
@@ -250,6 +364,16 @@ public:
                     float max_distance, RaycastHit& out) const;
     bool capsuleCast(const Vec3& center, const Vec3& up, float radius, float height,
                      const Vec3& direction, float max_distance, RaycastHit& out) const;
+
+    // ---- Kinematic character ---------------------------------------------------
+    // Characters are destroyed by clearBodies()/shutdown() (handles become stale).
+    JoltCharacterHandle createCharacter(const JoltCharacterDesc& desc);
+    void removeCharacter(JoltCharacterHandle handle);
+    // Advances one step. Returns false for a stale handle / uninitialised world.
+    bool stepCharacter(JoltCharacterHandle handle, float dt, const JoltCharacterStep& step,
+                       JoltCharacterState& out);
+    // Teleport (spawn / reset): moves the character, zeroes its velocity, refreshes contacts.
+    bool setCharacterFeet(JoltCharacterHandle handle, const Vec3& feet);
 
 private:
     struct Impl;

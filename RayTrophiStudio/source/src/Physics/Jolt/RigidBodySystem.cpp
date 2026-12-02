@@ -1,5 +1,6 @@
 #include "RigidBodySystem.h"
 
+#include "RigidConstraintSet.h"
 #include "JoltWorld.h"  // pure RT-typed wrapper (no Jolt headers leak in here)
 
 #include <algorithm>
@@ -28,7 +29,7 @@ inline float energyLimitScale(const Vec3& v0, const Vec3& dv, float v_allow) {
 }
 } // namespace
 
-RigidBodySystem::RigidBodySystem() = default;
+RigidBodySystem::RigidBodySystem() : constraints_(std::make_unique<RigidConstraintSet>()) {}
 RigidBodySystem::~RigidBodySystem() = default;  // defined here where JoltWorld is complete
 
 bool RigidBodySystem::ensureSharedWorld() {
@@ -50,6 +51,64 @@ bool RigidBodySystem::ensureWorld() {
 void RigidBodySystem::setGravity(const Vec3& g) {
     gravity_ = g;
     if (world_ && world_->isInitialized()) world_->setGravity(g);
+}
+
+bool RigidBodySystem::findBodyHandle(const std::string& source_name,
+                                     JoltIntegration::JoltBodyHandle& out) const {
+    if (!bodies_ || source_name.empty()) return false;
+    for (const RigidBodyObject& rb : *bodies_) {
+        if (rb.created && rb.handle != JoltIntegration::kInvalidBody && rb.source_name == source_name) {
+            out = rb.handle;
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string RigidBodySystem::sourceNameForHandle(JoltIntegration::JoltBodyHandle h) const {
+    if (!bodies_ || h == JoltIntegration::kInvalidBody) return std::string();
+    for (const RigidBodyObject& rb : *bodies_)
+        if (rb.created && rb.handle == h) return rb.source_name;
+    return std::string();
+}
+
+bool RigidBodySystem::addConstraint(const RigidConstraintSpec& spec, std::string& error) {
+    if (!bodies_) { error = "no rigid body list bound"; return false; }
+    auto known = [&](const std::string& n) {
+        for (const RigidBodyObject& rb : *bodies_) if (rb.source_name == n) return true;
+        return false;
+    };
+    if (spec.body_a.empty() || !known(spec.body_a)) { error = "unknown body_a: " + spec.body_a; return false; }
+    if (!spec.body_b.empty() && !known(spec.body_b)) { error = "unknown body_b: " + spec.body_b; return false; }
+    if (spec.body_a == spec.body_b) { error = "body_a and body_b must differ"; return false; }
+    return constraints_->add(spec, error);
+}
+
+bool RigidBodySystem::removeConstraint(const std::string& id) {
+    return constraints_->remove(id, world_.get());
+}
+
+bool RigidBodySystem::setConstraintMotor(const std::string& id, JoltIntegration::JoltMotorMode mode,
+                                         float target, std::string& error) {
+    return constraints_->setMotor(id, mode, target, world_.get(), error);
+}
+
+const std::vector<RigidConstraintSpec>& RigidBodySystem::constraints() const {
+    return constraints_->specs();
+}
+
+bool RigidBodySystem::constraintValue(const std::string& id, float& out) const {
+    return constraints_->value(id, world_.get(), out);
+}
+
+void RigidBodySystem::setSensorEventsEnabled(bool e) {
+    constraints_->sensor_enabled = e;
+    if (world_ && world_->isInitialized()) world_->setSensorEventsEnabled(e);
+    if (!e) constraints_->sensor_events.clear();
+}
+
+const std::vector<RigidSensorEvent>& RigidBodySystem::sensorEvents() const {
+    return constraints_->sensor_events;
 }
 
 void RigidBodySystem::setContactEventsEnabled(bool e) {
@@ -643,6 +702,7 @@ void RigidBodySystem::step(const SimulationContext& ctx) {
     // Keep the contact listener's capture state in sync (the world may have been
     // (re)created since the flag was last set).
     world_->setContactCaptureEnabled(contact_events_enabled_);
+    world_->setSensorEventsEnabled(constraints_->sensor_enabled);
 
     // Create any bodies that aren't live yet (new this frame or after a reset).
     // Track which SOFT bodies were freshly created so only those get resumed below
@@ -657,6 +717,11 @@ void RigidBodySystem::step(const SimulationContext& ctx) {
         }
     }
     if (any_new) world_->optimizeBroadPhase();
+
+    // (Re)build joints whose bodies are live; definitions persist across resetRuntime().
+    constraints_->rebuild(*world_, [this](const std::string& n, JoltIntegration::JoltBodyHandle& h) {
+        return findBodyHandle(n, h);
+    });
 
     // Resume soft bodies that were just (re)created from REST onto the cached
     // deformed frame the timeline last replayed, so playing past the RAM cache
@@ -758,6 +823,22 @@ void RigidBodySystem::step(const SimulationContext& ctx) {
         }
     }
 
+    // Sensor enter/exit: translate handles to node names (mirrors contact events).
+    if (constraints_->sensor_enabled) {
+        std::vector<JoltIntegration::SensorEvent> raw;
+        world_->drainSensorEvents(raw);
+        constraints_->sensor_events.clear();
+        constraints_->sensor_events.reserve(raw.size());
+        for (const auto& e : raw) {
+            RigidSensorEvent ev;
+            ev.sensor = sourceNameForHandle(e.sensor);
+            ev.other = sourceNameForHandle(e.other);
+            ev.entered = e.entered;
+            constraints_->sensor_events.push_back(std::move(ev));
+        }
+    }
+    ++event_serial_;  // lets pollers drop already-seen events between steps
+
     // Write deformed soft-body geometry back onto the source meshes. Independent
     // of the rigid pivot path below — soft bodies own their vertices, not a pose.
     if (soft_writer_) {
@@ -812,7 +893,7 @@ void RigidBodySystem::resetRuntime(bool restore_rest_pose) {
     if (bodies_) {
         for (RigidBodyObject& rb : *bodies_) {
             if (world_live && rb.created && rb.handle != JoltIntegration::kInvalidBody) {
-                world_->removeBody(rb.handle);
+                world_->removeBody(rb.handle);   // also removes its Jolt constraints
             }
             rb.created = false;
             rb.handle = JoltIntegration::kInvalidBody;
@@ -823,6 +904,10 @@ void RigidBodySystem::resetRuntime(bool restore_rest_pose) {
             rb.fluid_vel_primed = false;
         }
     }
+    // Live joint handles died with the bodies; the definitions stay and are rebuilt
+    // on the next step().
+    constraints_->forgetLive();
+    constraints_->sensor_events.clear();
 }
 
 bool RigidBodySystem::destroyBodyForNode(const std::string& node) {
@@ -832,6 +917,7 @@ bool RigidBodySystem::destroyBodyForNode(const std::string& node) {
     for (RigidBodyObject& rb : *bodies_) {
         if (rb.source_name != node) continue;
         found = true;
+        constraints_->dropLiveForNode(node, world_.get());   // before the body dies
         if (rb.created && world_live && rb.handle != JoltIntegration::kInvalidBody) {
             world_->removeBody(rb.handle);
         }

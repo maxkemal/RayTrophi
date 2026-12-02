@@ -9,6 +9,7 @@
  */
 
 #include "Hair/HairSystem.h"
+#include "PerfProfile.h"
 #include "SimulationWorld.h"
 #include "Triangle.h"
 #include "TriangleMesh.h"
@@ -1080,6 +1081,7 @@ void HairSystem::updateRigidDynamicGroom(const std::string& groomName, const Mat
     if ((s_calm[groomName] >= kCalmFramesToRest || s_budget[groomName] <= 0) && !groom.isDirty) {
         return;   // hair still (few movers) OR swing budget spent → settle, let the render converge
     }
+    RTPERF_FRAME_SCOPE("sim.hair.step");
     if (m_dynamicsFrame != 0) s_lastFrame[groomName] = m_dynamicsFrame;
     s_lastEnvTime[groomName] = m_envTime;
     groom.isDirty = false;

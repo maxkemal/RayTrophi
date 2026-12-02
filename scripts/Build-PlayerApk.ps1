@@ -46,7 +46,7 @@ param(
     [ValidateSet('Release', 'Debug')]
     [string]$Configuration = 'Release',
 
-    [string]$OutputDir = 'E:/rt_android_build',
+    [string]$OutputDir = '',
     [string]$JavaHome = 'C:\Program Files\Java\jdk-17',
     [string]$AndroidSdk = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
     [string]$Sdl2Dir = 'E:/SDL2-2.30.4/SDL2-2.30.11',
@@ -55,6 +55,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+if (-not $OutputDir) { $OutputDir = Join-Path $root 'dist\android' }
 $started = Get-Date
 
 function Write-Step([string]$text) {
@@ -115,6 +116,10 @@ if ($SkipStage) {
 }
 
 # --- 3. Build + 4. Copy ----------------------------------------------------------------------
+& python (Join-Path $root 'scripts\gen_player_android_cmake.py')
+if ($LASTEXITCODE) {
+    Stop-Build 'cmake-gen' 'gen_player_android_cmake.py failed.'
+}
 $abis = switch ($Abi) {
     'arm64'  { @('arm64-v8a') }
     'x86_64' { @('x86_64') }

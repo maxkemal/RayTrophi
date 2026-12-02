@@ -151,10 +151,12 @@ private:
     // ========================================================================
     
     // Write all scene geometry to binary file
-    bool writeGeometryBinary(std::ofstream& out, const SceneData& scene);
+    bool writeGeometryBinary(std::ofstream& out, const SceneData& scene,
+                             nlohmann::json& prefabSources);
     
     // Read geometry from binary file and recreate scene objects
-    bool readGeometryBinary(std::istream& in, SceneData& scene);
+    bool readGeometryBinary(std::istream& in, SceneData& scene,
+                            const nlohmann::json& prefabSources);
     
     // ========================================================================
     // Component Serialization

@@ -1,5 +1,8 @@
 #include "Input/BodyPoseRuntime.h"
+#include "Paint/LocalBalloonModule.h"
+#if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/HiddenGameObjects.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -122,7 +125,9 @@ bool BodyPoseRuntime::set(const nlohmann::json &packet, std::string &error,
     for (auto &entry : parsed) {
         const auto found = tracks_.find(entry.first);
         Track current;
+#if RT_HAS_BALLOON_GAME_MODULE
         Paint::constrainHiddenBodyPerson(entry.second);
+#endif
         current.person = std::move(entry.second);
         current.received = received;
         current.sender_t = sender_t;
@@ -216,7 +221,9 @@ void BodyPoseRuntime::tick(double dt) {
 }
 
 void BodyPoseRuntime::clear() {
+#if RT_HAS_BALLOON_GAME_MODULE
     Paint::clearHiddenPlayerHistory();
+#endif
     tracks_.clear();
     last_sender_t_ = -1.0;
 }

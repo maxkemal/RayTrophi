@@ -57,6 +57,7 @@
 #include "RtUiBindings.h"
 #include "RtPyCommon.h" // shared binding helpers + rtpy::registerSceneBindings
 #include "RtPythonFracture.h"
+#include "RtPythonPhysicsRuntime.h"
 #include "RtPythonGrainGenerator.h"
 #include "RtPythonSourceSplatGeometry.h"
 #include "RtRayGpuTimingBindings.h"
@@ -313,6 +314,9 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
             item["meshes"] = info.mesh_count;
             item["has_bounds"] = info.has_bounds;
             item["visible"] = info.visible;
+            if (!info.prefab_source_id.empty()) {
+                item["prefab_source_id"] = info.prefab_source_id;
+            }
             if (info.has_bounds) {
                 item["world_min"] = py::make_tuple(info.world_min.x, info.world_min.y, info.world_min.z);
                 item["world_max"] = py::make_tuple(info.world_max.x, info.world_max.y, info.world_max.z);
@@ -1253,6 +1257,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     // ── Physics Engine (Faz 5.3a) ────────────────────────────────────────
     py::module_ physics = module.def_submodule("physics", "Rigid body, soft body, and cloth physics");
     rtpy::registerFractureBindings(physics);
+    rtpy::registerPhysicsRuntimeBindings(physics);
     py::module_ debris = module.def_submodule("debris", "Budgeted ash and small debris LOD");
     rtpy::registerDebrisBindings(debris);
     rtpy::registerMassTransferBindings(module);
@@ -4193,6 +4198,29 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["wet_elements"] = b.wet_elements;
         return d;
     }, "Surface-water budget of the last frame: absorbed, evaporated, vented (kg)");
+    msf.def("ignite", [](py::object position, const std::string& entity, float radius,
+                         float delta_kelvin, float duration_s) {
+        rtapi::MsfIgniteRequest request;
+        request.has_position = !position.is_none();
+        if (request.has_position) request.position = vec3FromPython(position);
+        request.entity = entity;
+        request.radius = radius;
+        request.delta_kelvin = delta_kelvin;
+        request.duration_s = duration_s;
+        rtapi::MsfIgniteInfo info;
+        requireResult(rtapi::msfIgnite(request, info));
+        py::dict d;
+        d["field"] = info.field_name;
+        d["position"] = vec3ToPython(info.position);
+        d["radius"] = info.radius;
+        d["start_frame"] = info.start_frame;
+        d["end_frame"] = info.end_frame;
+        d["fields_in_scene"] = info.fields_in_scene;
+        return d;
+    }, py::arg("position") = py::none(), py::arg("entity") = std::string(),
+       py::arg("radius") = 0.0f, py::arg("delta_kelvin") = 900.0f, py::arg("duration_s") = 1.0f,
+       "One-shot ignition: a short Thermal pulse on the surfaces within radius of position, "
+       "or on the whole object `entity`. Raises 'no MSF domain in scene' when no object carries a field.");
     msf.def("fields", [] {
         std::vector<rtapi::MaterialFieldInfo> fields;
         requireResult(rtapi::listMaterialFields(fields));
@@ -5879,6 +5907,23 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         requireResult(rtapi::cloudStatsJson(out));
         return pyLoads(out);
     });
+    world.def("trigger_lightning", [](py::object position, float intensity) {
+        rtapi::LightningStrikeRequest request;
+        request.has_position = !position.is_none();
+        if (request.has_position) request.position = vec3FromPython(position);
+        request.intensity = intensity;
+        rtapi::LightningStrikeInfo info;
+        requireResult(rtapi::triggerLightning(request, info));
+        py::dict d;
+        d["lane"] = info.lane;
+        d["onset_s"] = info.onset_s;
+        d["duration_s"] = info.duration_s;
+        d["aimed"] = info.aimed;
+        return d;
+    }, py::arg("position") = py::none(), py::arg("intensity") = 1.0f,
+       "One lightning flash now. position aims a ground strike (x, z used); without it a storm "
+       "cell is chosen. intensity multiplies lightning.intensity. Needs lightning, storms and a "
+       "cloud layer enabled.");
     world.def("sample_clouds", [pyDumps, pyLoads](const py::kwargs& kwargs) {
         std::string out;
         requireResult(rtapi::sampleCloudsJson(pyDumps(kwargs), out));
@@ -6020,6 +6065,9 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     rtpy::registerSimulationTransportBindings(timeline, sim);
     timeline.def("get_frame", &rtapi::currentFrame);
     timeline.def("set_frame", [](int frame) { requireResult(rtapi::setFrame(frame)); }, py::arg("frame"));
+    timeline.def("set_range", [](int start_frame, int end_frame) {
+        requireResult(rtapi::setTimelineRange(start_frame, end_frame));
+    }, py::arg("start_frame"), py::arg("end_frame"));
 
     py::module_ render = module.def_submodule("render", "Asynchronous final-render jobs");
     bindRayGpuTimingPython(render);

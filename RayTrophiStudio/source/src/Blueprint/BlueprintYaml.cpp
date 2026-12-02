@@ -10,6 +10,11 @@
 #include <utility>
 #include <vector>
 
+#ifdef __ANDROID__
+#include <locale>
+#include <sstream>
+#endif
+
 // Strict YAML subset -> nlohmann::json. This TU builds without C++ exception
 // handling, and nlohmann's at()/get<T>() on a missing key or wrong type is
 // abort(). Nothing here throws or uses those accessors: values are built
@@ -385,8 +390,19 @@ private:
             }
         }
         double d = 0.0;
+#ifdef __ANDROID__
+        // The Android NDK only provides the integer overloads of from_chars.
+        std::istringstream input(s);
+        input.imbue(std::locale::classic());
+        input >> d;
+        const auto firstNonzero = s.find_first_of("123456789");
+        const auto exponent = s.find_first_of("eE");
+        const bool underflow = d == 0.0 && firstNonzero < exponent;
+        if (input.fail() || !input.eof() || underflow || !std::isfinite(d)) {
+#else
         const auto r = std::from_chars(first, last, d, std::chars_format::general);
         if (r.ec != std::errc() || r.ptr != last || !std::isfinite(d)) {
+#endif
             return fail(where, "number out of range: " + s);
         }
         out = d;

@@ -26,6 +26,7 @@
 #include <functional>
 #include <initializer_list>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -102,6 +103,11 @@ struct ActionSpec {
 //   -> (simulation step) -> surface_tick -> frame_end
 struct ModuleHooks {
     std::string module;
+    std::string display_name;
+    std::string description;
+    std::vector<std::string> auto_enable_design_keys;
+    bool optional = true;
+    bool prefers_bounded_camera = false;
 
     // ---- project lifecycle ----
     // Before a project is parsed: drop every per-project module state.
@@ -137,6 +143,9 @@ struct ModuleHooks {
     // when anything was published.
     std::function<bool(Backend::IBackend *, std::vector<std::uint16_t> &materials_to_sync)>
         publish;
+    // Player runtime overlay drawn inside the ImGui frame, before the shared
+    // HUDCanvas (module-owned screen widgets such as milestone banners).
+    std::function<void()> draw_runtime_overlay;
 
     // ---- project game_design document (Game/GameDesign.h) ----
     // The document is a JSON object of top-level sections. The core owns the
@@ -233,6 +242,14 @@ class ModuleRegistry {
     const ActionSpec *findAction(std::string_view type) const;
     bool hasEventType(std::string_view type) const;
 
+    bool isModuleEnabled(std::string_view module) const;
+    bool isOptionalModule(std::string_view module) const;
+    bool setModuleEnabled(std::string_view module, bool enabled, std::string &error);
+    void resetEnabledModules();
+    void autoEnableFromDesign(const nlohmann::json &design);
+    std::vector<std::string> enabledOptionalModules() const;
+    bool anyEnabledModulePrefersBoundedCamera() const;
+
     // {"modules": [...], "actions": [{type, module}], "events": [{type, module}]}
     nlohmann::json describe() const;
 
@@ -241,6 +258,7 @@ class ModuleRegistry {
     std::map<std::string, std::string, std::less<>> events_;
     std::vector<ModuleHooks> hooks_; // registration order is call order
     std::vector<InteractionProvider> interaction_providers_;
+    std::set<std::string, std::less<>> enabled_modules_;
 };
 
 // Any module still applying project setup / their joined status reports.

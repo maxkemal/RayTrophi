@@ -2,6 +2,13 @@
 
 No appearance descriptors, images, or biometric identity. An ID is session-local.
 Ambiguous crossings can still switch identity; expired tracks never reuse IDs.
+
+Monocular floor positions jump 0.5-1 m between frames (measured 2026-12-01, phone
+camera, feet half visible). A raw constant-velocity prediction turned one such jump into
+a 9 m/s velocity, threw the next prediction metres away, broke the gate and minted a new
+ID every ~0.3 s - every consumer (carry grip, body proxy) restarted with it. So the
+velocity is smoothed and capped at a running child's speed, and one live track with one
+detection continues within a wider gate.
 """
 import math
 
@@ -51,9 +58,13 @@ class OneEuroFilter3D:
 
 
 class PersonTracker:
-    def __init__(self, max_gap=0.5, gate_metres=1.0, min_cutoff=1.5, beta=1.0, d_cutoff=1.0):
+    def __init__(self, max_gap=0.5, gate_metres=1.0, min_cutoff=1.5, beta=1.0, d_cutoff=1.0,
+                 max_speed=2.5, velocity_smoothing=0.3, single_gate_metres=2.0):
         self.max_gap = max_gap
         self.gate = gate_metres
+        self.max_speed = max_speed
+        self.velocity_smoothing = velocity_smoothing
+        self.single_gate = max(single_gate_metres, gate_metres)
         self.min_cutoff = min_cutoff
         self.beta = beta
         self.d_cutoff = d_cutoff
@@ -102,7 +113,10 @@ class PersonTracker:
             memo[state] = best
             return best
 
-        assignment = match(0, 0)[2]
+        if len(ids) == 1 and len(detections) == 1 and costs[0][0] <= self.single_gate:
+            assignment = (0,)  # one child, one detection: a position jump is not a new child
+        else:
+            assignment = match(0, 0)[2]
         result = [None] * len(detections)
         for row, j in enumerate(assignment):
             if j >= 0:
@@ -117,8 +131,16 @@ class PersonTracker:
             else:
                 tr = self.tracks[pid]
                 dt = t - tr["t"]
-                velocity = tuple((point[i] - tr["p"][i]) / dt for i in range(2))
-            self.tracks[pid] = {"p": tuple(point), "v": velocity, "t": t}
+                raw = [(point[i] - tr["p"][i]) / dt for i in range(2)]
+                speed = math.hypot(raw[0], raw[1])
+                if speed > self.max_speed:
+                    raw = [v * self.max_speed / speed for v in raw]
+                # The first estimate has no history to smooth against (a crossing needs it).
+                a = (dt / (self.velocity_smoothing + dt)
+                     if self.velocity_smoothing > 0 and tr.get("n", 1) > 1 else 1.0)
+                velocity = tuple(tr["v"][i] + (raw[i] - tr["v"][i]) * a for i in range(2))
+            samples = self.tracks[pid]["n"] + 1 if pid in self.tracks else 1
+            self.tracks[pid] = {"p": tuple(point), "v": velocity, "t": t, "n": samples}
         return result
 
     def smooth_joints(self, pid, joints, t):

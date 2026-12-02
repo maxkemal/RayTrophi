@@ -22,7 +22,12 @@
 #undef max
 #endif
 #endif
+#include "Paint/LocalBalloonModule.h"
+#if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/HiddenGameObjects.h"
+#endif
+#include "Viewport/ProbeAmbientSample.h"
+#include <chrono>
 
 namespace Backend {
 
@@ -142,12 +147,52 @@ public:
         return ready_;
     }
 
+    // The card is an unlit overlay drawn after tone mapping; this lights it with the scene's
+    // ambient at the person's chest (RayFusion probe field): its hue (a child between red
+    // balloons picks up their bounce) and its brightness RELATIVE to the field's mean (a dark
+    // corner reads darker, a lit spot brighter; the camera already exposed the picture, so
+    // only the ratio counts). `strength` 0 = untouched camera image. Smoothed over ~0.5 s.
+    void updateAmbientTint(float strength) {
+        const auto now = std::chrono::steady_clock::now();
+        const double dt = tint_time_ == std::chrono::steady_clock::time_point{}
+            ? 0.0 : std::chrono::duration<double>(now - tint_time_).count();
+        tint_time_ = now;
+        float target[3] = {1.0f, 1.0f, 1.0f};
+        float ambient[3] = {};
+        float mean = 0.0f;
+        if (ready_ && strength > 0.0f &&
+            RayFusion::sampleProbeAmbient(shown_.x, 0.62f * shown_.physicalHeight, shown_.z,
+                                          ambient, &mean)) {
+            const float luminance =
+                0.2126f * ambient[0] + 0.7152f * ambient[1] + 0.0722f * ambient[2];
+            if (luminance > 1e-5f) {
+                const float brightness = mean > 1e-5f
+                    ? std::clamp(std::sqrt(luminance / mean), 0.55f, 1.35f) : 1.0f;
+                for (int c = 0; c < 3; ++c) {
+                    const float hue = ambient[c] / luminance;
+                    const float lit = hue * brightness;
+                    target[c] = std::clamp(1.0f + strength * (lit - 1.0f), 0.45f, 1.5f);
+                }
+            }
+        }
+        const float blend = dt <= 0.0 ? 1.0f
+            : static_cast<float>(1.0 - std::exp(-std::min(dt, 1.0) / 0.5));
+        for (int c = 0; c < 3; ++c) {
+            tint_[c] += (target[c] - tint_[c]) * blend;
+        }
+    }
+    const float* ambientTint() const { return tint_; }
+
     void draw(VkCommandBuffer cmd, const float* viewProj, const float* view) const {
         if (!ready_) {
             return;
         }
+#if RT_HAS_BALLOON_GAME_MODULE
         const Vec3 anchor = Paint::constrainHiddenPlayerAnchor(
             "depth_card", Vec3(shown_.x, 0.0f, shown_.z), 0.25f, shown_.physicalHeight);
+#else
+        const Vec3 anchor(shown_.x, 0.0f, shown_.z);
+#endif
         Push push{};
         std::memcpy(push.viewProj, viewProj, sizeof(push.viewProj));
         for (int i = 0; i < 3; ++i) {
@@ -160,6 +205,10 @@ public:
         push.anchor[3] = shown_.physicalHeight;
         push.image[0] = static_cast<float>(shown_.width);
         push.image[1] = static_cast<float>(shown_.height);
+        // Tint is sent as (tint - 1): a binary that does not write it leaves the card as is.
+        push.right[3] = tint_[0] - 1.0f;
+        push.up[3] = tint_[1] - 1.0f;
+        push.image[2] = tint_[2] - 1.0f;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
         vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), &push);
         const VkDeviceSize offset = 0;
@@ -312,6 +361,8 @@ private:
     std::vector<unsigned char> data_;
     Header shown_{};
     bool ready_ = false;
+    float tint_[3] = {1.0f, 1.0f, 1.0f};
+    std::chrono::steady_clock::time_point tint_time_{};
 #ifdef _WIN32
     HANDLE mapping_ = nullptr, lock_ = nullptr;
     const unsigned char* pixels_ = nullptr;

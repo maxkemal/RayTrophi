@@ -73,6 +73,27 @@ bool dispatchBodyPoseIpc(const std::string &method, const json &params,
         });
         return true;
     }
+    if (method == "input.body_proxies") {
+        output = enqueue([](UIContext &) {
+            json value;
+            const auto result = rtapi::getBodyProxies(value);
+            return result.ok ? value : json{{"__error", result.error}};
+        });
+        return true;
+    }
+    if (method == "input.body_proxy_config") {
+        const json config = params.value("config", json::object());
+        if (!config.is_object()) {
+            output = {{"__error", "config must be an object"}};
+            return true;
+        }
+        output = enqueue([config](UIContext &) {
+            json value;
+            const auto result = rtapi::setBodyProxyConfig(config, value);
+            return result.ok ? value : json{{"__error", result.error}};
+        });
+        return true;
+    }
     if (method == "input.clear_body_poses") {
         output = enqueue([](UIContext &) {
             const auto result = rtapi::clearBodyPoses();

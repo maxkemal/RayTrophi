@@ -20,6 +20,9 @@ import time
 from rt_ipc import RtIpc
 
 
+_PREFAB_SOURCE_ID = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+
+
 def _objects(client):
     value = client.call("scene.list_objects")
     rows = value
@@ -34,8 +37,19 @@ def _refused(client, method, **params):
     return result
 
 
+def _assert_prefab_source(client, name, expected):
+    info = client.call("scene.object_info", name=name)
+    if expected is None:
+        assert "prefab_source_id" not in info, info
+        return info
+    assert _PREFAB_SOURCE_ID.fullmatch(expected), expected
+    assert info.get("prefab_source_id") == expected, info
+    return info
+
+
 def main():
-    argparse.ArgumentParser(description=__doc__).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    args = parser.parse_args()
     suffix = "%x_%x" % (os.getpid(), int(time.time() * 1000000) & 0xFFFFFF)
     tri = "__yaml_tri_%s" % suffix
     quad = "__yaml_quad_%s" % suffix
@@ -92,6 +106,7 @@ def main():
         assert applied == {"created": [tri]}, applied
         mutations += 1
         assert tri in _objects(client)
+        _assert_prefab_source(client, tri, None)
         exported = client.call("blueprint.export", names=[tri])
         mesh = exported["meshes"][0]
         assert mesh["positions"] == json_doc["meshes"][0]["positions"], mesh
@@ -142,18 +157,50 @@ def main():
             arguments={"name": tri})
         assert inline == {"created": [tri]}, inline
         mutations += 1
+        _assert_prefab_source(client, tri, None)
         client.call("undo")
         mutations -= 1
         assert _objects(client) == baseline
         _refused(client, "prefab.instantiate", id="mesh_quad_yaml", prefab_yaml="a: 1\n")
         report["checks"].append("inline prefab_yaml instantiates; id+prefab_yaml is refused")
 
+        explicit_inline = client.call(
+            "prefab.instantiate",
+            prefab_yaml=(
+                "id: yaml_inline_source\n"
+                "parameters: {name: Marker}\n"
+                "blueprint:\n"
+                "  version: 1\n"
+                "  meshes:\n"
+                "    - name: {$param: name}\n"
+                "      positions: [[0, 0, 0], [1, 0, 0], [0, 1, 0]]\n"
+                "      indices: [0, 1, 2]\n"),
+            arguments={"name": tri})
+        assert explicit_inline == {"created": [tri]}, explicit_inline
+        mutations += 1
+        _assert_prefab_source(client, tri, "yaml_inline_source")
+        client.call("undo")
+        mutations -= 1
+        client.call("redo")
+        mutations += 1
+        _assert_prefab_source(client, tri, "yaml_inline_source")
+        client.call("undo")
+        mutations -= 1
+        assert _objects(client) == baseline
+        report["checks"].append("inline YAML prefab id is readable and survives redo")
+
         created = client.call("prefab.instantiate", id="mesh_quad_yaml",
                               arguments={"name": quad, "size": 2})
         assert created == {"created": [quad]}, created
         mutations += 1
+        _assert_prefab_source(client, quad, "mesh_quad_yaml")
         mesh = client.call("blueprint.export", names=[quad])["meshes"][0]
         assert mesh["positions"][2] == [2, 2, 0] or mesh["positions"][2] == [2.0, 2.0, 0.0], mesh
+        client.call("undo")
+        mutations -= 1
+        client.call("redo")
+        mutations += 1
+        _assert_prefab_source(client, quad, "mesh_quad_yaml")
         client.call("undo")
         mutations -= 1
         assert _objects(client) == baseline

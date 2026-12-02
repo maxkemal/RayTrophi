@@ -5,7 +5,11 @@
 #include "Paint/WetPaintGeometryBake.h"
 #include "Paint/WetPaintMobileBudget.h"
 #include "WetPaintChannelEdits.h"
+#include "Paint/LocalBalloonModule.h"
+#if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/HiddenGameObjects.h"
+#endif
+#include "Game/GameModule.h"
 
 #include "Backend/IBackend.h"
 #include "Backend/VulkanBackend.h"
@@ -326,6 +330,15 @@ struct FlatPaintFace {
     std::array<Vec2, 3> uvs;
 };
 
+bool isHiddenInstancePoseObject(const std::string& node_name) {
+#if RT_HAS_BALLOON_GAME_MODULE
+    return hiddenObjectUsesInstancePose(node_name);
+#else
+    (void)node_name;
+    return false;
+#endif
+}
+
 std::vector<FlatPaintFace> paintFaces(SceneData& scene, const std::string& object,
                                      uint16_t material_id, int uv_set) {
     std::vector<FlatPaintFace> faces;
@@ -335,7 +348,7 @@ std::vector<FlatPaintFace> paintFaces(SceneData& scene, const std::string& objec
             continue;
         }
         const auto& geometry = *mesh->geometry;
-        const bool instance_pose = hiddenObjectUsesInstancePose(mesh->nodeName) &&
+        const bool instance_pose = isHiddenInstancePoseObject(mesh->nodeName) &&
             mesh->transform && !mesh->hasSkinWeights() && geometry.get_positions_orig();
         const auto* positions = instance_pose
             ? geometry.get_positions_orig() : geometry.get_positions();
@@ -561,7 +574,7 @@ std::array<double, 24> WetPaintGpu::geometryKey(SceneData& scene, const std::str
         auto mesh = std::dynamic_pointer_cast<TriangleMesh>(obj);
         if (!mesh || mesh->nodeName != object || !mesh->geometry) continue;
         const auto& geometry = *mesh->geometry;
-        const bool instance_pose = hiddenObjectUsesInstancePose(mesh->nodeName) &&
+        const bool instance_pose = isHiddenInstancePoseObject(mesh->nodeName) &&
             mesh->transform && !mesh->hasSkinWeights() && geometry.get_positions_orig();
         const auto* positions = instance_pose
             ? geometry.get_positions_orig() : geometry.get_positions();
@@ -769,6 +782,10 @@ bool WetPaintGpu::addSurface(SceneData& scene, const std::string& object, int ma
     surfaces_.push_back(std::move(surface));
     layout_dirty_ = true;
     settings_dirty_ = true;
+    {
+        std::string ignored_err;
+        Game::registry().setModuleEnabled("paint", true, ignored_err);
+    }
     return true;
 }
 

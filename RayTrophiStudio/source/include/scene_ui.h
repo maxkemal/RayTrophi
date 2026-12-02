@@ -1,4 +1,4 @@
-﻿/*
+/*
 * =========================================================================
 * Project:       RayTrophi Studio
 * Repository:    https://github.com/maxkemal/RayTrophi
@@ -1583,6 +1583,12 @@ private:
     bool docking_layout_dirty = false;   // Rebuild the default DockBuilder layout next frame
     unsigned int dockspace_id = 0;      // Cached ID of the dockspace
     unsigned int dock_bottom_id = 0;     // Cached ID of the bottom dock node
+    unsigned int dock_right_id = 0;      // Cached ID of the right contextual dock node
+    float right_dock_inset = 0.0f;       // Live width occupied by docked right panels (from central node)
+    float getEffectiveRightInset() const {
+        const float brush_w = getPaintBrushDockWidth();
+        return right_dock_inset > brush_w ? right_dock_inset : brush_w;
+    }
     
     void drawDockSpaceHost(UIContext& ctx); // Hosts the DockSpace + default layout, feeds viewport rect back to legacy offsets
     // --- Detachable (tear-off) Properties sub-tabs ---

@@ -256,7 +256,10 @@ inline Result observeSpatial(const nlohmann::json& config, nlohmann::json& outpu
     return Result::success();
 }
 
-inline Result observeCheckInvariants(const nlohmann::json& config, nlohmann::json& output) {
+// Base invariants (bounds_finite, grounded_on_terrain, no_interpenetration).
+// Called by observeCheckInvariants (RtApiObserveChecks.cpp), which owns the
+// public entry point and adds the measured/skipped checks.
+inline Result observeCheckInvariantsBase(const nlohmann::json& config, nlohmann::json& output) {
     UIContext* ctx = boundContext();
     if (!ctx) {
         return Result::fail("rtapi is not bound to an active scene context");
@@ -405,5 +408,18 @@ inline Result observeCheckInvariants(const nlohmann::json& config, nlohmann::jso
     };
     return Result::success();
 }
+
+// Entry point for observe.check_invariants. Runs the base checks above plus
+// reachable_from_spawn, light_luminance_ok and zero_raster_as_invariant.
+// Defined in src/Api/RtApiObserveChecks.cpp.
+Result observeCheckInvariants(const nlohmann::json& config, nlohmann::json& output);
+
+// observe.snapshot: writes the captured viewport frame (JPEG) to `path` and
+// returns the probe measurement. Defined in RtApiObserveChecks.cpp.
+Result observeSnapshot(const nlohmann::json& config, nlohmann::json& output);
+
+// agent.get_diagnostics: read-only aggregation of existing rtapi readings.
+// Fields whose source is unavailable are omitted and listed in `unavailable`.
+Result agentGetDiagnostics(const nlohmann::json& config, nlohmann::json& output);
 
 } // namespace rtapi

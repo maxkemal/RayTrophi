@@ -4,6 +4,7 @@
 #include "Api/RtApiBlueprint.h"
 #include "Api/RtApiSceneAuthoring.h"
 #include "Api/RtApiGame.h"
+#include "Api/RtApiGameFlow.h"
 #include "Api/RtApiHud.h"
 #include "Api/RtApiObserve.h"
 
@@ -99,6 +100,15 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         output = enqueue([document](UIContext&) {
             json result;
             const auto status = rtapi::applyBlueprint(document, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "blueprint.generate_map") {
+        const auto config = params.value("config", params);
+        output = enqueue([config](UIContext&) {
+            json result;
+            const auto status = rtapi::generateMap(config, result);
             return status.ok ? result : json{{"__error", status.error}};
         });
         return true;
@@ -216,6 +226,39 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         });
         return true;
     }
+    if (method == "game.set_module_enabled") {
+        if (!params.contains("module") || !params.at("module").is_string() ||
+            params.at("module").get<std::string>().empty()) {
+            output = json{{"__error", "game.set_module_enabled requires a non-empty string 'module'"}};
+            return true;
+        }
+        if (!params.contains("enabled") || !params.at("enabled").is_boolean()) {
+            output = json{{"__error", "game.set_module_enabled requires a boolean 'enabled'"}};
+            return true;
+        }
+        const auto module = params.at("module").get<std::string>();
+        const bool enabled = params.at("enabled").get<bool>();
+        output = enqueue([module, enabled](UIContext &) {
+            json result;
+            const auto status = rtapi::setGameModuleEnabled(module, enabled, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.player_camera") {
+        const auto operation = params.contains("operation") && params.at("operation").is_string()
+            ? params.at("operation").get<std::string>()
+            : std::string("status");
+        const auto config = params.contains("config") && params.at("config").is_object()
+            ? params.at("config")
+            : params;
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gamePlayerCamera(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
     if (method == "game.input_inject") {
         const auto config = params.contains("config") && params.at("config").is_object()
             ? params.at("config")
@@ -273,6 +316,105 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         });
         return true;
     }
+    if (method == "game.navigation") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameNavigationCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.npc") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameNpcCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.rl") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameRlCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.script") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameScriptCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+#ifndef RT_PLAYER
+    if (method == "game.build_package") {
+        const auto config = params.value("config", params);
+        output = enqueue([config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameBuildPackage(config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+#endif
+    if (method == "game.trace") {
+        output = enqueue([params](UIContext &) {
+            json result;
+            const auto status = rtapi::gameTrace(params, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "scene.load") {
+        const auto path = params.value("path", json(nullptr));
+        const auto spawn = params.value("spawn", json(nullptr));
+        if (!path.is_string()) {
+            output = json{{"__error", "scene.load requires a string path"}};
+            return true;
+        }
+        output = enqueue([path, spawn](UIContext &) {
+            json result;
+            const auto status = rtapi::requestSceneLoad(path.get<std::string>(), spawn, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.save_progress" || method == "game.load_progress" ||
+        method == "game.delete_progress") {
+        const auto slot = params.value("slot", json(nullptr));
+        if (!slot.is_string()) {
+            output = json{{"__error", method + " requires a string slot"}};
+            return true;
+        }
+        output = enqueue([method, slot](UIContext &) {
+            json result;
+            const auto name = slot.get<std::string>();
+            const auto status = method == "game.save_progress"
+                ? rtapi::gameSaveProgress(name, result)
+                : method == "game.load_progress" ? rtapi::gameLoadProgress(name, result)
+                                                 : rtapi::gameDeleteProgress(name, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.list_progress") {
+        output = enqueue([](UIContext &) {
+            json result;
+            const auto status = rtapi::gameListProgress(result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
     if (method == "observe.spatial") {
         output = enqueue([params](UIContext &) {
             json result;
@@ -289,7 +431,33 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         });
         return true;
     }
-    if (method == "hud.status" || method == "hud.configure" || method == "hud.set_widget" ||
+    if (method == "observe.snapshot") {
+        output = enqueue([params](UIContext &) {
+            json result;
+            const auto status = rtapi::observeSnapshot(params, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "hud.status") {
+        json config = json::object();
+        if (params.contains("canvas_size")) {
+            config["canvas_size"] = params.at("canvas_size");
+        }
+        if (params.contains("message_time_s")) {
+            config["message_time_s"] = params.at("message_time_s");
+        }
+        if (params.contains("widget")) {
+            config["widget"] = params.at("widget");
+        }
+        output = enqueue([config](UIContext &) {
+            json result;
+            const auto status = rtapi::hudCommand("status", config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "hud.configure" || method == "hud.set_widget" ||
         method == "hud.remove_widget" || method == "hud.clear") {
         const std::string op = method.substr(4);
         output = enqueue([op, params](UIContext &) {

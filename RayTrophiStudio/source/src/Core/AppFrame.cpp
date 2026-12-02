@@ -6,13 +6,12 @@
 
 #include "Api/RtApi.h"
 #include "Api/RtIpc.h"
-#include "Game/GameRuntime.h"
 #include "Game/HudCanvas.h"
 
 #ifdef RT_PLAYER
 #include "Core/PlayerVideoCard.h"
 #include "Core/RuntimeProjectHost.h"
-#include "UI/BalloonMilestoneHud.h"
+#include "Game/GameModule.h"
 #include "UI/PlayerOperatorUI.h"
 #endif
 
@@ -122,7 +121,12 @@ void FrameCycle::beginUiFrame(bool draw_runtime_overlays) {
     ImGui::NewFrame();
 #ifdef RT_PLAYER
     if (draw_runtime_overlays && !playerOperatorOpen()) {
-        Paint::drawBalloonMilestoneHud();
+        for (const auto &hooks : Game::registry().hooks()) {
+            if (!Game::registry().isModuleEnabled(hooks.module)) {
+                continue;
+            }
+            if (hooks.draw_runtime_overlay) hooks.draw_runtime_overlay();
+        }
         Game::hudCanvas().draw();
     }
     if (draw_runtime_overlays && original_surface &&
@@ -135,9 +139,6 @@ void FrameCycle::beginUiFrame(bool draw_runtime_overlays) {
     }
 #else
     (void)draw_runtime_overlays;
-    if (Game::playtestActive()) {
-        Game::hudCanvas().draw();
-    }
 #endif
 }
 

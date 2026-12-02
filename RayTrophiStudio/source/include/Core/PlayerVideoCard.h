@@ -4,7 +4,10 @@
 #if defined(RT_PLAYER) && defined(_WIN32)
 #include "Viewport/PlayerSwapchainPresenter.h"
 #endif
+#include "Paint/LocalBalloonModule.h"
+#if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/HiddenGameObjects.h"
+#endif
 
 #include <SDL.h>
 #ifdef _WIN32
@@ -58,8 +61,12 @@ public:
         if (!texture_) {
             return;
         }
+#if RT_HAS_BALLOON_GAME_MODULE
         const Vec3 anchor = Paint::constrainHiddenPlayerAnchor(
             "video_card", Vec3(shown_.x, 0.0f, shown_.z), 0.25f, shown_.height);
+#else
+        const Vec3 anchor(shown_.x, 0.0f, shown_.z);
+#endif
         const float width = shown_.height * shown_.width_px / shown_.height_px;
         const Vec3 half_width = projection.right * (width * 0.5f);
         ImVec2 top_left, bottom_right;

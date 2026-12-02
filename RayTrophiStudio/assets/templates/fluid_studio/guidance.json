@@ -1,0 +1,22 @@
+{
+  "guidance_version": "1.0",
+  "title": "Explore the fluid domain",
+  "summary": "Use the prepared fluid studio preset as a compact starting point for surface reconstruction.",
+  "steps": [
+    {
+      "id": "inspect-domain",
+      "title": "Inspect the domain",
+      "description": "Use the Fluid properties context to review the prepared simulation domain and surface settings."
+    },
+    {
+      "id": "tune-surface",
+      "title": "Tune the surface",
+      "description": "Adjust reconstruction and display presets, then use the material viewport to inspect the result."
+    },
+    {
+      "id": "iterate-simulation",
+      "title": "Iterate the simulation",
+      "description": "Use the timeline to evaluate the fluid over time and keep the viewport as the main workspace."
+    }
+  ]
+}

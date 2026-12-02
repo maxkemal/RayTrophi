@@ -2,10 +2,15 @@
 #include "Api/RtApi.h"
 #include "Api/RtApiInternal.h"
 #include "Blueprint/BlueprintYaml.h"
+#include "Blueprint/MapGenerator.h"
 #include "Blueprint/WorldBlueprint.h"
 #include "Game/GameDesign.h"
+#include "Game/GameNavigation.h"
+#include "Game/GameRulesV2.h"
+#include "Game/SurfaceQuery.h"
 #include "Platform/Platform.h"
 #include "Prefab/PrefabRegistry.h"
+#include "Prefab/PrefabSource.h"
 #include "ProjectManager.h"
 #include "SceneHistory.h"
 #include "SceneSelection.h"
@@ -36,19 +41,6 @@ std::filesystem::path prefabLibraryRoot() {
 constexpr std::string_view kJsonSuffix = ".rtprefab.json";
 constexpr std::string_view kYamlSuffix = ".rtprefab.yaml";
 constexpr std::size_t kMaxPrefabBytes = 1024u * 1024u;
-
-bool validPrefabId(const std::string& id) {
-    if (id.empty() || id.size() > 64u || id[0] < 'a' || id[0] > 'z') {
-        return false;
-    }
-    for (std::size_t index = 1; index < id.size(); ++index) {
-        const char c = id[index];
-        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) {
-            return false;
-        }
-    }
-    return true;
-}
 
 // Regular, non-symlink file directly inside the canonical library root.
 std::filesystem::path libraryFile(const std::filesystem::path& root, const std::string& id,
@@ -87,7 +79,7 @@ std::vector<std::string> yamlLibraryIds(const std::filesystem::path& root) {
             continue;
         }
         const std::string id = filename.substr(0, filename.size() - kYamlSuffix.size());
-        if (validPrefabId(id) && !libraryFile(resolvedRoot, id, kYamlSuffix).empty()) {
+        if (PrefabSource::validId(id) && !libraryFile(resolvedRoot, id, kYamlSuffix).empty()) {
             ids.push_back(id);
         }
     }
@@ -232,7 +224,8 @@ Result resolveAuthoringDocument(const json& object, const json& yaml, const char
     return Result::success();
 }
 
-Result applyBlueprint(const json& document, json& output) {
+static Result applyBlueprintWithSource(const json& document, std::string_view sourceId,
+                                       json& output) {
     if (!g_ctx || !g_history) {
         return Result::fail("rtapi is not bound to SceneHistory");
     }
@@ -251,6 +244,7 @@ Result applyBlueprint(const json& document, json& output) {
             if (objectExists(name) || g_ctx->scene.isEditorPendingDeleteObjectName(name)) {
                 return Result::fail("mesh name already exists: " + name);
             }
+            mesh->prefabSourceId = sourceId;
             names.push_back(name);
         }
 
@@ -264,6 +258,10 @@ Result applyBlueprint(const json& document, json& output) {
     } catch (const std::invalid_argument& e) {
         return Result::fail(e.what());
     }
+}
+
+Result applyBlueprint(const json& document, json& output) {
+    return applyBlueprintWithSource(document, {}, output);
 }
 
 Result patchBlueprint(const json& document, const json& operations, json& output) {
@@ -384,8 +382,9 @@ Result instantiatePrefab(const json& prefab, const json& id, const json& argumen
             const auto root = prefabLibraryRoot();
             // A JSON and a YAML file with the same id is ambiguous: refuse
             // instead of silently preferring one.
-            const bool haveYaml = validPrefabId(name) && !libraryFile(root, name, kYamlSuffix).empty();
-            const bool haveJson = validPrefabId(name) && !libraryFile(root, name, kJsonSuffix).empty();
+            const bool validId = PrefabSource::validId(name);
+            const bool haveYaml = validId && !libraryFile(root, name, kYamlSuffix).empty();
+            const bool haveJson = validId && !libraryFile(root, name, kJsonSuffix).empty();
             if (haveYaml && haveJson) {
                 return Result::fail("ambiguous prefab id '" + name +
                                     "': both .rtprefab.json and .rtprefab.yaml exist");
@@ -396,17 +395,150 @@ Result instantiatePrefab(const json& prefab, const json& id, const json& argumen
                 if (!readYamlPrefab(libraryFile(root, name, kYamlSuffix), asset, error)) {
                     return Result::fail(error);
                 }
-                return applyBlueprint(Blueprint::expandPrefab(asset, arguments), output);
+                return applyBlueprintWithSource(Blueprint::expandPrefab(asset, arguments),
+                                                name, output);
             }
             const auto asset = Blueprint::loadLibraryPrefab(root, name);
-            return applyBlueprint(Blueprint::expandPrefab(asset, arguments), output);
+            return applyBlueprintWithSource(Blueprint::expandPrefab(asset, arguments),
+                                            name, output);
         }
-        return applyBlueprint(Blueprint::expandPrefab(prefab, arguments), output);
+        std::string_view sourceId;
+        if (prefab.is_object() && prefab.contains("id")) {
+            const auto& inlineId = prefab["id"];
+            if (!inlineId.is_string() ||
+                !PrefabSource::validId(inlineId.get_ref<const std::string&>())) {
+                return Result::fail("invalid inline prefab id");
+            }
+            sourceId = inlineId.get_ref<const std::string&>();
+        }
+        return applyBlueprintWithSource(Blueprint::expandPrefab(prefab, arguments),
+                                        sourceId, output);
     } catch (const std::invalid_argument& e) {
         return Result::fail(e.what());
     } catch (const json::exception& e) {
         return Result::fail(std::string("invalid prefab: ") + e.what());
     }
+}
+
+Result generateMap(const nlohmann::json& config, nlohmann::json& output) {
+    if (!config.is_object()) {
+        return Result::fail("blueprint.generate_map requires a JSON object");
+    }
+    Blueprint::MapGenParams params;
+    if (config.contains("preset") && config["preset"].is_string()) {
+        params.preset = config["preset"].get<std::string>();
+    }
+    if (config.contains("seed") && config["seed"].is_number_integer()) {
+        const auto s = config["seed"].get<std::int64_t>();
+        params.seed = static_cast<std::uint32_t>(s < 0 ? -s : s);
+    }
+    if (config.contains("width") && config["width"].is_number()) {
+        params.width = config["width"].get<float>();
+    }
+    if (config.contains("depth") && config["depth"].is_number()) {
+        params.depth = config["depth"].get<float>();
+    }
+    if (config.contains("wall_height") && config["wall_height"].is_number()) {
+        params.wall_height = config["wall_height"].get<float>();
+    }
+    if (config.contains("density") && config["density"].is_number_integer()) {
+        params.density = config["density"].get<int>();
+    }
+    if (config.contains("npc_count") && config["npc_count"].is_number_integer()) {
+        params.npc_count = config["npc_count"].get<int>();
+    }
+    if (config.contains("prefix") && config["prefix"].is_string()) {
+        params.prefix = config["prefix"].get<std::string>();
+    }
+    const bool apply = config.value("apply", true);
+    const bool bake_nav = config.value("bake_nav", true);
+    const bool conform_to_terrain = config.value("conform_to_terrain", true);
+    const bool playable_demo = config.value("playable_demo", false);
+
+    bool conformed_to_terrain = false;
+    if (conform_to_terrain && g_ctx && Game::querySurface(g_ctx->scene, 0.0f, 0.0f).valid) {
+        conformed_to_terrain = true;
+        params.surface_sampler = [](float x, float z, float& out_y, bool& out_water) -> bool {
+            if (!g_ctx) {
+                return false;
+            }
+            const auto s = Game::querySurface(g_ctx->scene, x, z);
+            if (!s.valid) {
+                return false;
+            }
+            out_y = s.height;
+            out_water = (s.material_tag == "water") || (s.flow > 0.35f);
+            return true;
+        };
+    }
+
+    Blueprint::MapGenResult gen;
+    std::string error;
+    if (!Blueprint::generateMapBlueprint(params, gen, error)) {
+        return Result::fail(error);
+    }
+
+    bool applied = false;
+    json apply_out = json::object();
+    if (apply) {
+        const auto ares = applyBlueprint(gen.blueprint, apply_out);
+        if (!ares.ok) {
+            return ares;
+        }
+        applied = true;
+    }
+
+    bool nav_baked = false;
+    json nav_status = Game::navigation().statusJson();
+    if (applied && bake_nav && g_ctx) {
+        Game::NavGridConfig nav_cfg;
+        if (config.contains("cell_size") && config["cell_size"].is_number()) {
+            nav_cfg.cell_size = config["cell_size"].get<float>();
+        }
+        std::string nav_err;
+        if (Game::navigation().bake(g_ctx->scene, nav_cfg, nav_err)) {
+            nav_baked = true;
+            nav_status = Game::navigation().statusJson();
+        }
+    }
+
+    bool rules_installed = false;
+    if (applied && playable_demo) {
+        const json starterRules = json::array({
+            json{
+                {"id", "demo_goal_win"},
+                {"enabled", true},
+                {"when", json{{"type", "event"}, {"event", "game.win"}}},
+                {"actions", json::array({
+                    json{{"type", "hud.toast"}, {"text", "Victory! You reached the goal!"}, {"duration_s", 3.5}}
+                })}
+            },
+            json{
+                {"id", "demo_npc_alert"},
+                {"enabled", true},
+                {"when", json{{"type", "event"}, {"event", "npc.spotted"}}},
+                {"actions", json::array({
+                    json{{"type", "hud.toast"}, {"text", "Alert: An NPC spotted you!"}, {"duration_s", 2.5}}
+                })}
+            }
+        });
+        std::string rules_err;
+        rules_installed = Game::rulesV2().configure(starterRules, rules_err);
+    }
+
+    output = json{
+        {"applied", applied},
+        {"nav_baked", nav_baked},
+        {"conformed_to_terrain", conformed_to_terrain},
+        {"playable_demo", playable_demo && rules_installed},
+        {"metadata", std::move(gen.metadata)},
+        {"nav_status", std::move(nav_status)},
+        {"apply_result", std::move(apply_out)}
+    };
+    if (!apply) {
+        output["blueprint"] = std::move(gen.blueprint);
+    }
+    return Result::success();
 }
 
 } // namespace rtapi

@@ -236,6 +236,10 @@ def run(request):
                 camera_size=(request["width"], request["height"]),
                 rotation=request.get("rotation", 0),
                 video=None, offline=False, stop_stdin=False, video_card=request["video_card"],
+                # Depth-tested card at the person's floor position (flat: offset 0 m), so balloons
+                # in front hide it. Without this the Player draws the 2D screen overlay ON TOP of
+                # every balloon (the synthetic-depth card existed only on the command line).
+                synthetic_depth=0.0 if request["video_card"] else None,
                 model=Path(request["model"]), calibration=Path(request["calibration"]),
                 people=request["people"], confidence=request["confidence"], seconds=0,
                 # Player games use scene coordinates: unless the operator placed the floor,

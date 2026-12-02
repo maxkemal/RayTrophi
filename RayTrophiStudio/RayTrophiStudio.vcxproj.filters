@@ -2,6 +2,7 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <ClCompile Include="source\src\Input\BodyPoseRuntime.cpp" />
+    <ClCompile Include="source\src\Input\BodyProxy.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRigMath.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRig.cpp" />
     <ClCompile Include="source\src\Api\RtApiExternalBody.cpp" />
@@ -9,6 +10,7 @@
     <ClCompile Include="source\src\Api\RtPythonExternalBody.cpp" />
     <ClCompile Include="source\src\Game\GameRules.cpp" />
     <ClCompile Include="source\src\Game\GameDesign.cpp" />
+    <ClCompile Include="source\src\Game\GameDesignEditCommand.cpp" />
     <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Paint\PaintGameModule.cpp" />
     <ClCompile Include="source\src\Paint\PaintPlayerInput.cpp" />
@@ -16,6 +18,9 @@
     <ClCompile Include="source\src\Core\AppGameModules.cpp" />
     <ClCompile Include="source\src\Game\GameSession.cpp" />
     <ClCompile Include="source\src\Game\GameRuntime.cpp" />
+    <ClCompile Include="source\src\Game\GameFlow.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameFlow.cpp" />
+    <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp" />
     <ClCompile Include="source\src\Api\RtApiBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtPythonBodyPose.cpp" />
@@ -1159,6 +1164,12 @@
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\KinematicColliderVoxelizer.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\UI\RigidConstraintsPanel.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\ProjectRigidConstraints.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\UI\KinematicColliderAuthoringUI.h">
@@ -2359,6 +2370,9 @@
     <ClCompile Include="source\src\Api\RtApiGpuMemory.cpp">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiObserveChecks.cpp">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiSimNodes.cpp">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClCompile>
@@ -2480,6 +2494,30 @@
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
     <ClInclude Include="source\include\UI\GameToolsUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\AuthoringKit.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\AuthoringKit.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\Canvas2D.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\Canvas2D.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\ImagePreview.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\ImagePreview.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\PrefabBlueprintPanel.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\PrefabBlueprintPanel.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClCompile Include="source\src\UI\HudCanvasEditorUI.cpp">
@@ -3087,6 +3125,9 @@
     <ClCompile Include="source\src\Viewport\RayFusionViewportPasses.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\BodyCapsuleShadows.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Viewport\MaterialPreviewTransmission.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
@@ -3513,7 +3554,13 @@
     <ClCompile Include="source\src\Physics\Jolt\JoltWorld.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Physics\Jolt\BodyProxyJoltMirror.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Physics\Jolt\RigidBodySystem.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Physics\Jolt\RigidConstraintSet.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Scene\TriangleMesh.cpp">
@@ -3645,6 +3692,15 @@
     <ClCompile Include="source\src\Api\RtApiFracture.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiPhysicsRuntime.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcPhysicsRuntime.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonPhysicsRuntime.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiDebris.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
@@ -3754,6 +3810,12 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\KinematicColliderVoxelizer.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\RigidConstraintsPanel.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\ProjectRigidConstraints.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\KinematicColliderAuthoringUI.cpp">

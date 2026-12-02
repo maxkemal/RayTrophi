@@ -11,9 +11,11 @@
 #include <atomic>
 
 namespace RayFusion {
-// 1 = traced rays (default for a project that stores nothing), 0 = sky bake.
+inline constexpr bool kDefaultProbeProducerTraced = false;
+
+// 1 = traced rays, 0 = sky bake.
 inline std::atomic<int>& probeProducerTraced() {
-    static std::atomic<int> value{1};
+    static std::atomic<int> value{kDefaultProbeProducerTraced ? 1 : 0};
     return value;
 }
 } // namespace RayFusion

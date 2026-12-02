@@ -3,6 +3,8 @@
   "include": [
     "src/Platform/PlatformOs.cpp",
     "src/Input/*",
+    "src/Blueprint/*",
+    "src/Prefab/*",
     "src/Game/*",
     "src/Core/*",
     "src/Scene/*",

@@ -1,6 +1,7 @@
 #include "Game/GameRulesV2.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
+#include "Game/GameFlow.h"
 #include "Game/GameModule.h"
 
 #include <algorithm>
@@ -133,6 +134,20 @@ bool RulesV2::parseCondition(const nlohmann::json &j, ConditionNode &out, int de
             }
             out.target = j["target"].get<std::string>();
         }
+        if (j.contains("other")) {
+            if (!j["other"].is_string()) {
+                error = "rules_v2_event_other_must_be_string";
+                return false;
+            }
+            out.other = j["other"].get<std::string>();
+        }
+        if (j.contains("other_tag")) {
+            if (!j["other_tag"].is_string()) {
+                error = "rules_v2_event_other_tag_must_be_string";
+                return false;
+            }
+            out.other_tag = j["other_tag"].get<std::string>();
+        }
         if (j.contains("min_value")) {
             if (!j["min_value"].is_number()) {
                 error = "rules_v2_event_min_value_must_be_number";
@@ -239,6 +254,13 @@ bool RulesV2::evaluateCondition(const ConditionNode &node, const Event &event,
         if (!node.target.empty() && event.target != node.target) {
             return false;
         }
+        if (!node.other.empty() && event.other != node.other) {
+            return false;
+        }
+        if (!node.other_tag.empty() &&
+            (event.other.empty() || !components().hasTag(event.other, node.other_tag))) {
+            return false;
+        }
         if (node.has_min_value && static_cast<double>(event.value) < node.min_value) {
             return false;
         }
@@ -254,7 +276,9 @@ bool RulesV2::evaluateCondition(const ConditionNode &node, const Event &event,
         return compareBlackboardValue(*val, node.op, node.compare_value);
     }
     case ConditionNode::Kind::HasTag: {
-        const std::string &entity = (node.entity == "$target") ? event.target : node.entity;
+        const std::string &entity = (node.entity == "$target")  ? event.target
+                                    : (node.entity == "$other") ? event.other
+                                                                : node.entity;
         return components().hasTag(entity, node.tag);
     }
     case ConditionNode::Kind::InZone:
@@ -391,6 +415,7 @@ void RulesV2::evaluate(const Event &event, const std::string &state, double time
         }
         rule.last_triggered_s = time_s;
         ++rule.trigger_count;
+        trace().recordRule(rule.id);
 
         for (const auto &step : rule.actions) {
             if (event.legacy_audio_played && step.action.value("type", std::string()) == "audio.cue") {

@@ -1,6 +1,7 @@
 #include "RtPythonGame.h"
 #include "Api/RtApiAuthoringGraph.h"
 #include "Api/RtApiGame.h"
+#include "Api/RtApiGameFlow.h"
 #include "Api/RtApiBlueprint.h"
 #include "Api/RtApiBatchV2.h"
 #include "Api/RtApiSceneAuthoring.h"
@@ -50,6 +51,14 @@ void registerSimulationAuthoringBindings(py::module_& sim) {
 }
 
 void registerSceneAuthoringBindings(py::module_& scene) {
+    scene.def("load", [](const std::string& path, const py::object& spawn) {
+        nlohmann::json output;
+        requireResult(rtapi::requestSceneLoad(
+            path, spawn.is_none() ? nlohmann::json(nullptr) : fromPython(spawn), output));
+        return toPython(output);
+    }, py::arg("path"), py::arg("spawn") = py::none(),
+       "Queue a level transition (Player loads it on a later frame; Studio only reports "
+       "deferred_in_studio). Relative paths resolve against the project folder.");
     scene.def("create_mesh", [](const std::string& name, const py::object& positions,
                                 const py::object& indices, const py::object& normals,
                                 const py::object& uvs) {
@@ -130,6 +139,14 @@ void registerGameBindings(py::module_ &module) {
         return toPython(output);
     }, py::arg("names") = py::none());
 
+    blueprint.def("generate_map", [](const py::dict& config) {
+        nlohmann::json output;
+        requireResult(rtapi::generateMap(fromPython(config), output));
+        return toPython(output);
+    }, py::arg("config") = py::dict(),
+       "Generate a deterministic procedural WorldBlueprint map (arena|dungeon|village|obstacle_course), "
+       "optionally applying it to the scene and baking the 2.5D NavGrid.");
+
     auto prefab = module.def_submodule("prefab", "Parameterized scene authoring");
     prefab.def("list", [] {
         nlohmann::json output;
@@ -193,7 +210,25 @@ void registerGameBindings(py::module_ &module) {
         nlohmann::json output;
         requireResult(rtapi::gameModules(output));
         return toPython(output);
-    }, "List registered game modules with their action and event types.");
+    }, "List registered game modules with their action/event types, catalog, and enabled_modules.");
+    game.def(
+        "set_module_enabled",
+        [](const std::string &module, bool enabled) {
+            nlohmann::json output;
+            requireResult(rtapi::setGameModuleEnabled(module, enabled, output));
+            return toPython(output);
+        },
+        py::arg("module"), py::arg("enabled"),
+        "Enable or disable an optional project game module (addon) and return updated module status.");
+    game.def(
+        "player_camera",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gamePlayerCamera(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Get or set the project Player camera mode (auto, free, bounded, fixed).");
     game.def(
         "input_inject",
         [](const py::dict &config) {
@@ -250,6 +285,94 @@ void registerGameBindings(py::module_ &module) {
         },
         py::arg("config") = py::dict(),
         "Get or set explicit RuntimeQualityTier (mobile_low_power | desktop_balanced | desktop_high).");
+    game.def(
+        "navigation",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameNavigationCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "2.5D navigation grid and A* pathfinding: status, bake, find_path, sample, clear.");
+    game.def(
+        "npc",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameNpcCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Inspect or control NPC agents: status, set_goal, clear_goal, set_state, set_waypoints.");
+    game.def(
+        "rl",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameRlCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Deterministic NPC RL environment and live PolicyBrain: status, reset, step, observe, attach_policy, detach_policy.");
+    game.def(
+        "script",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameScriptCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Sandboxed Lua-style runtime gameplay scripting: status, load, run, clear, set_enabled.");
+    game.def(
+        "build_package",
+        [](const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameBuildPackage(fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("config") = py::dict(),
+        "Run canonical scripts/package_player.ps1 to preflight or package a standalone RayTrophiPlayer game.");
+
+    game.def(
+        "trace",
+        [](const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameTrace(fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("config") = py::dict(),
+        "Playtest trace: {op: start|stop|status|read, max_frames, since, limit}. Recorded by "
+        "the game frame loop; read returns records plus a cursor.");
+    game.def(
+        "save_progress",
+        [](const std::string &slot) {
+            nlohmann::json output;
+            requireResult(rtapi::gameSaveProgress(slot, output));
+            return toPython(output);
+        },
+        py::arg("slot"), "Write the Blackboard persistent scope + scene path to a progress slot.");
+    game.def(
+        "load_progress",
+        [](const std::string &slot) {
+            nlohmann::json output;
+            requireResult(rtapi::gameLoadProgress(slot, output));
+            return toPython(output);
+        },
+        py::arg("slot"), "Restore persistent variables from a slot; queues its scene if different.");
+    game.def(
+        "list_progress",
+        [] {
+            nlohmann::json output;
+            requireResult(rtapi::gameListProgress(output));
+            return toPython(output);
+        },
+        "List saved progress slots.");
+    game.def(
+        "delete_progress",
+        [](const std::string &slot) {
+            nlohmann::json output;
+            requireResult(rtapi::gameDeleteProgress(slot, output));
+            return toPython(output);
+        },
+        py::arg("slot"), "Delete a progress slot.");
 
     auto observe = module.def_submodule("observe", "Bulk spatial observation and scene invariants");
     observe.def(
@@ -269,14 +392,36 @@ void registerGameBindings(py::module_ &module) {
             return toPython(output);
         },
         py::arg("config") = py::dict(),
-        "Run engine-side scene invariants (bounds_finite, grounded_on_terrain, no_interpenetration).");
+        "Run engine-side scene invariants (bounds_finite, grounded_on_terrain, no_interpenetration, reachable_from_spawn, light_luminance_ok, zero_raster_as_invariant).");
+
+    observe.def(
+        "snapshot",
+        [](const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::observeSnapshot(fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("config") = py::dict(),
+        "Write the captured viewport frame to config['path'] (.jpg) and return its probe measurement.");
 
     auto hud = module.def_submodule("hud", "Data-driven HUDCanvas widgets and toast notifications");
-    hud.def("status", [] {
+    hud.def("status", [](const py::object &canvas_size, const py::object &widget,
+                         const py::object &message_time_s) {
+        nlohmann::json config = nlohmann::json::object();
+        if (!canvas_size.is_none()) {
+            config["canvas_size"] = fromPython(canvas_size);
+        }
+        if (!widget.is_none()) {
+            config["widget"] = fromPython(widget);
+        }
+        if (!message_time_s.is_none()) {
+            config["message_time_s"] = fromPython(message_time_s);
+        }
         nlohmann::json output;
-        requireResult(rtapi::hudCommand("status", nlohmann::json::object(), output));
+        requireResult(rtapi::hudCommand("status", config, output));
         return toPython(output);
-    });
+    }, py::arg("canvas_size") = py::none(), py::arg("widget") = py::none(),
+       py::arg("message_time_s") = py::none());
     hud.def(
         "configure",
         [](const py::dict &config) {

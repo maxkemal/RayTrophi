@@ -48,6 +48,10 @@ struct PlayerThirdPersonConfig {
     float capsule_radius = 0.35f;
     float capsule_height = 1.8f;
     float ground_snap = 0.6f;
+    float jump_speed = 4.5f;      // m/s; 0 disables jumping
+    float gravity = 9.81f;        // m/s^2
+    float max_slope_deg = 50.0f;
+    float step_height = 0.4f;     // m, Character only
     bool radial = false;
     Vec3 world_center{0.0f};
     std::vector<std::string> colliders;
@@ -77,6 +81,9 @@ public:
     bool requestInteraction();
     bool injectVirtualInput(const VirtualInputCommand& command, bool replace = false);
     void clearVirtualInput();
+    // Queue a jump for the next fixed step (jump_speed > 0). Returns false when the
+    // controller is not ready/suspended or jumping is disabled.
+    bool requestJump();
     bool hasVirtualInput() const { return virtual_input_.active(); }
     nlohmann::json virtualInputStatus() const;
     const Game::InteractionTarget& interactionTarget() const { return interaction_target_; }
@@ -84,7 +91,8 @@ public:
 
 private:
     Vec3 upAt(const Vec3& position) const;
-    bool step(const Vec3& input, float dt);
+    bool stepCharacter(const Vec3& input, float dt);
+    void releaseCharacter();
     bool updateCamera(Camera& camera, float dt);
     void play(int clip);
     void look(float dx, float dy);
@@ -100,6 +108,11 @@ private:
     std::weak_ptr<RayTrophiSim::RigidBodySystem> shared_physics_system_;
     std::unique_ptr<RayTrophiSim::JoltIntegration::JoltWorld> fallback_world_;
     std::vector<uint32_t> owned_collider_bodies_;
+    uint32_t character_handle_ = 0xffffffffu;   // JoltCharacterHandle (kInvalidCharacter)
+    bool character_on_ground_ = false;
+    bool character_on_steep_ = false;
+    bool jump_pending_ = false;
+    Vec3 character_velocity_{0.0f};
     Vec3 spawn_forward_{0, 0, -1};
     Vec3 reference_forward_{0, 0, -1};
     Vec3 facing_{0, 0, -1};

@@ -24,7 +24,15 @@
 
 namespace RayTrophiSim {
 
-namespace JoltIntegration { class JoltWorld; }
+namespace JoltIntegration {
+class JoltWorld;
+// Opaque declarations (default int base, matching the definitions in JoltWorld.h)
+// so the constraint spec below does not force the JoltWorld header on every includer.
+enum class JoltConstraintType;
+enum class JoltMotorMode;
+using JoltBodyHandle = uint32_t;
+}
+class RigidConstraintSet;   // persistent joint definitions + live handles (RigidConstraintSet.h)
 
 enum class RigidBodyShape : uint8_t {
     Box = 0,      // oriented box from object bounds (default)
@@ -289,6 +297,35 @@ struct RigidContactEvent {
     bool  is_new = false;   // first touch this contact (vs persisted)
 };
 
+// Persistent, NAME-based joint definition. Survives resetRuntime(): the live Jolt
+// constraint is rebuilt at the start of step() once both bodies exist again.
+// Enum value 0 of JoltConstraintType is Fixed and of JoltMotorMode is Off, so the
+// value-initialised defaults below are Fixed / Off; set `type` explicitly.
+struct RigidConstraintSpec {
+    std::string id;            // unique, user given
+    std::string body_a;        // source_name of a rigid body
+    std::string body_b;        // empty => attached to the world
+    JoltIntegration::JoltConstraintType type{};
+    Vec3 anchor = Vec3(0.0f);
+    Vec3 anchor_b = Vec3(0.0f);
+    Vec3 axis = Vec3(0.0f, 1.0f, 0.0f);
+    bool limits_enabled = false;
+    float limit_min = 0.0f;
+    float limit_max = 0.0f;
+    float min_distance = -1.0f;
+    float max_distance = -1.0f;
+    float motor_max_force = 1000.0f;
+    JoltIntegration::JoltMotorMode motor_mode{};
+    float motor_target = 0.0f;
+};
+
+// Sensor enter/exit translated to scene-node names (empty if untracked).
+struct RigidSensorEvent {
+    std::string sensor;
+    std::string other;
+    bool entered = true;
+};
+
 class RigidBodySystem final : public ISimulationSystem {
 public:
     RigidBodySystem();
@@ -402,6 +439,25 @@ public:
     bool contactEventsEnabled() const { return contact_events_enabled_; }
     const std::vector<RigidContactEvent>& contactEvents() const { return contact_events_; }
 
+    // ---- Joints (constraints) ------------------------------------------------
+    // Definitions are stored by id and (re)built in Jolt at the start of step() once
+    // both bodies are live; resetRuntime() keeps the definitions.
+    bool addConstraint(const RigidConstraintSpec& spec, std::string& error);
+    bool removeConstraint(const std::string& id);
+    bool setConstraintMotor(const std::string& id, JoltIntegration::JoltMotorMode mode,
+                            float target, std::string& error);
+    const std::vector<RigidConstraintSpec>& constraints() const;
+    bool constraintValue(const std::string& id, float& out) const;   // false if not live
+    bool findBodyHandle(const std::string& source_name, JoltIntegration::JoltBodyHandle& out) const;
+    std::string sourceNameForHandle(JoltIntegration::JoltBodyHandle handle) const;
+
+    // ---- Sensor enter/exit events (mirrors contactEvents(): refilled each step) ----
+    void setSensorEventsEnabled(bool e);
+    const std::vector<RigidSensorEvent>& sensorEvents() const;
+    // Bumped once per completed step(); contactEvents()/sensorEvents() persist until the next
+    // step, so a poller must only consume them when this differs from the value it saw last.
+    std::uint64_t eventSerial() const { return event_serial_; }
+
     // Drop all Jolt bodies and clear runtime caches. Simulation resets restore
     // dynamic objects to their captured rest pose first; authoring edits can skip
     // that restore so a user transform becomes the next rest pose.
@@ -452,7 +508,9 @@ private:
     FluidCouplingPrepare fluid_prepare_;
 
     bool contact_events_enabled_ = false;
+    std::uint64_t event_serial_ = 0;
     std::vector<RigidContactEvent> contact_events_;          // refilled each step()
+    std::unique_ptr<RigidConstraintSet> constraints_;        // joints + sensor event state
 };
 
 } // namespace RayTrophiSim

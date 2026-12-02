@@ -1,8 +1,503 @@
-# Sıradaki derleme kontrolleri — Faz 3 kalan kaynak işleri (2026-11-29 akşam)
+# Sıradaki derleme kontrolleri
+
+> **Durum:** CANLI — 2026-12-01 gece: üstte **kamera eşleme + beden vekili tur 2** (tek ARTIMLI derleme, `/Zs` Studio+Player PASS). GERÇEK KURULUMDA test edilecek; geliştirici salonu (iVCam, tutarsız kalibrasyon) referans değil.
+
+## ★ Gerçek kurulum testi — kamera eşleme + beden vekili (Claude, 2026-12-01 gece)
+
+**Kim için:** sahada (AVM / hedef salon) kurulumu yapan ve test eden kişi. Sırayla yapın; her madde bir öncekinin
+sonucuna güvenir. Derleme: Studio + Player artımlı (shader değişikliği yok). Notlar:
+`docs/dev/PLAYER_CAMERA_MATCH.md`, `docs/dev/PLAYER_BODY_PROXY.md`.
+
+**A. Kurulum (derlemeden önce de yapılabilir)**
+1. Kamera 1,2–2,0 m yükseklikte, aşağı eğik, düz (yana yatık değil), sabit. Oyun alanının tamamı ve **ayaklar ön kenarda
+   bile** görüntüde. *Yanlışsa:* ayaklar kesilince takip kalçadan tahmin eder, derinlik zıplar.
+2. Zeminde metreyle ölçülmüş, köşeleri bantlı bir dikdörtgen; panelde **gerçek ölçüsü** girilir. Dikdörtgen görüntü
+   yüksekliğinin **en az %30'unu** (tercihen üçte birinden fazlasını) kaplamalı.
+3. Panel → Kamera → "Kamera kurulum rehberi"ni açıp okuyun; köşeleri işaretleyin, ızgara zemine oturana kadar sürükleyin, kaydedin.
+
+**B. Kalibrasyon kontrolü (panel, kaydettikten hemen sonra — derlenmiş yeni Player)**
+4. "KALİBRASYON KONTROLÜ" bölümü görünür: tahmini kamera yüksekliği, aşağı bakış açısı, görüş açısı, derinlik hassasiyeti.
+   - **Kamera yüksekliği gerçeğine ±15 cm yakın olmalı** (metreyle ölçün). *Uzaksa:* girilen ölçü ya da köşeler yanlış —
+     kamera eşleme de yanlış olur. ★ En sinsi durum: uyarı çıkmaz ama yükseklik 20–40 cm yanlıştır (ör. dikdörtgen
+     tam dik açılı değil); her şey "biraz kaymış" görünür ve kimse bunu kalibrasyona bağlamaz.
+   - Derinlik hassasiyeti arkada **≤ 2–3 cm/piksel** olmalı. Değilse arka kenarı görüntüde yukarı taşıyın.
+   - Uyarı satırı varsa önce onu düzeltin. Görüş açısı uyarısında lens açısını girin (telefon ~45–55°, web kamerası 40–50°).
+5. Geliştirici notu: aynı hesap çevrimdışı `python scripts/test/check_floor_camera_pose.py <kalibrasyon.json>`.
+
+**C. Kamera eşleme**
+6. "Sahne kamerası = gerçek kamera" açık, takibi başlatın: oyun görüntüsü gerçek kameranın açısından görünür; kartın ayakları
+   zemine oturur, kart boyu balonlara göre doğru. Takibi durdurun → oyunun kendi kamerası geri gelir.
+   *Bozuksa:* görüntü hiç değişmiyorsa panelde kırmızı "uygulanmadı" satırını okuyun (`player.operator status →
+   camera_match.error`); kamera ters/yanlış yöne bakıyorsa köşe adları (ön = kameraya yakın kenar) yanlış.
+7. Ayna modu açıkken de 6 tekrar: sağa adım ekranda sağa, kart zemine oturuyor.
+8. Oyun değiştirip geri dönün, takip durdurup başlatın: kamera her seferinde doğru yere gelir, oyunlar birbirinin
+   kamerasını almaz.
+
+**D. Oyun (beden vekili)**
+9. Kimlik sabit: 10 s durun → `input.body_poses` kişi id'si değişmez.
+10. Kart balonların arasında: önündeki balon kartı örter, arkadakini kart örter.
+11. Açık el hareketsiz balonun içinde 20 s: patlamaz. Hızlı vuruş (Dokun ve patlat modu): patlar. Yavaş itme: balon kayar,
+    yerine yavaşça döner. Ayarlar panelde "Patlatma hızı" (1,8 m/s).
+12. Tut ve taşı modunda iki elle tutup sürükleme çalışır; elleri açınca bırakır.
+13. Zeminde kişinin gölgesi; kart ortamın ışığını alır (karanlık köşede koyu, kırmızı balonların yanında hafif kırmızı).
+    Güç: "Kamera kartına sahne ışığı" (0 = ham görüntü). Prob alanı kapalıysa kart değişmez (hata değil).
+14. Panel Türkçe seçiliyken bütün yeni alanlar Türkçe.
+
+**Rapor için:** `player.operator status` (`camera_match`, `calibration_summary`, `camera.outside/rejected`),
+`paint.wet_demo status` (`body_proxy`: `pops`, `unsteady_skips`, `reach_skips`, `physics.restarts`; `body_interaction.grabs`),
+`input.body_proxies` (`steady`, `jumps`).
+
+## ★ Beden vekili TUR 2 (Claude, 2026-12-01 akşam) — ilk canlı denemeden sonra, DERLENMEDİ
+
+İlk canlı deneme (iVCam telefon kamerası, Player 19:52 derlemesi): gölge VAR, gövde balonları itiyor, aşırı sıçrama yok.
+Ama: (a) açık, hareketsiz el balonu patlattı, (b) iki elle tutuş HİÇ olmadı, (c) kart hiç balon arkasına girmedi,
+(d) yeni panel alanları Türkçe seçiliyken İngilizce. Canlı IPC ölçümü kökleri gösterdi:
+- **Kişi kimliği ~0,3 s'de bir yenileniyordu** (5 s'de 307→315): takipçi pelvisin 0,9 m'lik tek kare sıçramasını 9 m/s hız sanıp
+  tahmini kapıdan dışarı atıyordu. Her yeni kimlikte tutuş zamanlayıcısı ve vekil sıfırlandı → `grabs 0`.
+- Hareketsiz bilek: yanal σ 30 cm, derinlik σ 58 cm, 0,1 s'de ~8,5 cm; vekil ön kol hızı medyan 0,8, tepe 4 m/s; `capped_steps` 12 s'de 774.
+  14 patlamanın hepsi vekil ön koldan (`taps 0`).
+- Operatör kamerası köprüyü `synthetic_depth`'siz başlatıyordu → Player 2D EKRAN kartını her şeyin üstüne çiziyordu
+  (derinlikli kart yalnız komut satırındaydı). Derinlik verisi doğruydu (pelvis z −2,0…−2,6, balonlar −1,0…−3,5).
+
+Düzeltmeler: `tracking.py` (hız yumuşatma + 2,5 m/s tavan, tek iz/tek kişi 2 m kapı; yeni birim testi), `operator_camera.py`
+(`synthetic_depth=0.0` → derinlik testli düz kart). **Bu ikisi Python: derleme gerekmez, `dist/RayTrophiPlayer/perception/bridge`'e de kondu;
+panelden kamerayı kapat-aç yeter.** C++: pelvis tek örnekte > `jump_reset_m` (0,5 m) sıçrarsa vekil yeni yerde yeniden doğar
+(sensör kemikler de "sakinleşir" — önceden sensör ön kol balonun içinde doğup 4 m/s'lik sahte vuruşla patlatıyordu);
+patlatma = temas hızı ≥ eşik **ve** elin kendi süzülmüş uç hızı ≥ eşik **ve** kişi oturmuş **ve** o balon bu kişinin tutmaya
+uzandığı balon değil; varsayılan `body_pop_speed` 1,2 → **1,8**; süzgeç varsayılanları 0,04/0,12 → 0,06/0,20.
+Çeviri: 13 anahtar `assets/i18n/{en,tr}.json` (repo + dist) — Player yeniden açılınca görünür.
+
+Kontroller (sırayla):
+1. **Kimlik sürekliliği (derlemesiz, şimdi):** kamerayı yeniden başlat, 10 s dur → `input.body_poses` kişi kimliği SABİT.
+   *Bozuksa:* köprü eski kopyadan çalışıyor (Player `dist/.../perception/bridge` okuyor).
+2. **Kart derinliği (derlemesiz):** önündeki balon kartı örter, arkadaki balonu kart örter. *Bozuksa:* 2D kart hâlâ çiziliyor
+   (`player.display video_card` true ama köprü depth haritasına yazmıyor → köprü yeniden başlamadı).
+3. **Türkçe panel:** Beden kontrolü altında "Patlatma hızı / Neyle patlar / Eller balonu iter", Balon fiziği altında
+   "Balonlar ara sıra düşsün".
+4. (derleme sonrası) Hareketsiz açık el 20 s balonun içinde: patlamaz; `paint.wet_demo status → body_proxy.unsteady_skips`
+   / `reach_skips` sayaçları gürültünün yutulduğunu gösterir. ★ Sinsi olan: hiç patlamıyorsa (hızlı vuruş da) eşik
+   çok yüksek ya da `steady` hiç true olmuyor — `input.body_proxies` → `steady`, `jumps`.
+5. (derleme sonrası) Tut ve taşı modunda iki elle tutuş: `body_interaction.grabs` artar, balon sürüklenir.
+6. Ardından aşağıdaki ilk turun 1–9. maddeleri (kabul betiği dahil).
+
+## ★ Beden vekili V1–V3 (Claude, 2026-12-01) — yazıldı, `/Zs` 16 dosya Studio+Player PASS, audit OK, DERLENMEDİ
+
+Not: `docs/dev/PLAYER_BODY_PROXY.md`. **Studio + Player ARTIMLI** derleme (3 yeni `.cpp`, vcxproj'lar ve
+`player_sources.cmake` üretildi). Shader'lar (`material_preview_frag`, `material_preview_covered`,
+`player_depth_card`) **zaten derlendi**, `source/shaders` + `x64/Release/shaders` + `shaders_vk11`.
+Eski exe + yeni shader güvenli (gölge `sceneFlags` bit7'ye bağlı, kart tonu 0 = tonsuz) — ama kabul yeni exe ister.
+Testler BOŞ/atılabilir sahnede (balon demosu hazır, mesh balonlu): betik demo config'ini değiştirip geri yükler.
+
+1. **IPC yüzeyi (saniyeler).** `input.body_proxy_config {}` → 7 alanlı config; `input.body_proxies` → `persons: []`;
+   `paint.wet_demo body_proxy {}` → `physics`, `pops`, `pushes`… alanları.
+   *Bozuksa:* "unknown method" = eski exe ya da dispatch kaydı eksik; "capability" hatası = `RtIpcSecurity`/Player politikası.
+2. **Beden kontrolü açılınca Jolt kuruluyor.** `jolt_motion:false` hazırlanmış demoda `paint.wet_demo body {enabled:true}` →
+   status `jolt_motion.enabled = true`, `body_proxy.physics.enabled = true`; kapatınca ikisi de false (jolt_motion istenmediyse).
+   *Bozuksa:* `syncBodyControlMotion` çağrılmıyor; balonlar betik animasyonunda kalır, vekil hiçbir şeye değmez.
+3. **Süzülme görünümü (gözle, 30 s).** Kimse yokken Jolt balonları yerinde asılı, `float_amplitude` kadar yavaşça iner-kalkar;
+   periyodik "bırakıp düşme" YOK. `jolt_drop_cycle:true` → eski düşüş geri gelir.
+   *Bozuksa:* bob yok = `setMotionStyle` uygulanmıyor (configure/prepare yolu); balonlar tavana kaçıyorsa bob hızı işareti.
+4. **Kabul betiği:** `python scripts/test/rt_body_proxy_ipc.py --run` (Player: `--player`). 6 madde PASS.
+   - #1 şekil: 10 kemik, kafa ucu ≤1 cm, boy ≈1,24 m.
+   - ★ **#2 en sinsi:** duran (gürültülü) çocuğun yanındaki balon **< 2 cm** oynar. Geçmezse balonlar çocuğun yanında
+     hafifçe kayar/titrer — "rüzgâr" sanılır, kimse bug diye raporlamaz. Bakılacak: derinlik süzgeci, `max_speed_m_s`,
+     sensör→katı geçişi (`settled`).
+   - #3 yürüyerek itme > 0,3 m, patlamaz. *Bozuksa* temas yok: kapsül yaratılmıyor (`physics.bodies` 0) ya da sensör kalmış.
+   - #4 hızlı (2,5 m/s) ön kol patlatır, yavaş (0,6) patlatmaz. *Bozuksa:* `closing_speed` işareti/birimi; `last_pop_bone`
+     ön kol değilse kemik maskesi yanlış.
+   - #5 1 m bilek sıçraması `capped_steps` artırır, patlatmaz. *Bozuksa:* ışınlanma yolu (setBodyTransform) hâlâ kullanılıyor.
+   - #6 balonun içinde yeniden beliren kişi balonu fırlatmaz/patlatmaz (`settled` artar).
+5. **Taşıma regresyonu:** `python scripts/test/rt_balloon_body_ipc.py --run --exercise-disposable` hâlâ PASS
+   (carry modunda eller sensör → iki elli tutuş oluşur). *Bozuksa:* `hand_contact` auto taşıma modunda katı kalmış;
+   eller balonu 0,12 s dolmadan itip kaçırıyor.
+6. **Gölge (gözle, Player RayFusion).** Sahte kişi (betiğin #2 pozu, `hold`) sahnede dururken zeminde kapsül gölgesi görünür,
+   kişi yürüyünce gölge onu izler; poz temizlenince gölge kalkar. RT Shadow açık ve kapalı (atlas) ikisinde de.
+   Android/vk11'de de görünmeli. *Bozuksa:* hiç gölge yok = `sceneFlags` bit7 yazılmıyor ya da `recordBodyCapsuleShadows`
+   HDR geçişi dışında; kare kare titreşen/çizgili gölge = SSBO yazımı ile okuma arası bariyer.
+   ★ Sessiz başarısızlık: gölge **yalnız doğrudan ışığı** keser — güneşsiz, yalnız ortam ışıklı sahnede gölge görmemek beklenen.
+7. **Kare maliyeti.** Gölgeli ve gölgesiz (poz yok) `perf` farkı küçük olmalı (64 kapsül sınırı, ışık başına).
+   Android tablette ayrıca ölç. *Bozuksa:* kapsül döngüsü her ışıkta tam koşuyor — kişi başı sınırlayıcı küre eklenmeli.
+8. **Kart tonu (gözle, prob alanı açık).** Kırmızı balonların yanında kart hafifçe kırmızıya döner, 0,5 s'de yumuşak;
+   `input.body_proxy_config {card_ambient_tint:0}` → tonsuz. Prob alanı kapalıyken kart değişmez (hata değil).
+   *Bozuksa:* kart kararıyor/siyah = itme şeridi okunuşu (ton − 1 kodlaması) ters.
+9. **Panel.** Player operatör paneli → Body controls altında Pop speed / What pops / Hands push balloons; Balloon physics
+   altında "Balloons sometimes drop". Değiştirince demo yeniden hazırlanmaz (balonlar yerinde kalır).
+   Studio Game Design'da aynı dört alan; tasarım kaydet/aç sonrası korunur.
+   *Bozuksa:* kaydetme sonrası alanlar varsayılana dönüyorsa `draftConfig` onları taşımıyor.
+
+## ★ Parti 3 canlı tur (Claude, 2026-11-30 gece — Studio 20:14 / Player 20:10 TAM derleme)
+
+Regresyon (Studio): physics_runtime, playtest_restore, rules_v2_hud, design_undo, game_flow, observe, systems_bridge **hepsi PASS**.
+Player (audio_acceptance/Macera projeleriyle): observe, flow (+ projesiz kütüphane ekranından gerçek `scene.load`), bridge, rules_v2_hud **PASS**.
+`msf.ignite` **PASS** (MSF'siz sahnede açık hata; Oak küp 293 → 1158 K; süresi dolan field silinir). Şimşek: argüman/kapalı hataları PASS,
+tetikleme OK dönüyor ama **flaş görünmüyordu** → aşağıda B.
+
+**✔ Player 20:55 derlemesi:** A CANLI PASS — `rt_player_character_planet_ipc.py` (audio_acceptance/Minik_Dunya.rtp, radyal):
+configure canlıya ulaştı, gezegende 2,04 m yürüdü, yarıçap 7,009 → 6,975 m (yüzeyde), zıplama tepe 0,98 m, iniş on_ground.
+Player regresyonları (observe, flow — yürüyüş dahil —, bridge, rules_v2_hud, virtual_input) PASS.
+**Studio henüz yeniden derlenmedi (exe 20:14):** B (şimşek) ve C (`timeline.set_range`) Studio tarafında bekliyor →
+`python scripts/test/rt_world_oneshot_ipc.py`.
+**✔ Yapıldı (2026-11-30 gece, derlenmedi, `/Zs` PASS):** `kinematic_snap` yolu ve `movement` alanı SİLİNDİ — kontrolcü her zaman
+Jolt karakteri. JSON'da `movement` gelirse açık hata ("movement was removed…"); `local_assets` altında bu anahtarı taşıyan proje yok.
+`ground_snap` kaldı (= stick_to_floor). Status'ta `movement` yok, `on_ground`/`velocity` hep dolu.
+**✔ 2026-11-30 21:2x canlı (Studio 21:13):** `rt_world_oneshot_ipc.py` **9/9 PASS** (şimşek bulut saati donukken görünür, `timeline.set_range`).
+Düz sahne karakter testi **6/6 PASS** — yerleşme, yürüme 1,37 m/s, zıplama +0,99 m, duvar boyu kayma kayıpsız (1,16 m), 0,3 m basamak, kenardan düşme —
+audio_acceptance karakteriyle (radyal ayar test süresince kaldırılıyor). ⚠ Studio 21:13 ikilisi `PlayerThirdPersonController.obj`'yi 21:00:57'de,
+yani silme bitmeden (21:02) derlemiş: çalışan Studio hâlâ iki modlu; test `movement:"character"` ile karakter yolunu koştu (silmeden sonra kalan yol).
+**✔ Eski hareket yolu kaldırıldıktan sonra canlı kabul (2026-11-30).** İki test de `movement` anahtarı verilmeden
+`audio_acceptance/Minik_Dunya.rtp` ile çalıştırıldı.
+
+- **Studio Release x64 21:46 — 6/6 PASS** (`rt_player_character_movement_ipc.py`). İki ilgili `.obj` 21:43'te yeniden derlendi.
+  Başlangıçta yere yerleşme, ileri yürüyüş (1,37 m), zıplama (+0,99 m) ve iniş, duvar boyunca kayma,
+  0,30 m basamağa çıkma ve kenardan düşme geçti. Test geçici düz zemin kurdu. Sonunda Studio boş sahneye döndü.
+- **Player Release x64 21:32 — 5/5 PASS** (`rt_player_character_planet_ipc.py`). Kontrolcü ayarı canlıya uygulandı.
+  Karakter 2,04 m yürüdü, yüzeyde kaldı (yarıçap 7,009 → 6,975 m), 0,994 m sıçradı ve yere indi.
+  Kabul sahnesi Player'da açık kaldı.
+
+Kabul projesi kaydedilmedi.
+
+Test düzeltmeleri: Studio odak dışındayken sanal girdi yoksa kontrolcüyü askıya alıyor → bekleme sırasında sıfır hareket enjekte; çapraz girdi normalize
+(duvar eşiği 0,6 m); kenar yürüyüşü ölçülen hızdan.
+Regresyon: `rt_player_character_planet_ipc.py`, `rt_game_virtual_input_ipc.py --player`, `rt_game_flow_ipc.py --player`.
+
+**Artımlı derleme bekleyen (yalnız .cpp + `RtApi.h`'ye bir satır):**
+- **A. `controller.configure` Player'da canlıya hiç ulaşmıyordu** — yalnız authored belgeye yazıyor, canlı kontrolcü proje açılışında
+  hazırlanıyor; proje yeniden açılınca da dosyadan sıfırlanıyor. Artık Player'da kontrolcü hazırsa hemen yeniden uygulanır
+  (oyuncu spawn'a döner), yanıt `applied` alanıyla nerede uygulandığını söyler (Studio: Playtest başlangıcında).
+  Doğrula: Player'da `audio_acceptance/Minik_Dunya.rtp` açıkken `python scripts/test/rt_player_character_planet_ipc.py`
+  → Canlı uygulama, yürüyüş, yüzeyde kalma (yarıçap sapması < 0,15 m), zıplama ve iniş yukarıdaki 21:32 derlemesinde doğrulandı.
+- **B. Zorlanan şimşek bulut saati dururken görünmüyordu** (`CloudLightningParams.h`: pozlama penceresi `[age-shutter, age]`, age=0 → pulse 0).
+  Zorlanan vuruşta örnek yaşları 0'a kırpılıyor. Saat donukken yalnız öncü (leader) fazı görünür; tam flaş için timeline oynamalı.
+- **C. `timeline.set_frame` aralık dışını sessizce uca kırpıyordu** (yeni projede 250 kare = 10,4 s bulut saati). Artık açık hata;
+  yeni IPC/Python **`timeline.set_range {start_frame, end_frame}`** (authored aralık). Doğrula: `python scripts/test/rt_world_oneshot_ipc.py` ALL PASS.
+
+Ayrıca bulundu (önceden var, dokunulmadı): `world.set_clouds storms.enabled=true`, `storms.derive_from_climate=true` iken **sessizce yok sayılıyor**
+(çağrı OK, alan false kalıyor) — iklim sahipliği belirtilmeli ya da çağrı hata vermeli. `render.set_settings` bilinmeyen anahtarları sessizce yok sayıyor.
+Not: `adventure/Minik_Dunya_Macera.rtp` (28 Kasım) hiç `game_design` taşımıyor — kontrolcülü kopyalar `adventure/*_acceptance/Minik_Dunya.rtp`.
+
+## Parti 3 (Claude, 2026-11-30 gece) — yazıldı, `/Zs` Studio+Player PASS, audit OK, DERLENMEDİ
+
+**⚠ TAM derleme.** Header/struct değişti: `RtApi.h` (`msfIgnite`), `JoltWorld.h` (karakter API), `PlayerThirdPersonController.h`
+(config alanları: `movement`, `jump_speed`, `gravity`, `max_slope_deg`, `step_height` — yaygın struct), `LightningStrike.h`,
+`CloudLightningParams.h` (yalnız satır içi mantık; GPU struct düzeni aynı).
+
+Kapsam: (a) `entity.move` `position` ve **Mover** artık DÜNYA konumu (final = current × base; eskiden base ötelemesi olan nesne
+kayık giderdi); (b) Studio Playtest 60 Hz tempo (Player varsayılanı; eskiden odakta sınırsız ~1,8 kHz); (c) `JPH::CharacterVirtual`
+hareket yolu — **geçici bayrak** `controller.movement: "character"` (varsayılan `kinematic_snap` değişmedi): yerçekimi, zıplama,
+duvarda kayma, basamak (0,4 m), eğim sınırı, kenardan düşme, hareketli zemin hızı; `game.input_inject action:"jump"`;
+(d) `msf.ignite` (geçici Thermal field, yarıçap içinde) + IPC/Python/kural aksiyonu; (e) `world.trigger_lightning` (tek vuruş,
+`rate_per_minute=0` iken de) + kural aksiyonu `weather.trigger_lightning`.
+
+15. **Mover/entity.move dünya konumu.** `python scripts/test/rt_playtest_restore_ipc.py` PASS kalmalı (delta kipi). Ek elle:
+    ötelemesi olan içe aktarılmış bir nesneye `entity.move position:[0,1,0]` → `scene.get_world_transform` tam (0,1,0).
+    ★ Sinsi: Mover'lı bir platform artık Paths overlay'indeki çizgiyle ÇAKIŞMALI; eskiden kayıksa bu düzeltmedir, regresyon değil.
+16. **Studio Playtest temposu.** `game.trace` start → 2 s → read: kare sayısı ≈120 (60 Hz), `dt` ≈ 0,0167. Bozuksa: sayılar
+    binlerdeyse tempo dalına girilmiyor (tier1/tier2 değil mi?).
+17. **`python scripts/test/rt_player_character_movement_ipc.py`** — karakterli bir sahne gerekir (rigli karakter + klipler), yoksa SKIP.
+    Yerleşme, ileri yürüme, zıplama (y artar sonra iner), duvar boyu kayma, 0,3 m basamağa çıkış, kenardan düşme.
+    ★ Sinsi: karakter 2–5 cm havada ya da gömülü (CharacterVirtual padding 0,02 vs eski kSkin 0,025) — testler yakalamaz, gözle bak.
+    **Minik Dünya (radyal/gezegen) bu yolda HİÇ denenmedi** — önce düz sahnede kabul, sonra gezegende `movement:"character"`.
+18. **`python scripts/test/rt_world_oneshot_ipc.py`** — boş sahnede `msf.ignite` açık hata; matter domain + Oak küp ısınır (>100 K),
+    süresi dolan field silinir; storm preset + rate 0 → `world.trigger_lightning` sonrası `world.cloud_stats` aktif şerit.
+    Bilinen: zorlanan vuruş gök gürültüsü sesini sürmüyor; duraklatılmış timeline'da şimşek görünmez.
+
+Kabul sonrası iş: `movement` varsayılanını `character` yap ve `kinematic_snap` yolunu SİL (kodda 2026-11-30 TODO).
+
+## ★ Canlı tur sonucu (Claude, 2026-11-30 akşam — TAM derleme 14:49 Studio / 14:55 Player)
+
+Studio (boş proje) ve Player (Minik_Dunya_Macera) üzerinde koşuldu:
+
+| Test | Studio | Player |
+|---|---|---|
+| `game.modules` 12 aksiyon + 2 olay | PASS | — |
+| `rt_physics_runtime_ipc.py` | 1 FAIL → düzeltildi (aşağıda), diğerleri PASS | — |
+| `rt_observe_invariants_ipc.py` | PASS | PASS |
+| `rt_playtest_restore_ipc.py` | **PASS 9/9** (test okuyucusu düzeltildi) | — |
+| `rt_game_design_undo_ipc.py` | PASS | — |
+| `rt_game_flow_ipc.py` | PASS (test düzeltildi) | PASS + **gerçek `scene.load`, persistent korundu** |
+| `rt_game_studio_systems_bridge_ipc.py` | PASS | PASS |
+| `rt_game_rules_v2_hud_ipc.py` | **FAIL** delayed_done → düzeltildi | PASS |
+
+**✔ 2026-11-30 19:23 artımlı derleme sonrası (Studio): A ve B CANLI PASS** — `rt_physics_runtime_ipc` ALL PASSED (motor menteşeyi
+döndürüyor), `rt_game_rules_v2_hud_ipc` ALL PASSED; restore/undo/flow/observe/bridge yeniden PASS. Rules/HUD testi yeni Stop anlamına
+göre güncellendi: runtime toast'ları Stop'tan ÖNCE okunuyor, Stop sonrası Blackboard Play öncesi değere (10) dönüyor (Player'da 35).
+Player bu derlemeyle yeniden denenmedi (önceki derlemede 4/4 + gerçek scene.load PASS; A/B Player'a da girer).
+
+**Artımlı derleme bekleyen iki düzeltme (yalnız .cpp) — yukarıda kapandı:**
+- **A. `GameRuntime.cpp` — iki saat karışıyordu.** Dış olaylar (`game.post_event`) ve beden temas olayları `Input::bodyPoses().seconds()`
+  ile damgalanıyordu, Rules v2 `delay_ms` kuyruğu ise kare başına 0,25 s'ye kırpılan `runtime_clock_s` ile boşaltılıyor. Herhangi
+  bir uzun karede (proje açma, Playtest başlangıcı) beden saati öne kaçıyor → gecikmeli aksiyon **sonsuza dek bekliyor**
+  (`rules_v2 status` → `pending_delayed: 1`, kural tetiklenmiş). Artık olaylar oyun saatiyle damgalanıyor.
+  Doğrula: `python scripts/test/rt_game_rules_v2_hud_ipc.py` (Studio) PASS.
+- **B. `JoltWorld.cpp` — eklemle bağlı gövdeler birbiriyle çarpışmıyor** (Unity `enableCollision=false` varsayılanı; `OnContactValidate`).
+  Ölçüm: tabana değen menteşe motorla 0,5 s'de 0,04 rad, dünyaya bağlı temassız menteşe 1,2 rad (sınır). Doğrula:
+  `python scripts/test/rt_physics_runtime_ipc.py` PASS.
+
+Test düzeltmeleri (ürün değil): physics testi motor açısını adımlarla **aynı batch'te** okuyor (kare döngüsü IPC `physics.step`'i geri
+alıyor); restore testi `scene.get_world_transform` okuyor (`get_transform` yalnız authored `base`); trace testi tampon taşmasını
+hata değil hesap tutarlılığı (`count + dropped == cursor`) olarak denetliyor.
+
+Yeni gözlemler (açık): (1) `entity.move` `position` kipi `Transform::current` ötelemesini yazıyor; `base`'in ötelemesi varsa mutlak konum
+VERMEZ (final = current × base) — `delta` doğru. (2) Studio Playtest boş sahnede bir koşuda ~1,8 kHz döndü (0,5 ms kare), sonraki koşuda
+~23 Hz — kare sınırı yok mu, ölçülmeli (CPU yakar). (3) Görsel/panel maddeleri (5, 9, 14) ve yürüyen karakterli trace bu turda
+denenmedi (karakter yok).
+
+## Faz 1 kapanış partisi (Claude, 2026-11-30) — denetim: `GAME_ENGINE_V2_AUDIT_2026_11_30.md`
+
+**⚠ TAM derleme (Studio + Player).** Yaygın struct düzeni değişti: `Game::Event` (+`other`), `RigidBodySystem`
+(+`constraints_`, `eventSerial`), `ModuleHooks` (+`draw_runtime_overlay`), `TriggerVolumeComponent` (+`detect_bodies`).
+Artımlı derleme eski `.obj` bırakır; ilk karede erişim ihlali görürsen kod hatası değil, budur.
+
+Kapsam: Jolt eklemleri (fixed/hinge/slider/distance + motor), sensör giriş/çıkış, `overlapSphere`, gerçek `addImpulse`;
+`physics.*` 8 IPC/Python metodu; `physics.impact` + sensör `zone.*` olayları; `TriggerVolume.detect_bodies`; 10 yeni kural
+aksiyonu (`entity.spawn/despawn`, `anim.*`, `audio.signal`, `sim.*`, `weather.set_climate`, `physics.set_constraint_motor`);
+`observe` 3 invariant + `observe.snapshot` + `agent.get_diagnostics`; eklemlerin `.rtp` kaydı + Rigid Body → **Joints** sekmesi;
+Paint HUD çağrısı çekirdekten modül kancasına; Studio Playtest'te rüzgâr oyun saatiyle.
+
+1. **Statik (derlemeden önce de geçer).** `python scripts/audit_ipc_capabilities.py` → `OK`.
+   Bozuksa: dispatch ile descriptor/yetki aynası ayrışmış; `python scripts/gen_ipc_descriptors.py` sonra tekrar.
+2. **Açılış + modül kaydı.** Boş sahne, `game.modules`: `game.core` aksiyonlarında `entity.spawn`, `entity.despawn`,
+   `anim.set_param`, `anim.trigger`, `audio.signal`, `sim.emit_burst`, `sim.set_force_field`, `weather.set_climate`,
+   `physics.set_constraint_motor`; olaylarda `physics.impact`; `paint` kancalarında Player'da `draw_runtime_overlay`.
+   Bozuksa: `GameCoreActionsWorld.cpp` derlemeye girmemiş (vcxproj) — aksiyonlar kural doğrulamasında reddedilir.
+3. **`python scripts/test/rt_physics_runtime_ipc.py`** (Studio, boş sahne). Hinge ekle/listele/motor/sil, impulse J ve 2J
+   oranı, `set_velocity`, `raycast`, `overlap_sphere`, 12 hatalı girdi **hata döner, abort etmez**.
+   Bozuksa: motor açısı değişmiyorsa eklem canlı kurulmamış (`list_constraints[].live=false` → gövde adı eşleşmiyor).
+4. **`python scripts/test/rt_observe_invariants_ipc.py`** ve `--player`. `reachable_from_spawn` sonucunda
+   `method: straight_line_ground_probe`; `light_luminance_ok` kare yoksa `not_measured` (ihlal değil).
+   ★ Sinsi: `ok=true` ama `not_measured` içinde her şey var → hiçbir şey ölçülmemiş; `results`'a bak.
+5. **Eklem kaydı (panel).** Bir kutu seç → Rigid Body → **Joints** → Add Joint → Hinge, diğer gövde World, limit ±45°.
+   Kaydet, projeyi kapat-aç, `physics.list_constraints`. Eklem yerinde olmalı, limit derece/radyan çevrimi doğru (±0.785 rad).
+   ★ Sinsi: açılışta eklem **sessizce yok** → log'da `[ProjectManager]` uyarısına bak (gövde adı yeniden adlandırılmış olabilir).
+6. **★ Impulse anlamı değişti.** `physics.impulse` aksiyonu ve `physics.apply_impulse` artık gerçek impuls (Δv = J/m).
+   Eskiden değer doğrudan hıza ekleniyordu. Minik Dünya / mevcut `game_design` kurallarında impulse kullanan varsa
+   ağır cisimler artık **çok az** itilir. ★ Sinsi: "itme zayıf" bir ayar sorunu gibi görünür, bug olarak raporlanmaz;
+   eski davranış için değeri kütleyle çarp.
+7. **Playtest spawn/despawn geri yüklemesi.** Kural: bir olayda `entity.despawn` bir kutu; Playtest'te tetikle (kutu kaybolur,
+   içinden geçilir), Stop → kutu geri görünür **ve çarpışır**. `entity.spawn` (Studio; prefab kütüphanesi) → Stop → yaratılan silinir.
+   ★ Sinsi: Stop sonrası kutu görünür ama **collider yok** (rb.enabled geri dönmemiş) — oyuncu içinden geçer, hata yok.
+   Not: `entity.move` / `entity.set_visible` / Mover hâlâ yazılan sahneyi kalıcı değiştiriyor (genel Playtest sahne geri
+   yüklemesi YOK — ayrı iş, denetim notu §4).
+8. **Fizik olayları → kurallar.** Kural `physics.impact` → `hud.toast`; bir kutuyu yere düşür → toast + `game.rules_v2` tetik
+   sayacı artar. `TriggerVolume` (`detect_bodies: true`) olan bir plakaya kutu it → `on_enter_event` olayının `other`'ı kutunun adı.
+   Bozuksa: olay her karede tekrar ediyorsa `eventSerial` kontrolü çalışmıyor; hiç gelmiyorsa contact capture açılmamış.
+9. **Studio Playtest rüzgârı.** Foliage'lı bir sahnede timeline durdurulmuşken Playtest başlat → otlar sallanmalı (Player gibi).
+   Bozuksa: sallanma yalnız timeline oynarken → `Main.cpp` rüzgâr koşulu render bloğuna girmiyor.
+10. **Davranış değişikliği: dinamik sensörler artık kinematik gövdeleri görür** (`mCollideKinematicVsNonDynamic`). Hareketli
+    platform taşıyan bir sahnede gereksiz `zone.enter` görürsen buradandır.
+
+### Parti 2 (Claude, 2026-11-30 gece) — aynı TAM derlemeye dahil, yukarıdaki 1–10'dan SONRA
+
+Kapsam: Playtest Stop = Play anındaki sahne (`Game/PlaytestSnapshot`), HUD/kural/bileşen/değişken düzenlemelerinde undo
+(`GameDesignEditCommand`), `game.trace` (kare döngüsünde toplanan AI playtest izi), `scene.load` kuyruğu (Player gerçek yükleme,
+Studio'da `deferred_in_studio`), oyun ilerleme kaydı `game.save_progress/load_progress/list_progress/delete_progress`
+(+ kural aksiyonları `scene.load`, `game.save`, `game.load`), Rules v2 olay koşulunda `other`/`other_tag` + `$other`,
+Joints paneli `physics.*` rtapi'sinden geçiyor, kural editöründe `target/other/other_tag` alanları.
+
+11. **`python scripts/test/rt_playtest_restore_ipc.py --new-project`** (Studio). Kural `entity.move` + `set_visible` + `light.set` +
+    `entity.despawn` → Playtest → olay → değişti → Stop → hepsi Play anındaki değerlerine döndü; status `snapshot.last_restore` sayıları.
+    ★ Sinsi: Stop sonrası görünüm doğru ama **kaydet-aç** sonrası nesne kaymış → restore yalnız GPU tarafını yenilemiş, transform değil;
+    `scene.object_info` ile transformu oku. Fizik gövdeleri `resetRuntime(true)` ile oluşturuldukları poza döner.
+12. **`python scripts/test/rt_game_design_undo_ipc.py`** (Studio). HUD set_widget / rules_v2 configure / components authored.patch →
+    undo → redo. `undo_description` "HUD: …" gibi etiket göstermeli. Playtest sırasında bileşen undo'su bilerek reddedilir (WARN).
+13. **`python scripts/test/rt_game_flow_ipc.py`** ve `--player`. trace start → input_inject → read: kayıt > 0, oyuncu konumu değişti;
+    save/list/load/delete progress roundtrip; geçersiz slot hata; Studio `scene.load` → `deferred_in_studio`. Player'da gerçek seviye
+    geçişi: `--player --scene <ikinci.rtp>` → persistent değişken yükleme sonrası korunmuş olmalı.
+    ★ Sinsi: yeni sahnenin `game_design.variables.persistent` varsayılanı canlı değeri ezerse ilerleme "sıfırlanır" ve oyun hatasız
+    görünür — testteki persistent sayaç kontrolü bunu yakalar. Kayıtlar `SDL_GetPrefPath("RayTrophi", <proje>)/saves/`.
+14. **Kural editörü:** Game Tools → Gameplay Rules → bir `zone.enter` koşulunda Target/Other/Other tag alanları görünür, Apply sonrası
+    `game.rules_v2 status` JSON'unda yazılı. Joints panelinde DragFloat sürüklerken eklem her karede yeniden kurulmamalı (bırakınca uygulanır).
+
+Yazılmadı (bilerek): `msf.ignite`, `weather.trigger_lightning` (tek vuruş servisi yok), `scene.load` (ortak "sonraki karede yükle"
+kuyruğu yok), `JoltCharacterVirtual`, `game.bot_step`, Rules v2'de `other` koşulu, `TriggerVolume.detect_bodies` panelde JSON bileşen editöründen. Çok alt adımlı karede yalnız son fizik adımının olayları görülür.
+
+---
+
+## Codex — önceki parti başlığı
 
 > **Durum:** CANLI — 2026-11-29: Faz 3 kabulü sonrası parti. Kapsam: blueprint abort düzeltmesi, akıllı FSR/SVGF (Player), raster FSR düşük render ölçeği, skinned AS frustum/ekran önceliği, WorldBlueprint YAML, basınç plakası çökme görseli ve yeni prefablar. Kod yazıldı, `/Zs` Studio ve Player bayraklarıyla PASS. **Derlenmedi, canlı çalıştırılmadı.** Önceki sürüm `NEXT_BUILD_CHECKS_2026_11_29_GAME_V2.md` (ARŞİV).
 
-## ⚠ ÖNCE OKU — derleme kapsamı
+## Faz 5 — Game Design ve HUD Canvas kabulü
+
+**İlk canlı tur (2026-11-30):** Studio ve Player HUD/Rules IPC testi geçti.
+Canlı Blackboard bağlama, taslak ölçü değişikliği ve mesaj zamanlaması
+doğrulandı. Geniş pencerede Game Editors alt dock'un üstünde yüzüyordu
+ve sağ Inspector kesiliyordu. Dar pencerede Inspector sekmesi göründü
+ancak alt panel taşmaya devam etti.
+
+Test edilen Release x64 ikililerinin SHA-256 değerleri:
+
+- Studio `19A43871F64B21D9E69B062F191E4B49FE9A49358723093A031FA470F5A99CB4`
+- Player `C58C68842C06A46D9CEA24BCB18762E6C5B216DA924AEFDB5C6D9BA7A212BFE6`
+
+Alt dock hedefi kaydedilmiş bölünmüş düzenlerde yaprak düğümden seçilecek
+ve yüzen paneller ana pencerenin çalışma alanında tutulacak şekilde
+düzeltildi. Studio Release x64 artımlı derlemesinden sonra mevcut
+oturumda `View → Game Tools → Reset Game Layout` ile yeni yerleşimi uygula.
+%100/%150 dock matrisi, HUD tuval etkileşimleri ve mesajların görsel
+Playtest karşılaştırması kapanış için bekliyor.
+
+**Artımlı Studio canlı turu (2026-11-30):** Studio SHA-256
+`0EB006CA17ADD00E4B7E7E5ECC2931559083BB1E48B70D4CBF13F2D24BB29EAE`.
+Reset sonrası geniş ve yarım ekran pencerede Game Editors, Timeline ile
+aynı alt dock'a oturdu. Genişte sağ Inspector, darda Inspector sekmesi
+göründü. Fit kapatıldığında Zoom girdisi açıldı. Farklı zoom değerinin
+uygulanması, kaydırma ve %150 dar/geniş turu henüz doğrulanmadı.
+
+Playtest'te 10 saniyelik geçici mesaj ile saydamlık, dikey hareket ve
+giriş ölçeği gözlendi. Tam pencere ankrajı mesajı dar düzende sol
+panelin üzerine taşıdı. Studio Playtest HUD'u artık merkezi viewport
+dikdörtgenine göre yerleştiriliyor ve orada kırpılıyor. Yeni Studio
+Release x64 derlemesinde dar Playtest viewport'unda mesajın panel
+üzerine taşmadığını, ardından kalan Fit/Zoom ve DPI matrisini doğrula.
+
+1. **İkili doğrulaması.** `x64/Release/RayTrophiStudio.exe` ve
+   `x64/Release/RayTrophiPlayer.exe` dosyalarının zamanını ve SHA-256
+   değerini kaydet. Açık süreçlerin bu çıktılardan çalıştığını doğrula.
+2. **Studio ve Player IPC.** Depo kökünden, uygulamaların dışında çalıştır.
+   Bu test HUD, kurallar ve sahne Blackboard verisini değiştirir.
+
+   ```powershell
+   python scripts/test/rt_game_rules_v2_hud_ipc.py
+   python scripts/test/rt_game_rules_v2_hud_ipc.py --player
+   ```
+
+3. **Game Design dock matrisi.** Her satırda Game Design'a gir, HUD/Rules/
+   Debugger sekmelerine geç, çık ve geri dön. Başlangıçta ve Reset Game
+   Layout sonrasında ana viewport görünür olmalı.
+
+   | Windows ölçeği | Geniş | Dar |
+   |---|---|---|
+   | %100 | Alt editör ve sağ Inspector | Alt editör ve Inspector sekmesi |
+   | %150 | Alt editör ve sağ Inspector | Alt editör ve Inspector sekmesi |
+
+   İlk kullanım ile kaydedilmiş bir düzeni ayrıca dene. Elle taşınmış
+   panelleri ve seçili sekmeyi yeniden girişte kontrol et. Reset Game Layout
+   komutundan sonra Timeline ve diğer çalışma alanlarını da kontrol et.
+4. **HUD ve mesajlar.** Aşağıdaki kontrolleri aynı geçici sahnede tamamla.
+   Gerçek mesajı Playtest sırasında `hud.toast` ile gönder ve canlı HUD'daki
+   süreyi aynı süreli editör örneğiyle karşılaştır. Üç saniyelik referans
+   örneğinde giriş, tam görünür bölüm ve çıkış ayrı gözlenmeli.
+5. **Kapanış.** IPC, yerleşim ve HUD etkileşimleri için ayrı sonuç kaydet.
+   Düzeltme yapılırsa etkilenen ikiliyi kullanıcı yeniden derler ve
+   ilgili kontroller tekrarlanır.
+
+Sağ Inspector varsayılan olarak sağa yerleştirilen bir bağlam penceresidir.
+Game Editors mevcut alt dock'a yerleşir. Görsel kabulde Inspector'ın
+viewport ve alt editör kontrollerini örtmediğini ayrıca doğrula.
+
+HUD'u 16:9, 4:3 ve dikey hedeflerle dene. Hedef boyutunu ve önizleme
+yüksekliğini ayrı değiştir. Fit'ten zoom'a geçip kaydır; öğenin kayıtlı
+koordinatları değişmemeli. Dar inspector'da bağlama etiketini, sayısal
+alanları ve Apply/Revert'i sınayıp metin hizasını ve kaydırmayı Playtest
+ile karşılaştır. Bir mesaj ekle. Fade, dikey slide ve giriş ölçeğini
+ayarla; oynat, duraklat, zaman çizgisinde ilerle ve süreli bir Playtest
+toast'ıyla karşılaştır. Eski bir HUD belgesini aç.
+
+Python'da `rt.hud.status(canvas_size=[960,540], message_time_s=0.5)` çıktısını
+IPC ile karşılaştır. Hatalı zaman/efekt alanları kayıtlı HUD'u değiştirmeden
+reddedilmeli.
+
+## Faz 4 kapanış paketi — Windows Studio ve Player
+
+**Durum (2026-11-30):** İlk temiz Release x64 kabulü çalıştırıldı.
+Studio batch v2, YAML, boş sahnede prefab RTP roundtrip, HUD/rules ve
+karakterli Playtest taşıyıcısı geçti. Temiz ZIP açılımı Release hash'iyle
+eşleşti. Player kendi kütüphanesini açtı, paket içi sahne yüklemesi ve
+Player HUD/rules IPC geçti. Paket ses bütünlüğü (7 dosya), algı runtime ve
+model hash'i doğrulandı.
+
+**İkinci Studio turu (2026-11-30):** Release x64 Studio 11:49:46 ikilisiyle
+Minik Dünya'nın harcanabilir oturumunda tüm Faz 4 IPC duman testi geçti.
+Particle proxy bulunan sahnede küre, kapsül, kutu, mesh, convex hull ve
+bileşik Jolt şekilleri ile çözüm süresi doğrulandı. Outliner prefab
+rozetini gösterdi ve silinen kontrol nesnesini listelemedi. AI Action Card
+`Test & Verify` 0 bulgu döndürdü, `Undo AI Turn` test prefabını kaldırdı.
+HUD Canvas IPC değişken güncellemesini 42 → 73 olarak gösterdi. Panelde
+genişlik 220 → 300 değiştirilip Apply ile kaydedildi, IPC aynı ölçüyü okudu.
+%100 DPI'da geniş dock listeyi, dar dock öğe seçicisini gösterdi.
+Merkez ankrajlı HUD test öğesi sağ alt köşeden sürüklendi. Apply öncesi
+kayıtlı dikdörtgen `[370, 240, 220, 60]` kaldı. Dar dock'tan Apply
+sonrasında IPC sonucu `[370, 240, 330.365, 123.066]` oldu. Karşı köşe sabit.
+
+**Güncel Player kabulü (2026-11-30):** Proxy düzeltmesini içeren Release x64
+Player 12:01:52 ikilisiyle kanonik klasör ve ZIP yeniden üretildi. Release,
+aktif paket ve temiz ZIP açılımı exe SHA-256 değeri
+`815C6EC67D30255C9AFCC4F843909D7D6348BE0E0EC89B0C9025149A046886D6`
+ile eşleşti. Temiz açılımda Gizli Resimler sahnesi 39 nesneyle yüklendi.
+Modül kaydı ve Player HUD/Rules IPC geçti. Yedi ses dosyası, algı runtime'ı
+ve model hash'i doğrulandı.
+
+**Faz 4 kapandı (2026-11-30):** Windows monitör ölçeği %150 olarak doğrulandı.
+Geniş HUD dock öğe listesini ve tuvali, dar dock ise öğe seçicisini gösterdi.
+Dar dock'ta kaydırarak ölçülere ve Apply/Revert düğmelerine erişildi.
+Dar dock'ta metin bağlama etiketi kısmen kırpılıyor. Açılır denetim görünür.
+
+Faz 3'e ait kalan render kabulü bu belgenin sonraki bölümündedir.
+
+1. **Derleme.** Kullanıcı, Visual Studio'da **Release | x64** ile
+   **RayTrophiStudio** ve **RayTrophiPlayer** hedeflerini temiz yeniden derler.
+   Paylaşılan `TriangleMesh.h`, `RtApi.h` ve oyun/simülasyon başlıklarının
+   bağımlıları güncellenmeli. Çıktılar `x64/Release/RayTrophiStudio.exe`
+   ve `x64/Release/RayTrophiPlayer.exe`. Dosya zamanı ve hash ile test
+   edilen ikilileri kaydet. Bu Faz 4 paketi shader değişikliği içermez.
+2. **Studio IPC.** Kullanıcı yeni Studio ikilisini açar. Aşağıdaki
+   betikleri depo kökünden ayrı süreçte ve harcanabilir sahnede çalıştır.
+   HUD testi mevcut HUD, kurallar ve Blackboard sahne kapsamını değiştirir.
+   Roundtrip için yeni bir `.rtp` yolu seç. Betik yeniden açtığı sahneyi
+   etkin bırakır. Başarısız bir grubun ardından önce fixture'ı yeniden yükle.
+
+   ```powershell
+   python scripts/test/rt_ui_engine_v2_smoke_ipc.py --exercise-disposable
+   python scripts/test/rt_atomic_batch_v2_ipc.py
+   python scripts/test/rt_blueprint_yaml_ipc.py
+   python scripts/test/rt_blueprint_prefab_ipc.py --roundtrip "$env:TEMP/raytrophi-phase4-prefabs.rtp"
+   python scripts/test/rt_game_rules_v2_hud_ipc.py
+   ```
+
+3. **Studio panel kabulü.** Hazır karakterli bir sahnenin kopyasında
+   Play/Pause/Step/Eject/Possess/Resume/Stop, kamera devri, Render Tier,
+   Ctrl+K ve Inspector'ın beş çalışma alanını doğrula. Aynı turda HUD
+   taslak/bağlama/boyutlandırma, Gameplay Rules parametre düzenleme,
+   AI Action Card doğrulama/geri alma, Outliner prefab kimliği, Jolt,
+   Nav / Paths, trigger/grid katmanları ve Live Sim Debugger grafiklerini
+   aşağıdaki ayrıntılı adımlarla kontrol et. Dar ve geniş dock'ta %100
+   ve %150 UI ölçeğinde klavye/fareyle kullan. VFX şablon kartları
+   ve rehberleri açılmalı. Doğrulama ekran görüntüleri geçicidir.
+4. **Taşınabilir Player.** Release Player hash'i doğrulandıktan sonra tek
+   kanonik paketi üret. Zip'i boş ve yazılabilir bir geçici klasöre çıkar.
+   Oradaki exe'nin hash'ini Release çıktısıyla karşılaştır. Repo dışındaki
+   bu çalışma dizininden Player'ı parametresiz başlat. Kütüphaneden
+   Gizli Resimler sahnesini aç. Shader'lar, sesler ve algı yükü paket içinden
+   erişilebilir olmalı. Canlı
+   IPC'de `project.path` paket içindeki RTP'yi göstermeli. Release Player'ı
+   önce kapat, böylece test tek Player pipe'ına bağlanır.
+
+   ```powershell
+   .\scripts\package_player.ps1 -Zip
+   python scripts/test/check_player_package.py dist/RayTrophiPlayer
+   $phase4PackageCheck = Join-Path $env:TEMP ("raytrophi-phase4-" + [guid]::NewGuid())
+   Expand-Archive -LiteralPath dist/RayTrophiPlayer.zip -DestinationPath $phase4PackageCheck
+   python scripts/test/check_player_package.py $phase4PackageCheck
+   Get-FileHash x64/Release/RayTrophiPlayer.exe, (Join-Path $phase4PackageCheck RayTrophiPlayer.exe)
+   ```
+
+   Player açıldıktan sonra ayrı terminalde, depo kökünden çalıştır.
+
+   ```powershell
+   python scripts/test/rt_game_modules_ipc.py --player
+   python scripts/test/rt_game_rules_v2_hud_ipc.py --player
+   ```
+
+   Son HUD/rules testi için harcanabilir sahne kullan. Açılış kabulünü
+   sahne durumunu değiştiren testlerden önce kaydet. Normal paket ses ve
+   algı yüküyle üretilir. [Player paketleme](PLAYER_PACKAGING.md)
+5. **Kapanış.** IPC, panel ve taşınabilir Player sonuçlarını ayrı kaydet.
+   Canlı hatayı yeniden üret, düzelt ve etkilenen kontrolleri yeniden çalıştır.
+   C++ düzeltmesi gerekiyorsa kullanıcı değişen hedefi yeniden derler. Faz 4
+   ancak bu üç grubun kabulünden sonra kapatılır.
+
+## ⚠ ÖNCE OKU — Faz 3 derleme kapsamı
 
 - **Yaygın struct değişti:** `include/Game/GameComponents.h` → `TriggerVolumeComponent` yeni alanlar aldı (`press_offset`, `press_time_s`, `press_amount`, `press_base`, `press_base_valid`). Artımlı derleme bu başlığı include eden bir `.obj`'yi eski bırakırsa oyun bileşenlerinde **erişim ihlali** görürsün. Bu kod hatası değil: o projeyi temiz yeniden derle.
 - Değişen diğer başlıklar (az includer): `Viewport/SkinnedAsScheduler.h`, `Api/RtApiPresentationTier.h`, `Api/RtApiBlueprint.h`, `src/Api/RtPlayerIpcPolicy.h`, yeni `Blueprint/BlueprintYaml.h`.
@@ -94,8 +589,39 @@ Full RT Native AA 1,000, Balanced raster 0,587. Karakter `3` klibi ilerlerken
   kökte tekrar çıkmadığını kontrol et. Entity Components içinden beş modun
   doğru Properties sekmesini açtığını doğrula. Gameplay Rules'ta iki eylemi
   yeniden sırala, Apply et ve yeniden açınca sıralamanın korunduğunu kontrol et.
-  Viewport Debug'da rigid-body sınırı, trigger ve grid domain katmanlarını
+  Bir eylemde **Edit parameters** ile geçerli bir parametreyi değiştir ve
+  Apply sonrasında yeniden açıp değeri doğrula. Geçersiz bir değer gönder,
+  hata mesajı görünürken kaydedilmiş değerin korunduğunu doğrula. Taslak açıkken
+  IPC üzerinden kuralları değiştir. Apply devre dışı kalmalı.
+  Viewport Debug'da Jolt collision shapes, trigger ve grid domain katmanlarını
   ayrı ayrı açıp kamera hareketinde hizalamayı kontrol et.
+  `rt_ui_engine_v2_smoke_ipc.py --exercise-disposable` döndürülmüş kutu, küre,
+  kapsül, statik mesh, dinamik convex hull ve bileşik şeklin üçgenlerini kontrol
+  eder. Python'da `rt.game.debug_overlay({"collider_object": "<nesne>"})`
+  yanıtını IPC ile karşılaştır. Hareket ve dönüş sırasında tel kafesin gövdeyi
+  izlediğini, yakın düzlemi kesen kenarların kısmen çizildiğini ve gövde
+  hazırlanırken soluk sınırın göründüğünü doğrula. Yoğun bir mesh ile
+  `truncated` alanını kontrol et. Dar ve geniş viewport'ta menünün
+  klavye ve fareyle erişilebilirliğini doğrula.
+  **Nav / Paths** için üç hedefli bir Mover oluştur. Katmanı menüden ve
+  `game.debug_overlay` üzerinden aç/kapat. Python'da
+  `rt.game.debug_overlay({"path_object": "<nesne>"})` çıktısını IPC ile
+  karşılaştır. Playtest'te parlak etap ve ok ilerlemeyi izlemeli. Ping-pong
+  dönüşünde ok tersine dönmeli. Loop davranışı için son hedef ile ilk hedef
+  arasına yapay bağlantı çizilmemeli. Başka debug katmanlarıyla birlikte çalışmalı.
+- Faz 4 Live Sim Debugger için Studio ve Player'ı artımlı derle. Geçici
+  sahnede `python scripts/test/rt_ui_engine_v2_smoke_ipc.py --exercise-disposable`
+  ile Jolt sayacının bir fizik adımından sonra arttığını doğrula. IPC
+  `perf.list` ve Python `rt.perf.list()` aynı ölçümleri göstermeli.
+  Ölçüm anahtarları `sim.jolt.solve`, `sim.fluid.grid`, `sim.mpm.cpu`,
+  `sim.gas.grid`, `sim.gas.legacy`, `sim.hair.step`,
+  `rayfusion.tlas.recorded_refresh` ve `rayfusion.tlas.sync_rebuild`.
+  Gaz, MPM CPU ve hareketli groom içeren sahnelerde ilgili grafiklerin
+  güncellendiğini kontrol et. Devre dışı yollar ölçüm üretmemeli.
+  Paneli dar ve geniş dock'ta %100 ve %150 UI ölçeğinde aç.
+  Fareyle örnek değerine bak, klavyeyle referansı değiştir, otomatik
+  yenilemeyi durdur ve grafik geçmişini temizle. Geçmişi temizlemek
+  motor sayaçlarını değiştirmemeli. GPU sürelerini mevcut ayrı bölümde doğrula.
   Geçici sahnede `python scripts/test/rt_atomic_batch_v2_ipc.py` ile işlem
   kimliği, daha yeni düzenleme varken ret ve redo sonrası kimliği doğrula.
   AI Action Card için geçici sahnede `ai_title` verilmiş bir batch v2
@@ -103,6 +629,28 @@ Full RT Native AA 1,000, Balanced raster 0,587. Karakter `3` klibi ilerlerken
   Başlığı, çağrı sayılarını ve **Test & Verify** sonucunu kontrol et. Daha
   yeni bir düzenleme kartı gizlemeli. O düzenlemeyi geri alıp **Undo AI Turn**
   ile yalnızca etiketli batch grubunun geri alındığını doğrula.
+- Faz 4 prefab kimliği için `TriangleMesh.h` ve `RtApi.h` paylaşan Studio/Player
+  Windows hedeflerini temiz derle. Studio'da geçici sahnede
+  `python scripts/test/rt_blueprint_prefab_ipc.py --roundtrip <yeni-test.rtp>`
+  ve `python scripts/test/rt_blueprint_yaml_ipc.py` çalıştır. Roundtrip komutu
+  yeni RTP'yi açık bırakır. **View → Game Tools → Outliner** içinde bir kitaplık
+  prefabında `[Prefab] <id>` etiketini kontrol et. Yeniden adlandırıp çoğalt,
+  kaydet ve yeniden aç. Her iki nesnede etiketi ve Python `rt.scene.objects()`
+  çıktısındaki `prefab_source_id` değerini doğrula. Kimliksiz prefab ve doğrudan
+  Blueprint mesh satırları rozet göstermemeli.
+- Faz 4 HUD Canvas için Studio ve Player'da `HudCanvas.h` bağımlılarını yeniden
+  derle. Harcanabilir sahnede `python scripts/test/rt_game_rules_v2_hud_ipc.py`
+  çalıştır ve Player için `--player` ile tekrarla. Studio'da
+  `rt.hud.status(canvas_size=[960, 540])["preview"]` sonucunu IPC ile karşılaştır.
+  `widget` taslağı verilince `preview` değişmeli, kayıtlı `widgets` ve
+  `revision` aynı kalmalı.
+- HUD Canvas'ı dar ve geniş dock'ta, %100 ve %150 UI ölçeğinde aç. Fare ve
+  klavyeyle öğe seç, metne Blackboard değişkeni ekle ve sayısal ölçü gir.
+  Oyun çalışırken değişkenin değerini, üst sınırını ve görünürlük koşulunu
+  değiştir. Metin ve ilerleme dolgusunu 16:9, 4:3 ve dikey önizlemelerde kontrol
+  et. Alt sağ ve merkez ankrajlı öğeleri dört köşeden boyutlandır. Karşı köşe
+  yerinde kalmalı. Esc, Revert ve Apply davranışını sınayıp kaydettikten sonra
+  RTP'yi yeniden aç. Tuval editöründe düğmeye tıklamak oyun olayı üretmemeli.
   Viewport istatistikleri açıkken kartı önce merkez dock'ta, sonra yüzen
   pencere olarak istatistiklerin üstünde aç. İstatistikler kartın arkasında
   kalmalı ve kart kapandığında viewport'ta geri görünmeli.

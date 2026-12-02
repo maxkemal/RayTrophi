@@ -9,6 +9,9 @@ Result postGameEvent(const nlohmann::json &event);
 Result getGameRules(nlohmann::json &output);
 // Registered game modules: {modules, actions[{type,module}], events[{type,module}]}.
 Result gameModules(nlohmann::json &output);
+Result setGameModuleEnabled(const std::string &module, bool enabled, nlohmann::json &output);
+Result gamePlayerCamera(const std::string &operation, const nlohmann::json &config,
+                        nlohmann::json &output);
 // Studio play test: start | stop | status | pause | resume | step | eject | possess.
 // start: live simulation clock, the balloon demo started when its design says
 // autostart (as a Player project load does), particles as billboards only,
@@ -19,6 +22,7 @@ struct GameDebugOverlaySettings {
     bool colliders = false;
     bool triggers = false;
     bool domains = false;
+    bool paths = false;
 };
 GameDebugOverlaySettings gameDebugOverlaySettings();
 Result gameDebugOverlay(const nlohmann::json& config, nlohmann::json& output);
@@ -38,4 +42,18 @@ Result gameRulesV2Command(const std::string &operation, const nlohmann::json &co
 Result gameSurfaceQuery(const nlohmann::json &config, nlohmann::json &output);
 // Read or override the explicit RuntimeQualityTier (mobile_low_power | desktop_balanced | desktop_high).
 Result gameRuntimeTier(const nlohmann::json &config, nlohmann::json &output);
+// 2.5D navigation grid & A* pathfinding: status | bake | find_path | sample | clear.
+Result gameNavigationCommand(const std::string &operation, const nlohmann::json &config,
+                             nlohmann::json &output);
+// General NPC agent runtime control: status | set_goal | clear_goal | set_state | set_waypoints.
+Result gameNpcCommand(const std::string &operation, const nlohmann::json &config,
+                      nlohmann::json &output);
+// Deterministic NPC RL training & live PolicyBrain: status | reset | step | observe | attach_policy | detach_policy.
+Result gameRlCommand(const std::string &operation, const nlohmann::json &config,
+                     nlohmann::json &output);
+// Sandboxed Lua-style runtime gameplay scripting: status | load | run | clear | set_enabled.
+Result gameScriptCommand(const std::string &operation, const nlohmann::json &config,
+                         nlohmann::json &output);
+// Canonical 1-click Player game packager (Studio-only, runs scripts/package_player.ps1 -> dist/RayTrophiPlayer).
+Result gameBuildPackage(const nlohmann::json &config, nlohmann::json &output);
 } // namespace rtapi

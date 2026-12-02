@@ -38,6 +38,7 @@
 #include "globals.h"                   // g_vulkan_sim_compute_ctx (volume table ownership)
 #include <memory>
 #include "TriangleMesh.h"
+#include "Prefab/PrefabSource.h"
 #include "MeshEdit/SplineObject.h"
 #include "MeshEdit/SplineObjectLifecycle.h"
 #include "Camera.h"            // Faz 5.1a: active-camera get/set
@@ -724,6 +725,7 @@ Result getObjectInfo(const std::string& name, ObjectInfo& out) {
     for (auto& obj : g_ctx->scene.world.objects) {
         if (auto tm = std::dynamic_pointer_cast<TriangleMesh>(obj)) {
             if (tm->nodeName != name) continue;
+            PrefabSource::mergeId(out.prefab_source_id, *tm, out.mesh_count == 0);
             ++out.mesh_count;
             out.triangle_count += tm->num_triangles();
             out.vertex_count += tm->num_vertices();
@@ -1049,6 +1051,8 @@ Result importModel(const std::string& filepath) {
     const bool ok = ProjectManager::getInstance().importModel(
         filepath, g_ctx->scene, g_ctx->renderer, g_ctx->backend_ptr);
     if (!ok) return Result::fail("import failed: " + filepath);
+    scheduleSceneMutationRebuilds(*g_ctx, true);
+    g_ctx->start_render = true;
     ui.mesh_cache_valid = false;   // new nodes need fresh selection caches
     return Result::success();
 }
@@ -2527,10 +2531,40 @@ Result setFrame(int frame) {
     // The number moved and the scene did not - reported from the panel side as
     // "the viewport does not follow the timeline when IPC drives it".
     g_ctx->scene.releaseScriptPhysicsClaim(SceneData::SimDriver::User);
+    // The timeline widget clamps the playhead to [start, end] on every draw, so
+    // a frame past the end used to "succeed" and silently land on the end
+    // (250 = 10.4 s of cloud time at 24 fps). Refuse instead of changing the
+    // authored range as a side effect; widen it with setTimelineRange.
+    if (frame < g_ctx->render_settings.animation_start_frame ||
+        frame > g_ctx->render_settings.animation_end_frame) {
+        return Result::fail("frame " + std::to_string(frame) + " is outside the timeline range [" +
+                            std::to_string(g_ctx->render_settings.animation_start_frame) + ", " +
+                            std::to_string(g_ctx->render_settings.animation_end_frame) +
+                            "]; widen it with timeline.set_range");
+    }
     ui.timeline.setCurrentFrame(frame);
     g_ctx->scene.timeline.current_frame = frame;
     g_ctx->render_settings.animation_current_frame = frame;
     g_ctx->render_settings.animation_playback_frame = frame;
+    g_ctx->start_render = true;
+    return Result::success();
+}
+
+Result setTimelineRange(int start_frame, int end_frame) {
+    if (!g_ctx) return notBound();
+    if (renderJobActive()) return Result::fail("scene is locked by the final render job");
+    if (start_frame < 0 || end_frame <= start_frame)
+        return Result::fail("timeline range needs 0 <= start < end");
+    g_ctx->render_settings.animation_start_frame = start_frame;
+    g_ctx->render_settings.animation_end_frame = end_frame;
+    const int current = g_ctx->render_settings.animation_current_frame;
+    if (current < start_frame || current > end_frame) {
+        const int clamped = current < start_frame ? start_frame : end_frame;
+        ui.timeline.setCurrentFrame(clamped);
+        g_ctx->scene.timeline.current_frame = clamped;
+        g_ctx->render_settings.animation_current_frame = clamped;
+        g_ctx->render_settings.animation_playback_frame = clamped;
+    }
     g_ctx->start_render = true;
     return Result::success();
 }

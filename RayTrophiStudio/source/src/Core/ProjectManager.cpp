@@ -1,4 +1,5 @@
 #include "ProjectManager.h"
+#include "Prefab/PrefabSource.h"
 #include "Animation/AnimationData.h"
 #include "Animation/RigAnatomy.h"
 #include "Animation/RigBindingScope.h"
@@ -27,6 +28,7 @@
 #include "Game/GameRuntime.h"
 #include "InstanceManager.h"
 #include "KinematicColliderSerialization.h"
+#include "ProjectRigidConstraints.h"
 #include "MeshModifiers.h"
 #include "OfflineDeviceHooks.h"
 #include "Game/GameModule.h"
@@ -1747,6 +1749,7 @@ bool ProjectManager::saveProjectImpl(
     if (progress_callback)
       progress_callback(5, "Writing geometry...");
 
+    json prefabSources;
     // Write geometry to binary file FIRST
     if (save_settings.save_geometry) {
       ScopedPerfTimer timer("saveProject writeGeometryBinary");
@@ -1757,8 +1760,9 @@ bool ProjectManager::saveProjectImpl(
       // survives removing the body), then put the live deformation back after
       // the geometry is written so the on-screen sim is undisturbed.
       auto body_rest_snapshot = scene.snapshotAndRestoreBodiesToRest();
-      measureBinarySection("geometry",
-                           [&]() { writeGeometryBinary(out_bin, scene); });
+      measureBinarySection("geometry", [&]() {
+        writeGeometryBinary(out_bin, scene, prefabSources);
+      });
       scene.reapplyBodyRestSnapshot(body_rest_snapshot);
     }
 
@@ -1777,6 +1781,8 @@ bool ProjectManager::saveProjectImpl(
     root["next_object_id"] = g_project.next_object_id;
     root["next_texture_id"] = g_project.next_texture_id;
     root["has_geometry"] = save_settings.save_geometry;
+    if (!prefabSources.empty())
+      root["prefab_sources"] = std::move(prefabSources);
     root["save_settings"] = {
         {"texture_storage_mode",
          static_cast<int>(save_settings.texture_storage_mode)},
@@ -2266,6 +2272,8 @@ bool ProjectManager::saveProjectImpl(
     if (progress_callback)
       progress_callback(84, "Saving rigid bodies...");
     root["rigid_bodies"] = serializeRigidBodies(scene);
+    if (scene.rigid_body_system)
+      root["rigid_constraints"] = RayTrophiSim::saveRigidConstraints(*scene.rigid_body_system);
     SCENE_LOG_INFO("[ProjectManager] Saved " +
                    std::to_string(scene.rigid_bodies.size()) +
                    " rigid body descriptor(s).");
@@ -2749,7 +2757,7 @@ bool ProjectManager::openProject(
         progress_callback(10, "Loading geometry...");
       {
         ScopedPerfTimer timer("openProject readGeometryBinary");
-        if (!readGeometryBinary(in_bin, scene)) {
+        if (!readGeometryBinary(in_bin, scene, sjsonToNlohmann(root["prefab_sources"]))) {
           SCENE_LOG_ERROR("Failed to read geometry from binary file.");
           return false;
         }
@@ -2865,10 +2873,10 @@ bool ProjectManager::openProject(
       // Probe producer. A project that stores nothing gets the default, so one
       // project's choice never leaks into the next one opened in this process.
       {
-        bool traced = true;
+        bool traced = RayFusion::kDefaultProbeProducerTraced;
         simdjson::dom::element probe_el;
         if (!root["rayfusion_probe"].get(probe_el)) {
-          bool v = true;
+          bool v = traced;
           if (!probe_el["traced"].get(v))
             traced = v;
         }
@@ -3239,6 +3247,22 @@ bool ProjectManager::openProject(
       SCENE_LOG_INFO("[ProjectManager] load step: rigid bodies");
       if (!root["rigid_bodies"].get(rigid_el))
         deserializeRigidBodies(sjsonToNlohmann(rigid_el), scene);
+      // Saved joints must never be dropped silently because no rigid body
+      // system happened to exist yet: create it when the document has joints.
+      {
+        simdjson::dom::element probe_el;
+        if (!root["rigid_constraints"].get(probe_el)) scene.ensureRigidBodySystem();
+      }
+      if (scene.rigid_body_system) {
+        simdjson::dom::element constraints_el;
+        std::vector<std::string> constraint_warnings;
+        RayTrophiSim::loadRigidConstraints(
+            *scene.rigid_body_system,
+            root["rigid_constraints"].get(constraints_el) ? json() : sjsonToNlohmann(constraints_el),
+            constraint_warnings);
+        for (const auto &w : constraint_warnings)
+          SCENE_LOG_WARN("[ProjectManager] " + w);
+      }
 
       SCENE_LOG_INFO("[ProjectManager] load step: hair");
       // Hair System
@@ -4074,7 +4098,8 @@ static constexpr char RTP_MAGIC[4] = {'R', 'T', 'P', '8'};
 static constexpr uint32_t RTP_VERSION = 8;
 
 bool ProjectManager::writeGeometryBinary(std::ofstream &out,
-                                         const SceneData &scene) {
+                                         const SceneData &scene,
+                                         json &prefabSources) {
   // Write header
   out.write(RTP_MAGIC, 4);
   uint32_t version = RTP_VERSION;
@@ -4167,7 +4192,9 @@ bool ProjectManager::writeGeometryBinary(std::ofstream &out,
   out.write(reinterpret_cast<const char *>(&mesh_group_count),
             sizeof(mesh_group_count));
 
-  for (const auto &pm : flat_meshes) {
+  for (std::size_t ordinal = 0; ordinal < flat_meshes.size(); ++ordinal) {
+    const auto &pm = flat_meshes[ordinal];
+    PrefabSource::saveMesh(prefabSources, ordinal, *pm);
     // Node name
     writeStringBinary(out, pm->nodeName);
 
@@ -4348,7 +4375,8 @@ bool ProjectManager::writeGeometryBinary(std::ofstream &out,
   return true;
 }
 
-bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene) {
+bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
+                                        const json &prefabSources) {
   // Read and validate header (accept RTP3, RTP4, RTP5, RTP6, RTP7, RTP8
   // formats)
   char magic[4];
@@ -4516,6 +4544,7 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene) {
 
       auto triMesh = std::make_shared<TriangleMesh>();
       triMesh->nodeName = nodeName;
+      PrefabSource::loadMesh(prefabSources, mg, *triMesh);
       if (tr_idx < transforms.size()) {
         triMesh->transform = transforms[tr_idx];
       }
@@ -4621,7 +4650,9 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene) {
           }
         }
       }
-      const bool emit_flat = g_dense_mesh_as_hittable && numTriangles >= 1;
+      // Prefabs are authored as flat meshes even when legacy emission is enabled.
+      const bool emit_flat =
+          (g_dense_mesh_as_hittable || !triMesh->prefabSourceId.empty()) && numTriangles >= 1;
       if (has_skin && !real_has_skin)
         SCENE_LOG_INFO(std::string("[open-flat] mesh-group node='") + nodeName +
                        "' phantom skin stripped -> FLAT");

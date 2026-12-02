@@ -29,6 +29,7 @@
 #include "Core/Localization.h"
 #include "Core/PlayerSceneLoad.h"
 #include "Core/PlayerBoundedCamera.h"
+#include "Game/GameDesign.h"
 #include "Game/GameRuntime.h"
 #include "Game/GameModule.h"
 #include "Core/PlayerThirdPersonController.h"
@@ -595,6 +596,9 @@ public:
                 // Attendant: every module returns its play space to the start state.
                 // A kiosk key gate should limit this to the attendant role.
                 for (const auto& hooks : Game::registry().hooks()) {
+                    if (!Game::registry().isModuleEnabled(hooks.module)) {
+                        continue;
+                    }
                     std::string error;
                     if (hooks.attendant_reset && !hooks.attendant_reset(error)) {
                         SCENE_LOG_WARN("[Player] room reset: " + error);
@@ -1094,6 +1098,9 @@ int main(int argc, char* argv[]) {
     // dolly with the same gesture.
     const auto anyModuleCapturesInput = [] {
         for (const auto& hooks : Game::registry().hooks()) {
+            if (!Game::registry().isModuleEnabled(hooks.module)) {
+                continue;
+            }
             if (hooks.input_captured && hooks.input_captured()) {
                 return true;
             }
@@ -1285,22 +1292,45 @@ int main(int argc, char* argv[]) {
                 AppRuntime::thirdPersonController().clearInput();
             }
             updateThirdPersonMouseCapture();
+            const std::string player_cam_mode = Game::resolvedPlayerCameraMode();
             if (!debug_camera && !display.resolution_menu &&
                 !AppRuntime::playerOperatorOpen() &&
                 !AppRuntime::playerVideoCardEnabled() &&
                 !AppRuntime::playerSceneLoad().busy() &&
                 !ui_blocks_bounded_cam && !third_person_consumed &&
                 !AppRuntime::thirdPersonController().config().enabled) {
-                bounded_cam_consumed = AppRuntime::boundedCamera().handleEvent(
-                    event, anyModuleCapturesInput());
-                if (bounded_cam_consumed) {
-                    frame_cycle.requestRedraw();
+                if (player_cam_mode == "bounded") {
+                    bounded_cam_consumed = AppRuntime::boundedCamera().handleEvent(
+                        event, anyModuleCapturesInput());
+                    if (bounded_cam_consumed) {
+                        frame_cycle.requestRedraw();
+                    }
+                } else if (player_cam_mode == "free" && !anyModuleCapturesInput()) {
+                    if (event.type == SDL_MOUSEMOTION) {
+                        const float dx = static_cast<float>(event.motion.xrel);
+                        const float dy = static_cast<float>(event.motion.yrel);
+                        if (event.motion.state & SDL_BUTTON_LMASK) {
+                            debug_orbit_x += dx;
+                            debug_orbit_y += dy;
+                            bounded_cam_consumed = true;
+                        } else if (event.motion.state & (SDL_BUTTON_RMASK | SDL_BUTTON_MMASK)) {
+                            debug_pan_x += dx;
+                            debug_pan_y += dy;
+                            bounded_cam_consumed = true;
+                        }
+                    } else if (event.type == SDL_MOUSEWHEEL) {
+                        debug_wheel += event.wheel.y;
+                        bounded_cam_consumed = true;
+                    }
                 }
             }
             // Game modules get the event once the actor and the camera declined it.
             if (!third_person_consumed && !bounded_cam_consumed) {
                 const Game::PlayerInputContext input_context = makeInputContext();
                 for (const auto& hooks : Game::registry().hooks()) {
+                    if (!Game::registry().isModuleEnabled(hooks.module)) {
+                        continue;
+                    }
                     if (hooks.route_input && hooks.route_input(event, input_context)) {
                         frame_cycle.requestRedraw();
                         break;
@@ -1328,6 +1358,9 @@ int main(int argc, char* argv[]) {
         {
             const Game::PlayerInputContext input_context = makeInputContext();
             for (const auto& hooks : Game::registry().hooks()) {
+                if (!Game::registry().isModuleEnabled(hooks.module)) {
+                    continue;
+                }
                 if (hooks.flush_input && hooks.flush_input(input_context)) {
                     frame_cycle.requestRedraw();
                 }
@@ -1386,7 +1419,8 @@ int main(int argc, char* argv[]) {
             gameplay_paused || debug_camera || display.resolution_menu ||
             AppRuntime::playerOperatorOpen() || AppRuntime::playerVideoCardEnabled());
         if (!gameplay_paused && !debug_camera && viewer->hasScene() && state->scene.camera &&
-            !AppRuntime::thirdPersonController().config().enabled) {
+            !AppRuntime::thirdPersonController().config().enabled &&
+            Game::resolvedPlayerCameraMode() == "bounded") {
             if (AppRuntime::boundedCamera().tick(
                     dt_seconds, *state->scene.camera, AppRuntime::playerVideoCardEnabled())) {
                 g_camera_dirty = true;

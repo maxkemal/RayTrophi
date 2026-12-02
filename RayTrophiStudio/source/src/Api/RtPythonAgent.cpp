@@ -119,6 +119,14 @@ void registerAgentBindings(py::module_& root) {
        "and viewport. With include_probe the last viewport frame is measured; "
        "when no frame was captured the probe says so instead of reporting zeros.");
 
+    agent.def("get_diagnostics", [](int max_perf_sections) {
+        return callAgent("agent.get_diagnostics",
+                         json{{"max_perf_sections", max_perf_sections}});
+    }, py::arg("max_perf_sections") = 64,
+       "Read-only diagnostics: perf counters, rules_v2 trigger counts, playtest, "
+       "rigid body and object counts, presentation tier, VRAM when measured. "
+       "Unavailable sources are listed under `unavailable`, never zero-filled.");
+
     agent.def("roles", [] { return callAgent("agent.roles", json::object()); },
               "The manager/controller/worker role descriptions. Informational.");
 

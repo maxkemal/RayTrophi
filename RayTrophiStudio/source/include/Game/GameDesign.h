@@ -39,6 +39,9 @@ std::string gameDesignStatus();
 const nlohmann::json &authoredThirdPersonController();
 bool setAuthoredThirdPersonController(SceneData &scene, const nlohmann::json &config,
                                       std::string &error);
+const std::string &authoredPlayerCameraMode();
+bool setAuthoredPlayerCameraMode(const std::string &mode, std::string &error);
+std::string resolvedPlayerCameraMode();
 const nlohmann::json &authoredInteractionTargets();
 std::uint64_t authoredInteractionRevision();
 bool setAuthoredInteractionTargets(SceneData &scene, const nlohmann::json &targets,

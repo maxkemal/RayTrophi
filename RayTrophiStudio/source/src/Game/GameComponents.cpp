@@ -1,6 +1,8 @@
 #include "Game/GameComponents.h"
 #include "Game/GameRuntime.h"
 #include "Matrix4x4.h"
+#include "RigidBodySystem.h"
+#include "../Physics/Jolt/JoltWorld.h"
 #include "Transform.h"
 #include "TriangleMesh.h"
 #include "globals.h"
@@ -8,8 +10,24 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <map>
+#include <set>
 
 namespace Game {
+namespace {
+// Place an object's WORLD origin at `world`, keeping its world rotation/scale.
+// Transform::final = current * base, so writing the translation column of
+// `current` only equals the world position when `base` has no translation
+// (imported/authored objects usually do). Solve current = F' * inverse(base).
+inline void setWorldTranslation(Transform &transform, const Vec3 &world) {
+    Matrix4x4 desired = transform.current * transform.base;
+    desired.m[0][3] = world.x;
+    desired.m[1][3] = world.y;
+    desired.m[2][3] = world.z;
+    transform.setCurrent(desired * transform.base.inverse());
+}
+} // namespace
 namespace {
 
 constexpr size_t kMaxEntities = 512;
@@ -80,6 +98,79 @@ bool containsPointVolume(const TriggerVolumeComponent &vol, const Vec3 &origin, 
     // Default: axis-aligned box
     return std::abs(rel.x) <= vol.half_extents.x && std::abs(rel.y) <= vol.half_extents.y &&
            std::abs(rel.z) <= vol.half_extents.z;
+}
+
+// Physics-body occupancy of a trigger volume. Approximate on purpose: the broad query is a
+// bounding sphere around the volume, and each candidate is then accepted when its world AABB
+// overlaps the volume's AABB. A rotated box or a capsule can therefore report a body whose
+// AABB touches the volume's AABB corner without the shapes actually touching.
+void detectBodiesInVolume(SceneData &scene, EntityRecord &rec, const Vec3 &origin,
+                          double current_time_s, std::vector<Event> &emitted,
+                          const std::function<bool(const std::string &)> &passes_filter) {
+    auto &tv = rec.trigger_volume;
+    std::set<std::string> now_inside;
+    std::map<std::string, Vec3> positions;
+
+    auto *system = scene.rigid_body_system.get();
+    auto *world = (system && tv.detect_bodies) ? system->sharedWorld() : nullptr;
+    if (world && world->isInitialized()) {
+        Vec3 half(tv.radius, tv.radius, tv.radius);
+        float bound = tv.radius;
+        if (tv.shape == "box") {
+            half = tv.half_extents;
+            bound = half.length();
+        } else if (tv.shape == "capsule") {
+            half = Vec3(tv.radius, tv.half_height + tv.radius, tv.radius);
+            bound = tv.half_height + tv.radius;
+        }
+        std::vector<RayTrophiSim::JoltIntegration::JoltBodyHandle> handles;
+        world->overlapSphere(origin, bound, handles, false);
+        for (const auto handle : handles) {
+            const std::string name = system->sourceNameForHandle(handle);
+            if (name.empty() || name == rec.entity_id) {
+                continue;
+            }
+            Vec3 body_min, body_max;
+            if (!world->getBodyWorldBounds(handle, body_min, body_max)) {
+                continue;
+            }
+            const bool overlaps = body_min.x <= origin.x + half.x && body_max.x >= origin.x - half.x &&
+                                  body_min.y <= origin.y + half.y && body_max.y >= origin.y - half.y &&
+                                  body_min.z <= origin.z + half.z && body_max.z >= origin.z - half.z;
+            if (!overlaps || (passes_filter && !passes_filter(name))) {
+                continue;
+            }
+            now_inside.insert(name);
+            positions[name] = (body_min + body_max) * 0.5f;
+        }
+    }
+
+    auto emit = [&](const std::string &type, const std::string &body, const Vec3 &at, float value) {
+        if (type.empty()) {
+            return;
+        }
+        Event ev;
+        ev.type = type;
+        ev.target = rec.entity_id;
+        ev.other = body;
+        ev.time_s = current_time_s;
+        ev.position[0] = at.x;
+        ev.position[1] = at.y;
+        ev.position[2] = at.z;
+        ev.value = value;
+        emitted.push_back(std::move(ev));
+    };
+    for (const auto &name : now_inside) {
+        if (!tv.bodies_inside.count(name)) {
+            emit(tv.on_enter_event, name, positions[name], 1.0f);
+        }
+    }
+    for (const auto &name : tv.bodies_inside) {
+        if (!now_inside.count(name)) {
+            emit(tv.on_exit_event, name, origin, 0.0f);
+        }
+    }
+    tv.bodies_inside = std::move(now_inside);
 }
 
 } // namespace
@@ -203,6 +294,13 @@ bool EntityComponentRegistry::parseEntitySpec(const std::string &entity_id,
                     rec.trigger_volume.filter_tags.push_back(tag.get<std::string>());
                 }
             }
+            if (val.contains("detect_bodies")) {
+                if (!val["detect_bodies"].is_boolean()) {
+                    error = "invalid_trigger_volume_detect_bodies: " + entity_id;
+                    return false;
+                }
+                rec.trigger_volume.detect_bodies = val["detect_bodies"].get<bool>();
+            }
             if (val.contains("on_enter_event") && val["on_enter_event"].is_string()) {
                 rec.trigger_volume.on_enter_event = val["on_enter_event"].get<std::string>();
             }
@@ -303,6 +401,10 @@ bool EntityComponentRegistry::parseEntitySpec(const std::string &entity_id,
                     rec.tags.push_back(t);
                 }
             }
+        } else if (key == "npc_agent") {
+            if (!parseNpcAgentJson(entity_id, val, rec.npc_agent, error)) {
+                return false;
+            }
         } else {
             error = "unknown_component_type: " + key;
             return false;
@@ -338,6 +440,7 @@ nlohmann::json EntityComponentRegistry::serializeEntity(const EntityRecord &rec,
         j["half_height"] = rec.trigger_volume.half_height;
         j["local_to_entity"] = rec.trigger_volume.local_to_entity;
         j["filter_tags"] = rec.trigger_volume.filter_tags;
+        j["detect_bodies"] = rec.trigger_volume.detect_bodies;
         j["on_enter_event"] = rec.trigger_volume.on_enter_event;
         j["on_exit_event"] = rec.trigger_volume.on_exit_event;
         j["press_offset"] = vec3ToJson(rec.trigger_volume.press_offset);
@@ -378,6 +481,9 @@ nlohmann::json EntityComponentRegistry::serializeEntity(const EntityRecord &rec,
             j["dead"] = rec.health.dead;
         }
         obj["health"] = std::move(j);
+    }
+    if (rec.npc_agent.enabled) {
+        obj["npc_agent"] = serializeNpcAgentJson(rec.npc_agent, include_runtime);
     }
     if (!rec.tags.empty()) {
         obj["tags"] = rec.tags;
@@ -614,11 +720,8 @@ void EntityComponentRegistry::tick(SceneData &scene, double dt, double current_t
                 const Vec3 pos =
                     rec.mover.targets[static_cast<size_t>(idx_a)] * (1.0f - t) +
                     rec.mover.targets[static_cast<size_t>(idx_b)] * t;
-                Matrix4x4 mat = mesh->transform->current;
-                mat.m[0][3] = pos.x;
-                mat.m[1][3] = pos.y;
-                mat.m[2][3] = pos.z;
-                mesh->transform->setCurrent(mat);
+                // Mover targets are WORLD points (the Paths overlay draws them so).
+                setWorldTranslation(*mesh->transform, pos);
                 g_gpu_refit_pending = true;
             }
         }
@@ -626,15 +729,16 @@ void EntityComponentRegistry::tick(SceneData &scene, double dt, double current_t
         // 2. TriggerVolume against player feet
         if (rec.trigger_volume.enabled) {
             bool inside = false;
-            if (player_feet) {
-                Vec3 origin = rec.trigger_volume.center;
-                if (rec.trigger_volume.local_to_entity) {
-                    if (const auto *mesh = scene.getFlatNodeMesh(rec.entity_id);
-                        mesh && mesh->transform) {
-                        origin = mesh->transform->getFinal().transform_point(rec.trigger_volume.center);
-                    }
+            Vec3 volume_origin = rec.trigger_volume.center;
+            if (rec.trigger_volume.local_to_entity) {
+                if (const auto *mesh = scene.getFlatNodeMesh(rec.entity_id);
+                    mesh && mesh->transform) {
+                    volume_origin =
+                        mesh->transform->getFinal().transform_point(rec.trigger_volume.center);
                 }
-                inside = containsPointVolume(rec.trigger_volume, origin, *player_feet);
+            }
+            if (player_feet) {
+                inside = containsPointVolume(rec.trigger_volume, volume_origin, *player_feet);
             }
             if (inside != rec.trigger_volume.player_inside) {
                 rec.trigger_volume.player_inside = inside;
@@ -653,6 +757,23 @@ void EntityComponentRegistry::tick(SceneData &scene, double dt, double current_t
                     ev.value = inside ? 1.0f : 0.0f;
                     emitted.push_back(std::move(ev));
                 }
+            }
+
+            // 2b. Physics bodies entering/leaving the same volume (opt-in, authored).
+            if (rec.trigger_volume.detect_bodies || !rec.trigger_volume.bodies_inside.empty()) {
+                detectBodiesInVolume(
+                    scene, rec, volume_origin, current_time_s, emitted,
+                    [this, &rec](const std::string &body) {
+                        if (rec.trigger_volume.filter_tags.empty()) {
+                            return true;
+                        }
+                        for (const auto &tag : rec.trigger_volume.filter_tags) {
+                            if (hasTag(body, tag)) {
+                                return true;
+                            }
+                        }
+                        return false;
+                    });
             }
 
             // 3. Press feedback (generic): ease the entity translation toward base + offset.
@@ -689,6 +810,41 @@ void EntityComponentRegistry::tick(SceneData &scene, double dt, double current_t
                     }
                 }
             }
+        }
+    }
+    tickNpcAgents(scene, entities_, dt, current_time_s, player_feet, emitted);
+}
+
+namespace {
+bool hasMoverPath(SceneData &scene, const EntityRecord &record) {
+    if (!record.mover.enabled || record.mover.targets.size() < 2) {
+        return false;
+    }
+    const auto *mesh = scene.getFlatNodeMesh(record.entity_id);
+    return mesh && mesh->transform;
+}
+}
+
+const MoverComponent *EntityComponentRegistry::findMoverPath(
+    SceneData &scene, std::string_view entity_id) const {
+    const auto *record = find(entity_id);
+    return record && hasMoverPath(scene, *record) ? &record->mover : nullptr;
+}
+
+void EntityComponentRegistry::visitMoverPaths(
+    SceneData &scene, const std::function<void(const EntityRecord &)> &visit) const {
+    for (const auto &entry : entities_) {
+        if (hasMoverPath(scene, entry.second)) {
+            visit(entry.second);
+        }
+    }
+}
+
+void EntityComponentRegistry::visitNpcAgents(
+    const std::function<void(const EntityRecord &)> &visit) const {
+    for (const auto &entry : entities_) {
+        if (entry.second.npc_agent.enabled) {
+            visit(entry.second);
         }
     }
 }

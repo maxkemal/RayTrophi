@@ -3764,7 +3764,7 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     void recordReflectionPass(VkCommandBuffer cmd, const Matrix4x4& viewProj,
                               const Matrix4x4& view, uint32_t width, uint32_t height);
     void destroyReflection();
-    bool m_rtShadowAllowed = true;
+    bool m_rtShadowAllowed = false;
     bool m_rtShadowHasMaterialPrograms = false;
     void updateRtShadowMaterialPrograms(const std::vector<uint32_t>& words);
     bool ensureRtShadowResources(uint32_t width, uint32_t height);

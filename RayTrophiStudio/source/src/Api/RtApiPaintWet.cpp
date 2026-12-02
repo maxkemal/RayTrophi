@@ -3,12 +3,15 @@
 #include "RtApiInternal.h"
 #include "Api/RtApiPaintWet.h"
 
+#include "Paint/LocalBalloonModule.h"
 #include "Paint/WetPaintGpu.h"
+#if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/BalloonPaintDemo.h"
-#include "Game/GameDesign.h"
-#include "Game/GameModule.h"
 #include "Paint/PaintDesign.h"
 #include "Paint/HiddenPaintSafety.h"
+#endif
+#include "Game/GameDesign.h"
+#include "Game/GameModule.h"
 #include "globals.h"
 #include "scene_data.h"
 
@@ -184,11 +187,16 @@ Result resizeWetPaintSurfaces(int resolution) {
     if (Game::modulesSetupPending()) {
         return Result::fail("game design is still loading; retry after the next tick");
     }
+#if RT_HAS_BALLOON_GAME_MODULE
     std::string error;
     if (!Paint::resizeGamePaintSurfaces(g_ctx->scene, resolution, error)) {
         return Result::fail(error);
     }
     return Result::success();
+#else
+    (void)resolution;
+    return Result::fail("balloon paint module is not installed in this build");
+#endif
 }
 
 Result clearWetPaintSurfaces() {
@@ -324,7 +332,9 @@ Result wetPaintDab(const WetPaintDabInfo& in) {
 
 Result resetWetPaint() {
     if (!g_ctx) return notBound();
+#if RT_HAS_BALLOON_GAME_MODULE
     Paint::clearBalloonPaintInFlight(g_ctx->scene);
+#endif
     if (!Paint::wetPaintGpu().resetPaint()) return Result::fail("no wet paint surface");
     return Result::success();
 }
@@ -362,6 +372,7 @@ Result wetPaintDemoCommand(const std::string& operation, const std::string& conf
     if (!g_ctx) {
         return notBound();
     }
+#if RT_HAS_BALLOON_GAME_MODULE
     try {
         nlohmann::json output;
         std::string error;
@@ -375,6 +386,14 @@ Result wetPaintDemoCommand(const std::string& operation, const std::string& conf
     } catch (const std::exception& e) {
         return Result::fail(e.what());
     }
+#else
+    (void)config_json;
+    if (operation == "status") {
+        output_json = R"({"available":false,"prepared":false,"running":false})";
+        return Result::success();
+    }
+    return Result::fail("balloon game module is not installed in this build");
+#endif
 }
 
 Result getGameDesign(GameDesignInfo& out) {

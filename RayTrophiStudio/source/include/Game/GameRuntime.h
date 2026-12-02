@@ -19,6 +19,9 @@ const nlohmann::json& authoredSession();
 bool setAuthoredSession(SceneData& scene, const nlohmann::json& config, std::string& error);
 bool startAuthoredSession(SceneData& scene, std::string& error);
 void endAuthoredSession();
+// Undo entity.spawn / entity.despawn performed by rules during the session that
+// is ending (GameCoreActionsWorld.cpp). Safe to call with nothing recorded.
+void restoreRuntimeEntities(SceneData& scene);
 void loadPlayerController(const std::string& project_path);
 bool preparePlayerController(SceneData& scene);
 AppRuntime::PlayerThirdPersonChanges tickPlayerController(SceneData& scene, float dt);

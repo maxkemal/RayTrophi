@@ -1,0 +1,22 @@
+{
+  "guidance_version": "1.0",
+  "title": "Shape a gas and smoke effect",
+  "summary": "Use the prepared gas and smoke preset to explore volumetric fire and smoke in the viewport.",
+  "steps": [
+    {
+      "id": "inspect-volume",
+      "title": "Inspect the volume",
+      "description": "Use the Volume properties context to review the prepared gas domain and its material presets."
+    },
+    {
+      "id": "balance-fire-smoke",
+      "title": "Balance fire and smoke",
+      "description": "Adjust the fire and smoke preset controls, then check the material viewport for density and emission."
+    },
+    {
+      "id": "preview-motion",
+      "title": "Preview the motion",
+      "description": "Use the timeline to inspect the effect over time and keep the viewport as the main workspace."
+    }
+  ]
+}

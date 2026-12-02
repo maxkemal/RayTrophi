@@ -110,9 +110,13 @@ def required(method, namespaces):
         return "Addons"
     if method == "project.new":
         return "SceneWrite"
-    if method in ("project.open", "scene.import_model", "scene.import_vdb",
-                  "terrain.import_heightmap", "paint.import_channel"):
+    if method in ("project.open", "scene.load", "scene.import_model", "scene.import_vdb",
+                  "terrain.import_heightmap", "paint.import_channel",
+                  "game.load_progress"):
         return "FilesRead|SceneWrite"
+    # Progress saves live in the per-game pref folder, never a caller path.
+    if method in ("game.save_progress", "game.delete_progress"):
+        return "FilesWrite"
     # audio.*: these read a sound file from disk while changing scene audio
     # state (or starting playback); mirrors the audio block in RtIpcSecurity.cpp.
     if method in ("audio.append", "audio.asset_import", "audio.asset_relink",
@@ -235,6 +239,8 @@ def required(method, namespaces):
         return "Read"
     if method in ("timeline.play", "timeline.pause", "sim.set_mode"):
         return "SceneWrite"
+    if method in ("physics.raycast", "physics.overlap_sphere"):
+        return "Read"
     if method in ("physics.collider.proxy_set.list",
                   "physics.collider.proxy_set.get",
                   "physics.collider.proxy_set.sample",
@@ -253,7 +259,7 @@ def required(method, namespaces):
                   "nodes.graphs", "attr.stats", "terrain.erosion_stats",
                   "terrain.landform_stats",
                   "terrain.field_stats",
-                  "input.body_poses", "game.rules", "game.modules", "game.surface_query",
+                  "input.body_poses", "input.body_proxies", "game.rules", "game.modules", "game.surface_query",
                   "anim.external_poses",
                   "paint.wet_status", "paint.wet_coverage", "paint.wet_design",
                   "forcefield.evaluate", "particle.stats",
@@ -273,6 +279,8 @@ def required(method, namespaces):
                   "world.sample_weather_local", "world.local_weather_stats",
                   "observe.spatial", "observe.check_invariants"):
         return "Read"
+    if method == "observe.snapshot":
+        return "Read|FilesWrite"
     # agent.chat_send posts into the user's chat panel under a sender name the
     # caller chooses, and agent.send_prompt queues work for another agent, so
     # neither is part of the read-only agent.* surface.

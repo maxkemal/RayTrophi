@@ -24,6 +24,9 @@ LightningStrikeResolver g_resolver;
 std::array<CacheEntry, kCacheSize> g_cache;
 int g_next = 0;
 std::array<LightningStrikeTarget, kLanes> g_lanes;
+std::array<ForcedLightning, kLanes> g_forced;
+int g_forcedNext = 0;
+uint32_t g_forcedSerial = 0;
 
 } // namespace
 
@@ -80,6 +83,43 @@ LightningStrikeTarget lightningStrikeForLane(int lane) {
     if (lane < 0 || lane >= kLanes) return {};
     std::lock_guard<std::mutex> lock(g_mutex);
     return g_lanes[static_cast<size_t>(lane)];
+}
+
+int requestForcedLightning(double onset_s, bool has_position, float x, float z,
+                           float intensity_scale) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const int lane = g_forcedNext;
+    g_forcedNext = (g_forcedNext + 1) % kLanes;
+    ForcedLightning& f = g_forced[static_cast<size_t>(lane)];
+    f.used = true;
+    f.serial = ++g_forcedSerial;
+    f.onset_s = onset_s;
+    f.has_position = has_position;
+    f.x = x;
+    f.z = z;
+    f.intensity_scale = intensity_scale;
+    return lane;
+}
+
+bool forcedLightningForLane(int lane, double time_s, ForcedLightning& out) {
+    if (lane < 0 || lane >= kLanes) return false;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    ForcedLightning& f = g_forced[static_cast<size_t>(lane)];
+    if (!f.used) return false;
+    if (time_s > f.onset_s + 30.0) {   // long past any flash duration
+        f = ForcedLightning{};
+        return false;
+    }
+    out = f;
+    return true;
+}
+
+bool anyForcedLightning() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    for (const ForcedLightning& f : g_forced) {
+        if (f.used) return true;
+    }
+    return false;
 }
 
 } // namespace atmosphere

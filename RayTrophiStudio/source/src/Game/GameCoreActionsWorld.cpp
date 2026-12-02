@@ -1,0 +1,725 @@
+// game.core world actions: entity spawn/despawn, animation graph parameters,
+// audio signals, simulation forces/particles, climate and constraint motors.
+//
+// Every action here is a thin adapter over an existing rtapi / service call.
+// No game concept lives in this file; it belongs to the engine core module
+// ("game.core") and is registered from registerCoreGameModule().
+//
+// Threading: rule actions run on the main thread inside the frame step, the
+// same place the other game.core actions touch the scene.
+//
+// msf.ignite (rtapi::msfIgnite) and weather.trigger_lightning
+// (rtapi::triggerLightning) are one-shot services over the MSF thermal sources
+// and the cloud lightning producer.
+//
+// scene.load / game.save / game.load go through Game/GameFlow.h: scene.load only
+// records a request that the host loop consumes on a later frame (a rule must
+// never destroy the scene it is running on).
+
+#include "Game/GameModule.h"
+#include "Game/GameFlow.h"
+#include "Game/GameRules.h"
+#include "Api/RtApi.h"
+#include "Api/RtApiBlueprint.h"
+#include "../Physics/Jolt/JoltWorld.h"
+#include "RigidBodySystem.h"
+#include "Audio/AudioService.h"
+#include "scene_data.h"
+#include "globals.h"
+
+#include <algorithm>
+#include <cmath>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace Game {
+
+namespace {
+
+bool nonEmptyString(const nlohmann::json &action, const char *key) {
+    return action.contains(key) && action[key].is_string() &&
+           !action[key].get_ref<const std::string &>().empty();
+}
+
+Vec3 toVec3(const nlohmann::json &v) {
+    return Vec3(v[0].get<float>(), v[1].get<float>(), v[2].get<float>());
+}
+
+bool optionalScalar(const nlohmann::json &action, const char *key, double lo, double hi) {
+    return !action.contains(key) || jsonScalar(action[key], lo, hi);
+}
+
+bool optionalVector(const nlohmann::json &action, const char *key) {
+    return !action.contains(key) || jsonVector(action[key], 3, -1e7, 1e7);
+}
+
+// "$target" resolves to the event's target, same convention as the other
+// entity actions in game.core.
+std::string resolveEntityName(const ActionContext &context, const std::string &raw) {
+    return raw == "$target" ? context.command.event.target
+           : raw == "$other" ? context.command.event.other
+                             : raw;
+}
+
+// Runtime entity ledger: rules run inside a playtest session on the AUTHORED
+// scene, so spawn/despawn must be undone when the session stops instead of
+// leaving runtime debris (or a deleted authored object) in the user's project.
+struct RuntimeEntityLedger {
+    std::vector<std::string> spawned;          // created by entity.spawn
+    struct Hidden { std::string name; bool was_visible; bool had_body; bool body_enabled; };
+    std::vector<Hidden> despawned;             // hidden by entity.despawn
+};
+
+RuntimeEntityLedger &entityLedger() {
+    static RuntimeEntityLedger ledger;
+    return ledger;
+}
+
+RayTrophiSim::RigidBodyObject *findRigidObject(SceneData &scene, const std::string &name) {
+    for (auto &rb : scene.rigid_bodies) {
+        if (rb.source_name == name) return &rb;
+    }
+    return nullptr;
+}
+
+} // namespace
+
+void restoreRuntimeEntities(SceneData &scene) {
+    auto &ledger = entityLedger();
+#ifndef RT_PLAYER
+    for (auto it = ledger.spawned.rbegin(); it != ledger.spawned.rend(); ++it) {
+        rtapi::deleteObject(*it); // already gone (despawned+deleted elsewhere) => ignored
+    }
+#endif
+    for (auto it = ledger.despawned.rbegin(); it != ledger.despawned.rend(); ++it) {
+        if (auto *mesh = scene.getFlatNodeMesh(it->name)) {
+            mesh->visible = it->was_visible;
+        }
+        if (it->had_body) {
+            if (auto *rb = findRigidObject(scene, it->name)) rb->enabled = it->body_enabled;
+        }
+    }
+    if (!ledger.spawned.empty() || !ledger.despawned.empty()) {
+        g_gpu_refit_pending = true;
+    }
+    ledger = RuntimeEntityLedger{};
+}
+
+void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actions) {
+    const std::string kModule = module;
+
+    // ---- entity.spawn -------------------------------------------------------
+    // Instantiates a library prefab. Prefab mesh names are fixed by the prefab
+    // document, so `name` and `position` are forwarded as prefab PARAMETERS
+    // (name, position_x/y/z): a prefab that does not declare them rejects the
+    // call with an "unknown argument" error instead of silently ignoring it.
+    actions.push_back(
+        {"entity.spawn", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "prefab", "name", "position", "params"}, error)) {
+                 return false;
+             }
+             if (!nonEmptyString(action, "prefab")) {
+                 error = "entity_spawn_requires_prefab";
+                 return false;
+             }
+             if (action.contains("name") && !action["name"].is_string()) {
+                 error = "entity_spawn_invalid_name";
+                 return false;
+             }
+             if (!optionalVector(action, "position")) {
+                 error = "entity_spawn_invalid_position";
+                 return false;
+             }
+             if (action.contains("params")) {
+                 if (!action["params"].is_object()) {
+                     error = "entity_spawn_params_must_be_object";
+                     return false;
+                 }
+                 for (const auto &item : action["params"].items()) {
+                     if (item.value().is_structured() || item.value().is_null()) {
+                         error = "entity_spawn_params_must_be_scalar: " + item.key();
+                         return false;
+                     }
+                 }
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+#ifdef RT_PLAYER
+             (void)context;
+             error = "entity.spawn unavailable in Player (prefab library is Studio authoring)";
+             return false;
+#else
+             const auto &a = context.command.action;
+             nlohmann::json arguments =
+                 a.contains("params") ? a["params"] : nlohmann::json::object();
+             if (a.contains("name")) {
+                 arguments["name"] = a["name"];
+             }
+             if (a.contains("position")) {
+                 arguments["position_x"] = a["position"][0];
+                 arguments["position_y"] = a["position"][1];
+                 arguments["position_z"] = a["position"][2];
+             }
+             nlohmann::json output;
+             const auto result = rtapi::instantiatePrefab(nlohmann::json(nullptr), a["prefab"],
+                                                          arguments, output);
+             if (!result.ok) {
+                 error = result.error;
+                 return false;
+             }
+             if (output.contains("created") && output["created"].is_array()) {
+                 for (const auto &created : output["created"]) {
+                     if (created.is_string()) {
+                         entityLedger().spawned.push_back(created.get<std::string>());
+                     }
+                 }
+             }
+             return true;
+#endif
+         }});
+
+    // ---- entity.despawn -----------------------------------------------------
+    actions.push_back(
+        {"entity.despawn", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "entity"}, error)) {
+                 return false;
+             }
+             if (!nonEmptyString(action, "entity")) {
+                 error = "entity_despawn_requires_entity";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const std::string name = resolveEntityName(
+                 context, context.command.action["entity"].get<std::string>());
+             // Session-scoped: hide the object and take its rigid body out of the
+             // world; restoreRuntimeEntities() brings both back when the playtest
+             // stops. Deleting would destroy authored content (and an undo entry
+             // per despawn would flood the history).
+             auto *mesh = context.scene.getFlatNodeMesh(name);
+             if (!mesh) {
+                 error = "entity_not_found: " + name;
+                 return false;
+             }
+             RuntimeEntityLedger::Hidden record{name, mesh->visible, false, false};
+             if (auto *rb = findRigidObject(context.scene, name)) {
+                 record.had_body = true;
+                 record.body_enabled = rb->enabled;
+                 if (context.scene.rigid_body_system) {
+                     context.scene.rigid_body_system->destroyBodyForNode(name);
+                 }
+                 rb->enabled = false;
+             }
+             mesh->visible = false;
+             g_gpu_refit_pending = true;
+             entityLedger().despawned.push_back(std::move(record));
+             return true;
+         }});
+
+    // ---- anim.set_param / anim.trigger -------------------------------------
+    actions.push_back(
+        {"anim.set_param", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "character", "name", "value"}, error)) {
+                 return false;
+             }
+             if (!nonEmptyString(action, "character") || !nonEmptyString(action, "name")) {
+                 error = "anim_set_param_requires_character_and_name";
+                 return false;
+             }
+             if (!action.contains("value") ||
+                 !(action["value"].is_boolean() || jsonScalar(action["value"], -1e9, 1e9))) {
+                 error = "anim_set_param_value_must_be_number_or_bool";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string character =
+                 resolveEntityName(context, a["character"].get<std::string>());
+             const std::string &name = a["name"].get_ref<const std::string &>();
+             const auto result = a["value"].is_boolean()
+                 ? rtapi::setAnimGraphBool(character, name, a["value"].get<bool>())
+                 : rtapi::setAnimGraphFloat(character, name, a["value"].get<float>());
+             if (!result.ok) {
+                 error = result.error;
+                 return false;
+             }
+             return true;
+         }});
+
+    actions.push_back(
+        {"anim.trigger", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "character", "name"}, error)) {
+                 return false;
+             }
+             if (!nonEmptyString(action, "character") || !nonEmptyString(action, "name")) {
+                 error = "anim_trigger_requires_character_and_name";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const auto result = rtapi::triggerAnimGraphParam(
+                 resolveEntityName(context, a["character"].get<std::string>()),
+                 a["name"].get<std::string>());
+             if (!result.ok) {
+                 error = result.error;
+                 return false;
+             }
+             return true;
+         }});
+
+    // ---- audio.signal -------------------------------------------------------
+    // Publishes a continuous-control signal to the audio reaction layer
+    // (AudioService "signal_set"), which drives reactions whose driver is
+    // "signal" with the same key.
+    actions.push_back(
+        {"audio.signal", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "key", "value", "ttl_seconds", "position"},
+                               error)) {
+                 return false;
+             }
+             if (!nonEmptyString(action, "key") ||
+                 action["key"].get_ref<const std::string &>().size() > 256) {
+                 error = "audio_signal_requires_key";
+                 return false;
+             }
+             if (!action.contains("value") || !jsonScalar(action["value"], 0, 1e9)) {
+                 error = "audio_signal_requires_value";
+                 return false;
+             }
+             if (!optionalScalar(action, "ttl_seconds", 0, 3600) ||
+                 !optionalVector(action, "position")) {
+                 error = "audio_signal_invalid_ttl_or_position";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             try {
+                 if (!context.scene.audio) {
+                     error = "audio_service_unavailable";
+                     return false;
+                 }
+                 nlohmann::json params = {{"key", a["key"]}, {"value", a["value"]}};
+                 if (a.contains("ttl_seconds")) {
+                     params["ttl_seconds"] = a["ttl_seconds"];
+                 }
+                 if (a.contains("position")) {
+                     params["position"] = a["position"];
+                 }
+                 const auto result = context.scene.audio->invoke("signal_set", params);
+                 if (result.contains("__error") || result.contains("error")) {
+                     error = result.dump();
+                     return false;
+                 }
+                 return true;
+             } catch (const std::exception &exception) {
+                 error = exception.what();
+                 return false;
+             }
+         }});
+
+    // ---- sim.set_force_field -----------------------------------------------
+    actions.push_back(
+        {"sim.set_force_field", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "field", "enabled", "strength", "position",
+                                        "direction", "falloff_radius", "inner_radius"},
+                               error)) {
+                 return false;
+             }
+             if (!nonEmptyString(action, "field")) {
+                 error = "sim_set_force_field_requires_field";
+                 return false;
+             }
+             if (action.contains("enabled") && !action["enabled"].is_boolean()) {
+                 error = "sim_set_force_field_invalid_enabled";
+                 return false;
+             }
+             if (!optionalScalar(action, "strength", -1e6, 1e6) ||
+                 !optionalScalar(action, "falloff_radius", 0, 1e6) ||
+                 !optionalScalar(action, "inner_radius", 0, 1e6) ||
+                 !optionalVector(action, "position") || !optionalVector(action, "direction")) {
+                 error = "sim_set_force_field_invalid_value";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const std::string id = a["field"].get<std::string>();
+             rtapi::ForceFieldInfo info;
+             auto result = rtapi::getForceField(id, info);
+             if (!result.ok) {
+                 error = result.error;
+                 return false;
+             }
+             if (a.contains("enabled")) info.enabled = a["enabled"].get<bool>();
+             if (a.contains("strength")) info.strength = a["strength"].get<float>();
+             if (a.contains("falloff_radius")) info.falloff_radius = a["falloff_radius"].get<float>();
+             if (a.contains("inner_radius")) info.inner_radius = a["inner_radius"].get<float>();
+             if (a.contains("position")) info.position = toVec3(a["position"]);
+             if (a.contains("direction")) info.direction = toVec3(a["direction"]);
+             result = rtapi::updateForceField(id, info);
+             if (!result.ok) {
+                 error = result.error;
+                 return false;
+             }
+             return true;
+         }});
+
+    // ---- sim.emit_burst -----------------------------------------------------
+    // Injects `count` particles through rtapi::spawnParticle (the emitters'
+    // own burst_count is one-shot and must not be re-armed from outside).
+    actions.push_back(
+        {"sim.emit_burst", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "system", "position", "direction", "count",
+                                        "speed", "spread", "lifetime_s", "mass", "size"},
+                               error)) {
+                 return false;
+             }
+             if (!action.contains("position") || !jsonVector(action["position"], 3, -1e7, 1e7)) {
+                 error = "sim_emit_burst_requires_position";
+                 return false;
+             }
+             if (action.contains("system") && !action["system"].is_string()) {
+                 error = "sim_emit_burst_invalid_system";
+                 return false;
+             }
+             if (!optionalVector(action, "direction") ||
+                 !optionalScalar(action, "count", 1, 512) ||
+                 !optionalScalar(action, "speed", 0, 1e4) ||
+                 !optionalScalar(action, "spread", 0, 10) ||
+                 !optionalScalar(action, "lifetime_s", 0.01, 3600) ||
+                 !optionalScalar(action, "mass", 1e-6, 1e6) ||
+                 !optionalScalar(action, "size", 1e-4, 100)) {
+                 error = "sim_emit_burst_invalid_value";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             rtapi::ParticleSystemRef system;
+             if (a.contains("system")) {
+                 system.index_or_name = a["system"].get<std::string>();
+             }
+             const Vec3 origin = toVec3(a["position"]);
+             float dx = 0.0f, dy = 1.0f, dz = 0.0f;
+             if (a.contains("direction")) {
+                 dx = a["direction"][0].get<float>();
+                 dy = a["direction"][1].get<float>();
+                 dz = a["direction"][2].get<float>();
+             }
+             const float length = std::sqrt(dx * dx + dy * dy + dz * dz);
+             if (!(length > 1e-6f)) {
+                 error = "sim_emit_burst_zero_direction";
+                 return false;
+             }
+             dx /= length; dy /= length; dz /= length;
+             const int count = a.contains("count") ? static_cast<int>(a["count"].get<double>()) : 16;
+             const float speed = a.value("speed", 2.0f);
+             const float spread = a.value("spread", 0.35f);
+             const float lifetime = a.value("lifetime_s", 4.0f);
+             const float mass = a.value("mass", 1.0f);
+             const float size = a.value("size", 0.05f);
+             std::mt19937 rng(static_cast<std::uint32_t>(count * 2654435761u));
+             std::uniform_real_distribution<float> jitter(-1.0f, 1.0f);
+             for (int i = 0; i < count; ++i) {
+                 float vx = dx + jitter(rng) * spread;
+                 float vy = dy + jitter(rng) * spread;
+                 float vz = dz + jitter(rng) * spread;
+                 const float vl = std::sqrt(vx * vx + vy * vy + vz * vz);
+                 if (vl > 1e-6f) {
+                     vx /= vl; vy /= vl; vz /= vl;
+                 }
+                 int index = -1;
+                 const auto result = rtapi::spawnParticle(
+                     origin, Vec3(vx * speed, vy * speed, vz * speed), lifetime, mass, size,
+                     index, system);
+                 if (!result.ok) {
+                     error = result.error;
+                     return false;
+                 }
+             }
+             return true;
+         }});
+
+    // ---- weather.set_climate ------------------------------------------------
+    actions.push_back(
+        {"weather.set_climate", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "surface_temperature_k", "lapse_rate_k_per_m",
+                                        "surface_relative_humidity", "surface_pressure_pa",
+                                        "wind_direction", "wind_speed_mps", "instability"},
+                               error)) {
+                 return false;
+             }
+             if (action.size() <= 1) {
+                 error = "weather_set_climate_requires_a_field";
+                 return false;
+             }
+             if (!optionalScalar(action, "surface_temperature_k", 150, 400) ||
+                 !optionalScalar(action, "lapse_rate_k_per_m", -0.1, 0.1) ||
+                 !optionalScalar(action, "surface_relative_humidity", 0, 1) ||
+                 !optionalScalar(action, "surface_pressure_pa", 1000, 200000) ||
+                 !optionalScalar(action, "wind_speed_mps", 0, 200) ||
+                 !optionalScalar(action, "instability", 0, 1) ||
+                 !optionalVector(action, "wind_direction")) {
+                 error = "weather_set_climate_invalid_value";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             float temperature = 0, lapse = 0, humidity = 0, pressure = 0, wind_speed = 0,
+                   instability = 0;
+             Vec3 wind_direction;
+             rtapi::WorldClimateUpdate update;
+             if (a.contains("surface_temperature_k")) {
+                 temperature = a["surface_temperature_k"].get<float>();
+                 update.surface_temperature_k = &temperature;
+             }
+             if (a.contains("lapse_rate_k_per_m")) {
+                 lapse = a["lapse_rate_k_per_m"].get<float>();
+                 update.lapse_rate_k_per_m = &lapse;
+             }
+             if (a.contains("surface_relative_humidity")) {
+                 humidity = a["surface_relative_humidity"].get<float>();
+                 update.surface_relative_humidity = &humidity;
+             }
+             if (a.contains("surface_pressure_pa")) {
+                 pressure = a["surface_pressure_pa"].get<float>();
+                 update.surface_pressure_pa = &pressure;
+             }
+             if (a.contains("wind_direction")) {
+                 wind_direction = toVec3(a["wind_direction"]);
+                 update.wind_direction = &wind_direction;
+             }
+             if (a.contains("wind_speed_mps")) {
+                 wind_speed = a["wind_speed_mps"].get<float>();
+                 update.wind_speed_mps = &wind_speed;
+             }
+             if (a.contains("instability")) {
+                 instability = a["instability"].get<float>();
+                 update.instability = &instability;
+             }
+             const auto result = rtapi::updateWorldClimate(update);
+             if (!result.ok) {
+                 error = result.error;
+                 return false;
+             }
+             return true;
+         }});
+
+    // ---- msf.ignite ----------------------------------------------------------
+    // One-shot ignition: a short Thermal pulse on the surfaces near `position`
+    // (radius required: ignition is a coverage condition) or on the whole
+    // object named by `entity`.
+    actions.push_back(
+        {"msf.ignite", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "position", "entity", "radius", "delta_kelvin",
+                                        "duration_s"},
+                               error)) {
+                 return false;
+             }
+             const bool hasPosition = action.contains("position");
+             const bool hasEntity = action.contains("entity");
+             if (hasPosition == hasEntity) {
+                 error = "msf_ignite_requires_exactly_one_of_position_or_entity";
+                 return false;
+             }
+             if (hasEntity && !nonEmptyString(action, "entity")) {
+                 error = "msf_ignite_invalid_entity";
+                 return false;
+             }
+             if (hasPosition && !optionalVector(action, "position")) {
+                 error = "msf_ignite_invalid_position";
+                 return false;
+             }
+             if (!optionalScalar(action, "radius", 0, 1e4) ||
+                 !optionalScalar(action, "delta_kelvin", 1, 5000) ||
+                 !optionalScalar(action, "duration_s", 0.01, 600)) {
+                 error = "msf_ignite_invalid_value";
+                 return false;
+             }
+             if (hasPosition && !(action.contains("radius") && action["radius"].is_number() &&
+                                  action["radius"].get<double>() > 0.0)) {
+                 error = "msf_ignite_position_requires_positive_radius";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             rtapi::MsfIgniteRequest request;
+             if (a.contains("position")) {
+                 request.has_position = true;
+                 request.position = toVec3(a["position"]);
+             }
+             if (a.contains("entity")) request.entity = a["entity"].get<std::string>();
+             if (a.contains("radius")) request.radius = a["radius"].get<float>();
+             if (a.contains("delta_kelvin")) request.delta_kelvin = a["delta_kelvin"].get<float>();
+             if (a.contains("duration_s")) request.duration_s = a["duration_s"].get<float>();
+             rtapi::MsfIgniteInfo info;
+             const auto result = rtapi::msfIgnite(request, info);
+             if (!result.ok) {
+                 error = result.error;
+                 return false;
+             }
+             return true;
+         }});
+
+    // ---- weather.trigger_lightning ------------------------------------------
+    // One flash at the current cloud time. `position` aims a ground strike
+    // (x, z used); `intensity` multiplies lightning.intensity.
+    actions.push_back(
+        {"weather.trigger_lightning", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "position", "intensity"}, error)) {
+                 return false;
+             }
+             if (!optionalVector(action, "position") ||
+                 !optionalScalar(action, "intensity", 0.001, 1000)) {
+                 error = "weather_trigger_lightning_invalid_value";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             rtapi::LightningStrikeRequest request;
+             if (a.contains("position")) {
+                 request.has_position = true;
+                 request.position = toVec3(a["position"]);
+             }
+             if (a.contains("intensity")) request.intensity = a["intensity"].get<float>();
+             rtapi::LightningStrikeInfo info;
+             const auto result = rtapi::triggerLightning(request, info);
+             if (!result.ok) {
+                 error = result.error;
+                 return false;
+             }
+             return true;
+         }});
+
+    // ---- physics.set_constraint_motor --------------------------------------
+    // Depends on RigidBodySystem::setConstraintMotor(id, mode, target, error),
+    // being added by another agent; this file compiles once it exists.
+    actions.push_back(
+        {"physics.set_constraint_motor", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "constraint", "mode", "target"}, error)) {
+                 return false;
+             }
+             if (!nonEmptyString(action, "constraint")) {
+                 error = "constraint_motor_requires_constraint";
+                 return false;
+             }
+             if (!action.contains("mode") || !action["mode"].is_string()) {
+                 error = "constraint_motor_requires_mode";
+                 return false;
+             }
+             const std::string &mode = action["mode"].get_ref<const std::string &>();
+             if (mode != "off" && mode != "velocity" && mode != "position") {
+                 error = "constraint_motor_invalid_mode: " + mode;
+                 return false;
+             }
+             if (mode != "off" &&
+                 (!action.contains("target") || !jsonScalar(action["target"], -1e6, 1e6))) {
+                 error = "constraint_motor_requires_target";
+                 return false;
+             }
+             if (mode == "off" && !optionalScalar(action, "target", -1e6, 1e6)) {
+                 error = "constraint_motor_invalid_target";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             if (!context.scene.rigid_body_system) {
+                 error = "rigid_body_system_unavailable";
+                 return false;
+             }
+             using Mode = RayTrophiSim::JoltIntegration::JoltMotorMode;
+             const std::string &mode_name = a["mode"].get_ref<const std::string &>();
+             const Mode mode = mode_name == "velocity"   ? Mode::Velocity
+                               : mode_name == "position" ? Mode::Position
+                                                         : Mode::Off;
+             const float target = a.contains("target") ? a["target"].get<float>() : 0.0f;
+             return context.scene.rigid_body_system->setConstraintMotor(
+                 a["constraint"].get<std::string>(), mode, target, error);
+         }});
+
+    // ---- scene.load ---------------------------------------------------------
+    // Level transition. Records a request; the Player loads it on a later frame
+    // and keeps the Blackboard persistent scope. Studio only reports it.
+    actions.push_back(
+        {"scene.load", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "path", "spawn"}, error)) {
+                 return false;
+             }
+             if (!nonEmptyString(action, "path")) {
+                 error = "scene_load_requires_path";
+                 return false;
+             }
+             if (action.contains("spawn") && !action["spawn"].is_null() &&
+                 !jsonVector(action["spawn"], 3, -1e7, 1e7)) {
+                 error = "scene_load_invalid_spawn";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             nlohmann::json output;
+             return requestSceneLoad(a["path"].get<std::string>(),
+                                     a.contains("spawn") ? a["spawn"] : nlohmann::json(),
+                                     output, error);
+         }});
+
+    // ---- game.save / game.load ---------------------------------------------
+    // Progress slots (Blackboard persistent scope + scene path), separate from
+    // the project file.
+    for (const char *type : {"game.save", "game.load"}) {
+        const bool saving = std::string(type) == "game.save";
+        actions.push_back(
+            {type, kModule,
+             [saving](nlohmann::json &action, std::string &error) {
+                 if (!jsonOnlyKeys(action, {"type", "slot"}, error)) {
+                     return false;
+                 }
+                 if (!nonEmptyString(action, "slot") ||
+                     !validSlotName(action["slot"].get<std::string>())) {
+                     error = saving ? "game_save_invalid_slot" : "game_load_invalid_slot";
+                     return false;
+                 }
+                 return true;
+             },
+             [saving](ActionContext &context, std::string &error) {
+                 nlohmann::json output;
+                 const std::string slot = context.command.action["slot"].get<std::string>();
+                 return saving ? saveProgress(slot, output, error)
+                               : loadProgress(slot, output, error);
+             }});
+    }
+}
+
+} // namespace Game

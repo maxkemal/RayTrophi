@@ -5086,7 +5086,10 @@ int main(int argc, char* argv[]) try {
                         static float last_wind_time = -1.0f;
                         
 
-                        if ((should_update_animation || (timeline_playing && timeline_drives_wind)) &&
+                        // Playtest: wind follows the game clock every frame like the
+                        // Player (RuntimeFrameStep), not only while the timeline plays.
+                        if ((should_update_animation || (timeline_playing && timeline_drives_wind) ||
+                             Game::playtestActive()) &&
                             std::abs(time - last_wind_time) > 0.001f) {
                             FoliageWindUpdateStats wind_stats = ray_renderer.updateWind(scene, time);
                             wind_active = wind_stats.any_cpu_update || wind_stats.gpu_deform_applied;
@@ -7071,7 +7074,19 @@ int main(int argc, char* argv[]) try {
                 // Brush hover / UI interaction → ~60 FPS
                 std::this_thread::sleep_for(std::chrono::milliseconds(16));
             }
-            // tier0: full speed, no sleep
+            // tier0: full speed, no sleep -- except a running Playtest, which is
+            // paced like the Player's default (60 Hz). Unpaced, an empty scene
+            // spun the game clock at ~1.8 kHz (0.5 ms frames, a core burned and
+            // every frame-count dependent rule/trace behaving unlike the Player).
+            static auto s_playtest_frame = std::chrono::steady_clock::now();
+            const auto& pace_playtest = Game::playtest();
+            if (!tier2_light && !tier1_interact && pace_playtest.active && !pace_playtest.paused) {
+                const auto next = s_playtest_frame + std::chrono::microseconds(16667);
+                if (std::chrono::steady_clock::now() < next) {
+                    std::this_thread::sleep_until(next);
+                }
+            }
+            s_playtest_frame = std::chrono::steady_clock::now();
         }
         
         // ===========================================================================

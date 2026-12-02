@@ -2180,7 +2180,10 @@ void SceneUI::drawHairTabContent(UIContext& ctx)
 // ─────────────────────────────────────────────────────────────────────────────
 void SceneUI::drawDockSpaceHost(UIContext& ctx)
 {
-    if (!docking_enabled) return;
+    if (!docking_enabled) {
+        right_dock_inset = 0.0f;
+        return;
+    }
 
     ImGuiIO& io = ImGui::GetIO();
     const float menu_height = getMainMenuReservedHeight();
@@ -2209,7 +2212,7 @@ void SceneUI::drawDockSpaceHost(UIContext& ctx)
     // NOTE: bump this string whenever the default layout changes — a new id has no
     // persisted node in imgui.ini, so the correct default rebuilds and any stale
     // user layout (e.g. an old full-width bottom panel) is discarded automatically.
-    const ImGuiID dockspace_id = ImGui::GetID("RayTrophiDockSpace_v3");
+    const ImGuiID dockspace_id = ImGui::GetID("RayTrophiDockSpace_v4");
     this->dockspace_id = dockspace_id;
 
     // (Re)build the default layout once, or when the user requests a reset.
@@ -2222,26 +2225,33 @@ void SceneUI::drawDockSpaceHost(UIContext& ctx)
 
         const float left_ratio = (host_size.x > 1.0f)
             ? std::clamp(side_panel_width / host_size.x, 0.12f, 0.45f) : 0.22f;
+        const float right_ratio = (host_size.x > 1.0f)
+            ? std::clamp(320.0f / host_size.x, 0.14f, 0.30f) : 0.20f;
         const float bottom_ratio = (host_size.y > 1.0f)
             ? std::clamp(bottom_panel_height / host_size.y, 0.12f, 0.50f) : 0.26f;
 
         ImGuiID dock_main = dockspace_id;
         ImGuiID dock_left = ImGui::DockBuilderSplitNode(dock_main, ImGuiDir_Left, left_ratio, nullptr, &dock_main);
+        ImGuiID dock_right = ImGui::DockBuilderSplitNode(dock_main, ImGuiDir_Right, right_ratio, nullptr, &dock_main);
         ImGuiID dock_bottom = ImGui::DockBuilderSplitNode(dock_main, ImGuiDir_Down, bottom_ratio, nullptr, &dock_main);
 
         ImGui::DockBuilderDockWindow("Properties", dock_left);
         ImGui::DockBuilderDockWindow("Agent Chat", dock_left);
+        ImGui::DockBuilderDockWindow("Game Inspector", dock_right);
+        ImGui::DockBuilderDockWindow("Audio Inspector", dock_right);
         ImGui::DockBuilderDockWindow("Timeline", dock_bottom);
         ImGui::DockBuilderDockWindow("Console", dock_bottom);
         ImGui::DockBuilderDockWindow("Terrain Graph", dock_bottom);
         ImGui::DockBuilderDockWindow("Geometry Graph", dock_bottom);
         ImGui::DockBuilderDockWindow("AnimGraph", dock_bottom);
         ImGui::DockBuilderDockWindow("Asset Browser", dock_bottom);
+        ImGui::DockBuilderDockWindow("Game Editors", dock_bottom);
         ImGui::DockBuilderFinish(dockspace_id);
         dock_bottom_id = dock_bottom;
+        dock_right_id = dock_right;
     } else {
         // Fallback: scan active bottom windows to retrieve dock_bottom_id when loaded from ini
-        for (const char* name : {"Timeline", "Console", "Terrain Graph", "Geometry Graph", "AnimGraph", "Asset Browser"}) {
+        for (const char* name : {"Timeline", "Console", "Terrain Graph", "Geometry Graph", "AnimGraph", "Asset Browser", "Game Editors"}) {
             ImGuiWindow* win = ImGui::FindWindowByName(name);
             if (win && win->DockNode) {
                 ImGuiDockNode* node = win->DockNode;
@@ -2252,6 +2262,14 @@ void SceneUI::drawDockSpaceHost(UIContext& ctx)
                     dock_bottom_id = node->ID;
                     break;
                 }
+            }
+        }
+        // Fallback: scan active right contextual windows to retrieve dock_right_id
+        for (const char* name : {"Game Inspector", "Audio Inspector"}) {
+            ImGuiWindow* win = ImGui::FindWindowByName(name);
+            if (win && win->DockNode && !win->DockNode->IsCentralNode()) {
+                dock_right_id = win->DockNode->ID;
+                break;
             }
         }
     }
@@ -2266,13 +2284,18 @@ void SceneUI::drawDockSpaceHost(UIContext& ctx)
 
     // Keep viewport picking / gizmos / overlays aligned: the central (empty) node IS
     // the 3D viewport region, so mirror its rect into the legacy offset members.
+    right_dock_inset = 0.0f;
     if (ImGuiDockNode* central = ImGui::DockBuilderGetCentralNode(dockspace_id)) {
         const float left_inset = (std::max)(0.0f, central->Pos.x);
+        const float central_right = central->Pos.x + central->Size.x;
+        const float host_right = host_pos.x + host_size.x;
         const float central_bottom = central->Pos.y + central->Size.y;
         const float host_bottom = host_pos.y + host_size.y;
 
         if (showSidePanel)
             side_panel_width = left_inset;
+
+        right_dock_inset = (std::max)(0.0f, host_right - central_right);
 
         const float derived_bottom = (std::max)(0.0f, host_bottom - central_bottom);
         if (derived_bottom > 1.0f) {
@@ -2415,7 +2438,11 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
 
         auto drawTabButton = [&](int index, UIWidgets::IconType icon, const char* tooltip) {
             bool is_active = (active_properties_tab == index);
-            static float hover_anim[16] = {};
+            constexpr int kPropertyTabCount = 17;
+            if (index < 0 || index >= kPropertyTabCount) {
+                return;
+            }
+            static float hover_anim[kPropertyTabCount] = {};
             ImGui::PushID(index);
             
             const float size = (std::max)(28.0f, sidebar_width - 8.0f);
@@ -2458,8 +2485,8 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
             }
 
             // Flat invisible button for interaction
-            static float hold_timers[16] = {};
-            static float flash_timers[16] = {};
+            static float hold_timers[kPropertyTabCount] = {};
+            static float flash_timers[kPropertyTabCount] = {};
 
             if (flash_timers[index] > 0.0f) {
                 flash_timers[index] -= ImGui::GetIO().DeltaTime * 2.0f;
@@ -3727,7 +3754,9 @@ void SceneUI::draw(UIContext& ctx)
 
     // Host the dockable layout (no-op when docking_enabled is false).
     drawDockSpaceHost(ctx);
-    GameToolsUI::draw(docking_enabled ? dock_bottom_id : 0);
+    GameToolsUI::draw(docking_enabled ? dock_bottom_id : 0,
+                      docking_enabled ? dock_right_id : 0,
+                      docking_enabled ? dockspace_id : 0, active_properties_tab == 16);
 
     float left_offset = 0.0f;
     drawPanels(ctx);
@@ -3746,6 +3775,8 @@ void SceneUI::draw(UIContext& ctx)
 
     bool gizmo_hit = drawOverlays(ctx);
     GameToolsUI::drawViewportDebug(ctx);
+    GameToolsUI::drawPlaytestHud(docking_enabled ? dockspace_id : 0, left_offset,
+                                 getMainMenuReservedHeight(), vp_height - 24.0f);
     
     // --- ANIMATION UPDATE ---
     processAnimations(ctx);

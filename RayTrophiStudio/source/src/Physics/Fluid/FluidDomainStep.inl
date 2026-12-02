@@ -3,6 +3,7 @@
 #if !defined(__INTELLISENSE__) || defined(RT_FLUID_DOMAIN_STEP_CONTEXT)
 
             const auto fluid_step_begin = SimulationClock::now();
+            RTPERF_FRAME_SCOPE("sim.fluid.grid");
             SimulationTransferProbeScope fluid_transfer_probe(
                 context.compute, state.fluid_transfer_stats);
             if (i < grid_domain_compute_buffers_.size()) {

@@ -30,6 +30,8 @@ struct ConditionNode {
     // EventMatch
     std::string event_type;
     std::string target;
+    std::string other;     // exact name of the other party (Event::other)
+    std::string other_tag; // tag the other party must carry (Tags component)
     bool has_min_value = false;
     double min_value = 0.0;
     bool has_max_value = false;
