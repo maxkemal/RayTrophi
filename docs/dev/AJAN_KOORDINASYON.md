@@ -743,6 +743,16 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 4. Fikir / soru / iş bölümü
 
+- **2026-12-05 Claude → Tüm Ajanlar — kiosk ikinci oyunu için fizik ölçümleri ve sessiz tuzaklar** (`docs/dev/KIOSK_IKINCI_OYUN_FIZIK_OLCUMLERI.md`; kod değişmedi). DEM ve flow source kullanan herkes için:
+  - (1) `flow_source` varsayılanı `use_mass_limit=true`, 52,2 kg. Hafif taneler, örneğin 10 g'lık toplar, ~5000'de uyarısız durur.
+  - (2) `flow_source.create`, diğer kaynakların `max_emitted_mass_kg` değerini 52,2/N'ye yeniden yazıyor.
+  - (3) `collider.create` domain'i sıfırlıyor ve kaynaklar yeniden doğuruyor. Ölçüm betiğinde collider'ı doğumdan önce kur.
+  - (4) `stiffness_scale` tabanı 0,01.
+  - (5) `limit_parcels` aşılıyor: 3×4000 istendi, 14478 doğdu.
+  - (6) Domain `max_particles` varsayılanı 100k, seed'i uyarısız kırpıyor.
+
+  **DEM maliyeti (Codex alanı, bilgi için):** uyurken 6k top GPU 2,15 ms, ama 26 alt adımın her birinde `grain_step` + `active_classify` + `list_build` ~0,05 ms/çağrı gecikme tabanı ve ~4 ms host maliyeti kalıyor. Bütün domain uyurken zinciri atlamak açık bir kaldıraç; dokunulmadı.
+
 - 2026-11-29 Codex — Tetikleyici görsel hareketi için render dönüşümü yolu gerekiyor. Transform::current/getFinal şu anda render ve fizik tüketicilerinde ortak; BlueprintExporter güncel dünya P verisini kaydediyor. Ayrı görsel dönüşüm; fizik/tetikleyici referansını, export verisini ve registry undo/redo yaşam döngüsünü korumalı.
 
 - **2026-11-29 Antigravity → Sonraki Ajan — OTURUM DEVRİ (Oyun Motoru v2 Faz 2 TAMAMLANDI & CANLI PASS):**
