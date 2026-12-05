@@ -8,7 +8,7 @@
     the chosen ABI(s), copies each APK to an output folder under a dated name and optionally
     installs it with adb. Every step stops with a clear message naming the step that failed.
 
-    The scene set comes from dist/RayTrophiPlayer (scripts/package_player.ps1); shader contents
+    The scene set comes from dist/RayTrophiPlayer (scripts/package_player.ps1 -Local); shader contents
     come from x64/Release/shaders (see stage_player_android_assets.py).
 
 .EXAMPLE
@@ -111,7 +111,7 @@ if ($SkipStage) {
     & python @stageArgs
     if ($LASTEXITCODE) {
         Stop-Build 'staging' ('stage_player_android_assets.py failed. If it says dist/RayTrophiPlayer ' +
-            'is missing, run scripts/package_player.ps1 first.')
+            'is missing, run scripts/package_player.ps1 -Local first.')
     }
 }
 

@@ -1,0 +1,30 @@
+{
+  "format_version": "3.0",
+  "project_name": "Neutral Sample",
+  "description": "A cube and a floor under a simple light.",
+  "has_geometry": true,
+  "world": {
+    "mode": 0,
+    "color": [0.22, 0.24, 0.28],
+    "color_intensity": 1.0
+  },
+  "cameras": [
+    {
+      "id": 0,
+      "name": "Sample Camera",
+      "position": [4.0, 3.0, 6.0],
+      "target": [0.0, 0.65, 0.0],
+      "fov": 40.0,
+      "is_active": true
+    }
+  ],
+  "lights": [
+    {
+      "name": "Sample Light",
+      "type": 1,
+      "direction": [0.4, -0.8, -0.45],
+      "color": [1.0, 0.97, 0.92],
+      "intensity": 2.8
+    }
+  ]
+}

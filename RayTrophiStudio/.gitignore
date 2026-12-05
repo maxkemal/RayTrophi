@@ -22,6 +22,7 @@ x64/
 *.log
 *.txt
 *.bin
+!/assets/scenes/default/neutral_sample.rtp.bin
 !README.txt
 !CMakeLists.txt
 

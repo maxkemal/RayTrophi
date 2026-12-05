@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Builds a self-contained RayTrophi Player folder (and optional zip) from the
-  current Release output and a list of .rtp scenes.
+  current Release output. The default is the public Player and its neutral scene.
 
 .DESCRIPTION
   Layout of the package:
@@ -24,18 +24,18 @@
 .EXAMPLE
   .\scripts\package_player.ps1
   .\scripts\package_player.ps1 -Zip
-  .\scripts\package_player.ps1 -Scenes 'RayTrophiStudio\assets\scenes\a\a.rtp' -OutDir dist\Test
+  .\scripts\package_player.ps1 -Local -Zip
+  .\scripts\package_player.ps1 -Local -Scenes 'path\to\game.rtp'
 #>
 [CmdletBinding()]
 param(
     # Scene order determines the order of cards in the library.
-    [string[]]$Scenes = @(
-        'RayTrophiStudio\assets\scenes\hidden-pictures\hidden_pictures_oval_toys.rtp'
-    ),
+    [string[]]$Scenes,
     # Display names for the F6 list, same order as -Scenes. Empty = file name.
-    [string[]]$SceneNames = @('Gizli Resimler'),
-    # Canonical shared output. Use other destinations only for explicit diagnostics.
-    [string]$OutDir = 'dist\RayTrophiPlayer',
+    [string[]]$SceneNames,
+    [switch]$Local,
+    [string]$OutDir,
+    [string]$ReleaseDir = 'x64\Release',
     [switch]$Zip,
     # Leave the scenes' embedded audio out (third-party clips without a
     # confirmed licence live there; see commit d1c1709a).
@@ -49,13 +49,50 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$release = Join-Path $repo 'x64\Release'
+$release = if ([IO.Path]::IsPathRooted($ReleaseDir)) { $ReleaseDir } else {
+    Join-Path $repo $ReleaseDir
+}
+$release = [IO.Path]::GetFullPath($release)
 $exe = Join-Path $release 'RayTrophiPlayer.exe'
+$publicOutput = [IO.Path]::GetFullPath((Join-Path $repo 'dist\RayTrophiPlayerPublic'))
+$publicPackage = -not $Local
+if ($publicPackage) {
+    if ($PSBoundParameters.ContainsKey('Scenes') -or $PSBoundParameters.ContainsKey('SceneNames')) {
+        throw 'Custom scenes require -Local. The public Player always ships the neutral sample.'
+    }
+    if (-not $OutDir) { $OutDir = $publicOutput }
+    $Scenes = @('RayTrophiStudio\assets\scenes\default\neutral_sample.rtp')
+    $SceneNames = @('Neutral Sample')
+    $NoSceneAudio = $true
+    $NoPerception = $true
+} else {
+    if (-not $OutDir) { $OutDir = 'dist\RayTrophiPlayer' }
+    if (-not $PSBoundParameters.ContainsKey('Scenes')) {
+        $Scenes = @('RayTrophiStudio\assets\scenes\hidden-pictures\hidden_pictures_oval_toys.rtp')
+        if (-not $PSBoundParameters.ContainsKey('SceneNames')) { $SceneNames = @('Gizli Resimler') }
+    }
+}
 $out = if ([System.IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $repo $OutDir }
 $packageTarget = [IO.Path]::GetFullPath($out)
+if ($publicPackage -and $packageTarget -ne $publicOutput) {
+    throw 'The public Player output is dist/RayTrophiPlayerPublic.'
+}
+if (-not $publicPackage -and ($packageTarget -eq $publicOutput -or
+    $packageTarget.StartsWith($publicOutput + '\', [StringComparison]::OrdinalIgnoreCase))) {
+    throw 'The public Player output is reserved for the neutral package.'
+}
 $marker = '.raytrophi_player_package'
+$dumpbin = $null
 $warnings = New-Object System.Collections.Generic.List[string]
 function Warn([string]$m) { $warnings.Add($m); Write-Warning $m }
+
+function Assert-PublicPlayer([string]$Path) {
+    if (-not $dumpbin) { throw 'dumpbin is required to verify a public Player build.' }
+    $exports = & $dumpbin.FullName /nologo /exports $Path
+    if ($LASTEXITCODE -ne 0 -or -not ($exports -match '\bRayTrophiPublicPlayerV1\s*$')) {
+        throw 'Public package requires a new Player x64 Release build from a source tree without the private game module. Use -ReleaseDir to select that build.'
+    }
+}
 
 function Get-ScenePackageReference([string]$Root, [string]$Path, [string]$Label) {
     if ([IO.Path]::IsPathRooted($Path) -or $Path.Contains(':')) {
@@ -150,6 +187,13 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
 if (-not $ShaderInventoryOnly) {
     if ($Scenes.Count -lt 1) { throw 'At least one scene is required.' }
     $scenePlans = @($Scenes | ForEach-Object { Get-ScenePackagePlan $_ })
+    if ($publicPackage) {
+        $sample = $scenePlans[0]
+        if ($sample.Distribution -or $sample.References.Count -gt 0 -or $sample.Document.game_design -or
+            $sample.Document.audio) {
+            throw 'The public sample must be self-contained and contain only neutral scene data.'
+        }
+    }
     $seenPaths = @{}
     $seenFolders = @{}
     foreach ($plan in $scenePlans) {
@@ -168,7 +212,7 @@ if (-not $ShaderInventoryOnly) {
             [PSCustomObject]@{
                 project = $_.Project; destination = $_.LibraryPath
                 references = @($_.References | ForEach-Object Path)
-                game_design_fields = @($_.Document.game_design.PSObject.Properties | ForEach-Object Name)
+                game_design_fields = @($_.Document.game_design.PSObject.Properties | ForEach-Object Name | Where-Object { $_ })
             }
         } | ConvertTo-Json -Depth 5
         return
@@ -219,6 +263,9 @@ if ($ShaderInventoryOnly) {
 
 # --- 0. Sanity ---------------------------------------------------------------
 if (-not (Test-Path $exe)) { throw "Player exe not found: $exe (build RayTrophiPlayer first)" }
+$dumpbin = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' -ErrorAction SilentlyContinue |
+    Sort-Object FullName -Descending | Select-Object -First 1
+if ($publicPackage) { Assert-PublicPlayer $exe }
 $exeTime = (Get-Item $exe).LastWriteTime
 $playerMain = Join-Path $repo 'RayTrophiStudio\source\src\Core\PlayerMain.cpp'
 if ((Test-Path $playerMain) -and (Get-Item $playerMain).LastWriteTime -gt $exeTime) {
@@ -237,8 +284,6 @@ New-Item -ItemType Directory -Force $out | Out-Null
 Set-Content -Path (Join-Path $out $marker) -Value "made by scripts/package_player.ps1 $(Get-Date -Format s)" -Encoding ascii
 
 # --- 1. Exe + DLLs it loads (transitive, from x64\Release) ---------------------
-$dumpbin = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' -ErrorAction SilentlyContinue |
-    Sort-Object FullName -Descending | Select-Object -First 1
 $fallbackDlls = @('SDL2.dll', 'SDL2_image.dll', 'openvdb.dll', 'Imath-3_1.dll', 'tbb12.dll', 'blosc.dll',
                   'zlib1.dll', 'lz4.dll', 'snappy.dll', 'zstd.dll', 'libssl-3-x64.dll', 'libcrypto-3-x64.dll')
 $localDlls = @{}
@@ -268,6 +313,7 @@ if ($dumpbin) {
     }
 }
 Copy-Item $exe $out
+if ($publicPackage) { Assert-PublicPlayer (Join-Path $out 'RayTrophiPlayer.exe') }
 foreach ($p in $localDlls.Values) { Copy-Item $p $out }
 $fsrDll = Join-Path $release 'amd_fidelityfx_vk.dll'
 $fsrLicense = Join-Path $release 'FidelityFX-LICENSE.txt'
@@ -325,6 +371,13 @@ for ($i = 0; $i -lt $Scenes.Count; $i++) {
     $src = $plan.Source
     $file = $plan.File
     $stem = $plan.Stem
+    if ($publicPackage) {
+        $dst = Join-Path $out (Split-Path -Parent $plan.LibraryPath)
+        New-Item -ItemType Directory -Force $dst | Out-Null
+        Copy-Item -LiteralPath $rtp, "$rtp.bin", "$rtp.shared" -Destination $dst
+        $listEntries += [ordered]@{ name = $SceneNames[$i]; path = $plan.LibraryPath }
+        continue
+    }
     # A save in progress (or a failed one) leaves .tmp siblings: the copy could be half old.
     $tmp = Get-ChildItem $src -Filter "$file*.tmp" -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -ge (Get-Item $rtp).LastWriteTime }
@@ -401,15 +454,38 @@ if ($sourceAssets.Count -ne 0) {
 $defaults = [ordered]@{ version = 1; roots = @('scenes'); locale = 'tr'; appearance = 'camera' }
 [IO.File]::WriteAllText((Join-Path $out 'player_operator.json'),
     ($defaults | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
-$listJson = [ordered]@{ scenes = $listEntries } | ConvertTo-Json -Depth 4
+$library = [ordered]@{ scenes = $listEntries }
+if ($publicPackage) { $library.startup_scene = $listEntries[0].path }
+$listJson = $library | ConvertTo-Json -Depth 4
 [System.IO.File]::WriteAllText((Join-Path $out 'player_scenes.json'), $listJson, (New-Object System.Text.UTF8Encoding($false)))
 
 # --- 5. Licences + readme ---------------------------------------------------------
 $assets = Join-Path $repo 'RayTrophiStudio\assets'
 if (Test-Path (Join-Path $assets 'licenses')) { Copy-Item (Join-Path $assets 'licenses') (Join-Path $out 'licenses') -Recurse }
 if (Test-Path (Join-Path $assets 'THIRD_PARTY_ASSETS.md')) { Copy-Item (Join-Path $assets 'THIRD_PARTY_ASSETS.md') $out }
+Copy-Item -LiteralPath (Join-Path $repo 'RayTrophiStudio\source\LICENSE') -Destination (Join-Path $out 'LICENSE.txt')
+$notices = Get-Content -LiteralPath (Join-Path $repo 'LICENSE.txt') -Raw
+if ($notices -notmatch '(?ms)^Third-party components\r?\n.*\z') { throw 'Missing dependency notices.' }
+Set-Content -LiteralPath (Join-Path $out 'THIRD_PARTY_NOTICES.txt') -Value $Matches[0] -Encoding utf8
 $playerExeHash = (Get-FileHash -LiteralPath (Join-Path $out 'RayTrophiPlayer.exe') -Algorithm SHA256).Hash
-$readme = @"
+$readme = if ($publicPackage) {
+@"
+RayTrophi Player
+================
+Extract the package to a writable folder and start RayTrophiPlayer.exe.
+The Player opens the Neutral Sample with its cube, floor, camera and light.
+F6 opens the project library. F2 opens the operator console.
+F11 toggles fullscreen. F5 switches to the debug camera.
+
+Requires Windows x64, a Vulkan-capable GPU and a current driver.
+The bundled Visual C++ redistributable is in redist if Windows requires it.
+The camera bridge is distributed separately.
+See LICENSE.txt and THIRD_PARTY_NOTICES.txt for licensing.
+
+Packaged Player EXE SHA-256: $playerExeHash
+"@
+} else {
+@"
 RayTrophi Player
 ================
 Run RayTrophiPlayer.exe. With multiple bundled games, select a card in the library.
@@ -443,6 +519,7 @@ Vulkan 1.2 candidate test
   StartupCrashStack.txt. Do not send the entire folder.
   Packaged Player EXE SHA-256: $playerExeHash
 "@
+}
 Set-Content -Path (Join-Path $out 'README.txt') -Value $readme -Encoding utf8
 
 # --- 6. External perception runtime (no Python link in Player) ------------------
@@ -471,7 +548,9 @@ Perception runtime
 $manifest = [ordered]@{
     schema = 1
     generated_at = (Get-Date -Format o)
-    canonical_output = 'dist/RayTrophiPlayer'
+    canonical_output = if ($publicPackage) { 'dist/RayTrophiPlayerPublic' } else { 'dist/RayTrophiPlayer' }
+    distribution = if ($publicPackage) { 'public' } else { 'local' }
+    player_sha256 = $playerExeHash
     scene_audio = (-not $NoSceneAudio)
     perception = (-not $NoPerception)
     audio_assets = @($audioEntries)

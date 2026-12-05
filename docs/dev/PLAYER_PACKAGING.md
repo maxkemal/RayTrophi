@@ -1,30 +1,27 @@
 # Player paketleme — tek ortak çıktı
 
-Kullanıcı kararı, 2026-11-18: Codex ve Claude aynı paketleme betiğini ve aynı
-aktif dağıtım klasörünü kullanır. Ayrı tarihli/özellik adlı Player paketleri
-paralel dağıtım hedefi değildir. Ajanlar paketlemeden önce
-`AJAN_KOORDINASYON.md` §1'e paketleme satırı ekler, bitince kaldırır.
+Tek paketleme betiği açık motor ile yerel oyun dağıtımını ayrı hedeflere
+yazar. Ajanlar paketleme öncesinde `AJAN_KOORDINASYON.md` §1'e çalışma
+satırı ekler.
 
 ```powershell
-./scripts/package_player.ps1
-# İstenirse aynı yükün zip'i:
 ./scripts/package_player.ps1 -Zip
+./scripts/package_player.ps1 -Local -Zip
 ```
 
-Aktif çıktı **`dist/RayTrophiPlayer/`**, arşiv dosyası
-`dist/RayTrophiPlayer.zip`. `-OutDir` yalnız açıkça istenen tanı/deneme çıktısı
-içindir. Önceki `Player-depth-2026-11-18` dağıtımı `.archive` altına taşındı;
-güncel çalıştırma yolu ana klasördeki `RayTrophiPlayer.exe` dosyasıdır.
+Açık paket `dist/RayTrophiPlayerPublic/` ve
+`dist/RayTrophiPlayerPublic.zip` yollarına yazılır. Nötr örnek sahne bir
+küp, zemin, kamera ve ışıktan oluşur. Betik özel oyun modülü kaynakları
+olmayan ağaçta üretilen x64 Release ikilisini PE export üzerinden kontrol eder.
+Açık ikili başka bir çalışma ağacında derlendiyse `-ReleaseDir` ile o ağacın
+`x64/Release` klasörünü gösterin. Kamera arayüzü motorun parçasıdır.
+Kamera düğümü, Python köprüsü ve modeller ayrı yerel dağıtımlarda kalır.
 
-Varsayılan yük mevcut Release exe ve bağımlılıkları, shaderlar, Gizli Oyuncaklar
-sahnesi (`hidden-pictures/hidden_pictures.rtp`), sahne sesleri, taşınabilir
-Python, algı köprüsü, MediaPipe/OpenCV ve model içerir. Birden fazla oyun
-paketlendiğinde Player açılışta oyun kütüphanesini gösterir. Tek oyunlu paket
-doğrudan sahneyi açar. `--project` ile verilen proje doğrudan yüklenir.
-Blender, GLB ve glTF kaynak dosyaları dağıtım dışındadır.
-Kişisel MP4/kalibrasyon verisi pakete alınmaz.
-`-NoSceneAudio` ve `-NoPerception` yalnız özellikle istenen eksiltilmiş paket
-seçenekleridir; normal teslimde kullanılmaz.
+Yerel paket `dist/RayTrophiPlayer/` ve `dist/RayTrophiPlayer.zip` yollarını
+kullanır. `-Local` tek başına Gizli Oyuncaklar sahnesini, sahne seslerini ve
+taşınabilir kamera köprüsünü paketler. Başka bir oyun için `-Local -Scenes`
+kullanın. Studio'nun oyun paketleme profilleri de yerel yolu kullanır.
+`-NoSceneAudio` ve `-NoPerception` yerel paket için eksiltilmiş çıktılar sağlar.
 
 Betik C++ build çalıştırmaz. Kullanıcının derlediği `x64/Release` çıktısını alır.
 Yük önce ayrı geçici klasörde hazırlanır; model/native import kontrolü ve
@@ -88,7 +85,7 @@ entegresi doğrulanmış diye sunulmaz. C++ build/app launch yapılmadı.
 Paket yayınlamadan RTP ve varlıklarını denetlemek için repo kökünden çalıştırın.
 
 ```powershell
-.\scripts\package_player.ps1 -ScenePreflightOnly -Scenes 'local_assets/minik_dunya/adventure/input_acceptance/Minik_Dunya.rtp'
+.\scripts\package_player.ps1 -Local -ScenePreflightOnly -Scenes 'local_assets/minik_dunya/adventure/input_acceptance/Minik_Dunya.rtp'
 ```
 
 Bu yol Release ikilisini veya shader'ları kullanmaz. Sahne başına paket hedefini,

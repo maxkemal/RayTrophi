@@ -1,0 +1,23 @@
+{
+  "format_version": "3.0",
+  "materials": {
+    "version": 1,
+    "material_count": 2,
+    "materials": [
+      {
+        "id": 0,
+        "name": "Sample Cube",
+        "type": 0,
+        "albedo": [0.25, 0.48, 0.67],
+        "albedoProperty": { "color": [0.25, 0.48, 0.67] }
+      },
+      {
+        "id": 1,
+        "name": "Sample Ground",
+        "type": 0,
+        "albedo": [0.48, 0.49, 0.52],
+        "albedoProperty": { "color": [0.48, 0.49, 0.52] }
+      }
+    ]
+  }
+}

@@ -228,7 +228,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if not os.path.isdir(DIST):
-        fail("dist/RayTrophiPlayer not found - run scripts/package_player.ps1 first")
+        fail("dist/RayTrophiPlayer not found - run scripts/package_player.ps1 -Local first")
     with open(os.path.join(DIST, "player_scenes.json"), encoding="utf-8") as handle:
         packaged = json.load(handle).get("scenes", [])
     if not packaged:
@@ -282,7 +282,7 @@ def main() -> None:
               "Run scripts/compile_player_android_vk11.py")
     if refreshed:
         print("note: %d packaged shaders differ from x64/Release/shaders; staged the Release copies "
-              "(re-run scripts/package_player.ps1 to refresh the Windows package too)" % refreshed)
+              "(re-run scripts/package_player.ps1 -Local to refresh the Windows package too)" % refreshed)
     files += [
         (full, rel) for full, rel in collect(os.path.join(DIST, "assets"), "assets/")
         if not rel.startswith("assets/i18n/")
