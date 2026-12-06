@@ -35,6 +35,19 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 2. Arayüz değişiklikleri (diğer ajanı ilgilendirebilir)
 
+- 2026-12-06 Claude — **★ `Game::ModuleHooks` struct'ı büyüdü (TAM derleme) + Core balon sızıntıları kancaya:**
+  yeni kancalar `session_command`, `operator_prefix`/`operator_status_key`/`operator_command`/`operator_status`,
+  `constrain_player_anchor`, `reset_player_anchors`; yeni hafif başlık `Game/PlayerPresence.h`
+  (`Game::constrainPlayerAnchor`, `Game::resetPlayerAnchors`). `PlayerOperator.cpp`, `BodyPoseRuntime.cpp`,
+  `PlayerVideoCard.h`, `PlayerDepthCard.h` artık `Paint/` balon başlığı içermez. `Paint::constrainHiddenBodyPerson`
+  SÖKÜLDÜ (mantık `BodyPoseRuntime.cpp`'de). `Core/PlayerBalloonInput.*` → `Paint/BalloonPlayerInput.*`
+  (`namespace Paint`; vcxproj×2, filters, cmake güncel). ★ IPC alanı: viewer status `wet_paint_publishes` →
+  `module_publishes`. Diğer IPC adları/alanları aynı. Ayrıntı: `GAME_MODULE_BOUNDARY.md` §Adım 5.
+- 2026-12-06 Claude — **★ IPC anlamı: `game.session` oturum hedefi geneldi.** `coverage_goal` SÖKÜLDÜ (gönderen hata alır)
+  → `goal: null | {metric, at_least}` (varsayılan null = yalnız süre). Olay `coverage.threshold` → `goal.reached`
+  (target = metrik). Anlık görüntü `coverage` → `metrics` + `goal_reached`. `Session::tick` imzası ve `GameSession.h`
+  üyeleri değişti (TAM). Ayrıntı: `GAME_MODULE_BOUNDARY.md` §Adım 6.
+
 - 2026-12-06 Antigravity — **Akıllı Outliner (Anlamlı Vektör İkonlar, Import Gruplama, Kilit/Solo, Toplu Ad Değiştirme + `\uXXXX` glTF Çözümü, Hiyerarşi Kaçak Temizliği):**
   - Yeni modüller: `include/Core/SceneOutlinerState.h`, `src/Core/SceneOutlinerState.cpp` (sahne-bazlı seçim kilidi + Solo/İzole durumu, `scene_data.h`/`RtApi.h`'a dokunmadan artımlı derleme dostu; `RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `player_sources.cmake` kayıtlı) ve `include/UI/OutlinerSmartView.h`, `src/UI/OutlinerSmartView.cpp` (vektör Göz/Kilit/Solo/Spline/Runtime/Klasör ikonları, `All|Mesh|Hidden|Locked|Runtime` filtre şeridi, `Group Imports` ve `Reveal` butonları, `RayTrophiStudio.vcxproj` kayıtlı).
   - `Core/SceneObjectRename.{h,cpp}` & `UI/ObjectRenamePopup.{h,cpp}`: `Core::decodeJsonUnicodeEscapes`, canlı önizlemeli atomik `BatchRenameCommand`, `rtapi::batchRenameObjects` + tekil ad penceresinde **`Fix \uXXXX`** kısayolu, çoklu seçimde `F2` → Toplu Ad Değiştirme.

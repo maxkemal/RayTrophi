@@ -1400,8 +1400,8 @@
     <ClCompile Include="source\src\Core\Localization.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Core\PlayerBalloonInput.cpp">
-      <Filter>source\src\Core</Filter>
+    <ClCompile Include="source\src\Paint\BalloonPlayerInput.cpp">
+      <Filter>source\src\Paint</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\PlayerCamera.cpp">
       <Filter>source\src\Core</Filter>

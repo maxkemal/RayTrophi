@@ -18,6 +18,7 @@
 // static init, thread-safe). After that the registry is read-only.
 
 #include "Game/GameEvents.h"
+#include "Game/PlayerPresence.h"
 #include "Vec3.h"
 #include "json.hpp"
 
@@ -77,8 +78,9 @@ struct PlayerInputContext {
 };
 
 // Per-execution context handed to an action. Metrics are the engine-generic
-// channel a module uses to report game state back to the session (today only
-// "coverage" is consumed; Phase 2 blackboard replaces this map).
+// channel a module uses to report game state back: every metric lands in the
+// blackboard ("scene" scope) and the session's optional goal {metric, at_least}
+// reads it by name.
 struct ActionContext {
     SceneData &scene;
     const RuleAction &command;
@@ -167,7 +169,8 @@ struct ModuleHooks {
     std::function<void(bool project_replaced)> design_reset;
 
     // ---- game session ----
-    // Sample module metrics (e.g. "coverage") while a session is configured.
+    // Sample module metrics (e.g. paint "coverage") while a session is configured;
+    // each value goes to the blackboard and to the session goal by name.
     // The core rate-limits the call (twice a second).
     std::function<void(SceneData &, const MetricSink &)> sample_metrics;
     // React to a session event by appending actions. Runs before the authored
@@ -218,6 +221,36 @@ struct ModuleHooks {
     std::function<void(SceneData &)> playtest_stop;
     // Module block of game.playtest status, under modules.<module>.
     std::function<nlohmann::json(SceneData &)> playtest_status;
+
+    // ---- player operator console (Core/PlayerOperator, player.operator) ----
+    // These run whether or not the module is enabled for the open project:
+    // a module answers for its own content (a balloon demo that is not
+    // prepared does not set `handled`; an empty status returns null).
+    // game.start / game.stop / game.reset ("start" | "stop" | "reset"). The
+    // first module that sets `handled` owns the command; when none does, the
+    // core drives the authored game session. Must not throw.
+    std::function<bool(SceneData &, const std::string &command, nlohmann::json &output,
+                       std::string &error, bool &handled)>
+        session_command;
+    // Module-owned operator operations game.<operator_prefix>.<op> (the core
+    // strips "game.<prefix>." and passes <op>), and the module's block of the
+    // operator status reply under `operator_status_key` (null = omit).
+    std::string operator_prefix;
+    std::string operator_status_key;
+    std::function<bool(SceneData &, const std::string &op, const nlohmann::json &config,
+                       nlohmann::json &output, std::string &error)>
+        operator_command;
+    std::function<nlohmann::json(SceneData &)> operator_status;
+
+    // ---- player presence (tracked bodies, camera/depth card) ----
+    // Keeps a player's floor anchor clear of module-owned obstacles. `owner`
+    // is stable per player ("video_card", "depth_card", "body:<id>"); the
+    // module may keep per-owner history. `floor` is in/out. Returns true when
+    // it moved the anchor. Called through Game::constrainPlayerAnchor().
+    std::function<bool(const std::string &owner, Vec3 &floor, float radius, float height)>
+        constrain_player_anchor;
+    // Body tracking restarted: drop per-owner anchor history.
+    std::function<void()> reset_player_anchors;
 };
 
 class ModuleRegistry {

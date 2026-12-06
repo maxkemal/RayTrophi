@@ -22,10 +22,7 @@
 #undef max
 #endif
 #endif
-#include "Paint/LocalBalloonModule.h"
-#if RT_HAS_BALLOON_GAME_MODULE
-#include "Paint/HiddenGameObjects.h"
-#endif
+#include "Game/PlayerPresence.h"
 #include "Viewport/ProbeAmbientSample.h"
 #include <chrono>
 
@@ -187,12 +184,8 @@ public:
         if (!ready_) {
             return;
         }
-#if RT_HAS_BALLOON_GAME_MODULE
-        const Vec3 anchor = Paint::constrainHiddenPlayerAnchor(
+        const Vec3 anchor = Game::constrainPlayerAnchor(
             "depth_card", Vec3(shown_.x, 0.0f, shown_.z), 0.25f, shown_.physicalHeight);
-#else
-        const Vec3 anchor(shown_.x, 0.0f, shown_.z);
-#endif
         Push push{};
         std::memcpy(push.viewProj, viewProj, sizeof(push.viewProj));
         for (int i = 0; i < 3; ++i) {

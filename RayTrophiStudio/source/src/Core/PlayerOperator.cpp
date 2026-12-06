@@ -5,10 +5,7 @@
 #include "Core/PlayerCamera.h"
 #include "PostProcess/PostService.h"
 #include "Core/PlayerGameSettings.h"
-#include "Paint/LocalBalloonModule.h"
-#if RT_HAS_BALLOON_GAME_MODULE
-#include "Paint/HiddenGameObjects.h"
-#endif
+#include "Game/GameModule.h"
 #include "Core/RuntimeProjectHost.h"
 #include "Game/GameFlow.h"
 #include "Api/RtApiPlayerOperator.h"
@@ -18,7 +15,6 @@
 #include "Api/RtApiBodyPose.h"
 #include "Api/RtApiExternalBody.h"
 #include "Api/RtApiGame.h"
-#include "Api/RtApiPaintWet.h"
 #include "Api/RtApiMotion.h"
 #include "Api/RtApiPresentationTier.h"
 #include "Api/RtApiRealtimeDenoiser.h"
@@ -1340,16 +1336,19 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             output = Localization::status();
             return rtapi::Result::success();
         }
-        if (operation.rfind("game.hidden.", 0) == 0) {
-#if RT_HAS_BALLOON_GAME_MODULE
-            auto input = config;
-            input["operation"] = operation.substr(12);
+        // Module-owned operator operations: game.<operator_prefix>.<op>.
+        for (const auto& hooks : Game::registry().hooks()) {
+            if (hooks.operator_prefix.empty() || !hooks.operator_command) {
+                continue;
+            }
+            const std::string prefix = "game." + hooks.operator_prefix + ".";
+            if (operation.rfind(prefix, 0) != 0) {
+                continue;
+            }
             std::string error;
-            return Paint::hiddenGameObjectsCommand(context.scene, input, output, error)
+            return hooks.operator_command(context.scene, operation.substr(prefix.size()), config,
+                                          output, error)
                 ? rtapi::Result::success() : rtapi::Result::fail(error);
-#else
-            return rtapi::Result::fail("hidden objects module is not installed in this build");
-#endif
         }
         if (operation.rfind("game.settings.", 0) == 0) {
             if (operation == "game.settings.restore" && s.camera.status().value("active", false)) {
@@ -1383,13 +1382,15 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                                                                json::object(), game_settings);
             output["game_settings"] = game_result.ok ? game_settings :
                 json{{"ready", false}, {"error", game_result.error}};
-#if RT_HAS_BALLOON_GAME_MODULE
-            json hidden;
-            std::string hidden_error;
-            if (Paint::hiddenGameObjectsCommand(context.scene, json::object(), hidden, hidden_error)) {
-                output["hidden_objects"] = std::move(hidden);
+            for (const auto& hooks : Game::registry().hooks()) {
+                if (hooks.operator_status_key.empty() || !hooks.operator_status) {
+                    continue;
+                }
+                json block = hooks.operator_status(context.scene);
+                if (!block.is_null()) {
+                    output[hooks.operator_status_key] = std::move(block);
+                }
             }
-#endif
             output["language"] = Localization::status();
             output["calibration_ready"] = calibrationReady(s.preferences["camera"]);
             output["calibration_summary"] = calibrationSummary(s.preferences["camera"]);
@@ -1909,25 +1910,24 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                    operation == "game.reset") {
             keys(config, {});
             const auto command = operation.substr(5);
-            std::string demo;
-            auto result = rtapi::wetPaintDemoCommand("status", "{}", demo);
-            if (!result.ok) {
-                return result;
-            }
-            const auto status = json::parse(demo, nullptr, false);
-            if (status.is_object() && status.value("prepared", false)) {
-                // Entering gameplay must preserve the scene author's input mode.
-                // Demo start explicitly enables its random-pop scheduler, even
-                // when the project was saved for mouse/body-driven play.
-                const bool automatic =
-                    status.value("config", json::object()).value("autostart", false);
-                const auto demo_command = command == "start" && !automatic ? "stop" : command;
-                result = rtapi::wetPaintDemoCommand(demo_command, "{}", demo);
-                if (!result.ok) {
-                    return result;
+            // A game module may own the session commands (first that handles).
+            bool handled = false;
+            for (const auto& hooks : Game::registry().hooks()) {
+                if (!hooks.session_command) {
+                    continue;
                 }
-                output = json::parse(demo, nullptr, false);
-            } else {
+                std::string error;
+                const bool ok = hooks.session_command(context.scene, command, output, error,
+                                                      handled);
+                if (handled) {
+                    if (!ok) {
+                        return rtapi::Result::fail(error);
+                    }
+                    break;
+                }
+            }
+            if (!handled) {
+                rtapi::Result result;
                 json session;
                 result = rtapi::gameSessionCommand("status", json::object(), session);
                 if (!result.ok) {

@@ -1,17 +1,23 @@
 #pragma once
 #include "Game/GameRules.h"
 #include "Input/BodyPoseRuntime.h"
+#include <map>
 #include <set>
 
 class Vec3;
 
 namespace Game {
+// Authored play session: attract -> playing -> finale -> resetting -> attract.
+// Playing ends when duration_seconds elapses or, with an optional `goal`
+// {metric, at_least}, when that module metric (ModuleHooks::sample_metrics)
+// first reaches the value; the crossing posts "goal.reached" (target = metric).
 class Session {
   public:
     bool command(const std::string &operation, const nlohmann::json &config, nlohmann::json &output,
                  std::string &error);
-    void tick(double dt, const std::map<int, Input::BodyPerson> &persons, double coverage,
-              std::vector<RuleAction> &actions, const Vec3* player_feet = nullptr);
+    void tick(double dt, const std::map<int, Input::BodyPerson> &persons,
+              const std::map<std::string, double, std::less<>> &metrics, std::vector<RuleAction> &actions,
+              const Vec3* player_feet = nullptr);
     nlohmann::json snapshot() const;
     void actionResult(bool ok, const std::string &error);
     void clear();
@@ -29,7 +35,8 @@ class Session {
     std::string state_ = "attract";
     double time_ = 0.0;
     double state_time_ = 0.0;
-    double coverage_ = 0.0;
+    std::map<std::string, double> metrics_; // last sampled module metrics
+    bool goalReached() const;
     std::uint64_t sessions_ = 0;
     std::uint64_t action_ok_ = 0;
     std::uint64_t action_failed_ = 0;

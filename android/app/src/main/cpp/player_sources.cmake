@@ -1150,7 +1150,7 @@ set(RT_PLAYER_EXCEPTION_SOURCES
 
 # Optional local sources (included automatically when present on disk).
 foreach(_rt_opt_src
-    "${RT_PROJECT_DIR}/source/src/Core/PlayerBalloonInput.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/BalloonPlayerInput.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonBodyInteraction.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonEffects.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonGiftBox.cpp"
@@ -1175,7 +1175,7 @@ foreach(_rt_opt_src
 endforeach()
 
 foreach(_rt_opt_src
-    "${RT_PROJECT_DIR}/source/src/Core/PlayerBalloonInput.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/BalloonPlayerInput.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonBodyInteraction.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonInteraction.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenGameObjects.cpp"

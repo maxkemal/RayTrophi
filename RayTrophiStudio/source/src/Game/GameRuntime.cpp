@@ -38,7 +38,7 @@
 
 namespace Game {
 namespace {
-double coverage_time = 0.0;
+double metric_sample_time = 0.0;
 double runtime_clock_s = 0.0;
 // Module-reported game metrics (see ModuleHooks::sample_metrics); mirrored into
 // Game::blackboard() under scope "scene" and consumed by Session::tick.
@@ -49,7 +49,7 @@ nlohmann::json authored_session;
 bool authored_session_active = false;
 struct PreviousSession {
     Session session;
-    double coverage_time;
+    double metric_sample_time;
     std::map<std::string, double, std::less<>> metrics;
     double contact_time;
     std::vector<std::string> targets;
@@ -379,7 +379,7 @@ void resetRuntime() {
     simBridge().reset();
     releasePhysicsEventTap();
     Input::bodyPoses().clear();
-    coverage_time = contact_time = runtime_clock_s = 0.0;
+    metric_sample_time = contact_time = runtime_clock_s = 0.0;
     setInputMapClock(0.0);
     metrics.clear();
     contact_targets.clear();
@@ -864,11 +864,11 @@ bool startAuthoredSession(SceneData& scene, std::string& error) {
         (start && !candidate.command("start", nlohmann::json::object(), output, error))) {
         return false;
     }
-    previous_session.emplace(PreviousSession{std::move(session()), coverage_time, metrics,
+    previous_session.emplace(PreviousSession{std::move(session()), metric_sample_time, metrics,
                                               contact_time, std::move(contact_targets)});
     session() = std::move(candidate);
     contact_targets = std::move(targets);
-    coverage_time = contact_time = 0.0;
+    metric_sample_time = contact_time = 0.0;
     metrics.clear();
     std::vector<Event> discarded;
     drainEvents(discarded);
@@ -881,7 +881,7 @@ void endAuthoredSession() {
         return;
     }
     session() = std::move(previous_session->session);
-    coverage_time = previous_session->coverage_time;
+    metric_sample_time = previous_session->metric_sample_time;
     metrics = std::move(previous_session->metrics);
     contact_time = previous_session->contact_time;
     contact_targets = std::move(previous_session->targets);
@@ -902,7 +902,7 @@ bool runtimeCommand(SceneData &scene, const std::string &operation, const nlohma
     }
     if (operation == "configure") {
         contact_targets = std::move(targets);
-        coverage_time = contact_time = 0.0;
+        metric_sample_time = contact_time = 0.0;
         metrics.clear();
         std::vector<Event> discarded;
         drainEvents(discarded);
@@ -957,10 +957,10 @@ void tickRuntime(SceneData &scene, double dt) {
         return;
     }
 
-    coverage_time += clamped_dt;
+    metric_sample_time += clamped_dt;
     contact_time += clamped_dt;
-    if (coverage_time >= 0.5) {
-        coverage_time = 0.0;
+    if (metric_sample_time >= 0.5) {
+        metric_sample_time = 0.0;
         const MetricSink sink = [](std::string_view metric, double value) {
             metrics[std::string(metric)] = value;
             std::string ignored;
@@ -983,9 +983,7 @@ void tickRuntime(SceneData &scene, double dt) {
             contact_time = 0.0;
             sampleContacts(scene, people);
         }
-        const auto coverage_metric = metrics.find("coverage");
-        session().tick(dt, people, coverage_metric != metrics.end() ? coverage_metric->second : 0.0,
-                       actions, player_feet);
+        session().tick(dt, people, metrics, actions, player_feet);
     } else {
         std::vector<Event> events;
         drainEvents(events);

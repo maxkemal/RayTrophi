@@ -96,13 +96,24 @@ void drawRenderTier(std::string& lastError) {
     }
 
     if (read.ok) {
+        const bool hasHwRt = status.value("hardware_rt", false);
+        const bool hasRayQuery = status.value("ray_query", false);
         for (const auto& tier : tiers) {
-            if (ImGui::MenuItem(tier.label, nullptr, requestedTier == tier.value)) {
+            const bool supported =
+                (std::string(tier.value) == "hybrid_rayfusion_rt") ? (hasHwRt && hasRayQuery)
+                : (std::string(tier.value) == "full_vulkan_rt") ? hasHwRt
+                : true;
+            const std::string itemLabel = supported
+                ? std::string(tier.label)
+                : (std::string(tier.label) + " (Unsupported)");
+            if (ImGui::MenuItem(itemLabel.c_str(), nullptr, requestedTier == tier.value, supported)) {
                 const auto result = rtapi::setPresentationTier(tier.value, status);
                 lastError = result.ok ? std::string{} : result.error;
             }
-            if (ImGui::IsItemHovered()) {
-                ImGui::SetTooltip("%s", tier.description);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("%s", supported
+                    ? tier.description
+                    : "Requires a graphics card with hardware Ray Tracing support.");
             }
         }
         const std::string fallback = status.value("fallback_reason", std::string{});

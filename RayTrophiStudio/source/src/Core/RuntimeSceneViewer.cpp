@@ -347,7 +347,7 @@ rtapi::Result RuntimeSceneViewer::prepareScene() {
     audio_ticks_ = 0;
     cloud_push_.invalidate();
     cloud_pushes_ = 0;
-    wet_paint_publishes_ = 0;
+    module_publishes_ = 0;
     world_syncs_ = 0;
     backend_->syncCamera(*context_.scene.camera);
     backend_->resetAccumulation();
@@ -440,7 +440,7 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
             error_ = "project open failed: " + path;
         } else {
             load.checkpoint(72, "game_setup");
-            // The project's own game design wins; the .balloons.json sidecar is
+            // The project's own game design wins; a module-owned sidecar is
             // the older self-contained form, read only when there is none.
             bool modules_ok = true;
             for (const auto& hooks : Game::registry().hooks()) {
@@ -741,8 +741,9 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         g_texture_pool_dirty = false;
         changed = true;
     }
-    // GPU wet paint: the clock ticked it above; after the material sync so a
-    // freshly bound paint texture is resident before the device copy.
+    // Module-owned GPU results (ModuleHooks::publish, e.g. wet paint): the clock
+    // ticked them above; after the material sync so a freshly bound texture is
+    // resident before the device copy.
     {
         std::vector<std::uint16_t> published_materials;
         bool published = false;
@@ -751,11 +752,11 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
             if (hooks.publish && hooks.publish(backend_, published_materials)) published = true;
         }
         if (published) {
-            // The brush's per-stroke sync: the painted slot + dirty region only.
+            // Per-publish sync: only the materials the module reports changed.
             for (const std::uint16_t material_id : published_materials) {
                 context_.renderer.updateBackendMaterial(scene, material_id, backend_);
             }
-            ++wet_paint_publishes_;
+            ++module_publishes_;
             changed = true;
         }
     }
@@ -1057,7 +1058,7 @@ nlohmann::json RuntimeSceneViewer::simulationStatus() const {
         {"cloud_time_s", cloud_time_s_}, {"cloud_pushes", cloud_pushes_},
         {"world_syncs", world_syncs_},
         {"audio_time_s", audio_time_s_}, {"audio_ticks", audio_ticks_},
-        {"wet_paint_publishes", wet_paint_publishes_}
+        {"module_publishes", module_publishes_}
     };
 }
 

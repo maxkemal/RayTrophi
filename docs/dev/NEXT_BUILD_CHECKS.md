@@ -1,6 +1,93 @@
 # Sıradaki derleme kontrolleri
 
-> **Durum:** CANLI — 2026-12-02: üstte **Player sıvı splat görünümü** (2 .cpp, header yok, artımlı). Altında 2026-12-01 **kamera eşleme + beden vekili tur 2** (gerçek kurulum testi, hâlâ geçerli).
+> **Durum:** CANLI — 2026-12-07: üstte **motor borç partisi adım 5 + 6 — DERLENDİ, canlı PASS** (elle: madde 4, kartlar, Studio paneli) — TAM derleme. Altında 2026-12-02 Player sıvı splat görünümü (madde 4 açık) ve 2026-12-01 kamera eşleme + beden vekili tur 2.
+
+## ★ Motor borç partisi — adım 5: Core'daki balon/gizli-nesne sızıntıları modül kancalarına (Claude, 2026-12-06)
+
+**Sonuç (2026-12-07, kullanıcı TAM derlemesi, Studio 00:10 / Player 00:03 exe):**
+- ✔ 1 `game.modules` Studio + Player: `paint` 5 yeni kanca, `operator_prefix hidden`, `goal.reached` kayıtlı, `coverage.threshold` yok.
+- ✔ 2 `rt_hidden_game_objects_ipc.py --player` PASS; `status.hidden_objects.count == game.hidden.status.count`; bilinmeyen `game.nope.x` → "Unknown operator operation".
+- ✔ 3 `rt_player_operator_ipc.py` PASS. (a) balon fikstürü (autostart true): `game.start/reset` demo yanıtı; (b) balonsuz `E:t_kssets_test.rtp`:
+  `{"mode":"scene_viewer","ok":true}`. Not: Minik Dünya da hazır balon demosu taşıyor → orada da demo sahiplenir (eskisiyle aynı).
+  autostart=false yolu (`--check-manual-demo`) koşulmadı: o ayarlı bir sahne yok.
+- ✔ 5 `agent.get_state_summary` → `runtime.simulation.module_publishes = 489`, `wet_paint_publishes` yok.
+- ✔ 6 `hidden_pictures_oval_toys.rtp` (dist): `13_Park_Playhouse` geçici `blocks_player` yapıldı; modülün doğrudan yolu
+  `[2.74,0,-0.35] → z −1.613`; motor kancası üzerinden `input.set_body_poses` ile içerideki beden AYNI değere itildi (tüm iskelet),
+  dışarıdaki beden `[-3,0.65,3]` hiç oynamadı. (Sahnenin kendi tasarımında gizli nesne 0 — engel testte eklendi, proje değişimiyle silindi.)
+- ✔ 7 `tools/perception_bridge/ipc_contract_probe.py` Player balon fikstürü: **29/29 PASS** (`timer_cycle`, `metric_goal_triggers_early_final` dahil).
+  Ön koşul: fikstür oturum taşımıyor → önce `game.session configure {"duration_seconds":180}`. Studio'da: `coverage_goal` →
+  `unknown_session_config_field`, kötü/fazla `goal` alanı reddedildi, varsayılan `goal: null`, raporlanmayan metrik oyunu bitirmedi.
+  Studio'da oturum saati yalnız canlı/Play'de ilerler (zamanlayıcı orada `playing`'de kalır — beklenen).
+- ☐ Elle: 4 (fare ile balon tut/bırak, F8/F9), video/derinlik kartının engelden kaçması (görsel), Studio Game Design
+  "End on metric goal" alanları, 9 (modülsüz paket).
+
+Not: `docs/dev/GAME_MODULE_BOUNDARY.md` §"Adım 5". IPC adları ve yanıt alanları aynı; tek ad değişikliği
+`wet_paint_publishes` → `module_publishes`. Shader yok. **/Zs PASS** (Studio+Player): GameModule, BodyPoseRuntime,
+PlayerOperator, RtApiGame, RuntimeSceneViewer, AppFrame (kartlar), PaintGameModule, PaintPlayerInput, BalloonPlayerInput,
+HiddenPlayerCollision. `audit_ipc_capabilities.py` OK. Derlenmedi, canlı koşulmadı.
+
+0. **★ TAM derleme, Studio + Player.** `include/Game/GameSession.h` (üyeler) ve `include/Game/GameModule.h` içindeki `ModuleHooks` struct'ı büyüdü
+   (5 kanca + 2 string) ve neredeyse her oyun TU'su onu içeriyor. Artımlı derleme eski `.obj` bırakırsa
+   kanca çağrısı yanlış ofsete gider: **erişim ihlali / rastgele çökme kod hatası değil, bayat obj'dir** →
+   Temizle + Yeniden derle. Yeni başlık `Game/PlayerPresence.h` (cpp yok). Taşınan dosya:
+   `Core/PlayerBalloonInput.*` → `Paint/BalloonPlayerInput.*` (vcxproj/filters/cmake güncel).
+   - Bozuksa: `PlayerBalloonInput.cpp bulunamadı` → vcxproj eski; `queuePlayerBalloonInput` tanımsız → namespace (`Paint::`).
+1. **`game.modules` (Studio ve Player, balon projesiyle):** `paint` kaydının `phases` listesinde
+   `session_command`, `operator_command`, `operator_status`, `constrain_player_anchor`, `reset_player_anchors`;
+   `operator_prefix = "hidden"`, `operator_status_key = "hidden_objects"`.
+   - Bozuksa: `installOperatorHooks` çağrılmıyor (`PaintGameModule.cpp` kayıt sonu).
+2. **`scripts/test/rt_hidden_game_objects_ipc.py`** (yerel betik): `player.operator game.hidden.status` sayısı ve
+   operatör `status.hidden_objects.count` eşit.
+   - Bozuksa: `game.hidden.*` "Unknown operator operation" → önek yönlendirmesi; `hidden_objects` alanı yok → `operator_status`.
+3. **`scripts/test/rt_player_operator_ipc.py`** — iki projede: (a) balon odası: `game.start` demo yanıtı döner,
+   autostart kapalı projede rastgele patlatma BAŞLAMAZ; (b) balonsuz proje (Minik Dünya / boş): `game.start`
+   `mode: scene_viewer` ya da oturum yanıtı döner, hata DEĞİL.
+   - Bozuksa (a): `session_command` `handled` vermiyor; (b) hata dönüyorsa modül hazırlanmamış demoyu sahiplenmiş.
+4. **Player'da balon girdisi (elle, 1 dk):** fareyle balon tut/taşı/bırak, F8 boyayı temizler, F9 odayı sıfırlar.
+   - Bozuksa: `route_input/flush_input` hâlâ bağlı mı (`PaintPlayerInput.cpp`); taşıma sonrası yalnız namespace değişti.
+5. **`scripts/test/rt_player_wet_paint_room_ipc.py`** (iki kopya güncel): rapordaki `runtime_publishes` > 0.
+   - Bozuksa `None`: viewer status'ta `module_publishes` yok → eski exe.
+6. **★ SİNSİ — beden/kart çapası gizli engellerde.** Gizli-nesne sahnesinde `blocks_player` açık bir nesnenin
+   içine düşen bir beden pozu gönder (`body.set` / algı köprüsü) ve `body` status'unda pelvis'in kutunun DIŞINA
+   kaydığını gör; video kart / derinlik kartı da engelin içine girmemeli.
+   - Bozuksa: hiçbir hata olmaz, çocuk/kart engelin içinden geçer — **makul görünür, kimse bug diye raporlamaz.**
+     `Game::constrainPlayerAnchor` hiçbir modülü çağırmıyorsa `paint` modülü bu projede etkin değil
+     (`game.modules` → `enabled`) ya da kanca kayıtlı değil. Not: bu kanca, operatör kancalarından farklı olarak
+     **yalnız etkin modüllerde** çalışır (gizli nesne tasarımı `paint`'i otomatik etkinleştirir).
+7. **Oturum metrik hedefi (adım 6), Studio boş sahne:** `game.session` `configure {"duration_seconds": 30,
+   "goal": {"metric": "coverage", "at_least": 0.001}}` → `start` → `paint.wet_dab` → durum `finale`'ye 5 s içinde geçer,
+   `events["goal.reached"] == 1`, `metrics.coverage > 0`, `goal_reached: true`. Tek komut:
+   `tools/perception_bridge/ipc_contract_probe.py` (güncellendi). `coverage_goal` gönderilirse
+   `unknown_session_config_field` hatası BEKLENİR.
+   - Bozuksa: `goal.reached` sayılmıyor ama finale geliyor → olay kayıt listesinde değil (`GameModule.cpp` core olayları);
+     hiç finale yok → `metrics` boş (paint modülü etkin değil ya da `sample_metrics` 0,5 s'de bir).
+8. **★ SİNSİ — hedefsiz oturum artık erken BİTMEZ.** Eskiden her oturum varsayılan `coverage_goal 0,65` taşıyordu:
+   `paint` modülü `coverage` raporladığı her projede oyun %65 boyamada süre dolmadan finale'ye geçerdi. Artık `goal`
+   verilmezse yalnız süre. (Taranan kayıtlı projelerin hiçbirinde boyama + `game_session` birlikte yoktu; kiosk oturumu
+   IPC ile kuruluyorsa `goal`'u oraya ekleyin.)
+   Boyama odası kiosk oturumu erken bitişe dayanıyorsa projede `goal` açıkça yazılmalı (Studio Game Design →
+   Game session → "End on metric goal").
+   - Bozuksa: hata yok, oyun sadece daha uzun sürer — kimse bug diye raporlamaz.
+9. **(İsteğe bağlı) modülsüz derleme:** `scripts/package_player.ps1` açık paket ya da
+   `RT_HAS_BALLOON_GAME_MODULE=0` ile Player: `PlayerOperator`, `BodyPoseRuntime`, kartlar artık hiç `Paint/`
+   balon başlığı içermiyor; derlenmeli ve `game.start` çekirdek oturuma düşmeli.
+
+### Derleme/kabul bekleyen oyun motoru + Player partileri (2026-12-06 dökümü)
+
+Kaynak: `AJAN_KOORDINASYON.md` §3 ve notların durum satırları. "Sonraki not PASS diyor" olanlar kapalı sayıldı.
+**Açık (sonraki kayıt yok):**
+- 4 sütun canlı oyun paketi (sparse MAC push const, `density_relaxation_s`, `liquid_stride<=4`) — AJAN:916.
+- Play SIGABRT düzeltmesi (`BalloonBodyProxy.h`, `state.config` null) — AJAN:964.
+- 3B hediye paketi `BalloonGiftBox` + Studio playtest taşıma — AJAN:958; Studio playtest girdi yönlendirmesi — AJAN:960.
+- `enabled_modules` addon sistemi + Rules v1/v2 UI temizliği — AJAN:962 (kapsamı belirsiz bir 6/6 PASS var).
+- Beden vekili tur 2 + kamera eşleme — bu dosyada aşağıda; `PLAYER_BODY_PROXY.md:3` "C++ derlenmedi".
+- Park yaşamı/kuş/kapı, çiçek BLAS refit, ambiyans, kelebek sınırı (2026-12-05/06, Antigravity/Codex) — AJAN:835–887.
+- Android yayın/cihaz kabulü, `hud_insets` köprüsü — AJAN:947–956.
+- Faz 3 son kaynak partisi (blueprint abort düzeltmesi artımlı Studio bekliyor) — NEXT eski bölüm, ROADMAP:55.
+**Durum metni çelişkili (doğrula, sonra notu düzelt):** OYUNDA G0–G2 gövde başlıkları "derlenmedi" (AJAN:919 toplu
+PASS, madde kanıtı yok); `GAME_RUNTIME_ROADMAP.md:56` "Faz 4 başladı" ama AJAN:1000 "Faz 4 kapandı";
+Tech Plan Faz 1.1 "canlı PASS" ama 2026-11-30 denetimi çürüttü (kapanış partileri sonra PASS).
+
 
 ## ★ Player / playtest sıvı splat görünümü (Claude, 2026-12-02)
 

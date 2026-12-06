@@ -2460,7 +2460,7 @@
     <ClCompile Include="source\src\Paint\BalloonInteraction.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonInteraction.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Core\PlayerBalloonInput.cpp" Condition="Exists('$(ProjectDir)source\src\Core\PlayerBalloonInput.cpp')">
+    <ClCompile Include="source\src\Paint\BalloonPlayerInput.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonPlayerInput.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="source\src\Paint\PaintDesign.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintDesign.cpp')" />

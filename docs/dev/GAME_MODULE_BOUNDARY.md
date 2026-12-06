@@ -1,6 +1,6 @@
 # Oyun modülü sınırı — motor çekirdeği tek bir oyunu tanımaz
 
-> **Durum:** AKTİF — 2026-11-29: GameModule adım 1–4 + GameDesign bölünmesi DERLENDİ, IPC kabulü Studio+Player PASS (elle G10–G11 ve Android bekliyor); sırada operatör ayar ekranının şemadan çizilmesi.
+> **Durum:** AKTİF — 2026-12-06: **Adım 5 (Core sızıntıları) + Adım 6 (oturum metrik hedefi) DERLENDİ, canlı IPC PASS 2026-12-07** (Studio+Player; elle görsel maddeler `NEXT_BUILD_CHECKS.md`); adım 1–4 + GameDesign bölünmesi 2026-11-29 DERLENDİ, IPC kabulü Studio+Player PASS. Kalan: operatör/Studio panelleri şemadan, modül HUD'u HudCanvas'a (ikisi de ikinci oyunla birlikte, §Adım 6 sonu).
 
 ## Neden
 
@@ -176,6 +176,65 @@ hatasını verebilir.
 Design paneli (`GameDesignUI.cpp`) hâlâ balon alanlarını adıyla çiziyor — bunlar Paint
 modülünün panelleri. Genel çözüm: modül `settings_limits` içinde alan şeması (etiket, tür,
 aralık) verir, panel şemadan çizer. Android'de canlı kabul edilmiş ekran olduğu için ayrı adım.
+
+## Adım 5 — Core sızıntıları — DERLENDİ, canlı PASS (2026-12-06 / 07)
+
+Motor-önce kararıyla (ikinci oyun = DEM top havuzu) açılan borç partisinin ilk işi. `Game/*`
+zaten temizdi; sızıntı **Core/Input/Viewport** katmanındaydı. Hepsi modül kancasına geçti,
+IPC adları ve yanıt alanları değişmedi (tek istisna aşağıda ★).
+
+| Önce | Şimdi |
+|---|---|
+| `PlayerOperator.cpp` `game.hidden.*` → `Paint::hiddenGameObjectsCommand` (`#if RT_HAS_BALLOON…`) | `ModuleHooks::operator_prefix` + `operator_command`; çekirdek `game.<prefix>.` önekini soyup modüle verir |
+| `PlayerOperator.cpp` status `hidden_objects` bloğu | `operator_status_key` + `operator_status` (null = alan yok) |
+| `PlayerOperator.cpp` `game.start/stop/reset` → `rtapi::wetPaintDemoCommand` | `session_command(…, handled)`; hazır balon demosu `handled=true`, yoksa çekirdek oturum yolu (aynı autostart kuralı modülde) |
+| `PlayerVideoCard.h`, `PlayerDepthCard.h` → `Paint::constrainHiddenPlayerAnchor` | `Game::constrainPlayerAnchor` (`Game/PlayerPresence.h`, hafif başlık) → `constrain_player_anchor` |
+| `BodyPoseRuntime.cpp` → `Paint::constrainHiddenBodyPerson` / `clearHiddenPlayerHistory` | Beden→zemin çapası mantığı motora taşındı (`constrainBodyPerson`, pelvis/ayak bileği/baş); engel kararı kancada; `resetPlayerAnchors` → `reset_player_anchors`. `Paint::constrainHiddenBodyPerson` SÖKÜLDÜ |
+| `Core/PlayerBalloonInput.{h,cpp}` (yalnız Paint çağırıyordu) | `Paint/BalloonPlayerInput.{h,cpp}`, `namespace Paint`; iki vcxproj + filters + `player_sources.cmake` + `.gitignore` (glob kapsıyor) |
+| `RtApiGame.cpp` → `Core/StudioPlayPaint.h` (kullanılmıyordu; yalnız `g_viewport_backend` extern'ü için) | Doğrudan `extern` bildirimi |
+| `RuntimeSceneViewer` `wet_paint_publishes` | ★ `module_publishes` (sayaç her modülün `publish`'ini sayıyordu; §5: ad değişti ki eski okuma sessizce yanlış olmasın). Yerel `rt_player_wet_paint_room_ipc.py` iki kopyada güncellendi |
+
+`game.modules` artık yeni kancaları `phases` içinde ve `operator_prefix` / `operator_status_key`
+alanlarında gösterir.
+
+★ Bilinçli davranış: operatör kancaları modül projede **etkin değilken de** çağrılır — eski kod
+gizli-nesne komutlarını modül derlendiği sürece her projede kabul ediyordu; aynı kaldı.
+
+**Bilinçli olarak dokunulmayanlar** (genel motor araçları, oyuna özgü değil): `Main.cpp` +
+`Core/StudioPlayPaint.h` (Studio'nun ıslak boya yayını/cihaz bağlama), `ProjectManager.cpp`
+(boya katmanları + ıslak boya taban dokusu kaydı), `RtApiPaintWet.cpp` (boya/balon IPC yüzeyi,
+kasıtlı ayrı). Kalan gerçek borç: `GameSession` oturum şablonu (attract/finale/`coverage`),
+`PlayerOperatorGameUI.cpp` / `PlayerOperatorHiddenUI.cpp` / `GameDesignUI.cpp` balon alanlarını
+adıyla çiziyor (şemadan çizim), `BalloonMilestoneHud.h` kendi ImGui'si (HudCanvas'a).
+
+## Adım 6 — oturum metrik hedefi — DERLENDİ, canlı PASS (2026-12-06 / 07)
+
+`Game::Session` tek bir sabit metriğe bağlıydı: `coverage_goal` (varsayılan 0,65), `coverage.threshold`
+olayı, `tick(…, double coverage, …)`. Bu boyama oyununun kavramıydı ve her oturuma varsayılan olarak
+yazılıyordu. Şimdi:
+
+- Yapılandırma alanı `goal`: `null` (yok, varsayılan → oyun yalnız süreyle biter) ya da
+  `{"metric": "<modül metriği>", "at_least": sayı}`. `coverage_goal` alanı **SÖKÜLDÜ** — §5: eski alan
+  artık "unknown_session_config_field" ile reddedilir. Taranan kayıtlı projelerde (`E:t_k\*.rtp`,
+  `local_assets/minik_dunya/**`, fikstürler) hiçbiri `coverage_goal` taşımıyordu.
+- Olay `coverage.threshold` → **`goal.reached`** (`target` = metrik adı, `value` = değer).
+- `Session::tick` modül metriklerinin TAMAMINI alır (`GameRuntime`'daki `metrics` haritası, blackboard
+  "scene" kapsamıyla aynı kaynak). Eksik/sonlu olmayan örnek önceki değeri korur (ölçülmemiş ≠ sıfır).
+- Anlık görüntü: `coverage` → `metrics` (harita) + `goal_reached` (bool).
+- Studio Game Design oturum bölümü: "End on metric goal" kutusu + metrik adı + eşik.
+- `attract/playing/finale/resetting` durumları kaldı: bu genel bir kiosk/arcade oturum döngüsü, boyamaya özgü değil.
+- Güncellenen tüketiciler: IPC tarifi (overlay + üretilmiş `RtIpcMethodDescriptors.cpp`),
+  `tools/perception_bridge/{schema,ipc_contract_probe,balloon_input_probe}.py` (birim testleri PASS).
+
+**Bilerek ertelenen iki borç (ikinci oyunla birlikte yapılacak):**
+- `BalloonMilestoneHud.h` (610 satır, daire/çizgi/metin animasyonlu ImGui) → HudCanvas'ta yalnız
+  text/progress_bar/prompt/crosshair/toast/button var. Taşımak için HudCanvas'a GENEL widget'lar
+  (simge/görsel, işaretli adım çubuğu, animasyonlu afiş) gerekir; hangilerinin gerektiğini top havuzunun
+  skor/ilerleme HUD'u söyleyecek. Şimdi yazmak spekülatif olur.
+- Operatör "Oyun" + "Gizli nesneler" sekmeleri ve Game Design balon bölümü alanları adıyla çiziyor →
+  `settings_limits` bir alan şeması (anahtar, etiket, tür, aralık, grup) döndürmeli, panel şemadan çizmeli.
+  Android'de canlı kabul edilmiş ekran; ayrıca `PlayerOperatorSettingsUI.cpp`'de 2026-12-06 itibarıyla başka
+  birinin commit'lenmemiş değişikliği var — o bitince.
 
 ## Canlı kabul — 2026-11-29 (Studio 11:43, Player 12:03)
 

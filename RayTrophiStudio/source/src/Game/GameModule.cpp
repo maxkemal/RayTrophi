@@ -181,6 +181,26 @@ const InteractionProvider *ModuleRegistry::findInteractionProvider(std::string_v
     return nullptr;
 }
 
+Vec3 constrainPlayerAnchor(const std::string &owner, const Vec3 &desired, float radius,
+                           float height) {
+    Vec3 floor = desired;
+    for (const auto &hooks : registry().hooks()) {
+        if (hooks.constrain_player_anchor && registry().isModuleEnabled(hooks.module)) {
+            (void)hooks.constrain_player_anchor(owner, floor, radius, height);
+        }
+    }
+    return floor;
+}
+
+void resetPlayerAnchors() {
+    // Every module, enabled or not: history from a disabled module is stale too.
+    for (const auto &hooks : registry().hooks()) {
+        if (hooks.reset_player_anchors) {
+            hooks.reset_player_anchors();
+        }
+    }
+}
+
 bool modulesSetupPending() {
     for (const auto &hooks : registry().hooks()) {
         if (!registry().isModuleEnabled(hooks.module)) {
@@ -413,13 +433,20 @@ nlohmann::json ModuleRegistry::describe() const {
         add("playtest_start", static_cast<bool>(hooks.playtest_start));
         add("playtest_stop", static_cast<bool>(hooks.playtest_stop));
         add("playtest_status", static_cast<bool>(hooks.playtest_status));
+        add("session_command", static_cast<bool>(hooks.session_command));
+        add("operator_command", static_cast<bool>(hooks.operator_command));
+        add("operator_status", static_cast<bool>(hooks.operator_status));
+        add("constrain_player_anchor", static_cast<bool>(hooks.constrain_player_anchor));
+        add("reset_player_anchors", static_cast<bool>(hooks.reset_player_anchors));
         auto settings_actions = nlohmann::json::array();
         for (const auto &action : hooks.settings_actions) {
             settings_actions.push_back(action.first);
         }
         hook_list.push_back({{"module", hooks.module},
                              {"phases", std::move(phases)},
-                             {"settings_actions", std::move(settings_actions)}});
+                             {"settings_actions", std::move(settings_actions)},
+                             {"operator_prefix", hooks.operator_prefix},
+                             {"operator_status_key", hooks.operator_status_key}});
     }
     result["hooks"] = std::move(hook_list);
     auto provider_list = nlohmann::json::array();
@@ -1089,7 +1116,7 @@ void registerCoreGameModule(ModuleRegistry &registry) {
 
     registerAll(registry, kModule,
                 {"gesture.stomp", "gesture.arms_up", "gesture.reach", "contact", "zone.enter",
-                 "zone.exit", "coverage.threshold", "timer", "session.state", "interaction.door",
+                 "zone.exit", "goal.reached", "timer", "session.state", "interaction.door",
                  "interaction.use", "entity.damaged", "entity.died", "timer.fired", "game.win",
                  "input.pressed", "input.released", "hud.started",
                  "game.lose", "game.restart", "hud.toast", "hazard.fire", "hazard.fire_exit", "fluid.submerged", "fluid.surfaced",

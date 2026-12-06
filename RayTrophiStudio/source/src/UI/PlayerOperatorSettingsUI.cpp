@@ -150,6 +150,52 @@ static void renderSettings(const json &render) {
         return value;
     };
 
+    const bool hasHardwareRt = hasPresentation && presentation.value("hardware_rt", false);
+    const bool hasRayQuery = hasPresentation && presentation.value("ray_query", false);
+    const bool hybridSupported = hasHardwareRt && hasRayQuery;
+#ifdef _WIN32
+    const bool fullRtSupported = hasHardwareRt;
+#else
+    const bool fullRtSupported = false;
+#endif
+    const auto tierSupported = [&](const std::string &tier) {
+        if (tier == "hybrid_rayfusion_rt") {
+            return hybridSupported;
+        }
+        if (tier == "full_vulkan_rt") {
+            return fullRtSupported;
+        }
+        return true;
+    };
+    const auto friendlyFallback = [](const std::string &raw) -> std::string {
+        if (raw.find("hardware RT") != std::string::npos ||
+            raw.find("ray query") != std::string::npos) {
+            return tr("player.fallback_no_hw_rt",
+                      "This graphics card does not support hardware Ray Tracing. Using Fast Raster instead.");
+        }
+        if (raw.find("Vulkan 1.3") != std::string::npos ||
+            raw.find("swapchain") != std::string::npos) {
+            return tr("player.fallback_needs_vk13",
+                      "Full Ray Tracing requires Windows with a Vulkan 1.3 graphics driver.");
+        }
+        if (raw.find("acceleration structure") != std::string::npos) {
+            return tr("player.fallback_no_scene_as",
+                      "Ray Tracing could not prepare the scene on this GPU. Switched back to Fast Raster.");
+        }
+        if (raw.find("waiting for the first") != std::string::npos) {
+            return tr("player.fallback_starting_rt", "Starting Full Ray Tracing...");
+        }
+        if (raw.find("did not publish") != std::string::npos) {
+            return tr("player.fallback_rt_frame_failed",
+                      "Full Ray Tracing could not render a frame. Switched back to Fast Raster.");
+        }
+        if (raw.find("interactive presentation target") != std::string::npos) {
+            return tr("player.fallback_rt_not_owner",
+                      "Full Ray Tracing is not available in this display mode. Using Hybrid RT instead.");
+        }
+        return raw;
+    };
+
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
@@ -157,14 +203,26 @@ static void renderSettings(const json &render) {
     ImGui::SetNextItemWidth(S(260));
     const std::string selectedLabel = tierName(requested.empty() ? active : requested);
     if (ImGui::BeginCombo(trId("player.presentation_tier", "Renderer"), selectedLabel.c_str())) {
+        const std::string unsupportedSuffix =
+            std::string(" (") + tr("player.tier_unsupported", "Unsupported") + ")";
         for (const char *tier : {"automatic", "fast_raster", "hybrid_rayfusion_rt", "full_vulkan_rt"}) {
-            if (ImGui::Selectable(tierName(tier).c_str(), requested == tier)) {
+            const bool supported = tierSupported(tier);
+            const std::string itemLabel =
+                supported ? tierName(tier) : (tierName(tier) + unsupportedSuffix);
+            ImGui::BeginDisabled(!supported);
+            if (ImGui::Selectable(itemLabel.c_str(), requested == tier)) {
                 call("render.configure", {{"presentation_tier", tier}});
             }
+            ImGui::EndDisabled();
         }
         ImGui::EndCombo();
     }
     label(tr("player.presentation_session_only", "Renderer choice applies to this session."), muted);
+    if (hasPresentation && !hybridSupported && !fullRtSupported) {
+        label(tr("player.presentation_rt_unsupported_note",
+                 "This graphics card does not support hardware Ray Tracing; Fast Raster is used."),
+              muted);
+    }
     if (!raster && !fullRt) {
         label(tr("player.presentation_unknown", "Active renderer is unavailable."), muted);
     } else if (requested != active && !requested.empty()) {
@@ -174,7 +232,10 @@ static void renderSettings(const json &render) {
         label(status.c_str(), muted);
         const auto fallback = presentation.value("fallback_reason", std::string{});
         if (!fallback.empty()) {
-            ImGui::TextWrapped("%s", fallback.c_str());
+            const std::string friendly = friendlyFallback(fallback);
+            ImGui::PushStyleColor(ImGuiCol_Text, muted);
+            ImGui::TextWrapped("%s", friendly.c_str());
+            ImGui::PopStyleColor();
         }
     }
 

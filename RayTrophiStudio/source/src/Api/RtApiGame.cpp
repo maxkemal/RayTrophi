@@ -31,7 +31,8 @@
 #include "Template/TemplateUiStateAdapter.h"
 #endif
 #ifndef RT_PLAYER
-#include "Core/StudioPlayPaint.h"
+#include "Backend/IViewportBackend.h"
+extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 #endif
 #include "UI/SimulationTransport.h"
 #include "globals.h"

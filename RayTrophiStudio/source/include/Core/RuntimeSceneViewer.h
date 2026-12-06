@@ -98,7 +98,7 @@ private:
     std::uint64_t animation_skin_sync_calls_ = 0;
     std::uint64_t audio_ticks_ = 0;
     std::uint64_t cloud_pushes_ = 0;
-    std::uint64_t wet_paint_publishes_ = 0;
+    std::uint64_t module_publishes_ = 0;
     std::uint64_t world_syncs_ = 0;
     CloudPushState cloud_push_{};
     double last_upload_ms_ = 0.0;

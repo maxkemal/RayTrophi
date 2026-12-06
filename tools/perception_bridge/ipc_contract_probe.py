@@ -153,7 +153,7 @@ def run(args):
 
         if not args.body_only:
             wait_until(session, lambda v: v["state"] == "attract", 5)
-            configure({"duration_seconds": 20, "coverage_goal": 1,
+            configure({"duration_seconds": 20,
                 "rules": [{"id": "group", "event": "contact", "state": "playing",
                            "min_persons": 2, "group_window_seconds": 0.75,
                            "cooldown_seconds": 1,
@@ -173,7 +173,7 @@ def run(args):
             post("QA_A", 2)
             check("group_cooldown", session()["rules"][0]["fires"] == 2)
 
-            configure({"duration_seconds": 10, "coverage_goal": 1,
+            configure({"duration_seconds": 10,
                        "contact_targets": ["PaintFloor"], "rules": [
                            {"id": "floor_contact", "event": "contact", "state": "playing",
                             "min_persons": 2, "cooldown_seconds": 1,
@@ -186,7 +186,7 @@ def run(args):
             ipc.call("input.clear_body_poses")
 
             configure({"duration_seconds": 0.4, "finale_seconds": 0.4,
-                       "reset_seconds": 0.4, "coverage_goal": 1})
+                       "reset_seconds": 0.4})
             states = ["attract"]
             ipc.call("game.session", operation="start")
             deadline = time.monotonic() + 5
@@ -201,12 +201,14 @@ def run(args):
 
             ipc.call("paint.wet_reset")
             configure({"duration_seconds": 30, "finale_seconds": 1,
-                       "reset_seconds": 0.5, "coverage_goal": 0.001})
+                       "reset_seconds": 0.5,
+                       "goal": {"metric": "coverage", "at_least": 0.001}})
             ipc.call("game.session", operation="start")
             ipc.call("paint.wet_dab", position=[0, 0, 0], color=[1, 0, 0], radius=1.0, amount=1.0)
             final = wait_until(session, lambda v: v["state"] == "finale", 5)
-            check("coverage_triggers_early_final", final["coverage"] >= 0.001 and
-                  final["time_s"] < 5 and final["events"].get("coverage.threshold", 0) == 1, final)
+            check("metric_goal_triggers_early_final",
+                  final["metrics"].get("coverage", 0) >= 0.001 and final["goal_reached"] and
+                  final["time_s"] < 5 and final["events"].get("goal.reached", 0) == 1, final)
         report["status"] = "PASS"
     except Exception as exc:
         report["status"] = "FAIL"

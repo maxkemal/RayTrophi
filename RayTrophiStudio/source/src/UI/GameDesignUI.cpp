@@ -213,7 +213,10 @@ void drawGameSession() {
   static float duration = 180.0f;
   static float finale = 8.0f;
   static float reset = 3.0f;
-  static float coverage_goal = 0.65f;
+  // Optional metric goal: ends play early when a module metric reaches it.
+  static bool goal_enabled = false;
+  static std::string goal_metric = "coverage";
+  static float goal_at_least = 0.65f;
   const auto &config = status.at("config");
   if (!initialized || project != context->active_model_path ||
       saved != config) {
@@ -226,7 +229,10 @@ void drawGameSession() {
     duration = values.value("duration_seconds", 180.0f);
     finale = values.value("finale_seconds", 8.0f);
     reset = values.value("reset_seconds", 3.0f);
-    coverage_goal = values.value("coverage_goal", 0.65f);
+    const json goal = values.value("goal", json());
+    goal_enabled = goal.is_object();
+    goal_metric = goal_enabled ? goal.value("metric", std::string("coverage")) : "coverage";
+    goal_at_least = goal_enabled ? goal.value("at_least", 0.65f) : 0.65f;
   }
 
   UI::Authoring::validationBanner(UI::Authoring::Severity::Info,
@@ -243,8 +249,17 @@ void drawGameSession() {
                           "%.2f", {.unit = "s"});
   UI::Authoring::floatRow("reset_delay", "Reset delay", &reset, 0.25f, 0.25f,
                           3600.0f, "%.2f", {.unit = "s"});
-  UI::Authoring::floatRow("coverage_goal", "Session coverage goal",
-                          &coverage_goal, 0.005f, 0.001f, 1.0f, "%.3f");
+  UI::Authoring::checkboxRow(
+      "goal_enabled", "End on metric goal", &goal_enabled,
+      {.tooltip = "End play early when a module metric (e.g. paint coverage) "
+                  "reaches the value; posts goal.reached"});
+  if (goal_enabled) {
+    UI::Authoring::textRow("goal_metric", "Goal metric", goal_metric, "coverage",
+                           {.tooltip = "Metric name a game module reports "
+                                       "(see blackboard scene scope)"});
+    UI::Authoring::floatRow("goal_at_least", "At least", &goal_at_least, 0.005f,
+                            -1.0e9f, 1.0e9f, "%.3f");
+  }
 
   if (ImGui::Button("Apply game session")) {
     json draft_json = config.is_object() ? config : json::object();
@@ -253,7 +268,11 @@ void drawGameSession() {
     draft_json["duration_seconds"] = duration;
     draft_json["finale_seconds"] = finale;
     draft_json["reset_seconds"] = reset;
-    draft_json["coverage_goal"] = coverage_goal;
+    if (goal_enabled && !goal_metric.empty()) {
+      draft_json["goal"] = {{"metric", goal_metric}, {"at_least", goal_at_least}};
+    } else {
+      draft_json["goal"] = nullptr;
+    }
     json output;
     const auto applied =
         rtapi::gameSessionCommand("authored.configure", draft_json, output);

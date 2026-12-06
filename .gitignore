@@ -227,8 +227,6 @@ local_assets/
 /RayTrophiStudio/source/include/Paint/PaintPlayerHooks.h
 /RayTrophiStudio/source/include/Paint/GameDesignStartupHelper.h
 /RayTrophiStudio/source/include/UI/BalloonMilestoneHud.h
-/RayTrophiStudio/source/include/Core/PlayerBalloonInput.h
-/RayTrophiStudio/source/src/Core/PlayerBalloonInput.cpp
 /RayTrophiStudio/source/src/Paint/Balloon*.cpp
 /RayTrophiStudio/source/src/Paint/HiddenGameObjects.cpp
 /RayTrophiStudio/source/src/Paint/HiddenGameObjectsInternal.h

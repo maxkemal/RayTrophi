@@ -1,8 +1,5 @@
 #include "Input/BodyPoseRuntime.h"
-#include "Paint/LocalBalloonModule.h"
-#if RT_HAS_BALLOON_GAME_MODULE
-#include "Paint/HiddenGameObjects.h"
-#endif
+#include "Game/PlayerPresence.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +12,37 @@ namespace Input {
 namespace {
 
 constexpr std::size_t kMaxPersons = 10;
+
+// A tracked person is a player on the floor: game modules may keep that
+// player out of their obstacles (Game::constrainPlayerAnchor). The whole
+// skeleton shifts in the floor plane so the pose stays intact.
+void constrainBodyPerson(BodyPerson &person) {
+    const auto pelvis = person.joints.find("pelvis");
+    const auto left = person.joints.find("l_ankle");
+    const auto right = person.joints.find("r_ankle");
+    const auto head = person.joints.find("head");
+    if (pelvis == person.joints.end() || left == person.joints.end() ||
+        right == person.joints.end() || head == person.joints.end() ||
+        person.confidence < 0.5 || pelvis->second[3] < 0.5) {
+        return;
+    }
+    const float floor = static_cast<float>(std::min(left->second[1], right->second[1]));
+    const Vec3 desired(static_cast<float>(pelvis->second[0]), floor,
+                       static_cast<float>(pelvis->second[2]));
+    const float height =
+        std::clamp(static_cast<float>(head->second[1]) - floor + 0.2f, 0.2f, 5.0f);
+    const Vec3 accepted = Game::constrainPlayerAnchor("body:" + std::to_string(person.id),
+                                                      desired, 0.25f, height);
+    const double dx = accepted.x - desired.x;
+    const double dz = accepted.z - desired.z;
+    if (dx == 0.0 && dz == 0.0) {
+        return;
+    }
+    for (auto &joint : person.joints) {
+        joint.second[0] += dx;
+        joint.second[2] += dz;
+    }
+}
 
 bool finiteNumber(const nlohmann::json &value) {
     return value.is_number() && std::isfinite(value.get<double>());
@@ -125,9 +153,7 @@ bool BodyPoseRuntime::set(const nlohmann::json &packet, std::string &error,
     for (auto &entry : parsed) {
         const auto found = tracks_.find(entry.first);
         Track current;
-#if RT_HAS_BALLOON_GAME_MODULE
-        Paint::constrainHiddenBodyPerson(entry.second);
-#endif
+        constrainBodyPerson(entry.second);
         current.person = std::move(entry.second);
         current.received = received;
         current.sender_t = sender_t;
@@ -221,9 +247,7 @@ void BodyPoseRuntime::tick(double dt) {
 }
 
 void BodyPoseRuntime::clear() {
-#if RT_HAS_BALLOON_GAME_MODULE
-    Paint::clearHiddenPlayerHistory();
-#endif
+    Game::resetPlayerAnchors();
     tracks_.clear();
     last_sender_t_ = -1.0;
 }

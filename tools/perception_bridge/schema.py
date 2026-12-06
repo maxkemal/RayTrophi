@@ -5,7 +5,7 @@ JOINTS = ("head", "neck", "pelvis") + tuple(
     f"{side}_{joint}" for side in ("l", "r")
     for joint in ("shoulder", "elbow", "wrist", "hip", "knee", "ankle"))
 EVENTS = ("gesture.stomp", "gesture.arms_up", "gesture.reach", "contact",
-          "zone.enter", "zone.exit", "balloon.pop", "coverage.threshold",
+          "zone.enter", "zone.exit", "balloon.pop", "goal.reached",
           "timer", "session.state")
 
 

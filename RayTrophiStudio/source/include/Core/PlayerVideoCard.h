@@ -4,10 +4,7 @@
 #if defined(RT_PLAYER) && defined(_WIN32)
 #include "Viewport/PlayerSwapchainPresenter.h"
 #endif
-#include "Paint/LocalBalloonModule.h"
-#if RT_HAS_BALLOON_GAME_MODULE
-#include "Paint/HiddenGameObjects.h"
-#endif
+#include "Game/PlayerPresence.h"
 
 #include <SDL.h>
 #ifdef _WIN32
@@ -72,13 +69,8 @@ public:
     }
 
     Vec3 anchor(const char* anchor_key) const {
-#if RT_HAS_BALLOON_GAME_MODULE
-        return Paint::constrainHiddenPlayerAnchor(
-            anchor_key, Vec3(shown_.x, 0.0f, shown_.z), 0.25f, shown_.height);
-#else
-        (void)anchor_key;
-        return Vec3(shown_.x, 0.0f, shown_.z);
-#endif
+        return Game::constrainPlayerAnchor(anchor_key, Vec3(shown_.x, 0.0f, shown_.z), 0.25f,
+                                           shown_.height);
     }
 
     bool draw(const PlayerOverlayProjection& projection,

@@ -50,7 +50,7 @@ bool Session::command(const std::string &operation, const nlohmann::json &input,
         }
         auto candidate = input;
         const std::set<std::string> keys = {
-            "duration_seconds", "finale_seconds", "reset_seconds", "coverage_goal",
+            "duration_seconds", "finale_seconds", "reset_seconds", "goal",
             "auto_start",       "rules",          "zones",         "contact_targets"};
         for (const auto &item : candidate.items()) {
             if (!keys.count(item.key())) {
@@ -60,16 +60,35 @@ bool Session::command(const std::string &operation, const nlohmann::json &input,
         }
         const std::map<std::string, double> defaults = {{"duration_seconds", 180},
                                                         {"finale_seconds", 8},
-                                                        {"reset_seconds", 3},
-                                                        {"coverage_goal", 0.65}};
+                                                        {"reset_seconds", 3}};
         for (const auto &entry : defaults) {
             if (!candidate.contains(entry.first)) {
                 candidate[entry.first] = entry.second;
             }
-            const bool ratio = entry.first == "coverage_goal";
-            if (!bounded(candidate[entry.first], ratio ? 0.001 : 0.25, ratio ? 1 : 3600)) {
+            if (!bounded(candidate[entry.first], 0.25, 3600)) {
                 error = "invalid_session_" + entry.first;
                 return false;
+            }
+        }
+        // Optional metric goal: {"metric": "<module metric>", "at_least": number}.
+        // null / absent = the session ends on duration only.
+        if (!candidate.contains("goal")) {
+            candidate["goal"] = nullptr;
+        }
+        if (!candidate["goal"].is_null()) {
+            auto &goal = candidate["goal"];
+            if (!goal.is_object() || !goal.contains("metric") || !goal["metric"].is_string() ||
+                goal["metric"].get<std::string>().empty() ||
+                goal["metric"].get<std::string>().size() > 64 || !goal.contains("at_least") ||
+                !bounded(goal["at_least"], -1e9, 1e9)) {
+                error = "session_goal_requires_metric_name_and_finite_at_least";
+                return false;
+            }
+            for (const auto &item : goal.items()) {
+                if (item.key() != "metric" && item.key() != "at_least") {
+                    error = "unknown_session_goal_field: " + item.key();
+                    return false;
+                }
             }
         }
         if (!candidate.contains("auto_start")) {
@@ -170,8 +189,21 @@ bool Session::command(const std::string &operation, const nlohmann::json &input,
     return true;
 }
 
-void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons, double coverage,
-                   std::vector<RuleAction> &actions, const Vec3* player_feet) {
+bool Session::goalReached() const {
+    if (!configured_ || !config_.is_object()) {
+        return false;
+    }
+    const auto goal = config_.find("goal");
+    if (goal == config_.end() || !goal->is_object()) {
+        return false;
+    }
+    const auto found = metrics_.find(goal->at("metric").get<std::string>());
+    return found != metrics_.end() && found->second >= goal->at("at_least").get<double>();
+}
+
+void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons,
+                   const std::map<std::string, double, std::less<>> &metrics, std::vector<RuleAction> &actions,
+                   const Vec3* player_feet) {
     if (!configured_ || !std::isfinite(dt) || dt < 0) {
         return;
     }
@@ -179,15 +211,18 @@ void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons, d
     person_count_ = persons.size();
     time_ += dt;
     state_time_ += dt;
-    const double old_coverage = coverage_;
-    if (std::isfinite(coverage)) {
-        coverage_ = std::clamp(coverage, 0.0, 1.0);
+    const bool goal_was_reached = goalReached();
+    for (const auto &metric : metrics) {
+        // A missing / non-finite sample keeps the previous value (not a measured zero).
+        if (std::isfinite(metric.second)) {
+            metrics_[metric.first] = metric.second;
+        }
     }
     if (state_ == "attract" && config_["auto_start"].get<bool>() && !persons.empty()) {
         rules_.resetHistory();
         transition("playing");
     }
-    const double goal = config_["coverage_goal"].get<double>();
+    const bool goal_reached = goalReached();
     if (state_ == "playing" && state_time_ >= config_["duration_seconds"].get<double>()) {
         Event timer;
         timer.type = "timer";
@@ -195,15 +230,17 @@ void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons, d
         timer.time_s = time_;
         local_events_.push_back(timer);
     }
-    if (state_ == "playing" && old_coverage < goal && coverage_ >= goal) {
+    if (state_ == "playing" && !goal_was_reached && goal_reached) {
+        const auto &metric = config_["goal"]["metric"].get_ref<const std::string &>();
         Event event;
-        event.type = "coverage.threshold";
-        event.value = static_cast<float>(coverage_);
+        event.type = "goal.reached";
+        event.target = metric;
+        event.value = static_cast<float>(metrics_.at(metric));
         event.time_s = time_;
         local_events_.push_back(event);
     }
     // Evaluate the events in the state that generated them, then advance the
-    // state machine below. The goal-crossing paint action still belongs to play.
+    // state machine below: a goal-crossing rule action still belongs to play.
     for (const auto &zone : config_["zones"]) {
         const auto& name = zone["name"].get_ref<const std::string&>();
         if (zone.contains("source") && zone["source"] == "player") {
@@ -280,7 +317,7 @@ void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons, d
         rules_.evaluate(event, state_, time_, actions);
     }
     if (state_ == "playing" &&
-        (state_time_ >= config_["duration_seconds"].get<double>() || coverage_ >= goal)) {
+        (state_time_ >= config_["duration_seconds"].get<double>() || goal_reached)) {
         transition("finale");
     } else if (state_ == "finale" && state_time_ >= config_["finale_seconds"].get<double>()) {
         transition("resetting");
@@ -304,7 +341,8 @@ nlohmann::json Session::snapshot() const {
             {"state", state_},
             {"time_s", time_},
             {"state_time_s", state_time_},
-            {"coverage", coverage_},
+            {"metrics", metrics_},
+            {"goal_reached", goalReached()},
             {"completed_sessions", sessions_},
             {"actions_ok", action_ok_},
             {"person_count", person_count_},
