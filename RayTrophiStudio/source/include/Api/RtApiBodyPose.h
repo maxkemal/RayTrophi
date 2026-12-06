@@ -12,4 +12,7 @@ Result clearBodyPoses();
 // settings (partial update; an empty object only reads).
 Result getBodyProxies(nlohmann::json &output);
 Result setBodyProxyConfig(const nlohmann::json &input, nlohmann::json &output);
+// Multi-camera perception stream and representation state (Input/PerceptionState.h).
+Result getPerceptionStatus(nlohmann::json &output);
+Result setPerceptionStreams(const nlohmann::json &input, nlohmann::json &output);
 } // namespace rtapi

@@ -1,4 +1,5 @@
 #version 460
+#extension GL_GOOGLE_include_directive : require
 layout(local_size_x = 8, local_size_y = 8) in;
 #ifdef RAW32
 layout(binding = 0, rgba32f) uniform image2D rawImage;
@@ -12,6 +13,9 @@ layout(binding = 4, rg16f) uniform writeonly image2D velocityImage;
 layout(binding = 5, r8) uniform writeonly image2D reactiveImage;
 layout(binding = 6, rgba16f) uniform readonly image2D fsrImage;
 layout(binding = 7, rgba32f) uniform readonly image2D oldPositionImage;
+layout(binding = 8, r8) uniform writeonly image2D compositionImage;
+layout(binding = 9, r32f) uniform readonly image2D oldLumaImage;
+layout(binding = 10, r32f) uniform writeonly image2D nextLumaImage;
 layout(push_constant) uniform Push {
     uvec4 extent; // active render xy, full display zw
     vec4 origin; // xyz camera origin, w world pixel pitch per unit depth
@@ -22,7 +26,12 @@ layout(push_constant) uniform Push {
     float bridgeWeight;
     uint oldWidth;
     uint oldHeight;
+    vec2 jitterDelta;
+    uint shadingFlags;
+    uint pad;
 } pc;
+
+#include "native_aa_shading_history.glsl"
 
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
@@ -56,6 +65,14 @@ void main() {
         }
         float cluster = clamp((rejected - 3.0) / 4.0, 0.0, 1.0) * pc.bridgeWeight;
         imageStore(reactiveImage, p, vec4(clamp(max(motion.z, cluster), 0.0, 0.9)));
+        if ((pc.shadingFlags & SHADING_CAPTURE) != 0u) {
+            float luma = nativeAaLuma(p);
+            imageStore(nextLumaImage, p, vec4(luma));
+            float change = (pc.shadingFlags & SHADING_COMPARE) != 0u
+                ? nativeAaShadingChange(p, position, motion, luma)
+                : 0.0;
+            imageStore(compositionImage, p, vec4(change));
+        }
         return;
     }
     vec4 raw = imageLoad(rawImage, p);

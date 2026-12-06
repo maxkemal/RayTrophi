@@ -1,0 +1,28 @@
+{
+  "recipe_version": "1.0",
+  "title": "Signal Relay",
+  "startup_scene": "start",
+  "scenes": [
+    {
+      "id": "start",
+      "path": "start.rtp",
+      "recipe": "start.json"
+    },
+    {
+      "id": "relay",
+      "path": "levels/relay.rtp",
+      "recipe": "relay.json"
+    }
+  ],
+  "start_menu": {
+    "new_game": {
+      "scene": "levels/relay.rtp",
+      "spawn": [0.0, 0.0, 0.0],
+      "feedback": "New signal route opened"
+    },
+    "continue": {
+      "slot": "checkpoint",
+      "missing_feedback": "No checkpoint yet — start a new relay"
+    }
+  }
+}

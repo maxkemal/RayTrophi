@@ -3,7 +3,9 @@
 #include "Api/RtApi.h"
 #include "Core/RuntimeProjectHost.h"
 #include "Game/GameBlackboard.h"
+#include "Game/GameDesign.h"
 #include "Game/GameEvents.h"
+#include "Game/GameIdentity.h"
 #include "Game/HudCanvas.h"
 #include "Vec3.h"
 
@@ -16,7 +18,16 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <random>
 #include <sstream>
+#include <utility>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -32,6 +43,7 @@ struct FlowState {
     std::optional<SceneLoadRequest> pending;
     nlohmann::json spawn_override; // null or [x,y,z], consumed by the controller setup
     bool keep_persistent = false;
+    std::string resume_scene;
 };
 
 FlowState &flow() {
@@ -61,7 +73,7 @@ std::string utcTimestamp() {
 }
 
 // Game identity: the project file stem reduced to a safe folder name.
-std::string gameIdentity() {
+std::string legacyGameIdentity() {
     std::string id = utf8(fromUtf8(rtapi::currentProjectPath()).stem());
     for (char &c : id) {
         const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
@@ -73,7 +85,14 @@ std::string gameIdentity() {
 }
 
 bool savesDirectory(fs::path &out, std::string &error) {
-    char *pref = SDL_GetPrefPath("RayTrophi", gameIdentity().c_str());
+    const auto id = progressGameId();
+    const auto title = id.empty() ? legacyGameIdentity() : "game-" + id;
+#ifdef RT_PLAYER
+    const char *organization = "RayTrophi";
+#else
+    const char *organization = id.empty() ? "RayTrophi" : "RayTrophi Studio";
+#endif
+    char *pref = SDL_GetPrefPath(organization, title.c_str());
     if (!pref) {
         error = "progress_dir_unavailable";
         return false;
@@ -107,6 +126,18 @@ bool parseVec3Json(const nlohmann::json &value, float out[3]) {
         if (!std::isfinite(v) || std::abs(v) > 1e7) return false;
         out[i] = static_cast<float>(v);
     }
+    return true;
+}
+
+bool restorePersistent(const nlohmann::json &values, bool replace, std::string &error) {
+    auto staged = blackboard();
+    if (replace) {
+        staged.clearScope("persistent");
+    }
+    if (!staged.configureFromJson({{"persistent", values}}, error)) {
+        return false;
+    }
+    blackboard() = std::move(staged);
     return true;
 }
 } // namespace
@@ -256,8 +287,10 @@ void PlaytestTrace::endFrame(double time_s, double dt, const Vec3 *player_feet,
 // Scene load queue
 // ---------------------------------------------------------------------------
 
-bool requestSceneLoad(const std::string &path, const nlohmann::json &spawn,
-                      nlohmann::json &output, std::string &error) {
+static bool queueSceneLoad(const std::string &path, const nlohmann::json &spawn,
+                           const nlohmann::json &progress, bool replaceProgress,
+                           nlohmann::json &output,
+                           std::string &error) {
     if (path.empty() || path.size() > 1024) {
         error = "scene_load_invalid_path";
         return false;
@@ -298,6 +331,8 @@ bool requestSceneLoad(const std::string &path, const nlohmann::json &spawn,
     SceneLoadRequest request;
     request.path = absolute;
     request.spawn = spawn;
+    request.progress = progress;
+    request.replace_progress = replaceProgress;
     bool replaced = false;
     {
         auto &state = flow();
@@ -309,6 +344,11 @@ bool requestSceneLoad(const std::string &path, const nlohmann::json &spawn,
     output = {{"queued", true}, {"path", absolute}, {"replaced_pending", replaced}};
     return true;
 #endif
+}
+
+bool requestSceneLoad(const std::string &path, const nlohmann::json &spawn,
+                      nlohmann::json &output, std::string &error) {
+    return queueSceneLoad(path, spawn, nullptr, false, output, error);
 }
 
 std::optional<SceneLoadRequest> takeSceneLoadRequest() {
@@ -330,6 +370,34 @@ void noteSceneLoadStarted(const SceneLoadRequest &request) {
     std::lock_guard<std::mutex> lock(state.mutex);
     state.keep_persistent = true;
     state.spawn_override = request.spawn;
+    state.resume_scene.clear();
+}
+
+void finishSceneLoad(const SceneLoadRequest &request, bool loaded) {
+    if (!loaded) {
+        auto &state = flow();
+        std::lock_guard<std::mutex> lock(state.mutex);
+        state.keep_persistent = false;
+        state.spawn_override = nullptr;
+        return;
+    }
+    if (!gameDesignPending()) {
+        noteAuthoredVariablesApplied();
+    }
+    if (request.progress.is_object()) {
+        std::string error;
+        if (!restorePersistent(request.progress, request.replace_progress, error)) {
+            trace().recordNote("progress_restore_failed: " + error);
+            hudCanvas().pushToast(error, 3.0f);
+            return;
+        }
+        hudCanvas().closeMenu();
+        if (gameDesignPending()) {
+            auto &state = flow();
+            std::lock_guard<std::mutex> lock(state.mutex);
+            state.resume_scene = request.path;
+        }
+    }
 }
 
 void filterAuthoredPersistentForLoad(nlohmann::json &variables) {
@@ -356,6 +424,19 @@ void noteAuthoredVariablesApplied() {
     state.keep_persistent = false;
 }
 
+void noteSceneDesignApplied() {
+    auto &state = flow();
+    std::string resumeScene;
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        state.keep_persistent = false;
+        resumeScene = std::exchange(state.resume_scene, std::string{});
+    }
+    if (sameFile(resumeScene, rtapi::currentProjectPath())) {
+        hudCanvas().closeMenu();
+    }
+}
+
 bool takeSpawnOverride(float out_position[3]) {
     auto &state = flow();
     std::lock_guard<std::mutex> lock(state.mutex);
@@ -367,6 +448,94 @@ bool takeSpawnOverride(float out_position[3]) {
 // ---------------------------------------------------------------------------
 // Progress saves
 // ---------------------------------------------------------------------------
+
+namespace {
+
+using json = nlohmann::json;
+constexpr std::uintmax_t kMaxProgressBytes = 4u * 1024u * 1024u;
+
+json readProgress(const fs::path &path) {
+    std::error_code ec;
+    if (fs::file_size(path, ec) > kMaxProgressBytes || ec) {
+        return nullptr;
+    }
+    std::ifstream stream(path, std::ios::binary);
+    return stream ? json::parse(stream, nullptr, false) : json();
+}
+
+bool publishProgress(const fs::path &target, const std::string &text, std::string &error) {
+    if (text.size() > kMaxProgressBytes) {
+        error = "progress_too_large";
+        return false;
+    }
+    auto temp = target;
+    std::random_device random;
+    temp += "." + std::to_string(random()) + "." + std::to_string(random()) + ".tmp";
+    bool written = false;
+    {
+        std::ofstream stream(temp, std::ios::binary | std::ios::trunc);
+        stream.write(text.data(), static_cast<std::streamsize>(text.size()));
+        stream.close();
+        written = static_cast<bool>(stream);
+    }
+    std::error_code ec;
+    if (written) {
+#ifdef _WIN32
+        if (MoveFileExW(temp.c_str(), target.c_str(),
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0) {
+            return true;
+        }
+#else
+        fs::rename(temp, target, ec);
+        if (!ec) {
+            return true;
+        }
+#endif
+    }
+    fs::remove(temp, ec);
+    error = written ? "progress_publish_failed" : "progress_write_failed";
+    return false;
+}
+
+bool validateProgress(const json &document, std::string &scene, std::string &error) {
+    if (!document.is_object()) {
+        error = "progress_corrupt_json";
+        return false;
+    }
+    const auto version = document.find("version");
+    if (version == document.end() || !version->is_number_integer()) {
+        error = "progress_unsupported_version";
+        return false;
+    }
+    const auto id = progressGameId();
+    if (*version == 2 && !id.empty()) {
+        if (!document.contains("game_id") || document["game_id"] != id ||
+            !document.contains("scene_id") || !document["scene_id"].is_string()) {
+            error = "progress_game_or_scene_id_invalid";
+            return false;
+        }
+        scene = progressScenePath(document["scene_id"].get<std::string>());
+        if (scene.empty()) {
+            error = "progress_scene_unavailable: " + document["scene_id"].get<std::string>();
+            return false;
+        }
+    } else if (*version == 1 && id.empty()) {
+        if (document.contains("scene") && document["scene"].is_string()) {
+            scene = document["scene"].get<std::string>();
+        }
+    } else {
+        error = "progress_unsupported_version";
+        return false;
+    }
+    if (!document.contains("persistent") || !document["persistent"].is_object()) {
+        error = "progress_corrupt_persistent";
+        return false;
+    }
+    Blackboard validation;
+    return validation.configureFromJson({{"persistent", document["persistent"]}}, error);
+}
+
+} // namespace
 
 bool validSlotName(const std::string &slot) {
     if (slot.empty() || slot.size() > 32) return false;
@@ -383,6 +552,13 @@ bool saveProgress(const std::string &slot, nlohmann::json &output, std::string &
         error = "progress_invalid_slot";
         return false;
     }
+    const auto id = progressGameId();
+    const auto scene = rtapi::currentProjectPath();
+    const auto sceneId = progressSceneId();
+    if (!id.empty() && sceneId.empty()) {
+        error = "progress_active_scene_not_in_catalog";
+        return false;
+    }
     fs::path dir;
     if (!savesDirectory(dir, error)) return false;
 
@@ -392,46 +568,27 @@ bool saveProgress(const std::string &slot, nlohmann::json &output, std::string &
         persistent = snapshot["scopes"]["persistent"];
     }
     nlohmann::json document = nlohmann::json::object();
-    document["version"] = 1;
-    document["game"] = gameIdentity();
-    document["scene"] = rtapi::currentProjectPath();
+    document["version"] = id.empty() ? 1 : 2;
+    if (id.empty()) {
+        document["game"] = legacyGameIdentity();
+        document["scene"] = scene;
+    } else {
+        document["game_id"] = id;
+        document["scene_id"] = sceneId;
+    }
     document["saved_at"] = utcTimestamp();
     document["persistent"] = persistent;
 
     const fs::path target = dir / fromUtf8(slot + ".json");
-    const fs::path temp = dir / fromUtf8(slot + ".json.tmp");
-    {
-        std::ofstream stream(temp, std::ios::binary | std::ios::trunc);
-        if (!stream) {
-            error = "progress_write_failed";
-            return false;
-        }
-        const std::string text = document.dump(2);
-        stream.write(text.data(), static_cast<std::streamsize>(text.size()));
-        stream.flush();
-        if (!stream) {
-            stream.close();
-            std::error_code ignored;
-            fs::remove(temp, ignored);
-            error = "progress_write_failed";
-            return false;
-        }
+    if (!publishProgress(target, document.dump(2), error)) {
+        return false;
     }
-    std::error_code ec;
-    fs::rename(temp, target, ec);
-    if (ec) {
-        // Some platforms refuse to rename over an existing file.
-        std::error_code ignored;
-        fs::remove(target, ignored);
-        fs::rename(temp, target, ec);
-        if (ec) {
-            fs::remove(temp, ignored);
-            error = "progress_rename_failed: " + ec.message();
-            return false;
-        }
+    output = {{"slot", slot}, {"path", utf8(target)}, {"version", document["version"]},
+              {"variables", persistent.size()}, {"scene", scene}};
+    if (!id.empty()) {
+        output["game_id"] = id;
+        output["scene_id"] = sceneId;
     }
-    output = {{"slot", slot}, {"path", utf8(target)}, {"version", 1},
-              {"variables", persistent.size()}, {"scene", document["scene"]}};
     return true;
 }
 
@@ -448,64 +605,27 @@ bool loadProgress(const std::string &slot, nlohmann::json &output, std::string &
         error = "progress_slot_not_found: " + slot;
         return false;
     }
-    std::ifstream stream(file, std::ios::binary);
-    if (!stream) {
-        error = "progress_read_failed";
+    const auto document = readProgress(file);
+    std::string scene;
+    if (!validateProgress(document, scene, error)) {
         return false;
     }
-    const std::string text((std::istreambuf_iterator<char>(stream)),
-                           std::istreambuf_iterator<char>());
-    const nlohmann::json document = nlohmann::json::parse(text, nullptr, false);
-    if (document.is_discarded() || !document.is_object()) {
-        error = "progress_corrupt_json";
-        return false;
-    }
-    if (!document.contains("version") || !document["version"].is_number_integer() ||
-        document["version"].get<std::int64_t>() != 1) {
-        error = "progress_unsupported_version";
-        return false;
-    }
-    if (!document.contains("persistent") || !document["persistent"].is_object()) {
-        error = "progress_corrupt_persistent";
-        return false;
-    }
-    // Stage every value first so a bad entry cannot leave a half-restored board.
-    std::vector<std::pair<std::string, BlackboardValue>> staged;
-    for (auto it = document["persistent"].begin(); it != document["persistent"].end(); ++it) {
-        if (!Blackboard::isValidName(it.key())) {
-            error = "progress_invalid_variable_name: " + it.key();
+    const auto &values = document["persistent"];
+    json sceneLoad = nullptr;
+    if (!scene.empty() && !sameFile(scene, rtapi::currentProjectPath())) {
+        if (!queueSceneLoad(scene, nullptr, values, document["version"] == 2, sceneLoad, error)) {
             return false;
         }
-        BlackboardValue value;
-        std::string value_error;
-        if (!Blackboard::valueFromJson(it.value(), value, value_error)) {
-            error = "progress_invalid_value: " + it.key() + " (" + value_error + ")";
-            return false;
-        }
-        staged.emplace_back(it.key(), std::move(value));
+    } else if (!restorePersistent(values, document["version"] == 2, error)) {
+        return false;
     }
-
-    nlohmann::json scene_load = nullptr;
-    if (document.contains("scene") && document["scene"].is_string()) {
-        const std::string saved_scene = document["scene"].get<std::string>();
-        if (!saved_scene.empty() && !sameFile(saved_scene, rtapi::currentProjectPath())) {
-            nlohmann::json request_output;
-            if (!requestSceneLoad(saved_scene, nlohmann::json(), request_output, error)) {
-                return false;
-            }
-            scene_load = std::move(request_output);
-        }
-    }
-    for (auto &entry : staged) {
-        std::string set_error;
-        if (!blackboard().set("persistent", entry.first, std::move(entry.second), set_error)) {
-            error = "progress_restore_failed: " + entry.first + " (" + set_error + ")";
-            return false;
-        }
-    }
-    output = {{"slot", slot}, {"variables", staged.size()},
+    output = {{"slot", slot}, {"variables", values.size()},
               {"saved_at", document.value("saved_at", std::string())},
-              {"scene_load", scene_load}};
+              {"scene_load", sceneLoad}};
+    if (document["version"] == 2) {
+        output["game_id"] = document["game_id"];
+        output["scene_id"] = document["scene_id"];
+    }
     return true;
 }
 
@@ -519,21 +639,21 @@ bool listProgress(nlohmann::json &output, std::string &error) {
         const std::string slot = utf8(it->path().stem());
         if (!validSlotName(slot)) continue;
         nlohmann::json item = {{"slot", slot}, {"valid", false}};
-        std::ifstream stream(it->path(), std::ios::binary);
-        const std::string text((std::istreambuf_iterator<char>(stream)),
-                               std::istreambuf_iterator<char>());
-        const nlohmann::json document = nlohmann::json::parse(text, nullptr, false);
-        if (!document.is_discarded() && document.is_object()) {
+        const auto document = readProgress(it->path());
+        std::string scene;
+        std::string slotError;
+        if (validateProgress(document, scene, slotError)) {
             item["valid"] = true;
-            if (document.contains("version") && document["version"].is_number_integer()) {
-                item["version"] = document["version"];
-            }
-            if (document.contains("scene") && document["scene"].is_string()) {
-                item["scene"] = document["scene"];
+            item["version"] = document["version"];
+            item["scene"] = scene;
+            if (document["version"] == 2) {
+                item["scene_id"] = document["scene_id"];
             }
             if (document.contains("saved_at") && document["saved_at"].is_string()) {
                 item["saved_at"] = document["saved_at"];
             }
+        } else {
+            item["error"] = slotError;
         }
         slots.push_back(std::move(item));
     }

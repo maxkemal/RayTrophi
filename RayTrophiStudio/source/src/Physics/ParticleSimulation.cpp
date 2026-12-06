@@ -2,11 +2,13 @@
 #include "Fluid/DomainVisualService.h"
 #include "Fluid/DomainWallGpuConstants.h"
 #include "ParticleSimulation.h"
+#include "Physics/SimDomainScheduler.h"
 #include "Physics/ParticleColliderCache.h"
 #include "Fluid/FluidSeedBox.h"
 #include "Fluid/MatterMpmSoftening.h"
 #include "Fluid/MatterPhaseConfig.h"
 #include "Fluid/MatterAudioTelemetry.h"
+#include "Fluid/DomainProbe.h"
 #include "Fluid/FluidCacheRestore.h"
 #include "Fluid/FluidDomainSubstance.h"
 #include "Fluid/FluidDensityProjection.h"
@@ -2614,7 +2616,9 @@ bool runGpuFluidZeroSolidFaces(const FluidSim::FluidGrid& grid,
     cmd.constants = &constants;
     cmd.constants_size = sizeof(constants);
     cmd.groups.groups_x = static_cast<uint32_t>((face_count + 255u) / 256u);
-    if (mac.compact) {
+    if (mac.compact && mac.indirect_groups.valid()) {
+        cmd.indirect_groups = mac.indirect_groups;
+    } else if (mac.compact) {
         cmd.groups = FluidGpuDispatch::groups256(mac.face_lanes);
     }
     return Fluid::dispatchMatterGpuModel(*compute, cmd, gpu_buffers.matter_model);
@@ -2725,6 +2729,8 @@ bool runGpuMatterLiquidWall(const FluidSim::FluidGrid& grid,
     cmd.constants_size = sizeof(constants);
     if (mode >= 2) {
         cmd.groups = FluidGpuDispatch::groups256(static_cast<uint32_t>(grid.getCellCount()));
+    } else if (mac.compact && mac.indirect_groups.valid()) {
+        cmd.indirect_groups = mac.indirect_groups;
     } else if (mac.compact) {
         cmd.groups = FluidGpuDispatch::groups256(mac.face_lanes);
     } else {
@@ -2805,8 +2811,13 @@ bool runGpuFluidDensitySplat(SimulationGridDomainState& state,
     }
 
     const auto ds_begin = SimulationClock::now();
-    if (!ensureGpuFluidParticleBuffers(state, compute, gpu_buffers,
-                                       /*upload_positions_only=*/true) ||
+    const bool device_resident_positions =
+        gpu_buffers.residency.owner == Fluid::ParticleDataOwner::Device &&
+        gpu_buffers.fluid_positions.valid();
+    if ((!device_resident_positions &&
+         !ensureGpuFluidParticleBuffers(state, compute, gpu_buffers,
+                                        /*upload_positions_only=*/true,
+                                        /*reuse_current_upload=*/true)) ||
         !gpu_buffers.density.valid()) {
         return false;
     }
@@ -6561,6 +6572,13 @@ const std::vector<SimulationGridDomainState>& ParticleSimulationSystem::gridDoma
     return grid_domain_states_;
 }
 
+std::vector<GridDomainRuntimeSlot>& ParticleSimulationSystem::gridDomainRuntimeSlots() {
+    if (grid_domain_runtime_slots_.size() != grid_domains_.size()) {
+        grid_domain_runtime_slots_.resize(grid_domains_.size());
+    }
+    return grid_domain_runtime_slots_;
+}
+
 std::vector<SimulationGridDomainState>
 ParticleSimulationSystem::captureGridDomainStatesForCache(
     SimulationComputeContext& compute) const {
@@ -6584,6 +6602,18 @@ ParticleSimulationSystem::captureGridDomainStatesForCache(
         // make the snapshot keep a velocity field several steps old - and a
         // cached frame with stale velocity does not fail, it resumes slightly
         // wrong when you scrub back to it.
+        if (state.valid && simulationDomainHasLiquid(state)) {
+            const bool swapped_liquid = simulationDomainHasBothPhases(state) &&
+                !state.matter_liquid_active &&
+                i < matter_liquid_compute_buffers_.size();
+            const auto& liquid_buffers = swapped_liquid
+                ? matter_liquid_compute_buffers_[i]
+                : buffers;
+            if (liquid_buffers.residency.owner == Fluid::ParticleDataOwner::Device &&
+                !Fluid::readbackDomainParticlesIntoCopy(state, compute, liquid_buffers)) {
+                throw std::runtime_error("cache liquid device particle readback failed");
+            }
+        }
         if (!state.valid ||
             !simulationDomainHasGas(state) ||
             buffers.backend != ComputeBackendType::VulkanCompute) {
@@ -7038,6 +7068,9 @@ void ParticleSimulationSystem::resetGridDomainStates() {
         Fluid::releaseGasSources(buffers);
         buffers.gpu_resident_fields_valid = false;
         buffers.invalidateDeviceCopies();
+        buffers.residency.reset();
+        buffers.fluid_prev_count = 0u;
+        buffers.fluid_prev_version = 0u;
         if (buffers.matter_runtime) {
             Fluid::invalidateMatterGrainAfterReset(buffers.matter_runtime->grain);
         }
@@ -7045,6 +7078,9 @@ void ParticleSimulationSystem::resetGridDomainStates() {
     for (auto& buffers : matter_liquid_compute_buffers_) {
         buffers.gpu_resident_fields_valid = false;
         buffers.invalidateDeviceCopies();
+        buffers.residency.reset();
+        buffers.fluid_prev_count = 0u;
+        buffers.fluid_prev_version = 0u;
         if (buffers.matter_runtime) {
             Fluid::invalidateMatterGrainAfterReset(buffers.matter_runtime->grain);
         }
@@ -7076,6 +7112,9 @@ void ParticleSimulationSystem::setGridDomainStates(std::vector<SimulationGridDom
     for (auto& buffers : grid_domain_compute_buffers_) {
         buffers.gpu_resident_fields_valid = false;
         buffers.invalidateDeviceCopies();
+        buffers.residency.reset();
+        buffers.fluid_prev_count = 0u;
+        buffers.fluid_prev_version = 0u;
         // The reduced max |v| describes the frame we just scrubbed AWAY from.
         // Clearing it to the not-measured sentinel makes the next scan fall
         // back to the host sweep for one step rather than report the old speed.
@@ -7085,6 +7124,9 @@ void ParticleSimulationSystem::setGridDomainStates(std::vector<SimulationGridDom
     for (auto& buffers : matter_liquid_compute_buffers_) {
         buffers.gpu_resident_fields_valid = false;
         buffers.invalidateDeviceCopies();
+        buffers.residency.reset();
+        buffers.fluid_prev_count = 0u;
+        buffers.fluid_prev_version = 0u;
         buffers.gas_velocity_max_abs_valid = false;
         buffers.gas_velocity_max_abs_host = -1.0f;
     }
@@ -7565,6 +7607,21 @@ void ParticleSimulationSystem::stepGridDomains(const SimulationContext& context)
         grid_domain_compute_buffers_.resize(grid_domain_states_.size());
         matter_liquid_compute_buffers_.resize(grid_domain_states_.size());
         for (std::size_t i = 0; i < grid_domain_states_.size(); ++i) {
+            const bool disabled = i < grid_domains_.size() && !grid_domains_[i].enabled;
+            if (disabled || gridDomainRuntimeSkipped(i)) {
+                // Scheduler sleep: nothing is uploaded or dispatched. A Dormant
+                // or disabled domain gives its GPU grid buffers back once
+                // (particles stay on the host); re-creation happens lazily on wake.
+                if (disabled ||
+                    (grid_domain_runtime_slots_[i].state == DomainRuntimeState::Dormant &&
+                     !grid_domain_runtime_slots_[i].buffers_released)) {
+                    releaseGridDomainBuffers(i, context.compute);
+                }
+                continue;
+            }
+            if (i < grid_domain_runtime_slots_.size()) {
+                grid_domain_runtime_slots_[i].buffers_released = false;
+            }
             if (i < grid_domains_.size() &&
                 simulationDomainHasGas(grid_domains_[i]) &&
                 grid_domains_[i].backend == SimulationDomainBackend::GPU_Vulkan) {
@@ -7705,7 +7762,9 @@ void ParticleSimulationSystem::stepGridDomains(const SimulationContext& context)
 
             bool landed_in_any_domain = false;
             for (auto& state : grid_domain_states_) {
-                if (!state.valid) {
+                if (!state.valid ||
+                    gridDomainRuntimeSkipped(
+                        static_cast<std::size_t>(&state - grid_domain_states_.data()))) {
                     continue;
                 }
                 // Particle SoA → grid deposit is gas-only (writes into
@@ -8060,6 +8119,13 @@ void ParticleSimulationSystem::stepGridDomains(const SimulationContext& context)
         if (!state.valid) {
             continue;
         }
+        // Scheduler sleep: no step of any kind (no upload, dispatch, readback).
+        if (gridDomainRuntimeSkipped(i)) {
+            continue;
+        }
+        if (i < grid_domain_runtime_slots_.size()) {
+            ++grid_domain_runtime_slots_[i].steps;
+        }
         // While settling, only the settling domains step.
         if (settling_ && !state.settle_stats.pending) {
             continue;
@@ -8101,10 +8167,18 @@ void ParticleSimulationSystem::stepGridDomains(const SimulationContext& context)
 #define RT_FLUID_DOMAIN_STEP_CONTEXT
 #include "Fluid/FluidDomainStep.inl"
 #undef RT_FLUID_DOMAIN_STEP_CONTEXT
+                if (context.compute && i < grid_domains_.size() &&
+                    i < grid_domain_compute_buffers_.size()) {
+                    Fluid::domainProbeLiquidStep(
+                        grid_domains_[i], state, *context.compute,
+                        grid_domain_compute_buffers_[i]);
+                }
                 if (!settling_) {
                     audio_frame.publishLiquid();
                     // What the carriers did this frame, by position (MatterSeedSettle).
-                    measureFrameMotion(state);
+                    if (!isDomainDeviceResident(i)) {
+                        measureFrameMotion(state);
+                    }
                 }
             }
             if (settling_) {
@@ -8486,7 +8560,8 @@ void ParticleSimulationSystem::stepGridDomains(const SimulationContext& context)
                  fluid_index < grid_domain_states_.size(); ++fluid_index) {
                 if (fluid_gas_owner[fluid_index] != static_cast<int>(i) ||
                     fluid_phase_transferred[fluid_index] ||
-                    !grid_domain_states_[fluid_index].valid) {
+                    !grid_domain_states_[fluid_index].valid ||
+                    gridDomainRuntimeSkipped(fluid_index)) {
                     continue;
                 }
                 const uint64_t event_id_base =
@@ -9223,6 +9298,13 @@ void ParticleSimulationSystem::stepGridDomains(const SimulationContext& context)
         }
         audio_frame.publishGas(context.compute,
             i < grid_domain_compute_buffers_.size() ? &grid_domain_compute_buffers_[i] : nullptr);
+        // Game probe service (G2): reduce the registered probe spheres of this
+        // gas domain on the device and collect last frame's answer. No-op when
+        // no probe is registered.
+        if (context.compute && i < grid_domain_compute_buffers_.size()) {
+            Fluid::domainProbeGasStep(grid_domains_[i], state, *context.compute,
+                                      grid_domain_compute_buffers_[i], materialTemperatureScale());
+        }
     }
 
     // ★ Indexed, not a range-for: the analysis scan needs this domain's compute
@@ -9236,8 +9318,8 @@ void ParticleSimulationSystem::stepGridDomains(const SimulationContext& context)
             (analysis_index < grid_domain_compute_buffers_.size())
                 ? &grid_domain_compute_buffers_[analysis_index]
                 : nullptr;
-        if (!state.valid) {
-            continue;
+        if (!state.valid || gridDomainRuntimeSkipped(analysis_index)) {
+            continue; // a sleeping domain keeps its last density bounds
         }
         state.active_density_cells = 0;
         state.max_density = 0.0f;
@@ -9483,6 +9565,18 @@ void ParticleSimulationSystem::stepGridDomains(const SimulationContext& context)
             state.gas_stats.total_ms += state.gas_stats.analysis_ms;
         }
         ++state.version;
+        if (analysis_index < grid_domain_compute_buffers_.size() &&
+            grid_domain_compute_buffers_[analysis_index].residency.owner ==
+                Fluid::ParticleDataOwner::Device) {
+            grid_domain_compute_buffers_[analysis_index].residency.device_state_version =
+                state.version;
+        }
+        if (analysis_index < matter_liquid_compute_buffers_.size() &&
+            matter_liquid_compute_buffers_[analysis_index].residency.owner ==
+                Fluid::ParticleDataOwner::Device) {
+            matter_liquid_compute_buffers_[analysis_index].residency.device_state_version =
+                state.version;
+        }
         if (analysis_index < grid_domains_.size() &&
             (!settling_ || state.settle_stats.pending)) {
             Fluid::advanceDomainVisualSamples(grid_domains_[analysis_index], state, dt);
@@ -10709,6 +10803,10 @@ void ParticleSimulationSystem::releaseGridDomainComputeBuffers(SimulationCompute
     }
     buffers.mg_levels.clear();
     destroy(buffers.fluid_positions);
+    destroy(buffers.fluid_prev_positions);
+    buffers.fluid_prev_count = 0u;
+    buffers.fluid_prev_version = 0u;
+    buffers.residency.reset();
     destroy(buffers.fluid_velocities);
     destroy(buffers.fluid_affine);
     destroy(buffers.fluid_mass_fraction);
@@ -10723,6 +10821,30 @@ void ParticleSimulationSystem::releaseGridDomainComputeBuffers(SimulationCompute
     buffers.fluid_particle_capacity = 0;
     FluidGpuParticleUpload::invalidate(buffers);
     buffers.backend = ComputeBackendType::CPU;
+}
+
+bool ParticleSimulationSystem::releaseGridDomainBuffers(std::size_t domain_index,
+                                                          SimulationComputeContext* compute) {
+    if (compute) {
+        syncDomainParticlesToHost(domain_index, compute);
+    }
+    bool released = false;
+    if (compute && domain_index < grid_domain_compute_buffers_.size()) {
+        releaseGridDomainComputeBuffers(*compute, grid_domain_compute_buffers_[domain_index]);
+        grid_domain_compute_buffers_[domain_index].gpu_resident_fields_valid = false;
+        grid_domain_compute_buffers_[domain_index].invalidateDeviceCopies();
+        released = true;
+    }
+    if (compute && domain_index < matter_liquid_compute_buffers_.size()) {
+        releaseGridDomainComputeBuffers(*compute, matter_liquid_compute_buffers_[domain_index]);
+        matter_liquid_compute_buffers_[domain_index].gpu_resident_fields_valid = false;
+        matter_liquid_compute_buffers_[domain_index].invalidateDeviceCopies();
+        released = true;
+    }
+    if (domain_index < grid_domain_runtime_slots_.size()) {
+        grid_domain_runtime_slots_[domain_index].buffers_released = true;
+    }
+    return released;
 }
 
 bool ParticleSimulationSystem::ensureGridDomainComputeBuffers(SimulationComputeContext& compute,

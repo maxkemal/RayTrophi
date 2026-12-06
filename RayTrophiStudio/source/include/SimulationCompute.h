@@ -330,6 +330,12 @@ public:
         double dispatch_call_ms = 0.0;
         double batch_end_ms = 0.0;
         double synchronize_ms = 0.0;
+        // Host waits on the GPU caused by READS (G3): a transfer batch that
+        // ended with at least one download queued, a download outside any
+        // batch, and a blocking collectReadback. Counted from the calls that
+        // happened, not from intent. synchronize() calls are separate
+        // (synchronize_calls): they may or may not wait.
+        uint32_t fence_waits = 0;
     };
 
     TransferStats* setTransferProbe(TransferStats* probe);
@@ -337,6 +343,10 @@ public:
 private:
     std::unique_ptr<ISimulationComputeBackend> backend_;
     mutable TransferStats* transfer_probe_ = nullptr;
+    // Mirrors the backend's batch so fence_waits can tell a fencing batch
+    // (downloads queued) from an upload-only one (no submission).
+    bool batch_open_ = false;
+    mutable uint32_t batch_downloads_ = 0;
     BackendChangeCallback backend_change_callback_ = nullptr;
     void* backend_change_owner_ = nullptr;
 };

@@ -533,6 +533,25 @@ bool buildViewportRenderPass(
 
 } // namespace
 
+bool ensureDirectRtBillboardPasses(VkDevice device, VkRenderPass& rasterPass, VkRenderPass& rtPass) {
+    ViewportRenderPassConfig config{};
+    config.colorFormat = VK_FORMAT_R8G8B8A8_UNORM;
+    config.colorLoad = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    config.colorInitial = VK_IMAGE_LAYOUT_UNDEFINED;
+    config.colorFinal = VK_IMAGE_LAYOUT_GENERAL;
+    config.depthLoad = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    config.depthInitial = VK_IMAGE_LAYOUT_UNDEFINED;
+    if (!buildViewportRenderPass(device, config, &rasterPass)) {
+        return false;
+    }
+    // Match the raster pass's attachment formats and subpass dependencies
+    // so both paths can bind the same billboard graphics pipelines.
+    config.colorLoad = VK_ATTACHMENT_LOAD_OP_LOAD;
+    config.colorInitial = VK_IMAGE_LAYOUT_GENERAL;
+    config.depthStore = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    return buildViewportRenderPass(device, config, &rtPass);
+}
+
 bool ensureRayFusionViewportPasses(
     VkDevice vkDevice,
     VkRenderPass& renderPass,

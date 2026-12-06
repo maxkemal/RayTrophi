@@ -50,6 +50,8 @@
 #include "Fluid/FluidViewResolver.h"
 #include "Fluid/GrainMeshNear.h"
 #include "Camera.h"
+#include "Core/RuntimeSimulationClock.h"
+#include "Viewport/SphereImpostorAvailability.h"
 #include "globals.h"
 #include "PerfProfile.h"
 
@@ -58,6 +60,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <string>
 #include <tuple>
@@ -774,8 +777,32 @@ struct FluidSourceState {
     // Near grain meshes: camera position/threshold of the last split, so a
     // moving camera re-splits a paused simulation.
     uint64_t near_camera_key = 0;
+    // Render interpolation: 0 = drawn at the current step; otherwise a hash of
+    // the blend alpha. A change forces the particle walk even when the sim state
+    // version did not move (the frames between two fixed steps).
+    uint64_t interp_key = 0;
 };
 std::unordered_map<int, FluidSourceState> g_fluid_source_state;
+
+// Positions of a domain's particles just BEFORE its last step of the previous
+// tick (render interpolation, G1b). Keyed by (particle system index << 32) | domain.
+// Particle ORDER is not stable across steps (FluidParticles::removeSwap moves the
+// last particle into the hole; orderMatterGrainsByCell re-sorts grains), so the
+// snapshot carries the canonical particle_id and the draw looks particles up by
+// identity, never by index.
+struct SplatInterpPrev {
+    uint64_t state_version = std::numeric_limits<uint64_t>::max();
+    std::vector<uint64_t> ids;
+    std::vector<Vec3> position;
+    // Mapping cache for one (snapshot version, current version) pair: current
+    // particle index -> snapshot index (-1: born since, drawn at its own position).
+    uint64_t map_prev_version = std::numeric_limits<uint64_t>::max();
+    uint64_t map_cur_version = std::numeric_limits<uint64_t>::max();
+    bool map_valid = false;     // false: the sets are not comparable, draw current
+    bool map_identity = false;  // same ids in the same order: index == index
+    std::vector<int32_t> prev_index;
+};
+std::unordered_map<uint64_t, SplatInterpPrev> g_splat_interp_prev;
 
 // Near grain mesh pool of a domain particle pool (Fluid/GrainMeshNear.h), keyed
 // by the primary pool's group id. Both pools are filled by ONE particle walk,

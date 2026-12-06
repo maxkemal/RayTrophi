@@ -29,6 +29,7 @@ enum class TextureType;
 
 // Forward declarations
 class Renderer;
+namespace raytrophi::templates { struct TemplateRecipeStage; }
 class OptixWrapper;
 namespace Backend { class IBackend; }
 
@@ -71,6 +72,12 @@ public:
     // after it, still targets the user's file with the user's pending edits.
     bool saveProjectCopy(const std::string& filepath, SceneData& scene, RenderSettings& settings,
                          Renderer& renderer);
+
+    // Write a staged recipe to a new RTP without reading the live scene's authored state.
+    bool writeGeneratedProject(const std::filesystem::path &path,
+                               const raytrophi::templates::TemplateRecipeStage &staged,
+                               nlohmann::json metadata, nlohmann::json shared,
+                               std::string &error);
 
     // Every save variant is serialized on one mutex: a background Ctrl+S and
     // a background autosave share the texture-reuse index and the scene.
@@ -151,7 +158,8 @@ private:
     // ========================================================================
     
     // Write all scene geometry to binary file
-    bool writeGeometryBinary(std::ofstream& out, const SceneData& scene,
+    bool writeGeometryBinary(std::ofstream& out,
+                             const std::vector<std::shared_ptr<Hittable>>& objects,
                              nlohmann::json& prefabSources);
     
     // Read geometry from binary file and recreate scene objects

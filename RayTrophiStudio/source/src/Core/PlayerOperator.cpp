@@ -3,6 +3,7 @@
 #include "Core/PlayerSceneLoad.h"
 #include "Core/Localization.h"
 #include "Core/PlayerCamera.h"
+#include "PostProcess/PostService.h"
 #include "Core/PlayerGameSettings.h"
 #include "Paint/LocalBalloonModule.h"
 #if RT_HAS_BALLOON_GAME_MODULE
@@ -352,6 +353,8 @@ struct State {
 #endif
     std::string audio_project;
     std::string render_project;
+    std::string authored_tone_mapping = "agx";
+    rtpost::PlayerDisplayColor display_color;
     // Device-aware FSR/SVGF choice: re-resolved when the active presentation
     // tier, display height, quality tier or the saved preference changes.
     std::string smart_key;
@@ -409,6 +412,18 @@ struct State {
             preferences = defaults;
             error =
                 std::string("Operator settings were invalid; defaults loaded: ") + exception.what();
+        }
+        auto &render = preferences["render"];
+        const auto previous_render = render;
+        render.erase("presentation_tier");
+        render.erase("rt_shadow");
+        render.erase("probe_producer");
+        if (render != previous_render) {
+            try {
+                save();
+            } catch (const std::exception &exception) {
+                error = exception.what();
+            }
         }
         std::string language_error;
 #ifdef __ANDROID__
@@ -617,12 +632,48 @@ void applyCardLight(const State &s) {
     Input::bodyProxies().setConfig({{"card_ambient_tint", s.preferences["card_light"]}}, ignored);
 }
 
+rtpost::PlayerDisplayColor readDisplayColor(const json &color) {
+    require(color.is_object(), "color settings must be an object");
+    keys(color, {"ev_compensation", "saturation", "gamma"});
+    const auto read = [&](const char *key, double lower, double upper) -> std::optional<float> {
+        const auto field = color.find(key);
+        if (field == color.end()) {
+            return std::nullopt;
+        }
+        require(field->is_number(), std::string(key) + " must be a number");
+        const double value = field->get<double>();
+        require(std::isfinite(value) && lower <= value && value <= upper,
+                std::string(key) + " is outside its supported range");
+        return static_cast<float>(value);
+    };
+    return {read("ev_compensation", -4, 4).value_or(0.0f),
+            read("saturation", 0, 4), read("gamma", 0.1, 10)};
+}
+
+json colorStatus(const State &s, const rtapi::PostState &post) {
+    const auto saved = s.preferences["render"].value("color", json::object());
+    const auto &color = s.display_color;
+    return {
+        {"ev_compensation", color.ev_compensation},
+        {"gain", rtpost::compensatedGain(post.exposure, color.ev_compensation)},
+        {"saturation", color.saturation.value_or(post.saturation)},
+        {"gamma", color.gamma.value_or(post.gamma)},
+        {"scene", {{"gain", post.exposure}, {"saturation", post.saturation},
+                   {"gamma", post.gamma}}},
+        {"saved", saved.is_object() ? saved : json::object()},
+    };
+}
+
 json renderStatusSnapshot(const State &s) {
     const auto quality = rtapi::viewportQuality();
     const auto lighting = rtapi::viewportPreviewLighting();
     const auto taa = rtapi::viewportTaa();
     const auto rtShadow = rtapi::rtShadow();
     const auto probe = rtapi::rayFusionProbeFieldStatus();
+    rtapi::PostState post;
+    rtapi::getPost(post);
+    const auto &saved_render = s.preferences["render"];
+    const auto tone = saved_render.find("tone_mapping");
     return {
         {"quality", quality.preset.empty() ? "auto" : quality.preset},
         {"preview_lighting", lighting.preset.empty() ? "scene" : lighting.preset},
@@ -630,6 +681,13 @@ json renderStatusSnapshot(const State &s) {
         {"taa_samples", taa.target_samples},
         {"taa_supported", taa.supported},
         {"dof", s.dof_enabled},
+        {"color", colorStatus(s, post)},
+        {"tone_mapping", {
+            {"mode", tone != saved_render.end() && tone->is_string()
+                ? tone->get<std::string>() : "scene"},
+            {"active", post.tone_mapping},
+            {"scene", s.authored_tone_mapping},
+        }},
         {"rt_shadow", rtShadow.enabled},
         {"rt_shadow_supported", rtShadow.supported},
         {"rt_shadow_ready", rtShadow.ready},
@@ -726,9 +784,7 @@ void validateRenderConfig(const json &config) {
         require(config["probe_enabled"].is_boolean(), "probe_enabled must be a boolean");
     }
     if (config.contains("probe_producer")) {
-        require(config["probe_producer"].is_string(), "probe_producer must be a string");
-        const auto p = config["probe_producer"].get<std::string>();
-        require(p == "sky_bake" || p == "traced",
+        require(config["probe_producer"] == "sky_bake" || config["probe_producer"] == "traced",
                 "probe_producer must be sky_bake or traced");
     }
     if (config.contains("probe_follow_camera")) {
@@ -765,6 +821,12 @@ void applyRenderSettings(State &s, const json &patch) {
         require(res.ok, res.error);
         s.dof_enabled = dof;
     }
+    if (patch.contains("presentation_tier")) {
+        json ignored;
+        const auto res =
+            rtapi::setPresentationTier(patch["presentation_tier"].get<std::string>(), ignored);
+        require(res.ok, res.error);
+    }
     if (patch.contains("rt_shadow")) {
         const auto res = rtapi::setRtShadow(patch["rt_shadow"].get<bool>());
         require(res.ok, res.error);
@@ -784,12 +846,6 @@ void applyRenderSettings(State &s, const json &patch) {
     }
     if (patch.contains("probe_bounce")) {
         rtapi::setRayFusionProbeBounce(patch["probe_bounce"].get<bool>());
-    }
-    if (patch.contains("presentation_tier")) {
-        json ignored;
-        const auto res =
-            rtapi::setPresentationTier(patch["presentation_tier"].get<std::string>(), ignored);
-        require(res.ok, res.error);
     }
     // upscale / upscale_quality / denoiser are applied by applySmartRender,
     // which needs the whole saved preference plus the live device state.
@@ -928,7 +984,6 @@ void applySmartRender(State &s, bool force) {
 
 void restoreRenderSettings(State &s) {
     json effective = json::object();
-    effective["rt_shadow"] = false;
     effective["probe_enabled"] = false;
 #ifdef __ANDROID__
     effective["quality"] = "performance";
@@ -938,6 +993,8 @@ void restoreRenderSettings(State &s) {
     if (s.preferences.contains("render") && s.preferences["render"].is_object()) {
         effective.update(s.preferences["render"]);
     }
+    effective.erase("tone_mapping");
+    effective.erase("color");
     try {
         validateRenderConfig(effective);
         applyRenderSettings(s, effective);
@@ -946,7 +1003,107 @@ void restoreRenderSettings(State &s) {
     }
     applySmartRender(s, true);
 }
+
+void saveToneMapping(State &s, const std::string &mode) {
+    rtapi::PostState previous;
+    const auto read = rtapi::getPost(previous);
+    require(read.ok, read.error);
+    const auto saved_render = s.preferences["render"];
+    const auto result = rtapi::setPostToneMapping(mode == "scene" ? s.authored_tone_mapping : mode);
+    require(result.ok, result.error);
+
+    try {
+        if (mode == "scene") {
+            s.preferences["render"].erase("tone_mapping");
+        } else {
+            rtapi::PostState active;
+            rtapi::getPost(active);
+            s.preferences["render"]["tone_mapping"] = active.tone_mapping;
+        }
+        s.save();
+    } catch (...) {
+        s.preferences["render"] = saved_render;
+        rtapi::setPostToneMapping(previous.tone_mapping);
+        throw;
+    }
+}
+
+void publishDisplayColor(State &s, const rtpost::PlayerDisplayColor &color) {
+    s.display_color = color;
+    rtpost::setPlayerDisplayColor(color);
+    if (s.context) {
+        rtpost::syncDisplay(s.context->color_processor, s.context->scene.camera.get(), false);
+        s.context->apply_tonemap = true;
+    }
+}
+
+void saveDisplayColor(State &s, const json &config) {
+    const auto previous = s.preferences["render"];
+    auto next = previous;
+    const bool reset = config.contains("reset");
+    if (reset) {
+        require(config.size() == 1 && config["reset"] == true, "use reset: true by itself");
+        next.erase("color");
+        next.erase("tone_mapping");
+    } else {
+        require(!config.empty(), "provide at least one color setting");
+        readDisplayColor(config);
+        auto saved = previous.value("color", json::object());
+        if (!saved.is_object()) {
+            saved = json::object();
+        }
+        saved.update(config);
+        next["color"] = std::move(saved);
+    }
+    const auto color = readDisplayColor(next.value("color", json::object()));
+    rtapi::PostState post;
+    const bool restore_tone = reset && previous.contains("tone_mapping");
+    if (restore_tone) {
+        const auto read = rtapi::getPost(post);
+        require(read.ok, read.error);
+        const auto result = rtapi::setPostToneMapping(s.authored_tone_mapping);
+        require(result.ok, result.error);
+    }
+    try {
+        s.preferences["render"] = std::move(next);
+        s.save();
+    } catch (...) {
+        s.preferences["render"] = previous;
+        if (restore_tone) {
+            rtapi::setPostToneMapping(post.tone_mapping);
+        }
+        throw;
+    }
+    publishDisplayColor(s, color);
+}
 } // namespace
+
+void restorePlayerOperatorToneMapping() {
+    auto &s = state();
+    rtapi::PostState authored;
+    if (!rtapi::getPost(authored).ok) {
+        return;
+    }
+    s.authored_tone_mapping = authored.tone_mapping;
+    const auto &render = s.preferences["render"];
+    try {
+        publishDisplayColor(s, readDisplayColor(render.value("color", json::object())));
+    } catch (const std::exception &error) {
+        publishDisplayColor(s, {});
+        s.error = std::string("Saved display color setting unavailable: ") + error.what();
+    }
+    const auto saved = render.find("tone_mapping");
+    if (saved != render.end()) {
+        if (!saved->is_string()) {
+            s.error = "Saved tone mapping mode must be a string";
+        } else {
+            const auto result = rtapi::setPostToneMapping(saved->get<std::string>());
+            if (!result.ok) {
+                s.error = result.error;
+            }
+        }
+    }
+}
 
 void tickPlayerOperator() {
     auto &s = state();
@@ -1062,15 +1219,20 @@ void tickPlayerOperator() {
     // Consumed here, between frames, never inside the rule that asked for it. The
     // Blackboard persistent scope is kept: only scene/entity scopes are reset by a
     // project open, and authored persistent defaults no longer overwrite live values.
+    std::optional<Game::SceneLoadRequest> sceneRequest;
     if (s.pending_open.empty() && !playerSceneLoad().busy()) {
-        if (auto request = Game::takeSceneLoadRequest()) {
-            Game::noteSceneLoadStarted(*request);
-            s.pending_open = request->path;
+        sceneRequest = Game::takeSceneLoadRequest();
+        if (sceneRequest) {
+            Game::noteSceneLoadStarted(*sceneRequest);
+            s.pending_open = sceneRequest->path;
         }
     }
     if (!s.pending_open.empty()) {
         const auto path = std::exchange(s.pending_open, std::string());
         const auto loaded = rtapi::openProject(path);
+        if (sceneRequest) {
+            Game::finishSceneLoad(*sceneRequest, loaded.ok);
+        }
         if (loaded.ok) {
             s.current_project = pathKey(projectPathFromUtf8(path));
         } else {
@@ -1432,15 +1594,31 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
         } else if (operation == "render.status") {
             keys(config, {});
             output = renderStatusSnapshot(s);
+        } else if (operation == "render.tone_mapping") {
+            keys(config, {"mode"});
+            require(config.contains("mode") && config["mode"].is_string(),
+                    "mode must be a tone mapping name or scene");
+            saveToneMapping(s, config["mode"].get<std::string>());
+            output = renderStatusSnapshot(s);
+        } else if (operation == "render.color") {
+            saveDisplayColor(s, config);
+            output = renderStatusSnapshot(s);
         } else if (operation == "render.configure") {
             validateRenderConfig(config);
             applyRenderSettings(s, config);
-            s.preferences["render"].update(config);
-            s.save();
+            auto saved = config;
+            saved.erase("presentation_tier");
+            saved.erase("rt_shadow");
+            saved.erase("probe_producer");
+            if (!saved.empty()) {
+                s.preferences["render"].update(saved);
+                s.save();
+            }
             applySmartRender(s, true);
             output = renderStatusSnapshot(s);
         } else if (operation == "render.reset") {
             keys(config, {});
+            saveDisplayColor(s, {{"reset", true}});
             s.preferences["render"] = json::object();
             s.save();
             json resetDefaults = {
@@ -1459,7 +1637,7 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                 {"probe_enabled", false},
                 {"probe_follow_camera", false},
                 {"probe_bounce", false},
-                {"presentation_tier", "automatic"},
+                {"presentation_tier", "fast_raster"},
             };
             applyRenderSettings(s, resetDefaults);
             applySmartRender(s, true);

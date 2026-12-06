@@ -677,6 +677,26 @@ Katkılar memnuniyetle karşılanır — performans çalışmaları, yeni matery
 
 MIT Lisansı — bkz. [LICENSE.txt](LICENSE.txt).
 
+### Açık motor ve paket kapsamı
+
+MIT lisansı açık RayTrophi Studio ve Player motor kodunu, genel kamera ve
+algılama arayüzlerini ve projenin nötr örnek sahnesini kapsar. Özel oyunlar ve
+bu oyunların varlıkları ayrı koşullarla dağıtılabilir. Özel oyun projeleri,
+kalibrasyon verileri ve kamera düğümü kurulumu ayrı paketlenir.
+
+Varsayılan açık paket akışı:
+
+```powershell
+pwsh -File scripts/package_player.ps1 -Zip
+```
+
+Bu komut `dist/RayTrophiPlayerPublic` klasörünü ve
+`dist/RayTrophiPlayerPublic.zip` arşivini üretir. Mevcut özel/yerel Player
+yerleşimini üretmek için `-Local` açıkça verilmelidir; çıktı
+`dist/RayTrophiPlayer` olur. Açık Player x64 Release ikilisini özel oyun
+modülü bulunmayan kaynak ağacında derleyin. Derleme başka bir çalışma
+ağacındaysa `-ReleaseDir` ile çıktı klasörünü gösterin.
+
 Üçüncü taraf kütüphane ve SDK'lar kendi lisansları altında kalır. Jolt Physics, cgltf, ufbx, Dear ImGui, ozz-animation, Intel OIDN, Embree, OptiX/CUDA, Vulkan, SDL2, JSON kütüphaneleri, stb, TinyEXR, NanoVDB/OpenVDB, miniz ve ilgili notlar için [LICENSE.txt](LICENSE.txt) içindeki **Third-party components** bölümüne bakın.
 
 ## 🙏 Teşekkürler

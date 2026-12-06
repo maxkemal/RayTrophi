@@ -426,11 +426,26 @@ float bodyCapsuleShadow(uint lightIndex, vec3 P, vec3 L, vec3 lightPosition) {
     if (rayLength <= 0.02) {
         return 1.0;
     }
+    vec3 ray = L * rayLength;
+    // Light directions can arrive at reduced precision. Project onto the
+    // actual ray segment used by bodyCapsuleVisibility rather than assuming |L| = 1.
+    float invRaySquared = 1.0 / max(dot(ray, ray), 1e-8);
     float visibility = 1.0;
     for (uint i = 0u; i < count && visibility > 0.001; ++i) {
         vec4 a = bodyCapsules[2u * i];
-        vec4 b = bodyCapsules[2u * i + 1u];
-        visibility *= bodyCapsuleVisibility(P, L, rayLength, a.xyz, b.xyz, a.w);
+        vec3 b = bodyCapsules[2u * i + 1u].xyz;
+        vec3 halfAxis = (b - a.xyz) * 0.5;
+        vec3 toMidpoint = (a.xyz - P) + halfAxis;
+        float midpointT = dot(toMidpoint, ray) * invRaySquared;
+        float extentT = abs(dot(halfAxis, ray)) * invRaySquared;
+        float furthestAlong = clamp(midpointT + extentT, 0.0, 1.0) * rayLength;
+        float reach = a.w * 0.7 + max(a.w * 0.5 + furthestAlong * 0.06, 1e-3);
+        // The axis is inside this sphere, enlarged by its widest possible soft edge.
+        vec3 toClosest = toMidpoint - ray * clamp(midpointT, 0.0, 1.0);
+        float bound = length(halfAxis) + reach + 1e-3;
+        if (dot(toClosest, toClosest) <= bound * bound) {
+            visibility *= bodyCapsuleVisibility(P, L, rayLength, a.xyz, b, a.w);
+        }
     }
     return visibility;
 }
@@ -1215,11 +1230,24 @@ void main() {
         N = weatherSurfaceNormal(vWorldPos, N, support);
     }
 
+    // Measure screen-space normal curvature BEFORE double-sided normal flips so
+    // a sign flip across a grazing petal boundary never spikes dFdx/dFdy into a
+    // dark specular-AA crease line.
+    mediump float normalFootprint = max(length(dFdx(N)), length(dFdy(N)));
+
     // Double-sided opaque parity with RT (VK_CULL_MODE_NONE renders backfaces):
     // flip shading normal on non-transmissive backfaces so thin single-sided
     // geometry (petals, foliage, cloth) never clamps NdotV to 0 (dark grazing mirror).
-    if (!transmissiveFragment && !gl_FrontFacing) {
-        N = -N;
+    if (!transmissiveFragment) {
+        if (!gl_FrontFacing) {
+            N = -N;
+        }
+        // Curved thin petals/foliage whose interpolated vertex normal still faces
+        // away from the camera would otherwise clamp NdotV to 0 and render as a
+        // dark grey grazing mirror instead of diffuse albedo.
+        if (dot(N, V) < 0.0) {
+            N = -N;
+        }
     }
 
     // Specular anti-aliasing: at authored Roughness=0 a curved highlight can
@@ -1228,7 +1256,6 @@ void main() {
     // the reflection lobe, preserving a sharp close-up without adding samples.
     mediump float authoredReflectionRoughness = resinSurface
         ? clamp(matx.resin_roughness, 0.0, 1.0) : roughness;
-    mediump float normalFootprint = max(length(dFdx(N)), length(dFdy(N)));
     mediump float specularAa = clamp(normalFootprint * 0.65, 0.0, 0.18);
     mediump float reflectionRoughness = clamp(sqrt(
         authoredReflectionRoughness * authoredReflectionRoughness +

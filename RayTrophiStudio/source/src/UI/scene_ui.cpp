@@ -3837,7 +3837,10 @@ void SceneUI::draw(UIContext& ctx)
         clock_input.timeline_frame = timeline.getCurrentFrame();
         clock_input.timeline_start = timeline.getStartFrame();
         clock_input.timeline_end = timeline.getEndFrame();
-        clock_input.playing = timeline.isPlaying();
+        // A Playtest is a game free-run: it never uses timeline playback. A timeline
+        // left playing when Play was pressed would otherwise skip the live branch
+        // (and its never-rewind gate) and take the bake/scrub path instead.
+        clock_input.playing = timeline.isPlaying() && !Game::playtestActive();
         clock_input.live_mode = !g_sim_timeline_mode;
         clock_input.ui_editing = ImGui::IsAnyItemActive();
         clock_input.render_owns_sim = render_owns_sim;

@@ -78,6 +78,7 @@ void VulkanBackendAdapter::retireDirectRtImage() {
     AppRuntime::PlayerSwapchainPresenter::instance().discard(m_tonemappedImage.image);
 #endif
     m_directRtPresenting = false;
+    m_directRtBillboardDraws = 0;
 }
 
 void VulkanBackendAdapter::publishDirectRtImage() {
@@ -120,15 +121,15 @@ bool VulkanBackendAdapter::realtimeDenoiserOwnsViewport() const {
     return m_upscale.protectsDenoiser() || m_realtimeDenoiser.ownsViewport();
 }
 
-bool VulkanBackendAdapter::prepareRealtimeDenoiser() {
+bool VulkanBackendAdapter::prepareRealtimeDenoiser(int sample) {
     // Still-frame SVGF only when viewport OIDN is off: OIDN owns still frames
     // otherwise and would overwrite the display anyway.
     const bool svgfWanted = m_realtimeDenoiser.wantsFrame(m_accumulationEpoch,
-            m_currentSamples + 1, m_targetSamples,
+            sample, std::max(m_targetSamples, sample),
             ::render_settings.is_final_render_mode, m_debugView != 0,
             !::render_settings.use_denoiser);
-    const bool bridge = m_currentSamples + 1 < m_targetSamples - 1 &&
-        m_upscale.bridgeWanted(m_currentSamples + 1,
+    const bool bridge = sample < m_targetSamples - 1 &&
+        m_upscale.bridgeWanted(sample,
             ::render_settings.is_final_render_mode, m_debugView != 0);
     m_svgfThisFrame = false;
     if (!svgfWanted && !m_upscale.active() && !bridge) {
@@ -155,8 +156,26 @@ bool VulkanBackendAdapter::prepareRealtimeDenoiser() {
     // guard would only copy raw twice.
     return m_svgfThisFrame || m_upscale.active() || bridge;
 }
+void VulkanBackendAdapter::setDirectRtSamplesPerFrame(uint32_t samples) {
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    if (samples == m_directRtSamplesPerFrame) {
+        return;
+    }
+    m_directRtSamplesPerFrame = samples;
+    m_lastDirectRtSamplesPerFrame = 0;
+    resetAccumulation();
+    m_realtimeDenoiser.invalidate();
+}
+
 bool VulkanBackendAdapter::submitRealtimeTrace(uint32_t slot, uint32_t width, uint32_t height,
-    const std::function<void(VkCommandBuffer)>& prepass) {
+    const std::function<void(VkCommandBuffer)>& prepass, uint32_t& traceSamples) {
+    const bool direct = wantsDirectRtPresentation();
+    const bool nativeRt = !m_upscale.active() &&
+        ::render_settings.upscale.mode == VulkanRT::UpscaleMode::Off && m_debugView == 0;
+    const int remaining = std::max(2, m_targetSamples) - m_currentSamples;
+    traceSamples = direct && nativeRt && m_directRtSamplesPerFrame == 2 && remaining >= 2 ? 2 : 1;
+    const int sample = m_currentSamples + static_cast<int>(traceSamples);
+
     std::function<void(VkCommandBuffer)> before, after;
     // A trace that starts a new accumulation while the camera is still is a
     // scene change; a streak of them is animation (configureRealtimeDenoiser).
@@ -165,8 +184,8 @@ bool VulkanBackendAdapter::submitRealtimeTrace(uint32_t slot, uint32_t width, ui
     m_sceneResetStreak = reset && !m_policyCameraMoving ?
         std::min(m_sceneResetStreak + 1, 1 << 20) : 0;
     m_upscale.setSlotValid(slot, true);
-    if (prepareRealtimeDenoiser()) {
-        before = [this, slot](VkCommandBuffer cmd) {
+    if (prepareRealtimeDenoiser(sample)) {
+        before = [this, slot, sample](VkCommandBuffer cmd) {
             m_rawGuard.save(cmd);
             if (m_svgfThisFrame) {
                 // Recorded before m_motionHistory.advance(): writeIndex() is the slot
@@ -174,7 +193,7 @@ bool VulkanBackendAdapter::submitRealtimeTrace(uint32_t slot, uint32_t width, ui
                 float camera[4];
                 m_motionHistory.cameraFootprint(camera);
                 m_realtimeDenoiser.begin(*m_device, cmd, slot,
-                    m_accumulationEpoch, m_currentSamples + 1,
+                    m_accumulationEpoch, sample,
                     m_motionHistory.counters().dispatches + 1,
                     m_motionHistory.hasHistory(), m_motionHistory.writeIndex(), camera,
                     m_upscale.active());
@@ -184,28 +203,36 @@ bool VulkanBackendAdapter::submitRealtimeTrace(uint32_t slot, uint32_t width, ui
             if (m_upscale.active()) {
                 m_upscaleInput = m_svgfThisFrame ? "svgf" : "none";
                 const bool valid = m_upscale.record(*m_device, cmd, slot,
-                    m_accumulationEpoch, m_currentSamples + 1, vectors, m_camera.fov,
-                    1.0f, m_motionHistory.hasHistory());
+                    m_accumulationEpoch, sample, vectors, m_camera.fov,
+                    1.0f, m_motionHistory.hasHistory(), !m_svgfThisFrame);
                 m_upscale.setSlotValid(slot, valid);
-            } else if (m_currentSamples + 1 < m_targetSamples - 1 &&
-                m_upscale.bridgeWanted(m_currentSamples + 1,
+            } else if (sample < m_targetSamples - 1 &&
+                m_upscale.bridgeWanted(sample,
                     ::render_settings.is_final_render_mode, m_debugView != 0)) {
-                m_upscale.recordBridge(cmd, m_accumulationEpoch, m_currentSamples + 1, vectors);
+                m_upscale.recordBridge(cmd, m_accumulationEpoch, sample, vectors);
             }
         };
     }
     const bool composed = static_cast<bool>(before);
-    after = [this, composed](VkCommandBuffer cmd) {
+    const uint32_t renderWidth = m_upscale.renderWidth(width);
+    const uint32_t renderHeight = m_upscale.renderHeight(height);
+    const auto billboards = direct
+        ? prepareDirectRtBillboards(slot, renderWidth, renderHeight) : nullptr;
+    after = [this, composed, billboards](VkCommandBuffer cmd) {
         if (composed) {
             m_rawGuard.restore(cmd);
             m_realtimeDenoiser.end(cmd);
         }
         m_motionHistory.recordSkinnedPositions(cmd);
+        if (billboards) billboards(cmd);
     };
-    const bool readback = !wantsDirectRtPresentation() || directRtCaptureRequested();
+    const bool readback = !direct || directRtCaptureRequested();
     const bool submitted = m_device->submitTraceTonemapAsync(slot, width, height, m_outputImage,
         m_tonemappedImage, m_tonemappedStagings[slot], true, prepass, before, after,
-        m_upscale.renderWidth(width), m_upscale.renderHeight(height), readback);
+        renderWidth, renderHeight, readback, traceSamples, static_cast<bool>(billboards));
+    if (submitted && direct) {
+        m_lastDirectRtSamplesPerFrame = traceSamples;
+    }
     if (submitted && !wantsDirectRtPresentation() && m_targetSamples == 1 && !m_upscale.active() &&
         (::render_settings.upscale.mode != VulkanRT::UpscaleMode::Off ||
          m_upscale.stats(*m_device, false).dispatches > 0)) {
@@ -214,6 +241,7 @@ bool VulkanBackendAdapter::submitRealtimeTrace(uint32_t slot, uint32_t width, ui
         requestPresentRefresh();
     }
     if (!submitted) {
+        m_directRtBillboardDraws = 0;
         m_upscale.setSlotValid(slot, false);
         m_upscale.invalidate();
         m_realtimeDenoiser.invalidate();

@@ -2,6 +2,7 @@
 #include "Input/BodyPoseRuntime.h"
 #include "Input/BodyProxy.h"
 #include "Input/ExternalBodyRig.h"
+#include "Input/PerceptionState.h"
 #include "RtApiInternal.h"
 
 namespace rtapi {
@@ -62,6 +63,29 @@ Result setBodyProxyConfig(const nlohmann::json &input, nlohmann::json &output) {
         return Result::fail(error);
     }
     output = Input::bodyProxies().configJson();
+    return Result::success();
+}
+
+Result getPerceptionStatus(nlohmann::json &output) {
+    if (!g_ctx) {
+        return notBound();
+    }
+    output = Input::perceptionState().statusJson();
+    return Result::success();
+}
+
+Result setPerceptionStreams(const nlohmann::json &input, nlohmann::json &output) {
+    if (!g_ctx) {
+        return notBound();
+    }
+    if (renderJobActive()) {
+        return Result::fail("scene is locked by the final render job");
+    }
+    std::string error;
+    if (!Input::perceptionState().applyStreams(input, error)) {
+        return Result::fail(error);
+    }
+    output = Input::perceptionState().statusJson();
     return Result::success();
 }
 

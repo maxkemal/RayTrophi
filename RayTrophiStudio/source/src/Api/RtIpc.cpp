@@ -15,6 +15,9 @@
 #include "RtPhaseGrid.h"
 #include "RtMatterLanes.h"
 #include "RtSimulationTransport.h"
+#include "RtSimRuntime.h"
+#include "RtSimOutcome.h"
+#include "RtSimProbe.h"
 #include "RtMatterModels.h"
 #include "RtFluidLabelBindings.h"
 #include "RtViewportCutoutBindings.h"
@@ -47,6 +50,8 @@
  */
 #include "Api/RtIpc.h"
 #include "Api/RtApi.h"
+#include "Core/SceneObjectRename.h"
+#include "Core/SceneOutlinerState.h"
 #include "Fluid/FluidFoam.h"
 #include "Api/RtPython.h"   // addons.* dispatch (rtpython::listAddons/enableAddon/...)
 #include "RtAudioBindings.h"
@@ -1154,6 +1159,15 @@ json dispatchMethod(const std::string& method, const json& params) {
     // owns the topology change, unlike the read-only tool catalogue above.
     json mesh_edit_result;
     nlohmann::json phase_grid_result;
+    if (dispatchSimProbeIpc(method, params,
+        [](RtIpcTemplateQuery query) { return enqueueQuery(std::move(query)); },
+        phase_grid_result)) return phase_grid_result;
+    if (dispatchSimRuntimeIpc(method, params,
+        [](RtIpcTemplateQuery query) { return enqueueQuery(std::move(query)); },
+        phase_grid_result)) return phase_grid_result;
+    if (dispatchSimOutcomeIpc(method, params,
+        [](RtIpcTemplateQuery query) { return enqueueQuery(std::move(query)); },
+        phase_grid_result)) return phase_grid_result;
     if (dispatchSimulationTransportIpc(method, params,
         [](RtIpcTemplateQuery query) { return enqueueQuery(std::move(query)); },
         phase_grid_result)) return phase_grid_result;
@@ -2020,6 +2034,59 @@ json dispatchMethod(const std::string& method, const json& params) {
             rtapi::Result r = rtapi::duplicateObject(name, newName);
             if (!r.ok) return json{{"__error", r.error}};
             return json(newName);
+        });
+    }
+    if (method == "scene.rename") {
+        std::string name = requireString(params, "name");
+        std::string newName = requireString(params, "new_name");
+        return enqueueQuery([name, newName](UIContext&) {
+            std::string appliedName;
+            rtapi::Result r = rtapi::renameObject(name, newName, appliedName);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json(appliedName);
+        });
+    }
+    if (method == "scene.batch_rename") {
+        if (!params.contains("names") || !params["names"].is_array()) {
+            throw std::runtime_error("missing or non-array parameter 'names'");
+        }
+        std::vector<std::string> names;
+        for (const auto& item : params["names"]) {
+            if (!item.is_string()) {
+                throw std::runtime_error("each entry in 'names' must be a string");
+            }
+            names.push_back(item.get<std::string>());
+        }
+        Core::BatchRenameOptions opts;
+        opts.find_text = params.value("find", std::string{});
+        opts.replace_text = params.value("replace", std::string{});
+        opts.prefix = params.value("prefix", std::string{});
+        opts.suffix = params.value("suffix", std::string{});
+        opts.decode_unicode_escapes = params.value("decode_unicode", false);
+        opts.add_numbering = params.value("numbering", false);
+        opts.number_start = params.value("number_start", 1);
+        return enqueueQuery([names, opts](UIContext&) {
+            std::vector<Core::BatchRenamePair> pairs;
+            rtapi::Result r = rtapi::batchRenameObjects(names, opts, pairs);
+            if (!r.ok) return json{{"__error", r.error}};
+            json out = json::array();
+            for (const auto& p : pairs) {
+                out.push_back({{"old_name", p.old_name}, {"new_name", p.new_name}});
+            }
+            return out;
+        });
+    }
+    if (method == "scene.set_locked") {
+        std::string name = requireString(params, "name");
+        bool locked = params.value("locked", true);
+        return enqueueResult([name, locked](UIContext&) {
+            return rtapi::setObjectLocked(name, locked);
+        });
+    }
+    if (method == "scene.solo") {
+        std::string name = params.value("name", std::string{});
+        return enqueueResult([name](UIContext&) {
+            return name.empty() ? rtapi::clearSolo() : rtapi::setSoloObject(name);
         });
     }
     if (method == "scene.import_model") {
@@ -8109,6 +8176,7 @@ json dispatchMethod(const std::string& method, const json& params) {
             j["dispatch_calls"] = s.dispatch_calls;
             j["batch_end_calls"] = s.batch_end_calls;
             j["synchronize_calls"] = s.synchronize_calls;
+            j["fence_waits"] = s.fence_waits;
             j["upload_call_ms"] = s.upload_call_ms;
             j["download_call_ms"] = s.download_call_ms;
             j["dispatch_call_ms"] = s.dispatch_call_ms;

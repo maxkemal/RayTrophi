@@ -2,13 +2,18 @@
 
 #include "Api/RtApi.h"
 #include "Api/RtApiGame.h"
+#include "Core/SceneOutlinerState.h"
 #include "Game/GameComponents.h"
 #include "Game/GameRuntime.h"
 #include "Light.h"
+#include "MeshEdit/SplineObject.h"
 #include "Prefab/PrefabSource.h"
 #include "SceneSelection.h"
+#include "Triangle.h"
 #include "TriangleMesh.h"
 #include "UI/AuthoringKit.h"
+#include "UI/ObjectRenamePopup.h"
+#include "UI/OutlinerSmartView.h"
 #include "UIContext.h"
 #include "imgui.h"
 #include "json.hpp"
@@ -20,6 +25,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace OutlinerPanel {
@@ -39,6 +45,9 @@ struct MeshEntry {
     bool matchesSelf = false;
     bool visibleInFilter = false;
     bool hasMatchingDescendant = false;
+    bool visible = true;
+    bool isRuntime = false;
+    UI::OutlinerSmart::ObjectKind kind = UI::OutlinerSmart::ObjectKind::Mesh;
     int enabledComponents = 0;
     std::string componentTooltip;
 };
@@ -500,9 +509,11 @@ void drawGameModeNode(const UI::Authoring::ThemeTokens& t, std::string& error) {
 void drawMeshNode(const std::string& name,
                   const MeshEntry& node,
                   const MeshEntries& entries,
+                  const SceneData& scene,
                   const SceneSelection& selection,
                   const UI::Authoring::ThemeTokens& t,
                   bool searchActive,
+                  bool revealRequested,
                   std::string& error) {
     if (!node.visibleInFilter) {
         return;
@@ -518,8 +529,19 @@ void drawMeshNode(const std::string& name,
 
     const bool selected = isMeshSelected(selection, name);
     const bool hasChildren = visibleChildCount > 0;
+    const bool locked = Core::isObjectLocked(scene, name);
+    const bool solo = Core::isSoloActive(scene) && Core::soloTarget(scene) == name;
 
     std::vector<ChipBadge> chips;
+    if (solo) {
+        chips.push_back({"Solo", t.warning});
+    }
+    if (locked) {
+        chips.push_back({"Locked", t.warning});
+    }
+    if (!node.visible) {
+        chips.push_back({"Hidden", t.text_muted});
+    }
     if (node.enabledComponents > 0) {
         char countBuf[24] = {};
         std::snprintf(countBuf, sizeof(countBuf), "%d cmp", node.enabledComponents);
@@ -532,6 +554,9 @@ void drawMeshNode(const std::string& name,
     const float totalChipsW = calcChipsTotalWidth(chips, t);
 
     ImGui::PushID(name.c_str());
+
+    UI::OutlinerSmart::drawObjectKindIcon(node.kind, 13.0f);
+    ImGui::SameLine(0.0f, 3.0f);
 
     const float rowStartLocalX = ImGui::GetCursorPosX();
     const float rowAvailW = (std::max)(1.0f, ImGui::GetContentRegionAvail().x);
@@ -558,12 +583,22 @@ void drawMeshNode(const std::string& name,
         flags |= ImGuiTreeNodeFlags_Selected;
     }
 
+    if (!node.visible) {
+        ImGui::PushStyleColor(ImGuiCol_Text, t.text_muted);
+    }
     ImGui::PushStyleVar(
         ImGuiStyleVar_FramePadding,
         ImVec2(ImGui::GetStyle().FramePadding.x, t.font_size * 0.16f)
     );
     const bool open = ImGui::TreeNodeEx(treeLabel.c_str(), flags);
     ImGui::PopStyleVar();
+    if (!node.visible) {
+        ImGui::PopStyleColor();
+    }
+
+    if (revealRequested && selected) {
+        ImGui::SetScrollHereY(0.5f);
+    }
 
     const bool itemVisible = ImGui::IsItemVisible();
 
@@ -577,9 +612,32 @@ void drawMeshNode(const std::string& name,
             const rtapi::Result result = rtapi::selectObject(name, false);
             error = result.ok ? std::string{} : result.error;
         }
+        if (ImGui::MenuItem("Rename...", "F2")) {
+            const rtapi::Result result = rtapi::selectObject(name, false);
+            error = result.ok ? std::string{} : result.error;
+            UI::ObjectRenamePopup::open(name);
+        }
+        std::vector<std::string> multiNames;
+        for (const auto& item : selection.multi_selection) {
+            if (item.type == SelectableType::Object && !item.name.empty()) {
+                multiNames.push_back(item.name);
+            }
+        }
+        if (multiNames.size() > 1 && ImGui::MenuItem("Batch Rename Selected...")) {
+            UI::ObjectRenamePopup::openBatch(multiNames);
+        }
         if (ImGui::MenuItem("Duplicate")) {
             std::string newName;
             const rtapi::Result result = rtapi::duplicateObject(name, newName);
+            error = result.ok ? std::string{} : result.error;
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem(locked ? "Unlock Selection" : "Lock Selection", nullptr, locked)) {
+            const rtapi::Result result = rtapi::setObjectLocked(name, !locked);
+            error = result.ok ? std::string{} : result.error;
+        }
+        if (ImGui::MenuItem(solo ? "Exit Solo" : "Solo / Isolate", nullptr, solo)) {
+            const rtapi::Result result = solo ? rtapi::clearSolo() : rtapi::setSoloObject(name);
             error = result.ok ? std::string{} : result.error;
         }
         ImGui::Separator();
@@ -611,9 +669,11 @@ void drawMeshNode(const std::string& name,
                 child,
                 entries.find(child)->second,
                 entries,
+                scene,
                 selection,
                 t,
                 searchActive,
+                revealRequested,
                 error
             );
         }
@@ -794,6 +854,8 @@ void draw() {
     const UI::Authoring::ThemeTokens t = UI::Authoring::tokens();
 
     drawSearchAndFilterStrip(t, searchFilter, filterMode);
+    auto& smartState = UI::OutlinerSmart::sharedState();
+    UI::OutlinerSmart::drawSmartToolbar(*context, smartState);
     ImGui::Spacing();
 
     if (!error.empty()) {
@@ -811,14 +873,59 @@ void draw() {
 
     MeshEntries entries;
     if (showMeshes) {
+        std::unordered_set<std::string> linkedSplineHosts;
         for (const auto& object : context->scene.world.objects) {
-            const auto mesh = std::dynamic_pointer_cast<TriangleMesh>(object);
-            if (mesh && !mesh->nodeName.empty() &&
-                !context->scene.isEditorPendingDeleteObjectName(mesh->nodeName)) {
-                const auto [entry, inserted] = entries.try_emplace(mesh->nodeName);
-                PrefabSource::mergeId(entry->second.prefabSourceId, *mesh, inserted);
-                if (inserted) {
-                    inspectEntityComponents(mesh->nodeName, entry->second);
+            if (const auto spline = std::dynamic_pointer_cast<MeshEdit::SplineObject>(object)) {
+                if (spline->skin_display.enabled && !spline->skin_display.host_name.empty()) {
+                    linkedSplineHosts.insert(spline->skin_display.host_name);
+                }
+            }
+        }
+
+        for (const auto& object : context->scene.world.objects) {
+            if (const auto mesh = std::dynamic_pointer_cast<TriangleMesh>(object)) {
+                if (!mesh->nodeName.empty() &&
+                    !linkedSplineHosts.count(mesh->nodeName) &&
+                    !context->scene.isEditorPendingDeleteObjectName(mesh->nodeName)) {
+                    const auto [entry, inserted] = entries.try_emplace(mesh->nodeName);
+                    PrefabSource::mergeId(entry->second.prefabSourceId, *mesh, inserted);
+                    if (inserted) {
+                        entry->second.visible = mesh->visible;
+                        entry->second.kind = UI::OutlinerSmart::classifyObject(
+                            context->scene, mesh->nodeName, false);
+                        entry->second.isRuntime =
+                            (entry->second.kind == UI::OutlinerSmart::ObjectKind::RuntimeGenerated);
+                        inspectEntityComponents(mesh->nodeName, entry->second);
+                    }
+                }
+            } else if (const auto tri = std::dynamic_pointer_cast<Triangle>(object)) {
+                const std::string& tname = tri->getNodeName();
+                if (!tname.empty() &&
+                    !linkedSplineHosts.count(tname) &&
+                    !context->scene.isEditorPendingDeleteObjectName(tname)) {
+                    const auto [entry, inserted] = entries.try_emplace(tname);
+                    if (inserted) {
+                        entry->second.visible = tri->visible;
+                        entry->second.kind = UI::OutlinerSmart::classifyObject(
+                            context->scene, tname, tri->hasSkinData());
+                        entry->second.isRuntime =
+                            (entry->second.kind == UI::OutlinerSmart::ObjectKind::RuntimeGenerated);
+                        inspectEntityComponents(tname, entry->second);
+                    } else if (tri->hasSkinData() &&
+                               entry->second.kind == UI::OutlinerSmart::ObjectKind::Mesh) {
+                        entry->second.kind = UI::OutlinerSmart::ObjectKind::Skinned;
+                    }
+                }
+            } else if (const auto spline = std::dynamic_pointer_cast<MeshEdit::SplineObject>(object)) {
+                if (!spline->nodeName.empty() &&
+                    !context->scene.isEditorPendingDeleteObjectName(spline->nodeName)) {
+                    const auto [entry, inserted] = entries.try_emplace(spline->nodeName);
+                    if (inserted) {
+                        entry->second.visible = spline->visible;
+                        entry->second.kind = UI::OutlinerSmart::ObjectKind::Spline;
+                        entry->second.isRuntime = false;
+                        inspectEntityComponents(spline->nodeName, entry->second);
+                    }
                 }
             }
         }
@@ -844,6 +951,13 @@ void draw() {
                 computeFilterVisibility(name, entries, searchFilter);
             }
         }
+        for (auto& [name, entry] : entries) {
+            if (entry.visibleInFilter &&
+                !UI::OutlinerSmart::passesSmartFilter(
+                    context->scene, name, entry.visible, entry.kind, smartState.filter_kind)) {
+                entry.visibleInFilter = false;
+            }
+        }
     }
 
     if (ImGui::BeginChild("##outliner_tree_scroll", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None)) {
@@ -865,23 +979,58 @@ void draw() {
 
             if (showMeshes) {
                 int visibleRootMeshes = 0;
+                std::vector<std::string> runtimeRoots;
                 for (const auto& [name, entry] : entries) {
                     if (entry.parent.empty() && entry.visibleInFilter) {
+                        if (entry.isRuntime) {
+                            runtimeRoots.push_back(name);
+                            continue;
+                        }
                         ++visibleRootMeshes;
                         drawMeshNode(
                             name,
                             entry,
                             entries,
+                            context->scene,
                             context->selection,
                             t,
                             searchActive,
+                            smartState.reveal_requested,
                             error
                         );
                     }
                 }
+                if (!runtimeRoots.empty()) {
+                    if (smartState.filter_kind == UI::OutlinerSmart::FilterKind::Runtime) {
+                        ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+                    }
+                    UI::OutlinerSmart::drawObjectKindIcon(
+                        UI::OutlinerSmart::ObjectKind::RuntimeGenerated, 13.0f);
+                    ImGui::SameLine(0.0f, 3.0f);
+                    const std::string rtLabel = "Runtime / Generated (" +
+                        std::to_string(runtimeRoots.size()) + ")###outliner_runtime_bucket";
+                    if (ImGui::TreeNodeEx(rtLabel.c_str(),
+                                          ImGuiTreeNodeFlags_SpanAvailWidth |
+                                          ImGuiTreeNodeFlags_OpenOnArrow)) {
+                        for (const auto& rtName : runtimeRoots) {
+                            drawMeshNode(
+                                rtName,
+                                entries.find(rtName)->second,
+                                entries,
+                                context->scene,
+                                context->selection,
+                                t,
+                                searchActive,
+                                smartState.reveal_requested,
+                                error
+                            );
+                        }
+                        ImGui::TreePop();
+                    }
+                }
                 if (entries.empty()) {
                     ImGui::TextColored(t.text_muted, "No mesh entities.");
-                } else if (visibleRootMeshes == 0) {
+                } else if (visibleRootMeshes == 0 && runtimeRoots.empty()) {
                     ImGui::TextColored(
                         t.text_muted,
                         "No meshes match \"%s\".",
@@ -898,6 +1047,11 @@ void draw() {
         }
     }
     ImGui::EndChild();
+    smartState.reveal_requested = false;
+    if (context) {
+        UI::ObjectRenamePopup::handleHotkey(*context);
+        UI::ObjectRenamePopup::draw(*context);
+    }
 }
 
 } // namespace OutlinerPanel

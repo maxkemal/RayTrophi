@@ -1031,9 +1031,10 @@
             // returns early. Both are specular: NEE contributes nothing to a
             // delta lobe and would just cost a shadow ray.
             {
-                float pdf_select = 0.0;
-                int lightIdx = pick_smart_light_gl(uvec2(0), hitPos, pdf_select);
-                if (lightIdx >= 0) {
+                RtSurfaceLights surfaceLights = beginRtSurfaceLights(hitPos, payload.seed);
+                int lightIdx;
+                float pdf_select;
+                while (nextRtSurfaceLight(surfaceLights, lightIdx, pdf_select)) {
                     vec3 wi; float dist; float lightAtten;
                     if (sample_light_direction_gl(lights.l[lightIdx], hitPos,
                                                   rnd(payload.seed), rnd(payload.seed),

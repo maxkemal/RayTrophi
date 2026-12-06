@@ -770,7 +770,7 @@ Aynı `.sln` içinde iki exe:
 | | Studio | Player |
 |---|---|---|
 | Rol | içerik üretimi, offline render | oyun çalışma zamanı |
-| Render | hepsi | RayFusion; donanım destekliyorsa Vulkan RT + SVGF + FSR |
+| Render | hepsi | Fast Raster at startup; explicit transient Vulkan RT selection/testing when supported |
 | OptiX / CUDA / Embree / OIDN | var | **yok** |
 | ImGui | var | **var** — HUD, ödül/bilgi panelleri, debug UI |
 | SDL pencere/girdi, mevcut ses sistemi, Jolt fizik | var | **var**, ortak runtime altyapısı |

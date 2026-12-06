@@ -1,7 +1,7 @@
 """Webcam or video file -> MediaPipe multi-pose -> room joints -> external Player IPC.
 
 Frames stay in memory. No preview, image encoding, recording or landmark logs.
-Only aggregate timing/error counts may be written to --metrics.
+Only aggregate timing/error counts may be written to --metrics or --session-report.
 """
 import argparse
 import json
@@ -13,12 +13,14 @@ import threading
 
 try:
     from .calibration import GroundCalibration, RoomPlacement
+    from . import session_report
     from .schema import validate_pose
     from .tracking import PersonTracker
     from .transport import PIPE, connect, summary_ms, wait_frame
     from .video_card import VideoCardPublisher, cutout, mask_input, upright
 except ImportError:
     from calibration import GroundCalibration, RoomPlacement
+    import session_report
     from schema import validate_pose
     from tracking import PersonTracker
     from transport import PIPE, connect, summary_ms, wait_frame
@@ -35,11 +37,13 @@ def confidence(point):
 
 
 def convert_pose(image_points, world_points, calibration, min_confidence=0.5, placement=None,
-                 why=None):
+                 why=None, tiers=None):
     """Ground feet anchor + metric hip-relative MP skeleton.
 
     Limb directions come from the homography (camera_axes), not a hand-entered yaw. When a
     pose is refused and `why` is a list, the reason is appended: "no_legs" or "outside".
+    When a pose is accepted and `tiers` is a list, its floor anchor is appended: "ankle",
+    "knee" or "hip" (knee/hip are body-proportion guesses; a child's differ from an adult's).
 
     Homography is valid on the floor only. Do not project hands through it.
     Falls back to knees or hips when ankles are occluded or out of frame.
@@ -153,8 +157,16 @@ def convert_pose(image_points, world_points, calibration, min_confidence=0.5, pl
     if any(abs(value) > 10000 for joint in joints.values() for value in joint[:3]):
         return None
     anchor_conf = max(joints[f"{s}_{anchor_tier}"][3] for s in ("l", "r"))
+    if tiers is not None:
+        tiers.append(anchor_tier)
     return {"id": 0, "confidence": min(joints["pelvis"][3], anchor_conf),
             "joints": joints}
+
+
+def copy_counts(counts):
+    return {key: (dict(value) if isinstance(value, dict) else
+                  list(value) if isinstance(value, list) else value)
+            for key, value in counts.items()}
 
 
 def should_send_pose_packet(persons, t, last_sent_empty, last_empty_t, empty_interval=0.25):
@@ -219,8 +231,20 @@ def run_report(args):
     timing = {key: [] for key in ("capture", "inference", "mapping_tracking", "rpc", "total")}
     counts = {"frames": 0, "frames_with_pose": 0, "accepted_poses": 0,
               "rejected_poses": 0, "over_budget_frames": 0}
+    # Field diagnostics: why poses were refused, which floor anchor accepted ones used,
+    # and how many people each frame held (index = people, value = frames).
+    counts.update(rejected_by_reason={"no_legs": 0, "outside": 0, "other": 0},
+                  anchor_tiers={"ankle": 0, "knee": 0, "hip": 0},
+                  people_histogram=[0] * 11)
     if video_card:
         counts.update(card_frames=0, card_publish_drops=0)
+    opened = time.perf_counter()
+    session_file = getattr(args, "session_report", None)
+    session_meta = dict(getattr(args, "session_meta", None) or {})
+    session_meta.update(started_at=time.strftime("%Y-%m-%dT%H:%M:%S"),
+                        calibration=session_report.calibration_summary(args.calibration),
+                        people_limit=args.people, confidence=args.confidence)
+    last_session_write = opened
     replay = args.video is not None
     report = {"status": "RUNNING", "image_storage": "none",
               "source": "video" if replay else "camera",
@@ -228,6 +252,19 @@ def run_report(args):
               "latency_scope": ("capture.read through pose validation/RPC (when enabled); "
                                 "excludes source buffering/render"),
               "errors": []}
+
+    def session_snapshot(final):
+        data = dict(report)
+        data.update(copy_counts(counts))
+        data["timing_last_10000_frames"] = {key: summary_ms(value)
+                                            for key, value in timing.items()}
+        duration = time.perf_counter() - opened
+        data["tracker"] = tracker.stats()
+        data["session"] = dict(session_meta, duration_s=round(duration, 1), final=final,
+                               processed_fps=round(counts["frames"] / duration, 2)
+                               if duration > 0 else 0.0)
+        return data
+
     try:
         capture = (cv2.VideoCapture(str(args.video)) if replay else
                    cv2.VideoCapture(args.camera, getattr(args, "camera_backend", cv2.CAP_ANY)))
@@ -301,10 +338,11 @@ def run_report(args):
             persons = []
             card = None
             reasons = []
+            tiers = []
             for image_points, world_points in zip(result.pose_landmarks,
                                                    result.pose_world_landmarks):
                 person = convert_pose(image_points, world_points, calibration, args.confidence,
-                                      placement, reasons)
+                                      placement, reasons, tiers)
                 if person is None:
                     counts["rejected_poses"] += 1
                 else:
@@ -345,6 +383,16 @@ def run_report(args):
             counts["frames"] += 1
             counts["frames_with_pose"] += bool(persons)
             counts["accepted_poses"] += len(persons)
+            for reason in reasons:
+                key = reason if reason in counts["rejected_by_reason"] else "other"
+                counts["rejected_by_reason"][key] += 1
+            for tier in tiers:
+                counts["anchor_tiers"][tier] += 1
+            counts["people_histogram"][min(10, len(persons))] += 1
+            if session_file is not None and end - last_session_write >= 30.0:
+                # Periodic: a Player crash or power cut still leaves the last 30 s.
+                last_session_write = end
+                session_report.write(session_file, session_snapshot(False))
             if (getattr(args, "stop_stdin", False) and persons and
                     (not video_card or card is not None) and not report.get("first_pose_ready")):
                 report["first_pose_ready"] = True
@@ -379,6 +427,9 @@ def run_report(args):
             landmarker.close()
         if capture is not None:
             capture.release()
+        if session_file is not None:
+            report["session_report_written"] = session_report.write(
+                session_file, session_snapshot(True))
         report.update(counts)
         report["timing_last_10000_frames"] = {key: summary_ms(value) for key, value in timing.items()}
         if args.metrics:
@@ -416,6 +467,8 @@ def main():
     parser.add_argument("--seconds", type=float, default=0,
                         help="0: play to end of video or capture until Ctrl+C")
     parser.add_argument("--metrics", type=Path)
+    parser.add_argument("--session-report", type=Path,
+                        help="aggregate field report (no images/landmarks), rewritten every 30 s")
     parser.add_argument("--pipe", default=PIPE)
     args = parser.parse_args()
     if args.offline and args.video is None:

@@ -5,11 +5,23 @@
     <ClCompile Include="source\src\Input\BodyProxy.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRigMath.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRig.cpp" />
+    <ClCompile Include="source\src\Input\PerceptionState.cpp" />
+    <ClInclude Include="source\include\Input\PerceptionState.h" />
+    <ClCompile Include="source\src\UI\PlayerOperatorMultisensorUI.cpp" />
     <ClCompile Include="source\src\Api\RtApiExternalBody.cpp" />
     <ClCompile Include="source\src\Api\RtApiCharacter.cpp" />
     <ClCompile Include="source\src\Api\RtPythonExternalBody.cpp" />
     <ClCompile Include="source\src\Game\GameRules.cpp" />
     <ClCompile Include="source\src\Game\GameDesign.cpp" />
+    <ClCompile Include="source\src\UI\AndroidReleasePanel.cpp" />
+    <ClCompile Include="source\src\Api\RtApiAndroidRelease.cpp" />
+    <ClInclude Include="source\include\UI\AndroidReleasePanel.h" />
+    <ClInclude Include="source\include\Api\RtApiAndroidRelease.h" />
+    <ClInclude Include="source\include\Api\RtApiPackageProcess.h" />
+    <ClInclude Include="source\include\Game\AndroidReleaseProfile.h" />
+    <ClCompile Include="source\src\Game\InputMap.cpp" />
+    <ClInclude Include="source\include\Game\InputMap.h" />
+    <ClInclude Include="source\include\Api\RtApiInputMap.h" />
     <ClCompile Include="source\src\Game\GameDesignEditCommand.cpp" />
     <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Paint\PaintGameModule.cpp" />
@@ -19,6 +31,7 @@
     <ClCompile Include="source\src\Game\GameSession.cpp" />
     <ClCompile Include="source\src\Game\GameRuntime.cpp" />
     <ClCompile Include="source\src\Game\GameFlow.cpp" />
+    <ClCompile Include="source\src\Game\GameIdentity.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameFlow.cpp" />
     <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp" />
     <ClCompile Include="source\src\Api\RtApiBodyPose.cpp" />
@@ -111,6 +124,25 @@
     <ClCompile Include="source\src\UI\SimulationTransport.cpp" />
     <ClCompile Include="source\src\Api\RtApiSimulationTransport.cpp" />
     <ClCompile Include="source\src\Api\RtIpcSimulationTransport.cpp" />
+    <ClInclude Include="source\include\Physics\SimDomainScheduler.h" />
+    <ClCompile Include="source\src\Physics\SimDomainScheduler.cpp" />
+    <ClCompile Include="source\src\Game\GameDomainFocus.cpp" />
+    <ClInclude Include="source\include\Api\SimRuntimeApi.h" />
+    <ClCompile Include="source\src\Api\RtApiSimRuntime.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcSimRuntime.cpp" />
+    <ClCompile Include="source\src\Api\RtApiSimProbe.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcSimProbe.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonSimProbe.cpp" />
+    <ClCompile Include="source\src\Physics\Fluid\DomainProbe.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonSimRuntime.cpp" />
+    <ClInclude Include="source\src\Api\RtSimRuntime.h" />
+    <ClInclude Include="source\include\Fluid\DomainOutcome.h" />
+    <ClCompile Include="source\src\Physics\Fluid\DomainOutcome.cpp" />
+    <ClInclude Include="source\include\Api\SimOutcomeApi.h" />
+    <ClInclude Include="source\src\Api\RtSimOutcome.h" />
+    <ClCompile Include="source\src\Api\RtApiSimOutcome.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcSimOutcome.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonSimOutcome.cpp" />
     <ClCompile Include="source\src\Api\RtPythonSimulationTransport.cpp" />
     <ClInclude Include="source\include\UI\SimulationTransport.h" />
     <ClInclude Include="source\include\Fluid\MatterCacheRestore.h" />
@@ -225,6 +257,9 @@
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\Fluid\MatterGpuModelView.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Fluid\MatterDeviceResidency.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\Fluid\MatterMixedStep.h">
@@ -989,6 +1024,9 @@
       <Filter>Kaynak Dosyalar\Physics\Fluid</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\MatterGpuModelView.cpp">
+      <Filter>Kaynak Dosyalar\Physics\Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Physics\Fluid\MatterDeviceResidency.cpp">
       <Filter>Kaynak Dosyalar\Physics\Fluid</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\MatterMixedStep.cpp">
@@ -2065,6 +2103,24 @@
     <ClCompile Include="source\src\Blueprint\BlueprintExporter.cpp" />
     <ClCompile Include="source\src\Blueprint\BlueprintYaml.cpp" />
     <ClCompile Include="source\src\Prefab\PrefabRegistry.cpp" />
+    <ClCompile Include="source\src\Prefab\LinkedPrefab.cpp" />
+    <ClInclude Include="source\include\Prefab\LinkedPrefab.h" />
+    <ClInclude Include="source\include\Api\RtApiLinkedPrefab.h" />
+    <ClCompile Include="source\src\UI\LinkedPrefabPanel.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\LinkedPrefabPanel.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClCompile Include="source\src\UI\ModuleInspectorUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\ModuleInspectorUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Game\ModuleInspector.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
     <ClCompile Include="source\src\Prefab\PrefabLibrary.cpp" />
     <ClCompile Include="source\src\Api\RtApiMeshTransaction.cpp">
       <Filter>Kaynak Dosyalar\Api</Filter>
@@ -2493,6 +2549,12 @@
     <ClCompile Include="source\src\UI\GameToolsUI.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\UI\InputMapPanel.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\InputMapPanel.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
     <ClInclude Include="source\include\UI\GameToolsUI.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
@@ -2523,6 +2585,12 @@
     <ClCompile Include="source\src\UI\HudCanvasEditorUI.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\UI\GameIdentityUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\GameIdentityUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
     <ClInclude Include="source\include\UI\HudCanvasEditorUI.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
@@ -2584,6 +2652,9 @@
       <Filter>Kaynak Dosyalar\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Template\TemplateSession.cpp">
+      <Filter>Kaynak Dosyalar\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Template\TemplateBundle.cpp">
       <Filter>Kaynak Dosyalar\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Template\TemplateUiStateAdapter.cpp">

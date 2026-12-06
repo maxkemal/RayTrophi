@@ -151,6 +151,7 @@ struct VulkanFsrUpscaler::Impl {
             resetPending = true;
         }
         status.active = false;
+        status.shading_history_active = false;
         status.inactive_reason = reason;
         status.render_w = status.display_w;
         status.render_h = status.display_h;
@@ -198,6 +199,7 @@ void VulkanFsrUpscaler::configure(const UpscaleSettings& settings, bool moving) 
     auto& s = *m_impl;
     if (settings.mode != s.settings.mode || settings.quality != s.settings.quality ||
         settings.sharpness != s.settings.sharpness ||
+        (!s.rasterInput && settings.shading_history != s.settings.shading_history) ||
         (s.rasterInput && settings.rejection_reactive != s.settings.rejection_reactive)) {
         s.resetPending = s.settings.mode != UpscaleMode::Off ||
             settings.mode != UpscaleMode::Off;
@@ -330,9 +332,6 @@ bool VulkanFsrUpscaler::prepareImpl(VulkanDevice& device, const ImageHandle& raw
             return fail("FSR provider-version query failed");
         }
         s.status.ffx_version = version.versionName;
-        if (!raster && !s.inputs.ensure(device, raw, *position, *motion, reason)) {
-            return fail(reason);
-        }
         uint32_t count = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(device.getPhysicalDevice(), &count, nullptr);
         std::vector<VkQueueFamilyProperties> families(count);
@@ -346,6 +345,14 @@ bool VulkanFsrUpscaler::prepareImpl(VulkanDevice& device, const ImageHandle& raw
             vkCreateQueryPool(device.getDevice(), &qi, nullptr, &s.queries);
         }
         s.resetFsr = true;
+    }
+    if (!raster) {
+        std::string inputReason;
+        const bool allocateShading = s.settings.shading_history &&
+            s.settings.quality == UpscaleQuality::NativeAA;
+        if (!s.inputs.ensure(device, raw, *position, *motion, allocateShading, inputReason)) {
+            return fail(inputReason);
+        }
     }
     uint32_t width = 0, height = 0;
     ffxQueryDescUpscaleGetRenderResolutionFromQualityMode resolution{};
@@ -449,20 +456,29 @@ bool VulkanFsrUpscaler::jitter(uint64_t frame, float out[2]) {
 
 bool VulkanFsrUpscaler::record(VulkanDevice& device, VkCommandBuffer cmd, uint32_t slot,
     uint64_t epoch, int sample, const float camera[4][4], float fov,
-    float preExposure, bool motionHistory) {
+    float preExposure, bool motionHistory, bool rawInput) {
     auto& s = *m_impl;
     if (!active() || !s.context || s.rasterInput || slot >= 2) {
         return false;
     }
     s.beginTiming(device, cmd, slot);
+    const bool shadingHistory = s.settings.shading_history && rawInput &&
+        s.settings.quality == UpscaleQuality::NativeAA;
+    if (s.status.shading_history_active != shadingHistory) {
+        s.resetFsr = true;
+    }
+    const float jitter[] = {s.status.jitter_x, s.status.jitter_y};
     s.inputs.recordInputs(cmd, s.status.render_w, s.status.render_h, camera,
-        s.settings.rejection_reactive ? 1.0f : 0.0f);
+        s.settings.rejection_reactive ? 1.0f : 0.0f, shadingHistory, s.resetFsr || !motionHistory,
+        jitter);
     // The SDK validation names near/far in reversed device-depth order.
     if (!dispatch(cmd, epoch, sample, s.inputs.depth(), s.inputs.velocity(),
                   s.inputs.reactive(), s.inputs.output(), fov, preExposure,
-                  std::numeric_limits<float>::max(), 0.01f, motionHistory)) {
+                  std::numeric_limits<float>::max(), 0.01f, motionHistory,
+                  shadingHistory ? &s.inputs.composition() : nullptr)) {
         return false;
     }
+    s.status.shading_history_active = shadingHistory;
     s.inputs.compose(cmd, s.status.render_w, s.status.render_h, 1.0f, false, camera);
     s.inputs.savePosition(cmd, s.status.render_w, s.status.render_h);
     std::memcpy(s.lastCamera, camera, sizeof(s.lastCamera));
@@ -492,7 +508,7 @@ bool VulkanFsrUpscaler::recordRaster(VulkanDevice& device, VkCommandBuffer cmd, 
 bool VulkanFsrUpscaler::dispatch(VkCommandBuffer cmd, uint64_t epoch, int sample,
     const ImageHandle& depth, const ImageHandle& motion,
     const ImageHandle& reactive, const ImageHandle& output, float fov, float preExposure,
-    float cameraNear, float cameraFar, bool motionHistory) {
+    float cameraNear, float cameraFar, bool motionHistory, const ImageHandle* composition) {
     auto& s = *m_impl;
     s.status.epoch = epoch;
     s.status.sample = sample;
@@ -504,6 +520,9 @@ bool VulkanFsrUpscaler::dispatch(VkCommandBuffer cmd, uint64_t epoch, int sample
     dispatch.motionVectors = resource(motion);
     if (!s.rasterInput || s.settings.rejection_reactive) {
         dispatch.reactive = resource(reactive);
+    }
+    if (composition) {
+        dispatch.transparencyAndComposition = resource(*composition);
     }
     dispatch.output = resource(output);
     dispatch.jitterOffset = {s.status.jitter_x, s.status.jitter_y};
@@ -532,12 +551,14 @@ bool VulkanFsrUpscaler::dispatch(VkCommandBuffer cmd, uint64_t epoch, int sample
         s.resetPending = true;
         s.status.available = false;
         s.status.active = false;
+        s.status.shading_history_active = false;
         s.bridgeValid = false;
         s.status.reason = "ffxDispatch upscale failed: " + std::to_string(result);
         ++s.status.failures;
         return false;
     }
     s.resetFsr = false;
+    s.status.dispatched_quality = s.settings.quality;
     ++s.status.dispatches;
     return true;
 }
@@ -603,6 +624,7 @@ void VulkanFsrUpscaler::destroy(VulkanDevice& device) {
     s.status.available = false;
     s.status.gpu_timing_available = false;
     s.status.active = false;
+    s.status.shading_history_active = false;
     s.raw = {};
     s.bridgeValid = false;
     s.reducedData = false;

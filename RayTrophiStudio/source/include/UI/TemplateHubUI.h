@@ -78,6 +78,10 @@ private:
     // Unsaved changes confirmation state
     bool show_unsaved_modal_ = false;
     std::string pending_template_id_;
+    std::string template_error_;
+    std::string pending_bundle_id_;
+    std::string pending_bundle_policy_;
+    std::string pending_bundle_destination_;
 
     std::vector<RecentProjectEntry> recent_projects_;
     std::filesystem::path recent_config_path_;

@@ -3,13 +3,16 @@
 #include "Api/RtApi.h"
 #include "Api/RtApiBlueprint.h"
 #include "Api/RtApiGame.h"
+#include "Core/RuntimeProjectHost.h"
 #include "Game/GameNavigation.h"
 #include "Game/GameNpc.h"
 #include "Game/GameRl.h"
 #include "Game/GameRuntime.h"
 #include "Game/GameScript.h"
 #include "ProjectManager.h"
+#include "UI/AndroidReleasePanel.h"
 #include "UI/AuthoringKit.h"
+#include "UI/GameIdentityUI.h"
 #include "imgui.h"
 #include "json.hpp"
 
@@ -66,11 +69,14 @@ struct PanelState {
         "  end\n"
         "end\n";
 
-    // Build Game packager
-    std::string build_scene_path;
-    std::string build_scene_name = "RayTrophi Game";
-    bool build_zip = false;
-    std::string build_log;
+    std::string script_project;
+    std::string script_baseline;
+    std::string build_project;
+    json build_baseline;
+    std::string build_title;
+    std::string build_version;
+    std::vector<std::string> build_scenes;
+    bool build_draft_changed = false;
 };
 
 PanelState g_state;
@@ -531,7 +537,20 @@ int resizeScriptStringCb(ImGuiInputTextCallbackData* data) {
 }
 
 void drawGameplayScriptTab(const UI::Authoring::ThemeTokens& t) {
-    const json st = Game::script().statusJson();
+    json st;
+    const auto status = rtapi::gameScriptCommand("status", json::object(), st);
+    if (!status.ok) {
+        ImGui::TextWrapped("%s", status.error.c_str());
+        return;
+    }
+    const auto project = ProjectManager::getInstance().getCurrentFilePath();
+    const auto source = st.value("source", std::string());
+    if (project != g_state.script_project ||
+        (source != g_state.script_baseline && g_state.script_source == g_state.script_baseline)) {
+        g_state.script_project = project;
+        g_state.script_baseline = source;
+        g_state.script_source = source;
+    }
     const bool loaded = st.value("loaded", false);
     bool enabled = st.value("enabled", true);
     const bool hasTick = st.value("has_on_tick", false);
@@ -545,7 +564,10 @@ void drawGameplayScriptTab(const UI::Authoring::ThemeTokens& t) {
     if (UI::Authoring::beginCard("lua_script_card", "Runtime Gameplay Script (Lua-style)", opts)) {
         if (ImGui::Checkbox("Enabled##script_en", &enabled)) {
             json out;
-            rtapi::gameScriptCommand("set_enabled", json{{"enabled", enabled}}, out);
+            const auto result = rtapi::gameScriptCommand("set_enabled", {{"enabled", enabled}}, out);
+            g_state.status_is_error = !result.ok;
+            g_state.status_message = result.ok ? "Save the project to keep this setting."
+                                               : result.error;
         }
         ImGui::SameLine();
         UI::Authoring::chip(hasEvent ? "on_event: YES" : "on_event: -", hasEvent ? t.accent : t.text_muted);
@@ -580,18 +602,20 @@ void drawGameplayScriptTab(const UI::Authoring::ThemeTokens& t) {
         }
 
         ImGui::Spacing();
-        if (ImGui::Button("Load & Apply Script")) {
+        if (ImGui::Button("Apply Script")) {
             json out;
             const auto res = rtapi::gameScriptCommand("load", json{{"source", g_state.script_source}}, out);
             g_state.status_is_error = !res.ok;
-            g_state.status_message = res.ok ? "Gameplay script loaded and active." : res.error;
+            g_state.status_message = res.ok ? "Script applied. Save the project to keep it."
+                                            : res.error;
+            if (res.ok) {
+                g_state.script_baseline = g_state.script_source;
+            }
         }
         ImGui::SameLine();
-        if (ImGui::Button("Clear Script")) {
-            json out;
-            rtapi::gameScriptCommand("clear", json::object(), out);
-            g_state.status_is_error = false;
-            g_state.status_message = "Cleared gameplay script.";
+        if (ImGui::Button("Revert Draft")) {
+            g_state.script_baseline = source;
+            g_state.script_source = source;
         }
 
         ImGui::Spacing();
@@ -620,63 +644,156 @@ void drawGameplayScriptTab(const UI::Authoring::ThemeTokens& t) {
 }
 
 void drawBuildGameTab(const UI::Authoring::ThemeTokens& t) {
-    if (g_state.build_scene_path.empty()) {
-        g_state.build_scene_path = ProjectManager::getInstance().getCurrentFilePath();
-        const std::string pname = ProjectManager::getInstance().getProjectName();
-        if (!pname.empty()) {
-            g_state.build_scene_name = pname;
+    GameIdentityUI::draw();
+    auto &state = g_state;
+    auto &projects = ProjectManager::getInstance();
+    const auto project = projects.getCurrentFilePath();
+    json report;
+    const auto status = rtapi::gameBuildPackage({{"operation", "status"}}, report);
+    if (!status.ok) {
+        ImGui::TextWrapped("%s", status.error.c_str());
+        return;
+    }
+    const auto profile = report.value("profile", json());
+    const auto reset_draft = [&] {
+        state.build_baseline = profile;
+        state.build_title = profile.is_null() ? projects.getProjectName()
+                                              : profile["title"].get<std::string>();
+        state.build_version = profile.is_null() ? "1.0.0" : profile["version"].get<std::string>();
+        state.build_scenes.clear();
+        if (!profile.is_null()) {
+            state.build_scenes = profile["scenes"].get<std::vector<std::string>>();
+        } else if (!project.empty()) {
+            state.build_scenes.push_back(AppRuntime::projectPathToUtf8(
+                AppRuntime::projectPathFromUtf8(project).filename()));
         }
+        state.build_draft_changed = false;
+    };
+    if (project != state.build_project ||
+        (profile != state.build_baseline && !state.build_draft_changed) ||
+        state.build_version.empty() && !state.build_draft_changed) {
+        state.build_project = project;
+        reset_draft();
     }
 
     UI::Authoring::CardOptions opts;
-    opts.badge = "dist/RayTrophiPlayer";
-    opts.badge_color = t.accent;
     opts.default_open = true;
-
-    if (UI::Authoring::beginCard("build_game_card", "Build Standalone Game (RayTrophiPlayer)", opts)) {
-        UI::Authoring::textRow("bg_scene", "Scene (.rtp)", g_state.build_scene_path, "Save project (.rtp) first");
-        UI::Authoring::textRow("bg_name", "Game Title", g_state.build_scene_name, "My RayTrophi Game");
-        UI::Authoring::checkboxRow("bg_zip", "Create .zip Archive", &g_state.build_zip);
-
-        ImGui::Spacing();
-        if (ImGui::Button("Preflight Check")) {
-            json out;
-            const auto res = rtapi::gameBuildPackage(
-                json{{"scene_path", g_state.build_scene_path},
-                     {"scene_name", g_state.build_scene_name},
-                     {"preflight_only", true}},
-                out
-            );
-            g_state.status_is_error = !res.ok;
-            g_state.status_message = res.ok ? "Preflight check passed!" : res.error;
-            g_state.build_log = out.value("log", res.error);
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Build Game Package")) {
-            json out;
-            const auto res = rtapi::gameBuildPackage(
-                json{{"scene_path", g_state.build_scene_path},
-                     {"scene_name", g_state.build_scene_name},
-                     {"zip", g_state.build_zip},
-                     {"preflight_only", false}},
-                out
-            );
-            g_state.status_is_error = !res.ok;
-            g_state.status_message = res.ok
-                                         ? "Packaged standalone game to dist/RayTrophiPlayer!"
-                                         : res.error;
-            g_state.build_log = out.value("log", res.error);
-        }
-
-        if (!g_state.build_log.empty()) {
-            ImGui::Spacing();
-            ImGui::TextColored(t.text_muted, "Packager Output:");
-            ImGui::BeginChild("##build_log_box", ImVec2(-1.0f, t.font_size * 9.0f), true);
-            ImGui::TextUnformatted(g_state.build_log.c_str());
-            ImGui::EndChild();
-        }
-        UI::Authoring::endCard();
+    if (!UI::Authoring::beginCard("build_game_card", "Windows Build Profile", opts)) {
+        return;
     }
+    state.build_draft_changed |= UI::Authoring::textRow(
+        "bg_name", "Game Title", state.build_title, "My Game");
+    state.build_draft_changed |= UI::Authoring::textRow(
+        "bg_version", "Version", state.build_version, "1.0.0");
+    ImGui::TextWrapped("Paths are relative to this project's folder. The first scene opens in Player.");
+    size_t remove = state.build_scenes.size();
+    size_t startup = state.build_scenes.size();
+    for (size_t index = 0; index < state.build_scenes.size(); ++index) {
+        ImGui::PushID(static_cast<int>(index));
+        state.build_draft_changed |= UI::Authoring::textRow(
+            "scene", index == 0 ? "Startup Scene" : "Scene", state.build_scenes[index], "level.rtp");
+        if (index != 0 && ImGui::SmallButton("Set as Startup")) {
+            startup = index;
+        }
+        if (index != 0) {
+            ImGui::SameLine();
+        }
+        if (ImGui::SmallButton("Remove Scene")) {
+            remove = index;
+        }
+        ImGui::PopID();
+    }
+    if (remove < state.build_scenes.size()) {
+        state.build_scenes.erase(state.build_scenes.begin() + remove);
+        state.build_draft_changed = true;
+    } else if (startup < state.build_scenes.size()) {
+        std::rotate(state.build_scenes.begin(), state.build_scenes.begin() + startup,
+                    state.build_scenes.begin() + startup + 1);
+        state.build_draft_changed = true;
+    }
+    if (state.build_scenes.size() < 64 && ImGui::Button("Add Scene")) {
+        state.build_scenes.emplace_back();
+        state.build_draft_changed = true;
+    }
+    const bool conflict = profile != state.build_baseline;
+    if (conflict) {
+        ImGui::TextWrapped("The committed profile changed. Revert the draft to reload it.");
+    }
+    ImGui::BeginDisabled(conflict || (!profile.is_null() && !state.build_draft_changed));
+    if (ImGui::Button("Apply Profile")) {
+        json result_data;
+        const auto result = rtapi::gameBuildPackage(
+            {{"operation", "configure"}, {"profile", {
+                {"title", state.build_title}, {"version", state.build_version},
+                {"scenes", state.build_scenes}}}}, result_data);
+        state.status_is_error = !result.ok;
+        state.status_message = result.ok ? "Profile applied. Save the project before building."
+                                          : result.error;
+        if (result.ok) {
+            state.build_baseline = result_data["profile"];
+            state.build_scenes = state.build_baseline["scenes"].get<std::vector<std::string>>();
+            state.build_draft_changed = false;
+        }
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Revert Draft")) {
+        reset_draft();
+    }
+
+    ImGui::BeginDisabled(project.empty() || state.build_draft_changed);
+    if (ImGui::Button("Save Project")) {
+        const auto result = rtapi::saveProject();
+        state.status_is_error = !result.ok;
+        state.status_message = result.ok ? "Project saved." : result.error;
+    }
+    ImGui::EndDisabled();
+
+    const auto job_state = report.value("state", std::string());
+    const auto run = [&](const char *operation, bool zip = false) {
+        json result_data;
+        const auto result = rtapi::gameBuildPackage(
+            {{"operation", operation}, {"zip", zip}}, result_data);
+        state.status_is_error = !result.ok;
+        state.status_message = result.ok
+            ? result_data.value("state", std::string()) == "player_started"
+                ? "Player started with the startup scene."
+                : "Package job started."
+            : result.error;
+    };
+    ImGui::BeginDisabled(project.empty() || profile.is_null() || state.build_draft_changed ||
+                         projects.hasUnsavedChanges() || job_state == "running");
+    if (ImGui::Button("Preflight")) {
+        run("preflight");
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Test in Player")) {
+        run("test");
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Build ZIP")) {
+        run("build", true);
+    }
+    ImGui::EndDisabled();
+
+    if (job_state == "running") {
+        ImGui::TextUnformatted("Package job running...");
+    } else if (job_state == "succeeded") {
+        if (report.value("preflight_only", false)) {
+            ImGui::TextUnformatted("Scene preflight passed.");
+        } else {
+            const auto destination = report.value("zip_path", std::string());
+            ImGui::TextWrapped("Package ready: %s", destination.c_str());
+        }
+    } else if (job_state == "failed") {
+        ImGui::TextColored(t.error, "Package job failed. See output below.");
+    }
+    const auto log = report.value("log", std::string());
+    if (!log.empty() && ImGui::TreeNode("Packager Output")) {
+        ImGui::TextWrapped("%s", log.c_str());
+        ImGui::TreePop();
+    }
+    UI::Authoring::endCard();
 }
 
 } // namespace
@@ -712,6 +829,10 @@ void draw() {
         }
         if (ImGui::BeginTabItem("Build Game")) {
             drawBuildGameTab(t);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Android Release")) {
+            AndroidReleasePanel::draw();
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();

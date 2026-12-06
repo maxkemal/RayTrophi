@@ -49,7 +49,8 @@ public:
                 if (lock_result == WAIT_OBJECT_0) {
                     std::memcpy(&frame, pixels_, sizeof(frame));
                 }
-                const bool changed = accept(frame, GetTickCount64(), renderer);
+                const bool changed = accept(frame, pixels_ + sizeof(Frame),
+                                            GetTickCount64(), renderer);
                 ReleaseMutex(lock_);
                 return changed;
             }
@@ -57,21 +58,46 @@ public:
         return texture_ && now - shown_.received > kExpiryMs && hide();
     }
 
-    void draw(const PlayerOverlayProjection& projection) const {
-        if (!texture_) {
-            return;
-        }
+    bool updateRgba(std::uint64_t serial, std::uint64_t received, float x, float z,
+                    float height, int width_px, int height_px, const void* rgba,
+                    SDL_Renderer* renderer) {
+        const Frame frame{serial, received, x, z, height,
+                          static_cast<std::uint32_t>(width_px),
+                          static_cast<std::uint32_t>(height_px), kMagic};
+        return accept(frame, rgba, received, renderer);
+    }
+
+    bool clearFrame() {
+        return hide();
+    }
+
+    Vec3 anchor(const char* anchor_key) const {
 #if RT_HAS_BALLOON_GAME_MODULE
-        const Vec3 anchor = Paint::constrainHiddenPlayerAnchor(
-            "video_card", Vec3(shown_.x, 0.0f, shown_.z), 0.25f, shown_.height);
+        return Paint::constrainHiddenPlayerAnchor(
+            anchor_key, Vec3(shown_.x, 0.0f, shown_.z), 0.25f, shown_.height);
 #else
-        const Vec3 anchor(shown_.x, 0.0f, shown_.z);
+        (void)anchor_key;
+        return Vec3(shown_.x, 0.0f, shown_.z);
 #endif
+    }
+
+    bool draw(const PlayerOverlayProjection& projection,
+              const char* anchor_key = "video_card") const {
+        if (!texture_) {
+            return false;
+        }
+        const Vec3 floor = anchor(anchor_key);
         const float width = shown_.height * shown_.width_px / shown_.height_px;
         const Vec3 half_width = projection.right * (width * 0.5f);
         ImVec2 top_left, bottom_right;
-        if (projection.project(anchor + projection.up * shown_.height - half_width, top_left) &&
-            projection.project(anchor + half_width, bottom_right)) {
+        if (projection.project(floor + projection.up * shown_.height - half_width, top_left) &&
+            projection.project(floor + half_width, bottom_right)) {
+            const auto& viewport = *projection.viewport;
+            if (bottom_right.x <= viewport.Pos.x || bottom_right.y <= viewport.Pos.y ||
+                top_left.x >= viewport.Pos.x + viewport.Size.x ||
+                top_left.y >= viewport.Pos.y + viewport.Size.y) {
+                return false;
+            }
             ImGui::GetBackgroundDrawList()->AddImage(
 #if defined(RT_PLAYER) && defined(_WIN32)
                 texture_->GetTexRef(), top_left, bottom_right,
@@ -81,7 +107,9 @@ public:
                 ImVec2(0.5f / kMaxSide, 0.5f / kMaxSide),
                 ImVec2((shown_.width_px - 0.5f) / kMaxSide,
                        (shown_.height_px - 0.5f) / kMaxSide));
+            return true;
         }
+        return false;
     }
 
 private:
@@ -142,7 +170,7 @@ private:
         return true;
     }
 
-    bool accept(const Frame& frame, std::uint64_t now, SDL_Renderer* renderer) {
+    bool accept(const Frame& frame, const void* rgba, std::uint64_t now, SDL_Renderer* renderer) {
         if (frame.magic != kMagic || frame.received > now || now - frame.received > kExpiryMs ||
             frame.width_px == 0 || frame.height_px == 0 ||
             frame.width_px > kMaxSide || frame.height_px > kMaxSide ||
@@ -151,7 +179,7 @@ private:
             !(frame.height >= 0.3f && frame.height <= 3.2f)) {
             return hide();
         }
-        if (texture_ && shown_.serial == frame.serial) {
+        if (texture_ && shown_.serial == frame.serial && shown_.received == frame.received) {
             return false;
         }
 #if defined(RT_PLAYER) && defined(_WIN32)
@@ -160,7 +188,7 @@ private:
         if (!texture_) {
             texture_ = presenter.createUiTexture(kMaxSide, kMaxSide);
         }
-        presenter.updateUiTexture(*texture_, pixels_ + sizeof(Frame), frame.width_px,
+        presenter.updateUiTexture(*texture_, rgba, frame.width_px,
                                   frame.height_px, frame.width_px * 4);
 #else
         if (!texture_) {
@@ -177,7 +205,7 @@ private:
         }
         const SDL_Rect rect{0, 0, static_cast<int>(frame.width_px),
                             static_cast<int>(frame.height_px)};
-        if (SDL_UpdateTexture(texture_, &rect, pixels_ + sizeof(Frame),
+        if (SDL_UpdateTexture(texture_, &rect, rgba,
                               static_cast<int>(frame.width_px * 4)) != 0) {
             return hide();
         }
@@ -202,7 +230,7 @@ private:
 class PlayerVideoCard {
 public:
     bool poll(bool, SDL_Renderer*) { return false; }
-    void draw(const PlayerOverlayProjection&) const {}
+    bool draw(const PlayerOverlayProjection&) const { return false; }
 };
 #endif
 

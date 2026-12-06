@@ -557,6 +557,7 @@ struct ScriptRuntime::Impl {
         int ops = 0;
         int depth = 0;
         double time_s = 0.0;
+        bool initializing = false;
         std::vector<Event>* emitted = nullptr;
         std::deque<std::string>* log = nullptr;
         std::string error;
@@ -644,6 +645,12 @@ struct ScriptRuntime::Impl {
     ScriptValue callFunc(const std::string& name,
                          const std::vector<ScriptValue>& args,
                          ExecCtx& ctx) {
+        if (ctx.initializing &&
+            (name == "toast" || name == "set_var" || name == "post_event" ||
+             name == "npc_set_goal" || name == "npc_set_state")) {
+            ctx.error = name + " must run inside on_tick or on_event";
+            return ScriptValue::nil();
+        }
         // Built-in engine bindings
         if (name == "log") {
             std::string line;
@@ -790,6 +797,11 @@ ScriptRuntime::ScriptRuntime() : impl_(std::make_unique<Impl>()) {}
 ScriptRuntime::~ScriptRuntime() = default;
 
 bool ScriptRuntime::loadSource(const std::string& source, std::string& error) {
+    if (source.size() > 64 * 1024) {
+        error = "script exceeds the 64 KiB source limit";
+        last_error_ = error;
+        return false;
+    }
     std::vector<Token> toks;
     if (!tokenize(source, toks, error)) {
         last_error_ = error;
@@ -801,21 +813,22 @@ bool ScriptRuntime::loadSource(const std::string& source, std::string& error) {
         last_error_ = error;
         return false;
     }
-    impl_->globals.clear();
-    impl_->funcs.clear();
-    log_.clear();
-    last_error_.clear();
-
+    auto candidate = std::make_unique<Impl>();
+    std::deque<std::string> candidate_log;
     Impl::ExecCtx ctx;
-    ctx.log = &log_;
+    ctx.initializing = true;
+    ctx.log = &candidate_log;
     std::unordered_map<std::string, ScriptValue> locals;
     bool returned = false;
-    impl_->execBlock(stmts, locals, ctx, returned);
+    candidate->execBlock(stmts, locals, ctx, returned);
     if (!ctx.error.empty()) {
         error = ctx.error;
         last_error_ = error;
         return false;
     }
+    impl_ = std::move(candidate);
+    log_ = std::move(candidate_log);
+    last_error_.clear();
     source_ = source;
     return true;
 }

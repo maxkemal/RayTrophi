@@ -98,7 +98,7 @@ static void renderSettings(const json &render) {
     json presentation;
     const bool hasPresentation = rtapi::getPresentationStatus(presentation).ok;
     const std::string requested = hasPresentation
-        ? presentation.value("requested_tier", std::string("automatic")) : std::string();
+        ? presentation.value("requested_tier", std::string("fast_raster")) : std::string();
     const std::string active = hasPresentation
         ? presentation.value("active_tier", std::string()) : std::string();
     const bool fullRt = active == "full_vulkan_rt";
@@ -164,6 +164,7 @@ static void renderSettings(const json &render) {
         }
         ImGui::EndCombo();
     }
+    label(tr("player.presentation_session_only", "Renderer choice applies to this session."), muted);
     if (!raster && !fullRt) {
         label(tr("player.presentation_unknown", "Active renderer is unavailable."), muted);
     } else if (requested != active && !requested.empty()) {
@@ -286,6 +287,85 @@ static void renderSettings(const json &render) {
     }
 }
 
+static void toneMapping(const json &tone) {
+    struct Option {
+        const char *mode;
+        const char *label;
+    };
+    const Option options[] = {
+        {"scene", tr("player.tone_mapping_scene", "Scene default")},
+        {"agx", "AgX"},
+        {"aces_fitted", "ACES Fitted"},
+        {"uncharted", "Uncharted"},
+        {"filmic", "Hejl Filmic"},
+        {"linear", tr("player.tone_mapping_linear", "Linear (clip)")},
+        {"reinhard", "Reinhard"},
+    };
+    const auto optionLabel = [&](const std::string &mode) {
+        for (const auto &option : options) {
+            if (mode == option.mode) {
+                return std::string(option.label);
+            }
+        }
+        return mode;
+    };
+    const auto mode = tone.value("mode", std::string("scene"));
+    const auto active = tone.value("active", std::string());
+    const auto scene = tone.value("scene", std::string());
+    const auto preview = mode == "scene" ? optionLabel(mode) + " · " + optionLabel(scene)
+                                         : optionLabel(mode);
+    label(tr("player.tone_mapping", "Tone mapping"));
+    ImGui::SetNextItemWidth(std::min(S(260), ImGui::GetContentRegionAvail().x));
+    if (ImGui::BeginCombo("##tone_mapping", preview.c_str())) {
+        for (const auto &option : options) {
+            const bool selected = mode == option.mode;
+            if (ImGui::Selectable(option.label, selected)) {
+                call("render.tone_mapping", {{"mode", option.mode}});
+            }
+            if (selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if ((!active.empty()) && active != (mode == "scene" ? scene : mode)) {
+        ImGui::TextWrapped("%s · %s", tr("player.active_transform", "Active transform"),
+                           optionLabel(active).c_str());
+    }
+}
+
+static void advancedColor(const json &render) {
+    if (!ImGui::CollapsingHeader(trId("player.color_advanced", "Advanced color"))) {
+        return;
+    }
+    const auto color = render.value("color", json::object());
+    const auto slider = [&](const char *key, const char *title, float fallback, float minimum,
+                            float maximum, const char *format) {
+        float value = color.value(key, fallback);
+        ImGui::PushID(key);
+        label(title);
+        ImGui::SetNextItemWidth(std::min(S(260), ImGui::GetContentRegionAvail().x));
+        if (ImGui::SliderFloat("##value", &value, minimum, maximum, format,
+                               ImGuiSliderFlags_AlwaysClamp)) {
+            call("render.color", {{key, value}});
+        }
+        ImGui::PopID();
+    };
+    slider("ev_compensation", tr("player.color_ev_compensation", "Exposure compensation"),
+           0.0f, -4.0f, 4.0f, "%.2f EV");
+    slider("saturation", tr("player.color_saturation", "Saturation"), 1.0f, 0.0f, 4.0f, "%.2f");
+    slider("gamma", tr("player.color_gamma", "Gamma"), 1.0f, 0.1f, 10.0f, "%.2f");
+
+    const auto tone = render.value("tone_mapping", json::object());
+    const bool hasOverride = !color.value("saved", json::object()).empty() ||
+                             tone.value("mode", std::string("scene")) != "scene";
+    ImGui::BeginDisabled(!hasOverride);
+    if (ImGui::Button(trId("player.color_reset_rtp", "Restore RTP colors"))) {
+        call("render.color", {{"reset", true}});
+    }
+    ImGui::EndDisabled();
+}
+
 void display() {
     heading(tr("player.display_performance", "Display & performance"),
             tr("player.set_up_the_game_screen_or_projector_then_choose_the_render_size",
@@ -358,6 +438,9 @@ void display() {
           muted);
 
     if (ui.status.contains("render") && ui.status["render"].is_object()) {
+        ImGui::Spacing();
+        toneMapping(ui.status["render"].value("tone_mapping", json::object()));
+        advancedColor(ui.status["render"]);
         renderSettings(ui.status["render"]);
     }
 }

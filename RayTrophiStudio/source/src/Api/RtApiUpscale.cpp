@@ -18,7 +18,7 @@ VulkanRT::UpscaleSettings upscaleSettings() {
 
 Result setUpscale(const std::optional<std::string>& mode,
     const std::optional<std::string>& quality, std::optional<float> sharpness,
-    std::optional<bool> rejection_reactive) {
+    std::optional<bool> rejection_reactive, std::optional<bool> shading_history) {
     if (!g_ctx) {
         return notBound();
     }
@@ -56,6 +56,9 @@ Result setUpscale(const std::optional<std::string>& mode,
     }
     if (rejection_reactive) {
         next.rejection_reactive = *rejection_reactive;
+    }
+    if (shading_history) {
+        next.shading_history = *shading_history;
     }
     if (!std::isfinite(next.sharpness) || next.sharpness < 0.0f || next.sharpness > 1.0f) {
         return Result::fail("sharpness must be finite and in [0, 1]");

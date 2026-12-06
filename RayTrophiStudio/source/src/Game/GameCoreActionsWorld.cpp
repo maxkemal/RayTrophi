@@ -20,6 +20,8 @@
 #include "Game/GameFlow.h"
 #include "Game/GameRules.h"
 #include "Api/RtApi.h"
+#include "Api/SimOutcomeApi.h"
+#include "Api/SimRuntimeApi.h"
 #include "Api/RtApiBlueprint.h"
 #include "../Physics/Jolt/JoltWorld.h"
 #include "RigidBodySystem.h"
@@ -378,6 +380,69 @@ void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actio
                  return false;
              }
              return true;
+         }});
+
+    // ---- sim.domain_wake / sim.domain_sleep ---------------------------------
+    // Domain scheduler requests (Physics/SimDomainScheduler.h), by domain name.
+    for (const char *type : {"sim.domain_wake", "sim.domain_sleep"}) {
+        const bool wake = std::string(type) == "sim.domain_wake";
+        actions.push_back(
+            {type, kModule,
+             [](nlohmann::json &action, std::string &error) {
+                 if (!jsonOnlyKeys(action, {"type", "domain"}, error)) {
+                     return false;
+                 }
+                 if (!nonEmptyString(action, "domain")) {
+                     error = "sim_domain_request_requires_domain";
+                     return false;
+                 }
+                 return true;
+             },
+             [wake](ActionContext &context, std::string &error) {
+                 const std::string domain = context.command.action["domain"].get<std::string>();
+                 nlohmann::json ignored;
+                 return wake ? rtapi::simDomainWake(domain, ignored, error)
+                             : rtapi::simDomainSleep(domain, ignored, error);
+             }});
+    }
+
+    // ---- sim.domain_commit_outcome ------------------------------------------
+    // Bake a simulation domain's live state into a static TriangleMesh and
+    // optionally retire the domain (G4).
+    actions.push_back(
+        {"sim.domain_commit_outcome", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "domain", "object_name", "replace_existing",
+                                        "retire_domain", "clear_particles"},
+                               error)) {
+                 return false;
+             }
+             if (!nonEmptyString(action, "domain")) {
+                 error = "sim_domain_commit_outcome_requires_domain";
+                 return false;
+             }
+             for (const char *flag : {"replace_existing", "retire_domain", "clear_particles"}) {
+                 if (action.contains(flag) && !action[flag].is_boolean()) {
+                     error = std::string("sim_domain_commit_outcome_") + flag + "_must_be_bool";
+                     return false;
+                 }
+             }
+             if (action.contains("object_name") && !action["object_name"].is_string()) {
+                 error = "sim_domain_commit_outcome_object_name_must_be_string";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             nlohmann::json req = {{"domain", context.command.action["domain"]}};
+             for (const char *k : {"object_name", "replace_existing", "retire_domain",
+                                   "clear_particles"}) {
+                 if (context.command.action.contains(k)) {
+                     req[k] = context.command.action[k];
+                 }
+             }
+             nlohmann::json ignored;
+             return rtapi::simDomainCommitOutcome(req, ignored, error);
          }});
 
     // ---- sim.emit_burst -----------------------------------------------------

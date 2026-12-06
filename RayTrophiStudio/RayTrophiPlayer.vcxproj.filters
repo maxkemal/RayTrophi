@@ -1007,6 +1007,15 @@
     <ClCompile Include="source\src\Api\RtApiSimNodes.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiSimOutcome.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiSimProbe.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiSimRuntime.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiSimulationTransport.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1155,6 +1164,15 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcSession.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcSimOutcome.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcSimProbe.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcSimRuntime.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcSimulationTransport.cpp">
@@ -1457,7 +1475,13 @@
     <ClCompile Include="source\src\Game\GameDesignEditCommand.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\GameDomainFocus.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\GameFlow.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameIdentity.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameModule.cpp">
@@ -1491,6 +1515,9 @@
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\HudCanvas.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\InputMap.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp">
@@ -1545,6 +1572,9 @@
       <Filter>source\src\Input</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Input\ExternalBodyRigMath.cpp">
+      <Filter>source\src\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Input\PerceptionState.cpp">
       <Filter>source\src\Input</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Math\Matrix4x4.cpp">
@@ -1649,6 +1679,12 @@
     <ClCompile Include="source\src\Paint\BalloonPaintDemo.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Paint\BalloonParkBirds.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Paint\BalloonParkButterflies.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonParkLife.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
@@ -1737,6 +1773,12 @@
       <Filter>source\src\Physics\Fluid</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\DemBondSeed.cpp">
+      <Filter>source\src\Physics\Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Physics\Fluid\DomainOutcome.cpp">
+      <Filter>source\src\Physics\Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Physics\Fluid\DomainProbe.cpp">
       <Filter>source\src\Physics\Fluid</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\DomainVisualCache.cpp">
@@ -1896,6 +1938,9 @@
       <Filter>source\src\Physics\Fluid</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\MatterConstitutiveState.cpp">
+      <Filter>source\src\Physics\Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Physics\Fluid\MatterDeviceResidency.cpp">
       <Filter>source\src\Physics\Fluid</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\MatterEmissionBudget.cpp">
@@ -2150,6 +2195,9 @@
     <ClCompile Include="source\src\Physics\SimCache.cpp">
       <Filter>source\src\Physics</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Physics\SimDomainScheduler.cpp">
+      <Filter>source\src\Physics</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Physics\SimulationCompute.cpp">
       <Filter>source\src\Physics</Filter>
     </ClCompile>
@@ -2287,6 +2335,9 @@
     </ClCompile>
     <ClCompile Include="source\src\PostProcess\VulkanExposure.cpp">
       <Filter>source\src\PostProcess</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Prefab\LinkedPrefab.cpp">
+      <Filter>source\src\Prefab</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Prefab\PrefabLibrary.cpp">
       <Filter>source\src\Prefab</Filter>
@@ -2648,6 +2699,9 @@
     <ClCompile Include="source\src\UI\PlayerOperatorLibraryUI.cpp">
       <Filter>source\src\UI</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\UI\PlayerOperatorMultisensorUI.cpp">
+      <Filter>source\src\UI</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorSettingsUI.cpp">
       <Filter>source\src\UI</Filter>
     </ClCompile>
@@ -2808,6 +2862,9 @@
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RayFusionViewportPasses.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\DirectRtBillboards.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RealtimeRenderSettings.cpp">

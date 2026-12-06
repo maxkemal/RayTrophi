@@ -208,7 +208,8 @@ public:
     void addSystem(std::shared_ptr<ISimulationSystem> system);
     bool removeSystem(const ISimulationSystem* system);
 
-    void advance(float dt);
+    // One step of exactly `dt`. The fixed-rate accumulator lives in the
+    // simulation clock (AppRuntime::SimulationClock), not here.
     void stepOnce(float dt);
     void refreshForceFieldSnapshot();
 
@@ -235,7 +236,6 @@ private:
     SimulationBackend backend_ = SimulationBackend::CUDA;
     SimulationMode mode_ = SimulationMode::Realtime;
     float fixed_dt_ = 1.0f / 60.0f;
-    float accumulator_ = 0.0f;
     float time_seconds_ = 0.0f;
     int frame_ = 0;
     int timeline_frame_ = 0;

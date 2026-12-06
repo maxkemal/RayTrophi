@@ -615,6 +615,8 @@ Result getObjectWorldTransform(const std::string& name, Matrix4x4& out,
 // ---------------------------------------------------------------------------
 Result deleteObject(const std::string& name);
 Result duplicateObject(const std::string& name, std::string& out_new_name);
+Result renameObject(const std::string& old_name, const std::string& new_name,
+                    std::string& out_new_name);
 Result importModel(const std::string& filepath);
 Result addPrimitive(const std::string& type, const std::string& name, float size, std::string& out_new_name);
 
@@ -4225,6 +4227,7 @@ struct FluidStepStats {
     uint32_t dispatch_calls = 0;
     uint32_t batch_end_calls = 0;
     uint32_t synchronize_calls = 0;
+    uint32_t fence_waits = 0;
     double upload_call_ms = 0.0;
     double download_call_ms = 0.0;
     double dispatch_call_ms = 0.0;

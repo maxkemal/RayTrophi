@@ -1098,6 +1098,17 @@ namespace {
 std::vector<std::string> g_igniteFields;
 } // namespace
 
+// Remove every thermal field msfIgnite created and still tracks. The playtest
+// snapshot only restores fields that existed at Play, so ignition fields born
+// during play would otherwise survive Stop. Declared locally by its caller;
+// not part of the public API surface.
+void msfClearIgnitionFields() {
+    for (const std::string& name : g_igniteFields) {
+        removeForceField(name);
+    }
+    g_igniteFields.clear();
+}
+
 Result msfIgnite(const MsfIgniteRequest& request, MsfIgniteInfo& out) {
     if (!g_ctx) return notBound();
     auto& runtime = scriptSimulationRuntime();

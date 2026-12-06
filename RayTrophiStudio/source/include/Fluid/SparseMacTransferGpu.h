@@ -25,7 +25,9 @@ struct SparseMacTransferGpuStorage {
     // Immutable, sparse byte-packed collider metadata. Refreshed once per mixed
     // frame; GPU gathers it into current P2G slots without reading the list back.
     ComputeBufferHandle solid_weight_source;
+    ComputeBufferHandle indirect_groups;
     bool solid_weight_source_valid = false;
+    bool indirect_active = false;
     uint64_t active_tiles = 0;
     uint64_t allocated_tiles = 0;
     uint64_t resident_bytes = 0;
@@ -59,6 +61,7 @@ struct MacVelocityBinding {
     std::array<ComputeBufferHandle, 3> solid_weight{};
     ComputeBufferHandle map;
     ComputeBufferHandle list;
+    ComputeBufferHandle indirect_groups;
     bool compact = false;
     // Compact face lanes (active tiles x 576); a face kernel dispatches these.
     uint32_t face_lanes = 0;

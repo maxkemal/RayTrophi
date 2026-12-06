@@ -98,6 +98,221 @@ başlamasını denetler. `auto_start` izlenen kişiyle başlangıç seçeneğidi
 `status/start/stop/reset` çalışan oturumu yönetir. RTP oturumu tanımlamayan eski
 sahneler için mevcut çalışma biçimi korunur.
 
+## Proje Input Map
+
+Studio'da Game Editors → Input Map veya View → Game Tools → Input Map üzerinden
+aksiyon ekleyin. Aksiyon kimliği küçük harfle başlar ve 64 karaktere kadar
+küçük ASCII harf, rakam, `_`, `-` veya `.` içerir. Proje en çok 64 aksiyon,
+her aksiyon en çok sekiz bağ içerir. Aynı fiziksel kontrol veya kesişen
+dokunma bölgeleri için panel doğrulama hatası gösterir. Apply Input Map
+taslağı undo geçmişine alır, Revert Draft son uygulanan içeriği geri getirir.
+Projeyi kaydettiğinizde eşlemeler RTP'deki `game_design.input_map` alanına yazılır.
+
+Klavye fiziksel SDL tuşlarına, gamepad standart SDL düğmelerine veya eksenin
+eşik aşan yönüne bağlanır. Dokunma bölgesi pencereye göre normalleştirilmiş
+`[sol, üst, genişlik, yükseklik]` değerleridir. Alanı önizlemede sürükleyebilir
+veya sayı girebilirsiniz. Bölgenin içinde başlayan parmak kaldırılana kadar
+aksiyonu tutar. Bölgeler runtime'a görünür bir düğme çizmez. Görsel işaretler
+için HUD Canvas kullanılabilir.
+
+Studio Playtest ve Player, ilk bağ basıldığında `input.pressed`, tutulan son
+bağ bırakıldığında `input.released` gönderir. Olayın `target` alanı aksiyon
+kimliğidir. Örneğin `{"type":"event","event":"input.pressed","target":"interact_alt"}`
+bir Rules v2 koşuludur. Mevcut üçüncü şahıs hareket bağları ayrı durur.
+Klavye ve gamepad eşlemeleri mevcut hareket girdilerine ek olay üretir.
+Sahiplenilmiş dokunma hareketleri kameraya tekrar iletilmez.
+
+Python `rt.game.input_map(operation, config)` ve IPC `game.input_map` için
+`status` uygulanan aksiyonları, tutulan aksiyonları, gamepad sayısını ve
+son eşlenmiş SDL tuş basışını (`last_mapped_key_down`) döndürür.
+Bu alan tuşu, aksiyon kimliğini ve basışın engellenip engellenmediğini gösterir.
+Player'da menü, metin girişi ve açılır pencere klavye eşlemelerini engeller.
+`validate` ile `configure`, `config.actions` dizisini alır.
+`configure` Studio'da çalışır. Player'da kullanılacak ayar RTP'den gelir.
+
+```json
+{
+  "actions": [
+    {
+      "id": "interact_alt",
+      "bindings": [
+        {"device":"keyboard","key":"Space"},
+        {"device":"gamepad","button":"a"},
+        {"device":"gamepad_axis","axis":"righttrigger","direction":1,"threshold":0.55},
+        {"device":"touch","rect":[0.75,0.75,0.20,0.20]}
+      ]
+    }
+  ]
+}
+```
+
+`scripts/test/rt_input_map_ipc.py` ortak şema doğrulamasını ve isteğe bağlı
+yalıtılmış Studio RTP/undo kabulünü çalıştırır. Manuel kabulde dar ve geniş
+dock, klavye ile form, fareyle dokunma bölgesi, gerçek gamepad tak/çıkar ve
+çoklu dokunma sınanır.
+
+Player klavye kabulünde Space eşlemesi bulunan test RTP'si açılır ve
+`game.trace` başlatılır. Operatör menüsünde Space basışı `blocked:true`
+olarak görünür. Menü kapatıldıktan sonraki basış `blocked:false` olmalı
+ve oyun izinde eşlenen aksiyon için bir basma ve bir bırakma oluşmalıdır.
+Sonucu `python -B scripts/test/rt_input_map_ipc.py --player --expect-key Space`
+ile harici terminalden kontrol edin.
+
+Otomatik IPC kabulü için Player'a aktif bir kural veya script içeren geçici
+RTP yükleyin. `--player --exercise-key-tap Space` eşlenmiş Space'i Player
+olay kuyruğunda sentetik olarak çalıştırır. Açık menüde engellemenin ve
+kapanınca oyun izine basma/bırakma çiftinin ulaşmasının kontrolünü yapar.
+
+## Projeye bağlı prefablar
+
+Game Editors → Linked Prefabs altında bir veya daha fazla statik flat mesh
+seçerek projeye bir kaynak ekleyin. Kaynak, mesh'in yerel pozisyon ve normal
+verisini ve düzenleme transformunu RTP içinde saklar. Bir kaynaktan birden
+fazla isimli örnek oluşturulabilir. Spawn sırasında verilen konum ötelemesi,
+örneğin yerleşimi olarak kaynak değerlerine eklenir.
+
+Örnek üyelerini sahnenin normal transform araçlarıyla düzenleyin. Panel
+kaynağın transformundan ayrılan üyeleri override olarak gösterir. Apply to
+Source, seçili örneğin override'ını kaynak pozuna işler. Aynı kaynakta
+devralınan üyeler güncellenir ve diğer örneklerin yerel override'ları korunur.
+Revert Overrides üyeleri kaynak pozuna döndürür. Unlink Instance sahne
+üyelerini koruyarak bağlantıyı kaldırır. Bu işlemler undo/redo'da ve RTP
+kaydında yer alır. Üye adı değişiklikleri bağlantıyı korur.
+
+Panelde bir örnek ve ardından üyenin **materials** satırını açın. Her slot
+geçerli örnek materyalini, kaynak materyalini ve override durumunu gösterir.
+Listeden bir proje materyali seçmek o slotu örneğe sabitler. Aynı materyal
+birden fazla slota atanabilir ve slotların kimliği korunur. **Materials**
+kapsamı seçiliyken Apply to Source sadece materyalleri kaynağa aktarır ve
+devralan örnekleri günceller. Revert Overrides materyalleri kaynağa döndürür
+ve yerel sabitlemeyi kaldırır. İkisi de undo/redo kapsamındadır.
+
+Kaynaklar proje materyallerine adla başvurur. RTP, kaynak slot düzenini ve
+yerel sabitlemeleri saklar. Örneğin güncel materyal kimlikleri, render için
+zaten kullanılan flat mesh verisinden yüklenir. Eski kaynaklar tek varsayılan
+slotla açılır. Geometri ve UV kopyaları WorldBlueprint üzerinden
+oluşturulur. Animasyon, geometri override'ı ve iç içe kaynaklar sonraki
+kapsamda.
+
+Studio, Python `rt.prefab.linked(operation, config)` ve IPC `prefab.linked`
+aynı işlemleri kullanır. `source_create {id,names}`,
+`instantiate {source,instance,offset}`, `set_material {instance,member,slot,material}`,
+`apply|revert {instance,kind?}`, `unlink {instance}` ve `status` desteklenir.
+`kind` değeri `all`, `transform` veya `material` olabilir ve varsayılanı
+`all` değeridir. Slot numarası sıfırdan başlar. Üye düzeyinde `overridden`
+transform durumunu, `material_slots` ise her materyal slotunun durumunu
+gösterir. Player, RTP'den yüklenen kaynak ve örnek durumunu `status` ile
+okuyabilir.
+
+`python -B scripts/test/rt_linked_prefab_ipc.py` yalıtılmış bir Studio'da
+kaynak, iki örnek, materyal ve transform override yayılımı, geri alma, RTP
+yeniden açma ve kaynağa eşit sabitlenmiş materyalin korunmasını sınar.
+`--player`, aynı RTP'yi açık olan yalıtılmış Player'da yükleyerek slot
+durumunu ve sahne materyal bağını sınar.
+
+Sonraki artımlı Windows Studio + Player derlemesinde bu IPC kabulü çalışacak.
+Studio panelinde çok slotlu bir statik mesh ile iki slotu aynı materyale
+atayıp birini geri alın. Diğer slotun kimliğini koruduğunu kontrol edin.
+Panelin dar ve geniş dock'ta, desteklenen UI ölçeklerinde, klavye ve fareyle
+kullanımını doğrulayın.
+
+Player tarafında aynı balon RTP'sini ve grafik ayarlarını kullanarak
+`game.modules` içinde `paint` modülünü, balon tutma/patlatma ve boya
+üretimini doğrulayın. Eski ve yeni Player'ın IPC kare süresi
+telemetrisini boşta ve patlatma sırasında karşılaştırın. Materyal override
+Player'da kare başına çalışmaz. Yeni Input Map, eşleşen dokunma bölgesini
+oyun modülünden önce tüketir. İncelenen atölye RTP'sinde ve paketlenmiş
+gizli resim sahnesinde Input Map bulunmuyor.
+
+## Modül tanımlı Game Design Inspector
+
+Game Design içinde açık modüller kendi ayar kartlarını kaydeder. İlk kart
+Paint modülünün **Living Park** seçeneklerini sunar. Demo hazır olduğunda
+**Park flowers** ve **Animated park objects** alanlarını değiştirip **Apply**
+ile tek undo adımı olarak uygulayın. **Discard** taslağı bırakır. Başka bir
+istemci değerleri değiştirirse panel eski taslağın uygulanmasını engeller.
+Gelişmiş boya aracı Game Design içindeki mevcut kartında kalır.
+
+Studio ve Python `rt.game.session(operation, config)` ile IPC `game.session`
+aynı girişleri kullanır. `module_inspector.status {}` açık modüllerin alan
+tanımlarını, kullanılabilirliğini ve güncel değerlerini döndürür.
+`module_inspector.configure {module,values}` Studio'da kısmi bir mantıksal
+alan yaması uygular. Bilinmeyen alan veya yanlış tür tüm yamayı reddeder.
+Player aynı sorguyla okur. Paint bu iki değeri mevcut
+`game_design.balloon_demo.park_life` bölümünden yükler ve buraya kaydeder.
+
+Sonraki tek Windows Release x64 Studio + Player artımlı derlemesinden sonra
+yalıtılmış süreçlerle aynı IPC kabul grubunu çalıştırın.
+
+1. Boş Studio ve Player açıkken `python -B scripts/test/rt_linked_prefab_ipc.py --player`.
+2. Studio'da atölye sahnesinin bir test kopyasını açın. Ayrı terminalde
+   `python -B scripts/test/rt_module_inspector_ipc.py --exercise-disposable --scene <test RTP> --roundtrip <yeni RTP>`.
+   Bu test geçersiz yamayı, undo/redo'yu ve değiştirilmiş değerlerin RTP'den geri yüklenmesini sınar.
+3. `python -B scripts/test/rt_module_inspector_ipc.py --player --exercise-disposable --scene <yeni RTP>`
+   aynı kayıtta Player okumasını ve yazma reddini sınar.
+4. Studio kartını dar ve geniş panelde, desteklenen UI ölçeklerinde ve
+   klavye/fare ile kontrol edin. Bu panel kabulü ekran otomasyonu gerektirmez.
+
+**2026-12-03 canlı IPC sonucu.** Kullanıcının Release x64 artımlı grubunda
+prefab materyal testi geçti. Geçici iki slotlu mesh ayrıca aynı materyalin
+iki slota atanmasını, bir slotun bağımsız değiştirilmesini, Apply ve Revert
+sonucunu ve Player RTP açılışını doğruladı. Living Park'ta hatalı yamalar
+değişiklik yapmadan reddedildi. Geçici RTP'ye yerleştirilen iki değer Studio
+ve Player'da hem Inspector'dan hem çalışma zamanı durumundan okundu.
+Player yazmayı reddetti. Studio'da geçerli yazmayı engelleyen eski boş ayar
+kontrolü `park_life` için düzeltildi. `/Zs` iki hedefte geçti. Yeni ikilide
+Studio geçerli yazma, undo/redo ve RTP kaydet/aç kabulü açık. Düzeltme
+sıradaki plan fazının uygulaması tamamlandığında ortak artımlı Windows
+derlemesine ve IPC kabulüne alınacak.
+
+## Oyuncu menüsü şablonu ve güvenli alan
+
+HUD Canvas içindeki **Add Player Menu**, mevcut HUD'a ana menü, duraklatma,
+ayarlar ve oyun içi duraklatma düğmesini ekler. Öğeleri düzenleyin ve RTP'yi
+kaydedin. Şablon tek undo adımıdır. Aynı kimlikte bir öğe varsa herhangi
+bir öğe eklenmeden işlem reddedilir.
+
+Şablonlu proje ana menüyü açar. **Play** oyun girişini açar. **Pause** oyun
+saatini durdurur ve **Resume** devam eder. **Settings** oyun HUD'unu
+gösterip gizleyebilir. Menü fare ve dokunmayla seçilebilir. Klavyede
+Tab/yön tuşları ve Enter, gamepad'de D-pad ve A kullanılır. Escape/B
+duraklatma veya geri dönme eylemlerini çalıştırır. Android'in yerel
+başlatıcı menüsü kendi giriş önceliğini korur.
+
+**Preview page** ile sayfa, **Preview safe area** ile standart kenar
+payı ya da sol/üst ekran kesiği simülasyonu seçilir. **Keep inside safe area**
+işaretli öğeler yeniden boyutlandırılır ve güvenli dikdörtgen içinde tutulur.
+Windows önizlemesi en az %5 pay kullanır. Android Player aynı hesabın
+kenarlarına fiziksel ekran kesikleri ve görünür sistem çubuklarını ekler.
+Önceden kaydedilmiş HUD öğeleri kendi yerleşimlerini korur.
+
+Studio, Python `rt.hud.apply_template(template="player_menu")` ve IPC
+`hud.apply_template {template}` aynı işlemi kullanır. `hud.menu {action}`
+çalışan sayfayı yönetir. `hud.status {canvas_size,safe_insets?,menu_page?}`
+önizleme dikdörtgeni ve her öğenin güvenli alana sığıp sığmadığını döndürür.
+
+Living Park düzeltmesiyle aynı Windows Release x64 Studio + Player
+artımlı derlemesinin ardından, açık ve yalıtılmış uygulamalarla ayrı
+terminalden çalıştırın.
+
+1. Boş Studio projesinde `python -B scripts/test/rt_hud_menu_ipc.py --exercise-disposable --roundtrip <yeni RTP>`.
+2. `python -B scripts/test/rt_hud_menu_ipc.py --player --scene <yeni RTP>`.
+   İki komut sayfa geçişlerini, bozuk girdileri ve yatay, dikey ve 4:3
+   güvenli alan örneklerini sınar.
+3. Yukarıdaki `rt_module_inspector_ipc.py` Studio ve Player kabulünü
+   atölye sahnesinin geçici kopyasında çalıştırın.
+4. Paneli dar ve geniş görünümde farklı UI ölçekleriyle kontrol edin.
+   Android kesik ve dokunma kabulü, fiziksel bir cihazda ayrı çalıştırılır.
+
+**2026-12-03 Windows canlı IPC kabulü geçti.** Studio şablon ekleme,
+çakışma reddi, undo/redo ve RTP kaydet–aç geçti. Studio ve Player'da
+yatay, dikey ve 4:3 güvenli alan dikdörtgenleri, sayfa görünürlüğü ve
+menü geçişleri doğrulandı. Gameplay script sayacı iki uygulamada ana
+menü, duraklatma ve ayarlar açıkken sabit kaldı, Resume ile ilerledi.
+Living Park geçerli yazma, hatalı yamanın geri çevrilmesi, undo/redo,
+Studio RTP kaydet–aç ve Player salt okunur yükleme geçti. Fiziksel
+giriş ve Android ekran kesiği kabulü açık.
+
 ## Canlı kabul ve devir kaydı
 
 Aşağıdaki yollar repo köküne göredir. Yerel sahneleri kopyalarken RTP ile yanındaki

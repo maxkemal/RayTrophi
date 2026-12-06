@@ -13,4 +13,7 @@ void releasePlayerOperatorUI();
 // launcher owns the screen; playerConsoleOpen() is the operator console alone.
 float playerOperatorScale();
 bool playerConsoleOpen();
+#ifdef __ANDROID__
+bool playerOperatorTouchDragAt(float x, float y);
+#endif
 } // namespace AppRuntime

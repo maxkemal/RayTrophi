@@ -33,7 +33,7 @@ json vec2Json(const Vec2& value) {
 
 } // namespace
 
-nlohmann::json exportMeshes(const MeshList& meshes) {
+static nlohmann::json exportMeshSpace(const MeshList& meshes, bool restSpace) {
     if (meshes.size() > MaxMeshes) {
         throw std::invalid_argument("WorldBlueprint mesh limit exceeded");
     }
@@ -71,7 +71,7 @@ nlohmann::json exportMeshes(const MeshList& meshes) {
         totalVertices += vertexCount;
         totalIndices += indexCount;
 
-        const auto* positions = mesh->geometry->get_attribute_data<Vec3>("P");
+        const auto* positions = mesh->geometry->get_attribute_data<Vec3>(restSpace ? "P_orig" : "P");
         if (!positions) {
             throw std::invalid_argument("mesh has no current position attribute: " +
                                         mesh->nodeName);
@@ -110,7 +110,7 @@ nlohmann::json exportMeshes(const MeshList& meshes) {
             indicesJson.push_back(index);
         }
 
-        const auto* normals = mesh->geometry->get_attribute_data<Vec3>("N");
+        const auto* normals = mesh->geometry->get_attribute_data<Vec3>(restSpace ? "N_orig" : "N");
         bool emitNormals = normals != nullptr;
         if (emitNormals) {
             for (size_t i = 0; i < vertexCount; ++i) {
@@ -145,6 +145,14 @@ nlohmann::json exportMeshes(const MeshList& meshes) {
         specs.push_back(std::move(spec));
     }
     return output;
+}
+
+nlohmann::json exportMeshes(const MeshList& meshes) {
+    return exportMeshSpace(meshes, false);
+}
+
+nlohmann::json exportRestMeshes(const MeshList& meshes) {
+    return exportMeshSpace(meshes, true);
 }
 
 } // namespace Blueprint

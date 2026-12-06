@@ -1,0 +1,124 @@
+{
+  "recipe_version": "1.0",
+  "preset": "general_scene",
+  "appearance": {
+    "name": "Signal Relay",
+    "color": [0.04, 0.25, 0.3],
+    "background": [0.01, 0.04, 0.06]
+  },
+  "game_design": {
+    "variables": {
+      "persistent": {
+        "signal_relay.active": false
+      }
+    },
+    "input_map": [
+      {
+        "id": "signal_relay",
+        "bindings": [
+          { "device": "keyboard", "key": "Space" },
+          { "device": "gamepad", "button": "x" },
+          { "device": "touch", "rect": [0.3, 0.7, 0.4, 0.2] }
+        ]
+      }
+    ],
+    "hud": [
+      {
+        "id": "relay_title",
+        "type": "text",
+        "anchor": "top_center",
+        "offset": [0.0, 0.08],
+        "size": [640.0, 48.0],
+        "text": "SIGNAL RELAY",
+        "font_scale": 1.3,
+        "text_align": "center",
+        "color": [0.55, 0.94, 1.0],
+        "safe_area": true
+      },
+      {
+        "id": "relay_prompt",
+        "type": "text",
+        "anchor": "bottom_center",
+        "offset": [0.0, -0.12],
+        "size": [720.0, 54.0],
+        "text": "Press Space / X or tap to transmit the signal",
+        "font_scale": 1.0,
+        "text_align": "center",
+        "color": [0.84, 0.92, 0.98],
+        "safe_area": true
+      },
+      {
+        "id": "relay_transmit_button",
+        "type": "button",
+        "anchor": "bottom_center",
+        "offset": [0.0, -0.27],
+        "size": [300.0, 52.0],
+        "text": "Transmit Signal",
+        "font_scale": 1.0,
+        "text_align": "center",
+        "color": [0.9, 1.0, 1.0],
+        "bg_color": [0.04, 0.24, 0.28, 0.96],
+        "border_color": [0.35, 0.9, 0.95, 0.9],
+        "event_type": "input.pressed",
+        "event_target": "signal_relay"
+      },
+      {
+        "id": "relay_status",
+        "type": "text",
+        "anchor": "top_right",
+        "offset": [-28.0, 28.0],
+        "size": [260.0, 34.0],
+        "text": "Signal active: {persistent:signal_relay.active}",
+        "font_scale": 0.85,
+        "text_align": "right",
+        "color": [0.7, 0.92, 0.92],
+        "safe_area": true
+      },
+      {
+        "id": "relay_toast",
+        "type": "toast",
+        "anchor": "top_center",
+        "offset": [0.0, 0.18],
+        "size": [560.0, 64.0],
+        "font_scale": 1.0,
+        "text_align": "center",
+        "bg_color": [0.03, 0.16, 0.2, 0.94],
+        "border_color": [0.35, 0.9, 0.95, 0.9],
+        "message": {
+          "fade_in_s": 0.12,
+          "fade_out_s": 0.35,
+          "slide_y": 18.0,
+          "entry_scale": 1.04
+        }
+      }
+    ],
+    "rules_v2": [
+      {
+        "id": "transmit_and_checkpoint",
+        "when": {
+          "type": "event",
+          "event": "input.pressed",
+          "target": "signal_relay"
+        },
+        "actions": [
+          {
+            "type": "var.set",
+            "scope": "persistent",
+            "name": "signal_relay.active",
+            "value": true
+          },
+          {
+            "type": "game.save",
+            "slot": "checkpoint"
+          },
+          {
+            "type": "hud.toast",
+            "text": "Signal received — checkpoint saved",
+            "duration_s": 3.0
+          }
+        ],
+        "max_triggers": 1
+      }
+    ]
+  }
+}

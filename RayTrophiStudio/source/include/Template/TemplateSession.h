@@ -15,6 +15,8 @@ struct TemplateOpenResult {
     std::string code = "invalid_template";
     bool opened = false;
     bool ui_state_applied = false;
+    std::string project_path;
+    std::vector<std::string> created_scenes;
     std::vector<std::string> errors;
     std::vector<std::string> warnings;
 };
@@ -27,7 +29,8 @@ public:
                             const std::string& conflict_policy,
                             UIContext& context,
                             SceneUI& ui,
-                            SceneHistory* history) const;
+                            SceneHistory* history,
+                            const std::string& destination = {}) const;
 };
 
 } // namespace raytrophi::templates

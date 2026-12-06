@@ -1,5 +1,6 @@
 #include "ProjectManager.h"
 #include "Prefab/PrefabSource.h"
+#include "Prefab/LinkedPrefab.h"
 #include "Animation/AnimationData.h"
 #include "Animation/RigAnatomy.h"
 #include "Animation/RigBindingScope.h"
@@ -92,6 +93,7 @@
 #include "ThermalFractureSerialization.h"
 #include "stb_image.h"
 #include "stb_image_write.h"
+#include "Physics/SimDomainScheduler.h"
 
 // Helper for stbi_write_to_func
 namespace {
@@ -1348,6 +1350,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   // The game design is project state: a queued document and the live paint
   // surfaces/demo of the previous project never survive into the next one.
   Game::resetGameDesign();
+  Prefab::resetLinkedPrefabs();
   // 1. Ensure GPU and active backends are completely idle before clearing
   // resources
   extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
@@ -1761,7 +1764,7 @@ bool ProjectManager::saveProjectImpl(
       // the geometry is written so the on-screen sim is undisturbed.
       auto body_rest_snapshot = scene.snapshotAndRestoreBodiesToRest();
       measureBinarySection("geometry", [&]() {
-        writeGeometryBinary(out_bin, scene, prefabSources);
+        writeGeometryBinary(out_bin, scene.world.objects, prefabSources);
       });
       scene.reapplyBodyRestSnapshot(body_rest_snapshot);
     }
@@ -1783,6 +1786,8 @@ bool ProjectManager::saveProjectImpl(
     root["has_geometry"] = save_settings.save_geometry;
     if (!prefabSources.empty())
       root["prefab_sources"] = std::move(prefabSources);
+    if (auto sources = Prefab::saveLinkedSources(); !sources.empty())
+      root["linked_prefab_sources"] = std::move(sources);
     root["save_settings"] = {
         {"texture_storage_mode",
          static_cast<int>(save_settings.texture_storage_mode)},
@@ -2752,6 +2757,7 @@ bool ProjectManager::openProject(
     };
     loadSplineObjects();
 
+    Prefab::loadLinkedSources(sjsonToNlohmann(root["linked_prefab_sources"]));
     if (is_v3 && has_geometry && has_binary) {
       if (progress_callback)
         progress_callback(10, "Loading geometry...");
@@ -4097,8 +4103,8 @@ bool ProjectManager::readZipPackage(const std::string &filepath) {
 static constexpr char RTP_MAGIC[4] = {'R', 'T', 'P', '8'};
 static constexpr uint32_t RTP_VERSION = 8;
 
-bool ProjectManager::writeGeometryBinary(std::ofstream &out,
-                                         const SceneData &scene,
+bool ProjectManager::writeGeometryBinary(
+    std::ofstream &out, const std::vector<std::shared_ptr<Hittable>> &objects,
                                          json &prefabSources) {
   // Write header
   out.write(RTP_MAGIC, 4);
@@ -4122,7 +4128,7 @@ bool ProjectManager::writeGeometryBinary(std::ofstream &out,
   std::unordered_map<std::shared_ptr<Transform>, uint32_t> transform_map;
   std::vector<std::shared_ptr<Transform>> transforms;
 
-  for (const auto &obj : scene.world.objects) {
+  for (const auto &obj : objects) {
     if (auto tri = std::dynamic_pointer_cast<Triangle>(obj)) {
       // Skip foliage instances (they are serialized via InstanceManager)
       if (tri->getNodeName().find("_inst_") != std::string::npos)
@@ -4195,6 +4201,7 @@ bool ProjectManager::writeGeometryBinary(std::ofstream &out,
   for (std::size_t ordinal = 0; ordinal < flat_meshes.size(); ++ordinal) {
     const auto &pm = flat_meshes[ordinal];
     PrefabSource::saveMesh(prefabSources, ordinal, *pm);
+    Prefab::saveLinkedMesh(prefabSources, ordinal, *pm);
     // Node name
     writeStringBinary(out, pm->nodeName);
 
@@ -4545,6 +4552,7 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
       auto triMesh = std::make_shared<TriangleMesh>();
       triMesh->nodeName = nodeName;
       PrefabSource::loadMesh(prefabSources, mg, *triMesh);
+      Prefab::loadLinkedMesh(prefabSources, mg, triMesh);
       if (tr_idx < transforms.size()) {
         triMesh->transform = transforms[tr_idx];
       }
@@ -6994,6 +7002,7 @@ json ProjectManager::serializeParticleSimulation(const SceneData &scene) {
     d["adaptive_floor_y"] = domain.adaptive_floor_y;
     d["use_sparse_tiles"] = domain.use_sparse_tiles;
     d["render_to_nanovdb"] = domain.render_to_nanovdb;
+    d["runtime_policy"] = RayTrophiSim::DomainScheduler::policyToJson(domain);
     d["bounds_min"] = vec3ToJson(domain.bounds_min);
     d["phase_grids"] = RayTrophiSim::Fluid::phaseSettingsJson(domain);
     d["bounds_max"] = vec3ToJson(domain.bounds_max);
@@ -7713,6 +7722,14 @@ void ProjectManager::deserializeParticleSimulation(const json &j,
         item.value("use_sparse_tiles", domain.use_sparse_tiles);
     domain.render_to_nanovdb =
         item.value("render_to_nanovdb", domain.render_to_nanovdb);
+    if (item.contains("runtime_policy") && item["runtime_policy"].is_object()) {
+      std::string policy_error;
+      if (!RayTrophiSim::DomainScheduler::applyPolicyJson(
+              domain, item["runtime_policy"], policy_error)) {
+        SCENE_LOG_WARN("[Domain] runtime_policy of '" + domain.name +
+                       "' ignored: " + policy_error);
+      }
+    }
     if (item.contains("bounds_min"))
       domain.bounds_min = jsonToVec3(item["bounds_min"]);
     if (item.contains("bounds_max"))

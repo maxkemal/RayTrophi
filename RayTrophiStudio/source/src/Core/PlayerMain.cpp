@@ -31,11 +31,14 @@
 #include "Core/PlayerBoundedCamera.h"
 #include "Game/GameDesign.h"
 #include "Game/GameRuntime.h"
+#include "Game/HudCanvas.h"
+#include "Game/InputMap.h"
 #include "Game/GameModule.h"
 #include "Core/PlayerThirdPersonController.h"
 #include "PlayerStartupFailureTouch.h"
 #include "PlayerOperatorTouch.h"
 #include "UI/PlayerOperatorUI.h"
+#include "UI/PlayerRenderHud.h"
 #include "UI/PlayerKidLauncher.h"
 #ifdef __ANDROID__
 #include "UI/AndroidPerfHud.h"
@@ -196,8 +199,8 @@ bool setWorkingDirectoryToExe(char* argv0) {
 
 // Packaged scene list: player_scenes.json next to the exe.
 //   { "scenes": [ { "name": "...", "path": "scenes/a/a.rtp" }, ... ] }
-// The first entry opens at launch when no project is given on the command
-// line; F6 shows the list to switch. The list is a file, not Player state, and
+// A build profile may specify "startup_scene"; legacy packages open the library.
+// F6 shows the list to switch. The list is a file, not Player state, and
 // switching is the same rtapi::openProject that IPC project.open and drag/drop
 // use, so a test reads this file and calls project.open with its path.
 struct PlayerSceneEntry {
@@ -205,7 +208,7 @@ struct PlayerSceneEntry {
     std::string path_utf8;  // absolute
 };
 
-std::vector<PlayerSceneEntry> loadPackagedSceneList() {
+std::vector<PlayerSceneEntry> loadPackagedSceneList(std::string &startup_project) {
     std::vector<PlayerSceneEntry> scenes;
     const std::filesystem::path list_path = std::filesystem::absolute("player_scenes.json");
     std::ifstream in(list_path, std::ios::binary);
@@ -224,6 +227,7 @@ std::vector<PlayerSceneEntry> loadPackagedSceneList() {
         SCENE_LOG_WARN("[Player] player_scenes.json has no \"scenes\" array; scene list ignored");
         return scenes;
     }
+    const auto startup = doc.find("startup_scene");
     for (const auto& entry : *list) {
         const auto path = entry.is_object() ? entry.find("path") : entry.end();
         if (!entry.is_object() || path == entry.end() || !path->is_string()) {
@@ -239,9 +243,12 @@ std::vector<PlayerSceneEntry> loadPackagedSceneList() {
         if (name.empty()) {
             name = AppRuntime::projectPathToUtf8(resolved.stem());
         }
-        if (!std::filesystem::exists(resolved)) {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(resolved, ec)) {
             SCENE_LOG_WARN("[Player] player_scenes.json: missing scene " +
                            AppRuntime::projectPathToUtf8(resolved));
+        } else if (startup != doc.end() && startup->is_string() && *startup == *path) {
+            startup_project = AppRuntime::projectPathToUtf8(resolved);
         }
         scenes.push_back({name, AppRuntime::projectPathToUtf8(resolved)});
     }
@@ -844,7 +851,8 @@ void drawHud(bool ipc_running, const AppRuntime::RuntimeSceneViewer& viewer,
             SDL_GetRendererOutputSize(outputRenderer, &output_w, &output_h);
         }
 #endif
-        ImGui::Text("render %dx%d -> output %dx%d  scale %.2f  %s", render_w, render_h, output_w,
+        AppRuntime::drawPlayerRenderHud(viewer.hasFrame(), render_w, render_h);
+        ImGui::Text("viewport %dx%d  window %dx%d  scale %.2f  %s", render_w, render_h, output_w,
                     output_h, display.render_scale,
                     display.fullscreen ? "fullscreen" : "windowed");
         ImGui::Text("pacing %s%s", display.pacing_hz ? (std::to_string(display.pacing_hz) + " Hz").c_str()
@@ -929,9 +937,12 @@ int main(int argc, char* argv[]) {
 #endif
     }
 
-    // An explicit project bypasses the library. Packaged games always start
-    // on the game library / kid launcher card screen (even with a single game).
-    const std::vector<PlayerSceneEntry> packaged_scenes = loadPackagedSceneList();
+    // Explicit command-line projects take precedence over the build profile.
+    std::string packaged_startup_project;
+    const auto packaged_scenes = loadPackagedSceneList(packaged_startup_project);
+    if (launch_project.empty()) {
+        launch_project = std::move(packaged_startup_project);
+    }
     const bool open_library = launch_project.empty() && !packaged_scenes.empty();
 
     if (!AppRuntime::initPlatform(startup_log)) {
@@ -1161,6 +1172,7 @@ int main(int argc, char* argv[]) {
         const bool ready = viewer->hasScene() && state->scene.camera &&
             !AppRuntime::playerSceneLoad().busy() && !debug_camera &&
             !display.resolution_menu && !AppRuntime::playerOperatorOpen() &&
+            !Game::hudCanvas().menuBlocksGameplay() &&
             !AppRuntime::playerVideoCardEnabled() && !ImGui::GetIO().WantCaptureMouse;
         const auto& controller = AppRuntime::thirdPersonController();
         const auto& profile = controller.config();
@@ -1188,8 +1200,14 @@ int main(int argc, char* argv[]) {
             cam_ctrl.resetHome(active_model_path, *state->scene.camera);
         }
     };
+    std::uint64_t hud_revision = Game::hudCanvas().revision();
+    bool hud_was_modal = false;
     while (running) {
         frame_cycle.beginIteration();
+        if (debug_camera || display.resolution_menu || AppRuntime::playerOperatorOpen() ||
+            AppRuntime::playerSceneLoad().busy()) {
+            Game::releaseInputMapActions();
+        }
         updateThirdPersonMouseCapture();
         syncBoundedCameraHome();
         const auto iteration_start = Clock::now();
@@ -1246,6 +1264,16 @@ int main(int argc, char* argv[]) {
                        event.button.button == SDL_BUTTON_RIGHT) {
                 third_person_mouse_suppressed = false;
             }
+            bool hud_input_blocked = !viewer->hasScene() || debug_camera ||
+                display.resolution_menu || AppRuntime::playerOperatorOpen() ||
+                AppRuntime::playerSceneLoad().busy();
+#ifdef __ANDROID__
+            hud_input_blocked |= AppRuntime::kidLauncherPaused();
+#endif
+            if (Game::hudCanvas().routeMenuInput(event, hud_input_blocked)) {
+                frame_cycle.requestRedraw();
+                continue;
+            }
             if (event.type == SDL_KEYDOWN && !event.key.repeat &&
                 event.key.keysym.sym == SDLK_ESCAPE) {
                 third_person_mouse_suppressed = true;
@@ -1272,9 +1300,23 @@ int main(int argc, char* argv[]) {
             }
             const bool is_keyboard_event =
                 (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP);
+            const auto &io = ImGui::GetIO();
             const bool ui_blocks_bounded_cam = is_keyboard_event
-                ? ImGui::GetIO().WantCaptureKeyboard
-                : ImGui::GetIO().WantCaptureMouse;
+                ? io.WantCaptureKeyboard : io.WantCaptureMouse;
+            // Player menus own the keyboard explicitly below. ImGui navigation focus
+            // can outlive a menu, so authored keys only yield to text entry or popups.
+            const bool map_keyboard_captured = (is_keyboard_event || Game::isMappedKeyTap(event)) &&
+                (io.WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup));
+            const bool map_touch_captured = event.type == SDL_FINGERDOWN && io.WantCaptureMouse;
+            const bool input_map_blocked = Game::hudCanvas().menuBlocksGameplay() ||
+                !viewer->hasScene() || debug_camera ||
+                display.resolution_menu || AppRuntime::playerOperatorOpen() ||
+                AppRuntime::playerSceneLoad().busy() || map_keyboard_captured ||
+                map_touch_captured;
+            if (Game::routeMappedInput(event, input_map_blocked)) {
+                frame_cycle.requestRedraw();
+                continue;
+            }
             if (debug_camera || display.resolution_menu ||
                 AppRuntime::playerOperatorOpen() || AppRuntime::playerVideoCardEnabled()) {
                 AppRuntime::boundedCamera().rmb_dragging = false;
@@ -1355,7 +1397,7 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
-        {
+        if (!Game::hudCanvas().menuBlocksGameplay()) {
             const Game::PlayerInputContext input_context = makeInputContext();
             for (const auto& hooks : Game::registry().hooks()) {
                 if (!Game::registry().isModuleEnabled(hooks.module)) {
@@ -1398,6 +1440,20 @@ int main(int argc, char* argv[]) {
         const auto pump_start = Clock::now();
         breakdown.input_ms = millisecondsBetween(iteration_start, pump_start);
         frame_cycle.pumpMainThreadWork();
+        if (hud_revision != Game::hudCanvas().revision()) {
+            hud_revision = Game::hudCanvas().revision();
+            frame_cycle.requestRedraw();
+        }
+        const bool hud_modal = Game::hudCanvas().menuBlocksGameplay();
+        if (hud_modal && !hud_was_modal) {
+            Game::releaseInputMapActions();
+            for (const auto &hooks : Game::registry().hooks()) {
+                if (Game::registry().isModuleEnabled(hooks.module) && hooks.cancel_input) {
+                    hooks.cancel_input();
+                }
+            }
+        }
+        hud_was_modal = hud_modal;
         breakdown.pump_ms = millisecondsBetween(pump_start, Clock::now());
 
         // Game clock: the shared simulation clock advances on wall time whether
@@ -1409,12 +1465,13 @@ int main(int argc, char* argv[]) {
             static_cast<double>(SDL_GetPerformanceFrequency()));
         previous_tick = now_tick;
         syncBoundedCameraHome();
-        const bool gameplay_paused =
+        const bool native_pause =
 #ifdef __ANDROID__
             AppRuntime::kidLauncherPaused();
 #else
             false;
 #endif
+        const bool gameplay_paused = native_pause || hud_modal;
         AppRuntime::thirdPersonController().setSuspended(
             gameplay_paused || debug_camera || display.resolution_menu ||
             AppRuntime::playerOperatorOpen() || AppRuntime::playerVideoCardEnabled());
@@ -1429,14 +1486,10 @@ int main(int argc, char* argv[]) {
             }
         }
         const auto advance_start = Clock::now();
-#ifdef __ANDROID__
-        // The pause screen and the library freeze the game clock (kid launcher).
-        if (!AppRuntime::kidLauncherPaused()) {
+        if (!native_pause && (!hud_modal || AppRuntime::playerSceneLoad().busy() ||
+                              Game::modulesSetupPending())) {
             viewer->advanceRuntime(dt_seconds);
         }
-#else
-        viewer->advanceRuntime(dt_seconds);
-#endif
         if (AppRuntime::playerSceneLoad().busy() &&
             AppRuntime::playerSceneLoad().stage() == "first_frame") {
             // Apply saved gameplay settings before

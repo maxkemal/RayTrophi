@@ -1537,6 +1537,19 @@ bool GltfReader::run(std::string& error) {
         error = "cgltf_parse_file failed (" + std::to_string(static_cast<int>(r)) + ")";
         return false;
     }
+    // cgltf leaves JSON \uXXXX escapes undecoded; decode entity names to UTF-8 in place.
+    const auto decode_name = [](char* s) {
+        if (s && s[0]) {
+            cgltf_decode_string(s);
+        }
+    };
+    for (cgltf_size i = 0; i < data_->nodes_count; ++i) decode_name(data_->nodes[i].name);
+    for (cgltf_size i = 0; i < data_->meshes_count; ++i) decode_name(data_->meshes[i].name);
+    for (cgltf_size i = 0; i < data_->materials_count; ++i) decode_name(data_->materials[i].name);
+    for (cgltf_size i = 0; i < data_->animations_count; ++i) decode_name(data_->animations[i].name);
+    for (cgltf_size i = 0; i < data_->cameras_count; ++i) decode_name(data_->cameras[i].name);
+    for (cgltf_size i = 0; i < data_->lights_count; ++i) decode_name(data_->lights[i].name);
+    for (cgltf_size i = 0; i < data_->images_count; ++i) decode_name(data_->images[i].name);
     r = cgltf_load_buffers(&options, data_, path_.c_str());
     if (r != cgltf_result_success) {
         error = "cgltf_load_buffers failed (" + std::to_string(static_cast<int>(r)) + ")";

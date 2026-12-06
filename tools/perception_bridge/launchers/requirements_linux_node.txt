@@ -1,0 +1,14 @@
+# Core perception fusion, Web UI, and LAN UDP/TCP transport.
+numpy>=1.24,<3
+
+# Camera capture, ChArUco calibration, and JPEG preview encoding.
+opencv-contrib-python==4.14.0.94
+
+# Live RGB/RGB-D pose estimation and segmentation.
+mediapipe==1.2.3
+
+# Optional: Intel RealSense RGB-D cameras
+# pyrealsense2>=2.54
+
+# Optional: Orbbec RGB-D cameras
+# pyorbbecsdk>=1.3

@@ -13,7 +13,7 @@ void bindUpscale(py::module_& render) {
         "Requested FSR settings, observed capability/active extent, provider and GPU timings. "
         "synchronize=True waits for the GPU; False is suitable for polling.");
     render.def("set_upscale", [](py::object mode, py::object quality, py::object sharpness,
-        py::object rejection) {
+        py::object rejection, py::object shadingHistory) {
         std::optional<std::string> m, q;
         std::optional<float> s;
         if (!mode.is_none()) {
@@ -36,17 +36,26 @@ void bindUpscale(py::module_& render) {
             }
             r = rejection.cast<bool>();
         }
-        const auto result = rtapi::setUpscale(m, q, s, r);
+        std::optional<bool> history;
+        if (!shadingHistory.is_none()) {
+            if (!py::isinstance<py::bool_>(shadingHistory)) {
+                throw py::value_error("shading_history must be a bool");
+            }
+            history = shadingHistory.cast<bool>();
+        }
+        const auto result = rtapi::setUpscale(m, q, s, r, history);
         if (!result.ok) {
             throw py::value_error(result.error);
         }
     }, py::arg("mode") = py::none(), py::arg("quality") = py::none(),
         py::arg("sharpness") = py::none(), py::arg("rejection_reactive") = py::none(),
+        py::arg("shading_history") = py::none(),
         "Session-only moving Vulkan FSR: mode off|fsr|auto, quality "
         "quality|balanced|performance|ultra_performance|native_aa, where native_aa "
         "runs FSR Native AA at full render resolution with temporal anti-aliasing, "
         "sharpness 0..1, "
         "rejection_reactive bool (clustered motion-history rejections drive the "
         "reactive mask; stops ghosting on content without vectors). "
+        "shading_history bool controls the shading-change mask for raw RT Native AA. "
         "Omitted fields remain unchanged; updates are validated atomically.");
 }

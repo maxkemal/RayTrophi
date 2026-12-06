@@ -220,6 +220,8 @@ def main() -> None:
     parser.add_argument("--scene", help="scene folder name under dist/RayTrophiPlayer/scenes")
     parser.add_argument("--scenes", help="comma-separated scene folder names (library shows a card each)")
     parser.add_argument("--all", action="store_true", help="stage every scene listed in dist player_scenes.json")
+    parser.add_argument("--dist", help="Player package directory to stage (profile scratch package)")
+    parser.add_argument("--out", help="staging output directory (default: android/app/build/rt_assets)")
     parser.add_argument("--max-texture", type=positive_int, default=DEFAULT_MAX_TEXTURE,
                         help="maximum embedded JPEG/PNG edge in pixels (Android default: 512)")
     parser.add_argument("--max-hdri", type=int, default=DEFAULT_MAX_HDRI,
@@ -227,26 +229,42 @@ def main() -> None:
                              "original (Android default: %d)" % DEFAULT_MAX_HDRI)
     args = parser.parse_args()
 
+    global DIST, OUT
+    if args.dist:
+        DIST = os.path.abspath(args.dist)
+    out = Path(args.out or OUT).resolve()
+    build = Path(ROOT, "android", "app", "build").resolve()
+    if Path(ROOT).resolve() not in build.parents or out == build or build not in out.parents:
+        fail("--out must be a directory inside android/app/build")
+    OUT = str(out)
+
     if not os.path.isdir(DIST):
-        fail("dist/RayTrophiPlayer not found - run scripts/package_player.ps1 first")
-    with open(os.path.join(DIST, "player_scenes.json"), encoding="utf-8") as handle:
-        packaged = json.load(handle).get("scenes", [])
+        fail("dist/RayTrophiPlayer not found - run scripts/package_player.ps1 -Local first")
+    with open(os.path.join(DIST, "player_scenes.json"), encoding="utf-8-sig") as handle:
+        scene_manifest = json.load(handle)
+        packaged = scene_manifest.get("scenes", [])
     if not packaged:
         fail("dist player_scenes.json lists no scenes")
 
-    by_folder = {e["path"].replace("\\", "/").split("/")[1]: e for e in packaged}
-    if args.all:
-        wanted = list(by_folder)
-    elif args.scenes:
-        wanted = [name.strip() for name in args.scenes.split(",") if name.strip()]
-    elif args.scene:
-        wanted = [args.scene]
-    else:
-        wanted = [next(iter(by_folder))]
+    by_folder = {}
+    all_entries = []
+    for entry in packaged:
+        path = entry["path"].replace("\\", "/")
+        parts = path.split("/")
+        if len(parts) < 2 or parts[0] != "scenes" or any(p in ("", ".", "..") for p in parts):
+            fail("invalid packaged scene path: " + path)
+        folder = parts[1] if len(parts) > 2 else ""
+        normalized = {**entry, "path": path}
+        by_folder.setdefault(folder, []).append(normalized)
+        all_entries.append((normalized, folder))
+    wanted = list(by_folder) if args.all else (
+        [name.strip() for name in args.scenes.split(",") if name.strip()] if args.scenes else
+        [args.scene] if args.scene else [next(iter(by_folder))])
     for name in wanted:
         if name not in by_folder:
             fail("scene '%s' not in dist player_scenes.json" % name)
-    chosen = [(by_folder[name], name) for name in wanted]
+    chosen = all_entries if args.all else [
+        (entry, folder) for folder in dict.fromkeys(wanted) for entry in by_folder[folder]]
 
     files = []
     # Shader SET from the package (it is the Player's list), CONTENTS from x64/Release/shaders:
@@ -282,7 +300,7 @@ def main() -> None:
               "Run scripts/compile_player_android_vk11.py")
     if refreshed:
         print("note: %d packaged shaders differ from x64/Release/shaders; staged the Release copies "
-              "(re-run scripts/package_player.ps1 to refresh the Windows package too)" % refreshed)
+              "(re-run scripts/package_player.ps1 -Local to refresh the Windows package too)" % refreshed)
     files += [
         (full, rel) for full, rel in collect(os.path.join(DIST, "assets"), "assets/")
         if not rel.startswith("assets/i18n/")
@@ -296,19 +314,46 @@ def main() -> None:
         with Image.open(icon) as image:
             sizes = sorted(image.info.get("sizes", [image.size]), key=lambda size: size[0] * size[1])
             image.size = sizes[-1]
-            png = os.path.join(OUT, "..", "rt_icon_player_icon.png")
+            os.makedirs(os.path.dirname(OUT), exist_ok=True)
+            png = os.path.join(os.path.dirname(OUT), "rt_icon_player_icon.png")
             image.convert("RGBA").save(png, "PNG")
         files.append((os.path.abspath(png), "assets/player_icon.png"))
-    for entry, folder in chosen:
-        files += collect(os.path.join(DIST, "scenes", folder), "scenes/%s/" % folder, SCENE_SKIP_SUFFIXES)
-        if not any(rel == entry["path"].replace("\\", "/") for _, rel in files):
+    scene_folders = list(dict.fromkeys(folder for _, folder in chosen))
+    if "" in scene_folders:
+        files += collect(os.path.join(DIST, "scenes"), "scenes/", SCENE_SKIP_SUFFIXES)
+    else:
+        for folder in scene_folders:
+            files += collect(os.path.join(DIST, "scenes", folder), f"scenes/{folder}/",
+                             SCENE_SKIP_SUFFIXES)
+    staged_paths = {rel for _, rel in files}
+    for entry, _ in chosen:
+        if entry["path"] not in staged_paths:
             fail("scene file %s missing from the package" % entry["path"])
     if not any(rel.endswith(".spv") for _, rel in files):
         fail("no .spv shaders in the package")
 
-    scene_list = json.dumps(
-        {"scenes": [{"name": e.get("name", f), "path": e["path"]} for e, f in chosen]},
-        ensure_ascii=False, indent=2).encode("utf-8")
+    output_manifest = {"scenes": [{"name": e.get("name") or Path(e["path"]).stem,
+                                   "path": e["path"]} for e, _ in chosen]}
+    startup = scene_manifest.get("startup_scene")
+    if isinstance(startup, str):
+        startup = startup.replace("\\", "/")
+        if any(entry["path"] == startup for entry, _ in chosen):
+            output_manifest["startup_scene"] = startup
+    identity = scene_manifest.get("game_identity")
+    if identity is not None:
+        chosen_paths = {entry["path"] for entry, _ in chosen}
+        try:
+            identity_scenes = [entry for entry in identity["scenes"]
+                               if entry["path"] in chosen_paths]
+            if {entry["path"] for entry in identity_scenes} != chosen_paths:
+                fail("game identity does not cover the staged scene selection")
+            output_manifest["game_identity"] = {
+                "game_id": identity["game_id"],
+                "scenes": identity_scenes,
+            }
+        except (KeyError, TypeError):
+            fail("invalid packaged game identity")
+    scene_list = json.dumps(output_manifest, ensure_ascii=False, indent=2).encode("utf-8")
 
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -320,8 +365,16 @@ def main() -> None:
         os.makedirs(os.path.dirname(target), exist_ok=True)
         shutil.copyfile(full, target)
     try:
-        for entry, _ in chosen:
-            stage_scene_textures(Path(OUT) / entry["path"].replace("\\", "/"), args.max_texture)
+        for _, rel in files:
+            if rel.startswith("scenes/") and rel.lower().endswith(".rtp"):
+                project = Path(OUT) / rel
+                document = json.loads(project.read_bytes())
+                design = document.get("game_design") or {}
+                if "android_release_profile" in design:
+                    del design["android_release_profile"]
+                    project.write_text(json.dumps(document, ensure_ascii=False,
+                                                  separators=(",", ":")), encoding="utf-8")
+                stage_scene_textures(project, args.max_texture)
         if args.max_hdri:
             shrink_environment_maps([rel for _, rel in files if rel.startswith("scenes/")],
                                     args.max_hdri)
@@ -344,7 +397,8 @@ def main() -> None:
         for rel in rels:
             handle.write(rel + "\n")
     print("staged %d files, %.1f MiB, scene(s) %s -> %s" % (
-        len(rels), total / (1024.0 * 1024.0), ", ".join(f for _, f in chosen), os.path.relpath(OUT, ROOT)))
+        len(rels), total / (1024.0 * 1024.0),
+        ", ".join(entry["path"] for entry, _ in chosen), os.path.relpath(OUT, ROOT)))
 
 
 if __name__ == "__main__":

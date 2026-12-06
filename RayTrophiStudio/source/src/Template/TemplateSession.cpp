@@ -1,5 +1,9 @@
 #include "Template/TemplateSession.h"
 
+#include "Api/RtApi.h"
+#include "Api/RtApiInternal.h"
+#include "Game/GameRuntime.h"
+#include "Template/TemplateBundle.h"
 #include "Template/TemplateLoader.h"
 #include "Template/TemplateRegistry.h"
 #include "Template/TemplateRecipeStage.h"
@@ -49,7 +53,8 @@ TemplateOpenResult TemplateSession::open(const std::string& template_id,
                                          const std::string& conflict_policy,
                                          UIContext& context,
                                          SceneUI& ui,
-                                         SceneHistory* history) const {
+                                         SceneHistory* history,
+                                         const std::string& destination) const {
     TemplateConflictPolicy policy;
     if (!TemplateLoader::parseConflictPolicy(conflict_policy, policy)) {
         return rejected(template_id, "invalid_parameter",
@@ -59,6 +64,42 @@ TemplateOpenResult TemplateSession::open(const std::string& template_id,
     const auto plan = TemplateLoader::instance().prepare(
         template_id, ProjectManager::getInstance().hasUnsavedChanges(), policy);
     if (!plan.ready) return rejected(template_id, plan.code, plan.errors, plan.warnings);
+
+    if (plan.scene_type == "bundle") {
+        if (destination.empty()) {
+            return rejected(template_id, "destination_required", {"Choose a new project folder"});
+        }
+        if (ProjectManager::getInstance().isSaveInProgress()) {
+            return rejected(template_id, "project_busy", {"Wait for the current save to finish"});
+        }
+        if (rtapi::renderJobActive() || Game::playtestActive()) {
+            return rejected(template_id, "project_busy", {"Stop rendering or Playtest first"});
+        }
+        TemplateBundleResult bundle;
+        std::string error;
+        if (!createTemplateBundle(plan.scene_path, pathutils::pathFromUtf8(destination),
+                                  bundle, error)) {
+            return rejected(template_id, "bundle_create_failed", {error});
+        }
+        const auto path = pathToUtf8(bundle.startup);
+        const auto opened = rtapi::openProject(path);
+        auto result = opened.ok ? ok(template_id, path)
+                                : rejected(template_id, "project_open_failed", {opened.error});
+        result.project_path = path;
+        result.created_scenes = std::move(bundle.scenes);
+        if (opened.ok) {
+            const auto *metadata = TemplateRegistry::instance().find(template_id);
+            if (metadata) {
+                const auto state = TemplateUiStateAdapter::apply(metadata->ui_state, ui);
+                result.ui_state_applied = state.applied;
+                result.warnings = state.warnings;
+            }
+        }
+        return result;
+    }
+    if (!destination.empty()) {
+        return rejected(template_id, "invalid_parameter", {"destination is for bundle templates"});
+    }
 
     // ★★★ Sahne yüklemesi ağır viewport modunda BAŞLAYAMAZ. Bu, template
     //   açmanın TEK boğazı: hub, açılış ve IPC hepsi buradan geçiyor, o yüzden

@@ -88,6 +88,7 @@ nlohmann::json VulkanBackendAdapter::presentationStatus() const {
         {"direct_rt_frames", m_directRtFrames},
         {"direct_rt_readbacks", m_directRtReadbacks},
         {"direct_rt_svgf", m_directRtPresenting && m_svgfThisFrame},
+        {"direct_rt_billboard_draws", m_directRtPresenting ? m_directRtBillboardDraws : 0u},
         {"direct_rt_fsr", m_directRtPresenting && m_upscale.active()},
         {"raster_fsr_active", rasterFsr.active && !m_directRtPresenting},
         {"raster_fsr_scale", rasterFsr.effective_scale},

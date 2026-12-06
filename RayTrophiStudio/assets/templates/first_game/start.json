@@ -1,0 +1,86 @@
+{
+  "recipe_version": "1.0",
+  "preset": "general_scene",
+  "appearance": {
+    "name": "Signal Relay Start",
+    "color": [0.08, 0.16, 0.24],
+    "background": [0.015, 0.025, 0.05]
+  },
+  "game_design": {
+    "hud": [
+      {
+        "id": "menu_title",
+        "type": "text",
+        "menu_page": "main",
+        "anchor": "top_center",
+        "offset": [0.0, 0.16],
+        "size": [560.0, 52.0],
+        "text": "SIGNAL RELAY",
+        "font_scale": 1.7,
+        "text_align": "center",
+        "color": [0.65, 0.9, 1.0]
+      },
+      {
+        "id": "menu_hint",
+        "type": "text",
+        "menu_page": "main",
+        "anchor": "top_center",
+        "offset": [0.0, 0.27],
+        "size": [560.0, 44.0],
+        "text": "Route a signal, then save the relay checkpoint.",
+        "font_scale": 0.9,
+        "text_align": "center",
+        "color": [0.7, 0.76, 0.84]
+      },
+      {
+        "id": "new_game",
+        "type": "button",
+        "menu_page": "main",
+        "anchor": "center",
+        "offset": [0.0, -18.0],
+        "size": [280.0, 54.0],
+        "text": "New Game",
+        "font_scale": 1.1,
+        "text_align": "center",
+        "event_type": "hud.menu",
+        "event_target": "start"
+      },
+      {
+        "id": "continue_game",
+        "type": "button",
+        "menu_page": "main",
+        "anchor": "center",
+        "offset": [0.0, 52.0],
+        "size": [280.0, 54.0],
+        "text": "Continue",
+        "font_scale": 1.1,
+        "text_align": "center",
+        "event_type": "hud.menu",
+        "event_target": "continue"
+      }
+    ],
+    "rules_v2": [
+      {
+        "id": "start_relay_from_menu",
+        "when": {
+          "type": "event",
+          "event": "hud.started",
+          "target": "start"
+        },
+        "actions": [
+          {
+            "type": "scene.load",
+            "path": "levels/relay.rtp",
+            "spawn": [0.0, 0.0, 0.0]
+          },
+          {
+            "type": "hud.toast",
+            "text": "New signal route opened",
+            "duration_s": 2.5
+          }
+        ],
+        "max_triggers": 1
+      }
+    ]
+  }
+}

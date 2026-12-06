@@ -33,7 +33,7 @@ const std::set<std::string> kBottomEditors{
     "timeline", "material_graph", "terrain_graph", "geometry_graph", "foliage", "mesh_overlay"};
 const std::set<std::string> kContextualDocks{"none", "material", "lighting", "asset_browser", "camera", "color", "mesh", "post_fx"};
 const std::set<std::string> kViewportShading{"wireframe", "solid", "material_preview", "rendered"};
-const std::set<std::string> kSceneTypes{"project", "recipe", "procedural"};
+const std::set<std::string> kSceneTypes{"project", "recipe", "bundle", "procedural"};
 const std::set<std::string> kRendererPreferences{"any", "auto", "cpu", "optix", "vulkan"};
 const std::set<std::string> kPerformanceClasses{"light", "medium", "heavy", "Light", "Medium", "Heavy", "User Custom"};
 

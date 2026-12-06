@@ -16,6 +16,7 @@ struct UpscaleSettings {
     // reactive mask. Content moving without a matching vector (sim particles)
     // otherwise left ghost trails under FSR while SVGF alone was clean.
     bool rejection_reactive = true;
+    bool shading_history = true;
 };
 
 struct UpscaleStats {
@@ -24,6 +25,8 @@ struct UpscaleStats {
     bool active = false;
     bool moving = false;
     bool bridge_active = false;
+    bool shading_history_active = false;
+    UpscaleQuality dispatched_quality = UpscaleQuality::Quality;
     bool gpu_timing_available = false;
     uint32_t render_w = 0, render_h = 0, display_w = 0, display_h = 0;
     int jitter_phase_count = 0;

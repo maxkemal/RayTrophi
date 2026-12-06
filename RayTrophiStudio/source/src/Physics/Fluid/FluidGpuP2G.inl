@@ -185,13 +185,22 @@ bool runGpuFluidP2G(SimulationGridDomainState& state,
         return false;
     }
     const auto p2g_phase0 = SimulationClock::now();
-    if (!ensureGpuFluidParticleBuffers(
+    const bool particle_already_device_resident =
+        gpu_buffers.residency.owner == Fluid::ParticleDataOwner::Device &&
+        gpu_buffers.fluid_positions.valid() &&
+        gpu_buffers.fluid_velocities.valid() &&
+        gpu_buffers.fluid_affine.valid() &&
+        gpu_buffers.fluid_particle_capacity >= particle_count;
+    if (!particle_already_device_resident &&
+        !ensureGpuFluidParticleBuffers(
             state, compute, gpu_buffers, false, reuse_particle_inputs)) {
         return false;
     }
     const bool granular = fluid_params.granular_enabled;
-    if (granular) state.particles.ensureGranularStateSize();
-    if (granular && upload_granular_state &&
+    if (granular && !particle_already_device_resident) {
+        state.particles.ensureGranularStateSize();
+    }
+    if (granular && upload_granular_state && !particle_already_device_resident &&
         !Fluid::Granular::uploadState(*compute, state.particles,
                                       gpu_buffers.granular)) return false;
     const auto p2g_phase1 = SimulationClock::now(); // particle upload done
@@ -226,7 +235,7 @@ bool runGpuFluidP2G(SimulationGridDomainState& state,
     const auto active_window = Fluid::ActiveWindow::plan(
         state.particles.position, state.particles.velocity, grid.origin,
         grid.voxel_size, dt, grid.nx, grid.ny, grid.nz,
-        !gpu_buffers.matter_model.enabled && !granular &&
+        !particle_already_device_resident && !gpu_buffers.matter_model.enabled && !granular &&
         compute->backendType() == ComputeBackendType::VulkanCompute &&
         fluid_params.boundary != Fluid::APICSolverParams::BoundaryMode::Periodic);
     const bool window_normalize = active_window.bounded &&

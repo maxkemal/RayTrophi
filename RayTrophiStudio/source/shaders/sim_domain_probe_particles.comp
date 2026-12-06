@@ -1,0 +1,80 @@
+#version 450
+layout(local_size_x = 256) in;
+
+layout(push_constant) uniform PC {
+    float cx, cy, cz;
+    float r, r2, spacing;
+    uint particle_count;
+    uint out_base;
+} pc;
+
+layout(set = 0, binding = 0) readonly buffer Positions {
+    float xyz[];
+};
+
+layout(set = 0, binding = 1) buffer Out {
+    uint out_u[];
+};
+
+shared uint s_cnt[256];
+shared uint s_lo[256];
+shared uint s_hi[256];
+shared float s_ymax[256];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    uint cnt = 0u;
+    uint col_lo = 0u;
+    uint col_hi = 0u;
+    float ymax = -1.0e30;
+    float y_base = pc.cy - pc.r;
+    float inv_spacing = 1.0 / max(pc.spacing, 1.0e-4);
+
+    for (uint i = lane; i < pc.particle_count; i += 256u) {
+        uint base = i * 3u;
+        float px = xyz[base];
+        float py = xyz[base + 1u];
+        float pz = xyz[base + 2u];
+        float dx = px - pc.cx;
+        float dz = pz - pc.cz;
+        float rxy2 = dx * dx + dz * dz;
+        if (rxy2 > pc.r2) continue;
+        float dy = py - pc.cy;
+        if (rxy2 + dy * dy <= pc.r2) {
+            cnt += 1u;
+        }
+        float dy_col = py - y_base;
+        if (dy_col >= 0.0) {
+            int k = int(dy_col * inv_spacing);
+            if (k >= 0 && k < 32) {
+                col_lo |= (1u << uint(k));
+            } else if (k >= 32 && k < 64) {
+                col_hi |= (1u << uint(k - 32));
+            }
+            ymax = max(ymax, py);
+        }
+    }
+
+    s_cnt[lane] = cnt;
+    s_lo[lane] = col_lo;
+    s_hi[lane] = col_hi;
+    s_ymax[lane] = ymax;
+    barrier();
+
+    for (uint stride = 128u; stride > 0u; stride >>= 1u) {
+        if (lane < stride) {
+            s_cnt[lane] += s_cnt[lane + stride];
+            s_lo[lane] |= s_lo[lane + stride];
+            s_hi[lane] |= s_hi[lane + stride];
+            s_ymax[lane] = max(s_ymax[lane], s_ymax[lane + stride]);
+        }
+        barrier();
+    }
+
+    if (lane == 0u) {
+        out_u[pc.out_base + 0u] = s_cnt[0];
+        out_u[pc.out_base + 1u] = s_lo[0];
+        out_u[pc.out_base + 2u] = s_hi[0];
+        out_u[pc.out_base + 3u] = floatBitsToUint(s_ymax[0]);
+    }
+}

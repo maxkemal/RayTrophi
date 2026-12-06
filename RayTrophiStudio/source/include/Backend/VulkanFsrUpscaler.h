@@ -34,7 +34,7 @@ public:
     // render resolution", and with no provider it is the raw accumulation.
     bool record(VulkanDevice& device, VkCommandBuffer cmd, uint32_t slot,
                 uint64_t epoch, int sample, const float camera[4][4], float fov,
-                float preExposure, bool motionHistory);
+                float preExposure, bool motionHistory, bool rawInput);
     bool recordRaster(VulkanDevice& device, VkCommandBuffer cmd, uint32_t slot,
                       uint64_t frame, const ImageHandle& depth, const ImageHandle& motion,
                       const ImageHandle& reactive, const ImageHandle& output, float fov,
@@ -52,7 +52,8 @@ private:
     bool dispatch(VkCommandBuffer cmd, uint64_t epoch, int sample, const ImageHandle& depth,
                   const ImageHandle& motion, const ImageHandle& reactive,
                   const ImageHandle& output, float fov, float preExposure,
-                  float cameraNear, float cameraFar, bool motionHistory);
+                  float cameraNear, float cameraFar, bool motionHistory,
+                  const ImageHandle* composition = nullptr);
     struct Impl;
     std::unique_ptr<Impl> m_impl;
 };

@@ -241,7 +241,7 @@ void main() {
     }
 #endif
 #ifdef SPARSE_ZPBY
-    if (lane < pc.compact_count) {
+    if (lane < pc.compact_count && scalars[6] == 0.0LF) {
         search[lane] = z[lane] + float(scalars[4]) * search[lane];
     }
 #endif

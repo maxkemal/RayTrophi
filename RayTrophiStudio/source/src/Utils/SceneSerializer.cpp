@@ -46,6 +46,7 @@
 #endif
 #endif
 #include "Backend/IBackend.h"
+#include "Physics/SimDomainScheduler.h"
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
@@ -346,6 +347,7 @@ json domainToJson(const RayTrophiSim::SimulationGridDomainDesc& d) {
     j["preserve_voxel_size_on_resize"] = d.preserve_voxel_size_on_resize;
     j["use_sparse_tiles"] = d.use_sparse_tiles;
     j["render_to_nanovdb"] = d.render_to_nanovdb;
+    j["runtime_policy"] = RayTrophiSim::DomainScheduler::policyToJson(d);
     j["bounds_min"] = vec3ToJson(d.bounds_min);
     j["phase_grids"] = RayTrophiSim::Fluid::phaseSettingsJson(d);
     j["bounds_max"] = vec3ToJson(d.bounds_max);
@@ -570,6 +572,10 @@ RayTrophiSim::SimulationGridDomainDesc jsonToDomain(const json& j) {
     if (j.contains("preserve_voxel_size_on_resize")) d.preserve_voxel_size_on_resize = j["preserve_voxel_size_on_resize"];
     if (j.contains("use_sparse_tiles")) d.use_sparse_tiles = j["use_sparse_tiles"];
     if (j.contains("render_to_nanovdb")) d.render_to_nanovdb = j["render_to_nanovdb"];
+    if (j.contains("runtime_policy") && j["runtime_policy"].is_object()) {
+        std::string policy_error;
+        RayTrophiSim::DomainScheduler::applyPolicyJson(d, j["runtime_policy"], policy_error);
+    }
     if (j.contains("bounds_min")) d.bounds_min = jsonToVec3(j["bounds_min"]);
     if (j.contains("bounds_max")) d.bounds_max = jsonToVec3(j["bounds_max"]);
     if (j.contains("resolution_x")) d.resolution_x = j["resolution_x"];

@@ -52,6 +52,7 @@ struct Console {
     char mapping_path[1024]{};
     std::string avatar;
     int person_id = 0;
+    int camera_source_mode = 0; // 0 = local single camera, 1 = multisensor / remote server
     bool calibrating = false;
     bool camera_enumeration_requested = false;
     std::vector<ImVec2> corners;
@@ -206,6 +207,7 @@ void gameSettings();
 void hiddenObjects(json& values, json& patch);
 bool applyGameSettingsDraft(bool save);
 void camera(SDL_Renderer *renderer);
+void drawMultisensorCameraPanel();
 void players();
 void display();
 void audio();

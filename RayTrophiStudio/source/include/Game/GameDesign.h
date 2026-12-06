@@ -60,6 +60,10 @@ const nlohmann::json &authoredRulesV2();
 bool setAuthoredRulesV2(const nlohmann::json &rules, std::string &error);
 const nlohmann::json &authoredHud();
 bool setAuthoredHud(const nlohmann::json &hud, std::string &error);
+const nlohmann::json &authoredGameplayScript();
+bool setAuthoredGameplayScript(const nlohmann::json &script, std::string &error);
+const nlohmann::json &authoredWindowsBuildProfile();
+bool setAuthoredWindowsBuildProfile(const nlohmann::json &profile, std::string &error);
 
 // Registered as "game.core" hooks by registerCoreGameModule:
 // prune interaction targets of deleted objects / apply the queued document.

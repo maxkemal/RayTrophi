@@ -44,6 +44,7 @@ inline void addMixedTransferStats(SimulationComputeContext::TransferStats& to,
     RT_MIXED_ADD(dispatch_calls);
     RT_MIXED_ADD(batch_end_calls);
     RT_MIXED_ADD(synchronize_calls);
+    RT_MIXED_ADD(fence_waits);
     RT_MIXED_ADD(upload_call_ms);
     RT_MIXED_ADD(download_call_ms);
     RT_MIXED_ADD(dispatch_call_ms);

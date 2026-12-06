@@ -77,6 +77,8 @@ void destroyRasterPostFastResources(
     VkDevice device,
     RasterPostFastResources& res);
 
+bool ensureDirectRtBillboardPasses(VkDevice device, VkRenderPass& rasterPass, VkRenderPass& rtPass);
+
 bool ensureRayFusionViewportPasses(
     VkDevice vkDevice,
     VkRenderPass& renderPass,

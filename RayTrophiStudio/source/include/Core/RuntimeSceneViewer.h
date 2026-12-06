@@ -78,10 +78,14 @@ private:
     uint32_t loader_api_ = 0;
     uint32_t device_api_ = 0;
     bool material_buffer_ready_ = false;
-    bool simulation_stopped_ = false;
     std::string simulation_error_;
     std::uint64_t raster_refits_ = 0;
     std::uint64_t raster_rebuilds_ = 0;
+    std::uint64_t raster_refit_nodes_ = 0;
+    double raster_refit_total_ms_ = 0.0;
+    std::uint64_t direct_rt_geometry_rebuilds_ = 0;
+    std::uint64_t direct_rt_blas_refit_nodes_ = 0;
+    std::uint64_t direct_rt_transform_batches_ = 0;
     std::uint64_t particle_draws_ = 0;
     double last_render_ms_ = 0.0;
     // Clouds evolve on the game clock (Studio uses its timeline frame).

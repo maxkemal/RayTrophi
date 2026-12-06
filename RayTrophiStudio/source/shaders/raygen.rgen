@@ -334,6 +334,7 @@ layout(push_constant) uniform CameraPC {
 // z = reactive (1 = no reliable vector: volume primary;
 // 0.5 = mostly transmissive primary), w = 1 when the reprojected history was
 // rejected (disocclusion, material/normal/position mismatch, off-screen).
+// Accepted w in [0, 0.25] guides SVGF on glossy surfaces.
 // motionHistory0/1: ping-pong primary-hit record of the previous dispatch:
 // xyz = world position bits, w = material id (bits 0-15, 0xFFFF = miss) |
 // octahedral normal (bits 16-31, 8+8 unorm).
@@ -350,6 +351,7 @@ layout(set = 0, binding = 40, rgba32ui) uniform uimage2D motionHistory1;
 const uint MAT_FLAG_MARBLE_VOLUME = (1u << 20);
 
 #include "rt_payload.glsl"
+#include "svgf_motion_guide.glsl"
 #include "volume_temporal.glsl"
 #include "volume_instrumentation.glsl"
 
@@ -762,6 +764,11 @@ vec3 motionUnpackNormal(uint meta) {
 void main() {
     uvec2 pixel      = gl_LaunchIDEXT.xy;
     uvec2 screenSize = gl_LaunchSizeEXT.xy;
+    // The second dispatch in a raw sample batch uses a disjoint RNG stream.
+    const uint secondSampleBit = 0x80000000u;
+    const bool secondSample = (cam.frameCount & secondSampleBit) != 0u;
+    const uint frameCount = cam.frameCount & ~secondSampleBit;
+    const bool hasAccumulation = frameCount != 0u || secondSample;
 
     // Adaptive Sampling Check
     // variance buffer stores Welford M2; convergence uses relative standard error.
@@ -791,9 +798,12 @@ void main() {
     // the camera is still, reuse bit 1..31 of motionInfo (monotonic dispatch counter)
     // as the RNG frame so static pixels trace decorrelated samples for SVGF temporal
     // accumulation instead of repeating the exact same seed=0 noise pattern forever.
-    uint rngFrame = (cam.frameCount == 0u && (cam.motionInfo >> 1) != 0u)
+    uint rngFrame = (frameCount == 0u && (cam.motionInfo >> 1) != 0u)
         ? (cam.motionInfo >> 1)
-        : cam.frameCount;
+        : frameCount;
+    if (secondSample) {
+        rngFrame |= secondSampleBit;
+    }
     uint seed = initSeed(pixel, screenSize, rngFrame);
 
     // Motion params of this dispatch (0 address = motion AOV off).
@@ -807,7 +817,7 @@ void main() {
     // In 1-spp realtime SVGF without Halton/FSR (frameCount == 0 with decorrelated
     // RNG nonce), pin the primary ray to pixel center (+0.5) so silhouette edges
     // do not shimmer across material boundaries while lighting/bounces stay decorrelated.
-    const bool realtimeCenterPrimary = (cam.frameCount == 0u && (cam.motionInfo >> 1) != 0u);
+    const bool realtimeCenterPrimary = (frameCount == 0u && (cam.motionInfo >> 1) != 0u);
     float jitterU = (float(pixel.x) + (realtimeCenterPrimary ? 0.5 : rnd(seed))) / float(screenSize.x);
     float jitterV = 1.0 - (float(pixel.y) + (realtimeCenterPrimary ? 0.5 : rnd(seed))) / float(screenSize.y);
     if ((motionFlags & MOTION_FLAG_HALTON) != 0u) {
@@ -908,6 +918,7 @@ void main() {
     vec3 primaryAlbedo    = vec3(0.0);
     vec3 primaryNormal    = vec3(0.0);
     uint primaryMaterialId = PL_MATID_MASK;   // 16-bit id space; 0xFFFF = none
+    uint primaryShadingMeta = 0u;
     uint primaryInst = 0xFFFFFFFFu;           // TLAS instance of the primary surface
     bool primarySkinned = false;
     bool primaryPreviousSkinValid = false;
@@ -1017,6 +1028,7 @@ void main() {
             vec2 aBT = unpackHalf2x16(payload.primaryABT);
             primaryAlbedo = vec3(aRG, aBT.x);
             primaryMaterialId = payload.primaryMeta & PL_MATID_MASK;
+            primaryShadingMeta = payload.primaryMeta;
             primaryInst = payload.primaryInst;
             primarySkinned = (payload.primaryMeta & PL_PRIMARY_SKINNED) != 0u;
             primaryPreviousSkinValid = (payload.primaryMeta & PL_PRIMARY_PREVIOUS_SKIN) != 0u;
@@ -1314,7 +1326,7 @@ void main() {
     // One record per dispatch, last write wins (not accumulated). Every dispatch
     // is a "frame" for motion: the previous camera and instance transforms are
     // those of the previous dispatch.
-    if (motionOn) {
+    if (motionOn && !secondSample) {
         MotionParamsRef mp = MotionParamsRef(motionAddr);
         vec2 size = vec2(screenSize);
         bool hit = primaryHitValid && firstHitValid;
@@ -1372,7 +1384,8 @@ void main() {
         bool missingSurfaceMotion = hit && (primaryInst == 0xFFFFFFFFu || missingSkinMotion);
         float reactive = primaryVolumeHit || missingSurfaceMotion ? 1.0 :
             (hit && firstHitTransmission > 0.5 ? 0.5 : 0.0);
-        imageStore(motionImage, ivec2(pixel), vec4(motion, reactive, rejected ? 1.0 : 0.0));
+        float motionW = svgfEncodeMotionW(rejected, hit ? primaryShadingMeta : 0u);
+        imageStore(motionImage, ivec2(pixel), vec4(motion, reactive, motionW));
 
         uvec4 rec = uvec4(floatBitsToUint(P),
                           motionPackMeta(hit ? primaryMaterialId : 0xFFFFu, hit ? primaryNormal : vec3(0.0)));
@@ -1475,12 +1488,14 @@ void main() {
             volumeRecordTemporal(false);
         }
 
-        volumeTemporalStore(
-            temporalWriteSlot, ivec2(pixel), temporalColor, currentMetadata);
+        if (!secondSample) {
+            volumeTemporalStore(
+                temporalWriteSlot, ivec2(pixel), temporalColor, currentMetadata);
+        }
     }
 
     // Welford running average
-    vec4 oldAcc = (cam.frameCount > 0u) ? imageLoad(accumImage, ivec2(pixel)) : vec4(0.0);
+    vec4 oldAcc = hasAccumulation ? imageLoad(accumImage, ivec2(pixel)) : vec4(0.0);
     float prevSamples = oldAcc.a;
     float newTotalSamples = prevSamples + 1.0;
     vec3 newAcc = (prevSamples > 0.0)
@@ -1492,7 +1507,7 @@ void main() {
     float sampleLum = dot(exposedRadiance, vec3(0.2126, 0.7152, 0.0722));
     float prevMeanLum = (prevSamples > 0.0) ? dot(oldAcc.rgb, vec3(0.2126, 0.7152, 0.0722)) : 0.0;
     float delta = sampleLum - prevMeanLum;
-    float prevM2 = (cam.frameCount > 0u) ? imageLoad(varianceImage, ivec2(pixel)).r : 0.0;
+    float prevM2 = hasAccumulation ? imageLoad(varianceImage, ivec2(pixel)).r : 0.0;
     float combinedM2 = (prevSamples > 0.0)
         ? prevM2 + delta * delta * prevSamples / newTotalSamples
         : 0.0;
@@ -1503,7 +1518,7 @@ void main() {
 
     // Path-stats AOV: same running-average contract as the denoiser AOVs.
     {
-        vec4 oldStats = (cam.frameCount > 0u) ? imageLoad(pathStatsImage, ivec2(pixel)) : vec4(0.0);
+        vec4 oldStats = hasAccumulation ? imageLoad(pathStatsImage, ivec2(pixel)) : vec4(0.0);
         vec4 sampleStats = vec4(clamp(throughput, vec3(0.0), vec3(1.0)), float(bounce));
         vec4 newStats = (prevSamples > 0.0)
             ? (oldStats * prevSamples + sampleStats) / newTotalSamples
@@ -1511,25 +1526,33 @@ void main() {
         imageStore(pathStatsImage, ivec2(pixel), newStats);
     }
 
-    vec4 oldDenoiserColor = (cam.frameCount > 0u) ? imageLoad(denoiserColorImage, ivec2(pixel)) : vec4(0.0);
+    vec4 oldDenoiserColor = hasAccumulation ? imageLoad(denoiserColorImage, ivec2(pixel)) : vec4(0.0);
     vec3 newDenoiserColor = (oldDenoiserColor.a > 0.0)
         ? ((oldDenoiserColor.rgb * oldDenoiserColor.a) + radiance) / newTotalSamples
         : radiance;
     imageStore(denoiserColorImage, ivec2(pixel), vec4(newDenoiserColor, newTotalSamples));
 
+    // The second sample contributes radiance and variance. Geometry guides
+    // must describe the first sample, which also wrote the motion and gloss.
+    if (secondSample) {
+        return;
+    }
+
     if (primaryHitValid) {
-        vec4 oldDenoiserAlbedo = (cam.frameCount > 0u) ? imageLoad(denoiserAlbedoImage, ivec2(pixel)) : vec4(0.0);
-        vec4 oldDenoiserNormal = (cam.frameCount > 0u) ? imageLoad(denoiserNormalImage, ivec2(pixel)) : vec4(0.5, 0.5, 0.5, 0.0);
+        vec4 oldDenoiserAlbedo = hasAccumulation ? imageLoad(denoiserAlbedoImage, ivec2(pixel)) : vec4(0.0);
+        vec4 oldDenoiserNormal = hasAccumulation ? imageLoad(denoiserNormalImage, ivec2(pixel)) : vec4(0.5, 0.5, 0.5, 0.0);
         vec3 encodedNormal = primaryNormal * 0.5 + vec3(0.5);
+        // The guide count advances once per frame even when radiance advances twice.
+        float guideSamples = oldDenoiserAlbedo.a + 1.0;
         vec3 newDenoiserAlbedo = (oldDenoiserAlbedo.a > 0.0)
-            ? ((oldDenoiserAlbedo.rgb * oldDenoiserAlbedo.a) + primaryAlbedo) / newTotalSamples
+            ? ((oldDenoiserAlbedo.rgb * oldDenoiserAlbedo.a) + primaryAlbedo) / guideSamples
             : primaryAlbedo;
         vec3 newDenoiserNormal = (oldDenoiserNormal.a > 0.0)
-            ? ((oldDenoiserNormal.rgb * oldDenoiserNormal.a) + encodedNormal) / newTotalSamples
+            ? ((oldDenoiserNormal.rgb * oldDenoiserNormal.a) + encodedNormal) / guideSamples
             : encodedNormal;
-        imageStore(denoiserAlbedoImage, ivec2(pixel), vec4(newDenoiserAlbedo, newTotalSamples));
-        imageStore(denoiserNormalImage, ivec2(pixel), vec4(newDenoiserNormal, newTotalSamples));
-    } else if (cam.frameCount == 0u) {
+        imageStore(denoiserAlbedoImage, ivec2(pixel), vec4(newDenoiserAlbedo, guideSamples));
+        imageStore(denoiserNormalImage, ivec2(pixel), vec4(newDenoiserNormal, guideSamples));
+    } else if (!hasAccumulation) {
         imageStore(denoiserAlbedoImage, ivec2(pixel), vec4(0.0, 0.0, 0.0, newTotalSamples));
         imageStore(denoiserNormalImage, ivec2(pixel), vec4(0.5, 0.5, 0.5, newTotalSamples));
     }
@@ -1545,7 +1568,7 @@ void main() {
             ? float(primaryMaterialId + 2u)
             : 1.0;
         imageStore(denoiserPositionImage, ivec2(pixel), vec4(firstHitPos, matEncoded));
-    } else if (cam.frameCount == 0u) {
+    } else if (!hasAccumulation) {
         imageStore(denoiserPositionImage, ivec2(pixel), vec4(0.0, 0.0, 0.0, 0.0));
     }
 }

@@ -5,8 +5,10 @@
 #include "Fluid/FluidViewResolver.h"
 #include "Fluid/MatterPhaseGrid.h"
 #include "Fluid/SourceSplatRenderPlan.h"
+#include "Core/RuntimeSimulationClock.h"
 #include "InstanceManager.h"
 #include "Light.h"
+#include "MaterialManager.h"
 #include "ParticleSimulation.h"
 #include "Viewport/SphereImpostorAvailability.h"
 #include "globals.h"
@@ -554,13 +556,19 @@ void appendFluidSphereProxies(const SceneData &scene, void *viewport_device,
       if (group_id < 0)
         continue;
 
-      const auto plan = RayTrophiSim::Fluid::resolveFluidViews(
-          desc, RayTrophiSim::Fluid::cachedDistinctViewKeys(state.particles,
-                                                            state.version));
+      bool all_splat = false;
+      if (system.runtime->isDomainDeviceResident(d)) {
+        all_splat = system.runtime->isDomainCachedAllSplat(d);
+      } else {
+        const auto plan = RayTrophiSim::Fluid::resolveFluidViews(
+            desc, RayTrophiSim::Fluid::cachedDistinctViewKeys(state.particles,
+                                                              state.version));
+        all_splat = plan.allLiveIn(RayTrophiSim::Fluid::FluidView::Splat);
+      }
       // A single packed position stream can be pulled only when every
       // live parcel uses the splat representation. Mixed substance/label
       // routes retain the exact CPU-filtered bridge.
-      if (!plan.allLiveIn(RayTrophiSim::Fluid::FluidView::Splat) ||
+      if (!all_splat ||
           desc.fluid_params.pore_exchange.wet_appearance_enabled) {
         continue;
       }
@@ -602,6 +610,10 @@ void appendFluidSphereProxies(const SceneData &scene, void *viewport_device,
       FluidSphereProxyDraw draw;
       draw.position_buffer = static_cast<uint64_t>(
           reinterpret_cast<uintptr_t>(resident.positions));
+      draw.prev_position_buffer = static_cast<uint64_t>(
+          reinterpret_cast<uintptr_t>(
+              resident.prev_positions ? resident.prev_positions
+                                      : resident.positions));
       draw.parent_count = resident.particle_count;
       draw.children_per_parent = layout.children_per_parent;
       draw.child_radius = parent_radius * layout.child_radius_scale;
@@ -611,6 +623,39 @@ void appendFluidSphereProxies(const SceneData &scene, void *viewport_device,
                   RayTrophiSim::Fluid::kFluidRenderProxyFillSupportVoxels -
               draw.child_radius);
       draw.size_variation = desc.fluid_particle_visual_size_variation;
+      const auto &render_interp = AppRuntime::simulationClock().renderInterp();
+      const bool interp_active =
+          render_interp.enabled && render_interp.alpha < 1.0f &&
+          resident.prev_positions != nullptr &&
+          resident.prev_positions != resident.positions &&
+          resident.prev_particle_count == resident.particle_count &&
+          resident.prev_state_version != resident.state_version;
+      const float voxel =
+          std::max(1e-4f, RayTrophiSim::Fluid::liquidGrid(state).voxel_size);
+      draw.interp_alpha =
+          interp_active ? std::clamp(render_interp.alpha, 0.0f, 1.0f) : 1.0f;
+      draw.teleport_max_dist_sq = 4.0f * voxel * voxel;
+      draw.use_tint = g_material_preview_viewport_active;
+      if (draw.use_tint) {
+        Vec3 tint = desc.fluid_particle_color.length_squared() > 0.0004f
+                        ? desc.fluid_particle_color
+                        : Vec3(0.35f, 0.62f, 0.85f);
+        if (desc.fluid_particle_material_id >= 0) {
+          if (const Material *mat =
+                  MaterialManager::getInstance().getMaterial(
+                      static_cast<uint16_t>(
+                          desc.fluid_particle_material_id))) {
+            const Vec3 c =
+                mat->albedoProperty.color * mat->albedoProperty.intensity;
+            if (c.length_squared() > 0.0004f) {
+              tint = c;
+            }
+          }
+        }
+        draw.base_color[0] = std::clamp(tint.x, 0.0f, 1.0f);
+        draw.base_color[1] = std::clamp(tint.y, 0.0f, 1.0f);
+        draw.base_color[2] = std::clamp(tint.z, 0.0f, 1.0f);
+      }
       draw.state_version = resident.state_version;
       out.fluid_sphere_proxies.push_back(draw);
       pulled_groups.insert(group_id);
@@ -702,15 +747,20 @@ void build(const SceneData &scene, void *viewport_device,
            ParticleBillboardUpload &out) {
   out.spheres.clear();
   out.fluid_sphere_proxies.clear();
-  const bool spherePath = viewport_device && g_sphere_impostor_ready.load() &&
-                          g_solid_viewport_active &&
-                          !g_material_preview_viewport_active;
+  const bool cpuSpherePath = viewport_device && g_sphere_impostor_ready.load() &&
+                             g_solid_viewport_active &&
+                             !g_material_preview_viewport_active;
+  const bool fluidProxyPath = viewport_device &&
+                              g_fluid_sphere_proxy_ready.load() &&
+                              g_solid_viewport_active;
   std::unordered_set<int> pulled_fluid_groups;
-  if (spherePath && g_fluid_sphere_proxy_ready.load()) {
+  if (fluidProxyPath) {
     appendFluidSphereProxies(scene, viewport_device, out, pulled_fluid_groups);
   }
   for (auto &group : InstanceManager::getInstance().getGroups()) {
-    const bool active = spherePath && group.raster_sphere_candidate;
+    const bool pulled =
+        pulled_fluid_groups.find(group.id) != pulled_fluid_groups.end();
+    const bool active = pulled || (cpuSpherePath && group.raster_sphere_candidate);
     if (group.raster_sphere_active != active) {
       group.raster_sphere_active = active;
       // Same geometry, different raster representation: the generation
@@ -718,10 +768,7 @@ void build(const SceneData &scene, void *viewport_device,
       g_viewport_raster_cache_invalid = true;
       g_viewport_raster_rebuild_pending = true;
     }
-    if (!active) {
-      continue;
-    }
-    if (pulled_fluid_groups.find(group.id) != pulled_fluid_groups.end()) {
+    if (!active || pulled) {
       continue;
     }
     appendGroupSphereProxies(group, out);

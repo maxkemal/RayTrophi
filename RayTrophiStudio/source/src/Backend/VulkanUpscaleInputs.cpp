@@ -14,8 +14,13 @@ struct Push {
     uint32_t stage;
     float bridgeWeight;
     uint32_t oldWidth, oldHeight;
+    float jitterDelta[2];
+    uint32_t shadingFlags, pad;
 };
-static_assert(sizeof(Push) == 64, "upscale_inputs.comp ABI");
+static_assert(sizeof(Push) == 80, "upscale_inputs.comp ABI");
+constexpr uint32_t kCaptureShading = 1u;
+constexpr uint32_t kCompareShading = 2u;
+constexpr uint32_t kInputBindings = 11;
 
 void memoryBarrier(VkCommandBuffer cmd, VkPipelineStageFlags src,
     VkPipelineStageFlags dst, VkAccessFlags source, VkAccessFlags destination) {
@@ -48,16 +53,30 @@ std::vector<uint32_t> shader(bool raw32) {
 
 struct VulkanUpscaleInputs::Impl {
     ImageHandle raw, position, motion, depth, velocity, reactive, output, historyPosition;
+    ImageHandle composition, luma[2];
     VkDescriptorSetLayout descriptors = VK_NULL_HANDLE;
     VkDescriptorPool pool = VK_NULL_HANDLE;
-    VkDescriptorSet set = VK_NULL_HANDLE;
+    VkDescriptorSet sets[2]{};
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline pipeline = VK_NULL_HANDLE;
     uint32_t oldW = 0, oldH = 0;
+    uint32_t historyIndex = 0;
+    bool fullShadingStorage = false;
+    bool haveShadingHistory = false;
+    bool captureShading = false;
+    float historyJitter[2]{}, captureJitter[2]{};
 
     void record(VkCommandBuffer cmd, uint32_t width, uint32_t height, uint32_t stage,
         float weight, const float camera[4][4]) {
         Push push{width, height, raw.width, raw.height, {}, {}, stage, weight, oldW, oldH};
+        if (stage == 0 && captureShading) {
+            push.shadingFlags = kCaptureShading;
+            if (haveShadingHistory && width == oldW && height == oldH) {
+                push.shadingFlags |= kCompareShading;
+                push.jitterDelta[0] = captureJitter[0] - historyJitter[0];
+                push.jitterDelta[1] = captureJitter[1] - historyJitter[1];
+            }
+        }
         float length2 = 0.0f, vertical2 = 0.0f;
         for (int i = 0; i < 3; ++i) {
             push.origin[i] = camera[0][i];
@@ -79,7 +98,7 @@ struct VulkanUpscaleInputs::Impl {
             VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, layout,
-            0, 1, &set, 0, nullptr);
+            0, 1, &sets[historyIndex], 0, nullptr);
         vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(push), &push);
         const uint32_t w = stage == 0 ? width : raw.width;
         const uint32_t h = stage == 0 ? height : raw.height;
@@ -94,10 +113,11 @@ VulkanUpscaleInputs::VulkanUpscaleInputs() : m_impl(std::make_unique<Impl>()) {}
 VulkanUpscaleInputs::~VulkanUpscaleInputs() = default;
 
 bool VulkanUpscaleInputs::ensure(VulkanDevice& device, const ImageHandle& raw,
-    const ImageHandle& position, const ImageHandle& motion, std::string& reason) {
+    const ImageHandle& position, const ImageHandle& motion, bool allocateShading,
+    std::string& reason) {
     auto& s = *m_impl;
     if (s.pipeline && s.raw.view == raw.view && s.position.view == position.view &&
-        s.motion.view == motion.view) {
+        s.motion.view == motion.view && (!allocateShading || s.fullShadingStorage)) {
         return true;
     }
     device.waitIdle();
@@ -122,25 +142,32 @@ bool VulkanUpscaleInputs::ensure(VulkanDevice& device, const ImageHandle& raw,
     s.output = device.createImage2D(raw.width, raw.height, VK_FORMAT_R16G16B16A16_SFLOAT, usage);
     s.historyPosition = device.createImage2D(raw.width, raw.height,
         VK_FORMAT_R32G32B32A32_SFLOAT, usage);
+    const uint32_t shadingWidth = allocateShading ? raw.width : 1;
+    const uint32_t shadingHeight = allocateShading ? raw.height : 1;
+    s.composition = device.createImage2D(shadingWidth, shadingHeight, VK_FORMAT_R8_UNORM, usage);
+    for (auto& luma : s.luma) {
+        luma = device.createImage2D(shadingWidth, shadingHeight, VK_FORMAT_R32_SFLOAT, usage);
+    }
     if (!s.depth.image || !s.velocity.image || !s.reactive.image ||
-        !s.output.image || !s.historyPosition.image) {
+        !s.output.image || !s.historyPosition.image || !s.composition.image ||
+        !s.luma[0].image || !s.luma[1].image) {
         return fail("FSR input/display image allocation failed");
     }
     const auto vk = device.getDevice();
-    VkDescriptorSetLayoutBinding bindings[8]{};
-    for (uint32_t i = 0; i < 8; ++i) {
+    VkDescriptorSetLayoutBinding bindings[kInputBindings]{};
+    for (uint32_t i = 0; i < kInputBindings; ++i) {
         bindings[i] = {i, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1, VK_SHADER_STAGE_COMPUTE_BIT,
             nullptr};
     }
     VkDescriptorSetLayoutCreateInfo di{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
-    di.bindingCount = 8;
+    di.bindingCount = kInputBindings;
     di.pBindings = bindings;
     if (vkCreateDescriptorSetLayout(vk, &di, nullptr, &s.descriptors) != VK_SUCCESS) {
         return fail("FSR input descriptor layout failed");
     }
-    VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 8};
+    VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2 * kInputBindings};
     VkDescriptorPoolCreateInfo pi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-    pi.maxSets = 1;
+    pi.maxSets = 2;
     pi.poolSizeCount = 1;
     pi.pPoolSizes = &size;
     if (vkCreateDescriptorPool(vk, &pi, nullptr, &s.pool) != VK_SUCCESS) {
@@ -148,26 +175,31 @@ bool VulkanUpscaleInputs::ensure(VulkanDevice& device, const ImageHandle& raw,
     }
     VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     ai.descriptorPool = s.pool;
-    ai.descriptorSetCount = 1;
-    ai.pSetLayouts = &s.descriptors;
-    if (vkAllocateDescriptorSets(vk, &ai, &s.set) != VK_SUCCESS) {
+    const VkDescriptorSetLayout layouts[] = {s.descriptors, s.descriptors};
+    ai.descriptorSetCount = 2;
+    ai.pSetLayouts = layouts;
+    if (vkAllocateDescriptorSets(vk, &ai, s.sets) != VK_SUCCESS) {
         return fail("FSR input descriptor allocation failed");
     }
-    const ImageHandle* images[] = {&s.raw, &s.position, &s.motion, &s.depth,
-        &s.velocity, &s.reactive, &s.output, &s.historyPosition};
-    VkDescriptorImageInfo info[8]{};
-    VkWriteDescriptorSet writes[8]{};
-    for (uint32_t i = 0; i < 8; ++i) {
-        info[i].imageView = images[i]->view;
-        info[i].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
-        writes[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
-        writes[i].dstSet = s.set;
-        writes[i].dstBinding = i;
-        writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-        writes[i].descriptorCount = 1;
-        writes[i].pImageInfo = &info[i];
+    for (uint32_t history = 0; history < 2; ++history) {
+        const ImageHandle* images[] = {&s.raw, &s.position, &s.motion, &s.depth,
+            &s.velocity, &s.reactive, &s.output, &s.historyPosition, &s.composition,
+            &s.luma[history], &s.luma[1 - history]};
+        static_assert(sizeof(images) / sizeof(images[0]) == kInputBindings);
+        VkDescriptorImageInfo info[kInputBindings]{};
+        VkWriteDescriptorSet writes[kInputBindings]{};
+        for (uint32_t i = 0; i < kInputBindings; ++i) {
+            info[i].imageView = images[i]->view;
+            info[i].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+            writes[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[i].dstSet = s.sets[history];
+            writes[i].dstBinding = i;
+            writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+            writes[i].descriptorCount = 1;
+            writes[i].pImageInfo = &info[i];
+        }
+        vkUpdateDescriptorSets(vk, kInputBindings, writes, 0, nullptr);
     }
-    vkUpdateDescriptorSets(vk, 8, writes, 0, nullptr);
     VkPushConstantRange range{VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(Push)};
     VkPipelineLayoutCreateInfo li{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     li.setLayoutCount = 1;
@@ -197,14 +229,22 @@ bool VulkanUpscaleInputs::ensure(VulkanDevice& device, const ImageHandle& raw,
     }
     device.clearImages({{&s.depth, 0, 0, 0, 0}, {&s.velocity, 0, 0, 0, 0},
         {&s.reactive, 0, 0, 0, 0}, {&s.output, 0, 0, 0, 0},
-        {&s.historyPosition, 0, 0, 0, 0}});
+        {&s.historyPosition, 0, 0, 0, 0}, {&s.composition, 0, 0, 0, 0},
+        {&s.luma[0], 0, 0, 0, 0}, {&s.luma[1], 0, 0, 0, 0}});
+    s.fullShadingStorage = allocateShading;
     return true;
 }
 
 void VulkanUpscaleInputs::recordInputs(VkCommandBuffer cmd, uint32_t width, uint32_t height,
-    const float camera[4][4], float rejectionReactive) {
-    // Stage 0 does not use the bridge weight; the slot carries the strength.
-    m_impl->record(cmd, width, height, 0, rejectionReactive, camera);
+    const float camera[4][4], float rejectionReactive, bool shadingHistory, bool resetHistory,
+    const float jitter[2]) {
+    auto& s = *m_impl;
+    s.captureShading = shadingHistory;
+    if (resetHistory) {
+        s.haveShadingHistory = false;
+    }
+    std::copy_n(jitter, 2, s.captureJitter);
+    s.record(cmd, width, height, 0, rejectionReactive, camera);
 }
 void VulkanUpscaleInputs::compose(VkCommandBuffer cmd, uint32_t width, uint32_t height,
     float bridgeWeight, bool bridge, const float camera[4][4]) {
@@ -225,6 +265,11 @@ void VulkanUpscaleInputs::savePosition(VkCommandBuffer cmd, uint32_t width, uint
         VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
     s.oldW = width;
     s.oldH = height;
+    s.haveShadingHistory = s.captureShading;
+    if (s.captureShading) {
+        s.historyIndex = 1 - s.historyIndex;
+        std::copy_n(s.captureJitter, 2, s.historyJitter);
+    }
 }
 const ImageHandle& VulkanUpscaleInputs::depth() const {
     return m_impl->depth;
@@ -234,6 +279,9 @@ const ImageHandle& VulkanUpscaleInputs::velocity() const {
 }
 const ImageHandle& VulkanUpscaleInputs::reactive() const {
     return m_impl->reactive;
+}
+const ImageHandle& VulkanUpscaleInputs::composition() const {
+    return m_impl->composition;
 }
 const ImageHandle& VulkanUpscaleInputs::output() const {
     return m_impl->output;
@@ -258,12 +306,18 @@ void VulkanUpscaleInputs::destroy(VulkanDevice& device) {
     s.layout = VK_NULL_HANDLE;
     s.pool = VK_NULL_HANDLE;
     s.descriptors = VK_NULL_HANDLE;
-    for (auto* image : {&s.depth, &s.velocity, &s.reactive, &s.output, &s.historyPosition}) {
+    s.sets[0] = s.sets[1] = VK_NULL_HANDLE;
+    for (auto* image : {&s.depth, &s.velocity, &s.reactive, &s.output, &s.historyPosition,
+             &s.composition, &s.luma[0], &s.luma[1]}) {
         if (image->image) {
             device.destroyImage(*image);
         }
         *image = {};
     }
     s.oldW = s.oldH = 0;
+    s.historyIndex = 0;
+    s.fullShadingStorage = false;
+    s.haveShadingHistory = false;
+    s.captureShading = false;
 }
 } // namespace VulkanRT

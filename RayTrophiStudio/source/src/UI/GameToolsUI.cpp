@@ -7,8 +7,10 @@
 #include "UI/AiActionCardUI.h"
 #include "UI/EntityInspectorPanel.h"
 #include "UI/HudCanvasEditorUI.h"
+#include "UI/InputMapPanel.h"
 #include "UI/IntentPaletteUI.h"
 #include "UI/LiveSimDebuggerUI.h"
+#include "UI/LinkedPrefabPanel.h"
 #include "UI/LogicNodeGraphUI.h"
 #include "UI/MapNpcAuthoringPanel.h"
 #include "UI/OutlinerPanel.h"
@@ -28,11 +30,13 @@ bool showOutliner = false;
 bool showInspector = false;
 bool showAiTurn = false;
 bool showPrefabs = false;
+bool showLinkedPrefabs = false;
 bool showMapAi = false;
+bool showInputMap = false;
 bool workspace_active = false;
 bool context_action_card = false;
 bool reset_workspace_layout = false;
-enum class EditorTab { None, Hud, Rules, Debugger, Prefabs, MapAi, Inspector };
+enum class EditorTab { None, Hud, Rules, Debugger, Prefabs, LinkedPrefabs, MapAi, InputMap, Inspector };
 EditorTab requested_tab = EditorTab::None;
 
 void drawContextTools() {
@@ -136,12 +140,20 @@ void drawGameWorkspace(ImGuiID bottomDockId, ImGuiID rightDockId, ImGuiID docksp
             LogicNodeGraphUI::draw();
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Input Map", nullptr, request(EditorTab::InputMap))) {
+            InputMapPanel::draw();
+            ImGui::EndTabItem();
+        }
         if (ImGui::BeginTabItem("Live Debugger", nullptr, request(EditorTab::Debugger))) {
             LiveSimDebuggerUI::draw();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Prefabs & Blueprints", nullptr, request(EditorTab::Prefabs))) {
             PrefabBlueprintPanel::draw();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Linked Prefabs", nullptr, request(EditorTab::LinkedPrefabs))) {
+            LinkedPrefabPanel::draw();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Map & NPC AI", nullptr, request(EditorTab::MapAi))) {
@@ -203,7 +215,9 @@ void drawViewMenu() {
             if (ImGui::MenuItem("HUD Canvas")) requested_tab = EditorTab::Hud;
             if (ImGui::MenuItem("Live Game Debugger")) requested_tab = EditorTab::Debugger;
             if (ImGui::MenuItem("Gameplay Rules")) requested_tab = EditorTab::Rules;
+            if (ImGui::MenuItem("Input Map")) requested_tab = EditorTab::InputMap;
             if (ImGui::MenuItem("Prefabs & Blueprints")) requested_tab = EditorTab::Prefabs;
+            if (ImGui::MenuItem("Linked Prefabs")) requested_tab = EditorTab::LinkedPrefabs;
             if (ImGui::MenuItem("Map & NPC AI")) requested_tab = EditorTab::MapAi;
             if (ImGui::MenuItem("Entity Components")) {
                 context_action_card = false;
@@ -220,7 +234,9 @@ void drawViewMenu() {
             ImGui::MenuItem("HUD Canvas", nullptr, &showHud);
             ImGui::MenuItem("Live Game Debugger", nullptr, &showDebugger);
             ImGui::MenuItem("Gameplay Rules", nullptr, &showRules);
+            ImGui::MenuItem("Input Map", nullptr, &showInputMap);
             ImGui::MenuItem("Prefabs & Blueprints", nullptr, &showPrefabs);
+            ImGui::MenuItem("Linked Prefabs", nullptr, &showLinkedPrefabs);
             ImGui::MenuItem("Map & NPC AI", nullptr, &showMapAi);
             ImGui::MenuItem("Entity Components", nullptr, &showInspector);
             ImGui::MenuItem("AI Action Card", nullptr, &showAiTurn);
@@ -283,7 +299,9 @@ void draw(unsigned int bottomDockId, unsigned int rightDockId,
         drawPanel("HUD Canvas", showHud, bottomDockId, HudCanvasEditorUI::draw);
         drawPanel("Live Game Debugger", showDebugger, bottomDockId, LiveSimDebuggerUI::draw);
         drawPanel("Gameplay Rules", showRules, bottomDockId, LogicNodeGraphUI::draw);
+        drawPanel("Input Map", showInputMap, bottomDockId, InputMapPanel::draw);
         drawPanel("Prefabs & Blueprints", showPrefabs, bottomDockId, PrefabBlueprintPanel::draw);
+        drawPanel("Linked Prefabs", showLinkedPrefabs, bottomDockId, LinkedPrefabPanel::draw);
         drawPanel("Map & NPC AI", showMapAi, bottomDockId, MapNpcAuthoringPanel::draw);
         drawPanel("Entity Components", showInspector, rightDockId ? rightDockId : bottomDockId,
                   EntityInspectorPanel::draw);

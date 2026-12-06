@@ -30,7 +30,7 @@ bool dispatchUpscaleIpc(const std::string& method, const nlohmann::json& params,
         }
         for (auto it = params.begin(); it != params.end(); ++it) {
             if (it.key() != "mode" && it.key() != "quality" && it.key() != "sharpness" &&
-                it.key() != "rejection_reactive") {
+                it.key() != "rejection_reactive" && it.key() != "shading_history") {
                 throw std::invalid_argument("unknown upscale parameter: " + it.key());
             }
         }
@@ -61,8 +61,16 @@ bool dispatchUpscaleIpc(const std::string& method, const nlohmann::json& params,
             }
             rejectionReactive = params["rejection_reactive"].get<bool>();
         }
+        std::optional<bool> shadingHistory;
+        if (params.contains("shading_history")) {
+            if (!params["shading_history"].is_boolean()) {
+                throw std::invalid_argument("shading_history must be a boolean");
+            }
+            shadingHistory = params["shading_history"].get<bool>();
+        }
         result = enqueue([=](UIContext&) {
-            const auto update = rtapi::setUpscale(mode, quality, sharpness, rejectionReactive);
+            const auto update =
+                rtapi::setUpscale(mode, quality, sharpness, rejectionReactive, shadingHistory);
             if (!update.ok) {
                 throw std::invalid_argument(update.error);
             }

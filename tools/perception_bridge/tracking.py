@@ -59,7 +59,8 @@ class OneEuroFilter3D:
 
 class PersonTracker:
     def __init__(self, max_gap=0.5, gate_metres=1.0, min_cutoff=1.5, beta=1.0, d_cutoff=1.0,
-                 max_speed=2.5, velocity_smoothing=0.3, single_gate_metres=2.0):
+                 max_speed=2.5, velocity_smoothing=0.3, single_gate_metres=2.0,
+                 short_track_seconds=1.0):
         self.max_gap = max_gap
         self.gate = gate_metres
         self.max_speed = max_speed
@@ -72,6 +73,25 @@ class PersonTracker:
         self.joint_filters = {}
         self.next_id = 1
         self.last_t = None
+        # Field-report counters only (no positions are kept). A child who stays in view
+        # keeps one ID; IDs minted well beyond the peak head count, or many tracks that
+        # live under a second, mean identities are being dropped or swapped.
+        self.short_track_seconds = short_track_seconds
+        self.born = {}
+        self.max_concurrent = 0
+        self.finished_tracks = 0
+        self.short_tracks = 0
+
+    def _retire(self, pid, last_seen):
+        life = last_seen - self.born.pop(pid, last_seen)
+        self.finished_tracks += 1
+        self.short_tracks += life < self.short_track_seconds
+
+    def stats(self):
+        return {"ids_minted": self.next_id - 1, "max_concurrent": self.max_concurrent,
+                "live_tracks": len(self.tracks), "finished_tracks": self.finished_tracks,
+                "short_tracks": self.short_tracks,
+                "short_track_seconds": self.short_track_seconds}
 
     def update(self, detections, t):
         if not math.isfinite(t) or (self.last_t is not None and t <= self.last_t):
@@ -80,6 +100,9 @@ class PersonTracker:
                 len(p) != 2 or not all(math.isfinite(v) for v in p) for p in detections):
             raise ValueError("tracker accepts at most ten finite X/Z positions")
         self.last_t = t
+        for pid, tr in self.tracks.items():
+            if t - tr["t"] > self.max_gap:
+                self._retire(pid, tr["t"])
         self.tracks = {pid: tr for pid, tr in self.tracks.items()
                        if t - tr["t"] <= self.max_gap}
         for pid in list(self.joint_filters):
@@ -128,6 +151,7 @@ class PersonTracker:
                 pid = self.next_id
                 self.next_id += 1
                 result[j] = pid
+                self.born[pid] = t
             else:
                 tr = self.tracks[pid]
                 dt = t - tr["t"]
@@ -141,6 +165,7 @@ class PersonTracker:
                 velocity = tuple(tr["v"][i] + (raw[i] - tr["v"][i]) * a for i in range(2))
             samples = self.tracks[pid]["n"] + 1 if pid in self.tracks else 1
             self.tracks[pid] = {"p": tuple(point), "v": velocity, "t": t, "n": samples}
+        self.max_concurrent = max(self.max_concurrent, len(detections))
         return result
 
     def smooth_joints(self, pid, joints, t):

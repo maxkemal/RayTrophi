@@ -224,12 +224,16 @@ bool SimulationComputeContext::downloadBuffer(ComputeBufferHandle handle,
                                               void* data,
                                               std::size_t size_bytes,
                                               std::size_t src_offset_bytes) const {
+    if (batch_open_) {
+        ++batch_downloads_;
+    }
     if (!transfer_probe_) {
         return backend_->downloadBuffer(handle, data, size_bytes, src_offset_bytes);
     }
     const auto start = std::chrono::steady_clock::now();
     const bool ok = backend_->downloadBuffer(handle, data, size_bytes, src_offset_bytes);
     if (transfer_probe_) {
+        if (!batch_open_) ++transfer_probe_->fence_waits; // immediate copy + fence
         ++transfer_probe_->download_calls;
         transfer_probe_->download_bytes += size_bytes;
         transfer_probe_->download_call_ms +=
@@ -278,6 +282,7 @@ bool SimulationComputeContext::collectReadback(uint64_t ticket, void* data,
     const auto start = std::chrono::steady_clock::now();
     const bool ok = backend_->collectReadback(ticket, data, size_bytes, wait);
     ++transfer_probe_->synchronize_calls;
+    ++transfer_probe_->fence_waits;
     transfer_probe_->synchronize_ms +=
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     return ok;
@@ -288,16 +293,22 @@ void SimulationComputeContext::submitAsync() {
 }
 
 void SimulationComputeContext::beginTransferBatch() {
+    batch_open_ = true;
+    batch_downloads_ = 0;
     backend_->beginTransferBatch();
 }
 
 bool SimulationComputeContext::endTransferBatch() {
+    const bool fenced = batch_downloads_ > 0;
+    batch_open_ = false;
+    batch_downloads_ = 0;
     if (!transfer_probe_) {
         return backend_->endTransferBatch();
     }
     const auto start = std::chrono::steady_clock::now();
     const bool ok = backend_->endTransferBatch();
     if (transfer_probe_) {
+        if (fenced) ++transfer_probe_->fence_waits;
         ++transfer_probe_->batch_end_calls;
         transfer_probe_->batch_end_ms +=
             std::chrono::duration<double, std::milli>(

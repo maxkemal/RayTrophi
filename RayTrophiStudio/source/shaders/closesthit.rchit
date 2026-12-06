@@ -98,6 +98,7 @@ const uint MAT_FLAG_MARBLE_VOLUME = (1u << 20); // glass marble full-volume medi
 // Payload — shared ABI, single source of truth
 // ============================================================
 #include "rt_payload.glsl"
+#include "svgf_motion_guide.glsl"
 #include "rt_motion_params.glsl"
 #include "volume_instrumentation.glsl"
 
@@ -1959,6 +1960,10 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
         // Stylize AOV: real material boundary for outlines (16-bit id space)
         payload.primaryMeta = (payload.primaryMeta & PL_DISP_MASK)
                             | PL_PRIMARY_DONE | (matIndex & PL_MATID_MASK);
+        if (recordMotion) {
+            payload.primaryMeta |= svgfPackGloss(
+                roughness, metallic, specular, mat.clearcoat, mat.clearcoat_roughness);
+        }
         payload.primaryInst = uint(gl_InstanceID);
         if (recordMotion && !foamSphereHit) {
             writePrimarySkinnedMotion(inst.blasIndex, uvec3(i0, i1, i2), bary);
@@ -2358,13 +2363,14 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
     }
 
     // ----------------------------------------------------------
-    // Direct lighting (one light sample, MIS with BRDF pdf)
+    // Direct lighting (all unshadowed directionals plus one remaining light)
     // ----------------------------------------------------------
    // Direct lighting scope
     {
-        float pdf_select = 0.0;
-        int lightIdx = pick_smart_light_gl(uvec2(0), hitPos, pdf_select);
-        if (lightIdx >= 0) {
+        RtSurfaceLights surfaceLights = beginRtSurfaceLights(hitPos, payload.seed);
+        int lightIdx;
+        float pdf_select;
+        while (nextRtSurfaceLight(surfaceLights, lightIdx, pdf_select)) {
             float ru = rnd(payload.seed);
             float rv = rnd(payload.seed);
             vec3 wi; float dist; float lightAtten;
@@ -2465,7 +2471,7 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
                     }       // ← NdotL if
                 }           // ← else (length check)
             }               // ← ok if
-        }                   // ← lightIdx if
+        }                   // ← direct light loop
     }                       // ← direct lighting scope
 
     // ----------------------------------------------------------

@@ -12,10 +12,11 @@ layout(set = 0, binding = 4) writeonly buffer WZ { float wz[]; };
 // Physical keys remain stable while P2G slot order changes every substep.
 // Padding/nonowned faces are encoded as 255 by the CPU source packer.
 void main() {
-    uint count = max(pc.active_tiles * 576u, 1u);
+    uint active_count = tiles[0];
+    uint count = max(active_count * 576u, 1u);
     uint id = simLane256(count);
     if (id >= count) return;
-    if (pc.active_tiles == 0u) {
+    if (active_count == 0u) {
         wx[0] = 1.0; wy[0] = 1.0; wz[0] = 1.0;
         return;
     }

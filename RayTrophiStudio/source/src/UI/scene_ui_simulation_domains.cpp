@@ -740,6 +740,40 @@ void drawSimulationDomainControls(
                     }
                 }
 
+                // Live runtime policy: read by the domain scheduler in the Player and
+                // in Studio Playtest only (sim.domain_policy is the script twin).
+                if (UIWidgets::CollapsingHeader("Runtime Policy (Game)")) {
+                    ImGui::Spacing();
+                    const char* policies[] = { "Always Active", "Proximity", "Manual" };
+                    int policy = static_cast<int>(domain.runtime_policy);
+                    ImGui::SetNextItemWidth(DomainUi::itemWidth());
+                    if (ImGui::Combo("Policy##RuntimePolicy", &policy, policies, IM_ARRAYSIZE(policies))) {
+                        domain.runtime_policy = static_cast<RayTrophiSim::DomainRuntimePolicy>(policy);
+                    }
+                    if (ImGui::IsItemHovered()) {
+                        ImGui::SetTooltip("Always Active: steps every tick (default).\n"
+                                          "Proximity: sleeps when no focus point (camera, player) is near.\n"
+                                          "Manual: asleep until woken by a rule/script or an overlapping force field.\n"
+                                          "Only applies while a game runs (Player / Playtest).");
+                    }
+                    if (domain.runtime_policy != RayTrophiSim::DomainRuntimePolicy::AlwaysActive) {
+                        ImGui::SetNextItemWidth(DomainUi::itemWidth());
+                        ImGui::DragFloat("Wake Radius (m)##RuntimePolicy", &domain.wake_radius_m, 0.1f, 0.0f, 1.0e5f, "%.1f");
+                        ImGui::SetNextItemWidth(DomainUi::itemWidth());
+                        ImGui::DragFloat("Sleep Radius (m)##RuntimePolicy", &domain.sleep_radius_m, 0.1f, 0.0f, 1.0e5f, "%.1f");
+                        ImGui::SetNextItemWidth(DomainUi::itemWidth());
+                        ImGui::DragFloat("Sleep Delay (s)##RuntimePolicy", &domain.sleep_delay_s, 0.1f, 0.0f, 1.0e4f, "%.1f");
+                        ImGui::SetNextItemWidth(DomainUi::itemWidth());
+                        ImGui::DragFloat("Dormant After (s, 0 = never)##RuntimePolicy", &domain.dormant_after_s, 0.5f, 0.0f, 1.0e5f, "%.1f");
+                        ImGui::SetNextItemWidth(DomainUi::itemWidth());
+                        ImGui::DragInt("Priority##RuntimePolicy", &domain.runtime_priority, 0.1f, -1000, 1000);
+                        domain.wake_radius_m = std::max(domain.wake_radius_m, 0.0f);
+                        domain.sleep_radius_m = std::max(domain.sleep_radius_m, domain.wake_radius_m + 0.1f);
+                        domain.sleep_delay_s = std::max(domain.sleep_delay_s, 0.0f);
+                        domain.dormant_after_s = std::max(domain.dormant_after_s, 0.0f);
+                    }
+                }
+
                 if (is_fluid_domain) {
                     auto& fp = domain.fluid_params;
                     RayTrophiSim::Fluid::drawMatterSeedSourcesControls(domain);

@@ -10,6 +10,8 @@
 
 namespace Backend {
 
+class RasterRefitUploads;
+
 // Dedicated viewport-facing backend identity for Solid/Matcap/Preview paths.
 // It intentionally reuses the proven Vulkan raster implementation today so we
 // can keep existing capabilities while separating viewport concerns from the
@@ -39,9 +41,30 @@ private:
     void ensureParticleBillboardPipelines(const std::string& shaderDir);
     bool recordParticleBillboardCompaction(VkCommandBuffer cmd);
     void makeParticleBillboardCompactionVisible(VkCommandBuffer cmd);
-    void recordParticleBillboards(VkCommandBuffer cmd, const float viewProjGL[16],
-                                  const float viewGL[16], bool usingFrameRing);
+    uint32_t recordParticleBillboards(VkCommandBuffer cmd, const float viewProjGL[16],
+                                      const float viewGL[16], bool usingFrameRing,
+                                      ParticleBillboardFrameBuffer* rtVertices = nullptr);
     void destroyParticleBillboardResources(bool keepPipeline);
+#if defined(RT_PLAYER) && defined(_WIN32)
+    std::function<void(VkCommandBuffer)> prepareDirectRtBillboards(
+        uint32_t slot, uint32_t renderWidth, uint32_t renderHeight) override;
+    void releaseDirectRtBillboardTargets() override;
+    bool ensureDirectRtBillboardDepthPipeline(const std::string& shaderDir);
+    void destroyDirectRtBillboards();
+    struct DirectRtBillboards {
+        VkRenderPass pass = VK_NULL_HANDLE;
+        VkFramebuffer framebuffer = VK_NULL_HANDLE;
+        VkDescriptorSetLayout layout = VK_NULL_HANDLE;
+        VkDescriptorPool pool = VK_NULL_HANDLE;
+        VkDescriptorSet firstHit = VK_NULL_HANDLE;
+        VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
+        VkPipeline depthPipeline = VK_NULL_HANDLE;
+        VulkanRT::ImageHandle depth;
+        ParticleBillboardFrameBuffer vertices[VulkanRT::VulkanDevice::kFrameSlotCount];
+        uint32_t renderWidth = 0, renderHeight = 0;
+        std::chrono::steady_clock::time_point retryAfter{};
+    } m_rtBillboards;
+#endif
     ParticleBillboardFrameBuffer m_syncBillboardVertices;
     std::unique_ptr<RasterViewportFrameRing> m_rasterFrameRing;
     // A failed ring uses synchronous presentation only for a bounded recovery
@@ -159,6 +182,8 @@ public:
                                    const std::vector<Matrix4x4>& boneMatrices) override;
     bool updateRasterMeshFromMeshSoA(const std::string& nodeName, const TriangleMesh* mesh,
                                      const std::vector<uint32_t>* dirtyVertices = nullptr) override;
+    bool refitRasterMeshSoA(const std::string &nodeName, const TriangleMesh *mesh,
+                            const std::vector<uint32_t> *dirtyVertices, RasterRefitUploads *uploads);
     // Counts hinted refits so every Nth one re-runs the full diff as an audit.
     uint64_t m_soaRefitHintedCalls = 0;
 protected:

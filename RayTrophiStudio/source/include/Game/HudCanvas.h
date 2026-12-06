@@ -2,6 +2,7 @@
 
 #include "json.hpp"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -9,6 +10,7 @@
 
 struct ImDrawList;
 struct ImVec2;
+union SDL_Event;
 
 namespace Game {
 
@@ -29,6 +31,8 @@ struct HudWidget {
     std::string type = "text"; // text | progress_bar | interaction_prompt | crosshair | toast | button
     bool visible = true;
     std::string visible_expr;  // optional: "var" | "!var" | "scope:var" | "!scope:var"
+    std::string menu_page;
+    bool safe_area = false;
     std::string anchor = "top_left"; // 9-point: top/middle/bottom x left/center/right (or "center")
     float offset_x = 16.0f;
     float offset_y = 16.0f;
@@ -83,14 +87,41 @@ public:
 
     nlohmann::json snapshot() const;
     bool preview(float width, float height, const nlohmann::json *draft,
-                 nlohmann::json &output, std::string &error, float message_time_s = -1.0f) const;
+                 nlohmann::json &output, std::string &error, float message_time_s = -1.0f,
+                 const std::array<float, 4> &safe_insets = {},
+                 std::string_view menu_page = {}) const;
     nlohmann::json toAuthoredJson() const;
+    static nlohmann::json playerMenuTemplate();
+    static std::array<float, 4> safeRect(float width, float height,
+                                        const std::array<float, 4> &insets);
+    bool menuAction(std::string_view action, std::string &error);
+    bool routeMenuInput(const SDL_Event &event, bool blocked);
+    bool menuBlocksGameplay() const { return !menu_page_.empty(); }
+    std::uint64_t revision() const { return revision_; }
+    void resetMenu();
+    // Closes a menu after a cross-scene operation without reopening its main page.
+    void closeMenu();
 
 private:
+    struct MenuButton {
+        std::array<float, 4> bounds{};
+        std::string action;
+    };
     std::vector<HudWidget> widgets_;
     std::vector<HudToast> toasts_;
     std::uint64_t revision_ = 1;
+    std::string menu_page_;
+    std::string settings_origin_;
+    bool show_gameplay_hud_ = true;
+    bool has_main_ = false;
+    bool has_pause_ = false;
+    bool has_settings_ = false;
+    std::size_t menu_focus_ = 0;
+    mutable std::vector<MenuButton> menu_buttons_;
+    mutable std::array<float, 2> display_size_{};
 
+    void updateMenuPages();
+    bool widgetVisible(const HudWidget &widget, std::string_view page) const;
     static bool parseWidget(const nlohmann::json &j, HudWidget &out, std::string &error);
     static nlohmann::json serializeWidget(const HudWidget &w);
     static bool evaluateVisibleExpr(std::string_view expr);

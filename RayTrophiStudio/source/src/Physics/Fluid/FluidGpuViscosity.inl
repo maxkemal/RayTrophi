@@ -6,7 +6,8 @@ bool runGpuFluidViscosity(SimulationGridDomainState& state,
                           const std::vector<float>& fluid_mask_cpu,
                           int* out_sweeps_run,
                           Fluid::APICSolverStats* sparse_stats = nullptr,
-                          bool velocity_input_on_device = false) {
+                          bool velocity_input_on_device = false,
+                          bool skip_velocity_download = false) {
     if (out_sweeps_run) *out_sweeps_run = 0;
     auto& grid = state.grid;
     if (sparse_stats) {
@@ -79,9 +80,11 @@ bool runGpuFluidViscosity(SimulationGridDomainState& state,
     // with wall_slip=0 the walls then hold the fluid still, which is what a
     // static no-slip boundary means.
     static std::vector<float> svx_host, svy_host, svz_host;
-    const bool cached_statics = gpu_buffers.matter_model.enabled &&
+    const bool sv_cached = gpu_buffers.matter_model.enabled &&
+        gpu_buffers.matter_model.solid_vel_uploaded;
+    const bool nu_cached = gpu_buffers.matter_model.enabled &&
         gpu_buffers.matter_model.viscosity_statics_uploaded;
-    if (!cached_statics) {
+    if (!sv_cached) {
         if (svx_host.size() < cell_count) {
             svx_host.assign(cell_count, 0.0f);
             svy_host.assign(cell_count, 0.0f);
@@ -98,64 +101,70 @@ bool runGpuFluidViscosity(SimulationGridDomainState& state,
             std::fill(svy_host.begin(), svy_host.begin() + cell_count, 0.0f);
             std::fill(svz_host.begin(), svz_host.begin() + cell_count, 0.0f);
         }
-    
     }
 
     const std::size_t vx_bytes = grid.vel_x.size() * sizeof(float);
     const std::size_t vy_bytes = grid.vel_y.size() * sizeof(float);
     const std::size_t vz_bytes = grid.vel_z.size() * sizeof(float);
 
-    compute->beginTransferBatch();
-    bool ok =
-        (gpu_buffers.matter_model.enabled || velocity_input_on_device ||
-         compute->uploadBuffer(gpu_buffers.vel_x, grid.vel_x.data(), vx_bytes)) &&
-        (gpu_buffers.matter_model.enabled || velocity_input_on_device ||
-         compute->uploadBuffer(gpu_buffers.vel_y, grid.vel_y.data(), vy_bytes)) &&
-        (gpu_buffers.matter_model.enabled || velocity_input_on_device ||
-         compute->uploadBuffer(gpu_buffers.vel_z, grid.vel_z.data(), vz_bytes)) &&
-        // The RHS is the same field: GS starts from the pre-diffusion state and
-        // relaxes in place, so both copies begin identical.
-        (sparse || ((gpu_buffers.matter_model.enabled || velocity_input_on_device)
-            ? Fluid::copyMatterGpuFloat(*compute, gpu_buffers.vel_x,
-                gpu_buffers.scratch2_vel_x, static_cast<uint32_t>(grid.vel_x.size()))
-            : compute->uploadBuffer(gpu_buffers.scratch2_vel_x, grid.vel_x.data(), vx_bytes))) &&
-        (sparse || ((gpu_buffers.matter_model.enabled || velocity_input_on_device)
-            ? Fluid::copyMatterGpuFloat(*compute, gpu_buffers.vel_y,
-                gpu_buffers.scratch2_vel_y, static_cast<uint32_t>(grid.vel_y.size()))
-            : compute->uploadBuffer(gpu_buffers.scratch2_vel_y, grid.vel_y.data(), vy_bytes))) &&
-        (sparse || ((gpu_buffers.matter_model.enabled || velocity_input_on_device)
-            ? Fluid::copyMatterGpuFloat(*compute, gpu_buffers.vel_z,
-                gpu_buffers.scratch2_vel_z, static_cast<uint32_t>(grid.vel_z.size()))
-            : compute->uploadBuffer(gpu_buffers.scratch2_vel_z, grid.vel_z.data(), vz_bytes))) &&
-        // cell_count, NOT fluid_mask_cpu.size(): the caller's scratch is
-        // function-static and grow-only, so a smaller domain later in the same
-        // session would otherwise overflow its correctly-sized buffer.
-        Fluid::ActiveWindow::uploadPreparedMask(
-            *compute, gpu_buffers.fluid_mask, fluid_mask_cpu, cell_count,
-            gpu_buffers.fluid_mask_device_valid) &&
-        (cached_statics ||
-         compute->uploadBuffer(gpu_buffers.var_svx, svx_host.data(), cell_count * sizeof(float))) &&
-        (cached_statics ||
-         compute->uploadBuffer(gpu_buffers.var_svy, svy_host.data(), cell_count * sizeof(float))) &&
-        (cached_statics ||
-         compute->uploadBuffer(gpu_buffers.var_svz, svz_host.data(), cell_count * sizeof(float)));
-    // ★ Uploaded INSIDE the same batch, not after: the dispatch below reads it
-    // in the first sweep, and a field one transfer late would apply the previous
-    // step's substance layout to this step's velocities — a mismatch that shows
-    // up as the interface lagging the flow by a frame, which reads as "a bit
-    // soft" rather than as a synchronisation bug.
-    bool nu_uploaded = cached_statics && has_nu_field &&
-        gpu_buffers.substance_viscosity.valid();
-    if (!cached_statics && has_nu_field && gpu_buffers.substance_viscosity.valid()) {
-        nu_uploaded = compute->uploadBuffer(
-            gpu_buffers.substance_viscosity,
-            params.substance_viscosity->data(),
-            cell_count * sizeof(float));
-        ok = ok && nu_uploaded;
+    const bool need_vel_or_rhs =
+        (!gpu_buffers.matter_model.enabled && !velocity_input_on_device) || !sparse;
+    const bool need_mask = !gpu_buffers.fluid_mask_device_valid;
+    const bool need_nu = !nu_cached && has_nu_field && gpu_buffers.substance_viscosity.valid();
+    bool ok = true;
+    bool nu_uploaded = nu_cached && has_nu_field && gpu_buffers.substance_viscosity.valid();
+    if (need_vel_or_rhs || need_mask || !sv_cached || need_nu) {
+        compute->beginTransferBatch();
+        ok =
+            (gpu_buffers.matter_model.enabled || velocity_input_on_device ||
+             compute->uploadBuffer(gpu_buffers.vel_x, grid.vel_x.data(), vx_bytes)) &&
+            (gpu_buffers.matter_model.enabled || velocity_input_on_device ||
+             compute->uploadBuffer(gpu_buffers.vel_y, grid.vel_y.data(), vy_bytes)) &&
+            (gpu_buffers.matter_model.enabled || velocity_input_on_device ||
+             compute->uploadBuffer(gpu_buffers.vel_z, grid.vel_z.data(), vz_bytes)) &&
+            // The RHS is the same field: GS starts from the pre-diffusion state and
+            // relaxes in place, so both copies begin identical.
+            (sparse || ((gpu_buffers.matter_model.enabled || velocity_input_on_device)
+                ? Fluid::copyMatterGpuFloat(*compute, gpu_buffers.vel_x,
+                    gpu_buffers.scratch2_vel_x, static_cast<uint32_t>(grid.vel_x.size()))
+                : compute->uploadBuffer(gpu_buffers.scratch2_vel_x, grid.vel_x.data(), vx_bytes))) &&
+            (sparse || ((gpu_buffers.matter_model.enabled || velocity_input_on_device)
+                ? Fluid::copyMatterGpuFloat(*compute, gpu_buffers.vel_y,
+                    gpu_buffers.scratch2_vel_y, static_cast<uint32_t>(grid.vel_y.size()))
+                : compute->uploadBuffer(gpu_buffers.scratch2_vel_y, grid.vel_y.data(), vy_bytes))) &&
+            (sparse || ((gpu_buffers.matter_model.enabled || velocity_input_on_device)
+                ? Fluid::copyMatterGpuFloat(*compute, gpu_buffers.vel_z,
+                    gpu_buffers.scratch2_vel_z, static_cast<uint32_t>(grid.vel_z.size()))
+                : compute->uploadBuffer(gpu_buffers.scratch2_vel_z, grid.vel_z.data(), vz_bytes))) &&
+            // cell_count, NOT fluid_mask_cpu.size(): the caller's scratch is
+            // function-static and grow-only, so a smaller domain later in the same
+            // session would otherwise overflow its correctly-sized buffer.
+            (!need_mask || Fluid::ActiveWindow::uploadPreparedMask(
+                *compute, gpu_buffers.fluid_mask, fluid_mask_cpu, cell_count,
+                gpu_buffers.fluid_mask_device_valid)) &&
+            (sv_cached ||
+             compute->uploadBuffer(gpu_buffers.var_svx, svx_host.data(), cell_count * sizeof(float))) &&
+            (sv_cached ||
+             compute->uploadBuffer(gpu_buffers.var_svy, svy_host.data(), cell_count * sizeof(float))) &&
+            (sv_cached ||
+             compute->uploadBuffer(gpu_buffers.var_svz, svz_host.data(), cell_count * sizeof(float)));
+        // ★ Uploaded INSIDE the same batch, not after: the dispatch below reads it
+        // in the first sweep, and a field one transfer late would apply the previous
+        // step's substance layout to this step's velocities — a mismatch that shows
+        // up as the interface lagging the flow by a frame, which reads as "a bit
+        // soft" rather than as a synchronisation bug.
+        if (need_nu) {
+            nu_uploaded = compute->uploadBuffer(
+                gpu_buffers.substance_viscosity,
+                params.substance_viscosity->data(),
+                cell_count * sizeof(float));
+            ok = ok && nu_uploaded;
+        }
+        ok = compute->endTransferBatch() && ok;
+        if (!ok) return false;
     }
-    ok = compute->endTransferBatch() && ok;
-    if (!ok) return false;
     if (gpu_buffers.matter_model.enabled) {
+        gpu_buffers.matter_model.solid_vel_uploaded = true;
         gpu_buffers.matter_model.viscosity_statics_uploaded = true;
     }
 
@@ -216,7 +225,7 @@ bool runGpuFluidViscosity(SimulationGridDomainState& state,
     // "Ran" = at least one iteration; a domain with nothing to diffuse reports 0.
     const int sweeps = std::max(pcg_result.iterations, 1);
 
-    if (gpu_buffers.matter_model.enabled) {
+    if (gpu_buffers.matter_model.enabled || skip_velocity_download) {
         if (out_sweeps_run) {
             *out_sweeps_run = sweeps;
         }

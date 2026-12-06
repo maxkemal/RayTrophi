@@ -14,7 +14,7 @@ namespace AppRuntime {
 
 // Touch routing. SDL's synthetic mouse events are off (game touches go to the balloon input).
 // While the operator console is open (IPC only on Android) every finger is fed to ImGui as a
-// touch-screen mouse, with vertical drags turned into wheel scrolling. Otherwise the kid
+// touch-screen mouse, with vertical content drags turned into wheel scrolling. Otherwise the kid
 // launcher gets the touch while one of its screens is up, and during play every touch reaches
 // the game untouched.
 class PlayerOperatorTouch {
@@ -31,6 +31,18 @@ public:
         const float x = event.tfinger.x * width;
         const float y = event.tfinger.y * height;
         if (!playerConsoleOpen()) {
+            if (finger_) {
+                if (!scrolling_) {
+                    auto& io = ImGui::GetIO();
+                    io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+                    io.AddMouseButtonEvent(0, false);
+                }
+                if (event.type == SDL_FINGERUP && event.tfinger.fingerId == *finger_) {
+                    finger_.reset();
+                }
+                scrolling_ = true;
+                return true;
+            }
             return kidLauncherTouch(event, window);
         }
         // Menu open: consume everything.
@@ -38,6 +50,7 @@ public:
         if (event.type == SDL_FINGERDOWN && !finger_) {
             finger_ = event.tfinger.fingerId;
             scrolling_ = false;
+            dragging_window_ = playerOperatorTouchDragAt(x, y);
             start_x_ = last_x_ = x;
             start_y_ = last_y_ = y;
             io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
@@ -51,7 +64,7 @@ public:
         io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
         if (event.type == SDL_FINGERMOTION) {
             const float slop = 12.0f * playerOperatorScale() + 8.0f;
-            if (!scrolling_ && std::fabs(y - start_y_) > slop &&
+            if (!dragging_window_ && !scrolling_ && std::fabs(y - start_y_) > slop &&
                 std::fabs(y - start_y_) > 1.5f * std::fabs(x - start_x_)) {
                 // A vertical drag is a scroll, not a press: end the press away from any item so
                 // it does not click, then scroll the window under the finger.
@@ -85,6 +98,7 @@ public:
 private:
     std::optional<SDL_FingerID> finger_;
     bool scrolling_ = false;
+    bool dragging_window_ = false;
     float start_x_ = 0, start_y_ = 0, last_x_ = 0, last_y_ = 0;
 };
 

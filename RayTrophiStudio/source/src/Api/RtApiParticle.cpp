@@ -1260,6 +1260,7 @@ Result getFluidStepStats(const std::string& domain_id_or_name, FluidStepStats& o
     out.dispatch_calls = transfer.dispatch_calls;
     out.batch_end_calls = transfer.batch_end_calls;
     out.synchronize_calls = transfer.synchronize_calls;
+    out.fence_waits = transfer.fence_waits;
     out.upload_call_ms = transfer.upload_call_ms;
     out.download_call_ms = transfer.download_call_ms;
     out.dispatch_call_ms = transfer.dispatch_call_ms;

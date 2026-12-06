@@ -13,7 +13,8 @@ inline nlohmann::json serializeUpscaleSettings(const UpscaleSettings& settings) 
     return {{"mode", static_cast<int>(settings.mode)},
             {"quality", static_cast<int>(settings.quality)},
             {"sharpness", settings.sharpness},
-            {"rejection_reactive", settings.rejection_reactive}};
+            {"rejection_reactive", settings.rejection_reactive},
+            {"shading_history", settings.shading_history}};
 }
 
 inline UpscaleSettings deserializeUpscaleSettings(const nlohmann::json& renderSettings) {
@@ -53,6 +54,7 @@ inline UpscaleSettings deserializeUpscaleSettings(const nlohmann::json& renderSe
         throw std::invalid_argument("render_settings.upscale.sharpness must be finite in [0, 1]");
     }
     settings.rejection_reactive = entry->value("rejection_reactive", settings.rejection_reactive);
+    settings.shading_history = entry->value("shading_history", settings.shading_history);
     return settings;
 }
 

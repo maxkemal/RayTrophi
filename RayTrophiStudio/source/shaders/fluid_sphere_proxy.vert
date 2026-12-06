@@ -10,6 +10,10 @@ layout(set = 1, binding = 0, std430) readonly buffer CarrierPositions {
     PackedPosition positions[];
 };
 
+layout(set = 1, binding = 1, std430) readonly buffer PrevCarrierPositions {
+    PackedPosition prev_positions[];
+};
+
 layout(location = 0) noperspective out vec3 sphereNear;
 layout(location = 1) noperspective out vec3 sphereFar;
 layout(location = 2) flat out vec4 sphereCenterRadius;
@@ -27,7 +31,24 @@ layout(push_constant) uniform FluidSphereParams {
     uint parentCount;
     uint childrenPerParent;
     float sizeVariation;
+    float interpAlpha;
+    float teleportMaxDistSq;
 } pc;
+
+vec3 interpolatedParentPosition(uint parent) {
+    const PackedPosition packed = positions[parent];
+    const vec3 cur = vec3(packed.x, packed.y, packed.z);
+    if (pc.interpAlpha >= 0.9999) {
+        return cur;
+    }
+    const PackedPosition prev = prev_positions[parent];
+    const vec3 before = vec3(prev.x, prev.y, prev.z);
+    const vec3 delta = cur - before;
+    if (dot(delta, delta) > pc.teleportMaxDistSq) {
+        return cur;
+    }
+    return before + delta * pc.interpAlpha;
+}
 
 uint proxyHash(uint value) {
     value ^= value >> 16u;
@@ -63,10 +84,7 @@ vec3 childOffset(uint parent, uint child, uint count) {
         direction = proxyPairDirection(parent, pair + 1u);
     }
 
-    const vec3 parentPosition = vec3(
-        positions[parent].x,
-        positions[parent].y,
-        positions[parent].z);
+    const vec3 parentPosition = interpolatedParentPosition(parent);
     const float supportRadius = pc.spreadRadius * 2.5;
     vec3 weightedDelta = vec3(0.0);
     float weightSum = 0.0;
@@ -78,10 +96,7 @@ vec3 childOffset(uint parent, uint child, uint count) {
                 continue;
             }
             const uint candidate = side == 0u ? parent - step : parent + step;
-            const vec3 candidatePosition = vec3(
-                positions[candidate].x,
-                positions[candidate].y,
-                positions[candidate].z);
+            const vec3 candidatePosition = interpolatedParentPosition(candidate);
             const vec3 delta = candidatePosition - parentPosition;
             const float distanceSquared = dot(delta, delta);
             if (distanceSquared <= 1e-8 ||
@@ -138,8 +153,7 @@ void main() {
         gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
         return;
     }
-    const PackedPosition packed = positions[parent];
-    const vec3 center = vec3(packed.x, packed.y, packed.z) +
+    const vec3 center = interpolatedParentPosition(parent) +
         childOffset(parent, child, children);
     const float childRadius = pc.childRadius *
         childVariationScale(parent, child, children);

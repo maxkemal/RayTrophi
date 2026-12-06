@@ -1,0 +1,25 @@
+{
+  "id": "sfxmint_park_morning_forest",
+  "name": "Morning Mountain Pine Forest",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "ambience",
+  "format": "wav",
+  "entry": "sfxmint-growth-a3585cc018b5ba7237b35d4f-part-1-v1.wav",
+  "license": "CC0-1.0",
+  "source": "https://sfxmint.com/sounds/morning-mountain-pine-forest",
+  "author": "SFXMint",
+  "tags": [
+    "forest",
+    "ambience",
+    "park",
+    "cc0",
+    "generated"
+  ],
+  "version": 1,
+  "duration": 10.0,
+  "channels": 2,
+  "sampleRate": 44100,
+  "loopSuitable": false
+}

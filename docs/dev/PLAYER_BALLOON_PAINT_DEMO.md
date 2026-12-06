@@ -265,3 +265,152 @@ python scripts/test/rt_balloon_jolt_motion_ipc.py --exercise-disposable --expect
 Dağıtımdaki Pastel Paint Workshop açıkken testi çalıştırın. Görsel kontrolde
 bir balonu diğerinin üstünde bırakıp teması ve savrulmayı da gözleyin.
 
+## Park kelebekleri
+
+Yakındaki üç ayrı, aynı taç yaprağı rengindeki çiçek 0,85 oyun saniyesi
+içinde boya temasıyla blob yaparsa o renk için bir kelebek havalanır. Üç
+çiçeğin birbirine yatay uzaklığı en fazla 0,95 m olabilir. Bir bukette farklı
+renkler bulunabilir. Çiçeğin ilk açılışı ve kutlama dalgası tetikleyici sayılmaz.
+
+Kelebek parkta yaklaşık 5–6,5 saniye boyunca yay çizerek gezer ve aynı
+renkteki başka bir açmış çiçeğe konar. Hedef iniş sırasında blob yaparsa
+aynı kelebek bir ek tur atar. Konduktan sonra çiçeğe gelen yeni boya teması
+onu yeniden havalandırır. Park sıfırlandığında veya çiçekler kapatıldığında
+kelebekler de sıfırlanır.
+
+Full RT'de kelebek gövdesi ve kanatları nesne dönüşümü olarak aynı kare
+grubuna girer. Taç yaprak geometrisi değişirken mevcut düz mesh BLAS'ları
+yerinde güncellenir. Dönüşümler ve güncellenen sınırlar sahne TLAS'ına
+bir kez gönderilir. Geometri yerinde güncellemeyi desteklemezse sahne
+yeniden kurulur. Player `runtime.simulation` içindeki
+`direct_rt_transform_batches`, `direct_rt_blas_refit_nodes` ve
+`direct_rt_geometry_rebuilds` sayaçları bu yolları ayrı ölçer.
+Full RT açıkken raster mesh'leri güncellenmez. Fast Raster'a dönüş,
+güncel sahneden raster geometriyi bir kez hazırlar.
+
+Birbirine yakın uçuşlar turun ortasında gevşekçe toplanır. Kelebekler
+aralarında mesafe bırakıp kendi çiçeklerine doğru dağılır. Ayrı çiçek
+gruplarında yeni üçlüler oluştukça aynı renkte başka kelebekler çıkabilir.
+Park genelinde aynı anda en fazla 16 kelebek, bir renkte en fazla iki kelebek olur.
+
+Damla efekti için var olan örneklenmiş CPU izleri zemine yakın teması
+hesaplar. Boya teması çiçek demetini blob hareketiyle açar. Son temastan 6
+oyun saniyesi sonra demet üç saniyede yeniden tomurcuk görünümüne döner.
+`park_life.flower_open_seconds` bu bekleme süresini verir.
+Taç yapraklar kendi kökleri çevresinde içeri kıvrılır. Sap, yapraklar ve
+çiçek göbeği aynı ölçüde kalır. Yeni boya teması, taç yaprakları açarken
+mevcut blob esnemesini oynatır.
+Kapalı pozun yumuşak normalleri, çiçek şablonu hazırlanırken katlanmış
+üçgenlerden bir kez hesaplanır. Geçişte açık ve kapalı poz normalleri
+arasında var olan karışım kullanılır.
+Kelebeğin konduğu veya iniş için seçtiği demet açık kalır. Konan kelebek
+ayrıldığında demetin süresi yeniden başlar.
+
+Boya bir tomurcuğu açtığında veya kapanan demeti tekrar açtığında, yataktan
+0,22 saniyelik konumsal yaprak hışırtısı gelir. Aynı yatakta 0,9 saniye
+içindeki açılışlar tek ses kullanır. Açık demetin blob hareketi ve kapanış
+sessizdir. Ses kaynağı `game_design.balloon_demo.park_life.flower_open_sound`
+alanından seçilir. `park_life.opening_sound` çalınan ses sayısını ve
+yatak başına sayaçları, `sample_beds` ise örnek konumların yataklarını verir.
+
+Aynı teması Python ve IPC üzerinden bir dünya koordinatıyla uygulayabilirsiniz.
+Geçerli fakat çiçekten uzak bir temas atlanır. Hazırlanmamış park, devre dışı
+çiçekler veya sonlu üç sayıdan oluşmayan konum hata verir.
+
+```python
+rt.paint.wet_demo("park_life", {"action": "paint_contact", "position": [x, y, z]})
+```
+
+IPC'de `paint.wet_demo` için `operation="park_life"` ve aynı nesne
+`config` olarak gönderilir. Konumları `park_life.sample_positions` ve
+uçuş başladığında `park_life.butterflies[].target_ground_position` sağlar.
+`butterflies` her kelebeğin `id` değerini, rengini, uçuş ve konma durumunu,
+hedefini ve ek tur sayısını gösterir. `color_index` parkın taç yaprağı
+paletine, `butterfly_capacity` parkın toplam sınırına karşılık gelir.
+`butterfly_color_capacity` aynı renk için sınırı verir.
+
+`park_life.petal_fold` son oyun adımındaki güncellenen yama ve tepe
+noktası sayılarını (`updated_patches`, `updated_vertices`) ve geometri
+güncellendikçe ilerleyen `revision` değerini verir. Açılma ve kapanma dışındaki
+blob hareketi yalnızca mevcut nesne dönüşümünü kullanır. Fast Raster,
+değişen çiçek yamalarının mevcut vertex tamponlarını günceller.
+Küçük aktarımlar aynı Vulkan komut tamponunda gönderilir. Ölçüm
+`raster_refit_total_ms` sayacından bu işlemin CPU ve bekleme süresini
+alır. `raster_refit_nodes` güncellenen düğüm sayısını verir. Render kare
+süresi ve bir saniyelik oyun güncellemesi ortalaması ayrı raporlanır.
+
+Fast Raster maliyeti için, her derlemede aynı deneme sahnesi, kamera ve
+çözünürlüğü kullanın. Bu komut parkı sıfırlar, açılma ve kapanmayı açık ve
+kapalı bekleme aralıklarıyla karşılaştırır.
+
+```powershell
+python -B scripts/test/rt_park_flower_raster_ipc.py --exercise-disposable
+```
+
+6 Aralık 2026 canlı ölçümü, 1920×1080 Fast Raster, 12 saniyelik önceki
+Player derlemesi. Boya yüzeyi değiştirilmeden 5 yatağa temas verildi ve en
+fazla 17 yama aynı anda animasyondaydı. Medyan render 0,56 ms sabit,
+0,65 ms açılırken ve 0,68 ms kapanırken ölçüldü. Kapanışla çakışan bir
+saniyelik pencerelerde oyun güncellemesi medyanı 15,68 ms, sabit evrede
+1,06 ms oldu. 138 çizim ve 191.565 üçgen sabit kaldı. 131 raster refit
+gerçekleşti. Tam raster geometri kurulumu sayacı artmadı.
+
+Derlenmiş yerel Player'da bir deneme Boyama Odası açın ve ayrı terminalde
+aşağıdaki testi çalıştırın. Studio'da açık deneme sahnesini kullanmak için
+`--studio` ekleyin. Test parkı sıfırlar.
+
+```powershell
+python scripts/test/rt_park_butterflies_ipc.py --exercise-disposable
+```
+
+Görsel kontrolde balonu çiçek yatağının yakınında patlatın. Uçuş ve kanat
+çırpışını, grubun yaklaşmasını ve dağılmasını, hedef hareket ettiğinde ek
+turu ve konduğu yere boya geldiğinde yeniden havalanmayı gözleyin.
+
+Aynı sahne ve çözünürlükte uçuş yükünü ölçmek için Fast Raster ve Full RT
+modlarında ayrı ayrı çalıştırın. Çıktı aynı açık çiçeklerle, park boşken ve
+en yoğun uçuş anında kare maliyetini karşılaştırır.
+
+```powershell
+python scripts/test/rt_park_butterflies_ipc.py --exercise-disposable --profile
+```
+
+Daha geniş bir boya dalgasıyla tepe yükünü görmek için `--dense` ekleyin.
+
+## Park kuşu
+
+Mantar, kapı, ev veya kaydırakta nesnenin geçerli boya teksellerinin yarısından
+fazlası boyanınca kuş sıraya alınır. Kuş o nesnenin tepesine konduğunda 3B
+ötüş çalar. Bir nesne tur başına bir ziyaret alır. Durumu ve nesne oranlarını
+`park_life.birds` döndürür. Kapı hazırlanırken kendi boya yüzeyi ve
+çarpıştırıcısı eklenir.
+
+Kuşun konma ötüşü SFXMint `Sparrow Quick Bird Chirping 57` kaydının
+mono kopyasıdır. `Distant Bird Chirping 05` alternatif kaynak,
+`Morning Mountain Pine Forest` ise ses arşivinde kalır. İki kuş kaydı CC0
+lisansıyla Gizli Resimler ve Boyama Atölyesi sahnelerinden erişilebilir.
+Konma ötüşünü seçen alan
+`game_design.balloon_demo.park_life.bird_sound` değeridir.
+
+`game_design.balloon_demo.park_life.ambience_sound`, park hazırlanırken bir
+kez başlatılan stereo fon kaynağını seçer. Bu kaynak konumsal olmamalı ve
+`loop` açık olmalıdır. Gizli Resimler ve Boyama Atölyesi'nden stereo fon
+kaynağı ve sahne kopyaları çıkarıldı. `park_life.ambience` seçili `source` kimliğini,
+başlatma sonucunu (`started`) ve varsa `error` değerini bildirir. Başlatma
+hatası sahne yüklemesini durdurmaz. Player'da sahneyi açtıktan sonra bu
+salt okunur test otomatik fonun kapalı olduğunu denetler. Otomatik fon
+bağlanan bir sahnede bayrak kaldırılır ve kayıt süresi aşılana kadar beklenir.
+
+```powershell
+python -B scripts/test/rt_park_ambience_ipc.py --expect-disabled
+```
+
+```powershell
+python scripts/test/rt_park_life_ipc.py --exercise-disposable
+```
+
+Greaseball kaydının orijinal WAV'ı edinilirse önceki 29. saniye ötüşü
+`scripts/assets/install_park_bird_chirp.py` ile hazırlanabilir.
+Sahne ses kimlikleri AudioService'in sayacından alınır. Kurucu,
+`audio_asset_<sayı>` ve `audio_source_<sayı>` biçimlerini kullanır ve
+dağıtım ayarındaki kuş sesi referansını da günceller.

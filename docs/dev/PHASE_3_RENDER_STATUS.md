@@ -50,6 +50,123 @@ offers the same selector.
   matching render and display extents on eligible moving RT frames. First activation
   may wait for the RT pipeline to compile.
 
+## Player Full RT sample cost
+
+For an A/B run, open the same moving scene in Windows Player, select Full
+Vulkan RT, keep the camera, resolution and bounce budget fixed, and turn
+FSR off. Use `--svgf` to enable two à-trous passes for both readings.
+Without this flag, turn SVGF off for the raw comparison. From a separate
+terminal run:
+
+```powershell
+python -B scripts/test/rt_player_sample_cost_ipc.py --svgf --leave-at 2
+```
+
+The script compares fixed 1 and 2 spp using 64 camera RT GPU timestamps per
+setting. It reports RT frames per second, median GPU milliseconds per frame,
+and the median difference. Omit `--leave-at 2` to restore the previous
+sample setting. The sample change also restarts accumulation, so keep the
+scene animated throughout both measurements.
+
+`render.set_rt_sampling` takes `samples_per_frame` equal to 1, 2, or null.
+Both fixed counts disable adaptive skipping during the measurement. Null
+restores the normal policy. The override is session-only. `render.rt_sampling`
+reports the request and the sample count used by the last submitted frame.
+Python exposes the same operations as `rt.render.set_rt_sampling` and
+`rt.render.rt_sampling`. The two-sample frame records two ray dispatches
+before one SVGF invocation, tone map and presentation. SVGF receives the
+accumulated radiance and variance from both samples and the geometry,
+motion and gloss guides from the first. The camera RT timestamp covers the
+two dispatches and their intervening GPU barrier. The script reports SVGF
+GPU time separately when available.
+
+## SVGF shading history
+
+SVGF keeps geometry reprojection and uses a separate test for shading that
+has changed on a tracked surface. Triangle hits provide a gloss guide from
+the resolved roughness, specular and clearcoat. Neighboring pixels on the
+same surface must support a luminance change before the shader shortens
+history. The test responds to both edges of a moving shadow, including on
+stationary receivers. Confirmed changes also limit spatial feedback into
+the next frame so that a blurred edge is not repeatedly accumulated.
+
+After restarting Player to load the updated shaders, reproduce the same
+camera view at 1920×1080, Bounce 2, FSR off, SVGF on with two à-trous passes
+and history limit 8. Check the leading and trailing reflection and shadow
+edges while the balloons move. Check a nearby stable surface at the same
+time for new noise or flicker. Compare the SVGF GPU time and RT FPS to the
+previous shader at the same settings. Motion-vector debug colors still
+describe surface movement.
+
+## Player Debug HUD and Native AA history
+
+The full Debug HUD shows the active render path, effective AA mode, and the
+scene input and AA result sizes. The viewport and window sizes are separate.
+The HUD polls the presentation, upscale and raster TAA status without
+synchronizing the GPU. When FSR pauses on a settled RT view, it shows the
+native-resolution fallback.
+
+Full RT Native AA on raw input uses a transparency and composition mask
+to reduce old shading locks where a same-surface reflection or shadow has
+changed coherently. Current luminance is saved before FSR, and the previous
+luminance sample is reprojected using surface motion and the jitter delta.
+Geometric rejections still drive the existing reactive mask. The new mask
+is absent on raster, reduced-resolution FSR modes and SVGF input.
+
+At 1920×1080, Bounce 2, 1 spp and SVGF off, compare
+`render.set_upscale(shading_history=false)` and `shading_history=true`
+along the same camera path. Both should report equal source and destination
+extents with Native AA. Look for reflection and moving-shadow trails, noise
+on stable surfaces, and compare `render.upscale_stats` GPU times. In a
+separate HUD check, compare Full RT Native AA, one reduced FSR quality and
+raster TAA. Verify the HUD matches IPC in a narrow and wide window, at
+supported UI scales, and after toggling it with F1 and switching the render
+mode with the Player controls. The shipping debug HUD uses the same status
+the IPC checks exercise.
+
+## RT surface fill lighting
+
+Full RT surface lighting evaluates every unshadowed directional light at
+each shaded surface point and samples one light from the remaining set.
+The remaining-light probability excludes the fills. The fills retain their
+authored angular spread and skip visibility and volume-shadow rays. This
+applies to triangle surfaces, dielectric interfaces and shaded fluid
+isosurfaces.
+
+For the balloon room comparison, use 1920×1080, Bounce 2, 1 spp, FSR Native AA,
+SVGF off, and the same `shading_history` setting. Confirm the light list
+contains one shadowed and one unshadowed directional light. Compare the
+same camera path before and after restarting Player with the new shaders.
+Record the RT trace time and check noise near the shadow boundary and in
+indirectly lit areas. A shadowed light can be evaluated more often now,
+so measure its GPU cost alongside the image.
+
+## Full RT billboard overlay and wet paint cost
+
+Windows Player draws the scene's existing particle billboards after Full RT
+tone mapping. The overlay uses the same host and GPU particle data, appearance
+lookups, blend order and compaction as raster. The overlay seeds depth from
+the RT first-hit image so walls and opaque objects occlude the particles.
+Fluid sphere instances remain in their existing geometry path.
+
+After the Player build, run the same balloon room camera in Full RT at
+1080p, Bounce 2, 1 spp and the intended AA/SVGF settings. Pop balloons during
+the Burst window and let the painted room run during the final window:
+
+```powershell
+pwsh -File scripts/test/Measure-PlayerGpuPasses.ps1 -FullRT -IdleSeconds 5 -BurstSeconds 8 -PaintedSeconds 5
+```
+
+The probe reports RT frames per second plus camera RT, SVGF filtering,
+particle compute and wet paint GPU times separately. The camera RT capture
+has up to 64 timestamps per phase. Without `-PopBalloons` the probe does not
+pop balloons itself. During the burst confirm that
+`viewport.get_presentation_status.direct_rt_billboard_draws` increases,
+visible spray is occluded by opaque objects and the draws return to zero
+when particles expire. Compare raster vs Full RT, resize at least once
+with the effect active, and check capture includes the same particles as
+direct presentation.
+
 Skinned RayFusion BLAS refits hash the palette entries referenced by each
 tracked raster mesh. Explicit Hybrid uses an eight-refit round-robin limit and
 a two-millisecond host recording target per raster frame. Work is submitted

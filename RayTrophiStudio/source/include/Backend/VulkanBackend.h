@@ -1448,7 +1448,8 @@ public:
                                  const std::function<void(VkCommandBuffer)>& beforeTonemap = {},
                                  const std::function<void(VkCommandBuffer)>& afterTonemap = {},
                                  uint32_t renderWidth = 0, uint32_t renderHeight = 0,
-                                 bool readback = true);
+                                 bool readback = true, uint32_t traceSamples = 1,
+                                 bool ldrColorWrites = false);
     bool waitFrameSlot(uint32_t slot, uint64_t timeoutNs = UINT64_MAX);
     // Updates the persistent tonemap descriptor set with new image views. Caller MUST
     // ensure no in-flight submission references the previous binding (drain fences first).
@@ -2382,6 +2383,8 @@ public:
     // can't reach it). Used by the physics per-mesh deform refit for rigid-on-flat. Returns false
     // (mesh/BLAS not found, or not an indexed solo BLAS) so the caller can fall back to a rebuild.
     bool refitFlatMeshBLAS(const std::string& nodeName);
+    // Refresh existing flat BLASes. The frame owner must refresh the TLAS once afterwards.
+    bool refitFlatMeshBlasBatch(const std::vector<std::string> &nodes);
     bool updateRasterMeshFromTriangles(const std::string& nodeName,
                                        const std::vector<std::shared_ptr<Triangle>>& triangles);
     // Refit a flat (direct SoA) mesh's raster vertices straight from its DNA SoA — no per-face
@@ -2500,6 +2503,9 @@ public:
     void setPresentationTier(RenderPresentationTier tier);
     nlohmann::json presentationStatus() const;
     bool wantsDirectRtPresentation() const;
+    void setDirectRtSamplesPerFrame(uint32_t samples);
+    uint32_t directRtSamplesPerFrame() const { return m_directRtSamplesPerFrame; }
+    uint32_t lastDirectRtSamplesPerFrame() const { return m_lastDirectRtSamplesPerFrame; }
     bool hasDirectRtGeometry() const;
     void enterDirectRtPresentation();
     bool directRtPresenting() const { return m_directRtPresenting; }
@@ -2793,14 +2799,14 @@ protected:
 
 
 
-    bool prepareRealtimeDenoiser();
+    bool prepareRealtimeDenoiser(int sample);
 
 
     void syncUpscaleFrame(uint32_t width, uint32_t height, bool resourcesReady);
     void releaseUpscaleResources();
     bool upscaleSlotValid(uint32_t slot) const;
     bool submitRealtimeTrace(uint32_t slot, uint32_t width, uint32_t height,
-        const std::function<void(VkCommandBuffer)>& prepass);
+        const std::function<void(VkCommandBuffer)>& prepass, uint32_t& traceSamples);
 
     // RayFusion probe field, step 1a. The producer is still the sky bake; only
     // the pipe the ambient value travels through has changed.
@@ -3119,6 +3125,7 @@ protected:
         struct FluidSphereProxySlot {
             VkDescriptorSet set = VK_NULL_HANDLE;
             uint64_t positionBuffer = 0;
+            uint64_t prevPositionBuffer = 0;
         };
         std::vector<FluidSphereProxySlot> fluidSphereProxySlots;
         std::vector<FluidSphereProxyDraw> fluidSphereProxyDraws;
@@ -3398,12 +3405,18 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     // is safe because both submissions go to the same queue in order.
     VulkanRT::ImageHandle m_tonemappedImage;
     bool m_directRtPresenting = false;
+    uint32_t m_directRtSamplesPerFrame = 0;
+    uint32_t m_lastDirectRtSamplesPerFrame = 0;
     std::string m_directRtFailure;
     uint64_t m_directRtFrames = 0;
     uint64_t m_directRtReadbacks = 0;
     bool directRtCaptureRequested() const;
     bool ensureTonemappedReadbackBuffers(uint32_t width, uint32_t height);
     void retireDirectRtImage();
+    virtual std::function<void(VkCommandBuffer)> prepareDirectRtBillboards(
+        uint32_t, uint32_t, uint32_t) { return {}; }
+    virtual void releaseDirectRtBillboardTargets() {}
+    uint32_t m_directRtBillboardDraws = 0;
     void publishDirectRtImage();
     VulkanRT::BufferHandle m_tonemappedStagings[2];
     bool m_tonemappedSlotInFlight[2] = {false, false};
@@ -3958,7 +3971,8 @@ private:
     };
     std::unordered_map<uint32_t, SoloIndexedMeshInfo> m_soloBlasIndexedMesh;
     // Re-reads a solo indexed BLAS's mesh SoA and MODE_UPDATE-refits it (no 3N gather).
-    bool refitIndexedSoloBLAS(uint32_t blasIndex);
+    bool refitIndexedSoloBLAS(uint32_t blasIndex, bool refreshTlas = true);
+    bool refitFlatMeshBLAS(const std::string &nodeName, bool refreshTlas);
     // *** CPU mirror for that refit. It REPLACES the two full-size temporaries
     //   the refit used to allocate and free on EVERY sculpt dab, and it is what
     //   lets the refit upload only the vertex range that actually moved.

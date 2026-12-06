@@ -5,6 +5,7 @@
 #include "UI/TemplateHubUI.h"
 #include "ProjectManager.h"
 #include "Api/RtApi.h"
+#include "Api/RtApiTemplateBundle.h"
 
 namespace {
 
@@ -137,10 +138,24 @@ bool dispatchTemplateIpc(const std::string& method, const nlohmann::json& params
         }
         const std::string id = params["id"].get<std::string>();
         const std::string policy_name = params.value("conflict_policy", "reject");
-        out_result = enqueue([id, policy_name](UIContext&) {
+        if (params.contains("destination") && !params["destination"].is_string()) {
+            out_result = json{{"__error", "destination must be a string"},
+                              {"code", "invalid_parameter"}};
+            return true;
+        }
+        const auto destination = params.value("destination", std::string());
+        out_result = enqueue([id, policy_name, destination](UIContext&) {
             rtapi::TemplateOpenInfo info;
-            (void)rtapi::openTemplate(id, policy_name, info);
-            return openInfoJson(info);
+            std::string projectPath;
+            std::vector<std::string> scenes;
+            (void)rtapi::openTemplateAtDestination(
+                id, policy_name, destination, info, projectPath, scenes);
+            auto result = openInfoJson(info);
+            if (!projectPath.empty()) {
+                result["project_path"] = projectPath;
+                result["created_scenes"] = scenes;
+            }
+            return result;
         });
         return true;
     }

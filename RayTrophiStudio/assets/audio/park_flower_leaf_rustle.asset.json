@@ -1,0 +1,28 @@
+{
+  "id": "park_flower_leaf_rustle",
+  "name": "Park - Flower Leaf Rustle",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "nature",
+  "format": "wav",
+  "entry": "park_flower_leaf_rustle.wav",
+  "description": "Short procedural plant rustle for the first opening of a flower bed.",
+  "license": "MIT",
+  "source": "",
+  "author": "RayTrophi",
+  "tags": [
+    "park",
+    "flower",
+    "leaf",
+    "rustle",
+    "one-shot",
+    "mono",
+    "procedural"
+  ],
+  "version": 1,
+  "duration": 0.22,
+  "channels": 1,
+  "sampleRate": 44100,
+  "loopSuitable": false
+}

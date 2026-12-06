@@ -41,6 +41,14 @@ void setTimelineMode(UIContext& context, bool timeline_mode) {
         return;
     }
     drain(context);
+    if (timeline_mode) {
+        auto& sim_compute = context.scene.simulation_world.compute();
+        for (auto& sys : context.scene.particle_systems) {
+            if (sys.runtime) {
+                sys.runtime->syncAllDomainsToHost(&sim_compute);
+            }
+        }
+    }
     context.scene.releaseScriptPhysicsClaim(SceneData::SimDriver::User);
     g_sim_timeline_mode = timeline_mode;
     context.renderer.resetCPUAccumulation();

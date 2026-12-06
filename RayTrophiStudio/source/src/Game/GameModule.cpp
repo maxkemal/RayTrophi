@@ -10,6 +10,7 @@
 #include "Game/GameSession.h"
 #include "Game/GameSimBridge.h"
 #include "Game/HudCanvas.h"
+#include "Game/ModuleInspector.h"
 #include "Matrix4x4.h"
 #include "Transform.h"
 #include "TriangleMesh.h"
@@ -18,10 +19,127 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
 #include <set>
 #include <vector>
 
 namespace Game {
+
+namespace {
+
+using InspectorJson = nlohmann::json;
+
+std::map<std::string, ModuleInspector> &inspectors() {
+    static std::map<std::string, ModuleInspector> registered;
+    return registered;
+}
+
+bool readInspector(const ModuleInspector &inspector, const SceneData &scene,
+                   InspectorJson &values, std::string &error) {
+    if (!inspector.read(scene, values, error)) {
+        return false;
+    }
+    for (const auto &field : inspector.fields) {
+        if (!values.is_object() || !values.contains(field.id) || !values[field.id].is_boolean()) {
+            error = "module did not provide its Inspector field: " + field.id;
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+bool registerModuleInspector(ModuleInspector inspector, std::string &error) {
+    if (inspector.id.empty() || inspector.label.empty() || inspector.fields.empty() ||
+        !inspector.read || !inspector.apply) {
+        error = "invalid module Inspector registration";
+        return false;
+    }
+    std::set<std::string> ids;
+    for (const auto &field : inspector.fields) {
+        if (field.id.empty() || field.label.empty() || !ids.insert(field.id).second) {
+            error = "invalid or duplicate module Inspector field: " + field.id;
+            return false;
+        }
+    }
+    const auto id = inspector.id;
+    if (!inspectors().try_emplace(id, std::move(inspector)).second) {
+        error = "duplicate module Inspector: " + id;
+        return false;
+    }
+    return true;
+}
+
+InspectorJson moduleInspectorStatus(const SceneData &scene) {
+    const auto &modules_registry = registry();
+    auto modules = InspectorJson::array();
+    for (const auto &[id, inspector] : inspectors()) {
+        if (!modules_registry.isModuleEnabled(id)) {
+            continue;
+        }
+        auto fields = InspectorJson::array();
+        for (const auto &field : inspector.fields) {
+            fields.push_back({{"id", field.id}, {"type", "boolean"}, {"label", field.label},
+                              {"description", field.description}});
+        }
+        InspectorJson values = InspectorJson::object();
+        std::string message;
+        const bool available = readInspector(inspector, scene, values, message);
+        modules.push_back({{"id", id}, {"label", inspector.label}, {"fields", std::move(fields)},
+                           {"available", available}, {"message", message},
+                           {"values", available ? std::move(values) : InspectorJson::object()}});
+    }
+    return {{"modules", std::move(modules)}};
+}
+
+bool editModuleInspector(SceneData &scene, const std::string &module, const InspectorJson &patch,
+                         InspectorJson &before, InspectorJson &after, std::string &error) {
+    const bool enabled = registry().isModuleEnabled(module);
+    const auto found = inspectors().find(module);
+    if (found == inspectors().end() || !enabled) {
+        error = "Inspector unavailable for module: " + module;
+        return false;
+    }
+    if (!patch.is_object() || patch.empty()) {
+        error = "values must be a nonempty object";
+        return false;
+    }
+    const auto &inspector = found->second;
+    auto values = InspectorJson::object();
+    if (!readInspector(inspector, scene, values, error)) {
+        return false;
+    }
+    before = InspectorJson::object();
+    after = InspectorJson::object();
+    for (const auto &[id, proposed] : patch.items()) {
+        const auto field = std::find_if(inspector.fields.begin(), inspector.fields.end(),
+            [&id](const ModuleInspectorToggle &toggle) { return toggle.id == id; });
+        if (field == inspector.fields.end()) {
+            error = "unknown module Inspector field: " + id;
+            return false;
+        }
+        if (!proposed.is_boolean()) {
+            error = id + " must be a boolean";
+            return false;
+        }
+        if (proposed != values[id]) {
+            before[id] = values[id];
+            after[id] = proposed;
+        }
+    }
+    return after.empty() || inspector.apply(scene, after, error);
+}
+
+bool restoreModuleInspector(SceneData &scene, const std::string &module,
+                            const InspectorJson &patch, std::string &error) {
+    const auto found = inspectors().find(module);
+    if (found == inspectors().end()) {
+        error = "unregistered module Inspector: " + module;
+        return false;
+    }
+    return found->second.apply(scene, patch, error);
+}
 
 bool ModuleRegistry::registerHooks(ModuleHooks hooks, std::string &error) {
     if (hooks.module.empty()) {
@@ -973,7 +1091,8 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                 {"gesture.stomp", "gesture.arms_up", "gesture.reach", "contact", "zone.enter",
                  "zone.exit", "coverage.threshold", "timer", "session.state", "interaction.door",
                  "interaction.use", "entity.damaged", "entity.died", "timer.fired", "game.win",
-                 "game.lose", "game.restart", "hud.toast", "hazard.fire", "fluid.submerged",
+                 "input.pressed", "input.released", "hud.started",
+                 "game.lose", "game.restart", "hud.toast", "hazard.fire", "hazard.fire_exit", "fluid.submerged", "fluid.surfaced",
                  "structure.melted", "anim.footstep", "physics.impact", "scene.load_requested",
                  "npc.spotted", "npc.lost_target", "npc.reached"},
                 std::move(actions));

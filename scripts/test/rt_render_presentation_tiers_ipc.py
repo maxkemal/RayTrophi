@@ -5,11 +5,10 @@ Run this script from a separate terminal while the target application is open:
     python scripts/test/rt_render_presentation_tiers_ipc.py
     python scripts/test/rt_render_presentation_tiers_ipc.py --player
 
-The test does not launch either application, build anything, or save a scene.
-It exercises the shared viewport service and restores the legacy automatic tier
-before returning.  Hardware support is intentionally treated as a capability,
-not as proof that a requested tier can become the active presentation path:
-``hybrid_rayfusion_rt`` and ``full_vulkan_rt`` may fall back to a lower tier.
+Studio exercises tier selection and reports hardware fallbacks.
+Player verifies Fast Raster at entry, permits transient advanced RT requests through
+both presentation setters (with hardware fallback), and restores Fast Raster before
+returning. Neither setter's RT selection is a persisted startup preference.
 """
 
 from __future__ import annotations
@@ -55,6 +54,47 @@ def _set_and_read(client: rt_ipc.RtIpc, tier: str) -> dict:
     return current
 
 
+def _verify_player(client: rt_ipc.RtIpc) -> None:
+    def check_raster(label: str) -> None:
+        status = _status(client, label)
+        assert status["requested_tier"] == status["active_tier"] == "fast_raster", status
+        assert not status["direct_rt_presenting"] and not status["rayfusion_scene_as"], status
+
+    check_raster("startup")
+    _set_and_read(client, "fast_raster")
+
+    # These are explicit, transient testing paths. A device without the required
+    # Vulkan capabilities may report a fallback tier, but each request must be
+    # accepted and the fallback must explain why it was needed.
+    for tier in ("hybrid_rayfusion_rt", "full_vulkan_rt"):
+        status = _set_and_read(client, tier)
+        assert status["active_tier"] in TIERS, (tier, status)
+        if status["active_tier"] != tier:
+            assert status["fallback_reason"], (tier, status)
+            print(
+                f"[PASS] Player {tier} transient fallback recorded: "
+                f"active={status['active_tier']} reason={status['fallback_reason']}"
+            )
+        else:
+            print(f"[PASS] Player {tier} transient request active")
+
+        configured = client.call(
+            "player.operator", operation="render.configure",
+            config={"presentation_tier": tier},
+        )
+        assert isinstance(configured, dict), (tier, configured)
+        assert "presentation_tier" not in configured["saved"], configured["saved"]
+        configured_status = _status(client, f"operator configure {tier}")
+        assert configured_status["requested_tier"] == tier, (tier, configured_status)
+        if configured_status["active_tier"] != tier:
+            assert configured_status["fallback_reason"], (tier, configured_status)
+
+    restored = _set_and_read(client, "fast_raster")
+    assert restored["active_tier"] == "fast_raster", restored
+    assert not restored["direct_rt_presenting"] and not restored["rayfusion_scene_as"], restored
+    print("[PASS] Player restored to Fast Raster after transient RT testing")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", action="store_true", help="Target RayTrophiPlayer pipe")
@@ -62,6 +102,13 @@ def main() -> int:
 
     pipe = rt_ipc.PLAYER_PIPE_NAME if args.player else rt_ipc.PIPE_NAME
     client = rt_ipc.RtIpc(pipe_name=pipe)
+    if args.player:
+        try:
+            _verify_player(client)
+            return 0
+        finally:
+            client.try_call("viewport.set_presentation_tier", tier="fast_raster")
+            client.close()
     try:
         initial = _status(client, "initial")
         print(

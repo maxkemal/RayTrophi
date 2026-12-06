@@ -2275,6 +2275,11 @@ struct SceneData {
     int seed_start_drift_guard_until_frame_ = -1;
     SimRewindRecord last_sim_rewind_;
     std::vector<SimRewindRecord> sim_rewind_history_;
+    // Set by a game runtime (Player every tick, Studio Playtest between Play and
+    // Stop): a config-signature change during live free-run is adopted in place
+    // instead of rewinding every domain to its seed. Studio's own Live Update
+    // keeps the rewind (authoring wants the re-seed).
+    bool sim_live_never_rewinds_ = false;
     // Authoring gate for Flow Source keyframes. While enabled, timeline scrub
     // moves the playhead without restoring/resimulating expensive gas state;
     // the UI keeps staged slider values until the user commits a diamond key.
@@ -4030,6 +4035,11 @@ struct SceneData {
     // of fluid particle systems flow through the same GPU pipeline.
     void syncDomainFluidParticleInstances(bool enable_rt_geometry);
     void releaseDomainFluidParticleInstances();
+    // Render interpolation (fixed-rate live stepping): snapshot the positions and
+    // identities of every splat domain just before its last step of a tick. The
+    // sync above draws lerp(snapshot, current, alpha). No-op when interpolation
+    // is off. Defined next to the sync (DomainSplatRenderBridge.inl).
+    void captureSplatInterpolationPrev();
 
     // Mirror SimulationGridDomain whitewater (foam/spray/bubble) particles as
     // instanced spheres with a SEPARATE white scattering material. Independent
@@ -4066,6 +4076,8 @@ struct SceneData {
     }
 
     // ── Timeline simulation driver ───────────────────────────────────────────
+    // See sim_live_never_rewinds_ (game runtimes only).
+    void setSimLiveNeverRewinds(bool enabled) { sim_live_never_rewinds_ = enabled; }
     void clearSimFrameCache() {
         sim_frame_cache_.clear();
         sim_frame_cache_bytes_ = 0;
@@ -7109,8 +7121,11 @@ struct SceneData {
         }
     }
 
+    // live_steps: Live Update only. How many fixed steps of `realtime_dt` to run
+    // this call (the clock's accumulator decides; 0 is never passed - an idle
+    // tick does not call this at all).
     void updateSimulationTimeline(int tl_frame, bool playing, float realtime_dt, float fps, bool live_mode,
-                                  bool ui_editing = false) {
+                                  bool ui_editing = false, int live_steps = 1) {
         // Parent of the sim.timeline.* / sim.fluid.* stages: the time between
         // this and the sum of its children is sim work with no scope yet.
         RTPERF_FRAME_SCOPE("sim.timeline.update");
@@ -7275,6 +7290,28 @@ struct SceneData {
                 // cheap rigid re-sim — the expensive fluid cache survives. Recompute
                 // the coupling signature AFTER the proxy-collider sync.
                 const uint64_t fluid_sig = computeFluidCouplingSignature();
+                // ★★★ A GAME RUNTIME'S LIVE FREE-RUN NEVER REWINDS (Player, Studio
+                // Playtest: sim_live_never_rewinds_). There is no baked past to
+                // re-derive there: the sim IS the present. A signature change
+                // (a rule action moving a force field, msf.ignite adding a
+                // thermal field, a zeroed baseline from
+                // invalidateRigidBodySimulationCache) is adopted in place and
+                // stepping continues; syncSimulationWorld() below applies the
+                // edit. Rewinding here wiped one-shot seeds mid-game, silently.
+                // The record keeps absorbed=true so sim.* status shows it.
+                if (live_mode && !playing && sim_live_never_rewinds_) {
+                    last_sim_rewind_.fluid_affected =
+                        (fluid_sig != last_fluid_coupling_sig_) || fps_changed;
+                    last_sim_rewind_.absorbed = true;
+                    pushSimRewindHistory();
+                    seed_start_drift_guard_until_frame_ = -1;
+                    last_sim_config_sig_ = computeSimConfigSignature();
+                    last_fluid_coupling_sig_ = fluid_sig;
+                    clearSimFrameCache();      // stale past; dropping it is fine
+                    sim_cache_valid_ = false;
+                    sim_sig_baseline_parts_ = std::move(cfg_parts);
+                    sim_sig_stepped_since_baseline_ = false;
+                } else {
                 // ★ A frame-rate change always affects the fluid: dt is in every
                 // term of the step. It cannot show up in the coupling signature,
                 // which only knows about scene contents, so it is OR-ed in here —
@@ -7316,6 +7353,7 @@ struct SceneData {
                     soft_frame_cache_.clear();
                     rigid_timeline_frame_ = -1;  // rigid re-bakes/replays from frame 0
                 }
+                }   // !(live free-run)
             }
         }
 
@@ -7331,10 +7369,17 @@ struct SceneData {
             // itself almost instantly, and a source keyed to fade out is already
             // past its last key. Keys belong to the PLAYHEAD, so publish it.
             simulation_world.setTimelineFrame(tl_frame);
-            simulation_world.stepOnce(realtime_dt);
-            processFractureImpacts();  // live preview: shatter on impact
-            emitCombustionStructuralImpulses(realtime_dt);  // fire -> blast
-            processStructuralImpulseEvents();  // ...and by blast overpressure
+            const int steps_to_run = live_steps < 1 ? 1 : live_steps;
+            for (int live_step = 0; live_step < steps_to_run; ++live_step) {
+                // Render interpolation blends the step BEFORE the last one with
+                // the last one, so the previous-step positions are captured only
+                // ahead of the final step of the batch.
+                if (live_step == steps_to_run - 1) captureSplatInterpolationPrev();
+                simulation_world.stepOnce(realtime_dt);
+                processFractureImpacts();  // live preview: shatter on impact
+                emitCombustionStructuralImpulses(realtime_dt);  // fire -> blast
+                processStructuralImpulseEvents();  // ...and by blast overpressure
+            }
             syncSimulationRenderVolumes();
             return;
         }
@@ -8105,12 +8150,13 @@ public:
         return (p.parent_path() / (p.stem().string() + ".volcache")).string();
     }
 
+    void retireDomainSurfaceRepresentation(ParticleSystemObject& system,
+                                           std::size_t domain_index);
+
 private:
     // Implemented in FluidDomainRenderLifecycle.cpp so representation ownership
     // does not grow this already-large scene header further.
     bool hasAuthoritativeGridFluidDomain(const std::string& name) const;
-    void retireDomainSurfaceRepresentation(ParticleSystemObject& system,
-                                           std::size_t domain_index);
     // Publishes (or retires) a liquid domain's FOG view on its own volume slot,
     // from the same FluidViewPlan the surface slot uses. FluidDomainFogVolume.cpp.
     void removeMatterFogStreams(ParticleSystemObject& system, std::size_t d);

@@ -21,6 +21,7 @@
 #include "HittableInstance.h"
 #include "TriangleMesh.h"  // Flat/proxy: direct-mesh selection dereferences HitRecord.tri_mesh
 #include "Api/RtApi.h"   // GPU obje secimi (rtapi::pickObjectGpu)
+#include "Core/SceneOutlinerState.h"
 #include "Api/RtApiPaintWet.h"
 #include "Game/GameRuntime.h"
 #include <algorithm>
@@ -1099,7 +1100,7 @@ void SceneUI::handleMouseSelection(UIContext& ctx) {
                 }
             }
 
-            if (!gpu_picked_name.empty()) {
+            if (!gpu_picked_name.empty() && !Core::isObjectLocked(ctx.scene, gpu_picked_name)) {
                 for (const auto& obj : ctx.scene.world.objects) {
                     if (!obj) continue;
                     std::string obj_name;
@@ -1159,11 +1160,12 @@ void SceneUI::handleMouseSelection(UIContext& ctx) {
                         if (obj->hit(
                                 r, 0.001f, closest_so_far, temp_rec,
                                 /*ignore_volumes=*/true)) {
-                            // Filter ForceField helper meshes by resolved hit triangle name.
+                            // Filter ForceField helper meshes and locked objects by resolved hit name.
                             if (temp_rec.triangle) {
                                 const std::string& name = temp_rec.triangle->getNodeName();
                                 if (name.find("ForceField") != std::string::npos ||
-                                    name.find("Force Field") != std::string::npos) {
+                                    name.find("Force Field") != std::string::npos ||
+                                    Core::isObjectLocked(ctx.scene, name)) {
                                     continue;
                                 }
                             }
@@ -1512,7 +1514,7 @@ void SceneUI::handleMouseSelection(UIContext& ctx) {
                         }
                     }
 
-                    if (found_tri) {
+                    if (found_tri && !Core::isObjectLocked(ctx.scene, found_tri->getNodeName())) {
                         if (ctrl_held) {
                             SelectableItem item;
                             item.type = SelectableType::Object;

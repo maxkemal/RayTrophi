@@ -68,6 +68,20 @@ void main() {
         return;
     }
 
+    // -2: Material-tinted sphere impostor shading (MaterialPreview / Player)
+    if (preset == -2) {
+        vec3 lightDir = normalize(vec3(0.45, 0.8, 0.35));
+        vec3 viewDir = vec3(0.0, 0.0, 1.0);
+        float lambert = max(dot(n, lightDir), 0.0);
+        vec3 halfDir = normalize(lightDir + viewDir);
+        float spec = pow(max(dot(n, halfDir), 0.0), 24.0) * 0.25;
+        float rim = pow(max(1.0 - abs(n.z), 0.0), 3.0) * 0.12;
+        vec3 tint = clamp(vec3(solidParams.overrideR, solidParams.overrideG, solidParams.overrideB), 0.0, 1.0);
+        float alpha = clamp(solidParams.overrideA, 0.0, 1.0);
+        outColor = vec4(clamp(tint * (0.35 + 0.65 * lambert) + vec3(spec + rim), 0.0, 1.0), alpha);
+        return;
+    }
+
     // 0: Solid clay (flat lambert)
     if (preset == 0) {
         vec3 lightDir = normalize(vec3(0.45, 0.8, 0.35));

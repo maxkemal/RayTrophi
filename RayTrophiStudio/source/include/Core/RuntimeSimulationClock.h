@@ -54,6 +54,31 @@ struct SimulationClockStats {
     bool last_live_mode = false;
     bool last_playing = false;
     std::string last_step_error;
+    // Fixed-rate live stepping (G1b).
+    std::uint64_t live_steps_total = 0;     // stepOnce() calls issued by the live path
+    std::uint64_t live_idle_ticks = 0;      // live ticks that ran zero steps (no GPU work)
+    std::uint32_t steps_last_tick = 0;
+    double dropped_seconds_total = 0.0;     // real time discarded by the step cap (slow motion)
+    double dropped_seconds_last_tick = 0.0;
+};
+
+// Live (free-run) stepping policy. The sim advances in fixed steps of 1/sim_hz,
+// at most max_steps_per_tick per tick; surplus accumulated time is dropped so a
+// slow frame becomes slow motion instead of a spiral of death.
+struct SimulationRateConfig {
+    // 0 = automatic: 60 Hz, or 30 Hz on RuntimeQualityTier::MobileLowPower.
+    float sim_hz = 0.0f;
+    int max_steps_per_tick = 2;
+    // Draw domain splat particles at lerp(previous step, current step, alpha).
+    bool interpolate = true;
+};
+
+// What the render-side sync reads/writes. Owned by the clock, read by
+// SceneData::syncDomainFluidParticleInstances (same thread as the tick).
+struct SimulationRenderInterp {
+    bool enabled = true;               // config.interpolate
+    float alpha = 1.0f;                // effective: 1 when disabled / steps dropped / not live
+    std::uint32_t interpolated_domains = 0;  // domains drawn interpolated in the last sync
 };
 
 class SimulationClock {
@@ -63,12 +88,33 @@ public:
         return stats_;
     }
 
+    SimulationRateConfig& rateConfig() {
+        return rate_;
+    }
+    const SimulationRateConfig& rateConfig() const {
+        return rate_;
+    }
+    // Resolved step length in seconds (sim_hz 0 -> tier default).
+    float liveStepSeconds() const;
+    SimulationRenderInterp& renderInterp() {
+        return interp_;
+    }
+    const SimulationRenderInterp& renderInterp() const {
+        return interp_;
+    }
+    float accumulatorSeconds() const {
+        return accumulator_;
+    }
+
 private:
     bool previous_playing_ = false;
     bool range_known_ = false;
     int previous_start_ = 0;
     int previous_end_ = 0;
     SimulationClockStats stats_;
+    SimulationRateConfig rate_;
+    SimulationRenderInterp interp_;
+    float accumulator_ = 0.0f;
 };
 
 // Process-wide clock. Studio's SceneUI and the Player loop both tick this one, so

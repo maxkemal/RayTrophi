@@ -1634,6 +1634,7 @@ private:
         {"sim_sparse_grid_remap", "sim_sparse_grid_remap.spv", 7, 48},
         {"sim_sparse_mac_clear", "sim_sparse_mac_clear.spv", 8, 36},
         {"sim_sparse_mac_mark", "sim_sparse_mac_mark.spv", 8, 36},
+        {"sim_sparse_mac_indirect", "sim_sparse_mac_indirect.spv", 2, 4},
         {"sim_sparse_mac_reset", "sim_sparse_mac_reset.spv", 8, 36},
         {"sim_sparse_mac_normalize", "sim_sparse_mac_normalize.spv", 8, 36},
         {"sim_sparse_mac_publish", "sim_sparse_mac_publish.spv", 8, 36},
@@ -1774,6 +1775,10 @@ private:
         {"sim_inventory_momentum", "sim_inventory_momentum.spv", 7, 20},
         {"sim_inventory_summary", "sim_inventory_summary.spv", 4, 36},
         {"sim_audio_gas_flow", "sim_audio_gas_flow.spv", 7, 40},
+        // Game probe service: one-workgroup sphere reduction of a gas grid
+        // (temperature / flame / fuel). 4 buffers, 15 push words (60 B).
+        {"sim_domain_probe", "sim_domain_probe.spv", 4, 60},
+        {"sim_domain_probe_particles", "sim_domain_probe_particles.spv", 2, 32},
         {"sim_inventory_surface_exchange", "sim_inventory_surface_exchange.spv",
          11, 40},
         {"sim_inventory_surface_commit", "sim_inventory_surface_commit.spv", 8,

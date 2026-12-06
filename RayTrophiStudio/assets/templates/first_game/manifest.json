@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0",
+  "id": "raytrophi.start.first_game",
+  "display_name": "Signal Relay",
+  "description": "A tiny two-scene starter that teaches input, scene travel, and checkpoint saves.",
+  "kind": "start",
+  "category": "general",
+  "sort_order": 25,
+  "compatibility": {
+    "minimum_raytrophi_version": "1.0.0"
+  },
+  "preview": {
+    "image": "preview.svg",
+    "alt": "Signal Relay starter with a glowing relay beacon and route lines"
+  },
+  "scene": {
+    "type": "bundle",
+    "path": "scene.json"
+  },
+  "ui_state": {
+    "workspace_mode": "gameplay_ui",
+    "bottom_editor": "none",
+    "contextual_dock": "none",
+    "viewport_shading": "solid",
+    "dock_preset": "compact",
+    "show_timeline": false
+  },
+  "renderer": {
+    "preference": "auto",
+    "allow_fallback": true
+  },
+  "performance": {
+    "class": "light",
+    "estimated_vram_mb": 64
+  },
+  "assets": {
+    "required": [],
+    "optional": []
+  },
+  "guidance": {
+    "path": "guidance.json",
+    "show_on_first_open": true
+  }
+}

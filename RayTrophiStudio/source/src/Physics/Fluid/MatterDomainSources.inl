@@ -62,7 +62,8 @@ void ParticleSimulationSystem::injectFlowSourcesIntoGridDomains(
                                         const SimulationFlowSourceFrame& resolved) {
         if (source.domain_index < 0 ||
             source.domain_index >= static_cast<int>(grid_domain_states_.size()) ||
-            source.domain_index >= static_cast<int>(grid_domains_.size())) {
+            source.domain_index >= static_cast<int>(grid_domains_.size()) ||
+            gridDomainRuntimeSkipped(static_cast<std::size_t>(source.domain_index))) {
             return false;
         }
         const auto& state = grid_domain_states_[static_cast<std::size_t>(source.domain_index)];
@@ -87,6 +88,10 @@ void ParticleSimulationSystem::injectFlowSourcesIntoGridDomains(
         const auto resolved = resolveFlowSourceFrame(source, frame);
         if (!liquidSourceActive(source, resolved)) continue;
         auto& state = grid_domain_states_[static_cast<std::size_t>(source.domain_index)];
+        if (isDomainDeviceResident(static_cast<std::size_t>(source.domain_index)) &&
+            !syncDomainParticlesToHost(static_cast<std::size_t>(source.domain_index), compute)) {
+            continue;
+        }
         Fluid::LiquidFlowRegion region;
         if (!liquidFlowRegion(source, resolved, state, region)) continue;
         source.liquid_emission_status.clear();
@@ -153,7 +158,8 @@ void ParticleSimulationSystem::injectFlowSourcesIntoGridDomains(
         source.pool_granted_particles = 0;
         if (source.domain_index < 0 ||
             source.domain_index >= static_cast<int>(grid_domain_states_.size()) ||
-            source.domain_index >= static_cast<int>(grid_domains_.size())) {
+            source.domain_index >= static_cast<int>(grid_domains_.size()) ||
+            gridDomainRuntimeSkipped(static_cast<std::size_t>(source.domain_index))) {
             continue;
         }
         const auto& state = grid_domain_states_[source.domain_index];
@@ -250,7 +256,8 @@ void ParticleSimulationSystem::injectFlowSourcesIntoGridDomains(
         if (resolved.parent_missing) continue;
         if (!keyed.enabled ||
             source.domain_index < 0 ||
-            source.domain_index >= static_cast<int>(grid_domain_states_.size())) {
+            source.domain_index >= static_cast<int>(grid_domain_states_.size()) ||
+            gridDomainRuntimeSkipped(static_cast<std::size_t>(source.domain_index))) {
             continue;
         }
 
@@ -483,6 +490,10 @@ void ParticleSimulationSystem::injectFlowSourcesIntoGridDomains(
                 matter_exchange_ledger_.record(std::move(record));
             }
             if (emit_count <= 0) continue;
+            if (isDomainDeviceResident(static_cast<std::size_t>(source.domain_index)) &&
+                !syncDomainParticlesToHost(static_cast<std::size_t>(source.domain_index), compute)) {
+                continue;
+            }
             if (!grain_birth) {
                 source.fluid_emit_sample_serial += static_cast<uint64_t>(emit_count);
             }

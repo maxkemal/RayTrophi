@@ -10,6 +10,8 @@
 namespace rtpost {
 using json=nlohmann::json;
 namespace {
+PlayerDisplayColor player_display_color;
+
 const char* modes[]={"manual","physical","auto_histogram"};
 json fail(const std::string& e) { return {{"__error",e},{"code","invalid_parameter"}}; }
 bool decode(const json& patch, ExposureSettings& s, std::string& e) {
@@ -107,11 +109,25 @@ json reset(UIContext& ctx) {
     resetExposure(); syncDisplay(ctx.color_processor,ctx.scene.camera.get(),false);
     ctx.apply_tonemap=true; return inspect(ctx);
 }
+void setPlayerDisplayColor(const PlayerDisplayColor& color) {
+    player_display_color = color;
+}
+
+float compensatedGain(float scene_gain, float ev_compensation) {
+    return scene_gain * std::exp2(ev_compensation);
+}
+
 void syncDisplay(ColorProcessor& p,const Camera* camera,bool freeze) {
     const auto& cp=p.params;
     updateExposure(cp.exposure_settings,0,freeze || rtapi::renderJobActive());
     g_display_post.exposure=cp.global_exposure*exposureMultiplier();
     g_display_post.gamma=cp.global_gamma; g_display_post.saturation=cp.saturation;
+#ifdef RT_PLAYER
+    g_display_post.exposure = compensatedGain(g_display_post.exposure,
+                                              player_display_color.ev_compensation);
+    g_display_post.saturation = player_display_color.saturation.value_or(cp.saturation);
+    g_display_post.gamma = player_display_color.gamma.value_or(cp.global_gamma);
+#endif
     g_display_post.color_temperature=cp.color_temperature;
     g_display_post.vignette_strength=cp.vignette_strength;
     g_display_post.tone_mapping=static_cast<int>(cp.tone_mapping_type);

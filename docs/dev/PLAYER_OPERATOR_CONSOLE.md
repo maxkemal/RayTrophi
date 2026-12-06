@@ -23,6 +23,11 @@ Existing F1/F3/F4/F5/F9/F11 diagnostics remain; debug camera and balloon clickin
 do not consume console interactions. This is the developer operator surface, not
 a new PIN/role/security implementation. Existing kiosk key gates still own access.
 
+Drag the title bar to move the console and drag the lower-right grip to resize it.
+The window stays within the usable display area and remembers its size and position
+when reopened in the same session. On Android, swiping the content scrolls it, while
+dragging the title bar or grip moves or resizes the window.
+
 1. Pick an experience in Game library or drop an `.rtp` file.
 2. Choose the screen/projector, render resolution, fullscreen and room volume.
 3. If using body input, select the camera, its native capture mode, and Test camera.
@@ -123,11 +128,52 @@ are reported. Invalid settings fall back to defaults without rewriting the bad f
 Room audio uses the shared Master mixer; output-device selection remains Windows'
 default device, with no fake Player device selector or test-tone implementation.
 
+**Display → Tone mapping** uses the Studio view transform. Choose AgX, ACES Fitted,
+Uncharted, Hejl Filmic, Linear (clip), or Reinhard. The selection applies immediately
+and persists locally across scene loads and Player restarts. Choose **Scene default**
+to restore the transform authored in the current `.rtp` and follow each scene's setting.
+
+Player starts in **Fast Raster** on every device. The operator panel's
+**Renderer** selector applies to the current session. Startup clears legacy
+RT renderer preferences from `player_operator.json`.
+
+Advanced testing and explicit operator selection may request
+`hybrid_rayfusion_rt` or `full_vulkan_rt` through either
+`viewport.set_presentation_tier` or `player.operator` with
+`render.configure.presentation_tier`. These selections are transient for the
+current process and are not persisted. The returned status reports the active
+tier and any hardware fallback; callers should restore `fast_raster` when
+testing or operator work ends.
+
+The live acceptance probe is `python scripts/test/rt_render_presentation_tiers_ipc.py
+--player`; it checks Fast Raster startup, both transient RT entry points, hardware
+fallback reporting, and the Fast Raster restore.
+
+**Advanced color** adds EV compensation (−4 to +4 stops), saturation (0 to 4)
+and gamma (0.1 to 10). EV compensation scales the scene display gain by
+`2^EV`. Manual, physical camera and histogram exposure retain their authored
+mode and settings. The three values are saved in `player_operator.json` and
+applied on the Player display path. **Restore RTP colors** clears these values
+and the local tone mapping selection in one action.
+
+Python `rt.player.operator("render.color", {"ev_compensation": 1.0})` and
+IPC `player.operator` share the same operation. Send any subset of
+`ev_compensation`, `saturation`, and `gamma`, or send `{"reset": true}` alone.
+`render.status.color` reports the EV compensation, gain before metering, the
+effective gamma and saturation, and separate `scene` and `saved` values.
+Existing configurations start in Scene default. Reset render defaults also clears the override.
+To check all six modes, invalid inputs, same-project reload and return to the authored
+transform, run `python scripts/test/rt_player_tone_mapping_ipc.py` with a disposable
+project already open in a rebuilt Windows Player. Verify pointer/keyboard at narrow
+and wide sizes on Windows, and title-bar drag, grip drag and content scrolling on Android.
+
 All console mutations use `rtapi::playerOperator` and the shared service:
 
 ```python
 # Embedded API registration (requires a Player display host):
 rt.player.operator("camera.configure", {"people": 4, "confidence": 0.6})
+rt.player.operator("render.tone_mapping", {"mode": "reinhard"})
+rt.player.operator("render.tone_mapping", {"mode": "scene"})
 
 # Usable in external Player scripts through the existing named-pipe client:
 from tools.perception_bridge.operator_client import PlayerOperator

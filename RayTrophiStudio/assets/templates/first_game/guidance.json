@@ -1,0 +1,22 @@
+{
+  "guidance_version": "1.0",
+  "title": "Build your first playable loop",
+  "summary": "Start a tiny two-scene game, route a signal, and see a persistent checkpoint in action.",
+  "steps": [
+    {
+      "id": "start-loop",
+      "title": "Start the relay",
+      "description": "Choose New Game or press Enter, then follow the route into the Relay scene. Continue opens the checkpoint when one exists."
+    },
+    {
+      "id": "transmit-signal",
+      "title": "Transmit a signal",
+      "description": "Press Space, the gamepad X button, or tap the lower prompt. The signal variable is written to persistent scope and the checkpoint is saved."
+    },
+    {
+      "id": "make-it-yours",
+      "title": "Make it yours",
+      "description": "Edit the flat scene geometry and keep the input map, rules, and HUD as a compact reference for your own first game."
+    }
+  ]
+}

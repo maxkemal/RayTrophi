@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-labelledby="title description">
+  <title id="title">Signal Relay starter</title>
+  <desc id="description">A teal relay beacon with a signal path across a dark viewport grid.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#102c38"/><stop offset="1" stop-color="#071319"/>
+    </linearGradient>
+    <radialGradient id="beacon"><stop offset="0" stop-color="#b9ffff"/><stop offset="0.35" stop-color="#43d7d0"/><stop offset="1" stop-color="#116272" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="640" height="360" rx="14" fill="url(#bg)"/>
+  <g fill="none" stroke="#2c6670" stroke-width="1" opacity=".5">
+    <path d="M320 148 48 360M320 148 150 360M320 148 230 360M320 148 410 360M320 148 490 360M320 148 592 360"/>
+    <path d="M258 192h124M213 230h214M160 280h320M82 346h476"/>
+  </g>
+  <circle cx="320" cy="170" r="92" fill="url(#beacon)"/>
+  <path d="M320 118 341 154 332 218 308 218 299 154z" fill="#52e4dc" opacity=".9"/>
+  <path d="M300 218h40l18 20h-76z" fill="#1a8890"/>
+  <path d="M132 278C205 221 249 250 320 204S440 177 510 112" fill="none" stroke="#71fff2" stroke-width="3" stroke-dasharray="9 8" opacity=".85"/>
+  <circle cx="132" cy="278" r="7" fill="#d9c66c"/><circle cx="510" cy="112" r="7" fill="#d9c66c"/>
+  <text x="28" y="38" fill="#e1fcff" font-family="Segoe UI, sans-serif" font-size="18">Signal Relay</text>
+  <text x="28" y="61" fill="#8bb7be" font-family="Segoe UI, sans-serif" font-size="12">Two scenes · input · persistent checkpoint</text>
+</svg>

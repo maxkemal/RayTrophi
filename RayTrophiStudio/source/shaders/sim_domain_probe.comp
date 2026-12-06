@@ -1,0 +1,106 @@
+// sim_domain_probe.comp - reduce a small SPHERE of a gas grid to a handful of
+// floats for the game probe service (Fluid::DomainProbe).
+//
+// WHY THIS EXISTS: in the Player the dense gas fields live on the device and
+// the host mirror is OFF, so "is the player standing in fire?" cannot be read
+// from the host grid without a full-field download. One workgroup reduces only
+// the probe region (a few thousand cells); the host reads 32 bytes back one or
+// two frames later (submitWithReadback / collectReadback).
+//
+// ONE WORKGROUP, NO ATOMICS, NO HOST CLEAR: every thread strides over the
+// region, the group reduces in shared memory and thread 0 STORES the result.
+// A clear-then-atomic design needs a host upload before the dispatch, and on
+// an idle command stream that upload is a synchronous staged copy.
+//
+// Output (8 floats at out_base):
+//   [0] max temperature      (solver units: 0 = ambient)
+//   [1] sum temperature
+//   [2] max flame            (interaction field, 0..1+)
+//   [3] max fuel
+//   [4] cells counted        (0 = the sphere hit no cell: NO DATA, not "cold")
+//   [5] sum flame
+//   [6] non-finite cells seen (a nonzero value invalidates the sample)
+//   [7] reserved
+#version 450
+layout(local_size_x = 256) in;
+
+layout(push_constant) uniform PC {
+    uint nx, ny, nz;       // grid cells
+    uint x0, y0, z0;       // region box origin (cells)
+    uint bx, by, bz;       // region box size (cells)
+    uint flags;            // bit0: flame buffer valid, bit1: fuel buffer valid
+    uint out_base;         // float index into Out
+    float cx, cy, cz;      // sphere centre, grid-local cell units
+    float rc;              // sphere radius in cells (cell-centre test adds 0.5)
+} pc;
+
+layout(set = 0, binding = 0) readonly buffer Temp  { float temp_f[]; };
+layout(set = 0, binding = 1) readonly buffer Flame { float flame_f[]; };
+layout(set = 0, binding = 2) readonly buffer Fuel  { float fuel_f[]; };
+layout(set = 0, binding = 3)          buffer Out   { float out_f[]; };
+
+shared float s_tmax[256];
+shared float s_tsum[256];
+shared float s_fmax[256];
+shared float s_umax[256];
+shared float s_cnt[256];
+shared float s_fsum[256];
+shared float s_bad[256];
+
+void main() {
+    uint lane = gl_LocalInvocationID.x;
+    uint total = pc.bx * pc.by * pc.bz;
+    float tmax = -3.0e38, tsum = 0.0, fmax_v = 0.0, umax = 0.0, cnt = 0.0, fsum = 0.0, bad = 0.0;
+    float reach = pc.rc + 0.5;
+    float reach2 = reach * reach;
+    for (uint i = lane; i < total; i += 256u) {
+        uint lx = i % pc.bx;
+        uint ly = (i / pc.bx) % pc.by;
+        uint lz = i / (pc.bx * pc.by);
+        uint gx = pc.x0 + lx, gy = pc.y0 + ly, gz = pc.z0 + lz;
+        if (gx >= pc.nx || gy >= pc.ny || gz >= pc.nz) continue;
+        float dx = float(gx) + 0.5 - pc.cx;
+        float dy = float(gy) + 0.5 - pc.cy;
+        float dz = float(gz) + 0.5 - pc.cz;
+        if (dx * dx + dy * dy + dz * dz > reach2) continue;
+        uint cell = gx + pc.nx * (gy + pc.ny * gz);
+        float t = temp_f[cell];
+        float fl = ((pc.flags & 1u) != 0u) ? flame_f[cell] : 0.0;
+        float fu = ((pc.flags & 2u) != 0u) ? fuel_f[cell] : 0.0;
+        if (isnan(t) || isinf(t) || isnan(fl) || isinf(fl) || isnan(fu) || isinf(fu)) {
+            bad += 1.0;
+            continue;
+        }
+        tmax = max(tmax, t);
+        tsum += t;
+        fmax_v = max(fmax_v, fl);
+        fsum += fl;
+        umax = max(umax, fu);
+        cnt += 1.0;
+    }
+    s_tmax[lane] = tmax; s_tsum[lane] = tsum; s_fmax[lane] = fmax_v;
+    s_umax[lane] = umax; s_cnt[lane] = cnt; s_fsum[lane] = fsum; s_bad[lane] = bad;
+    barrier();
+    for (uint stride = 128u; stride > 0u; stride >>= 1u) {
+        if (lane < stride) {
+            s_tmax[lane] = max(s_tmax[lane], s_tmax[lane + stride]);
+            s_tsum[lane] += s_tsum[lane + stride];
+            s_fmax[lane] = max(s_fmax[lane], s_fmax[lane + stride]);
+            s_umax[lane] = max(s_umax[lane], s_umax[lane + stride]);
+            s_cnt[lane] += s_cnt[lane + stride];
+            s_fsum[lane] += s_fsum[lane + stride];
+            s_bad[lane] += s_bad[lane + stride];
+        }
+        barrier();
+    }
+    if (lane == 0u) {
+        out_f[pc.out_base + 0u] = s_tmax[0];
+        out_f[pc.out_base + 1u] = s_tsum[0];
+        out_f[pc.out_base + 2u] = s_fmax[0];
+        out_f[pc.out_base + 3u] = s_umax[0];
+        out_f[pc.out_base + 4u] = s_cnt[0];
+        out_f[pc.out_base + 5u] = s_fsum[0];
+        out_f[pc.out_base + 6u] = s_bad[0];
+        out_f[pc.out_base + 7u] = 0.0;
+    }
+}

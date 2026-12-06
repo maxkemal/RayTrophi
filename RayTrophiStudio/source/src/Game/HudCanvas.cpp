@@ -3,8 +3,11 @@
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
 #include "Game/GameEvents.h"
+#include "Game/GameFlow.h"
 #include "Game/GameRuntime.h"
+#include "Game/HudDeviceInsets.h"
 #include "imgui.h"
+#include <SDL.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -15,6 +18,16 @@ namespace {
 
 constexpr size_t kMaxHudWidgets = 128;
 constexpr size_t kMaxActiveToasts = 8;
+
+bool isMenuPage(std::string_view page) {
+    return page == "main" || page == "pause" || page == "settings";
+}
+
+bool isMenuAction(std::string_view action) {
+    return action == "start" || action == "resume" || action == "pause" ||
+           action == "continue" || action == "settings" || action == "back" ||
+           action == "toggle_hud";
+}
 
 bool isValidWidgetType(std::string_view t) {
     return t == "text" || t == "progress_bar" || t == "interaction_prompt" || t == "crosshair" ||
@@ -127,12 +140,20 @@ std::optional<BlackboardValue> lookupVar(std::string_view ref) {
     return val;
 }
 
-ImVec2 widgetPosition(const HudWidget &w, float width, float height) {
+std::array<float, 4> widgetRect(const HudWidget &w, float width, float height,
+                                const std::array<float, 4> &safe) {
     float ax = 0.0f;
     float ay = 0.0f;
     hudAnchorNormalized(w.anchor, ax, ay);
-    return {(width - w.width) * ax + w.offset_x,
-            (height - w.height) * ay + w.offset_y};
+    if (!w.safe_area) {
+        return {(width - w.width) * ax + w.offset_x,
+                (height - w.height) * ay + w.offset_y, w.width, w.height};
+    }
+    const float w_fit = (std::min)(w.width, safe[2]);
+    const float h_fit = (std::min)(w.height, safe[3]);
+    return {safe[0] + std::clamp((safe[2] - w_fit) * ax + w.offset_x, 0.0f, safe[2] - w_fit),
+            safe[1] + std::clamp((safe[3] - h_fit) * ay + w.offset_y, 0.0f, safe[3] - h_fit),
+            w_fit, h_fit};
 }
 
 float progressFraction(const HudWidget &w) {
@@ -217,7 +238,7 @@ bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string
     }
     HudWidget w;
     w.id = j["id"].get<std::string>();
-    for (const char *key : {"type", "anchor", "visible_expr"}) {
+    for (const char *key : {"type", "anchor", "visible_expr", "menu_page"}) {
         const auto field = j.find(key);
         if (field != j.end() && !field->is_string()) {
             error = std::string("invalid_hud_") + key + ": " + w.id;
@@ -235,6 +256,16 @@ bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string
     }
     w.visible = j.value("visible", true);
     w.visible_expr = j.value("visible_expr", std::string());
+    w.menu_page = j.value("menu_page", std::string());
+    if (!w.menu_page.empty() && !isMenuPage(w.menu_page)) {
+        error = "invalid_hud_menu_page: " + w.id;
+        return false;
+    }
+    if (j.contains("safe_area") && !j["safe_area"].is_boolean()) {
+        error = "invalid_hud_safe_area: " + w.id;
+        return false;
+    }
+    w.safe_area = j.value("safe_area", false);
     w.anchor = j.value("anchor", std::string("top_left"));
     if (!isValidAnchor(w.anchor)) {
         error = "invalid_hud_anchor: " + w.anchor;
@@ -335,6 +366,12 @@ bool HudCanvas::parseWidget(const nlohmann::json &j, HudWidget &out, std::string
     if (j.contains("event_target") && j["event_target"].is_string()) {
         w.event_target = j["event_target"].get<std::string>();
     }
+    if (w.type == "button" &&
+        ((w.event_type == "hud.menu" && !isMenuAction(w.event_target)) ||
+         (!w.menu_page.empty() && w.event_type != "hud.menu"))) {
+        error = "invalid_hud_menu_button_action: " + w.id;
+        return false;
+    }
     if (const auto message = j.find("message"); message != j.end()) {
         if (w.type != "toast" || !message->is_object()) {
             error = "invalid_hud_message: " + w.id;
@@ -373,6 +410,12 @@ nlohmann::json HudCanvas::serializeWidget(const HudWidget &w) {
     j["visible"] = w.visible;
     if (!w.visible_expr.empty()) {
         j["visible_expr"] = w.visible_expr;
+    }
+    if (!w.menu_page.empty()) {
+        j["menu_page"] = w.menu_page;
+    }
+    if (w.safe_area) {
+        j["safe_area"] = true;
     }
     j["anchor"] = w.anchor;
     nlohmann::json off = nlohmann::json::array();
@@ -435,6 +478,7 @@ bool HudCanvas::evaluateVisibleExpr(std::string_view expr) {
 bool HudCanvas::configureFromJson(const nlohmann::json &spec, std::string &error) {
     if (spec.is_null()) {
         widgets_.clear();
+        updateMenuPages();
         ++revision_;
         return true;
     }
@@ -467,6 +511,7 @@ bool HudCanvas::configureFromJson(const nlohmann::json &spec, std::string &error
         staged.push_back(std::move(w));
     }
     widgets_ = std::move(staged);
+    updateMenuPages();
     ++revision_;
     return true;
 }
@@ -479,6 +524,7 @@ bool HudCanvas::setWidget(const nlohmann::json &widget_json, std::string &error)
     for (auto &existing : widgets_) {
         if (existing.id == w.id) {
             existing = std::move(w);
+            updateMenuPages();
             ++revision_;
             return true;
         }
@@ -488,6 +534,7 @@ bool HudCanvas::setWidget(const nlohmann::json &widget_json, std::string &error)
         return false;
     }
     widgets_.push_back(std::move(w));
+    updateMenuPages();
     ++revision_;
     return true;
 }
@@ -499,6 +546,7 @@ bool HudCanvas::removeWidget(std::string_view id) {
         return false;
     }
     widgets_.erase(it);
+    updateMenuPages();
     ++revision_;
     return true;
 }
@@ -506,7 +554,214 @@ bool HudCanvas::removeWidget(std::string_view id) {
 void HudCanvas::clear() {
     widgets_.clear();
     toasts_.clear();
+    updateMenuPages();
+    resetMenu();
     ++revision_;
+}
+
+std::array<float, 4> HudCanvas::safeRect(float width, float height,
+                                       const std::array<float, 4> &insets) {
+    const auto edge = [](float size, float inset) {
+        return std::clamp(inset, size * 0.05f, size * 0.45f);
+    };
+    const float left = edge(width, insets[0]);
+    const float top = edge(height, insets[1]);
+    return {left, top, width - left - edge(width, insets[2]),
+            height - top - edge(height, insets[3])};
+}
+
+nlohmann::json HudCanvas::playerMenuTemplate() {
+    using json = nlohmann::json;
+    auto widgets = json::array();
+    const auto add = [&widgets](const char *id, const char *page, const char *text,
+                                float y, const char *action = nullptr) {
+        json widget{{"id", id}, {"type", action ? "button" : "text"}, {"menu_page", page},
+            {"safe_area", true}, {"anchor", "center"}, {"offset", {0.0f, y}},
+            {"size", {240.0f, 44.0f}}, {"text", text}, {"text_align", "center"}};
+        if (action) {
+            widget["event_type"] = "hud.menu";
+            widget["event_target"] = action;
+        } else {
+            widget["font_scale"] = 1.25;
+        }
+        widgets.push_back(std::move(widget));
+    };
+    add("menu_main_title", "main", "Main menu", -56.0f);
+    add("menu_continue", "main", "Continue", 0.0f, "continue");
+    add("menu_start", "main", "Play", 56.0f, "start");
+    add("menu_main_settings", "main", "Settings", 112.0f, "settings");
+    add("menu_pause_title", "pause", "Paused", -56.0f);
+    add("menu_resume", "pause", "Resume", 0.0f, "resume");
+    add("menu_pause_settings", "pause", "Settings", 56.0f, "settings");
+    add("menu_settings_title", "settings", "Settings", -56.0f);
+    add("menu_toggle_hud", "settings", "Toggle gameplay HUD", 0.0f, "toggle_hud");
+    add("menu_back", "settings", "Back", 56.0f, "back");
+    widgets.push_back(json{{"id", "menu_pause"}, {"type", "button"}, {"text", "Pause"},
+        {"safe_area", true}, {"anchor", "top_right"}, {"offset", {0.0f, 0.0f}},
+        {"size", {100.0f, 40.0f}}, {"text_align", "center"},
+        {"event_type", "hud.menu"}, {"event_target", "pause"}});
+    return widgets;
+}
+
+void HudCanvas::updateMenuPages() {
+    const bool had_main = has_main_;
+    const bool had_menu = has_main_ || has_pause_ || has_settings_;
+    has_main_ = false;
+    has_pause_ = false;
+    has_settings_ = false;
+    for (const auto &widget : widgets_) {
+        has_main_ |= widget.menu_page == "main";
+        has_pause_ |= widget.menu_page == "pause";
+        has_settings_ |= widget.menu_page == "settings";
+    }
+    menu_buttons_.clear();
+    if ((had_menu && !has_main_ && !has_pause_ && !has_settings_) ||
+        (!had_main && has_main_) || (menu_page_ == "main" && !has_main_) ||
+        (menu_page_ == "pause" && !has_pause_) ||
+        (menu_page_ == "settings" && !has_settings_)) {
+        resetMenu();
+    }
+}
+
+void HudCanvas::resetMenu() {
+    menu_page_ = has_main_ ? "main" : "";
+    settings_origin_.clear();
+    show_gameplay_hud_ = true;
+    menu_focus_ = 0;
+    menu_buttons_.clear();
+    ++revision_;
+}
+
+void HudCanvas::closeMenu() {
+    menu_page_.clear();
+    settings_origin_.clear();
+    menu_focus_ = 0;
+    menu_buttons_.clear();
+    ++revision_;
+}
+
+bool HudCanvas::widgetVisible(const HudWidget &widget, std::string_view page) const {
+    if (page == "gameplay") {
+        page = {};
+    }
+    return widget.visible && widget.menu_page == page &&
+           (!page.empty() || show_gameplay_hud_ ||
+            (widget.type == "button" && widget.event_type == "hud.menu")) &&
+           evaluateVisibleExpr(widget.visible_expr);
+}
+
+bool HudCanvas::menuAction(std::string_view action, std::string &error) {
+    const bool at_main = menu_page_ == "main";
+    const bool at_pause = menu_page_ == "pause";
+    const bool at_settings = menu_page_ == "settings";
+    if (action == "start" && at_main) {
+        closeMenu();
+        Event event;
+        event.type = "hud.started";
+        event.target = "start";
+        postEvent(std::move(event));
+    } else if (action == "continue" && at_main) {
+        nlohmann::json output;
+        if (!loadProgress("checkpoint", output, error)) {
+            pushToast(error, 3.0f);
+            return false;
+        }
+        if (output["scene_load"].is_null()) {
+            closeMenu();
+        }
+    } else if (action == "resume" && at_pause) {
+        menu_page_.clear();
+    } else if (action == "pause" && menu_page_.empty() && has_pause_) {
+        menu_page_ = "pause";
+    } else if (action == "settings" && has_settings_ && (at_main || at_pause)) {
+        settings_origin_ = menu_page_;
+        menu_page_ = "settings";
+    } else if (action == "back" && at_settings) {
+        if ((settings_origin_ == "main" && has_main_) ||
+            (settings_origin_ == "pause" && has_pause_)) {
+            menu_page_ = settings_origin_;
+        } else {
+            menu_page_.clear();
+        }
+        settings_origin_.clear();
+    } else if (action == "toggle_hud" && at_settings) {
+        show_gameplay_hud_ = !show_gameplay_hud_;
+        ++revision_;
+        return true;
+    } else {
+        error = "HUD menu action unavailable on the current page";
+        return false;
+    }
+    menu_focus_ = 0;
+    menu_buttons_.clear();
+    ++revision_;
+    return true;
+}
+
+bool HudCanvas::routeMenuInput(const SDL_Event &event, bool blocked) {
+    if (blocked || (!has_main_ && !has_pause_ && !has_settings_)) {
+        return false;
+    }
+    std::string error;
+    const bool key = event.type == SDL_KEYDOWN && !event.key.repeat;
+    const auto scancode = key ? event.key.keysym.scancode : SDL_SCANCODE_UNKNOWN;
+    const bool pad = event.type == SDL_CONTROLLERBUTTONDOWN;
+    const int button = pad ? event.cbutton.button : -1;
+    if (scancode == SDL_SCANCODE_ESCAPE || scancode == SDL_SCANCODE_AC_BACK ||
+        button == SDL_CONTROLLER_BUTTON_B) {
+        if (menu_page_.empty()) {
+            return menuAction("pause", error);
+        }
+        if (menu_page_ == "pause") {
+            return menuAction("resume", error);
+        }
+        if (menu_page_ == "settings") {
+            return menuAction("back", error);
+        }
+        return true;
+    }
+    const bool finger = event.type == SDL_FINGERDOWN;
+    const bool mouse = event.type == SDL_MOUSEBUTTONDOWN &&
+                       event.button.button == SDL_BUTTON_LEFT;
+    if (finger || mouse) {
+        const float x = finger ? event.tfinger.x * display_size_[0] : event.button.x;
+        const float y = finger ? event.tfinger.y * display_size_[1] : event.button.y;
+        for (auto it = menu_buttons_.rbegin(); it != menu_buttons_.rend(); ++it) {
+            const auto [left, top, right, bottom] = it->bounds;
+            if (x >= left && x < right && y >= top && y < bottom) {
+                const auto action = it->action;
+                (void)menuAction(action, error);
+                return true;
+            }
+        }
+    }
+    if (menu_page_.empty()) {
+        return false;
+    }
+    if (!menu_buttons_.empty()) {
+        const std::size_t count = menu_buttons_.size();
+        menu_focus_ = (std::min)(menu_focus_, count - 1);
+        if (scancode == SDL_SCANCODE_UP || button == SDL_CONTROLLER_BUTTON_DPAD_UP ||
+            (scancode == SDL_SCANCODE_TAB && (event.key.keysym.mod & KMOD_SHIFT))) {
+            menu_focus_ = (menu_focus_ + count - 1) % count;
+        } else if (scancode == SDL_SCANCODE_DOWN || scancode == SDL_SCANCODE_TAB ||
+                   button == SDL_CONTROLLER_BUTTON_DPAD_DOWN) {
+            menu_focus_ = (menu_focus_ + 1) % count;
+        } else if (scancode == SDL_SCANCODE_RETURN || scancode == SDL_SCANCODE_KP_ENTER ||
+                   scancode == SDL_SCANCODE_SPACE || button == SDL_CONTROLLER_BUTTON_A) {
+            const auto action = menu_buttons_[menu_focus_].action;
+            (void)menuAction(action, error);
+        }
+    }
+    switch (event.type) {
+    case SDL_KEYDOWN: case SDL_KEYUP:
+    case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: case SDL_MOUSEMOTION: case SDL_MOUSEWHEEL:
+    case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP: case SDL_CONTROLLERAXISMOTION:
+    case SDL_FINGERDOWN: case SDL_FINGERUP: case SDL_FINGERMOTION:
+        return true;
+    default:
+        return false;
+    }
 }
 
 void HudCanvas::pushToast(const std::string &text, double duration_s) {
@@ -561,20 +816,25 @@ void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
         return;
     }
     ImFont *font = ImGui::GetFont();
+    const auto safe = safeRect(display.x, display.y, hudDeviceInsets(display.x, display.y));
+    menu_buttons_.clear();
+    display_size_ = {io.DisplaySize.x, io.DisplaySize.y};
     bool has_toast_widget = false;
     const ImVec2 end(origin.x + display.x, origin.y + display.y);
     dl->PushClipRect(origin, end, true);
+    if (menuBlocksGameplay()) {
+        dl->AddRectFilled(origin, end, IM_COL32(8, 12, 20, 174));
+    }
 
     for (const auto &w : widgets_) {
-        if (!w.visible || !evaluateVisibleExpr(w.visible_expr)) {
+        if (!widgetVisible(w, menu_page_)) {
             continue;
         }
-        ImVec2 p0 = widgetPosition(w, display.x, display.y);
-        p0.x += origin.x;
-        p0.y += origin.y;
+        const auto [left, top, width, height] = widgetRect(w, display.x, display.y, safe);
+        const ImVec2 p0(origin.x + left, origin.y + top);
         const float x = p0.x;
         const float y = p0.y;
-        const ImVec2 p1(x + w.width, y + w.height);
+        const ImVec2 p1(x + width, y + height);
 
         if (w.type == "text") {
             resolveText(w, w.formatted_cache);
@@ -591,7 +851,7 @@ void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
             const float frac = progressFraction(w);
             dl->AddRectFilled(p0, p1, toImU32(w.bg_color), 6.0f);
             if (frac > 0.001f) {
-                dl->AddRectFilled(p0, ImVec2(x + w.width * frac, y + w.height),
+                dl->AddRectFilled(p0, ImVec2(x + width * frac, y + height),
                                   toImU32(w.fill_color), 6.0f);
             }
             dl->AddRect(p0, p1, toImU32(w.border_color), 6.0f, 0, 1.5f);
@@ -613,8 +873,8 @@ void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
                         toImU32(w.color), w.formatted_cache, w.font_scale, w.text_align,
                         w.text_wrap);
         } else if (w.type == "crosshair") {
-            const ImVec2 c(x + w.width * 0.5f, y + w.height * 0.5f);
-            const float arm = (std::min)(w.width, w.height) * 0.4f;
+            const ImVec2 c(x + width * 0.5f, y + height * 0.5f);
+            const float arm = (std::min)(width, height) * 0.4f;
             const ImU32 col = toImU32(w.color);
             dl->AddLine(ImVec2(c.x - arm, c.y), ImVec2(c.x + arm, c.y), col, 2.0f);
             dl->AddLine(ImVec2(c.x, c.y - arm), ImVec2(c.x, c.y + arm), col, 2.0f);
@@ -625,16 +885,16 @@ void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
                 const auto pose = messagePose(w, toast.duration_s - toast.remaining_s,
                                               toast.duration_s);
                 const float fade = pose.opacity;
-                const float tx = x + w.width * (1.0f - pose.scale) * 0.5f;
-                const float top = ty + pose.slide + w.height * (1.0f - pose.scale) * 0.5f;
+                const float tx = x + width * (1.0f - pose.scale) * 0.5f;
+                const float top = ty + pose.slide + height * (1.0f - pose.scale) * 0.5f;
                 const ImVec2 tp0(tx, top);
-                const ImVec2 tp1(tx + w.width * pose.scale, top + w.height * pose.scale);
+                const ImVec2 tp1(tx + width * pose.scale, top + height * pose.scale);
                 dl->AddRectFilled(tp0, tp1, toImU32(w.bg_color, fade), 8.0f);
                 dl->AddRect(tp0, tp1, toImU32(w.border_color, fade), 8.0f, 0, 1.0f);
                 drawHudText(*dl, {tx + 12.0f * pose.scale, top + 8.0f * pose.scale},
                             {tp1.x - 12.0f * pose.scale, tp1.y}, toImU32(w.color, fade),
                             toast.text, w.font_scale * pose.scale, w.text_align, w.text_wrap);
-                ty += w.height + 8.0f;
+                ty += height + 8.0f;
             }
         } else if (w.type == "button") {
             const ImVec2 mp = io.MousePos;
@@ -642,15 +902,25 @@ void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
                                      mp.y >= origin.y && mp.y < end.y;
             const bool hovered = in_viewport && mp.x >= p0.x && mp.x <= p1.x &&
                                  mp.y >= p0.y && mp.y <= p1.y;
-            const bool clicked = hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-            const ImU32 bg = hovered ? toImU32(w.fill_color) : toImU32(w.bg_color);
+            const bool menu_button = w.event_type == "hud.menu";
+            const bool focused = menu_button && menuBlocksGameplay() &&
+                                 menu_buttons_.size() == menu_focus_;
+            if (menu_button) {
+                menu_buttons_.push_back({{p0.x, p0.y, p1.x, p1.y}, w.event_target});
+            }
+            const bool highlighted = hovered || focused;
+            const ImU32 bg = highlighted ? toImU32(w.fill_color) : toImU32(w.bg_color);
             dl->AddRectFilled(p0, p1, bg, 8.0f);
-            dl->AddRect(p0, p1, toImU32(w.border_color), 8.0f, 0, hovered ? 2.0f : 1.0f);
+            dl->AddRect(p0, p1, toImU32(w.border_color), 8.0f, 0, highlighted ? 2.0f : 1.0f);
             resolveText(w, w.formatted_cache);
+            if (menu_button && w.event_target == "toggle_hud" && w.text == "Toggle gameplay HUD") {
+                w.formatted_cache = show_gameplay_hud_ ? "Hide gameplay HUD" : "Show gameplay HUD";
+            }
             drawHudText(*dl, {x + 12.0f, y + 8.0f}, {p1.x - 12.0f, p1.y},
                         toImU32(w.color), w.formatted_cache, w.font_scale, w.text_align,
                         w.text_wrap);
-            if (clicked && !w.event_type.empty()) {
+            if (!menu_button && hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
+                !w.event_type.empty()) {
                 Event ev;
                 ev.type = w.event_type;
                 ev.target = w.event_target.empty() ? w.id : w.event_target;
@@ -661,7 +931,7 @@ void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
     }
 
     // Default toast stack if toasts were pushed via hud.toast without an explicit toast widget.
-    if (!has_toast_widget && !toasts_.empty()) {
+    if (!has_toast_widget && !toasts_.empty() && !menuBlocksGameplay() && show_gameplay_hud_) {
         const float w = (std::min)(420.0f, display.x * 0.6f);
         const float h = 38.0f;
         const float x = origin.x + (display.x - w) * 0.5f;
@@ -681,7 +951,9 @@ void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
 }
 
 bool HudCanvas::preview(float width, float height, const nlohmann::json *draft,
-                        nlohmann::json &output, std::string &error, float message_time_s) const {
+                        nlohmann::json &output, std::string &error, float message_time_s,
+                        const std::array<float, 4> &safe_insets,
+                        std::string_view menu_page) const {
     if (!std::isfinite(width) || !std::isfinite(height) || width <= 0.0f || height <= 0.0f) {
         error = "hud.status canvas_size requires positive finite dimensions";
         return false;
@@ -691,15 +963,23 @@ bool HudCanvas::preview(float width, float height, const nlohmann::json *draft,
         return false;
     }
 
+    const auto safe = safeRect(width, height, safe_insets);
+    const auto page = menu_page.empty() ? std::string_view(menu_page_) : menu_page;
     output = nlohmann::json::array();
     const auto append = [&](const HudWidget &widget) {
-        const ImVec2 position = widgetPosition(widget, width, height);
+        const auto rect = widgetRect(widget, width, height, safe);
+        const auto [x, y, widget_width, widget_height] = rect;
+        constexpr float tolerance = 0.001f;
+        const bool inside = x >= safe[0] - tolerance && y >= safe[1] - tolerance &&
+                            x + widget_width <= safe[0] + safe[2] + tolerance &&
+                            y + widget_height <= safe[1] + safe[3] + tolerance;
         std::string text;
         resolveText(widget, text);
         nlohmann::json item{
             {"id", widget.id},
-            {"rect", {position.x, position.y, widget.width, widget.height}},
-            {"visible", widget.visible && evaluateVisibleExpr(widget.visible_expr)},
+            {"rect", rect},
+            {"visible", widgetVisible(widget, page)},
+            {"inside_safe_area", inside},
             {"text", std::move(text)},
         };
         if (widget.type == "progress_bar") {
@@ -736,6 +1016,8 @@ nlohmann::json HudCanvas::snapshot() const {
     out["widgets"] = std::move(widgets_arr);
     out["count"] = widgets_.size();
     out["revision"] = revision_;
+    out["menu"] = {{"page", menu_page_.empty() ? "gameplay" : menu_page_},
+                   {"gameplay_hud", show_gameplay_hud_}};
 
     nlohmann::json toasts_arr = nlohmann::json::array();
     for (const auto &t : toasts_) {

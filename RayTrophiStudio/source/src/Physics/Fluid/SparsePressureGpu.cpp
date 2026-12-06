@@ -2,6 +2,7 @@
 #include "Fluid/FluidGpuDispatch.h"
 #include "Fluid/SparseMacTransferGpu.h"
 #include "ParticleSimulation.h"
+#include "Physics/SimDomainScheduler.h"
 
 #include <algorithm>
 #include <chrono>
@@ -292,8 +293,10 @@ bool solveSparsePressure(SimulationComputeContext& compute,
             !dispatch("sim_sparse_pressure_copy", compact_cells)) {
             return fail("sparse pressure initialization failed");
         }
+        const int check_every = std::clamp(
+            RayTrophiSim::DomainScheduler::pressureCheckInterval(), 1, 64);
         while (iterations < maximum) {
-            const int batch = std::min(8, maximum - iterations);
+            const int batch = std::min(check_every, maximum - iterations);
             for (int tick = 0; tick < batch; ++tick) {
                 if (!dispatch("sim_sparse_pressure_spmv", compact_cells) || !scalarStep(1) ||
                     !dispatch("sim_sparse_pressure_axpy", compact_cells) ||

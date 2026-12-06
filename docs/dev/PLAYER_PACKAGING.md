@@ -1,30 +1,179 @@
 # Player paketleme — tek ortak çıktı
 
-Kullanıcı kararı, 2026-11-18: Codex ve Claude aynı paketleme betiğini ve aynı
-aktif dağıtım klasörünü kullanır. Ayrı tarihli/özellik adlı Player paketleri
-paralel dağıtım hedefi değildir. Ajanlar paketlemeden önce
-`AJAN_KOORDINASYON.md` §1'e paketleme satırı ekler, bitince kaldırır.
+## Studio'dan Android yayın profili
+
+**Game Editors → Map & NPC AI → Android Release** sekmesinden oyun adını,
+paket kimliğini, sürüm kodunu ve görünen sürümü girin. APK, AAB ya da ikisini
+ve hedef mimariyi seçin. İki mimari seçildiğinde APK iki ABI'yi içerir ve AAB
+tek paket olarak üretilir. Sahne yolları kayıtlı projenin dizinine göre
+görelidir. İlk sıra açılış sahnesidir. **Apply Profile** tek undo adımıdır.
+**Save Project** profili `game_design.android_release_profile` alanına
+kaydeder.
+
+Keystore yolunu ve anahtar takma adını profilde belirtin. Studio'yu
+`RT_ANDROID_STORE_PASSWORD` ortam değişkeni tanımlanmış bir süreçten açın.
+Anahtarın ayrı parolası varsa `RT_ANDROID_KEY_PASSWORD` kullanın.
+Parolalar RTP'ye, IPC isteğine veya Gradle komut satırına yazılmaz.
+Android'e hazırlanan RTP kopyasından yayın profili çıkarılır.
+
+**Preflight** araçları, anahtara erişimi, sahne parçalarını ve profil içindeki
+sahne geçişlerini kontrol eder. **Build Signed Release** arka planda aynı
+kontrolleri çalıştırır, profildeki içerikleri hazırlar, Gradle ile imzalar ve
+çıktıları imza doğrulamasından sonra `dist/android/` altına koyar. Uygulama
+kimliği ve sürüm, başlatıcı uygulama etiketiyle birlikte Gradle'a aktarılır.
+Android'e ait geçici içerik ayrı dizinde hazırlanır. İşin durumu, çıktı
+yolları ve log'u aynı kartta görünür.
+
+Yayın yolu için JDK 17, Android SDK API 36, NDK `28.2.13676358`,
+CMake `3.22.1` ve Android SDK Build Tools gerekir. Makineye özgü SDK
+ve SDL yollarını Studio'nun başlangıç ortamında `JAVA_HOME`,
+`ANDROID_SDK_ROOT`, `RT_ANDROID_SDL2_DIR` ve
+`RT_ANDROID_SDL2_IMAGE_DIR` ile ayarlayabilirsiniz. Android içerik aşaması
+Release shader setini kullanır. Google Play'in API 36 hedefi yapılandırıldı.
+Fiziksel cihaz, 16 KiB ELF uyumu ve Play Console kabulü ilk gerçek çıktıyla
+doğrulanır. [Google Play hedef API gereksinimi](https://support.google.com/googleplay/android-developer/answer/11926878)
+[Android 16 KiB uyumluluğu](https://developer.android.com/guide/practices/page-sizes)
+
+### Yeni Studio kurulumu için desteklenen yol
+
+Windows Studio kurulumuna Android araç zinciri ayrı eklenir. APK/AAB üretmek için
+JDK 17, Android SDK Platform 36, Build Tools `35.0.0` (`apksigner` dahil),
+NDK `28.2.13676358`, CMake `3.22.1` ve SDL2 2.30.x ile SDL2_image kaynak
+ağaçları gerekir. Android SDK Platform-Tools, fiziksel cihaz veya emülatör
+üzerinde `adb` ile kurulum ve test için kullanılır.
+
+Android Studio'nun SDK Manager'ında **Show Package Details** ile sabit NDK ve
+CMake sürümlerini seçin. Android SDK Command-Line Tools kullanıyorsanız aynı
+kurulum şu komutla yapılabilir.
 
 ```powershell
-./scripts/package_player.ps1
-# İstenirse aynı yükün zip'i:
-./scripts/package_player.ps1 -Zip
+sdkmanager --install "platforms;android-36" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+sdkmanager --licenses
 ```
 
-Aktif çıktı **`dist/RayTrophiPlayer/`**, arşiv dosyası
-`dist/RayTrophiPlayer.zip`. `-OutDir` yalnız açıkça istenen tanı/deneme çıktısı
-içindir. Önceki `Player-depth-2026-11-18` dağıtımı `.archive` altına taşındı;
-güncel çalıştırma yolu ana klasördeki `RayTrophiPlayer.exe` dosyasıdır.
+JDK 17 yolunu seçin. Ardından Studio
+başlatılmadan önce `JAVA_HOME`, `ANDROID_SDK_ROOT`, `RT_ANDROID_SDL2_DIR` ve
+`RT_ANDROID_SDL2_IMAGE_DIR` değişkenlerini aynı Windows sürecinde tanımlayın.
+`Build Signed Release` başlamadan önce bu yolları, API 36'yı, NDK sürümünü ve
+CMake'i doğrular. [Android Studio kurulumu](https://developer.android.com/studio/install)
+ve [SDK Manager / sdkmanager](https://developer.android.com/tools/sdkmanager)
+resmi kurulum başvurularıdır.
 
-Varsayılan yük mevcut Release exe ve bağımlılıkları, shaderlar, Gizli Oyuncaklar
-sahnesi (`hidden-pictures/hidden_pictures.rtp`), sahne sesleri, taşınabilir
-Python, algı köprüsü, MediaPipe/OpenCV ve model içerir. Birden fazla oyun
-paketlendiğinde Player açılışta oyun kütüphanesini gösterir. Tek oyunlu paket
-doğrudan sahneyi açar. `--project` ile verilen proje doğrudan yüklenir.
-Blender, GLB ve glTF kaynak dosyaları dağıtım dışındadır.
-Kişisel MP4/kalibrasyon verisi pakete alınmaz.
-`-NoSceneAudio` ve `-NoPerception` yalnız özellikle istenen eksiltilmiş paket
-seçenekleridir; normal teslimde kullanılmaz.
+Bu kurulumun desteklenen ilk turu: geçerli bir release keystore ve süreç ortamında
+`RT_ANDROID_STORE_PASSWORD` (gerekirse `RT_ANDROID_KEY_PASSWORD`) ayarlayın;
+Studio'da Android Release profilini doldurun; önce **Preflight**, sonra **Build
+Signed Release** çalıştırın. Ortamı olmayan yeni kullanıcı, Studio'yu açmadan önce
+aynı değişkenleri ayarlayan bir PowerShell kısayolu/terminal kullanmalıdır.
+
+### Standalone sınırları
+
+Bugünkü yayın yolu yazılabilir bir kaynak çalışma alanından çalışır. Studio'yu çalışma alanı
+kökünü çalışma dizini olarak kullanarak başlatın. Yayın işlemi çalışma dizininden
+yukarı doğru `scripts/Build-PlayerApk.ps1` dosyasını arar. Aynı çalışma alanı
+Gradle wrapper'ı, Android Player C++ kaynaklarını ve derlenmiş Release shader
+girdilerini içermelidir. Derleme ayrıca `PATH` üzerindeki Python'u, sahne
+assetlerine göre Pillow ve OpenCV'yi, shader üretimi için
+`VULKAN_SDK/Bin/glslc.exe` aracını kullanır. İlk Gradle çalıştırması dağıtımı
+ve bağımlılıkları indirebilir.
+
+Başka bir makinede üretilmiş imzalı APK cihazın üzerinden de kurulabilir.
+`adb install` üzerinden test için yalnızca Platform-Tools gerekir.
+
+Yerel test lane'i yayın lane'inden ayrıdır: `android/README.md` içindeki debug/test
+akışı API 34 ve NDK `27.3.13750724` kullanır; Studio Android Release profili için
+API 36 ve NDK `28.2.13676358` zorunludur. Bu iki SDK kurulumunu birbirinin yerine
+koymayın.
+
+Python `rt.game.android_release(operation, config)` ve IPC
+`game.android_release` aynı işlemleri kullanır. `configure` ve `validate`,
+`config.profile` içinde `title`, `application_id`, `version_code`,
+`version_name`, `format`, `abi`, `keystore`, `alias`, `scenes` ve
+`max_texture` alır. `status` iş ve imzalama ortamı durumunu okur.
+`preflight` ve `build` için önce RTP'yi kaydedin.
+
+Windows Studio artımlı derlemesinden sonra açık bir yalıtılmış Studio'da
+`python -B scripts/test/rt_android_release_profile_ipc.py --exercise-disposable`
+profil doğrulamasını, undo/redo'yu ve RTP kalıcılığını sınar. Ardından geçerli
+yayın anahtarıyla önce Preflight, sonra Build Signed Release çalıştırılır.
+APK fiziksel ARM64 cihazda kurulur, ilk sahne ve en az bir sahne geçişi
+doğrulanır. AAB imzası ve içindeki ABI'ler denetlenir.
+
+**2026-12-03 kabulü.** Release x64 Studio'da profil doğrulama, undo/redo
+ve RTP kaydet–aç IPC'den geçti. Yerel SDK'ya API 36 ve NDK
+`28.2.13676358` kuruldu. İki kaydedilmiş RTP, göreli sahne geçişi ve
+geçici PKCS#12 imza anahtarıyla `format=both` ön kontrolü geçti.
+Üretim anahtarıyla imzalı çıktı ve fiziksel cihaz kabulü açık.
+
+Aynı gün ARM64 APK ve AAB, geçici test anahtarı ve Gizli Renkler sahnesiyle
+tek Gradle yayın işinde üretildi. APK'nın hedefi API 36. İki imza, APK ZIP
+hizalaması ve iki paketteki ortak ARM64 ELF dosyalarının 16 KiB hizalaması
+doğrulandı.
+
+## Studio'dan iki sahneli Windows oyunu
+
+Game Editors → Map & NPC AI → Build Game içindeki Windows Build Profile kartında
+başlığı, sürümü ve sahneleri ayarlayın. İlk listedeki sahne Player'da doğrudan
+açılır. Diğer sahneler F6 kütüphanesinden de açılabilir. Profilin sahibi olan
+RTP'yi proje klasörüne, diğer RTP'leri aynı klasöre veya alt klasörlere kaydedin.
+Örneğin `start.rtp` ile `levels/second.rtp` listelendiğinde, ilk sahnedeki
+`scene.load` aksiyonunda `levels/second.rtp` kullanın. Paket bu düzeni korur.
+Ön kontrol, mutlak yolu ve profilde bulunmayan Rules v2 geçiş hedefini reddeder.
+
+Apply Profile ile düzenlemeyi uygulayın ve Save Project ile RTP'ye yazın.
+Profil düzenlemesi Studio undo/redo geçmişine girer. Test in Player, Windows
+Release Player'ı ayrı bir süreçte kaydedilmiş açılış sahnesiyle çalıştırır.
+Bu testte kaynak RTP'ler kullanılır. Build ZIP mevcut Release Player'ı ve
+profil sahnelerini `dist/RayTrophiPlayer` ve `dist/RayTrophiPlayer.zip` olarak
+paketler. İş arka planda çalışır. Durum ve hata ayrıntısı aynı kartta görünür.
+Eski profili olmayan paketler kütüphane ekranıyla açılmaya devam eder.
+
+Gameplay Script sekmesinde Apply Script ve proje kaydı, Lua-tarzı kaynak ve
+etkinlik durumunu ilgili sahnenin RTP dosyasına yazar. Player her sahne açılışında
+o sahnenin script'ini yükler. Düzenleme Studio'da undo/redo geçmişindedir.
+Script kaynak sınırı 64 KiB. Dünyayı değiştiren çağrıları `on_tick` veya
+`on_event` içinde yapın. Kaydedilmiş bir script'i denemek için Test in Player
+kullanın. Geçici `game.script run` girdileri RTP'ye yazılmaz.
+
+Python `rt.game.build_package(config)` ve IPC `game.build_package` aynı
+işlemleri destekler. `configure` için
+`config = {"operation":"configure","profile":{"title":"My Game","version":"1.0.0","scenes":["start.rtp","levels/second.rtp"]}}`
+gönderin. Ardından projeyi kaydedin. `preflight` ve `build` işleri için
+`status` ile `succeeded` veya `failed` durumunu bekleyin.
+`{"operation":"build","zip":true}` ZIP üretir. `test` başlatılan Player'ın
+süreç kimliğini döndürür.
+
+Windows kabul testi, ayrı bir Studio test oturumu açıkken terminalden çalışır.
+
+```powershell
+python -B scripts/test/rt_windows_build_profile_ipc.py --zip
+```
+
+Test geçici RTP'ler üretir. ZIP doğrulaması, kaynak klasör kapalıyken arşivden
+açılan Player'ın açılış script'ini çalıştırmasını ve ikinci RTP'ye geçmesini
+kontrol eder.
+
+Tek paketleme betiği açık motor ile yerel oyun dağıtımını ayrı hedeflere
+yazar. Ajanlar paketleme öncesinde `AJAN_KOORDINASYON.md` §1'e çalışma
+satırı ekler.
+
+```powershell
+./scripts/package_player.ps1 -Zip
+./scripts/package_player.ps1 -Local -Zip
+```
+
+Açık paket `dist/RayTrophiPlayerPublic/` ve
+`dist/RayTrophiPlayerPublic.zip` yollarına yazılır. Nötr örnek sahne bir
+küp, zemin, kamera ve ışıktan oluşur. Betik özel oyun modülü kaynakları
+olmayan ağaçta üretilen x64 Release ikilisini PE export üzerinden kontrol eder.
+Açık ikili başka bir çalışma ağacında derlendiyse `-ReleaseDir` ile o ağacın
+`x64/Release` klasörünü gösterin. Kamera arayüzü motorun parçasıdır.
+Kamera düğümü, Python köprüsü ve modeller ayrı yerel dağıtımlarda kalır.
+
+Yerel paket `dist/RayTrophiPlayer/` ve `dist/RayTrophiPlayer.zip` yollarını
+kullanır. `-Local` tek başına Gizli Oyuncaklar sahnesini, sahne seslerini ve
+taşınabilir kamera köprüsünü paketler. Başka bir oyun için `-Local -Scenes`
+kullanın. Studio'nun oyun paketleme profilleri de yerel yolu kullanır.
+`-NoSceneAudio` ve `-NoPerception` yerel paket için eksiltilmiş çıktılar sağlar.
 
 Betik C++ build çalıştırmaz. Kullanıcının derlediği `x64/Release` çıktısını alır.
 Yük önce ayrı geçici klasörde hazırlanır; model/native import kontrolü ve
@@ -88,7 +237,7 @@ entegresi doğrulanmış diye sunulmaz. C++ build/app launch yapılmadı.
 Paket yayınlamadan RTP ve varlıklarını denetlemek için repo kökünden çalıştırın.
 
 ```powershell
-.\scripts\package_player.ps1 -ScenePreflightOnly -Scenes 'local_assets/minik_dunya/adventure/input_acceptance/Minik_Dunya.rtp'
+.\scripts\package_player.ps1 -Local -ScenePreflightOnly -Scenes 'local_assets/minik_dunya/adventure/input_acceptance/Minik_Dunya.rtp'
 ```
 
 Bu yol Release ikilisini veya shader'ları kullanmaz. Sahne başına paket hedefini,

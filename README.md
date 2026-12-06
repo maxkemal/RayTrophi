@@ -679,6 +679,27 @@ Contributions are welcome — performance work, new material/FX models, format s
 
 MIT License — see [LICENSE.txt](LICENSE.txt).
 
+### Public engine and package scope
+
+The MIT license covers the public RayTrophi Studio and Player engine code, its
+general-purpose camera and perception interfaces, and the project's neutral
+example scene. Privately developed games and their assets can be distributed
+under separate terms. Private game projects, calibration data, and the camera
+node deployment are packaged separately.
+
+The default public package flow is:
+
+```powershell
+pwsh -File scripts/package_player.ps1 -Zip
+```
+
+It writes `dist/RayTrophiPlayerPublic` and
+`dist/RayTrophiPlayerPublic.zip`. To create the existing private/local Player
+layout instead, request it explicitly with `-Local`; that output is
+`dist/RayTrophiPlayer`. Build the public x64 Release binary in a source tree
+without the private game module. Use `-ReleaseDir` when that build is in another
+checkout.
+
 Third-party libraries and SDKs remain under their own licenses. See the **Third-party components** section in [LICENSE.txt](LICENSE.txt) for Jolt Physics, cgltf, ufbx, Dear ImGui, ozz-animation, Intel OIDN, Embree, OptiX/CUDA, Vulkan, SDL2, JSON libraries, stb, TinyEXR, NanoVDB/OpenVDB, miniz, and related notices.
 
 ## 🙏 Acknowledgments

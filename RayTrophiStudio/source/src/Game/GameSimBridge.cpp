@@ -1,4 +1,5 @@
 #include "Game/GameSimBridge.h"
+#include "Fluid/DomainProbe.h"
 #include "Game/GameBlackboard.h"
 #include "Game/SurfaceQuery.h"
 #include "Light.h"
@@ -9,24 +10,94 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace Game {
+
+namespace {
+
+// A probe channel answers one of three things, and the bridge must not treat
+// them alike: a MEASUREMENT (use the value), a definite ABSENCE ("no_sources":
+// nothing simulates this channel there, so "none" is the truth) or NO DATA
+// (hold the previous state: a reading that was never taken is not a zero).
+enum class Reading { Measured, Absent, NoData };
+
+Reading readingOf(const std::string &status) {
+    if (status == "measured") return Reading::Measured;
+    if (status == "no_sources") return Reading::Absent;
+    return Reading::NoData;
+}
+
+const char *kProbeKeys[] = {"sim.liquid_depth", "sim.liquid_fraction", "sim.temperature_k",
+                            "sim.fire_intensity", "sim.surface_temperature_k",
+                            "sim.probe_status"};
+
+void setNumber(const char *key, double value) {
+    std::string ignored;
+    (void)blackboard().set("scene", key, value, ignored);
+}
+
+Event makeEvent(const char *type, const std::string &target, const Vec3 &at, float value,
+                double time_s) {
+    Event ev;
+    ev.type = type;
+    ev.target = target;
+    ev.position[0] = at.x;
+    ev.position[1] = at.y;
+    ev.position[2] = at.z;
+    ev.value = value;
+    ev.time_s = time_s;
+    return ev;
+}
+
+} // namespace
 
 void SimBridge::reset() {
     surface_poll_accum_s_ = 0.0;
     hazard_poll_accum_s_ = 0.0;
+    melt_poll_accum_s_ = 0.0;
     player_in_fluid_ = false;
     player_in_fire_ = false;
+    melted_objects_.clear();
+    last_probe_ = nlohmann::json::object();
+    // A stale value from the previous run is a lie to the next one.
+    for (const char *key : kProbeKeys) {
+        (void)blackboard().remove("scene", key);
+    }
 }
 
 void SimBridge::tick(SceneData &scene, double dt, double current_time_s, const Vec3 *player_feet,
                      std::vector<Event> &emitted) {
-    if (!player_feet || !std::isfinite(dt) || dt <= 0.0) {
+    if (!std::isfinite(dt) || dt <= 0.0) {
         return;
     }
     const double step = (std::min)(dt, 0.25);
     surface_poll_accum_s_ += step;
     hazard_poll_accum_s_ += step;
+    melt_poll_accum_s_ += step;
+
+    // structure.melted: per-object melt state from the MSF host mirror (needs no
+    // player). 2 Hz, because each poll also asks the MSF for a fresh readback.
+    if (melt_poll_accum_s_ >= 0.5) {
+        melt_poll_accum_s_ = 0.0;
+        for (const auto &m : RayTrophiSim::Fluid::sampleMeltedStructures(scene, true)) {
+            if (m.status != "measured") {
+                continue;   // no data: keep the armed/disarmed state as it was
+            }
+            const auto it = std::find(melted_objects_.begin(), melted_objects_.end(), m.object);
+            if (m.melted_fraction >= config_.melt_on && it == melted_objects_.end()) {
+                melted_objects_.push_back(m.object);
+                emitted.push_back(makeEvent("structure.melted", m.object, m.centroid,
+                                            m.melted_fraction, current_time_s));
+            } else if (m.melted_fraction <= config_.melt_off && it != melted_objects_.end()) {
+                melted_objects_.erase(it);   // re-armed (the field was reset)
+            }
+        }
+    }
+
+    if (!player_feet) {
+        return;
+    }
 
     // 1. Sample player ground surface at 5 Hz and publish to scene blackboard.
     if (surface_poll_accum_s_ >= 0.2) {
@@ -43,64 +114,98 @@ void SimBridge::tick(SceneData &scene, double dt, double current_time_s, const V
         }
     }
 
-    // 2. Probe fluid / gas hazard domains at 5 Hz and emit transition events.
+    // 2. Probe the unified domains at 5 Hz and emit hysteresis transitions.
     if (hazard_poll_accum_s_ >= 0.2) {
         hazard_poll_accum_s_ = 0.0;
+        const auto feet = RayTrophiSim::Fluid::sampleDomainProbe(
+            scene, "game.feet", *player_feet + Vec3(0.0f, 0.15f, 0.0f), config_.feet_probe_radius_m);
+        const auto body = RayTrophiSim::Fluid::sampleDomainProbe(
+            scene, "game.body", *player_feet + Vec3(0.0f, config_.body_probe_height_m, 0.0f),
+            config_.body_probe_radius_m);
+        last_probe_ = {{"feet", RayTrophiSim::Fluid::toJson(feet)}, {"body", RayTrophiSim::Fluid::toJson(body)}};
 
-        bool now_in_fluid = false;
-        std::string fluid_name;
-        for (const auto &fluid : scene.fluid_objects) {
-            const Vec3 &lo = fluid.domain_min;
-            const Vec3 &hi = fluid.domain_max;
-            if (player_feet->x >= lo.x && player_feet->x <= hi.x && player_feet->y >= lo.y &&
-                player_feet->y <= hi.y && player_feet->z >= lo.z && player_feet->z <= hi.z) {
-                now_in_fluid = true;
-                fluid_name = fluid.name;
-                break;
+        // --- liquid: occupancy of the feet sphere, with a hysteresis band ---
+        const Reading liquid = readingOf(feet.liquid_status);
+        if (liquid != Reading::NoData) {
+            const float fraction = liquid == Reading::Measured ? feet.liquid_fraction : 0.0f;
+            const bool now_in = player_in_fluid_ ? fraction > config_.liquid_off
+                                                 : fraction >= config_.liquid_on;
+            if (now_in != player_in_fluid_) {
+                emitted.push_back(makeEvent(now_in ? "fluid.submerged" : "fluid.surfaced",
+                                            feet.liquid_domain.empty() ? "fluid" : feet.liquid_domain,
+                                            *player_feet, fraction, current_time_s));
             }
+            player_in_fluid_ = now_in;
+            setNumber("sim.liquid_fraction", fraction);
+            setNumber("sim.liquid_depth", liquid == Reading::Measured ? feet.liquid_depth_m : 0.0f);
+        } else {
+            // Unknown, not zero: remove the numbers instead of leaving old ones.
+            (void)blackboard().remove("scene", "sim.liquid_fraction");
+            (void)blackboard().remove("scene", "sim.liquid_depth");
         }
-        if (now_in_fluid && !player_in_fluid_) {
-            Event ev;
-            ev.type = "fluid.submerged";
-            ev.target = fluid_name.empty() ? "fluid" : fluid_name;
-            ev.position[0] = player_feet->x;
-            ev.position[1] = player_feet->y;
-            ev.position[2] = player_feet->z;
-            ev.value = 1.0f;
-            ev.time_s = current_time_s;
-            emitted.push_back(std::move(ev));
-        }
-        player_in_fluid_ = now_in_fluid;
 
-        bool now_in_fire = false;
-        std::string gas_name;
-        for (const auto &gas : scene.gas_volumes) {
-            if (!gas) {
-                continue;
-            }
-            AABB box;
-            if (gas->bounding_box(0.0f, 0.0f, box)) {
-                if (player_feet->x >= box.min.x && player_feet->x <= box.max.x &&
-                    player_feet->y >= box.min.y && player_feet->y <= box.max.y &&
-                    player_feet->z >= box.min.z && player_feet->z <= box.max.z) {
-                    now_in_fire = true;
-                    gas_name = gas->getName();
-                    break;
+        // --- heat: sampled gas temperature / flame, or a hot surface at the body ---
+        const Reading gas = readingOf(body.heat_status);
+        const Reading gas_feet = readingOf(feet.heat_status);
+        const Reading surface = readingOf(body.surface_status);
+        const bool any_measured = gas == Reading::Measured || gas_feet == Reading::Measured ||
+                                  surface == Reading::Measured;
+        const bool all_known = gas != Reading::NoData && gas_feet != Reading::NoData &&
+                               surface != Reading::NoData;
+        if (any_measured || all_known) {
+            float temp_k = 0.0f, flame = 0.0f, surface_k = 0.0f;
+            std::string source;
+            for (const auto *p : {&body, &feet}) {
+                if (p->heat_status == "measured") {
+                    if (p->temperature_k_max > temp_k) {
+                        temp_k = p->temperature_k_max;
+                    }
+                    if (p->flame_max > flame) {
+                        flame = p->flame_max;
+                        source = p->heat_domain;
+                    }
+                    if (source.empty() && p->temperature_k_max >= config_.heat_on_k) {
+                        source = p->heat_domain;
+                    }
                 }
             }
+            if (body.surface_status == "measured") {
+                surface_k = body.surface_temperature_k_max;
+                if (source.empty() && surface_k >= config_.heat_on_k) {
+                    source = body.surface_object;
+                }
+            }
+            const float hottest = (std::max)(temp_k, surface_k);
+            const bool hot = player_in_fire_ ? (flame > config_.flame_off || hottest > config_.heat_off_k)
+                                             : (flame >= config_.flame_on || hottest >= config_.heat_on_k);
+            if (hot != player_in_fire_) {
+                emitted.push_back(makeEvent(hot ? "hazard.fire" : "hazard.fire_exit",
+                                            source.empty() ? "heat" : source,
+                                            body.center, hot ? (std::max)(flame, 1.0f) : 0.0f,
+                                            current_time_s));
+            }
+            player_in_fire_ = hot;
+            setNumber("sim.fire_intensity", flame);
+            if (temp_k > 0.0f) {
+                setNumber("sim.temperature_k", temp_k);
+            } else {
+                (void)blackboard().remove("scene", "sim.temperature_k");
+            }
+            if (surface_k > 0.0f) {
+                setNumber("sim.surface_temperature_k", surface_k);
+            } else {
+                (void)blackboard().remove("scene", "sim.surface_temperature_k");
+            }
+        } else {
+            for (const char *key : {"sim.fire_intensity", "sim.temperature_k", "sim.surface_temperature_k"}) {
+                (void)blackboard().remove("scene", key);
+            }
         }
-        if (now_in_fire && !player_in_fire_) {
-            Event ev;
-            ev.type = "hazard.fire";
-            ev.target = gas_name.empty() ? "gas" : gas_name;
-            ev.position[0] = player_feet->x;
-            ev.position[1] = player_feet->y;
-            ev.position[2] = player_feet->z;
-            ev.value = 1.0f;
-            ev.time_s = current_time_s;
-            emitted.push_back(std::move(ev));
-        }
-        player_in_fire_ = now_in_fire;
+        std::string ignored;
+        (void)blackboard().set("scene", "sim.probe_status",
+                               "liquid=" + feet.liquid_status + ";heat=" + body.heat_status +
+                                   ";surface=" + body.surface_status,
+                               ignored);
     }
 }
 

@@ -12,8 +12,10 @@ import uuid
 from types import SimpleNamespace
 
 try:
+    from . import session_report
     from .video_card import upright, upright_size
 except ImportError:
+    import session_report
     from video_card import upright, upright_size
 
 PREVIEW_BYTES = 16 + 640 * 360 * 4
@@ -246,7 +248,18 @@ def run(request):
                 # its centre sits at the scene origin (raw room metres put the first
                 # marked corner there and left most of a centred play area unreachable).
                 room_placement=request.get("room_placement") or DEFAULT_ROOM_PLACEMENT,
-                metrics=None, pipe=request["pipe"], stop_requested=preview.stopped,
+                metrics=None,
+                # Field test: aggregate-only report beside the Player (camera_sessions/), so a
+                # tester can send back how tracking held up. No image or landmark is written.
+                session_report=session_report.session_path(),
+                session_meta={"camera_size": [request["width"], request["height"]],
+                              "requested_fps": request["fps"],
+                              "rotation": request.get("rotation", 0),
+                              "preview_mirror": request["mirror"],
+                              "video_card": request["video_card"],
+                              "room_placement": request.get("room_placement")
+                              or DEFAULT_ROOM_PLACEMENT},
+                pipe=request["pipe"], stop_requested=preview.stopped,
                 on_operator_frame=lambda frame, people, rejected=0, outside=0:
                     preview.frame(frame, cv2, people, rejected, outside))
             report = run_bridge(args)

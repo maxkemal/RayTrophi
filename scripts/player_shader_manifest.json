@@ -43,6 +43,7 @@
       "miss.spv",
       "shadow_anyhit.spv",
       "tonemap.spv",
+      "rt_billboard_depth_frag.spv",
       "raster_fsr_inputs.spv",
       "realtime_svgf.spv",
       "realtime_svgf32.spv",

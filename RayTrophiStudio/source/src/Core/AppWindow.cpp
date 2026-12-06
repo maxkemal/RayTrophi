@@ -1,4 +1,5 @@
 #include "Core/AppWindow.h"
+#include "Game/InputMap.h"
 
 #include "globals.h"
 
@@ -33,6 +34,7 @@ bool initPlatform(StartupLogFn startup_log) {
         return false;
     }
     startupLog(startup_log, "[Startup] SDL_Init done");
+    Game::initInputMapControllers();
     SDL_EnableScreenSaver();
     startupLog(startup_log, "[Startup] SDL_EnableScreenSaver done");
     return true;
@@ -156,6 +158,7 @@ bool pollEvent(SDL_Event& event, EventInfo& info) {
         return false;
     }
     ImGui_ImplSDL2_ProcessEvent(&event);
+    Game::updateInputMapControllers(event);
     if (event.type == SDL_QUIT) {
         info.quit_requested = true;
     }
@@ -235,6 +238,7 @@ void destroyMainWindowAndImGui() {
 }
 
 void shutdownPlatform() {
+    Game::shutdownInputMapControllers();
     SDL_Quit();
 }
 

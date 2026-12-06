@@ -36,7 +36,8 @@ bool allocate(SimulationComputeContext& compute, ComputeBufferHandle& handle,
 }
 
 bool operation(SimulationComputeContext& compute, SimulationGridDomainComputeBuffers& buffers,
-               SparseMacTransferConstants& constants, const char* kernel, uint32_t lanes) {
+               SparseMacTransferConstants& constants, const char* kernel, uint32_t lanes,
+               bool use_indirect = false) {
     const auto& pool = buffers.sparse_mac_transfer.owned;
     const std::array<ComputeBufferHandle, 3> velocity = {
         buffers.vel_x, buffers.vel_y, buffers.vel_z};
@@ -58,6 +59,11 @@ bool operation(SimulationComputeContext& compute, SimulationGridDomainComputeBuf
     command.buffer_count = 8;
     command.constants = &constants;
     command.constants_size = sizeof(constants);
+    if (use_indirect && buffers.sparse_mac_transfer.indirect_active &&
+        buffers.sparse_mac_transfer.indirect_groups.valid()) {
+        command.indirect_groups = buffers.sparse_mac_transfer.indirect_groups;
+        return compute.dispatch(command);
+    }
     command.groups = FluidGpuDispatch::groups256(lanes);
     return lanes == 0 || compute.dispatch(command);
 }
@@ -72,6 +78,9 @@ void releaseSparseMacTransfer(SimulationComputeContext& compute,
     }
     if (storage.solid_weight_source.valid()) {
         compute.destroyBuffer(storage.solid_weight_source);
+    }
+    if (storage.indirect_groups.valid()) {
+        compute.destroyBuffer(storage.indirect_groups);
     }
     const bool blocked = storage.compact_blocked;
     const auto status = storage.status;
@@ -161,9 +170,39 @@ bool runSparseMacP2G(SimulationComputeContext& compute,
         !allocate(compute, storage.owned[1], (tiles + 1u) * sizeof(uint32_t), budget != 0)) {
         return fail("sparse MAC lookup allocation failed");
     }
-    for (std::size_t index = 2; index < pool_end; ++index) {
-        if (!allocate(compute, storage.owned[index], sizeof(float), false)) {
-            return fail("sparse MAC bootstrap allocation failed");
+    const uint64_t signed_tile_cap =
+        static_cast<uint64_t>(std::numeric_limits<int32_t>::max()) / 576u;
+    const uint64_t max_tiles_u64 = (std::min)({tiles, particles * 8ull, signed_tile_cap});
+    const uint64_t max_page_bytes =
+        std::max<uint64_t>(max_tiles_u64 * 576u, 1u) * sizeof(float);
+    const bool fits_indirect =
+        budget == 0 || lookup_bytes + source_bytes + page_fields * max_page_bytes <= budget;
+    if (fits_indirect && !storage.indirect_groups.valid()) {
+        ComputeBufferDesc ind_desc;
+        ind_desc.debug_name = "SparseMacIndirectGroups";
+        ind_desc.size_bytes = 3u * sizeof(uint32_t);
+        ind_desc.usage = ComputeBufferUsage::Storage | ComputeBufferUsage::ReadWrite |
+                         ComputeBufferUsage::Indirect;
+        storage.indirect_groups = compute.createBuffer(ind_desc);
+    }
+    const bool use_indirect = fits_indirect && storage.indirect_groups.valid();
+    storage.indirect_active = use_indirect;
+    if (use_indirect) {
+        uint64_t retained = lookup_bytes + source_bytes;
+        for (std::size_t index = 2; index < pool_end; ++index) {
+            retained += std::max<uint64_t>(max_page_bytes, compute.getBufferSize(storage.owned[index]));
+        }
+        const bool trim = budget != 0 && retained > budget;
+        for (std::size_t index = 2; index < pool_end; ++index) {
+            if (!allocate(compute, storage.owned[index], max_page_bytes, trim)) {
+                return fail("sparse MAC indirect page allocation failed");
+            }
+        }
+    } else {
+        for (std::size_t index = 2; index < pool_end; ++index) {
+            if (!allocate(compute, storage.owned[index], sizeof(float), false)) {
+                return fail("sparse MAC bootstrap allocation failed");
+            }
         }
     }
     constants.component = 0;
@@ -172,33 +211,52 @@ bool runSparseMacP2G(SimulationComputeContext& compute,
                    uint32_t(constants.particle_count))) {
         return fail("sparse MAC topology dispatch failed");
     }
-    // Count only: no particle/grid readback or host domain occupancy bitmap.
     uint32_t active = 0;
-    compute.beginTransferBatch();
-    bool ok = compute.downloadBuffer(storage.owned[1], &active, sizeof(active));
-    ok = compute.endTransferBatch() && ok;
-    if (!ok || active > tiles || uint64_t(active) * 576u >
-        uint64_t(std::numeric_limits<int32_t>::max())) {
-        return fail("sparse MAC tile count/compact index overflow");
-    }
-    const auto lanes = static_cast<uint32_t>(uint64_t(active) * 576u);
-    const uint64_t bytes = std::max<uint64_t>(lanes, 1u) * sizeof(float);
-    if (budget != 0 && lookup_bytes + source_bytes + page_fields * bytes > budget) {
-        return fail("sparse MAC pages exceed authored working budget");
-    }
-    uint64_t retained = lookup_bytes + source_bytes;
-    for (std::size_t index = 2; index < pool_end; ++index) {
-        retained += std::max<uint64_t>(bytes, compute.getBufferSize(storage.owned[index]));
-    }
-    const bool trim = budget != 0 && retained > budget;
-    for (std::size_t index = 2; index < pool_end; ++index) {
-        if (!allocate(compute, storage.owned[index], bytes, trim)) {
-            return fail("sparse MAC page allocation failed");
+    uint32_t lanes = 0;
+    if (use_indirect) {
+        const ComputeBufferHandle ind_bindings[] = {storage.owned[1], storage.indirect_groups};
+        const uint32_t lanes_per_tile = 576u;
+        ComputeDispatch ind_cmd;
+        ind_cmd.kernel = "sim_sparse_mac_indirect";
+        ind_cmd.buffers = ind_bindings;
+        ind_cmd.buffer_count = 2;
+        ind_cmd.constants = &lanes_per_tile;
+        ind_cmd.constants_size = sizeof(lanes_per_tile);
+        ind_cmd.groups = {1u, 1u, 1u};
+        if (!compute.dispatch(ind_cmd)) {
+            return fail("sparse MAC indirect dispatch generation failed");
+        }
+        active = static_cast<uint32_t>(max_tiles_u64);
+        lanes = static_cast<uint32_t>(uint64_t(active) * 576u);
+    } else {
+        // Fallback when an authored tight budget forbids pre-allocating max_tiles.
+        compute.beginTransferBatch();
+        bool ok = compute.downloadBuffer(storage.owned[1], &active, sizeof(active));
+        ok = compute.endTransferBatch() && ok;
+        if (!ok || active > tiles || uint64_t(active) * 576u >
+            uint64_t(std::numeric_limits<int32_t>::max())) {
+            return fail("sparse MAC tile count/compact index overflow");
+        }
+        lanes = static_cast<uint32_t>(uint64_t(active) * 576u);
+        const uint64_t bytes = std::max<uint64_t>(lanes, 1u) * sizeof(float);
+        if (budget != 0 && lookup_bytes + source_bytes + page_fields * bytes > budget) {
+            return fail("sparse MAC pages exceed authored working budget");
+        }
+        uint64_t retained = lookup_bytes + source_bytes;
+        for (std::size_t index = 2; index < pool_end; ++index) {
+            retained += std::max<uint64_t>(bytes, compute.getBufferSize(storage.owned[index]));
+        }
+        const bool trim = budget != 0 && retained > budget;
+        for (std::size_t index = 2; index < pool_end; ++index) {
+            if (!allocate(compute, storage.owned[index], bytes, trim)) {
+                return fail("sparse MAC page allocation failed");
+            }
         }
     }
     for (int component = 0; component < 3; ++component) {
         constants.component = component;
-        if (!operation(compute, buffers, constants, "sim_sparse_mac_reset", lanes)) {
+        if (!operation(compute, buffers, constants, "sim_sparse_mac_reset",
+                       lanes, use_indirect)) {
             return fail("sparse MAC page clear failed");
         }
         const auto& pool = storage.owned;
@@ -213,7 +271,8 @@ bool runSparseMacP2G(SimulationComputeContext& compute,
         scatter.constants_size = sizeof(constants);
         scatter.groups = FluidGpuDispatch::groups256(uint32_t(constants.particle_count));
         if (!dispatchMatterGpuModel(compute, scatter, buffers.matter_model) ||
-            !operation(compute, buffers, constants, "sim_sparse_mac_normalize", lanes) ||
+            !operation(compute, buffers, constants, "sim_sparse_mac_normalize",
+                       lanes, use_indirect) ||
             (!canonical && !operation(compute, buffers, constants, "sim_sparse_mac_publish",
                                       static_cast<uint32_t>(faces[component])))) {
             return fail("sparse MAC P2G/normalize/publication failed");
@@ -253,7 +312,7 @@ bool captureSparseMacFlip(SimulationComputeContext& compute,
     for (int component = 0; component < 3; ++component) {
         constants.component = component;
         if (!operation(compute, buffers, constants, kernel,
-                       static_cast<uint32_t>(storage.active_tiles * 576u))) {
+                       static_cast<uint32_t>(storage.active_tiles * 576u), true)) {
             compute.synchronize();
             return false;
         }
@@ -284,7 +343,7 @@ bool captureSparseMacPost(SimulationComputeContext& compute,
     for (int component = 0; component < 3; ++component) {
         constants.component = component;
         if (!operation(compute, buffers, constants, "sim_sparse_mac_gather",
-                       static_cast<uint32_t>(storage.active_tiles * 576u))) {
+                       static_cast<uint32_t>(storage.active_tiles * 576u), true)) {
             compute.synchronize();
             return false;
         }
@@ -322,6 +381,9 @@ MacVelocityBinding macVelocityBinding(const SimulationGridDomainComputeBuffers& 
         binding.solid_weight = {pool[11], pool[12], pool[13]};
         binding.map = pool[0];
         binding.list = pool[1];
+        if (storage.indirect_active && storage.indirect_groups.valid()) {
+            binding.indirect_groups = storage.indirect_groups;
+        }
         binding.compact = true;
         binding.face_lanes = static_cast<uint32_t>(storage.active_tiles * 576u);
         return binding;
@@ -358,7 +420,17 @@ bool publishCompactMacToHost(SimulationComputeContext& compute,
     const std::size_t tx = (nx + 7u) / 8u;
     const std::size_t ty = (ny + 7u) / 8u;
     const std::size_t tz = (nz + 7u) / 8u;
-    const std::size_t active = std::size_t(storage.active_tiles);
+    uint32_t active_u32 = static_cast<uint32_t>(storage.active_tiles);
+    if (storage.indirect_active) {
+        compute.beginTransferBatch();
+        bool count_ok = compute.downloadBuffer(storage.owned[1], &active_u32, sizeof(active_u32));
+        count_ok = compute.endTransferBatch() && count_ok;
+        if (!count_ok || uint64_t(active_u32) > storage.allocated_tiles) {
+            error = "compact MAC host publication: tile count readback failed";
+            return false;
+        }
+    }
+    const std::size_t active = std::size_t(active_u32);
     const std::size_t values = active * 576u;
     std::vector<uint32_t> list(active + 1u, 0u);
     std::array<std::vector<float>, 3> pages;

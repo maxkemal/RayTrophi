@@ -77,6 +77,8 @@ PlaytestTrace &trace();
 struct SceneLoadRequest {
     std::string path;       // absolute, verified to exist
     nlohmann::json spawn;   // null, or [x,y,z] world position for the player
+    nlohmann::json progress; // null, or validated persistent values to restore on success
+    bool replace_progress = false;
 };
 
 // Validates and records a request. Relative paths resolve against the folder
@@ -91,10 +93,12 @@ bool sceneLoadPending();
 // Called by the host when it starts a queued load: the persistent Blackboard
 // scope must survive, so authored variable defaults stop overwriting it.
 void noteSceneLoadStarted(const SceneLoadRequest &request);
+void finishSceneLoad(const SceneLoadRequest &request, bool loaded);
 // GameDesign: drop authored persistent defaults that already hold a live value.
 void filterAuthoredPersistentForLoad(nlohmann::json &variables);
 // Called after the authored variables of the new scene were applied.
 void noteAuthoredVariablesApplied();
+void noteSceneDesignApplied();
 // Controller setup: spawn override carried by the last queued load (one shot).
 bool takeSpawnOverride(float out_position[3]);
 

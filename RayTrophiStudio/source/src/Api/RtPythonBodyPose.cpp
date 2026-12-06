@@ -39,5 +39,23 @@ void registerBodyPoseBindings(py::module_ &module) {
             return codec.attr("loads")(value.dump());
         },
         py::arg("config") = py::dict());
+
+    auto perception =
+        module.def_submodule("perception", "Multi-camera perception stream and representation state");
+    perception.def("status", [] {
+        nlohmann::json value;
+        requireResult(rtapi::getPerceptionStatus(value));
+        return py::module_::import("json").attr("loads")(value.dump());
+    });
+    perception.def(
+        "set_streams",
+        [](const py::dict &config) {
+            const auto codec = py::module_::import("json");
+            const auto text = py::cast<std::string>(codec.attr("dumps")(config));
+            nlohmann::json value;
+            requireResult(rtapi::setPerceptionStreams(nlohmann::json::parse(text), value));
+            return codec.attr("loads")(value.dump());
+        },
+        py::arg("config") = py::dict());
 }
 } // namespace rtpy

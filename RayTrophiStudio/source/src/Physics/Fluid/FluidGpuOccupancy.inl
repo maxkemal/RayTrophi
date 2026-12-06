@@ -12,8 +12,13 @@ public:
     }
 
     bool build() {
+        const bool device_positions_valid = buffers_ &&
+            buffers_->residency.owner == Fluid::ParticleDataOwner::Device &&
+            buffers_->fluid_positions.valid() &&
+            buffers_->fluid_mass_fraction.valid();
         if (failed_ || !compute_ || !buffers_ ||
-            !FluidGpuParticleUpload::canReuse(*buffers_, *compute_, state_.particles.size())) {
+            (!device_positions_valid &&
+             !FluidGpuParticleUpload::canReuse(*buffers_, *compute_, state_.particles.size()))) {
             return false;
         }
         const auto& grid = state_.grid;

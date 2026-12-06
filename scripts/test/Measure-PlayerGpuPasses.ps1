@@ -5,6 +5,8 @@
 param(
     [ValidateRange(1, 3600)][int]$IdleSeconds = 5,
     [ValidateRange(1, 3600)][int]$BurstSeconds = 5,
+    [ValidateRange(0, 3600)][int]$PaintedSeconds = 0,
+    [switch]$FullRT,
     [switch]$SkipComputeTiming,
     [switch]$Android,
     [string]$Serial,
@@ -19,15 +21,18 @@ $passes = @('sim_particle_spawn', 'sim_particle_ballistic', 'sim_particle_collid
             'paint_wet.rotate', 'paint_wet.consume', 'paint_wet.coverage', 'paint_wet.reset',
             'paint_wet.channels_compact', 'paint_wet.channels', 'paint_wet.seed_height',
             'raster_main')
+if ($FullRT) { $passes += @('rt_camera', 'rt_svgf_filter') }
 $adbArgs = @()
 if ($Serial) { $adbArgs = @('-s', $Serial) }
 $forwardedPort = 0
 $computeContexts = @()
 $restoreCompute = @()
+$rtTimingArmed = $false
 $cpuSections = @('player.advance.simulation_tick', 'paint.wet.stats_collect', 'paint.wet.submit',
                  'simulation.balloon_demo', 'simulation.timeline', 'simulation.wet_paint',
                  'viewport.particle_billboards.build', 'viewport.particle_billboards.drain',
-                 'viewport.particle_billboards.upload', 'viewport.particle_billboards.vertex_write')
+                 'viewport.particle_billboards.upload', 'viewport.particle_billboards.vertex_write',
+                 'viewport.particle_billboards.rt_record')
 
 function Get-CpuSectionTotals {
     $totals = @{}
@@ -66,6 +71,17 @@ function Measure-Phase([string]$Phase, [int]$Seconds, [int]$Pops = 0) {
     }
     $null = Invoke-RtIpc viewport.reset_frame_timings
     $cpuStart = Get-CpuSectionTotals
+    $lastSvgfDispatch = 0
+    $maxBillboardDraws = 0
+    if ($FullRT) {
+        $rtStart = Invoke-RtIpc viewport.get_presentation_status
+        if (-not $rtStart.direct_rt_presenting) { throw 'Full Vulkan RT is not publishing.' }
+        $beforeCapture = Invoke-RtIpc render.gpu_timing_stats
+        if ($beforeCapture.capturing) { throw 'Another RT GPU capture is already running.' }
+        $capture = Invoke-RtIpc render.set_gpu_timing @{ enabled = $true }
+        $script:rtTimingArmed = $true
+        $supported['rt_camera'] = $capture.capturing
+    }
     Write-Host "$Phase window ($Seconds s) starts now."
     $timer = [System.Diagnostics.Stopwatch]::StartNew()
     do {
@@ -108,9 +124,38 @@ function Measure-Phase([string]$Phase, [int]$Seconds, [int]$Pops = 0) {
             $samples['raster_main'].Add([double]$sample.ms)
             $lastRasterSerial = [uint64]$sample.frame_serial
         }
+        if ($FullRT) {
+            $svgf = Invoke-RtIpc render.realtime_denoiser_stats @{ synchronize = $false }
+            $supported['rt_svgf_filter'] = $svgf.gpu_timing_available
+            if ($svgf.presenting -and $svgf.gpu_timing_available -and
+                $svgf.dispatches -gt $lastSvgfDispatch) {
+                $samples['rt_svgf_filter'].Add(
+                    [double]($svgf.temporal_ms + $svgf.variance_ms + $svgf.atrous_ms))
+                $lastSvgfDispatch = $svgf.dispatches
+            }
+            $rt = Invoke-RtIpc viewport.get_presentation_status
+            if (-not $rt.direct_rt_presenting) { throw 'Full Vulkan RT stopped publishing.' }
+            $maxBillboardDraws = [Math]::Max($maxBillboardDraws, [int]$rt.direct_rt_billboard_draws)
+        }
     } while ($timer.Elapsed.TotalSeconds -lt $Seconds)
     $cpuEnd = Get-CpuSectionTotals
     $wallSeconds = $timer.Elapsed.TotalSeconds
+    if ($FullRT) {
+        $null = Invoke-RtIpc render.set_gpu_timing @{ enabled = $false }
+        $script:rtTimingArmed = $false
+        $wait = [System.Diagnostics.Stopwatch]::StartNew()
+        do {
+            $timing = Invoke-RtIpc render.gpu_timing_stats
+            if ($timing.pending -gt 0) { Start-Sleep -Milliseconds 50 }
+        } while ($timing.pending -gt 0 -and $wait.Elapsed.TotalSeconds -lt 2)
+        if ($timing.pending -gt 0 -or $timing.failed -gt 0) {
+            throw "RT GPU timing incomplete for $Phase. Keep the same scene open."
+        }
+        foreach ($sample in $timing.samples) { $samples['rt_camera'].Add([double]$sample.gpu_ms) }
+        $fps = ([long]$rt.direct_rt_frames - [long]$rtStart.direct_rt_frames) / $wallSeconds
+        Write-Host ("{0}: {1:F1} RT frames/s; peak billboard draws/frame {2}" -f
+            $Phase, $fps, $maxBillboardDraws)
+    }
     if ($Pops -gt 0) { Write-Host "$Phase popped $popped balloon(s) over IPC." }
 
     foreach ($pass in $passes) {
@@ -214,8 +259,15 @@ try {
     Measure-Phase Idle $IdleSeconds
     Write-Host 'Trigger bursts in the open scene during the next window.'
     Measure-Phase Burst $BurstSeconds $PopBalloons
+    if ($PaintedSeconds -gt 0) {
+        Write-Host 'Leave the painted scene running during the next window.'
+        Measure-Phase Painted $PaintedSeconds
+    }
 } finally {
     try {
+        if ($rtTimingArmed) {
+            $null = Invoke-RtIpc render.set_gpu_timing @{ enabled = $false }
+        }
         foreach ($settings in $restoreCompute) {
             $null = Invoke-RtIpc perf.set_gpu_kernel_timing $settings
         }

@@ -6,8 +6,31 @@
             RTPERF_FRAME_SCOPE("sim.fluid.grid");
             SimulationTransferProbeScope fluid_transfer_probe(
                 context.compute, state.fluid_transfer_stats);
-            if (i < grid_domain_compute_buffers_.size()) {
-                FluidGpuParticleUpload::invalidate(grid_domain_compute_buffers_[i]);
+            bool domain_device_owned = false;
+            if (i < grid_domains_.size() && i < grid_domain_compute_buffers_.size()) {
+                auto& domain_bufs = grid_domain_compute_buffers_[i];
+                if (domain_bufs.residency.owner == Fluid::ParticleDataOwner::Device) {
+                    const bool force_fields_cpu =
+                        context.force_snapshot && !context.force_snapshot->empty() &&
+                        !(context.compute &&
+                          context.compute->backendType() == ComputeBackendType::VulkanCompute &&
+                          context.force_compute_buffer && context.force_compute_buffer->valid());
+                    const bool still_eligible =
+                        Fluid::canKeepDomainDeviceResident(
+                            grid_domains_[i], state, grid_domains_[i].fluid_params,
+                            domain_bufs.residency.cached_mixed_models, false) &&
+                        !force_fields_cpu && !settling_ && !msf_fields_live &&
+                        domain_bufs.residency.device_particle_count == state.particles.size() &&
+                        domain_bufs.residency.device_state_version == state.version;
+                    if (!still_eligible) {
+                        syncDomainParticlesToHost(i, context.compute);
+                    } else {
+                        domain_device_owned = true;
+                    }
+                }
+                if (!domain_device_owned) {
+                    FluidGpuParticleUpload::invalidate(domain_bufs);
+                }
             }
             // The domain's physics come from its Default Substance, every step,
             // so an edit to the substance reaches the solver without a second
@@ -24,30 +47,37 @@
                     }
                 }
                 s_last_substance_error = substance_error;
-                // On the descriptor too, so panel and IPC read what runs.
-                Fluid::adoptParcelLiquidSubstance(grid_domains_[i].fluid_params,
-                    state.particles, state.voxel_size, world_thermal_.scale());
+                if (!domain_device_owned) {
+                    // On the descriptor too, so panel and IPC read what runs.
+                    Fluid::adoptParcelLiquidSubstance(grid_domains_[i].fluid_params,
+                        state.particles, state.voxel_size, world_thermal_.scale());
+                }
             }
             auto fluid_params = (i < grid_domains_.size())
                 ? grid_domains_[i].fluid_params
                 : Fluid::APICSolverParams{};
-            Fluid::refreshMatterConstitutiveModels(state.particles, fluid_params);
-            Fluid::resolveParticleGranularPhysics(fluid_params, state.particles);
-            const float position_density_relaxation_s = fluid_params.density_relaxation_s;
+            if (!domain_device_owned) {
+                Fluid::refreshMatterConstitutiveModels(state.particles, fluid_params);
+                Fluid::resolveParticleGranularPhysics(fluid_params, state.particles);
+            }
+            const float position_density_relaxation_s = DomainScheduler::gpuResidentEnabled()
+                ? 0.0f : fluid_params.density_relaxation_s;
             fluid_params.density_relaxation_s = 0.0f;
             // Pore-enabled dry runs must keep the same solver when water arrives
             // or wet response is toggled; saturation zero is the neutral limit.
-            const bool mixed_models = matter_domain &&
-                (fluid_params.grain.enabled || fluid_params.pore_exchange.enabled ||
-                 fluid_params.pore_exchange.wet_response_enabled ||
-                 Fluid::requiresMatterModelBatch(state.particles,
-                     fluid_params.granular_enabled) ||
-                 Fluid::needsMatterPoreTransport(state.particles, fluid_params.pore_exchange));
+            const bool mixed_models = domain_device_owned
+                ? grid_domain_compute_buffers_[i].residency.cached_mixed_models
+                : (matter_domain &&
+                    (fluid_params.grain.enabled || fluid_params.pore_exchange.enabled ||
+                     fluid_params.pore_exchange.wet_response_enabled ||
+                     Fluid::requiresMatterModelBatch(state.particles,
+                         fluid_params.granular_enabled) ||
+                     Fluid::needsMatterPoreTransport(state.particles, fluid_params.pore_exchange)));
             // The grain solver owns every granular carrier; the legacy MPM
             // granular switch must not change Auto ownership, mass or radius.
             const bool mixed_legacy_granular = fluid_params.granular_enabled &&
                 !fluid_params.grain.enabled;
-            if (!mixed_models) {
+            if (!mixed_models && !domain_device_owned) {
                 const auto model = Fluid::resolveSingleMatterModel(
                     state.particles, mixed_legacy_granular);
                 if (model == Fluid::MatterConstitutiveModel::Fluid) {
@@ -56,30 +86,28 @@
                     fluid_params.granular_enabled = true;
                 }
             }
-            const auto mixed_ids_before = mixed_models
+            const auto mixed_ids_before = (mixed_models && !domain_device_owned)
                 ? state.particles.particle_id : std::vector<uint64_t>{};
-            const auto mixed_velocity_before = mixed_models
+            const auto mixed_velocity_before = (mixed_models && !domain_device_owned)
                 ? state.particles.velocity : std::vector<Vec3>{};
             if (mixed_models) {
-                // The mixed coordinator owns constitutive subcycling; domain-wide
-                // granular stress/settle must not run over liquid parcels too.
                 fluid_params.granular_enabled = false;
                 fluid_params.mixed_working_set_budget_bytes =
                     i < grid_domains_.size() && grid_domains_[i].enforce_resource_budget
                     ? static_cast<std::size_t>(grid_domains_[i].resource_budget_mb) * 1024 * 1024
                     : 0;
             }
-            // Granular carriers in a grain-owned domain carry sphere mass; any
-            // birth path that left it unset gets the same value as the emitter.
-            if (fluid_params.grain.enabled) {
-                Fluid::ensureMatterGrainRestMasses(state.particles, fluid_params.grain,
-                    Fluid::domainSubstance(fluid_params), mixed_legacy_granular);
+            if (!domain_device_owned) {
+                if (fluid_params.grain.enabled) {
+                    Fluid::ensureMatterGrainRestMasses(state.particles, fluid_params.grain,
+                        Fluid::domainSubstance(fluid_params), mixed_legacy_granular);
+                }
+                Fluid::ensureFluidParticleRestMasses(
+                    state.particles,
+                    Fluid::domainSubstance(fluid_params),
+                    state.voxel_size,
+                    fluid_params.particles_per_cell, mixed_legacy_granular);
             }
-            Fluid::ensureFluidParticleRestMasses(
-                state.particles,
-                Fluid::domainSubstance(fluid_params),
-                state.voxel_size,
-                fluid_params.particles_per_cell, mixed_legacy_granular);
             // Mirror the domain wall mode onto the particle solver so "Open
             // (Outflow)" actually drains instead of clamping like a sealed box.
             if (i < grid_domains_.size()) {
@@ -148,34 +176,36 @@
             // impulse here. CPU-only fields keep the once-per-frame path.
             const bool mpm_substep_forces = mixed_models && fluid_gpu_requested &&
                 !fluid_params.grain.enabled && !force_fields_require_cpu &&
-                std::any_of(state.particles.constitutive_model.begin(),
-                    state.particles.constitutive_model.end(), [&](auto value) {
-                        const auto model = static_cast<Fluid::MatterConstitutiveModel>(value);
-                        return model == Fluid::MatterConstitutiveModel::Granular ||
-                            model == Fluid::MatterConstitutiveModel::Elastic ||
-                            (model == Fluid::MatterConstitutiveModel::Auto &&
-                             mixed_legacy_granular);
-                    });
+                (domain_device_owned
+                    ? grid_domain_compute_buffers_[i].residency.cached_has_granular
+                    : std::any_of(state.particles.constitutive_model.begin(),
+                        state.particles.constitutive_model.end(), [&](auto value) {
+                            const auto model = static_cast<Fluid::MatterConstitutiveModel>(value);
+                            return model == Fluid::MatterConstitutiveModel::Granular ||
+                                model == Fluid::MatterConstitutiveModel::Elastic ||
+                                (model == Fluid::MatterConstitutiveModel::Auto &&
+                                 mixed_legacy_granular);
+                        }));
             if (fluid_gpu_requested &&
                 fluid_gpu_compute_available &&
                 i < grid_domain_compute_buffers_.size()) {
                 auto& gpu_buffers = grid_domain_compute_buffers_[i];
                 if (ensureGridDomainComputeBuffers(*context.compute, gpu_buffers, state.grid)) {
                     if (fluid_params.grain.enabled) {
-                        // The grain coordinator owns its forces: gravity inside
-                        // the DEM substeps, and the liquid owner's forces on the
-                        // liquid subset only (runMatterGrainStep).
                     } else if (mpm_substep_forces) {
                         if (motion_mag > 1e-7f) {
+                            if (domain_device_owned) {
+                                syncDomainParticlesToHost(i, context.compute);
+                                domain_device_owned = false;
+                            }
                             for (auto& velocity : state.particles.velocity) {
                                 velocity = velocity + container_velocity_delta;
                             }
                         }
-                        gpu_integrated_forces =
-                            ensureGpuFluidParticleBuffers(state, context.compute, gpu_buffers);
+                        gpu_integrated_forces = domain_device_owned
+                            ? true
+                            : ensureGpuFluidParticleBuffers(state, context.compute, gpu_buffers);
                     } else if (!force_fields_require_cpu) {
-                        // Gravity, container motion and shared body-force fields
-                        // are evaluated in one GPU particle pass.
                         gpu_integrated_forces = runGpuFluidParticleIntegrateForces(state,
                                                                                    fluid_params,
                                                                                    container_velocity_delta,
@@ -183,7 +213,8 @@
                                                                                    context.time_seconds,
                                                                                    context.force_compute_buffer,
                                                                                    context.compute,
-                                                                                   gpu_buffers);
+                                                                                   gpu_buffers,
+                                                                                   !domain_device_owned);
                     } else {
                         // Force fields are CPU-only (noise / wind surface-drag are not
                         // ported to the device). Evaluate them on the CPU, fold in the
@@ -280,11 +311,11 @@
             const bool auto_is_mpm = mixed_models ? mixed_legacy_granular
                                                   : fluid_params.granular_enabled;
             const std::size_t solid_recovery_count =
-                fluid_params.grain.enabled ? 0 :
+                (domain_device_owned || fluid_params.grain.enabled) ? 0 :
                     Fluid::recoverParticlesFromSolidCells(state.particles, state.grid, 6,
                                                           true, auto_is_mpm);
             std::size_t mpm_surface_push_count = 0u;
-            if (!fluid_params.grain.enabled) {
+            if (!domain_device_owned && !fluid_params.grain.enabled) {
                 // The push reads only granular_enabled (Auto ownership).
                 const bool granular_was = fluid_params.granular_enabled;
                 fluid_params.granular_enabled = auto_is_mpm;
@@ -313,7 +344,7 @@
             // that updateThermalFreeze clears any frozen flag left behind.
             state.thermal_stats = Fluid::ThermalLiquidStats{};
             // A seed settle moves no heat: it is not time (MatterSeedSettle).
-            if (i < grid_domains_.size() && !settling_) {
+            if (!domain_device_owned && i < grid_domains_.size() && !settling_) {
                 RTPERF_FRAME_SCOPE("sim.fluid.thermal_cool_freeze");
                 const float ambient_kelvin =
                     fluidDomainAmbientKelvin(grid_domains_[i], world_thermal_);
@@ -541,7 +572,7 @@
             // mass and still resists shear. See buildSubstanceViscosityField.
             static std::vector<float> s_substance_viscosity;
             step_params.substance_viscosity = nullptr;
-            if (i < grid_domains_.size()) {
+            if (!domain_device_owned && i < grid_domains_.size()) {
                 RayTrophiSim::Fluid::SubstanceViscosityEntry visc_entries[
                     RayTrophiSim::Fluid::kMaxFluidSubstanceMaterials];
                 std::size_t visc_entry_count = 0;
@@ -576,7 +607,7 @@
             // halves all see one field. A separate scratch: the substance field
             // is this call's input and must not be overwritten while read.
             static std::vector<float> s_thermal_viscosity;
-            {
+            if (!domain_device_owned && fluid_params.thermal_liquid_enabled) {
                 RTPERF_FRAME_SCOPE("sim.fluid.thermal_viscosity_field");
                 if (Fluid::buildThermalViscosityField(state.particles, state.grid, fluid_params,
                                                       step_params.substance_viscosity,
@@ -631,11 +662,15 @@
             // in the same frame. The other order costs a frame of latency per
             // link in the chain, which at 24 fps is visible as the melt front
             // lagging the flame.
-            Fluid::diffuseParticleTemperature(
-                state.particles, state.grid,
-                fluid_params.granular_thermal_conductivity, granular_frame_dt);
-            Fluid::updateMatterMpmSoftening(state.particles, fluid_params);
-            if (fluid_params.granular_enabled) {
+            if (!domain_device_owned && fluid_params.granular_thermal_conductivity > 0.0f) {
+                Fluid::diffuseParticleTemperature(
+                    state.particles, state.grid,
+                    fluid_params.granular_thermal_conductivity, granular_frame_dt);
+            }
+            if (!domain_device_owned && fluid_params.granular_softening_temperature > 0.0f) {
+                Fluid::updateMatterMpmSoftening(state.particles, fluid_params);
+            }
+            if (!domain_device_owned && fluid_params.granular_enabled) {
                 // Every backend uploads host state each frame after this, so
                 // newly born snow parcels get their density draw here once.
                 if (fluid_params.granular_snow_plasticity) {
@@ -644,9 +679,16 @@
                         fluid_params.granular_snow_clump_size, state.grid.voxel_size);
                 }
             }
-            const auto granular_load = fluid_params.granular_enabled
-                ? Fluid::Granular::measureLoad(state.particles)
-                : Fluid::Granular::LoadMeasurement{};
+            Fluid::Granular::LoadMeasurement granular_load{};
+            if (domain_device_owned && fluid_params.granular_enabled &&
+                i < grid_domain_compute_buffers_.size()) {
+                const auto& r = grid_domain_compute_buffers_[i].residency;
+                granular_load.strain_rate = r.cached_strain_rate;
+                granular_load.overburden_pressure = r.cached_overburden;
+                granular_load.softening_min = r.cached_softening_min;
+            } else if (fluid_params.granular_enabled) {
+                granular_load = Fluid::Granular::measureLoad(state.particles);
+            }
             const float granular_strain_rate = granular_load.strain_rate;
             const float granular_overburden = granular_load.overburden_pressure;
             // Snow: size for the hardening ceiling at the substance's density
@@ -666,9 +708,28 @@
                       state.grid.voxel_size, granular_frame_dt,
                       granular_strain_rate, granular_overburden,
                       granular_load.softening_min);
-            const int granular_solver_substeps = fluid_params.granular_enabled
+            int granular_solver_substeps = fluid_params.granular_enabled
                 ? Fluid::Granular::solverSubsteps(granular_frame_elastic)
                 : 1;
+            if (!mixed_models && fluid_params.granular_enabled) {
+                const int live_cap = DomainScheduler::maxLiveSubsteps();
+                if (live_cap > 0 && granular_solver_substeps > live_cap) {
+                    granular_solver_substeps = live_cap;
+                    const float substep_dt =
+                        granular_frame_dt / static_cast<float>(granular_solver_substeps);
+                    if (fluid_params.granular_density > 0.0f &&
+                        state.grid.voxel_size > 0.0f &&
+                        substep_dt > 0.0f) {
+                        const float cfl_speed = 0.35f * state.grid.voxel_size / substep_dt;
+                        const float e_stable =
+                            fluid_params.granular_density * cfl_speed * cfl_speed;
+                        if (e_stable < fluid_params.granular_young_modulus) {
+                            fluid_params.granular_young_modulus = e_stable;
+                            step_params.granular_young_modulus = e_stable;
+                        }
+                    }
+                }
+            }
             // ★ A material too soft for its own overburden is not a tuning
             // choice, it is outside the corotational model's domain: holding
             // pressure p needs volumetric strain p/K, and at E far below the
@@ -759,6 +820,23 @@
                     ? &grid_domain_compute_buffers_[i] : nullptr,
                 granular_grid_can_stay_on_device &&
                     fluid_params.boundary == Fluid::APICSolverParams::BoundaryMode::Closed);
+            const bool pure_liquid_device_candidate =
+                !mixed_models &&
+                !fluid_params.granular_enabled &&
+                !settling_ &&
+                !solid_parcels_present &&
+                !force_fields_require_cpu &&
+                !msf_fields_live &&
+                gpu_integrated_forces &&
+                fluid_gpu_requested &&
+                fluid_params.free_surface &&
+                fluid_params.boundary == Fluid::APICSolverParams::BoundaryMode::Closed &&
+                context.compute &&
+                context.compute->backendType() == ComputeBackendType::VulkanCompute &&
+                context.compute->supportsDispatch() &&
+                i < grid_domains_.size() &&
+                Fluid::canKeepDomainDeviceResident(
+                    grid_domains_[i], state, fluid_params, false, false);
             // True while grid.vel_* on the host is stale.
             bool grid_velocity_device_only = false;
             // Solid velocity is frame-constant (voxelized before this loop), so
@@ -815,16 +893,34 @@
                             context.force_snapshot && !context.force_snapshot->empty()
                                 ? context.force_compute_buffer : nullptr,
                             static_cast<float>(context.time_seconds) - granular_frame_dt};
+                        const bool keep_matter_device_resident =
+                            i < grid_domains_.size() && !settling_ && !solid_parcels_present &&
+                            !force_fields_require_cpu && !msf_fields_live &&
+                            Fluid::canKeepDomainDeviceResident(
+                                grid_domains_[i], state, step_params, true, false);
+                        if (keep_matter_device_resident && !domain_device_owned) {
+                            const auto view_plan = Fluid::resolveFluidViews(
+                                grid_domains_[i],
+                                Fluid::cachedDistinctViewKeys(state.particles, state.version));
+                            auto& residency = grid_domain_compute_buffers_[i].residency;
+                            residency.cached_has_splat = view_plan.splat;
+                            residency.cached_all_splat = view_plan.allLiveIn(Fluid::FluidView::Splat);
+                            residency.cached_has_surface = view_plan.surface;
+                        }
                         ok = runMatterGpuStep(state, step_params, mixed_legacy_granular,
                             granular_frame_dt, context.compute, grid_domain_compute_buffers_[i],
                             [&](SimulationGridDomainComputeBuffers& buffers) {
                                 return context.compute && ensureGridDomainComputeBuffers(
                                     *context.compute, buffers, state.grid);
                             }, matter_exchange_ledger_, mixed_error, nullptr,
-                            mpm_substep_forces ? &substep_forces : nullptr);
+                            mpm_substep_forces ? &substep_forces : nullptr,
+                            keep_matter_device_resident);
                     }
                     if (!ok) {
-                        if (state.particles.particle_id == mixed_ids_before) {
+                        if (domain_device_owned) {
+                            syncDomainParticlesToHost(i, context.compute);
+                            domain_device_owned = false;
+                        } else if (state.particles.particle_id == mixed_ids_before) {
                             state.particles.velocity = mixed_velocity_before;
                         } else {
                             std::unordered_map<uint64_t, std::size_t> original;
@@ -901,17 +997,20 @@
                                                                      gpu_buffers,
                                                                      step_params,
                                                                      dt,
-                                                                     !granular_state_resident,
-                                                                     granular_substep == 0 ||
-                                                                         particle_residency.hostStale(),
-                                                                     !granular_grid_can_stay_on_device);
+                                                                     !granular_state_resident &&
+                                                                         !domain_device_owned,
+                                                                     (granular_substep == 0 ||
+                                                                         particle_residency.hostStale()) &&
+                                                                         !domain_device_owned,
+                                                                     !granular_grid_can_stay_on_device &&
+                                                                         !pure_liquid_device_candidate);
                         if (step_params.p2g_precomputed &&
                             granular_state_can_stay_resident)
                             granular_state_resident = true;
                         // A fresh P2G overwrote the whole field on the device; the
                         // host copy (from an earlier substep, or never) is stale.
-                        grid_velocity_device_only =
-                            step_params.p2g_precomputed && granular_grid_can_stay_on_device;
+                        grid_velocity_device_only = step_params.p2g_precomputed &&
+                            (granular_grid_can_stay_on_device || pure_liquid_device_candidate);
                     }
                 }
                 if (step_params.p2g_precomputed)
@@ -1014,7 +1113,8 @@
                         gpu_buffers.scratch_vel_y.valid() &&
                         gpu_buffers.scratch_vel_z.valid() &&
                         fluid_params.flip_blend > 0.0f &&
-                        Fluid::hasLastFlipPreSnapshot();
+                        (grid_velocity_device_only ? step_params.p2g_precomputed
+                                                   : Fluid::hasLastFlipPreSnapshot());
                     bool upload_ok = true;
                     if (has_flip) {
                         const std::array<ComputeBufferHandle, 3> flip_sources = {
@@ -1035,21 +1135,25 @@
                                  *context.compute, flip_sources, flip_targets,
                                  face_counts));
                         if (!copied_on_gpu) {
-                            context.compute->beginTransferBatch();
-                            upload_ok =
-                                context.compute->uploadBuffer(
-                                    gpu_buffers.scratch_vel_x,
-                                    Fluid::getLastFlipPreSnapshotX(),
-                                    face_counts[0] * sizeof(float)) &&
-                                context.compute->uploadBuffer(
-                                    gpu_buffers.scratch_vel_y,
-                                    Fluid::getLastFlipPreSnapshotY(),
-                                    face_counts[1] * sizeof(float)) &&
-                                context.compute->uploadBuffer(
-                                    gpu_buffers.scratch_vel_z,
-                                    Fluid::getLastFlipPreSnapshotZ(),
-                                    face_counts[2] * sizeof(float));
-                            upload_ok = context.compute->endTransferBatch() && upload_ok;
+                            if (grid_velocity_device_only) {
+                                upload_ok = false;
+                            } else {
+                                context.compute->beginTransferBatch();
+                                upload_ok =
+                                    context.compute->uploadBuffer(
+                                        gpu_buffers.scratch_vel_x,
+                                        Fluid::getLastFlipPreSnapshotX(),
+                                        face_counts[0] * sizeof(float)) &&
+                                    context.compute->uploadBuffer(
+                                        gpu_buffers.scratch_vel_y,
+                                        Fluid::getLastFlipPreSnapshotY(),
+                                        face_counts[1] * sizeof(float)) &&
+                                    context.compute->uploadBuffer(
+                                        gpu_buffers.scratch_vel_z,
+                                        Fluid::getLastFlipPreSnapshotZ(),
+                                        face_counts[2] * sizeof(float));
+                                upload_ok = context.compute->endTransferBatch() && upload_ok;
+                            }
                         }
                     }
 
@@ -1099,7 +1203,7 @@
                     // a CPU boundary write must never be mistaken for residency.
                     bool pressure_device_input = upload_ok && step_params.p2g_precomputed &&
                         gpu_integrated_forces && !fluid_params.granular_enabled &&
-                        !state.grid.hasAnySolid();
+                        (grid_velocity_device_only || !state.grid.hasAnySolid());
                     bool viscosity_ok = true;
                     // ★ step_params, NOT fluid_params: the per-substance field
                     // hangs off step_params, and passing the domain params here
@@ -1115,13 +1219,24 @@
                                                             s_fluid_mask_gpu,
                                                             &gpu_viscosity_sweeps,
                                                             &gpu_mgpcg_stats,
-                                                            pressure_device_input);
+                                                            pressure_device_input,
+                                                            grid_velocity_device_only);
                         if (viscosity_ok) {
-                            enforceGridSolidFaceBoundaries(state.grid, liquid_wall);
+                            if (grid_velocity_device_only) {
+                                if (state.grid.hasAnySolid()) {
+                                    viscosity_ok = liquid_wall
+                                        ? runGpuMatterLiquidWall(
+                                              state.grid, context.compute, gpu_buffers, 0, dt)
+                                        : runGpuFluidZeroSolidFaces(
+                                              state.grid, context.compute, gpu_buffers);
+                                }
+                            } else {
+                                enforceGridSolidFaceBoundaries(state.grid, liquid_wall);
+                            }
                             // Its downloaded output still matches the device if
                             // the host boundary pass had no solid cells to edit.
-                            pressure_device_input = !fluid_params.granular_enabled &&
-                                !state.grid.hasAnySolid();
+                            pressure_device_input = grid_velocity_device_only ||
+                                (!fluid_params.granular_enabled && !state.grid.hasAnySolid());
                             gpu_viscosity_ms = elapsedMilliseconds(visc_begin, SimulationClock::now());
                         }
                     }
@@ -1141,13 +1256,21 @@
                                                                    context.compute, gpu_buffers,
                                                                    s_fluid_mask_gpu,
                                                                    &gpu_mgpcg_stats,
-                                                                   pressure_device_input);
+                                                                   pressure_device_input,
+                                                                   grid_velocity_device_only);
                         if (pressure_on_gpu) {
                             // CPU PCG zeros solid-adjacent faces during the
                             // projection update. The GPU gradient kernel uses
                             // the fluid mask matrix, then we mirror that final
                             // no-flow clamp here before G2P samples velocities.
-                            enforceGridSolidFaceBoundaries(state.grid, liquid_wall);
+                            if (grid_velocity_device_only) {
+                                if (state.grid.hasAnySolid() && !liquid_wall) {
+                                    runGpuFluidZeroSolidFaces(
+                                        state.grid, context.compute, gpu_buffers);
+                                }
+                            } else {
+                                enforceGridSolidFaceBoundaries(state.grid, liquid_wall);
+                            }
                             gpu_pressure_ms = elapsedMilliseconds(gpu_pressure_begin, SimulationClock::now());
                         }
                     }
@@ -1244,7 +1367,9 @@
                                     &deferred_g2p_available,
                                     particle_residency.hostStale(),
                                     particle_residency.tailDispatchFlag(),
-                                    particle_residency.retainPositions(fluid_params));
+                                    particle_residency.retainPositions(fluid_params),
+                                    false,
+                                    pure_liquid_device_candidate);
                                 if (!particle_residency.finishTail(particle_tail_on_gpu)) {
                                     granular_substep_failed = true;
                                     break;
@@ -1308,6 +1433,10 @@
             // reading the stale copy would advect on the previous substep's
             // velocity - plausible, and wrong everywhere.
             if (!(g2p_on_gpu && particle_tail_on_gpu)) {
+                if (domain_device_owned) {
+                    syncDomainParticlesToHost(i, context.compute);
+                    domain_device_owned = false;
+                }
                 if (!particle_residency.recover()) {
                     granular_substep_failed = true;
                     break;
@@ -1325,11 +1454,37 @@
             }
 
             if (g2p_on_gpu) {
-                // Call 2: GPU G2P already done; run only tail stages.
-                step_params.pressure_g2p_precomputed = true;
-                step_params.particle_tail_precomputed = particle_tail_on_gpu;
-                Fluid::step(state.particles, state.grid, step_params, dt,
-                            nullptr, context.time_seconds, &state.fluid_stats);
+                const bool pure_liquid_kept_on_gpu =
+                    particle_tail_on_gpu && pure_liquid_device_candidate &&
+                    i < grid_domain_compute_buffers_.size();
+                if (pure_liquid_kept_on_gpu) {
+                    grid_velocity_device_only = false;
+                    auto& residency = grid_domain_compute_buffers_[i].residency;
+                    if (!domain_device_owned) {
+                        const auto view_plan = Fluid::resolveFluidViews(
+                            grid_domains_[i],
+                            Fluid::cachedDistinctViewKeys(state.particles, state.version));
+                        residency.cached_has_splat = view_plan.splat;
+                        residency.cached_all_splat = view_plan.allLiveIn(Fluid::FluidView::Splat);
+                        residency.cached_has_surface = view_plan.surface;
+                    }
+                    residency.owner = Fluid::ParticleDataOwner::Device;
+                    residency.device_particle_count = static_cast<uint32_t>(state.particles.size());
+                    residency.cached_mixed_models = false;
+                    residency.cached_legacy_granular = false;
+                    residency.cached_has_fluid = true;
+                    residency.cached_has_granular = false;
+                    state.fluid_stats = Fluid::APICSolverStats{};
+                    state.fluid_stats.particle_count = state.particles.size();
+                    state.fluid_stats.grid_cell_count = state.grid.getCellCount();
+                    domain_device_owned = true;
+                } else {
+                    // Call 2: GPU G2P already done; run only tail stages.
+                    step_params.pressure_g2p_precomputed = true;
+                    step_params.particle_tail_precomputed = particle_tail_on_gpu;
+                    Fluid::step(state.particles, state.grid, step_params, dt,
+                                nullptr, context.time_seconds, &state.fluid_stats);
+                }
                 state.fluid_stats.g2p_ms       = gpu_g2p_ms;
                 state.fluid_stats.g2p_on_gpu   = true;
                 if (particle_tail_on_gpu) {
@@ -1492,7 +1647,11 @@
             state.fluid_stats.collider_query_ms = static_cast<float>(last_collider_query_ms_);
             state.fluid_stats.collider_query_error = last_collider_query_error_;
 
-            if (!projectMatterLiquidDensity(state, step_params, position_density_relaxation_s,
+            const bool skip_density_projection =
+                i < grid_domain_compute_buffers_.size() &&
+                grid_domain_compute_buffers_[i].residency.owner == Fluid::ParticleDataOwner::Device;
+            if (!skip_density_projection &&
+                !projectMatterLiquidDensity(state, step_params, position_density_relaxation_s,
                     granular_frame_dt, context.compute,
                     i < grid_domain_compute_buffers_.size()
                         ? &grid_domain_compute_buffers_[i] : nullptr,
@@ -1593,66 +1752,86 @@
                 }
             }
 
+            const bool domain_device_owned_post =
+                (i < grid_domain_compute_buffers_.size()) &&
+                (grid_domain_compute_buffers_[i].residency.owner ==
+                 Fluid::ParticleDataOwner::Device);
             bool labels_on_gpu = false;
-            if (fluid_gpu_requested && context.compute &&
-                context.compute->backendType() == ComputeBackendType::VulkanCompute &&
-                !fluid_params.granular_enabled &&
-                (!step_params.solid_substance_tags ||
-                 step_params.solid_substance_tags->empty()) &&
-                i < grid_domain_compute_buffers_.size()) {
-                auto& gpu_buffers = grid_domain_compute_buffers_[i];
-                labels_on_gpu = ensureGpuFluidParticleBuffers(
-                    state, context.compute, gpu_buffers, false) &&
-                    Fluid::updateParticleLabelsGpu(
-                        state, context.compute, gpu_buffers,
-                        state.particle_label_stats);
-            }
-            if (!labels_on_gpu) {
-                state.particle_label_stats = Fluid::updateParticleLabels(
-                    state.particles, state.voxel_size, fluid_params.granular_enabled,
-                    step_params.solid_substance_tags);
+            if (domain_device_owned_post &&
+                grid_domain_compute_buffers_[i].residency.cached_all_splat) {
+                labels_on_gpu = true;
+                state.particle_label_stats = {};
+                state.particle_label_stats.on_gpu = true;
+                state.particle_label_stats.particles = state.particles.size();
+            } else {
+                if (fluid_gpu_requested && context.compute &&
+                    context.compute->backendType() == ComputeBackendType::VulkanCompute &&
+                    !fluid_params.granular_enabled &&
+                    (!step_params.solid_substance_tags ||
+                     step_params.solid_substance_tags->empty()) &&
+                    i < grid_domain_compute_buffers_.size()) {
+                    auto& gpu_buffers = grid_domain_compute_buffers_[i];
+                    labels_on_gpu = ensureGpuFluidParticleBuffers(
+                        state, context.compute, gpu_buffers, false) &&
+                        Fluid::updateParticleLabelsGpu(
+                            state, context.compute, gpu_buffers,
+                            state.particle_label_stats);
+                }
+                if (!labels_on_gpu) {
+                    state.particle_label_stats = Fluid::updateParticleLabels(
+                        state.particles, state.voxel_size, fluid_params.granular_enabled,
+                        step_params.solid_substance_tags);
+                }
             }
 
             // Mist is a low-mass liquid parcel, so it remains in the APIC SoA
             // and keeps its substance/temperature. Inside a gas domain its
             // velocity follows the carrier field on a mass-scaled response
             // time. The next APIC step consumes this host velocity normally.
-            for (std::size_t gas_index = 0;
-                 gas_index < grid_domains_.size() &&
-                 gas_index < grid_domain_states_.size();
-                 ++gas_index) {
-                if (gas_index == i) continue;
-                const std::size_t carried = Fluid::applyMistGasDrag(
-                    state, grid_domains_[gas_index],
-                    grid_domain_states_[gas_index], dt);
-                if (carried > 0) {
-                    noteCoupling("mist_gas_drag", "gas", "fluid",
-                                 grid_domains_[gas_index].name,
-                                 grid_domains_[i].name);
+            if (!domain_device_owned_post) {
+                for (std::size_t gas_index = 0;
+                     gas_index < grid_domains_.size() &&
+                     gas_index < grid_domain_states_.size();
+                     ++gas_index) {
+                    if (gas_index == i) continue;
+                    const std::size_t carried = Fluid::applyMistGasDrag(
+                        state, grid_domains_[gas_index],
+                        grid_domain_states_[gas_index], dt);
+                    if (carried > 0) {
+                        noteCoupling("mist_gas_drag", "gas", "fluid",
+                                     grid_domains_[gas_index].name,
+                                     grid_domains_[i].name);
+                    }
                 }
             }
 
             // ── GPU density splat ────────────────────────────────────────────
             const auto density_begin = SimulationClock::now();
             bool density_on_gpu = false;
-            if (fluid_gpu_requested && context.compute &&
-                context.compute->supportsDispatch() &&
-                i < grid_domain_compute_buffers_.size()) {
-                auto& gpu_buffers = grid_domain_compute_buffers_[i];
-                if (ensureGridDomainComputeBuffers(*context.compute, gpu_buffers, state.grid)) {
-                    density_on_gpu = runGpuFluidDensitySplat(state,
-                                                             fluid_params,
-                                                             context.compute,
-                                                             gpu_buffers);
-                    static bool logged_gpu_density_fallback = false;
-                    if (!density_on_gpu && !logged_gpu_density_fallback) {
-                        SCENE_LOG_WARN("[SimCompute] GPU APIC fluid density splat failed; falling back to CPU NanoVDB density bridge.");
-                        logged_gpu_density_fallback = true;
+            if (domain_device_owned_post &&
+                grid_domain_compute_buffers_[i].residency.cached_all_splat &&
+                g_solid_viewport_active) {
+                density_on_gpu = true;
+            } else {
+                if (fluid_gpu_requested && context.compute &&
+                    context.compute->supportsDispatch() &&
+                    i < grid_domain_compute_buffers_.size()) {
+                    auto& gpu_buffers = grid_domain_compute_buffers_[i];
+                    if (ensureGridDomainComputeBuffers(*context.compute, gpu_buffers, state.grid)) {
+                        density_on_gpu = runGpuFluidDensitySplat(state,
+                                                                 fluid_params,
+                                                                 context.compute,
+                                                                 gpu_buffers);
+                        static bool logged_gpu_density_fallback = false;
+                        if (!density_on_gpu && !logged_gpu_density_fallback) {
+                            SCENE_LOG_WARN("[SimCompute] GPU APIC fluid density splat failed; falling back to CPU NanoVDB density bridge.");
+                            logged_gpu_density_fallback = true;
+                        }
                     }
                 }
+                if (!density_on_gpu)
+                    splatFluidDensityCPU(state, fluid_params);
             }
-            if (!density_on_gpu)
-                splatFluidDensityCPU(state, fluid_params);
 
             const auto density_end = SimulationClock::now();
             state.fluid_stats.density_ms           = elapsedMilliseconds(density_begin, density_end);
@@ -1761,7 +1940,9 @@
             // total_ms is therefore only the second, tiny tail call. Publish
             // the actual liquid-domain wall time after all GPU stages, labels,
             // whitewater and the density bridge have completed.
-            Fluid::DemBond::retireNonDem(state.particles, grid_domains_[i].fluid_params);
+            if (!domain_device_owned_post) {
+                Fluid::DemBond::retireNonDem(state.particles, grid_domains_[i].fluid_params);
+            }
             state.fluid_stats.total_ms = elapsedMilliseconds(
                 fluid_step_begin, SimulationClock::now());
 

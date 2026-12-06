@@ -201,6 +201,7 @@ bool loadLocked(std::string& error) {
 uint32_t requiredCapabilities(const std::string& method) {
     // Operator command includes local folder discovery and owned camera processes.
     if (method == "player.operator") return Admin | SceneWrite | FilesRead | FilesWrite;
+    if (method == "game.android_release") return SceneWrite | FilesRead | FilesWrite;
     if (method == "uv.capabilities" || method == "uv.targets" ||
         method == "uv.info" || method == "uv.layout") return Read;
     if (method == "gas.get_source_materials") return Read;
@@ -312,6 +313,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     // from "broken" before it trusts samples == 0.
     if (method == "render.rt_pipeline_status") return Read;
     if (method == "render.gpu_timing_stats") return Read;
+    if (method == "render.rt_sampling") return Read;
     // Cache size/slot report only; render.set_volume_light_cache stays Render.
     if (method == "render.volume_light_cache") return Read;
     // LOD report only; render.set_volume_march_lod stays Render.
@@ -345,6 +347,10 @@ uint32_t requiredCapabilities(const std::string& method) {
     // know whether its own measurement was invalidated - gating it any higher
     // would make the honest path the privileged one.
     if (method == "sim.control_state") return Read;
+    // Scheduler status only reports; config/policy/wake/sleep fall to the "sim." prefix (SceneWrite).
+    if (method == "sim.runtime_status") return Read;
+    // sim.probe registers a transient probe but changes no scene state.
+    if (method == "sim.probe") return Read;
     if (method == "timeline.transport" || method == "sim.get_mode") return Read;
     if (method == "timeline.play" || method == "timeline.pause" ||
         method == "sim.set_mode") return SceneWrite;
@@ -539,6 +545,7 @@ uint32_t requiredCapabilities(const std::string& method) {
         // match none of the substring heuristics, so without this line they
         // would fall through to the paint. namespace as SceneWrite.
         method == "input.body_poses" || method == "input.body_proxies" ||
+        method == "perception.status" ||
         method == "game.rules" || method == "game.modules" ||
         method == "game.surface_query" || method == "game.list_progress" ||
         method == "anim.external_poses" ||
@@ -573,6 +580,7 @@ uint32_t requiredCapabilities(const std::string& method) {
         return Read;
     // Writes a JPEG to the caller's path, so it carries FilesWrite like render.start.
     if (method == "observe.snapshot") return Read | FilesWrite;
+    if (method == "sim.domain_snapshot") return SceneWrite | FilesRead | FilesWrite;
     const bool read_method = method == "version" || method == "project.path" ||
         method == "undo_description" || method == "redo_description" ||
         method.find(".get") != std::string::npos || method.find(".list") != std::string::npos ||
@@ -588,7 +596,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     // which cost 14 write methods; scripts/audit_ipc_capabilities.py now diffs
     // the two files so the pair cannot drift apart again.
     static const char* namespaces[] = {
-        "input.", "game.", "hud.", "blueprint.", "prefab.",
+        "input.", "perception.", "game.", "hud.", "blueprint.", "prefab.",
         "uv.",
         "scene.", "select.", "material.", "lights.", "timeline.", "camera.", "spline.", "geometry_cache.", "mesh.profile.",
         "world.", "post.", "anim.", "rig.", "nodes.", "modifiers.",

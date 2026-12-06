@@ -10,6 +10,7 @@ from tools.perception_bridge.bridge import confidence, convert_pose, should_send
 from tools.perception_bridge.calibration import GroundCalibration, RoomPlacement
 from tools.perception_bridge.fake_children import Children, load_plan, run
 from tools.perception_bridge.schema import JOINTS, validate_pose
+from tools.perception_bridge import session_report
 from tools.perception_bridge.tracking import OneEuroFilter3D, PersonTracker
 from tools.perception_bridge.video_card import cutout, mask_input
 
@@ -177,6 +178,23 @@ class TrackingTests(unittest.TestCase):
         ids = {tracker.update([(1.3, z)], i * 0.1)[0] for i, z in enumerate(zs)}
         self.assertEqual(ids, {1})
         self.assertLessEqual(max(abs(v) for v in tracker.tracks[1]["v"]), 2.5)
+
+    def test_field_stats_count_churn_without_positions(self):
+        tracker = PersonTracker()
+        tracker.update([(0, 0), (3, 0)], 0)
+        tracker.update([(0, 0), (3, 0)], 0.4)
+        # The second child vanishes and comes back after the gap: a new, short-lived ID.
+        tracker.update([(0, 0)], 0.8)
+        tracker.update([(0, 0)], 1.0)
+        tracker.update([(0, 0), (3, 0)], 1.1)
+        stats = tracker.stats()
+        self.assertEqual(stats["ids_minted"], 3)
+        self.assertEqual(stats["max_concurrent"], 2)
+        self.assertEqual(stats["finished_tracks"], 1)
+        self.assertEqual(stats["short_tracks"], 1)
+        self.assertEqual(stats["live_tracks"], 2)
+        # Counters only: nothing positional leaves the tracker in the field report.
+        self.assertTrue(all(isinstance(v, (int, float)) for v in stats.values()))
 
     def test_ten_people(self):
         tracker = PersonTracker()
@@ -348,7 +366,9 @@ class ConversionTests(unittest.TestCase):
         for i in (27, 28):
             image[i].visibility = 0.0
             world[i].visibility = 0.0
-        person = convert_pose(image, world, GroundCalibration(config()))
+        tiers = []
+        person = convert_pose(image, world, GroundCalibration(config()), tiers=tiers)
+        self.assertEqual(tiers, ["knee"])
         self.assertIsNotNone(person)
         validate_pose({"t": 0, "persons": [person]})
         self.assertGreaterEqual(person["confidence"], 0.5)
@@ -523,6 +543,36 @@ class RunnerTests(unittest.TestCase):
         args = SimpleNamespace(seconds=24, session_plan=None, dry_run=False)
         with self.assertRaisesRegex(ValueError, "session-plan"):
             run(args)
+
+
+class SessionReportTests(unittest.TestCase):
+    def test_package_root_and_fallback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "package"
+            root.mkdir()
+            (root / "RayTrophiPlayer.exe").write_bytes(b"")
+            script = root / "perception" / "bridge" / "session_report.py"
+            script.parent.mkdir(parents=True)
+            script.write_text("")
+            self.assertEqual(session_report.default_session_dir(script),
+                             root / "camera_sessions")
+            with patch.dict("os.environ", {"LOCALAPPDATA": folder}):
+                self.assertEqual(session_report.default_session_dir(Path(folder) / "x.py"),
+                                 Path(folder) / "RayTrophi" / "camera_sessions")
+
+    def test_calibration_coverage_and_atomic_write(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "calibration.json"
+            path.write_text(json.dumps(config()), encoding="utf-8")
+            summary = session_report.calibration_summary(path)
+            self.assertAlmostEqual(summary["coverage"], 0.8)
+            self.assertEqual(summary["room_size_m"], [4.0, 4.0])
+            self.assertEqual(session_report.calibration_summary(Path(folder) / "none"),
+                             {"error": "calibration unreadable"})
+            target = Path(folder) / "out" / "session.json"
+            self.assertTrue(session_report.write(target, {"frames": 1}))
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"frames": 1})
+            self.assertFalse(target.with_suffix(".json.tmp").exists())
 
 
 if __name__ == "__main__":

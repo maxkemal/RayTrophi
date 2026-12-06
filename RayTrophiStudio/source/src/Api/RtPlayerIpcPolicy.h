@@ -80,6 +80,8 @@ inline bool supportsMethod(const std::string& method) {
            method == "viewport.set_presentation_tier" ||
            method == "viewport.set_skinned_as_policy" ||
            method == "render.motion_stats" || method == "render.set_motion" ||
+           method == "render.rt_sampling" || method == "render.set_rt_sampling" ||
+           method == "render.gpu_timing_stats" || method == "render.set_gpu_timing" ||
            method == "render.upscale_stats" || method == "render.set_upscale" ||
            // Direct Full RT consumes realtime_denoiser every frame
            // (RuntimeSceneViewer); without these SVGF there was reachable only
@@ -100,21 +102,31 @@ inline bool supportsMethod(const std::string& method) {
            method.rfind("paint.wet_", 0) == 0 ||
            method == "input.set_body_poses" || method == "input.body_poses" ||
            method == "input.clear_body_poses" || method == "input.body_proxies" ||
-           method == "input.body_proxy_config" || method == "game.session" ||
+           method == "input.body_proxy_config" || method == "perception.status" ||
+           method == "perception.set_streams" || method == "game.session" ||
            method == "game.rules" || method == "game.modules" ||
            method == "game.set_module_enabled" || method == "game.player_camera" ||
            method == "game.post_event" ||
-           method == "game.input_inject" || method == "game.blackboard" ||
+           method == "game.input_inject" || method == "game.input_map" ||
+           method == "game.identity" ||
+           method == "game.blackboard" ||
            method == "game.components" || method == "game.rules_v2" ||
            method == "game.surface_query" || method == "game.runtime_tier" ||
            method == "game.navigation" || method == "game.npc" || method == "game.rl" ||
-           method == "game.script" ||
+           method == "game.script" || method == "prefab.linked" ||
+           // Domain scheduler & probe (G1a/G2): the Player is where sleep/wake and
+           // probes must be tested; tuning on a device is the use case (authored
+           // values are not persisted by the Player).
+           method == "sim.runtime_status" || method == "sim.runtime_config" ||
+           method == "sim.domain_policy" || method == "sim.domain_wake" ||
+           method == "sim.domain_sleep" || method == "sim.probe" ||
+           method == "sim.domain_commit_outcome" || method == "sim.domain_snapshot" ||
            method == "game.trace" || method == "scene.load" ||
            method == "game.save_progress" || method == "game.load_progress" ||
            method == "game.list_progress" || method == "game.delete_progress" ||
            method == "observe.spatial" || method == "observe.check_invariants" ||
            method == "observe.snapshot" || method == "agent.get_diagnostics" ||
-           method == "hud.status" || method == "hud.configure" ||
+           method == "hud.status" || method == "hud.configure" || method == "hud.menu" ||
            method == "hud.set_widget" || method == "hud.remove_widget" ||
            method == "hud.clear" || method == "hud.toast" ||
            method == "anim.set_external_pose" || method == "anim.external_poses" ||

@@ -119,7 +119,7 @@ def main() -> int:
         original_upscale = ipc.call("render.upscale_stats", synchronize=False)
         require_fields(
             original_upscale,
-            ("mode", "quality", "sharpness", "rejection_reactive"),
+            ("mode", "quality", "sharpness", "rejection_reactive", "shading_history"),
             "upscale status",
         )
 
@@ -178,9 +178,13 @@ def main() -> int:
 
                 # Native AA is still the FSR path: it must publish through FSR
                 # while keeping the direct RT image at full resolution.
+                original_svgf = ipc.call(
+                    "render.realtime_denoiser_stats", synchronize=False)["mode"]
+                ipc.call("render.set_realtime_denoiser", mode="off")
                 ipc.call("render.set_motion", enabled=True, halton_jitter=True)
                 native_rt_before = ipc.call("render.upscale_stats", synchronize=False)
-                ipc.call("render.set_upscale", mode="fsr", quality="native_aa")
+                ipc.call("render.set_upscale", mode="fsr", quality="native_aa",
+                         shading_history=True)
                 native_rt = None
                 direct_status = None
                 deadline = time.monotonic() + 3.0
@@ -189,6 +193,7 @@ def main() -> int:
                     native_rt = ipc.call("render.upscale_stats", synchronize=False)
                     direct_status = ipc.call("viewport.get_presentation_status")
                     if (direct_status.get("direct_rt_fsr") and native_rt.get("active") and
+                            native_rt.get("shading_history_active") and
                             abs(float(native_rt.get("effective_scale", 0.0)) - 1.0) <= 0.01 and
                             int(native_rt.get("dispatches", 0)) >
                             int(native_rt_before.get("dispatches", 0)) and
@@ -218,12 +223,37 @@ def main() -> int:
                     assert int(native_rt["render_w"]) == int(native_rt["display_w"]), native_rt
                     assert int(native_rt["render_h"]) == int(native_rt["display_h"]), native_rt
                     assert direct_status and direct_status.get("direct_rt_fsr"), direct_status
-                    print("[PASS] direct RT native AA: FSR active at full resolution (scale=1.000)")
+                    assert native_rt["active_quality"] == "native_aa", native_rt
+                    assert native_rt["shading_history_active"], native_rt
+                    assert native_rt["input_provider"] == "none", native_rt
+                    print("[PASS] direct RT Native AA: full extent and raw shading-history mask")
+
+                    ipc.call("render.set_upscale", shading_history=False)
+                    deadline = time.monotonic() + 3.0
+                    disabled = None
+                    while time.monotonic() < deadline:
+                        disabled = ipc.call("render.upscale_stats", synchronize=False)
+                        if (disabled["active"] and not disabled["shading_history_active"] and
+                                disabled["dispatches"] > native_rt["dispatches"]):
+                            break
+                        if args.player:
+                            yaw = 0.5 if native_step % 2 == 0 else -0.5
+                            ipc.call("camera.orbit", yaw=yaw, pitch=0.0)
+                            camera_orbit_yaw += yaw
+                        else:
+                            ipc.call("timeline.set_frame",
+                                     frame=original_frame + 1 + native_step % 2)
+                        native_step += 1
+                        time.sleep(0.1)
+                    assert disabled and disabled["active"], disabled
+                    assert not disabled["shading_history_active"], disabled
+                    assert disabled["dispatches"] > native_rt["dispatches"], disabled
+                    assert disabled["render_w"] == disabled["display_w"], disabled
+                    assert disabled["render_h"] == disabled["display_h"], disabled
+                    ipc.call("render.set_upscale", shading_history=True)
 
                 # SVGF on the direct path: the flag is per-frame, so it only
                 # proves the filter ran while frames are actually published.
-                original_svgf = ipc.call(
-                    "render.realtime_denoiser_stats", synchronize=False)["mode"]
                 ipc.call("render.set_realtime_denoiser", mode="svgf")
                 ipc.call("render.set_motion", enabled=True, halton_jitter=True)
                 svgf = ipc.call("viewport.get_presentation_status")
@@ -239,9 +269,11 @@ def main() -> int:
                         ipc.call("timeline.set_frame", frame=original_frame + 1 + step % 2)
                     time.sleep(0.15)
                     svgf = ipc.call("viewport.get_presentation_status")
+                assert svgf.get("direct_rt_svgf"), svgf
+                assert not ipc.call("render.upscale_stats",
+                                    synchronize=False)["shading_history_active"]
                 ipc.call("render.set_realtime_denoiser", mode=original_svgf)
                 original_svgf = None
-                assert svgf.get("direct_rt_svgf"), svgf
                 print("[PASS] direct RT ran SVGF on a published frame")
 
         # RT motion AOV: check the actual RT device path and sampled contract;
@@ -436,6 +468,7 @@ def main() -> int:
                     quality=original_upscale["quality"],
                     sharpness=original_upscale["sharpness"],
                     rejection_reactive=bool(original_upscale["rejection_reactive"]),
+                    shading_history=bool(original_upscale["shading_history"]),
                 )
             except RtIpcError as exc:
                 print(f"[WARN] could not restore upscale settings: {exc}", file=sys.stderr)

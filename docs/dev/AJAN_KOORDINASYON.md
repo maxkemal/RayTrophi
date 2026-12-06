@@ -22,21 +22,355 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
    gereken şeyi kullanıcıya da söyle; bu pano kullanıcı onayı yerine geçmez.
 6. Shader derleyen ajan yalnız KENDİ değiştirdiği shader'ları derler, `.spv`'yi iki yere koyar
    (`RayTrophiStudio/source/shaders/` ve `x64/Release/shaders/`) ve `.bat` listesine ekler.
-7. **Player paketlemesi TEK:** `scripts/package_player.ps1` -> `dist/RayTrophiPlayer`, Android APK için `scripts/Build-PlayerApk.ps1` -> `dist/android`.
-   Normal teslimde sesler ve algı runtime/model dahil; `-NoSceneAudio` / `-NoPerception`
-   kullanılmaz. Özellik/tarih adına paralel aktif dağıtım oluşturmayın. Önce §1'e
-   paketlemeyi yazın. Süreç ve kontrol: `docs/dev/PLAYER_PACKAGING.md`.
+7. **Player paketlemesi TEK:** `scripts/package_player.ps1` açık motoru
+   `dist/RayTrophiPlayerPublic` altına, `-Local` ve Studio'nun oyun profilleri
+   yerel oyunu `dist/RayTrophiPlayer` altına yazar. Android APK betiği
+   `dist/android` kullanır. Özellik veya tarih adına ek aktif dağıtımlar
+   oluşturmayın. Önce §1'e paketlemeyi yazın. Ayrıntılar `docs/dev/PLAYER_PACKAGING.md`.
 
 ## 1. Şu an çalışılan dosyalar
 
 | Ajan | Dosya(lar) | Amaç | Tarih |
 |---|---|---|---|
 
-
-
-
-
 ## 2. Arayüz değişiklikleri (diğer ajanı ilgilendirebilir)
+
+- 2026-12-06 Antigravity — **Akıllı Outliner (Anlamlı Vektör İkonlar, Import Gruplama, Kilit/Solo, Toplu Ad Değiştirme + `\uXXXX` glTF Çözümü, Hiyerarşi Kaçak Temizliği):**
+  - Yeni modüller: `include/Core/SceneOutlinerState.h`, `src/Core/SceneOutlinerState.cpp` (sahne-bazlı seçim kilidi + Solo/İzole durumu, `scene_data.h`/`RtApi.h`'a dokunmadan artımlı derleme dostu; `RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `player_sources.cmake` kayıtlı) ve `include/UI/OutlinerSmartView.h`, `src/UI/OutlinerSmartView.cpp` (vektör Göz/Kilit/Solo/Spline/Runtime/Klasör ikonları, `All|Mesh|Hidden|Locked|Runtime` filtre şeridi, `Group Imports` ve `Reveal` butonları, `RayTrophiStudio.vcxproj` kayıtlı).
+  - `Core/SceneObjectRename.{h,cpp}` & `UI/ObjectRenamePopup.{h,cpp}`: `Core::decodeJsonUnicodeEscapes`, canlı önizlemeli atomik `BatchRenameCommand`, `rtapi::batchRenameObjects` + tekil ad penceresinde **`Fix \uXXXX`** kısayolu, çoklu seçimde `F2` → Toplu Ad Değiştirme.
+  - `Import/GltfDirectReader.cpp`: `cgltf_parse_file` hemen ardından `nodes/meshes/materials/animations/cameras/lights/images` üzerinde `cgltf_decode_string` geçişi eklendi (yeni glTF/GLB import'larında `\u00e7`/`\u0131` kaçışları otomatik UTF-8'e döner).
+  - Yeni kanonik IPC & Python yüzeyleri (ortak `rtapi::*` çekirdeği): `scene.batch_rename` (`rt.scene.batch_rename`), `scene.set_locked` (`rt.scene.set_locked` / `rt.scene.is_locked`), `scene.solo` (`rt.scene.solo` / `rt.scene.clear_solo`). `RtIpcMethodDescriptors.cpp` ve `PHASE_3_PYTHON_API.md` güncellendi.
+  - Hiyerarşi kaçakları düzeltildi: `scene_ui_hierarchy.cpp` ve `OutlinerPanel.cpp` içinde `transient` / `__`-önekli çalışma zamanı mesh'leri artık altta varsayılan kapalı **`Runtime / Generated (N)`** klasörüne ayrılır; `Terrain`/`Water`/`River`/`Skinned`/`Spline` kendi anlamlı ikonlarını alır; `SplineObject` satırları metin filtresi + bekleyen silme + sağ-tık `Rename... (F2)` ile uyumlu; `OutlinerPanel.cpp` artık skinned `Triangle` ve `SplineObject`'leri de gösterir ve `skin_display` host'larını gizler; `scene_ui_selection.cpp` kilitli objeleri viewport seçiminde atlar.
+
+- 2026-12-06 Antigravity — **Kanonik Obje Yeniden Adlandırma (`scene.rename` / `rt.scene.rename` / Studio UI + Undo/Redo) + Kemer Kapı Kuş Algılama:**
+  - Yeni modüller: `include/Core/SceneObjectRename.h`, `src/Core/SceneObjectRename.cpp` (`Core::validateObjectRename`, `Core::applyObjectRenameRaw`, `Core::RenameObjectCommand`, `rtapi::renameObject`) ve `include/UI/ObjectRenamePopup.h`, `src/UI/ObjectRenamePopup.cpp` (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `player_sources.cmake` kayıtlı).
+  - IPC `scene.rename {name, new_name}` (`SceneWrite`, undoable) + Python `rt.scene.rename(name, new_name)` + Studio Scene Hierarchy ve Game Outliner sağ-tık **`Rename... (F2)`**, seçili obje başlığı **`Rename`** butonu ve **`F2`** kısayolu aynı `rtapi::renameObject` çekirdek yolunu çağırır (`audit_ipc_capabilities.py` OK, `audit_player_includes.py` 769/769 temiz).
+  - `BalloonParkBirds.cpp`: kapı algılamasına `kemer` ve `arch` anahtar kelimeleri de eklendi (`20_Kemer ...` parçaları otomatik kapı durağı olur).
+
+- 2026-12-06 Antigravity — **Fast Raster Çift Taraflı Opak `dot(N, V) < 0` Normal Koruması (`material_preview_frag.frag`) + Park Yol/Bordür Dokuları & Bordür UV:**
+  - `material_preview_frag.frag` içinde `!transmissiveFragment` durumunda `!gl_FrontFacing` çevrimine ek olarak `if (dot(N, V) < 0.0) N = -N;` koruması eklendi; kavisli tek-katlı taç yaprak uçlarında `NdotV = 0` → `fresnel = 1` gri ayna kararması giderildi. Binding/push-constant/ABI değişmedi. Yalnız `material_preview_frag.spv` ve `material_preview_covered.spv` (vk1.2: `source/shaders`, `x64/Release/shaders`, `dist/RayTrophiPlayer/shaders`; vk1.1: `x64/Release/shaders_vk11`) derlendi ve `spirv-val --scalar-block-layout` geçti.
+  - `hidden_pictures_oval_toys.rtp.bin` (kaynak + `dist/RayTrophiPlayer`) içinde `14_Park_Floor` `material_id 72` (yol kenar bordürü, 1720 vertex) UV'leri diğer materyal slotlarına (`68` X yolu dahil) dokunmadan izotropik XZ düzlemsel projeksiyona (`[0.02, 0.98]`, `span = 7.806 m`) güncellendi; `14_Park_Floor_Albedo.jpg` ve `Park_Krem_Yol_Kenari.png` (`1024×1024`) stilize parke/bordür taşı dokularıyla yenilendi.
+
+- 2026-12-06 Codex — **Player Full RT'de tekrarlanan geometri kurulumu.**
+  `VulkanBackendAdapter::updateGeometry()` yeniden sahne toplarken
+  `m_soloBlasIndexedMesh` kaydını temizliyor. `uploadTriangleMeshIndexed()`
+  önbellekten dönerken kaydı yeniden eklemediğinde değişen düz mesh BLAS'ı
+  `refitFlatMeshBLAS` tarafından bulunamıyordu. `SceneLog.txt` içindeki
+  `blasIndex not found in m_soloBlasIndexedMesh` uyarısı 57 kez tekrarlandı.
+  Her düşüşte tam RT kurulumu yaklaşık 120 ms ve Full RT içinde gereksiz
+  raster kurulumu yaklaşık 290 ms sürdü. Uçuş sırasında kelebek dönüşümleri
+  zaten tek TLAS grubundaydı. Kullanıcı düzeltilen derlemede RT maliyetinin
+  normale döndüğünü doğruladı.
+  - İndeksli BLAS önbellek isabetlerinde, tampon boyutları uyumlu ve BLAS
+    güncellenebilir olduğunda refit için mesh ve vertex uzayı kaydını yeniden
+    bağlayın. Düz mesh deformasyonunda değişen BLAS'ları yerinde güncelleyin.
+    Yeni sınırları ve canlı dönüşümleri aynı karede tek TLAS yenilemesine verin.
+  - Full RT sunumu sırasında raster geometriyi yenilemeyin. Fast Raster'a
+    dönüşte güncel sahneden raster geometriyi hazırlayın.
+  - Regresyon kontrolü için Full RT'de temiz bir parkta
+    `scripts/test/rt_park_flower_rt_ipc.py --exercise-disposable` çalıştırın.
+    `runtime.simulation` içinde `direct_rt_blas_refit_nodes` ve
+    `direct_rt_transform_batches` artarken `direct_rt_geometry_rebuilds`
+    ve `raster_rebuilds` sabit kalmalı.
+
+- 2026-12-06 Codex — Orman fon kaydı iki park RTP'sinden ve sahne WAV
+  klasörlerinden çıkarıldı. Kaynak WAV ses arşivinde. Yerel Windows ZIP ve
+  Android içerik hazırlığında kalan 10 WAV doğrulandı.
+
+- 2026-12-06 Codex — Birden çok flat raster deformasyonunun küçük Vulkan
+  tampon aktarımları aynı komut tamponunda gönderilir. Player IPC
+  `runtime.simulation.raster_refit_nodes` ve `raster_refit_total_ms`
+  sayaçlarını verir. `park_life.flower_close_seconds` artık 3 saniye.
+
+- 2026-12-06 Codex — İki park RTP ve dağıtım profilinde otomatik fon
+  kapalı. Taç yaprakların bekleme süresi 6 oyun saniyesi. IPC ve Python
+  `park_life.flower_open_seconds` ile süreyi okuyabilir.
+
+- 2026-12-06 Codex — `park_life.petal_fold`, geçişte güncellenen yama ve
+  vertex sayısını ve geometri revizyonunu verir. `park_life.ambience`,
+  fon kaynağı kimliğini, başlatma sonucunu ve varsa hatayı döndürür.
+
+- 2026-12-06 Codex/audio — Her iki park sahnesi ve dağıtım sidecar'ı
+  `game_design.balloon_demo.park_life.ambience_sound` alanını
+  `audio_source_20` olarak taşır. Kaynak `loop=true`, `spatial=false`,
+  stereo olarak korunur. `scripts/test/rt_park_ambience_ipc.py` yeni Player
+  build'inde 11 saniye sonra kaynağın hâlâ çaldığını salt-okunur kontrol eder.
+
+- 2026-12-06 Codex — Gizli Resimler ve Boyama Atölyesi park seslerinin RTP ve
+  dağıtım referansları `AudioService` sayısal kimliklerine taşındı. Gizli
+  Resimler açık Player'da tekrar açıldı. Windows ZIP ve Android içerik
+  hazırlığında ses referansları ile 11 WAV doğrulandı.
+
+- 2026-12-06 Codex — Boyama Odası tomurcuk açılış sesi:
+  `park_life.flower_open_sound` konumsal ses kaynağını seçer.
+  `park_life.opening_sound` çalınan ses ve yatak sayaçlarını,
+  `sample_beds` örnek konumların yataklarını verir. Aynı yatakta 0,9
+  saniye içinde tek ses çalar. Her iki sahnenin dağıtım ön kontrolü geçti.
+
+- 2026-12-06 Codex — Gizli Resimler ve Boyama Atölyesi park sesleri:
+  SFXMint 57 serçe konma ötüşü, 05 yedek ve Morning Mountain Pine Forest
+  stereo fon kaynağı. Üç CC0 WAV yerel Windows ZIP ve Android varlık
+  hazırlığında hash ile doğrulandı. Android hazırlığı için dört SVGF/upscale
+  Vulkan 1.1 dosyası derlendi, üç hacim RT dosyası güncel Release
+  kopyalarıyla eşlendi. Windows shader ve ikili dosyaları değişmedi.
+
+- 2026-12-06 Codex — `park_life` 16 kelebek, renk başına iki. Yeni
+  `flowers_closed`, `flowers_held_by_butterflies` ve `birds` alanları.
+  Kuş durakları nesne başına boya atlası oranı %50'yi aşınca sıraya alınır.
+  Geçici `__BalloonParkPaintGate` mesh'i, boya yüzeyi ve damla
+  çarpıştırıcısı park yüklenirken hazırlanır. `park_life.bird_sound`
+  konumsal tek seferlik ses kaynağı kimliğidir.
+
+- 2026-12-05 Codex — `park_life.butterfly_capacity` 24, yeni
+  `butterfly_color_capacity` 3. Önceki kelebek kimlikleri aynı renkleri
+  gösterir. Yoğun park profili için `--profile --dense` eklendi.
+
+- 2026-12-05 Codex — Parkta 12, renk başına iki kelebek sınırı. IPC ve Python
+  `park_life.butterflies[].id` ile aynı rengin iki kelebeğini ayırır.
+  `butterfly_capacity` toplam sınırı verir. `target_blobbed` ile `detours`
+  yeniden ek tur durumunu bildirir.
+
+- 2026-12-05 Codex — `park_life.butterflies[].position` uçuşta diğer
+  kelebeklerle mesafe payı uygulanmış çizim konumunu verir. Konma koordinatı
+  ve sayaç alanları aynı anlamda.
+
+- 2026-12-05 Codex — Yerel Boyama Odası parkı: `paint.wet_demo` /
+  `rt.paint.wet_demo` işlemi `park_life` içinde `paint_contact` ve
+  `park_life.butterflies` / `flowers_open` eklendi. Kelebekler park
+  hazırlanırken düz mesh olarak eklenir, uçuş ve kanat hareketi mevcut
+  dönüşüm yolunu kullanır. Shader ve ortak motor ABI'si aynı.
+
+- 2026-12-05 Codex — Windows paketleyicisi varsayılan olarak açık Player ve
+  nötr küp/zemin sahnesini seçer. Yerel oyun ve kamera köprüsü için `-Local`
+  veya mevcut Studio oyun profili kullanılır. Açık paket, modülsüz Windows
+  Player ikilisinde `RayTrophiPublicPlayerV1` PE export'unu doğrular. Ayrı
+  derleme çıktısı `-ReleaseDir` ile verilir. Yerel ve açık hedefler birbirine
+  kapalıdır. Nötr RTP ve paket ön kontrolleri geçti.
+
+- 2026-12-05 Codex — RayFusion malzeme shader'ı gölge ışınına erişemeyen
+  kapsülleri yumuşak kenarı kapsayan bir hacimle eliyor. SceneGlobals düzeni
+  ve shader bağlamaları aynı. Normal ve covered varyantları Vulkan 1.2 ve
+  1.1 için doğrulandı. 1080p Fast Raster ve 40 kapsülle beş pencerenin medyan
+  render süresi 2,56 ms'den 2,11 ms'ye, sunum 225 FPS'ten 279 FPS'e geldi.
+  Kartlar iki ölçümde de çizildi. Tek el temasında patlama ve iki elle taşıma
+  ve bırakmada patlama geçti. Ayrı geniş fizik betiği atölye sahnesinde dört
+  kontrolde kaldı. Windows ZIP güncellendi ve arşiv shader hash'leri doğrulandı.
+
+- 2026-12-05 Codex — Hero kartları füzyon takip kimliğiyle `RTC2` kart grubu
+  olarak iletilir. Köprü Windows'ta `Local\RayTrophiVideoCards.v2` üzerinden
+  en fazla 10 RGBA kesit yayınlar. Eski `RTC1` ve tek kart eşlemesi ilk kesitle
+  çalışır. `perception.status` ve `rt.perception.status()` içinde
+  `cards.max_cards`, `cards.active_track_ids` ve `cards.drawn_track_ids` eklendi.
+  Linux kamera arşivinden dört kimlikli sentetik aktarım ve Windows paylaşımlı
+  bellek yazımı doğrulandı. Derlenmiş x64 Release Player'da eski demo köprüsü
+  güncellendi ve `active_track_ids` ile `drawn_track_ids`, dört birleşik iskelet
+  kimliğiyle eşleşti. Yeni iskelet köprüsü, yeniden bağlantıda önceki akışın
+  zaman damgasını `input.clear_body_poses` çağrısıyla sıfırlar. Yerel Windows
+  paket klasörü ve Linux kamera arşivi güncellendi. Kanonik Windows ZIP'i
+  `scripts/package_player.ps1 -Zip` ile üretildi. 5.020 arşiv girdisi denetlendi,
+  Player ikilisi Release çıktısıyla eşleşti ve ZIP'ten çıkarılan köprü dört
+  sentetik kartı iskelet kimlikleriyle eşleştirdi. Paketleyici, açık Player'ın
+  byte düzeyinde aynı ikili dosyalarını ve sahne ağacını yerinde bırakır.
+
+- 2026-12-05 Codex — Kamera PC web paneline **Canlı Takip** eklendi.
+  Python `live_pose`, `live_camera` ve `live_card` ile HTTP
+  `/api/live/pose`, `/api/live/camera/<id>` ve `/api/live/card` aynı
+  bellek görüntülerini kullanır. Hero kart önizlemesi kısa süreli web isteğiyle
+  üretilir. Birleşik odada referans ve iz yalnızca tarayıcı belleğinde tutulur.
+  Windows ve Linux arşivleri yenilendi. 118 Python testi, başsız tarayıcıda
+  1280/400 px klavye ve fare akışı, iki pakette Player'sız sentetik akış geçti.
+
+- 2026-12-05 Codex — Algılama paneli zemin işaretlemesini seçili kameranın
+  önizlemesine bağlar ve kamera değişiminde zemin taslağını sıfırlar. Gelişmiş
+  3B↔2B kalibrasyon, kamera başına ölçüm tablosu ve önizlemeden piksel seçimi ile
+  mevcut HTTP kalibrasyon uçlarını kullanır. Windows Player ZIP ve Linux kamera
+  arşivi yeniden üretildi. Sentetik kamera kimliği, geç görüntü yarışı ve alan
+  doğrulaması denetlendi (115 Python testi).
+
+- 2026-12-05 Codex — Linux kamera düğümü dağıtımı `dist/RayTrophiCameraNode-linux.tar.gz`.
+  `manager --camera-profile` sabit kamera rolünü açar ve kayıtlı canlı profili
+  web paneli başladıktan sonra uygular. Python `save_camera_profile` /
+  `start_saved_camera` işlemleri ve HTTP `GET/POST /api/camera/profile` aynı
+  servis durumunu kullanır. `systemd` kayıtları `/var/lib/raytrophi-perception` altında tutar.
+  Arşivden bağımsız açılış, LAN profil kaydı, eksik kamera hatası ve taklit
+  kamerayla yeniden başlatma doğrulandı (114 Python testi).
+
+- 2026-12-05 Codex — Algılama web paneli: Kamera PC / Player PC / Aynı PC rolleri.
+  HTTP `/api/node/start` ve `/api/relay/start` isteğinde isteğe bağlı `setup` alanı,
+  `/api/node/status` yanıtında LAN adresleri, rig yolu ve bağlantı adımları var.
+  İskelet UDP alıcısı kontrol TCP bağlantısının seçtiği yerel adresi kullanır.
+  Windows kalibrasyonu `%LOCALAPPDATA%\RayTrophi\Perception\room_rig.v1.json` altında saklanır.
+  Tam `dist/RayTrophiPlayer.zip` yeniden üretildi. İki ayıklanmış manager süreciyle
+  özel IPv4 iskelet ve kart aktarımı ve yeniden başlatmada kalibrasyon doğrulandı.
+
+- 2026-12-05 Antigravity — Paket B çocuk gizliliği (yalnız LAN, kayıt kapalı) + Player Operatör çoklu-kamera/uzak sunucu paneli:
+  `Input::PerceptionState` (`PerceptionState.cpp`) artık `remote_host` için yalnız boş/localhost/özel LAN IP'lerine izin verir (genel IP/alan adları reddedilir) ve `statusJson()` içine `"privacy": {"local_lan_only": true, "recording_disabled": true}` ekler.
+  Yeni `UI/PlayerOperatorMultisensorUI.cpp` + `PlayerOperatorCameraUI.cpp` (`ui.camera_source_mode` 0=yerel tek kamera, 1=çoklu kamera/algılama sunucusu), `PlayerOperatorUI.cpp` (`Tracking live` rozeti `connected` ile birleşti), `PlayerOperatorWidgets.h`, `RayTrophiPlayer.vcxproj`, `RayTrophiStudio.vcxproj` ve `player_sources.cmake` (`933` Android kaynağı).
+  Shader ABI, descriptor veya oyun modülü sınırı değişmedi.
+
+- 2026-12-05 Antigravity — Çoklu kamera / çoklu PC algılama (Faz 4) ortak C++ / IPC / Python yüzeyi:
+  Yeni oyun-bağımsız `Input::PerceptionState` (`RayTrophiStudio/source/include/Input/PerceptionState.h`, `source/src/Input/PerceptionState.cpp`),
+  `RtApiBodyPose` (`getPerceptionStatus`, `setPerceptionStreams`), `RtIpcBodyPose.cpp` + `RtPlayerIpcPolicy.h` + `RtIpcSecurity.cpp` +
+  `scripts/ipc_descriptor_overlay.json` / `RtIpcMethodDescriptors.cpp` (`perception.status` Read, `perception.set_streams` SceneWrite),
+  `RtPythonBodyPose.cpp` (`rt.perception.status()`, `rt.perception.set_streams(config)`), `RayTrophiStudio.vcxproj`,
+  `RayTrophiPlayer.vcxproj` ve `android/app/src/main/cpp/player_sources.cmake` (`gen_player_android_cmake.py` ile senkron).
+  Mevcut shader/binding/push/struct ABI değişmedi; mevcut `input.*`, `BodyPoseRuntime`, `ExternalBodyRig` ve `PlayerDepthCard` korundu.
+
+- 2026-12-04 Codex — Windows Player Full RT billboard overlay. Yeni rt_billboard_depth_frag.spv 1 storage image binding ve 80 B push; Vulkan 1.3 doğrulandı ve Release klasörüne kopyalandı. RT LDR hedefi renk eki olarak da kullanılır; raster billboard shader ABI aynı. IPC viewport.get_presentation_status.direct_rt_billboard_draws son RT karede kaydedilen billboard çizimlerini verir.
+
+- 2026-12-04 Codex — Full RT Native AA yansıma/gölge geçmişi: upscale_inputs ve upscale_inputs32 11 storage image binding ve 80 B push kullanır. Kaynak ve Release SPIR-V setleri birlikte güncellendi, eski Player binary ile yeni upscale shader ABI eşleşmez. UpscaleSettings.shading_history (varsayılan true, IPC/Python/RTP), upscale_stats.active_quality ve shading_history_active eklendi. SDK T&C maskesi yalnız ham Full RT Native AA girdisinde etkin.
+
+- 2026-12-04 Codex — Full RT sabit 2 spp artık SVGF ile çalışır, IPC için FSR kapalı şartı sürer. İkinci geçiş radyans/varyansa katılır, hareket ve yüzey kılavuzları ilk geçişten gelir. SVGF iki örneğin toplam sayısını alır ve kare başına bir kez çalışır. Vulkan 1.3 raygen doğrulandı ve kaynak/Release kopyaları eşleşiyor. Push, descriptor ve payload düzeni aynı.
+
+- 2026-12-04 Codex — SVGF hareketli yansıma/gölge geçmişi. Primary-hit metadata bit 25–30 düzgün speküler lob kılavuzu. RT motion AOV w: reddedilen piksel 1, kabul edilen 0–0,25 SVGF parlaklık kılavuzu; 0,5 reddetme eşiği korunur. SVGF moments.w yerel aydınlatma değişim güveni; varyans work görüntüsünde. Descriptor sayısı, payload boyutu ve push constant boyutu aynı. raygen, closesthit, realtime_svgf ve realtime_svgf32 Vulkan 1.3 doğrulandı; kaynak ve Release klasörlerine kopyalandı.
+
+- 2026-12-04 Codex — Player Full RT sabit örnekleme. CameraPC çerçeve sayacının bit 31'i ikinci kamera ışın geçişini işaretler, push boyutu 212 B. Windows Vulkan 1.3 raygen derlendi ve SPIR-V doğrulaması geçti. VulkanBackendAdapter içinde iki örnek durumu eklendi. IPC render.set_rt_sampling / render.rt_sampling ve Player GPU zamanlama izinleri eklendi. GPU zamanlama satırı 2 spp seçildiğinde iki kamera RT geçişinin toplamını kapsar.
+
+- 2026-12-04 Antigravity (4 sütunlu canlı oyun paketi: G3b + G3c + Indirect + GameRealtime) —
+  **Shader / GPU ABI:** Yeni compute kernel `sim_sparse_mac_indirect` (2 tampon, 4 B push; `compile_sim_shaders.bat` + `SimulationComputeVulkan.cpp`),
+  `sim_domain_probe_particles` (2 tampon, 32 B push; `compile_sim_shaders.bat` + `SimulationComputeVulkan.cpp`),
+  `sim_sparse_mac_solid_weights` artık `pc.active_tiles` yerine `tiles[0]` okur (`indirect_groups`),
+  `fluid_sphere_proxy.vert` `set=1, binding=1` (`prev_positions`) + `196 B` push constant (`interpAlpha`, `teleportMaxDistSq`),
+  `solid_shading.glsl` `preset == -2` materyal renk tonlu shading. 6 shader (`sim_sparse_mac_indirect`, `sim_sparse_mac_solid_weights`,
+  `sim_domain_probe_particles`, `fluid_sphere_proxy`, `sphere_impostor_frag`, `solid_frag`) vk1.2 (`source/shaders` + `x64/Release/shaders`)
+  ve vk1.1 (`x64/Release/shaders_vk11`) `spirv-val --scalar-block-layout` ile derlendi/doğrulandı.
+  **Header / Çekirdek / IPC:** Yeni `Fluid/MatterDeviceResidency.{h,cpp}` (`ParticleDataOwner::Host|Device`, `syncDomainParticlesToHost`,
+  `readbackDomainParticlesIntoCopy`, `captureGpuFluidPrevPositions`, çarpıştırıcı hash önbelleği),
+  `ParticleSimulation.h` / `ParticleBillboardData.h` / `VulkanBackend.h` / `DomainProbe.h` (`domainProbeLiquidStep`) /
+  `SimDomainScheduler.h` (`maxLiveSubsteps()`, `gpuResidentEnabled()`).
+  `sim.runtime_config` yeni alanlar `max_live_substeps` (`-1` auto / `0` sınırsız / `1..256`) ve `gpu_resident` (`bool`);
+  `sim.runtime_status` domain satırında yeni `particle_owner` (`host|device`).
+
+- 2026-12-04 Antigravity (G3a + G4) — **G3a solver upload/çit eleme:** `MatterGpuModelView.h` (`solid_vel_uploaded`),
+  `MatterGpuStep.inl` (çarpıştırıcısız `MpmPorosityWeightsGuard` alt-adım dışına alındı), `FluidGpuPressure.inl` / `FluidGpuViscosity.inl`
+  (boş batch atlama + `solid_vel` önbelleği), `SimDomainScheduler::pressureCheckInterval()` (varsayılan `8`, `sim.runtime_config pressure_check_interval` `0..64` ile değiştirilebilir),
+  `RtApiSimulationTransport.cpp` (`reset_to_tier_defaults` artık `rateConfig()` alanını da sıfırlar),
+  `sim_sparse_pressure.glsl` `SPARSE_ZPBY` dondurma koruması (`sim_sparse_pressure_zpby.spv` vk1.2 + vk1.1 derlendi/doğrulandı) ve
+  `TransferStats::fence_waits` → `fluid.step_stats`. **G4 sonuç kalıcılaştırma + warm start:**
+  `ParticleSimulationSystem::releaseGridDomainBuffers` + `!enabled` VRAM temizliği, `DomainScheduler::requestDormant`, yeni
+  `Fluid/DomainOutcome.{h,cpp}` (bağımsız Marching Cubes düz `TriangleMesh` çıkarıcısı + `RTDOMSN1` ikili snapshot) + `Api/*SimOutcome*`,
+  kural eylemi `sim.domain_commit_outcome` ve IPC/Python `sim.domain_commit_outcome` / `sim.domain_snapshot`
+  (`RtPlayerIpcPolicy.h` + `RtIpcSecurity.cpp`). **Windows Release x64 Studio + Player derlendi ve canlı doğrulandı.**
+
+- 2026-12-03 Claude + Antigravity (G2) — **Yeni kernel `sim_domain_probe`** (4 tampon, 60 B push; `SimulationComputeVulkan.cpp` kayıt
+  satırı eklendi; Windows `source/shaders` + `x64/Release/shaders` + Android `x64/Release/shaders_vk11` SPV'leri derlendi/doğrulandı).
+  `ParticleSimulation.cpp` `stepGridDomains` döngüsünde `publishGas`'tan sonra TEK çağrı: `Fluid::domainProbeGasStep` (kayıtlı probe yoksa
+  anında döner). Yeni IPC `sim.probe` (`RtPlayerIpcPolicy.h` ile Player'da da açık), `DomainProbe.cpp` çoklu domain `flame_max`/`fuel_max`
+  ve boş domain bağlama uç durumları düzeltildi. Olay türleri: `fluid.surfaced`, `hazard.fire_exit`. `fluid.submerged` `value` artık doluluk (0..1).
+
+- 2026-12-03 Claude + Antigravity (G0 + G1b + G1a + G3 temizlik) — `scene_data.h` `sim_live_never_rewinds_` + `absorbed` canlı
+  mod koruması, `RuntimeSceneViewer` `simulation_stopped_` kaldırıldı, Playtest Stop `msfClearIgnitionFields()` eklendi.
+  `SimulationWorld::advance()` söküldü; `RuntimeSimulationClock` tek sabit-adım biriktirici + `DomainSplatRenderBridge` `particle_id`
+  ara değerleme + `sim.runtime_config`. `SimDomainScheduler` + `GameDomainFocus` + `DomainRuntimePolicy` (`ParticleSimulation.h`
+  6 alan + `grid_domain_runtime_slots_`, `MatterDomainSources.inl` sleep/dormant akış koruması) + `sim.runtime_status` /
+  `sim.domain_policy` / `sim.domain_wake` / `sim.domain_sleep`. `SimulationCompute.{h,cpp}` `TransferStats::fence_waits` eklendi;
+  yarım kalan G3 `MatterHostMirror` (`MatterGpuRuntime.h`) ve tanımsız `matterGpuResidentEnabled`/`syncMatterHostMirror` (`ParticleSimulation.h`)
+  başlık artıkları temizlendi. Ayrıntı: [OYUNDA_BIRLESIK_MADDE_CALISMA_MODELI.md](OYUNDA_BIRLESIK_MADDE_CALISMA_MODELI.md).
+
+- 2026-12-03 Codex — **Signal Relay başlangıç şablonu**. `templates.open`
+  ve `rt.templates.open` bundle şablonları için yeni mutlak `destination`
+  kabul eder. Sonuç `project_path` ve `created_scenes` verir. HUD ana
+  menünün `start` eylemi, `hud.started` / `start` olayını üretir.
+
+- 2026-12-03 Codex — **Oyun kimliği ve Devam Et**. `game.identity` /
+  `rt.game.identity` RTP'de `game_design.game_identity` kaydını yönetir.
+  Paket manifestinde yollar paket köküne göre yazılır. Kimlikli Player
+  slotları v2 `game_id` + `scene_id` kullanır. Kimliksiz projeler v1
+  yolunda kalır. Player Menu'de `continue`, `checkpoint` slotunu açar.
+
+- 2026-12-03 Codex — Player açılış yolu **Fast Raster**. Player'da
+  `viewport.set_presentation_tier` ve `render.configure.presentation_tier`
+  açıkça istenen RT kademelerini oturumluk kabul eder; başlangıç varsayılanı
+  `fast_raster` kalır ve RT seçimi kalıcı ayar olarak yazılmaz. Eski RT
+  tercihleri başlangıçta temizlenir.
+
+- 2026-12-03 Codex — `player.operator` / `rt.player.operator`
+  `render.color` yerel EV/doygunluk/gamma alır. `reset: true` ton eşleme
+  seçimini de temizler. `render.status.color` etkin ve RTP değerlerini
+  verir. Pozlama modu ve RTP renk alanları değişmez. Shader ABI değişikliği yok.
+
+- 2026-12-03 Codex — **Android yayın profili ve Player tonemap canlı kabulü geçti**.
+  Windows Release x64 artımlı Studio ve Player'da profil doğrulama,
+  undo/redo ve RTP turu, altı tonemap modu, aynı sahneyi yeniden açma
+  ve RTP varsayılanına dönüş IPC'de geçti. API 36 ve NDK `28.2.13676358`
+  kuruldu. İki kaydedilmiş RTP ve geçici PKCS#12 imza anahtarıyla APK+AAB
+  ortak ön kontrolü geçti.
+
+- 2026-12-03 Codex — **Android yayın profili**. RTP'ye
+  `game_design.android_release_profile`, Studio'ya `game.android_release` /
+  `rt.game.android_release` eklendi. Ortak RTP paketleme sahne düzenini
+  koruyor. İmzalı APK/AAB çıktısı `dist/android` altında. Parolalar süreç
+  ortamından alınıyor ve Android sahne kopyasına profil yazılmıyor.
+
+- 2026-12-03 Codex `/root/player_panel` — `player.operator` ve `rt.player.operator`
+  `render.tone_mapping {mode}` işlemini aldı. `render.status.tone_mapping` içinde `mode`,
+  `active`, `scene` var. Seçim `player_operator.json` içindeki `render.tone_mapping` alanına
+  kaydedilir. `scene` alanı siler ve RTP'nin ton eşlemesini kullanır. Mevcut Studio post yolu
+  kullanılıyor, shader/ABI değişikliği yok.
+
+- 2026-12-03 Codex — **HUD menüsü ve Living Park canlı kabulü geçti**.
+  Kullanıcının Windows Release x64 artımlı Studio ve Player ikililerinde
+  HUD RTP turu, üç ekran oranı, duraklatma/devam ve Living Park geçerli
+  yazma, undo/redo, RTP turu ve Player salt okunur kontrolü IPC'den geçti.
+
+- 2026-12-03 Codex — **Oyuncu HUD menüsü ve güvenli alan**.
+  `hud.apply_template {template:"player_menu"}` Studio'da kaynağa öğe ekler.
+  `hud.menu {action}` Studio ve Player çalışma durumunu yönetir.
+  `hud.status` isteğine `safe_insets` ve `menu_page`, yanıtına
+  `safe_rect` ve `menu` eklendi. RTP HUD öğeleri isteğe bağlı
+  `menu_page` ve `safe_area` alanlarını saklar.
+
+- 2026-12-03 Codex `/root/hud_insets` — `Game::hudDeviceInsets(width,height)` yeni
+  platform sözleşmesi: `{left, top, right, bottom}` mantıksal piksel; Android'de
+  `PlayerActivity` `WindowInsets` kesimlerini/dekor çubuklarını normalize edip atomik
+  olarak cache'ler, masaüstünde sıfır döner. HUD/UI veya IPC davranışı değiştirilmedi.
+
+- 2026-12-03 Codex — **Modül tanımlı Game Design Inspector**.
+  `game.session` / `rt.game.session` işlemleri `module_inspector.status`
+  ve `module_inspector.configure {module,values}`. İlk şema mantıksal
+  alanları destekler. Player salt okunur. Paint ayarları mevcut
+  `game_design.balloon_demo.park_life` bölümüne kaydedilir.
+
+- 2026-12-03 Codex — **Bağlı prefab materyal slotları**. `prefab.linked` /
+  `rt.prefab.linked`: `set_material {instance,member,slot,material}`,
+  `status.instances[].members[].material_slots`, `apply|revert {instance,kind?}`.
+  RTP kaynaklarında eklemeli `materials` ve bağlantılarda `material_pins`;
+  gerçek bağlar mevcut flat mesh materyal verisinde kalır.
+
+- 2026-12-03 Codex — **Bağlı prefablar ve Input Map Space kabulü**.
+  `prefab.linked` / `rt.prefab.linked` eklendi. RTP
+  `linked_prefab_sources` kaynakları, ordinal `prefab_sources.*.linked`
+  alanı örnek bağını ve sabitlenmiş transform override durumunu tutar.
+  Windows Release x64 Studio ve Player artımlı hedefleri başarılı.
+  IPC'de kaynak, iki örnek, override yayılımı, unlink, undo/redo,
+  Studio RTP round trip ve Player'da durum yükleme PASS.
+  Player `game.input_map tap_key` ile sentetik Space'te menü açıkken
+  engelleme, kapanınca trace ve script'te pressed/released PASS.
+
+- 2026-12-03 Codex — Player Input Map, ImGui'nin genel klavye yakalama
+  bayrağı yerine menü, metin alanı ve popup durumuna bakar. `game.input_map`
+  status yanıtı `last_mapped_key_down` alanında SDL'ye ulaşan eşlenmiş
+  basışı ve engellenme durumunu bildirir. Şema eklemeli, RTP alanı aynı.
+
+- 2026-12-03 Codex — **Proje Input Map**. `game_design.input_map` aksiyon
+  ve bağları tutar. `game.input_map` / `rt.game.input_map` işlemleri
+  `status|validate|configure`. Studio configure undo/redo kapsamındadır.
+  Ortak SDL girdi yolu `input.pressed` ve `input.released` üretir.
+  Release x64 Studio + Player tek artımlı derleme PASS. Player IPC'de dört bağ
+  türünün RTP'den yüklenmesi ve şema/çakışma doğrulaması PASS. Otomasyonun
+  gönderdiği Space, script olay izinde görünmedi. Studio paneli, gerçek gamepad
+  ve dokunmatik cihaz canlı kabulü açık.
+
+- 2026-12-03 Codex — **Windows Build Profile ve oyun script'i**. RTP
+  `game_design` içine `windows_build_profile` ve `gameplay_script` eklendi.
+  Windows Studio'da `game.build_package` / `rt.game.build_package` ayrıca
+  `configure|preflight|build|status|test` işlemlerini alır. Eski tek sahne
+  çağrısı çalışmaya devam eder. Profil paketinin `player_scenes.json`
+  dosyasında `startup_scene` ilk RTP'yi doğrudan açar. Studio
+  `game.script` düzenlemeleri proje kaydı ve undo/redo kapsamındadır.
+  Release x64 Studio+Player artımlı derleme PASS. Harici IPC kabulünde
+  RTP round-trip, Player önizlemesi ve kaynağı erişilemezken ZIP'ten açılan
+  Player'da ikinci sahneye geçiş PASS. Ayrıntılar `PLAYER_PACKAGING.md`.
 
 - 2026-12-02 Antigravity — **Yerel-Opsiyonel Balon Oyunu Modülü Ayrımı (`Paint/LocalBalloonModule.h`)**:
   - Balon / Boyama Odası oyun modülü (`Balloon*`, `Hidden*`, `PaintDesign`, `PaintGameModule`, `PaintPlayer*`, `ParkFlowerMeshes.h`, `PlayerBalloonInput`, `BalloonMilestoneHud`) `.gitignore` kapsamına alındı ve `git rm --cached` ile indeksten çıkarıldı (dosyalar diskte yerelde korunur).
@@ -494,6 +828,132 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 3. Derleme bekleyen işler
 
+- 2026-12-06 Antigravity — **RayTrophiStudio + RayTrophiPlayer x64 Release ARTIMLI** (`scene_data.h`, `SceneSelection.h`, `RtApi.h` ve shader ABI'sine dokunulmadı; hızlı artımlı derleme):
+  - Akıllı Outliner + Batch Rename + Göz/Kilit/Solo + `\uXXXX` glTF decode + hiyerarşi kaçak temizliği (`SceneOutlinerState.{h,cpp}`, `OutlinerSmartView.{h,cpp}`, `SceneObjectRename.{h,cpp}`, `ObjectRenamePopup.{h,cpp}`, `GltfDirectReader.cpp`, `scene_ui_hierarchy.cpp`, `OutlinerPanel.cpp`, `scene_ui_selection.cpp`, `RtIpc.cpp`, `RtPython.cpp`, `RtIpcMethodDescriptors.cpp`).
+
+- 2026-12-06 Antigravity — **Yerel Player (ve Studio) x64 Release ARTIMLI** (shader/ortak ABI değişikliği yok).
+  `BalloonParkPetalPoses.h`: kapalı gonca teğetsel daraltma + konveks sarım + tek/çift taç yaprak radyal katman ofseti (`±1,4 mm`, 0 çalışma zamanı maliyeti).
+  `material_preview_frag.frag`: `normalFootprint` (`dFdx`/`dFdy`) normal çevriminden önceye alındı; `material_preview_frag.spv` ve `material_preview_covered.spv` (vk1.2 + vk1.1) derlenip doğrulandı.
+  `BalloonParkLife.cpp`: `applyPetalFold` için `kMinPetalFoldStep = 0.03f`.
+  `BalloonParkBirds.{h,cpp}`: boyanmayan yeni kapı (`Gate`/`Kapi`/`Kemer`/`Arch` içeren en yüksek görünür mesh) otomatik `is_gate` durağı olarak algılanır; tek kuş yüksek yaylı açık park (+Z) geliş ve dikey kalkış eğrisiyle kemer/çatı içinden geçmeden konup kalkar; kuyruk boşken 9–14 sn aralıklarla kapıya sık ve boya ulaşmış (`>= %4`) objelere rastgele uğrayıp öter. Ayrıca `hidden_pictures_oval_toys.rtp{.bin}` (kaynak + `dist`) içindeki `14_Park_Floor` eski statik çiçek üçgenleri (`mat 75..79`, 3360 üçgen) ve 5 gereksiz `wet_paint` yüzeyi temizlendi.
+
+- 2026-12-06 Codex — **Yerel Player x64 Release ARTIMLI**. Full RT BLAS
+  güncellemesi Android NDK sözdiziminden geçti. Güncel ikiliyle Full RT
+  açıp `scripts/test/rt_park_flower_rt_ipc.py --exercise-disposable` ile
+  dönüşüm grubu, BLAS refit ve tam geometri kurulum sayaçları doğrulanacak.
+
+- 2026-12-06 Codex — **Yerel Player x64 Release ARTIMLI**. Kapalı poz
+  normalleri katlanmış taç yaprak üçgenlerinden hazırlanıyor. Fast Raster'da
+  tomurcuğu karartan çevresel dilim kısıtı geri alındı. Tam kapanış
+  görünümü yeni derlemede doğrulanacak.
+
+- 2026-12-06 Codex — **Yerel Player x64 Release ARTIMLI**. Vulkan raster
+  refit aktarımı, üç saniyelik kapanış ve refit süresi IPC sayaçları.
+  Yeni ikilide 1920×1080 Fast Raster karşılaştırması için deneme sahnesinde
+  `python -B scripts/test/rt_park_flower_raster_ipc.py --exercise-disposable`.
+
+- 2026-12-06 Codex — **Yerel Player x64 Release ARTIMLI**. Taç yaprak
+  animasyonu ve otomatik fon önceki ikilide görüldü. 6 saniyelik bekleme
+  yeni ikiliyle canlı doğrulanacak. Sahne açılışında fon kapalı durum testi
+  `python -B scripts/test/rt_park_ambience_ipc.py --expect-disabled`.
+  Windows ZIP yeni ikiliyle yenilenecek.
+
+- 2026-12-06 Codex — **Yerel Player + Studio x64 Release ARTIMLI**.
+  Tomurcuk hışırtısını, aynı yatakta tek sesi ve sessiz tekrar/kapanışı
+  `python scripts/test/rt_park_life_ipc.py --exercise-disposable` ile kontrol et.
+  Android NDK sözdizimi geçti. WAV iki sahnenin paket girdisinde hazır.
+
+- 2026-12-06 Codex — **Yerel Studio + Player x64 Release ARTIMLI**. Boyayla
+  açılma, 12 sn sonra kapanma, kelebek varken açık kalma ve dört kuş durağı.
+  Deneme parkında `python scripts/test/rt_park_life_ipc.py --exercise-disposable`.
+  NDK sözdizimi ve Android kaynak kaydı geçti. Greaseball'un orijinal WAV'ı
+  geldiğinde ötüş hazırlanıp RTP'ye bağlanacak.
+
+- 2026-12-05 Codex — **Yerel Studio + Player x64 Release ARTIMLI**.
+  Yeni 24 kelebek sınırı ve üçüncü renk yuvası için Boyama Odası IPC testi.
+  Fast Raster ve Full RT'de aynı sahnede
+  `python scripts/test/rt_park_butterflies_ipc.py --exercise-disposable --profile --dense`
+  ile tepe yükü ölçülecek. 12 sınırındaki önceki Player aynı düzenle
+  11 uçan kelebekte Fast Raster 0,437 ms render ve Full RT 31,737 ms
+  GPU kamera süresi ölçtü.
+
+- 2026-12-05 Codex — **Yerel Studio + Player x64 Release ARTIMLI**. Boyama
+  Odası kelebekleri için ilk uçuş, toplanma ve dağılma, ek tur, konma ve
+  yeniden kalkış kontrolü. Açık deneme parkında
+  `python scripts/test/rt_park_butterflies_ipc.py --exercise-disposable`
+  (Studio için `--studio`). Player'da Fast Raster ve Full RT kare maliyeti
+  ölçümüne `--profile` eklenir. Android CMake listesi güncel. Windows proje
+  üretecinin farkı mevcut `DirectRtBillboards.cpp` satırı.
+
+- 2026-12-05 Codex — **Açık Player x64 Release (özel oyun modülleri olmadan
+  temiz derleme)**. Kullanıcı derlemesinden sonra `package_player.ps1 -Zip
+  -ReleaseDir <Release>` ile açık ZIP, nötr açılış ve ZIP içeriği doğrulanacak.
+
+- 2026-12-05 Antigravity — **Paket B + C + Web Node Manager (`RayTrophiPlayer.exe` `28,405,248 B` + `RayTrophiStudio.exe` `39,597,568 B` DERLENDİ, `dist\RayTrophiPlayer` `423,8 MB` / `dist\RayTrophiPlayer.zip` `201,3 MB` PAKETLENDİ ve CANLI DOĞRULANDI — PASS).**
+  - `en.json` / `tr.json` (`525` anahtar, sıfır tekrar) + `PlayerOperatorMultisensorUI.cpp` İngilizce varsayılanlar ve 3B Avatar (`Players`) kısayolu eklendi.
+  - Web Yönetim Konsolu (`multisensor/node_manager.py`, `web_ui.py`, `cli.py manager`) ve sessiz servis kurucuları (`Kur_Web_Servisi_Windows.ps1`, `install_service_linux.sh`) eklendi.
+  - `tools/perception_bridge/tests`: **103/103** test PASS (`OK`); `audit_player_includes.py`: **766/766** temiz (`PASS`).
+  - Paketli doğrulama: `dist\RayTrophiPlayer\perception\python\python.exe -m multisensor.cli probe` PASS; canlı `dist\RayTrophiPlayer\RayTrophiPlayer.exe` + paketli Web Node Manager (`/api/relay/start` `want_card=true`) gerçek named pipe + paylaşımlı belleğe 5 poz / 6 kart (4 canlı kişi, `errors: 0`, `privacy.local_lan_only: true`, `8.8.8.8` atomik ret) aktardı (`PACKAGED_END_TO_END_PASS`).
+
+- 2026-12-05 Antigravity — **Çoklu kamera / çoklu PC algılama ortak IPC & Python yüzeyi (`RayTrophiStudio.exe` + `RayTrophiPlayer.exe` DERLENDİ ve CANLI DOĞRULANDI — PASS).**
+  Studio canlı PASS (`perception.status`, `agent.describe`, `perception.set_streams`, `rt.perception` senkronu, 10 paket / 4 kişi). Player canlı PASS (`\\.\pipe\RayTrophiPlayer` + `VideoCardPublisher` paylaşımlı bellek).
+
+- 2026-12-04 Codex — **Full RT billboard + boya profili (Windows x64 Release Player ARTIMLI)**. Player derlemesi sonrası balon patlamasında RT billboard çizim sayısı, opak derinlik, yakalama eşliği, pencere boyutlandırma ve parçacık sönmesi kontrol edilecek. Boya yükü ölçümü: `pwsh -File scripts/test/Measure-PlayerGpuPasses.ps1 -FullRT -IdleSeconds 5 -BurstSeconds 8 -PaintedSeconds 5`.
+
+- 2026-12-04 Codex — **Full RT gölgesiz yönlü dolgu canlı kabul**. C++ derlemesi gerekmiyor. closesthit ve üç volume closest-hit varyantı Vulkan 1.3 doğrulandı, kaynak/Release SPIR-V ve split manifest güncel. Player yeniden açılınca 1080p, Bounce 2, 1 spp, Native AA ve SVGF kapalıyken gölge/gürültü ve RT GPU süresi karşılaştırılacak.
+
+- 2026-12-04 Codex — **Player aktif render HUD + Native AA geçmişi (Windows x64 Release Player ARTIMLI)**. Full RT / Hybrid raster ve Native AA / Quality HUD giriş-çıkışlarını kontrol et. Balon sahnesinde 1080p, Bounce 2, 1 spp, SVGF kapalı ve Native AA ile shading_history false/true karşılaştır. Canlı IPC kabulü: `python -B scripts/test/rt_phase3_rt_fsr_motion_ipc.py --player`.
+
+- 2026-12-04 Codex — **2 spp + SVGF (Windows x64 Release Player ARTIMLI)**. Derleme sonrası Full RT, 1080p, Bounce 2 ve FSR kapalıyken `python -B scripts/test/rt_player_sample_cost_ipc.py --svgf --leave-at 2`. 1/2 spp RT FPS, RT GPU ve SVGF sürelerini karşılaştır; yansıma, gölge izi ve ikincil aydınlatma gürültüsünü aynı kamera hareketinde incele.
+
+- 2026-12-04 Codex — **SVGF yansıma/gölge geçmişi canlı kabul**. Görüntü düzeltmesi için C++ derlemesi gerekmiyor; Player yeniden açılınca 1080p, Bounce 2, FSR kapalı, SVGF 2 geçiş ve history 8 ile yansıma ve gölgeyi karşılaştır. Üretilen IPC tanım metni sonraki normal derlemede güncellenir.
+
+- 2026-12-04 Codex — **Player Full RT 1/2 spp (ARTIMLI)**. Windows x64 Release Player derlemesi sonrası 720p ve Bounce 2 ile FSR/SVGF kapalıyken `python -B scripts/test/rt_player_sample_cost_ipc.py --leave-at 2` çalıştır. Başka hedeflerde sınıf düzeni değişikliği sonraki normal derlemede alınır.
+
+- 2026-12-04 Codex — **Player tam RT bounce bütçesi (ARTIMLI)**. `RuntimeSceneViewer.cpp` toplam, diffuse ve transmission limitlerini RTP'den alıyor. Windows Release x64 Player derlemesi sonrası Studio'da farklı bounce değerleriyle kaydedilmiş iki proje kopyasını aynı kamerayla tam RT'de karşılaştır, ardından Raster → RT geçişini doğrula.
+
+- 2026-12-04 Antigravity (**4 sütunlu canlı oyun paketi — ARTIMLI DERLEME BEKLİYOR**) — İlk canlı doğrulama sonrası yakalanan 4 düzeltme (`sim_sparse_mac_indirect` 4 B push constant, `density_relaxation_s` `Device` hızlı-yol uyumu, `FluidGpuOccupancy` / `ActiveWindow` `Device` sahipliği, canlı `liquid_stride` <= 4) eklendi (`sim_sparse_mac_indirect.spv` vk1.2 + vk1.1 yenilendi; header değişmedi -> **ARTIMLI** Studio + Player derlemesi yeterli).
+  **Canlı doğrulama listesi (derleme sonrası):** `GameLiquid64` (`0 B` transfer + GPU Player splat), `GameMixed64` (`indirect liquid_transfer` + `max_live_substeps` CFL uyumu + `particle_owner: "device"`), `E:\rt_k\matter4emiter.rtp` (MPM+DEM+Fluid+Gas ortak kararlılık) ve `E:\rt_k\cikolata.rtp` (Player canlı FPS + G2 `sim.probe` ölçümü).
+
+- 2026-12-04 Claude + Antigravity (G0 + G1b + G1a + G2 + G3a + G4) — **Windows Release x64 Studio (`39,511,040 B`) + Player (`28,295,680 B`) DERLENDİ ve CANLI DOĞRULANDI (PASS).**
+  Yalnız Android APK + `scripts/package_player.ps1` paketleme adımı gerekirse sonraki yayın adımında çalıştırılabilir; `sim_domain_probe.spv` + `sim_sparse_pressure_zpby.spv` vk1.2 ve vk1.1 SPV'leri güncel (`player_sources.cmake` 930 kaynak ile senkron). Canlı ölçüm ayrıntıları: [OYUNDA_BIRLESIK_MADDE_CALISMA_MODELI.md](OYUNDA_BIRLESIK_MADDE_CALISMA_MODELI.md).
+
+- 2026-12-03 Codex — **Signal Relay yayın regresyonu**. Faz sonunda Studio ve
+  Player Release x64 artımlı derlemesi sonrası
+  `python -B scripts/test/release_template_acceptance.py --live`.
+  Şablon kaynak denetimi ve iki sahneli metadata ile Windows/Android katalog
+  kontrolleri geçti. Gerçek RTP üretimi, çıkarılmış ZIP'te checkpoint ve yeni
+  Player sürecinde Continue canlı kabulde sınanır.
+
+- 2026-12-03 Codex — **İlk oyunda kimlik ve Devam Et**. Faz sonunda Windows
+  Release x64 Studio + Player artımlı derleme ve Android paket kabulü.
+  Yeni Player'da iki gerçek RTP ve taşınmış kopyayla
+  `scripts/test/rt_game_identity_continue_ipc.py` çalıştırılır.
+  Sentetik iki sahneli ortak paket manifesti ve Android staging doğrulandı.
+  [Kılavuz](FIRST_GAME_IDENTITY_CONTINUE.md)
+
+- 2026-12-03 Codex — **Signal Relay ZIP IPC kabulü**. Studio iki RTP oluşturdu.
+  Kaynak RTP'ler erişim dışındayken ilk paket Player süreci New Game ve Space
+  ile `relay` checkpoint'ini yazdı. Aynı ZIP'in farklı dizine çıkarılan kopyası
+  ikinci Player sürecinde Continue ile röle sahnesini ve kalıcı sinyali geri
+  yükledi. Geçici kayıt, paket ve iki test süreci temizlendi.
+
+- 2026-12-03 Codex — **Player açılış Fast Raster ve oturumluk RT**.
+  Player Release x64 artımlı derleme sonrası
+  `python -B scripts/test/rt_render_presentation_tiers_ipc.py --player`
+  çalıştırılır. RT seçimi panelde ve IPC'de oturumluk, başlangıç Fast Raster.
+
+- 2026-12-03 Codex — **Android yayın çıktısı ve cihaz kabulü**.
+  Windows canlı profil IPC'si ve APK+AAB ön kontrolü geçti. API 36/NDK r28
+  ARM64 APK ve AAB test anahtarıyla tek Gradle işinde üretildi. İmzalar,
+  APK ZIP ve dört yerel ELF'in 16 KiB hizalaması doğrulandı. AAB yayın
+  betiğindeki `jarsigner` argümanları Windows PowerShell için tırnaklandı.
+  Gerçek yayın anahtarı ve fiziksel cihaz kabulü bekliyor.
+  [Kılavuz](PLAYER_PACKAGING.md)
+
+- 2026-12-03 Codex `/root/hud_insets` — Android Player artımlı CMake/APK derlemesi
+  bekliyor (native bridge + `PlayerActivity.java`); Windows C++ derlemesi yapılmadı.
+
 - 2026-12-01 Antigravity — **3D Hediye Paketi (`BalloonGiftBox.{h,cpp}`) + Studio Playtest taşıma düzeltmesi**: Studio + Player **ARTIMLI** derleme (yeni `.cpp`: `src/Paint/BalloonGiftBox.cpp`; shader/GPU ABI değişikliği yok).
 
 - 2026-12-01 Antigravity — **Studio Playtest girdi yönlendirmesi (`GameRuntime.cpp`, `scene_ui_selection.cpp`)**: Yalnız **RayTrophiStudio ARTIMLI** derleme (2 TU; balon taşıma/sürükleme Player ile eşitlendi).
@@ -752,6 +1212,11 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
   - (6) Domain `max_particles` varsayılanı 100k, seed'i uyarısız kırpıyor.
 
   **DEM maliyeti (Codex alanı, bilgi için):** uyurken 6k top GPU 2,15 ms, ama 26 alt adımın her birinde `grain_step` + `active_classify` + `list_build` ~0,05 ms/çağrı gecikme tabanı ve ~4 ms host maliyeti kalıyor. Bütün domain uyurken zinciri atlamak açık bir kaldıraç; dokunulmadı.
+
+- 2026-12-03 Codex /root/android_pack: Android profile lane implemented in
+  `Build-PlayerApk.ps1` + `android/app/build.gradle`. It repackages the absolute RTP list
+  before staging, supports `apk|aab|both` and `arm64|x86_64|both`, requires
+  `RT_ANDROID_STORE_PASSWORD` (key password falls back to it), and writes UTF-8 result JSON.
 
 - 2026-11-29 Codex — Tetikleyici görsel hareketi için render dönüşümü yolu gerekiyor. Transform::current/getFinal şu anda render ve fizik tüketicilerinde ortak; BlueprintExporter güncel dünya P verisini kaydediyor. Ayrı görsel dönüşüm; fizik/tetikleyici referansını, export verisini ve registry undo/redo yaşam döngüsünü korumalı.
 

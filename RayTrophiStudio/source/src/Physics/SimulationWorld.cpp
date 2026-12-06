@@ -201,7 +201,6 @@ int SimulationWorld::getMaxSubsteps() const {
 }
 
 void SimulationWorld::resetTime(float time_seconds, int frame) {
-    accumulator_ = 0.0f;
     time_seconds_ = std::max(0.0f, time_seconds);
     frame_ = std::max(0, frame);
     // Timeline paths reset to the frame they are about to simulate, so the
@@ -259,36 +258,6 @@ bool SimulationWorld::removeSystem(const ISimulationSystem* system) {
         stats_.registered_systems = static_cast<int>(systems_.size());
     }
     return removed;
-}
-
-void SimulationWorld::advance(float dt) {
-    stats_.substeps_last_advance = 0;
-    stats_.active_systems = 0;
-
-    if (mode_ == SimulationMode::Paused || dt <= 0.0f || fixed_dt_ <= 0.0f) {
-        return;
-    }
-
-    if (systems_dirty_) {
-        sortSystems();
-    }
-
-    rebuildForceFieldSnapshot();
-
-    accumulator_ += dt;
-    int substeps = 0;
-    while (accumulator_ >= fixed_dt_ && substeps < max_substeps_) {
-        executeStep(fixed_dt_, substeps, max_substeps_);
-        accumulator_ -= fixed_dt_;
-        ++substeps;
-    }
-
-    if (substeps == max_substeps_ && accumulator_ >= fixed_dt_) {
-        accumulator_ = 0.0f;
-    }
-
-    stats_.substeps_last_advance = substeps;
-    stats_.simulated_time_seconds = time_seconds_;
 }
 
 void SimulationWorld::stepOnce(float dt) {

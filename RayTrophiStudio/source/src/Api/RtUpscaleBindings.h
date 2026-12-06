@@ -11,8 +11,12 @@ template<class Dict> Dict upscaleDictionary(bool synchronize = true) {
     const char* quality[] = {
         "quality", "balanced", "performance", "ultra_performance", "native_aa"};
     out["quality"] = quality[static_cast<int>(settings.quality) - 1];
+    out["active_quality"] = s.active && s.dispatches > 0
+        ? quality[static_cast<int>(s.dispatched_quality) - 1] : "inactive";
     out["sharpness"] = settings.sharpness;
     out["rejection_reactive"] = settings.rejection_reactive;
+    out["shading_history"] = settings.shading_history;
+    out["shading_history_active"] = s.shading_history_active;
     out["available"] = s.available;
     out["reason"] = s.reason;
     out["inactive_reason"] = s.inactive_reason;

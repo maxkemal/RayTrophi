@@ -16,6 +16,7 @@ ImTextureData *playerOperatorPreview(SDL_Renderer *renderer);
 SDL_Texture *playerOperatorPreview(SDL_Renderer *renderer);
 #endif
 void setPlayerOperatorLaunchOverrides(const nlohmann::json &display);
+void restorePlayerOperatorToneMapping();
 void tickPlayerOperator();
 void shutdownPlayerOperator();
 } // namespace AppRuntime

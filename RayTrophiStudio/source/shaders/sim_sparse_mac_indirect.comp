@@ -1,0 +1,26 @@
+#version 450
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+
+layout(push_constant) uniform PC {
+    uint lanes_per_tile;
+} pc;
+
+layout(set = 0, binding = 0) readonly buffer TileList {
+    uint tile_list[];
+};
+
+layout(set = 0, binding = 1) writeonly buffer IndirectArgs {
+    uvec3 groups;
+};
+
+void main() {
+    uint count = tile_list[0] * pc.lanes_per_tile;
+    if (count == 0u) {
+        groups = uvec3(0u, 0u, 0u);
+        return;
+    }
+    uint total_groups = (count + 255u) / 256u;
+    uint rows = (total_groups + 65534u) / 65535u;
+    uint cols = (total_groups + rows - 1u) / rows;
+    groups = uvec3(cols, rows, 1u);
+}

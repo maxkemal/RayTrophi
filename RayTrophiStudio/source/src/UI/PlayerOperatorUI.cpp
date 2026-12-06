@@ -1,5 +1,7 @@
 #include "UI/PlayerOperatorUI.h"
 #include "UI/PlayerKidLauncher.h"
+#include "Game/HudDeviceInsets.h"
+#include "Input/PerceptionState.h"
 #include "PlayerOperatorWidgets.h"
 #include <algorithm>
 #include <filesystem>
@@ -25,6 +27,11 @@ using namespace PlayerConsole;
 
 namespace {
 #ifdef __ANDROID__
+ImVec4 touch_move_area{};
+ImVec4 touch_resize_area{};
+ImVec2 touch_resize_start{};
+ImVec2 pending_touch_size{};
+
 const char *systemBoldFont() {
     // Same candidates as the Player body font (PlayerMain), bold first. Not every Android
     // image ships every file; a missing font leaves heading/title null, which the widgets
@@ -55,6 +62,15 @@ void updateTouchScale() {
 }
 #endif
 } // namespace
+
+#ifdef __ANDROID__
+bool playerOperatorTouchDragAt(float x, float y) {
+    const auto contains = [=](const ImVec4 &rect) {
+        return x >= rect.x && x < rect.z && y >= rect.y && y < rect.w;
+    };
+    return contains(touch_move_area) || contains(touch_resize_area);
+}
+#endif
 
 float playerOperatorScale() {
     return ui.scale;
@@ -136,20 +152,72 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
     if (ui.status.is_null()) {
         return;
     }
+    const bool touch = ui.touch_min > 0.0f;
     const auto *viewport = ImGui::GetMainViewport();
-    const float width = std::min(S(1160.0f), viewport->WorkSize.x - S(24));
-    const float height = std::min(S(780.0f), viewport->WorkSize.y - S(24));
-    ImGui::SetNextWindowPos(viewport->WorkPos);
-    ImGui::SetNextWindowSize(viewport->WorkSize);
+    const auto insets = Game::hudDeviceInsets(viewport->WorkSize.x, viewport->WorkSize.y);
+    const ImVec2 work_pos = add(viewport->WorkPos, insets[0], insets[1]);
+    const ImVec2 work_size(viewport->WorkSize.x - insets[0] - insets[2],
+                           viewport->WorkSize.y - insets[1] - insets[3]);
+    if (work_size.x <= 1.0f || work_size.y <= 1.0f) {
+        return;
+    }
+    const ImVec2 minimum(std::min(S(420), work_size.x), std::min(S(340), work_size.y));
+    const ImVec2 initial(std::max(minimum.x, std::min(S(1160), work_size.x - S(24))),
+                         std::max(minimum.y, std::min(S(780), work_size.y - S(24))));
+    ImGui::SetNextWindowPos(add(work_pos, (work_size.x - initial.x) * .5f,
+                              (work_size.y - initial.y) * .5f), ImGuiCond_Once);
+    ImGui::SetNextWindowSize(initial, ImGuiCond_Once);
+    ImGui::SetNextWindowSizeConstraints(minimum, work_size);
+#ifdef __ANDROID__
+    if (pending_touch_size.x > 0.0f) {
+        ImGui::SetNextWindowSize(pending_touch_size);
+        pending_touch_size = {};
+    }
+#endif
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(.025f, .04f, .07f, .78f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(.025f, .04f, .07f, .98f));
     const ImGuiWindowFlags input_flags = presenting_load ? ImGuiWindowFlags_NoInputs : 0;
-    const auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking | input_flags;
+    auto flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
+                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking | input_flags;
+#ifdef __ANDROID__
+    flags |= ImGuiWindowFlags_NoResize;
+    // Let a finger grab the native title bar comfortably. A separate grip below
+    // gives resizing the same target size.
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(S(8), ui.touch_min * .35f));
+#endif
     // Font scale is applied to every window opened below (children, popups); restored after End.
     const float previous_font_scale = ImGui::GetStyle().FontScaleMain;
     ImGui::GetStyle().FontScaleMain = previous_font_scale * ui.scale;
-    ImGui::Begin("##RayTrophiOperator", nullptr, flags);
+    const bool visible = ImGui::Begin(trId("player.operator_controls", "Player controls"),
+                                      &ui.open, flags);
+    const auto window_size = ImGui::GetWindowSize();
+    const auto position = ImGui::GetWindowPos();
+    const ImVec2 fitted(std::clamp(position.x, work_pos.x,
+                                  work_pos.x + std::max(0.0f, work_size.x - window_size.x)),
+                        std::clamp(position.y, work_pos.y,
+                                  work_pos.y + std::max(0.0f, work_size.y - window_size.y)));
+    if (position.x != fitted.x || position.y != fitted.y) {
+        ImGui::SetWindowPos(fitted);
+    }
+    const auto content_size = ImGui::GetContentRegionAvail();
+    const float width = content_size.x;
+    const float height = content_size.y;
+#ifdef __ANDROID__
+    ImGui::PopStyleVar();
+    const auto content_origin = ImGui::GetCursorScreenPos();
+    const float title_height = content_origin.y - fitted.y;
+    touch_move_area = ImVec4(fitted.x, fitted.y,
+                             fitted.x + std::max(0.0f, window_size.x - title_height),
+                             content_origin.y);
+    touch_resize_area = {};
+#endif
+    if (!visible || width <= 1.0f || height <= 1.0f) {
+        ImGui::End();
+        ImGui::GetStyle().FontScaleMain = previous_font_scale;
+        ImGui::PopStyleColor();
+        ImGui::PopStyleVar();
+        return;
+    }
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, S(18));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, S(8));
     // Frame height (checkbox, slider, combo) reaches the finger-target minimum on touch screens.
@@ -159,18 +227,17 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(.055f, .075f, .12f, 1));
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(.10f, .14f, .21f, 1));
     ImGui::PushStyleColor(ImGuiCol_Text, color(ink));
-    ImGui::SetCursorPos(
-        ImVec2((viewport->WorkSize.x - width) * .5f, (viewport->WorkSize.y - height) * .5f));
-    ImGui::BeginChild("shell", ImVec2(width, height), ImGuiChildFlags_Borders,
-                      ImGuiWindowFlags_NoScrollbar | input_flags);
+    const auto shell_origin = ImGui::GetCursorScreenPos();
+    ImGui::BeginChild("shell", ImVec2(width, height), 0,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoMove | input_flags);
     const auto origin = ImGui::GetCursorScreenPos();
     ImGui::GetWindowDrawList()->AddRectFilled(origin, add(origin, width, 3), mint, 2);
     // Touch screens (landscape phones are short): a slimmer header, no side status, and the
     // action row only on the settings page.
-    const bool touch = ui.touch_min > 0;
-    const float top = touch ? std::max(S(60), ui.touch_min + S(14)) : S(92);
+    const float top = std::min(S(touch ? 64 : 82), height * .25f);
     const bool actions = !touch || ui.page == "settings";
-    const float foot = actions ? std::max(S(44), ui.touch_min) + S(26) : S(14);
+    const float foot = std::min(actions ? std::max(S(44), ui.touch_min) + S(16)
+                                        : ui.touch_min + S(6), height * .4f);
     ImGui::SetCursorPos(ImVec2(S(24), touch ? S(12) : S(20)));
     if (auto *logo = brand(renderer)) {
         ImGui::Image(artworkRef(logo), ImVec2(S(42), S(42)));
@@ -195,31 +262,23 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
     ImGui::EndGroup();
     // On touch screens the language lives on the Display page only (the header is too short).
     if (width >= S(760) && !touch) {
-        ImGui::SetCursorPos(ImVec2(width - S(318), S(25)));
+        ImGui::SetCursorPos(ImVec2(width - S(200), S(25)));
         languagePicker(S(175));
     }
-    ImGui::SetCursorPos(ImVec2(width - S(122), touch ? S(10) : S(24)));
-#ifdef __ANDROID__
-    if (action(trId("player.close", "Close"), ImVec2(100, 34))) {
-#else
-    if (action(trId("player.close_esc", "Close / Esc"), ImVec2(100, 34))) {
-#endif
-        ui.open = false;
-    }
     const bool compact = touch || width < S(650);
-    const float nav_width = compact ? std::max(S(52.0f), ui.touch_min) : S(190.0f);
-    ImGui::SetCursorPos(ImVec2(S(14), top));
-    const float nav_height = height - (touch ? top + S(12) : S(178));
-    ImGui::BeginChild("navigation", ImVec2(nav_width, nav_height), 0, input_flags);
+    const float nav_width = compact ? std::min(std::max(S(52), ui.touch_min), width * .25f)
+                                    : S(190);
+    const float pad = std::min(S(14), width * .05f);
+    const float body_height = std::max(1.0f, height - top - foot);
+    ImGui::SetCursorPos(ImVec2(pad, top));
+    ImGui::BeginChild("navigation", ImVec2(nav_width, body_height), 0, input_flags);
     const char *ids[] = {"games", "settings", "camera", "players", "display", "audio"};
     const char *titles[] = {
         tr("player.game_library", "Game library"), tr("player.game_settings", "Game settings"),
         tr("player.camera_room", "Camera & room"), tr("player.players", "Players"),
         tr("player.display", "Display"),           tr("player.room_audio", "Room audio")};
-    // Four pages on a touch screen: shrink the rows below 48 dp only on screens too short to
-    // fit them (the emulator window), never on a normal phone.
-    const float row = touch ? std::min(ui.touch_min, (nav_height - S(10) * 3.0f - S(4)) / 4.0f)
-                            : S(56);
+    // Keep the touch targets usable when the navigation child needs to scroll.
+    const float row = touch ? ui.touch_min : S(56);
     for (int i = 0; i < 6; ++i) {
 #ifdef __ANDROID__
         if (ids[i] == std::string("camera") || ids[i] == std::string("players")) {
@@ -228,20 +287,22 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
 #endif
         const auto point = ImGui::GetCursorScreenPos();
         const bool chosen = ui.page == ids[i];
-        if (ImGui::InvisibleButton(ids[i], ImVec2(nav_width, row))) {
+        if (ImGui::InvisibleButton(ids[i], ImVec2(nav_width, row),
+                                   ImGuiButtonFlags_EnableNav)) {
             ui.page = ids[i];
             ui.next_refresh = 0;
         }
         auto *navigation = ImGui::GetWindowDrawList();
-        if (chosen || ImGui::IsItemHovered()) {
+        if (chosen || ImGui::IsItemHovered() || ImGui::IsItemFocused()) {
             navigation->AddRectFilled(point, add(point, nav_width, row),
                                       chosen ? IM_COL32(34, 62, 65, 255) : panel, S(10));
         }
-        icon(navigation, add(point, S(22), row * .5f), ids[i], chosen ? mint : muted, S(10));
+        icon(navigation, add(point, compact ? nav_width * .5f : S(22), row * .5f),
+             ids[i], chosen ? mint : muted, S(10));
         if (!compact) {
             navigation->AddText(add(point, S(43), (row - ImGui::GetFontSize()) * .5f),
                                 chosen ? mint : muted, titles[i]);
-        } else if (ImGui::IsItemHovered()) {
+        } else if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) {
             ImGui::SetTooltip("%s", titles[i]);
         }
     }
@@ -254,20 +315,27 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
         badge(project_ready ? tr("player.game_loaded", "Game loaded")
                             : tr("player.choose_game", "Choose game"),
               project_ready);
-        badge(camera_state == "tracking" ? tr("player.tracking_live", "Tracking live")
-                                         : tr("player.camera_optional", "Camera optional"),
-              camera_state == "tracking");
+        const bool perception_connected =
+            Input::perceptionState().statusJson().value("connected", false);
+        const bool tracking_live = camera_state == "tracking" || perception_connected;
+        badge(tracking_live ? tr("player.tracking_live", "Tracking live")
+                            : tr("player.camera_optional", "Camera optional"),
+              tracking_live);
         const bool calibrated = ui.status.value("calibration_ready", false);
         badge(calibrated ? tr("player.floor_saved", "Floor saved")
                          : tr("player.floor_not_set", "Floor not set"),
               calibrated);
     }
     ImGui::EndChild();
-    ImGui::SetCursorPos(ImVec2(nav_width + S(42), top + S(2)));
-    ImGui::BeginChild("content",
-                      ImVec2(width - nav_width - S(68),
-                             touch ? height - top - S(2) - foot : height - S(192)),
-                      0, input_flags);
+    ImGui::SetCursorPos(ImVec2(nav_width + pad * 2, top));
+    ImGui::BeginChild("content", ImVec2(width - nav_width - pad * 3, body_height),
+                      0, input_flags | ImGuiWindowFlags_HorizontalScrollbar);
+    const auto error = ui.error.empty() ? ui.status.value("error", "") : ui.error;
+    if (!error.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, .68f, .5f, 1));
+        wrapped(translatedMessage(error).c_str());
+        ImGui::PopStyleColor();
+    }
     if (ui.page == "games") {
         games(renderer);
     } else if (ui.page == "settings") {
@@ -282,65 +350,73 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
         audio();
     }
     ImGui::EndChild();
-    ImGui::SetCursorPos(ImVec2(S(24), touch ? height - foot + S(6) : height - S(82)));
-    const auto error = ui.error.empty() ? ui.status.value("error", "") : ui.error;
-    if (!error.empty()) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, .68f, .5f, 1));
-        ImGui::PushTextWrapPos(width - S(410));
-        ImGui::TextUnformatted(translatedMessage(error).c_str());
-        ImGui::PopTextWrapPos();
-        ImGui::PopStyleColor();
-    } else {
-        if (width >= S(900) && !touch) {
-            label(tr("player.ready_the_room_let_imagination_play",
-                     "Ready the room. Let imagination play."),
-                  mint);
-#ifdef __ANDROID__
-            label(tr("player.touch_hint", "The Back button closes this menu"), muted);
-#else
-            label(tr("player.f2_console_f6_library_esc_return_to_game",
-                     "F2 console  /  F6 library  /  Esc return to game"),
-                  muted);
-#endif
-        }
-    }
-    // Bottom-right action row; 44 + 26 = 70 on Windows, taller on a touch screen.
-    ImGui::SetCursorPos(
-        ImVec2(width - S(372), height - std::max(S(44), ui.touch_min) - S(26)));
     if (actions) {
-    ImGui::BeginDisabled(ui.status.value("project", "").empty());
-    if (ui.page == "settings") {
-        const bool ready = ui.status.value("game_settings", json::object()).value("ready", false);
-        ImGui::BeginDisabled(!ready);
-        if (action(trId("player.apply", "Apply"), ImVec2(72, 44))) {
-            applyGameSettingsDraft(false);
+        const float right = touch ? ui.touch_min + pad : S(22);
+        const float left = std::max(pad, width - right - S(396));
+        ImGui::SetCursorPos(ImVec2(left, height - foot + S(4)));
+        ImGui::BeginChild("actions", ImVec2(width - left - right, foot - S(4)), 0,
+                          input_flags | ImGuiWindowFlags_HorizontalScrollbar);
+        ImGui::BeginDisabled(ui.status.value("project", "").empty());
+        const ImVec2 button_size(compact ? 46 : 72, 44);
+        if (ui.page == "settings") {
+            const auto settings = ui.status.value("game_settings", json::object());
+            ImGui::BeginDisabled(!settings.value("ready", false));
+            if (action(trId("player.apply", "Apply"), button_size)) {
+                applyGameSettingsDraft(false);
+            }
+            ImGui::SameLine();
+            if (action(trId("player.save", "Save"), button_size)) {
+                applyGameSettingsDraft(true);
+            }
+            ImGui::EndDisabled();
+        } else {
+            if (action(trId("player.stop", "Stop"), button_size)) {
+                call("game.stop");
+            }
+            ImGui::SameLine();
+            if (action(trId("player.reset", "Reset"), button_size)) {
+                call("game.reset");
+            }
         }
         ImGui::SameLine();
-        if (action(trId("player.save", "Save"), ImVec2(72, 44))) {
-            applyGameSettingsDraft(true);
+        ImGui::BeginDisabled(ui.game_settings_dirty);
+        const char *play = compact ? trId("player.play", "Play")
+                                   : trId("player.play_experience", "Play experience");
+        if (action(play, ImVec2(compact ? 60 : 180, 44), true) && call("game.start")) {
+            ui.open = false;
         }
         ImGui::EndDisabled();
-    } else {
-        if (action(trId("player.stop", "Stop"), ImVec2(72, 44))) {
-            call("game.stop");
+        if (ui.game_settings_dirty && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            tooltipText(tr("player.apply_save_or_discard_game_settings_edits_before_playing",
+                           "Apply, save or discard Game settings edits before playing."));
         }
-        ImGui::SameLine();
-        if (action(trId("player.reset", "Reset"), ImVec2(72, 44))) {
-            call("game.reset");
+        ImGui::EndDisabled();
+        ImGui::EndChild();
+    }
+    if (!presenting_load) {
+        const float grip = std::min({touch ? ui.touch_min : S(24), width * .2f, foot});
+        const auto corner = add(shell_origin, width, height);
+#ifdef __ANDROID__
+        ImGui::SetCursorScreenPos(add(corner, -grip, -grip));
+        ImGui::InvisibleButton("resize", ImVec2(grip, grip));
+        touch_resize_area = ImVec4(corner.x - grip, corner.y - grip, corner.x, corner.y);
+        if (ImGui::IsItemActivated()) {
+            touch_resize_start = window_size;
         }
-    }
-    ImGui::SameLine();
-    ImGui::BeginDisabled(ui.game_settings_dirty);
-    if (action(trId("player.play_experience", "Play experience"), ImVec2(180, 44), true) &&
-        call("game.start")) {
-        ui.open = false;
-    }
-    ImGui::EndDisabled();
-    if (ui.game_settings_dirty && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        tooltipText(tr("player.apply_save_or_discard_game_settings_edits_before_playing",
-                             "Apply, save or discard Game settings edits before playing."));
-    }
-    ImGui::EndDisabled();
+        if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+            const auto delta = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
+            pending_touch_size = {
+                std::clamp(touch_resize_start.x + delta.x, minimum.x, work_size.x),
+                std::clamp(touch_resize_start.y + delta.y, minimum.y, work_size.y),
+            };
+        }
+#endif
+        const float margin = grip * .22f;
+        const auto end = add(corner, -margin, -margin);
+        auto *draw = ImGui::GetWindowDrawList();
+        for (float length : {grip * .2f, grip * .36f, grip * .52f}) {
+            draw->AddLine(add(end, -length, 0), add(end, 0, -length), mint, S(2));
+        }
     }
     ImGui::EndChild();
     ImGui::PopStyleColor(3);

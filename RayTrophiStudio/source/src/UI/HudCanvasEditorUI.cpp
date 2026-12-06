@@ -61,6 +61,8 @@ struct State {
     Gesture gesture;
     UI::Canvas2D::State canvas_2d;
     int preset = 0;
+    int preview_page = 0;
+    int preview_cutout = 0;
     float canvas_width = 0.0f;
     float canvas_height = 0.0f;
     bool dirty = false;
@@ -78,6 +80,10 @@ struct State {
     std::string event_type;
     std::string event_target;
 };
+
+constexpr const char *menu_page_ids[] = {"gameplay", "main", "pause", "settings"};
+constexpr const char *menu_page_labels[] = {"Gameplay", "Main menu", "Pause", "Settings"};
+constexpr const char *menu_primary_actions[] = {"pause", "start", "resume", "back"};
 
 State &state() {
     static State value;
@@ -153,6 +159,14 @@ void loadSelection(State &s, const json &widget) {
     s.max_var = widget.value("max_var", std::string());
     s.event_type = widget.value("event_type", std::string("interaction.use"));
     s.event_target = widget.value("event_target", std::string());
+    const auto page = widget.value("menu_page", std::string());
+    s.preview_page = 0;
+    for (int i = 1; i < IM_ARRAYSIZE(menu_page_ids); ++i) {
+        if (page == menu_page_ids[i]) {
+            s.preview_page = i;
+            break;
+        }
+    }
     s.dirty = false;
     s.gesture = {};
     s.error.clear();
@@ -177,6 +191,12 @@ bool refresh(State &s, bool with_preview = false) {
     if (with_preview) {
         config["canvas_size"] = {s.canvas_width, s.canvas_height};
         config["message_time_s"] = s.message_time_s;
+        config["menu_page"] = menu_page_ids[s.preview_page];
+        if (s.preview_cutout == 1) {
+            config["safe_insets"] = {s.canvas_width * 0.10f, 0, 0, 0};
+        } else if (s.preview_cutout == 2) {
+            config["safe_insets"] = {0, s.canvas_height * 0.10f, 0, 0};
+        }
         if (s.dirty) {
             config["widget"] = s.draft;
         }
@@ -575,10 +595,14 @@ void drawPreview(State &s, const json &widgets, const json &preview, float targe
     draw.AddRectFilled(canvasMin, canvasMax, stageBg, 4.0f);
     draw.AddRect(canvasMin, canvasMax, tokens.card_border_u32, 4.0f);
 
-    // 5% safe-area guide projected into view space.
-    const ImVec2 safeMin = view.worldToScreen(ImVec2(width * 0.05f, height * 0.05f));
-    const ImVec2 safeMax = view.worldToScreen(ImVec2(width * 0.95f, height * 0.95f));
-    draw.AddRect(safeMin, safeMax, withAlphaU32(tokens.accent, 0.50f));
+    if (const auto safe = s.snapshot.find("safe_rect"); safe != s.snapshot.end()) {
+        const float left = (*safe)[0].get<float>();
+        const float top = (*safe)[1].get<float>();
+        const ImVec2 safeMin = view.worldToScreen({left, top});
+        const ImVec2 safeMax = view.worldToScreen(
+            {left + (*safe)[2].get<float>(), top + (*safe)[3].get<float>()});
+        draw.AddRect(safeMin, safeMax, withAlphaU32(tokens.accent, 0.65f));
+    }
 
     // 8x8 composition grid inside the HUD canvas bounds.
     const ImU32 gridCol = withAlphaU32(tokens.text_muted, 0.22f);
@@ -597,10 +621,15 @@ void drawPreview(State &s, const json &widgets, const json &preview, float targe
         const auto &item = widgets[i];
         const auto &resolved = preview[i];
         const bool is_selected = item.value("id", std::string()) == s.selected_id;
+        const auto &style = is_selected && s.dirty ? s.draft : item;
+        const auto page = style.value("menu_page", std::string());
+        const auto wanted_page = s.preview_page == 0 ? "" : menu_page_ids[s.preview_page];
+        if (page != wanted_page) {
+            continue;
+        }
         if (!s.show_hidden && !is_selected && !resolved.value("visible", true)) {
             continue;
         }
-        const json &style = is_selected && s.dirty ? s.draft : item;
         const auto &rect = resolved["rect"];
         const float rx = rect[0].get<float>();
         const float ry = rect[1].get<float>();
@@ -769,6 +798,14 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
             if (std::string_view(types[typeIdx]) != "toast") {
                 s.draft.erase("message");
             }
+            const int page = findChoiceIndex(menu_page_ids,
+                s.draft.value("menu_page", std::string()), 0);
+            if (std::string_view(types[typeIdx]) == "button" && page != 0) {
+                s.event_type = "hud.menu";
+                s.event_target = menu_primary_actions[page];
+                s.draft["event_type"] = s.event_type;
+                s.draft["event_target"] = s.event_target;
+            }
             s.dirty = true;
         }
 
@@ -783,6 +820,26 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
         bool visible = s.draft.value("visible", true);
         if (UI::Authoring::checkboxRow("widget_visible", "Visible", &visible)) {
             s.draft["visible"] = visible;
+            s.dirty = true;
+        }
+        bool safe_area = s.draft.value("safe_area", false);
+        if (UI::Authoring::checkboxRow("widget_safe_area", "Keep inside safe area", &safe_area)) {
+            s.draft["safe_area"] = safe_area;
+            s.dirty = true;
+        }
+        int page_index = findChoiceIndex(menu_page_ids,
+            s.draft.value("menu_page", std::string()), 0);
+        if (UI::Authoring::comboRow("widget_menu_page", "Menu page", &page_index,
+                                   menu_page_labels, IM_ARRAYSIZE(menu_page_labels))) {
+            s.draft["menu_page"] = page_index == 0 ? "" : menu_page_ids[page_index];
+            if ((page_index != 0 || s.event_type == "hud.menu") &&
+                s.draft.value("type", std::string()) == "button") {
+                s.event_type = "hud.menu";
+                s.event_target = menu_primary_actions[page_index];
+                s.draft["event_type"] = s.event_type;
+                s.draft["event_target"] = s.event_target;
+            }
+            s.preview_page = page_index;
             s.dirty = true;
         }
 
@@ -935,23 +992,39 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
 
     if (type == "button") {
         if (UI::Authoring::beginCard("hud_button", "Button Action", {.default_open = true})) {
-            const std::vector<std::string> events = registeredEventCandidates();
-            if (UI::Authoring::referencePickerRow(
+            if (s.event_type == "hud.menu") {
+                const int page = findChoiceIndex(menu_page_ids,
+                    s.draft.value("menu_page", std::string()), 0);
+                const char *actions[] = {
+                    menu_primary_actions[page],
+                    page == 1 ? "continue" : (page == 3 ? "toggle_hud" : "settings"),
+                    "settings"};
+                const int count = page == 1 ? 3 : (page == 0 ? 1 : 2);
+                int action = findChoiceIndex(actions, s.event_target, 0);
+                if (UI::Authoring::comboRow("menu_action", "Menu action", &action, actions, count)) {
+                    s.event_target = actions[action];
+                    s.draft["event_target"] = s.event_target;
+                    s.dirty = true;
+                }
+            } else {
+                const std::vector<std::string> events = registeredEventCandidates();
+                if (UI::Authoring::referencePickerRow(
                     "event_type_pick", "Event type", s.event_type, events, "Custom / None",
                     {.tooltip = "Registered Game module event types"})) {
-                s.draft["event_type"] = s.event_type;
-                s.dirty = true;
-            }
-            if (UI::Authoring::textRow(
+                    s.draft["event_type"] = s.event_type;
+                    s.dirty = true;
+                }
+                if (UI::Authoring::textRow(
                     "event_type_custom", "Custom event", s.event_type, "interaction.use",
                     {.tooltip = "Enter a custom event string or override the picked event"})) {
-                s.draft["event_type"] = s.event_type;
-                s.dirty = true;
-            }
-            if (UI::Authoring::textRow("event_target", "Event target", s.event_target,
-                                       "optional target id")) {
-                s.draft["event_target"] = s.event_target;
-                s.dirty = true;
+                    s.draft["event_type"] = s.event_type;
+                    s.dirty = true;
+                }
+                if (UI::Authoring::textRow("event_target", "Event target", s.event_target,
+                                           "optional target id")) {
+                    s.draft["event_target"] = s.event_target;
+                    s.dirty = true;
+                }
             }
             UI::Authoring::endCard();
         }
@@ -1032,6 +1105,17 @@ void drawTopBar(State &s, const json &widgets, const UI::Authoring::ThemeTokens 
     };
 
     ImGui::BeginDisabled(s.dirty);
+    if (ImGui::Button("Add Player Menu")) {
+        json output;
+        const auto result = rtapi::hudCommand("apply_template",
+            {{"template", "player_menu"}}, output);
+        report(s, result);
+        if (result.ok) {
+            s.preview_page = 1;
+            loadSelectionById(s, "menu_main_title");
+        }
+    }
+    sameLineIfFits(ImGui::CalcTextSize("+ Text").x + style.FramePadding.x * 2.0f);
     if (ImGui::Button("+ Text")) {
         const std::string id = uniqueWidgetId(widgets, "hud_text");
         const json widget{{"id", id},
@@ -1442,6 +1526,11 @@ void draw() {
     const ImGuiStyle &style = ImGui::GetStyle();
 
     drawTopBar(s, widgets, tokens);
+    UI::Authoring::comboRow("preview_menu_page", "Preview page", &s.preview_page,
+                            menu_page_labels, IM_ARRAYSIZE(menu_page_labels));
+    constexpr const char *cutouts[] = {"Standard margins", "Left cutout", "Top cutout"};
+    UI::Authoring::comboRow("preview_cutout", "Preview safe area", &s.preview_cutout,
+                            cutouts, IM_ARRAYSIZE(cutouts));
     ImGui::Separator();
 
     const char *hintText = "Drag to move. Drag corners to resize. Esc cancels. "

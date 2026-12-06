@@ -1,7 +1,12 @@
 #include "RtPythonGame.h"
+
+#include "Api/RtApiAndroidRelease.h"
 #include "Api/RtApiAuthoringGraph.h"
 #include "Api/RtApiGame.h"
+#include "Api/RtApiLinkedPrefab.h"
+#include "Api/RtApiInputMap.h"
 #include "Api/RtApiGameFlow.h"
+#include "Game/GameIdentity.h"
 #include "Api/RtApiBlueprint.h"
 #include "Api/RtApiBatchV2.h"
 #include "Api/RtApiSceneAuthoring.h"
@@ -148,6 +153,11 @@ void registerGameBindings(py::module_ &module) {
        "optionally applying it to the scene and baking the 2.5D NavGrid.");
 
     auto prefab = module.def_submodule("prefab", "Parameterized scene authoring");
+    prefab.def("linked", [](const std::string &operation, const py::dict &config) {
+        nlohmann::json output;
+        requireResult(rtapi::linkedPrefabCommand(operation, fromPython(config), output));
+        return toPython(output);
+    }, py::arg("operation") = "status", py::arg("config") = py::dict());
     prefab.def("list", [] {
         nlohmann::json output;
         requireResult(rtapi::listPrefabs(output));
@@ -259,6 +269,15 @@ void registerGameBindings(py::module_ &module) {
         "Manage entity components. authored.status reads the RTP document; "
         "authored.patch with config.entities updates it in Studio outside Playtest.");
     game.def(
+        "input_map",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameInputMap(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Read or validate action bindings. Configure in Studio and save the project.");
+    game.def(
         "rules_v2",
         [](const std::string &operation, const py::dict &config) {
             nlohmann::json output;
@@ -321,6 +340,11 @@ void registerGameBindings(py::module_ &module) {
         },
         py::arg("operation") = "status", py::arg("config") = py::dict(),
         "Sandboxed Lua-style runtime gameplay scripting: status, load, run, clear, set_enabled.");
+    game.def("android_release", [](const std::string &operation, const py::dict &config) {
+        nlohmann::json output;
+        requireResult(rtapi::androidReleaseCommand(operation, fromPython(config), output));
+        return toPython(output);
+    }, py::arg("operation") = "status", py::arg("config") = py::dict());
     game.def(
         "build_package",
         [](const py::dict &config) {
@@ -342,13 +366,22 @@ void registerGameBindings(py::module_ &module) {
         "Playtest trace: {op: start|stop|status|read, max_frames, since, limit}. Recorded by "
         "the game frame loop; read returns records plus a cursor.");
     game.def(
+        "identity",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameIdentityCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Inspect, validate or configure the portable game and scene identity catalog.");
+    game.def(
         "save_progress",
         [](const std::string &slot) {
             nlohmann::json output;
             requireResult(rtapi::gameSaveProgress(slot, output));
             return toPython(output);
         },
-        py::arg("slot"), "Write the Blackboard persistent scope + scene path to a progress slot.");
+        py::arg("slot"), "Write persistent Blackboard values and scene identity to a slot.");
     game.def(
         "load_progress",
         [](const std::string &slot) {
@@ -406,7 +439,8 @@ void registerGameBindings(py::module_ &module) {
 
     auto hud = module.def_submodule("hud", "Data-driven HUDCanvas widgets and toast notifications");
     hud.def("status", [](const py::object &canvas_size, const py::object &widget,
-                         const py::object &message_time_s) {
+                         const py::object &message_time_s, const py::object &safe_insets,
+                         const py::object &menu_page) {
         nlohmann::json config = nlohmann::json::object();
         if (!canvas_size.is_none()) {
             config["canvas_size"] = fromPython(canvas_size);
@@ -417,11 +451,28 @@ void registerGameBindings(py::module_ &module) {
         if (!message_time_s.is_none()) {
             config["message_time_s"] = fromPython(message_time_s);
         }
+        if (!safe_insets.is_none()) {
+            config["safe_insets"] = fromPython(safe_insets);
+        }
+        if (!menu_page.is_none()) {
+            config["menu_page"] = fromPython(menu_page);
+        }
         nlohmann::json output;
         requireResult(rtapi::hudCommand("status", config, output));
         return toPython(output);
     }, py::arg("canvas_size") = py::none(), py::arg("widget") = py::none(),
-       py::arg("message_time_s") = py::none());
+       py::arg("message_time_s") = py::none(), py::arg("safe_insets") = py::none(),
+       py::arg("menu_page") = py::none());
+    hud.def("apply_template", [](const std::string &name) {
+        nlohmann::json output;
+        requireResult(rtapi::hudCommand("apply_template", {{"template", name}}, output));
+        return toPython(output);
+    }, py::arg("template"));
+    hud.def("menu", [](const std::string &action) {
+        nlohmann::json output;
+        requireResult(rtapi::hudCommand("menu", {{"action", action}}, output));
+        return toPython(output);
+    }, py::arg("action"));
     hud.def(
         "configure",
         [](const py::dict &config) {

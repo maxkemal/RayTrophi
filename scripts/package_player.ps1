@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Builds a self-contained RayTrophi Player folder (and optional zip) from the
-  current Release output and a list of .rtp scenes.
+  current Release output. The default is the public Player and its neutral scene.
 
 .DESCRIPTION
   Layout of the package:
@@ -24,18 +24,18 @@
 .EXAMPLE
   .\scripts\package_player.ps1
   .\scripts\package_player.ps1 -Zip
-  .\scripts\package_player.ps1 -Scenes 'RayTrophiStudio\assets\scenes\a\a.rtp' -OutDir dist\Test
+  .\scripts\package_player.ps1 -Local -Zip
+  .\scripts\package_player.ps1 -Local -Scenes 'path\to\game.rtp'
 #>
 [CmdletBinding()]
 param(
     # Scene order determines the order of cards in the library.
-    [string[]]$Scenes = @(
-        'RayTrophiStudio\assets\scenes\hidden-pictures\hidden_pictures_oval_toys.rtp'
-    ),
+    [string[]]$Scenes,
     # Display names for the F6 list, same order as -Scenes. Empty = file name.
-    [string[]]$SceneNames = @('Gizli Resimler'),
-    # Canonical shared output. Use other destinations only for explicit diagnostics.
-    [string]$OutDir = 'dist\RayTrophiPlayer',
+    [string[]]$SceneNames,
+    [switch]$Local,
+    [string]$OutDir,
+    [string]$ReleaseDir = 'x64\Release',
     [switch]$Zip,
     # Leave the scenes' embedded audio out (third-party clips without a
     # confirmed licence live there; see commit d1c1709a).
@@ -43,19 +43,208 @@ param(
     [switch]$NoPerception,
     [switch]$ShaderInventoryOnly,
     [switch]$ScenePreflightOnly,
+    [switch]$AndroidAssetsOnly,
+    [string]$ProfileRequest,
+    [string]$ProfileRequestPath,
+    [switch]$ReadProfileRequest,
     [string]$BridgePython = 'tools\perception_bridge\.venv\Scripts\python.exe',
     [string]$PoseModel = 'tools\perception_bridge\models\pose_landmarker.task'
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$release = Join-Path $repo 'x64\Release'
+$release = if ([IO.Path]::IsPathRooted($ReleaseDir)) { $ReleaseDir } else {
+    Join-Path $repo $ReleaseDir
+}
+$release = [IO.Path]::GetFullPath($release)
 $exe = Join-Path $release 'RayTrophiPlayer.exe'
+$publicOutput = [IO.Path]::GetFullPath((Join-Path $repo 'dist\RayTrophiPlayerPublic'))
+$profileRequested = $ReadProfileRequest -or $ProfileRequestPath -or
+    $PSBoundParameters.ContainsKey('ProfileRequest')
+$publicPackage = -not ($Local -or $profileRequested)
+if ($publicPackage) {
+    if ($PSBoundParameters.ContainsKey('Scenes') -or $PSBoundParameters.ContainsKey('SceneNames')) {
+        throw 'Custom scenes require -Local. The public Player always ships the neutral sample.'
+    }
+    if (-not $OutDir) { $OutDir = $publicOutput }
+    $Scenes = @('RayTrophiStudio\assets\scenes\default\neutral_sample.rtp')
+    $SceneNames = @('Neutral Sample')
+    $NoSceneAudio = $true
+    $NoPerception = $true
+} else {
+    if (-not $OutDir) { $OutDir = 'dist\RayTrophiPlayer' }
+    if (-not $PSBoundParameters.ContainsKey('Scenes')) {
+        $Scenes = @('RayTrophiStudio\assets\scenes\hidden-pictures\hidden_pictures_oval_toys.rtp')
+        if (-not $PSBoundParameters.ContainsKey('SceneNames')) { $SceneNames = @('Gizli Resimler') }
+    }
+}
 $out = if ([System.IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $repo $OutDir }
 $packageTarget = [IO.Path]::GetFullPath($out)
+if ($publicPackage -and $packageTarget -ne $publicOutput) {
+    throw 'The public Player output is dist/RayTrophiPlayerPublic.'
+}
+if (-not $publicPackage -and ($packageTarget -eq $publicOutput -or
+    $packageTarget.StartsWith($publicOutput + '\', [StringComparison]::OrdinalIgnoreCase))) {
+    throw 'The public Player output is reserved for the neutral package.'
+}
 $marker = '.raytrophi_player_package'
+$dumpbin = $null
 $warnings = New-Object System.Collections.Generic.List[string]
 function Warn([string]$m) { $warnings.Add($m); Write-Warning $m }
+
+function Get-PackageSha256([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $sha256 = [Security.Cryptography.SHA256]::Create()
+        try {
+            [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '')
+        } finally {
+            $sha256.Dispose()
+        }
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+function Test-SamePackageFile([IO.FileInfo]$Source, [string]$TargetPath) {
+    $target = Get-Item -LiteralPath $TargetPath -ErrorAction SilentlyContinue
+    return ($target -is [IO.FileInfo] -and $target.Length -eq $Source.Length -and
+            (Get-PackageSha256 $target.FullName) -eq (Get-PackageSha256 $Source.FullName))
+}
+
+function Test-SamePackageTree([string]$SourcePath, [string]$TargetPath) {
+    $sourceEntries = @(Get-ChildItem -LiteralPath $SourcePath -Recurse -Force)
+    $targetEntries = @(Get-ChildItem -LiteralPath $TargetPath -Recurse -Force)
+    if ($sourceEntries.Count -ne $targetEntries.Count) { return $false }
+    foreach ($entry in $sourceEntries) {
+        $relative = $entry.FullName.Substring($SourcePath.Length + 1)
+        $targetEntry = Join-Path $TargetPath $relative
+        if ($entry.PSIsContainer) {
+            if (-not (Test-Path -LiteralPath $targetEntry -PathType Container)) { return $false }
+        } elseif (-not (Test-SamePackageFile $entry $targetEntry)) {
+            return $false
+        }
+    }
+    return $true
+}
+
+function Assert-PublicPlayer([string]$Path) {
+    if (-not $dumpbin) { throw 'dumpbin is required to verify a public Player build.' }
+    $exports = & $dumpbin.FullName /nologo /exports $Path
+    if ($LASTEXITCODE -ne 0 -or -not ($exports -match '\bRayTrophiPublicPlayerV1\s*$')) {
+        throw 'Public package requires a new Player x64 Release build from a source tree without the private game module. Use -ReleaseDir to select that build.'
+    }
+}
+
+$profileRoot = $null
+$profile = $null
+$profileIdentity = $null
+
+function Test-IdentitySlug([string]$Value, [string]$Label) {
+    if ([string]::IsNullOrEmpty($Value) -or $Value.Length -gt 64 -or
+        $Value -cnotmatch '^[a-z0-9][a-z0-9._-]{0,63}\z' -or $Value.EndsWith('.')) {
+        throw "$Label must be a lowercase ASCII slug (1-64 chars, no trailing dot)."
+    }
+}
+
+function Get-IdentityPath([string]$Value, [string]$Label) {
+    if ([string]::IsNullOrEmpty($Value) -or $Value.Length -gt 1024 -or
+        [IO.Path]::IsPathRooted($Value) -or $Value -cnotmatch '\.rtp\z' -or
+        $Value -match '[\\:*?"<>|\x00-\x1f]' -or $Value.Contains('//') -or
+        $Value -match '[. ](/|$)' -or $Value.StartsWith('/')) {
+        throw "$Label must be a portable relative .rtp path."
+    }
+    $Value
+}
+
+function Read-ProfileIdentity($Value) {
+    if ($null -eq $Value) { return $null }
+    if (-not $Value.PSObject.Properties['game_id'] -or
+        -not $Value.PSObject.Properties['scenes']) {
+        throw 'game_identity must contain only game_id and scenes.'
+    }
+    $propertyNames = @($Value.PSObject.Properties | ForEach-Object Name)
+    if (@($propertyNames | Where-Object { $_ -notin @('game_id', 'scenes') }).Count -ne 0) {
+        throw 'game_identity must contain only game_id and scenes.'
+    }
+    if ($Value.game_id -isnot [string] -or $Value.scenes -isnot [Array]) {
+        throw 'game_identity.game_id must be a string and scenes must be an array.'
+    }
+    Test-IdentitySlug ([string]$Value.game_id) 'game_identity.game_id'
+    $entries = @($Value.scenes)
+    if ($entries.Count -lt 1 -or $entries.Count -gt 256) {
+        throw 'game_identity.scenes requires 1 to 256 scenes.'
+    }
+    $seenIds = @{}
+    $seenPaths = @{}
+    $normalized = @()
+    foreach ($entry in $entries) {
+        if ($null -eq $entry -or -not $entry.PSObject.Properties['id'] -or
+            -not $entry.PSObject.Properties['path']) {
+            throw 'Each game_identity.scenes entry must contain only id and path.'
+        }
+        $entryProperties = @($entry.PSObject.Properties | ForEach-Object Name)
+        if (@($entryProperties | Where-Object { $_ -notin @('id', 'path') }).Count -ne 0) {
+            throw 'Each game_identity.scenes entry must contain only id and path.'
+        }
+        if ($entry.id -isnot [string] -or $entry.path -isnot [string]) {
+            throw 'Each game_identity scene id and path must be strings.'
+        }
+        $id = [string]$entry.id
+        $path = Get-IdentityPath ([string]$entry.path) 'game_identity scene path'
+        Test-IdentitySlug $id 'game_identity scene id'
+        if ($seenIds.ContainsKey($id)) { throw "Duplicate game_identity scene id: $id" }
+        if ($seenPaths.ContainsKey($path)) { throw "Duplicate game_identity scene path: $path" }
+        $seenIds[$id] = $true
+        $seenPaths[$path] = $true
+        $normalized += [ordered]@{ id = $id; path = $path }
+    }
+    [ordered]@{ game_id = [string]$Value.game_id; scenes = $normalized }
+}
+if ($ReadProfileRequest) {
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+    $ProfileRequest = [Console]::In.ReadToEnd()
+    if (-not $ProfileRequest) { throw 'No build profile received from Studio.' }
+}
+if ($ProfileRequestPath) {
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+    $ProfileRequest = [IO.File]::ReadAllText([IO.Path]::GetFullPath($ProfileRequestPath),
+        [Text.Encoding]::UTF8)
+    if (-not $ProfileRequest) { throw 'Profile request file is empty.' }
+}
+if ($ProfileRequest) {
+    $request = $ProfileRequest | ConvertFrom-Json
+    if ($null -ne $request.game_identity) {
+        $profileIdentity = Read-ProfileIdentity $request.game_identity
+    }
+    $Scenes = @($request.scenes)
+    $SceneNames = @($request.title)
+    if ($request.root) {
+        $profileRoot = [IO.Path]::GetFullPath($request.root).TrimEnd('\') + '\'
+        $profile = [ordered]@{ title = $request.title; version = $request.version }
+        $Scenes = @($Scenes | ForEach-Object {
+            if ([IO.Path]::IsPathRooted($_)) { throw "Profile scene must be relative: $_" }
+            $path = [IO.Path]::GetFullPath((Join-Path $profileRoot $_))
+            if (-not $path.StartsWith($profileRoot, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Profile scene is outside the project folder: $_"
+            }
+            $path
+        })
+        $SceneNames = @()
+    }
+    if ($profileIdentity -and -not $profileRoot) {
+        throw 'game_identity requires a profile root.'
+    }
+}
+if ($AndroidAssetsOnly) {
+    $androidScratch = [IO.Path]::GetFullPath((Join-Path $repo 'dist\android')) + '\'
+    if (-not $profile -or $Zip -or -not $packageTarget.StartsWith(
+            $androidScratch + '.profile-package-', [StringComparison]::OrdinalIgnoreCase) -or
+        (Split-Path -Parent $packageTarget) -ne $androidScratch.TrimEnd('\') -or
+        (Test-Path -LiteralPath $packageTarget)) {
+        throw 'Android asset staging requires a profile and a new scratch folder under dist/android.'
+    }
+}
 
 function Get-ScenePackageReference([string]$Root, [string]$Path, [string]$Label) {
     if ([IO.Path]::IsPathRooted($Path) -or $Path.Contains(':')) {
@@ -139,9 +328,14 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
             }
         }
     ) | Sort-Object -Property Path -Unique
+    $libraryPath = if ($profileRoot) {
+        'scenes/' + $rtp.Substring($profileRoot.Length).Replace('\', '/')
+    } else {
+        "scenes/$(Split-Path -Leaf $src)/$file"
+    }
     [PSCustomObject]@{
         Project = $rtp; Source = $src; File = $file; Stem = $stem
-        LibraryPath = "scenes/$(Split-Path -Leaf $src)/$file"
+        LibraryPath = $libraryPath
         Document = $document; References = $references
         Distribution = $distribution; DistributionPath = $distributionPath
     }
@@ -150,6 +344,13 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
 if (-not $ShaderInventoryOnly) {
     if ($Scenes.Count -lt 1) { throw 'At least one scene is required.' }
     $scenePlans = @($Scenes | ForEach-Object { Get-ScenePackagePlan $_ })
+    if ($publicPackage) {
+        $sample = $scenePlans[0]
+        if ($sample.Distribution -or $sample.References.Count -gt 0 -or $sample.Document.game_design -or
+            $sample.Document.audio) {
+            throw 'The public sample must be self-contained and contain only neutral scene data.'
+        }
+    }
     $seenPaths = @{}
     $seenFolders = @{}
     foreach ($plan in $scenePlans) {
@@ -163,12 +364,82 @@ if (-not $ShaderInventoryOnly) {
         }
         $seenFolders[$folder] = $plan.Source
     }
+    $packagedIdentity = $null
+    if ($profileIdentity) {
+        $ownerPlan = $scenePlans[0]
+        $ownerRoot = [IO.Path]::GetFullPath($ownerPlan.Source).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+        $profileScenePaths = @{}
+        foreach ($scenePath in $Scenes) {
+            $profileScenePaths[[IO.Path]::GetFullPath($scenePath)] = $true
+        }
+        $identityScenes = @()
+        foreach ($identityScene in $profileIdentity.scenes) {
+            $identityPath = [IO.Path]::GetFullPath((Join-Path $ownerPlan.Source $identityScene.path))
+            if (-not $identityPath.StartsWith($ownerRoot, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "game_identity scene path escapes the owner RTP directory: $($identityScene.path)"
+            }
+            if (-not $profileScenePaths.ContainsKey($identityPath)) {
+                throw "game_identity scene is not in the packaged profile: $($identityScene.path)"
+            }
+            $identityScenes += [ordered]@{ id = $identityScene.id; source = $identityPath }
+        }
+        if ($identityScenes.Count -ne $scenePlans.Count) {
+            throw 'game_identity.scenes must cover each packaged profile scene exactly once.'
+        }
+        foreach ($plan in $scenePlans) {
+            if (@($identityScenes | Where-Object { $_.source -eq $plan.Project }).Count -ne 1) {
+                throw "Packaged profile scene is missing or duplicated in game_identity: $($plan.Project)"
+            }
+        }
+        $identityOutputScenes = @()
+        foreach ($identityScene in $identityScenes) {
+            $matchingPlan = $scenePlans | Where-Object { $_.Project -eq $identityScene.source } |
+                Select-Object -First 1
+            $identityOutputScenes += [ordered]@{
+                id = $identityScene.id
+                path = $matchingPlan.LibraryPath
+            }
+        }
+        $packagedIdentity = [ordered]@{
+            game_id = $profileIdentity.game_id
+            scenes = $identityOutputScenes
+        }
+        $ownerDesign = [ordered]@{}
+        foreach ($entry in $ownerPlan.Document.game_design.PSObject.Properties) {
+            $ownerDesign[$entry.Name] = $entry.Value
+        }
+        $ownerDesign.game_identity = [ordered]@{
+            game_id = $profileIdentity.game_id
+            scenes = @($profileIdentity.scenes | ForEach-Object {
+                [ordered]@{ id = $_.id; path = $_.path }
+            })
+        }
+        $ownerPlan.Document | Add-Member -NotePropertyName game_design -NotePropertyValue ([PSCustomObject]$ownerDesign) -Force
+    }
+    if ($profile) {
+        foreach ($plan in $scenePlans) {
+            foreach ($rule in $plan.Document.game_design.rules_v2) {
+                foreach ($action in $rule.actions) {
+                    if ($action.type -ne 'scene.load') { continue }
+                    if (-not $action.path -or [IO.Path]::IsPathRooted($action.path)) {
+                        throw "$($plan.File) rule '$($rule.id)' must load a relative RTP path"
+                    }
+                    $target = [IO.Path]::GetFullPath((Join-Path $plan.Source $action.path))
+                    if ($target -notin $Scenes) {
+                        throw "$($plan.File) rule '$($rule.id)' loads a scene outside the profile: $($action.path)"
+                    }
+                }
+            }
+        }
+    }
     if ($ScenePreflightOnly) {
         $scenePlans | ForEach-Object {
             [PSCustomObject]@{
                 project = $_.Project; destination = $_.LibraryPath
                 references = @($_.References | ForEach-Object Path)
-                game_design_fields = @($_.Document.game_design.PSObject.Properties | ForEach-Object Name)
+                game_design_fields = if ($_.Document.game_design) {
+                    @($_.Document.game_design.PSObject.Properties | ForEach-Object Name)
+                } else { @() }
             }
         } | ConvertTo-Json -Depth 5
         return
@@ -218,11 +489,16 @@ if ($ShaderInventoryOnly) {
 }
 
 # --- 0. Sanity ---------------------------------------------------------------
-if (-not (Test-Path $exe)) { throw "Player exe not found: $exe (build RayTrophiPlayer first)" }
-$exeTime = (Get-Item $exe).LastWriteTime
-$playerMain = Join-Path $repo 'RayTrophiStudio\source\src\Core\PlayerMain.cpp'
-if ((Test-Path $playerMain) -and (Get-Item $playerMain).LastWriteTime -gt $exeTime) {
-    Warn "PlayerMain.cpp is newer than RayTrophiPlayer.exe ($exeTime): the exe may be stale (no scene list / F6)."
+if (-not $AndroidAssetsOnly) {
+    if (-not (Test-Path $exe)) { throw "Player exe not found: $exe (build RayTrophiPlayer first)" }
+    $dumpbin = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -First 1
+    if ($publicPackage) { Assert-PublicPlayer $exe }
+    $exeTime = (Get-Item $exe).LastWriteTime
+    $playerMain = Join-Path $repo 'RayTrophiStudio\source\src\Core\PlayerMain.cpp'
+    if ((Test-Path $playerMain) -and (Get-Item $playerMain).LastWriteTime -gt $exeTime) {
+        Warn "PlayerMain.cpp is newer than RayTrophiPlayer.exe ($exeTime): the exe may be stale (no scene list / F6)."
+    }
 }
 if ($Scenes.Count -lt 1) { throw 'At least one scene is required.' }
 
@@ -232,72 +508,78 @@ if (Test-Path -LiteralPath $packageTarget) {
         throw "Output folder exists and is not a Player package: $packageTarget"
     }
 }
-$out = $packageTarget + '.staging-' + [Guid]::NewGuid().ToString('N')
+$out = if ($AndroidAssetsOnly) { $packageTarget } else {
+    $packageTarget + '.staging-' + [Guid]::NewGuid().ToString('N')
+}
 New-Item -ItemType Directory -Force $out | Out-Null
 Set-Content -Path (Join-Path $out $marker) -Value "made by scripts/package_player.ps1 $(Get-Date -Format s)" -Encoding ascii
 
-# --- 1. Exe + DLLs it loads (transitive, from x64\Release) ---------------------
-$dumpbin = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' -ErrorAction SilentlyContinue |
-    Sort-Object FullName -Descending | Select-Object -First 1
-$fallbackDlls = @('SDL2.dll', 'SDL2_image.dll', 'openvdb.dll', 'Imath-3_1.dll', 'tbb12.dll', 'blosc.dll',
-                  'zlib1.dll', 'lz4.dll', 'snappy.dll', 'zstd.dll', 'libssl-3-x64.dll', 'libcrypto-3-x64.dll')
-$localDlls = @{}
-if ($dumpbin) {
-    $queue = New-Object System.Collections.Generic.Queue[string]
-    $queue.Enqueue($exe)
-    $seen = @{}
-    while ($queue.Count -gt 0) {
-        $bin = $queue.Dequeue()
-        $deps = & $dumpbin.FullName /nologo /dependents $bin | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '\.dll$' }
-        foreach ($d in $deps) {
-            $key = $d.ToLowerInvariant()
-            if ($seen.ContainsKey($key)) { continue }
-            $seen[$key] = $true
-            $candidate = Join-Path $release $d
-            if (Test-Path $candidate) {
-                $localDlls[$key] = $candidate
-                $queue.Enqueue($candidate)
+function Copy-WindowsRuntime {
+    # --- 1. Exe + DLLs it loads (transitive, from x64\Release) ---------------------
+    $fallbackDlls = @('SDL2.dll', 'SDL2_image.dll', 'openvdb.dll', 'Imath-3_1.dll', 'tbb12.dll', 'blosc.dll',
+                      'zlib1.dll', 'lz4.dll', 'snappy.dll', 'zstd.dll', 'libssl-3-x64.dll', 'libcrypto-3-x64.dll')
+    $localDlls = @{}
+    if ($dumpbin) {
+        $queue = New-Object System.Collections.Generic.Queue[string]
+        $queue.Enqueue($exe)
+        $seen = @{}
+        while ($queue.Count -gt 0) {
+            $bin = $queue.Dequeue()
+            $deps = & $dumpbin.FullName /nologo /dependents $bin | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '\.dll$' }
+            foreach ($d in $deps) {
+                $key = $d.ToLowerInvariant()
+                if ($seen.ContainsKey($key)) { continue }
+                $seen[$key] = $true
+                $candidate = Join-Path $release $d
+                if (Test-Path $candidate) {
+                    $localDlls[$key] = $candidate
+                    $queue.Enqueue($candidate)
+                }
             }
         }
+    } else {
+        Warn 'dumpbin not found; using the fixed DLL list (may be out of date).'
+        foreach ($d in $fallbackDlls) {
+            $p = Join-Path $release $d
+            if (Test-Path $p) { $localDlls[$d.ToLowerInvariant()] = $p } else { Warn "missing DLL: $d" }
+        }
     }
-} else {
-    Warn 'dumpbin not found; using the fixed DLL list (may be out of date).'
-    foreach ($d in $fallbackDlls) {
-        $p = Join-Path $release $d
-        if (Test-Path $p) { $localDlls[$d.ToLowerInvariant()] = $p } else { Warn "missing DLL: $d" }
+    Copy-Item $exe $out
+    if ($publicPackage) { Assert-PublicPlayer (Join-Path $out 'RayTrophiPlayer.exe') }
+    foreach ($p in $localDlls.Values) { Copy-Item $p $out }
+    $fsrDll = Join-Path $release 'amd_fidelityfx_vk.dll'
+    $fsrLicense = Join-Path $release 'FidelityFX-LICENSE.txt'
+    # FSR is loaded at run time (LoadLibrary in VulkanFsrLoader.cpp), so dumpbin never lists it.
+    # A package without it still starts and silently falls back to TAA: refuse instead.
+    if (-not ((Test-Path -LiteralPath $fsrDll -PathType Leaf) -and
+              (Test-Path -LiteralPath $fsrLicense -PathType Leaf))) {
+        throw 'amd_fidelityfx_vk.dll or FidelityFX-LICENSE.txt missing from x64\Release (run scripts/setup_fidelityfx.ps1).'
     }
-}
-Copy-Item $exe $out
-foreach ($p in $localDlls.Values) { Copy-Item $p $out }
-$fsrDll = Join-Path $release 'amd_fidelityfx_vk.dll'
-$fsrLicense = Join-Path $release 'FidelityFX-LICENSE.txt'
-# FSR is loaded at run time (LoadLibrary in VulkanFsrLoader.cpp), so dumpbin never lists it.
-# A package without it still starts and silently falls back to TAA: refuse instead.
-if (-not ((Test-Path -LiteralPath $fsrDll -PathType Leaf) -and
-          (Test-Path -LiteralPath $fsrLicense -PathType Leaf))) {
-    throw 'amd_fidelityfx_vk.dll or FidelityFX-LICENSE.txt missing from x64\Release (run scripts/setup_fidelityfx.ps1).'
-}
-Copy-Item -LiteralPath $fsrDll, $fsrLicense -Destination $out
-foreach ($bad in @('cudart64_12.dll', 'embree4.dll', 'OpenImageDenoise.dll', 'python311.dll')) {
-    if ($localDlls.ContainsKey($bad.ToLowerInvariant())) { Warn "Player now depends on Studio-only $bad" }
+    Copy-Item -LiteralPath $fsrDll, $fsrLicense -Destination $out
+    foreach ($bad in @('cudart64_12.dll', 'embree4.dll', 'OpenImageDenoise.dll', 'python311.dll')) {
+        if ($localDlls.ContainsKey($bad.ToLowerInvariant())) { Warn "Player now depends on Studio-only $bad" }
+    }
+
+    # --- 2. VC++ runtime, app-local ---------------------------------------------------
+    $redistRoot = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*' -Directory -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path (Join-Path $_.FullName 'x64\Microsoft.VC143.CRT') } |
+        Sort-Object Name -Descending | Select-Object -First 1
+    if ($redistRoot) {
+        Copy-Item (Join-Path $redistRoot.FullName 'x64\Microsoft.VC143.CRT\*.dll') $out
+        $omp = Join-Path $redistRoot.FullName 'x64\Microsoft.VC143.OpenMP\vcomp140.dll'
+        if (Test-Path $omp) { Copy-Item $omp $out } else { Warn 'vcomp140.dll (OpenMP) not found in redist' }
+        $installer = Join-Path $redistRoot.FullName 'vc_redist.x64.exe'
+        if (Test-Path $installer) {
+            New-Item -ItemType Directory -Force (Join-Path $out 'redist') | Out-Null
+            Copy-Item $installer (Join-Path $out 'redist')
+        }
+    } else {
+        Warn 'VC++ redist folder not found; target needs vc_redist.x64 installed.'
+    }
+    $localDlls.Count
 }
 
-# --- 2. VC++ runtime, app-local ---------------------------------------------------
-$redistRoot = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*' -Directory -ErrorAction SilentlyContinue |
-    Where-Object { Test-Path (Join-Path $_.FullName 'x64\Microsoft.VC143.CRT') } |
-    Sort-Object Name -Descending | Select-Object -First 1
-if ($redistRoot) {
-    Copy-Item (Join-Path $redistRoot.FullName 'x64\Microsoft.VC143.CRT\*.dll') $out
-    $omp = Join-Path $redistRoot.FullName 'x64\Microsoft.VC143.OpenMP\vcomp140.dll'
-    if (Test-Path $omp) { Copy-Item $omp $out } else { Warn 'vcomp140.dll (OpenMP) not found in redist' }
-    $installer = Join-Path $redistRoot.FullName 'vc_redist.x64.exe'
-    if (Test-Path $installer) {
-        New-Item -ItemType Directory -Force (Join-Path $out 'redist') | Out-Null
-        Copy-Item $installer (Join-Path $out 'redist')
-    }
-} else {
-    Warn 'VC++ redist folder not found; target needs vc_redist.x64 installed.'
-}
+$runtimeDllCount = if ($AndroidAssetsOnly) { 0 } else { Copy-WindowsRuntime }
 
 # --- 3. Shaders ------------------------------------------------------------------
 $packageShaderDirectory = Join-Path $out 'shaders'
@@ -325,13 +607,20 @@ for ($i = 0; $i -lt $Scenes.Count; $i++) {
     $src = $plan.Source
     $file = $plan.File
     $stem = $plan.Stem
+    if ($publicPackage) {
+        $dst = Join-Path $out (Split-Path -Parent $plan.LibraryPath)
+        New-Item -ItemType Directory -Force $dst | Out-Null
+        Copy-Item -LiteralPath $rtp, "$rtp.bin", "$rtp.shared" -Destination $dst
+        $listEntries += [ordered]@{ name = $SceneNames[$i]; path = $plan.LibraryPath }
+        continue
+    }
     # A save in progress (or a failed one) leaves .tmp siblings: the copy could be half old.
     $tmp = Get-ChildItem $src -Filter "$file*.tmp" -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -ge (Get-Item $rtp).LastWriteTime }
     if ($tmp) {
         Warn "$file has newer .tmp files ($($tmp.Name -join ', ')): a save may be in progress or have failed. Re-save in Studio and repackage."
     }
-    $dst = Join-Path $sceneDir (Split-Path -Leaf $src)
+    $dst = Join-Path $out (Split-Path -Parent $plan.LibraryPath)
     New-Item -ItemType Directory -Force $dst | Out-Null
     foreach ($suffix in @('', '.bin', '.shared', '.aux.json', '.balloons.json', '.controller.json')) {
         $p = "$rtp$suffix"
@@ -379,8 +668,8 @@ for ($i = 0; $i -lt $Scenes.Count; $i++) {
             if (-not $asset.path) { continue }
             $audioFile = Get-ScenePackageReference $dst $asset.path "$file packaged audio / $($asset.id)"
             $sourceAudio = Get-ScenePackageReference $src $asset.path "$file audio / $($asset.id)"
-            $hash = (Get-FileHash -LiteralPath $audioFile.Source -Algorithm SHA256).Hash
-            if ($hash -ne (Get-FileHash -LiteralPath $sourceAudio.Source -Algorithm SHA256).Hash) {
+            $hash = Get-PackageSha256 $audioFile.Source
+            if ($hash -ne (Get-PackageSha256 $sourceAudio.Source)) {
                 throw "Packaged audio differs from source: $file / $($asset.id)"
             }
             $audioEntries += [ordered]@{
@@ -401,15 +690,48 @@ if ($sourceAssets.Count -ne 0) {
 $defaults = [ordered]@{ version = 1; roots = @('scenes'); locale = 'tr'; appearance = 'camera' }
 [IO.File]::WriteAllText((Join-Path $out 'player_operator.json'),
     ($defaults | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
-$listJson = [ordered]@{ scenes = $listEntries } | ConvertTo-Json -Depth 4
+$library = [ordered]@{ scenes = $listEntries }
+if ($publicPackage) { $library.startup_scene = $listEntries[0].path }
+if ($profile) {
+    $library.startup_scene = $listEntries[0].path
+    $library.title = $profile.title
+    $library.version = $profile.version
+    if ($packagedIdentity) { $library.game_identity = $packagedIdentity }
+}
+$listJson = $library | ConvertTo-Json -Depth 4
 [System.IO.File]::WriteAllText((Join-Path $out 'player_scenes.json'), $listJson, (New-Object System.Text.UTF8Encoding($false)))
+if ($AndroidAssetsOnly) {
+    Write-Host "Android scene and shader assets staged at $out"
+    return
+}
 
 # --- 5. Licences + readme ---------------------------------------------------------
 $assets = Join-Path $repo 'RayTrophiStudio\assets'
 if (Test-Path (Join-Path $assets 'licenses')) { Copy-Item (Join-Path $assets 'licenses') (Join-Path $out 'licenses') -Recurse }
 if (Test-Path (Join-Path $assets 'THIRD_PARTY_ASSETS.md')) { Copy-Item (Join-Path $assets 'THIRD_PARTY_ASSETS.md') $out }
-$playerExeHash = (Get-FileHash -LiteralPath (Join-Path $out 'RayTrophiPlayer.exe') -Algorithm SHA256).Hash
-$readme = @"
+Copy-Item -LiteralPath (Join-Path $repo 'RayTrophiStudio\source\LICENSE') -Destination (Join-Path $out 'LICENSE.txt')
+$notices = Get-Content -LiteralPath (Join-Path $repo 'LICENSE.txt') -Raw
+if ($notices -notmatch '(?ms)^Third-party components\r?\n.*\z') { throw 'Missing dependency notices.' }
+Set-Content -LiteralPath (Join-Path $out 'THIRD_PARTY_NOTICES.txt') -Value $Matches[0] -Encoding utf8
+$playerExeHash = Get-PackageSha256 (Join-Path $out 'RayTrophiPlayer.exe')
+$readme = if ($publicPackage) {
+@"
+RayTrophi Player
+================
+Extract the package to a writable folder and start RayTrophiPlayer.exe.
+The Player opens the Neutral Sample with its cube, floor, camera and light.
+F6 opens the project library. F2 opens the operator console.
+F11 toggles fullscreen. F5 switches to the debug camera.
+
+Requires Windows x64, a Vulkan-capable GPU and a current driver.
+The bundled Visual C++ redistributable is in redist if Windows requires it.
+The camera bridge is distributed separately.
+See LICENSE.txt and THIRD_PARTY_NOTICES.txt for licensing.
+
+Packaged Player EXE SHA-256: $playerExeHash
+"@
+} else {
+@"
 RayTrophi Player
 ================
 Run RayTrophiPlayer.exe. With multiple bundled games, select a card in the library.
@@ -443,10 +765,13 @@ Vulkan 1.2 candidate test
   StartupCrashStack.txt. Do not send the entire folder.
   Packaged Player EXE SHA-256: $playerExeHash
 "@
+}
 Set-Content -Path (Join-Path $out 'README.txt') -Value $readme -Encoding utf8
 
 # --- 6. External perception runtime (no Python link in Player) ------------------
 if (-not $NoPerception) {
+    Copy-Item -LiteralPath (Join-Path $repo 'docs\dev\PERCEPTION_FIELD_GUIDE.md') -Destination $out
+    Copy-Item -LiteralPath (Join-Path $repo 'RayTrophi_Kontrol_Paneli.bat') -Destination $out
     $bridgeExe = if ([IO.Path]::IsPathRooted($BridgePython)) { $BridgePython } else { Join-Path $repo $BridgePython }
     $modelFile = if ([IO.Path]::IsPathRooted($PoseModel)) { $PoseModel } else { Join-Path $repo $PoseModel }
     if (-not (Test-Path -LiteralPath $bridgeExe)) { throw "Bridge Python missing: $bridgeExe" }
@@ -457,6 +782,8 @@ if (-not $NoPerception) {
     Add-Content -LiteralPath (Join-Path $out 'README.txt') -Encoding utf8 -Value @"
 
 Perception runtime
+  RayTrophi_Kontrol_Paneli.bat opens the local web console.
+  See PERCEPTION_FIELD_GUIDE.md for Camera PC and Player PC setup.
   perception\python\python.exe is a separate portable Python runtime.
   Game scripts use perception\bridge\game_bridge.py (BridgeProcess context manager).
   The worker requires --model and --calibration; --video replays an existing MP4.
@@ -471,11 +798,17 @@ Perception runtime
 $manifest = [ordered]@{
     schema = 1
     generated_at = (Get-Date -Format o)
-    canonical_output = 'dist/RayTrophiPlayer'
+    canonical_output = if ($publicPackage) { 'dist/RayTrophiPlayerPublic' } else { 'dist/RayTrophiPlayer' }
+    distribution = if ($publicPackage) { 'public' } else { 'local' }
+    player_sha256 = $playerExeHash
     scene_audio = (-not $NoSceneAudio)
     perception = (-not $NoPerception)
     audio_assets = @($audioEntries)
     scenes = @($listEntries)
+}
+if ($profile) {
+    $manifest.build_profile = $profile
+    $manifest.startup_scene = $library.startup_scene
 }
 $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $out 'package_manifest.json') -Encoding utf8
 if ($Zip) {
@@ -500,7 +833,11 @@ if ($Zip) {
 New-Item -ItemType Directory -Force $packageTarget | Out-Null
 # Explicit lean-package switches must also work when refreshing an existing package.
 $excludedTargets = @()
-if ($NoPerception) { $excludedTargets += (Join-Path $packageTarget 'perception') }
+if ($NoPerception) {
+    foreach ($name in @('perception', 'RayTrophi_Kontrol_Paneli.bat', 'PERCEPTION_FIELD_GUIDE.md')) {
+        $excludedTargets += (Join-Path $packageTarget $name)
+    }
+}
 if ($NoSceneAudio) {
     foreach ($entry in $listEntries) {
         $scenePath = Join-Path $packageTarget $entry.path
@@ -524,13 +861,37 @@ if (-not $publishedScenes.StartsWith($packagePrefix, [StringComparison]::Ordinal
     -not (Test-Path -LiteralPath (Join-Path $out $marker))) {
     throw 'Refusing to reconcile an unverified generated scene directory.'
 }
-if (Test-Path -LiteralPath $publishedScenes) {
+$sameScenes = (Test-Path -LiteralPath $publishedScenes -PathType Container) -and
+    (Test-SamePackageTree (Join-Path $out 'scenes') $publishedScenes)
+if (-not $sameScenes -and (Test-Path -LiteralPath $publishedScenes)) {
     Remove-Item -LiteralPath $publishedScenes -Recurse -Force
 }
 foreach ($item in Get-ChildItem -LiteralPath $out -Force) {
     # Keep this local installation's settings; the zip carries only clean defaults.
     if ($item.Name -eq 'player_operator.json' -and
         (Test-Path -LiteralPath (Join-Path $packageTarget $item.Name))) { continue }
+    if ($sameScenes -and $item.Name -eq 'scenes') { continue }
+    # Loaded executables and DLLs can be reused while the Player is open.
+    if (-not $item.PSIsContainer -and
+        (Test-SamePackageFile $item (Join-Path $packageTarget $item.Name))) { continue }
+
+    if ($item.Name -eq 'perception' -and $item.PSIsContainer) {
+        # Windows keeps loaded Python executables and DLLs locked. A refresh of
+        # the bridge should reuse a byte-identical runtime while a panel is open.
+        foreach ($file in Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Force) {
+            $relative = Join-Path $item.Name $file.FullName.Substring($item.FullName.Length + 1)
+            $targetFile = Join-Path $packageTarget $relative
+            if (Test-SamePackageFile $file $targetFile) {
+                continue
+            }
+            $targetDirectory = Split-Path -Parent $targetFile
+            if (-not (Test-Path -LiteralPath $targetDirectory -PathType Container)) {
+                New-Item -ItemType Directory -Force $targetDirectory | Out-Null
+            }
+            Copy-Item -LiteralPath $file.FullName -Destination $targetFile -Force
+        }
+        continue
+    }
 
     Copy-Item -LiteralPath $item.FullName -Destination $packageTarget -Recurse -Force
 }
@@ -556,7 +917,7 @@ $out = $packageTarget
 
 # --- 8. Zip + report -----------------------------------------------------------
 $size = (Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
-Write-Host ("Package: {0}  ({1:N1} MB, {2} DLLs, {3} scenes)" -f $out, $size, $localDlls.Count, $Scenes.Count)
+Write-Host ("Package: {0}  ({1:N1} MB, {2} DLLs, {3} scenes)" -f $out, $size, $runtimeDllCount, $Scenes.Count)
 if ($Zip) {
     Write-Host ("Zip: {0}  ({1:N1} MB)" -f $zipPath, ((Get-Item $zipPath).Length / 1MB))
 }

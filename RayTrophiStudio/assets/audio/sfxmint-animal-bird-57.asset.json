@@ -1,0 +1,26 @@
+{
+  "id": "sfxmint_park_sparrow_57",
+  "name": "Sparrow Quick Bird Chirping 57",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "birds",
+  "format": "wav",
+  "entry": "sfxmint-animal-bird-57.wav",
+  "license": "CC0-1.0",
+  "source": "https://sfxmint.com/sounds/animal-bird-57",
+  "author": "SFXMint",
+  "tags": [
+    "bird",
+    "sparrow",
+    "one-shot",
+    "park",
+    "cc0",
+    "generated"
+  ],
+  "version": 1,
+  "duration": 2.0,
+  "channels": 2,
+  "sampleRate": 44100,
+  "loopSuitable": false
+}

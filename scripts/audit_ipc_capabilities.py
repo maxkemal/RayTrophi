@@ -64,6 +64,8 @@ def required(method, namespaces):
     """Mirror of RtIpcSecurity.cpp::requiredCapabilities (name-level only)."""
     if method == "player.operator":
         return "Admin|SceneWrite|FilesRead|FilesWrite"
+    if method == "game.android_release":
+        return "SceneWrite|FilesRead|FilesWrite"
     if method in {"uv.capabilities", "uv.targets", "uv.info", "uv.layout"}:
         return "Read"
     if method == "camera.sample_lens_weather":
@@ -133,7 +135,7 @@ def required(method, namespaces):
     # the render. namespace in RtIpcSecurity.cpp.
     if method == "render.rt_pipeline_status":
         return "Read"
-    if method == "render.gpu_timing_stats":
+    if method in ("render.gpu_timing_stats", "render.rt_sampling"):
         return "Read"
     if method == "render.volume_light_cache":
         return "Read"
@@ -233,7 +235,7 @@ def required(method, namespaces):
     # nothing. An agent must be able to read it to know whether its own
     # measurement was invalidated, so gating it above Read would make the
     # honest path the privileged one.
-    if method == "sim.control_state":
+    if method in ("sim.control_state", "sim.runtime_status", "sim.probe"):
         return "Read"
     if method in ("timeline.transport", "sim.get_mode"):
         return "Read"
@@ -281,6 +283,8 @@ def required(method, namespaces):
         return "Read"
     if method == "observe.snapshot":
         return "Read|FilesWrite"
+    if method == "sim.domain_snapshot":
+        return "SceneWrite|FilesRead|FilesWrite"
     # agent.chat_send posts into the user's chat panel under a sender name the
     # caller chooses, and agent.send_prompt queues work for another agent, so
     # neither is part of the read-only agent.* surface.

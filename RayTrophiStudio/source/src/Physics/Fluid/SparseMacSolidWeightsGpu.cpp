@@ -102,7 +102,11 @@ bool uploadSparseMacSolidWeights(SimulationComputeContext& compute,
     command.buffer_count = 5;
     command.constants = &constants;
     command.constants_size = sizeof(constants);
-    command.groups = FluidGpuDispatch::groups256(static_cast<uint32_t>(values));
+    if (storage.indirect_active && storage.indirect_groups.valid()) {
+        command.indirect_groups = storage.indirect_groups;
+    } else {
+        command.groups = FluidGpuDispatch::groups256(static_cast<uint32_t>(values));
+    }
     if (!compute.dispatch(command)) {
         error = "compact solid weights: GPU slot remap failed";
         return false;

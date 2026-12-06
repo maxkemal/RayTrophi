@@ -1,0 +1,26 @@
+{
+  "id": "sfxmint_park_distant_bird_05",
+  "name": "Distant Bird Chirping 05",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "birds",
+  "format": "wav",
+  "entry": "sfxmint-animal-bird-05.wav",
+  "license": "CC0-1.0",
+  "source": "https://sfxmint.com/sounds/animal-bird-05",
+  "author": "SFXMint",
+  "tags": [
+    "bird",
+    "distant",
+    "one-shot",
+    "park",
+    "cc0",
+    "generated"
+  ],
+  "version": 1,
+  "duration": 2.0,
+  "channels": 2,
+  "sampleRate": 44100,
+  "loopSuitable": false
+}

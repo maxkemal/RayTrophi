@@ -1,4 +1,6 @@
 #include "UI/TemplateHubUI.h"
+#include "Api/RtApi.h"
+#include "Api/RtApiTemplateBundle.h"
 #include "Autosave.h"
 
 #include "ui_modern.h"
@@ -163,6 +165,22 @@ void TemplateHubUI::queueProjectOpen(const std::filesystem::path& path) {
 }
 
 void TemplateHubUI::dispatchPendingProjectOpen(UIContext& context, SceneUI& ui) {
+    if (!pending_bundle_id_.empty()) {
+        const auto id = std::exchange(pending_bundle_id_, std::string{});
+        const auto policy = std::exchange(pending_bundle_policy_, std::string{});
+        const auto destination = std::exchange(pending_bundle_destination_, std::string{});
+        rtapi::TemplateOpenInfo info;
+        std::string path;
+        std::vector<std::string> scenes;
+        const auto result = rtapi::openTemplateAtDestination(
+            id, policy, destination, info, path, scenes);
+        if (result.ok) {
+            hide();
+        } else {
+            template_error_ = result.error;
+        }
+        return;
+    }
     if (!project_open_pending_) {
         return;
     }
@@ -875,6 +893,13 @@ void TemplateHubUI::renderDetailPane(UIContext& context, SceneUI& ui, SceneHisto
 
     // Description
     ImGui::TextWrapped("%s", metadata->description.c_str());
+    if (metadata->scene_type == "bundle") {
+        ImGui::TextWrapped("Opening this starter creates a new project folder with all scenes.");
+    }
+    if (!template_error_.empty()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.38f, 1.0f), "Template could not open");
+        ImGui::TextWrapped("%s", template_error_.c_str());
+    }
 
     ImGui::Spacing();
     UIWidgets::Divider();
@@ -936,9 +961,39 @@ void TemplateHubUI::renderUnsavedChangesModal(UIContext& context, SceneUI& ui, S
 
 void TemplateHubUI::launchTemplate(const std::string& template_id, const std::string& policy,
                                    UIContext& context, SceneUI& ui, SceneHistory* history) {
+    template_error_.clear();
     if (ProjectManager::getInstance().hasUnsavedChanges() && policy == "reject") {
         pending_template_id_ = template_id;
         show_unsaved_modal_ = true;
+        return;
+    }
+
+    const auto *metadata = TemplateRegistry::instance().find(template_id);
+    if (metadata && metadata->scene_type == "bundle") {
+        const auto parent = SceneUI::selectFolderDialogW(L"Choose where to create the game project");
+        if (parent.empty()) {
+            return;
+        }
+        auto name = metadata->display_name;
+        for (auto &character : name) {
+            if (static_cast<unsigned char>(character) < 32 ||
+                std::string_view("\\/:*?\"<>|").find(character) != std::string_view::npos) {
+                character = '_';
+            }
+        }
+        auto folder = pathutils::pathFromUtf8(parent) / pathutils::pathFromUtf8(name);
+        std::error_code ec;
+        for (int suffix = 2; std::filesystem::exists(folder, ec) && suffix <= 100; ++suffix) {
+            folder = pathutils::pathFromUtf8(parent) /
+                     pathutils::pathFromUtf8(name + " " + std::to_string(suffix));
+        }
+        if (ec || std::filesystem::exists(folder, ec)) {
+            template_error_ = "Choose another location for the new project folder.";
+            return;
+        }
+        pending_bundle_id_ = template_id;
+        pending_bundle_policy_ = policy;
+        pending_bundle_destination_ = pathutils::pathToUtf8(folder);
         return;
     }
 
@@ -951,8 +1006,9 @@ void TemplateHubUI::launchTemplate(const std::string& template_id, const std::st
     if (opened.opened) {
         hide();
     } else {
+        template_error_ = opened.errors.empty() ? opened.code : opened.errors.front();
         std::cerr << "[TemplateHubUI] Failed to open template " << template_id << ": "
-                  << (opened.errors.empty() ? opened.code : opened.errors.front()) << std::endl;
+                  << template_error_ << std::endl;
     }
 }
 

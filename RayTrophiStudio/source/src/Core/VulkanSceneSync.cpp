@@ -1,6 +1,7 @@
 #include "Core/VulkanSceneSync.h"
 
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanViewportBackend.h"
 #include "Backend/IViewportBackend.h"
 #include "World.h"
 #include "Texture.h"
@@ -9,14 +10,31 @@
 #include "scene_data.h"
 #include "globals.h"
 #include "UI/ParticleBillboardBuilder.h"
+#include "Viewport/RasterRefitUploads.h"
 #include "PerfProfile.h"
 #include "VolumetricRenderer.h"
 #include "Atmosphere/AtmosphereLocalWeather.h"
 #include "Atmosphere/LightningStrikeResolver.h"
 
 #include <chrono>
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
+
+bool Backend::VulkanBackendAdapter::refitFlatMeshBlasBatch(const std::vector<std::string> &nodes) {
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    if (nodes.empty() || m_topology_dirty || !hasDirectRtGeometry()) {
+        return false;
+    }
+    // These BLAS buffers are shared by all in-flight RT frame slots.
+    drainInFlightTraces();
+    for (const auto &node : nodes) {
+        if (!refitFlatMeshBLAS(node, false)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 namespace AppRuntime {
 
@@ -170,15 +188,24 @@ void buildRasterScene(Backend::IViewportBackend& backend, const SceneData& scene
 
 bool refitRasterDeformedNodes(Backend::IViewportBackend& backend, SceneData& scene,
                               const std::vector<std::string>& nodes) {
+    auto *vulkan = dynamic_cast<Backend::VulkanViewportBackend *>(&backend);
+    std::optional<Backend::RasterRefitUploads> uploads;
+    if (vulkan && vulkan->getVulkanDevice() && nodes.size() > 1) {
+        uploads.emplace(*vulkan->getVulkanDevice());
+    }
     for (const auto& node : nodes) {
         auto tris = scene.collectNodeTriangles(node);
         bool ok = false;
         if (!tris.empty()) {
+            if (uploads) {
+                uploads->finish();
+            }
             ok = backend.updateRasterMeshFromTriangles(node, tris);
         } else if (TriangleMesh* mesh = scene.getFlatNodeMesh(node)) {
             // Flat (direct SoA) mesh has no facades: refit the raster vertices from
             // its SoA so a rigid-on-flat body stays realtime (no full rebuild).
-            ok = backend.updateRasterMeshFromMeshSoA(node, mesh);
+            ok = uploads ? vulkan->refitRasterMeshSoA(node, mesh, nullptr, &*uploads)
+                         : backend.updateRasterMeshFromMeshSoA(node, mesh);
         }
         if (!ok) {
             return false;

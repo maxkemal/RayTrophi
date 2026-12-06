@@ -188,6 +188,10 @@ bool prepareGpuFluidMask(SimulationGridDomainState& state,
     if (!device_mask) {
         // A missing/failed occupancy shader must publish device positions before
         // the CPU constructs a mask. Recovery also disables deferred readbacks.
+        if (buffers.residency.owner == Fluid::ParticleDataOwner::Device &&
+            !Fluid::downloadDomainParticlesToHost(state, &compute, buffers, nullptr)) {
+            return false;
+        }
         if (!residency.recover()) {
             return false;
         }
@@ -288,10 +292,15 @@ bool runGpuFluidG2P(SimulationGridDomainState& state,
     }
 
     // P2G only reads particle velocity. If its full particle upload is still
-    // current, G2P can use that device copy for the FLIP v_old term.
+    // current (or the domain lives solely on device), G2P can skip the upload.
+    const bool device_resident =
+        gpu_buffers.residency.owner == Fluid::ParticleDataOwner::Device &&
+        gpu_buffers.fluid_positions.valid() &&
+        gpu_buffers.fluid_velocities.valid();
     const bool velocity_is_current =
-        reuse_particle_velocity &&
-        FluidGpuParticleUpload::canReuse(gpu_buffers, *compute, n);
+        device_resident ||
+        (reuse_particle_velocity &&
+         FluidGpuParticleUpload::canReuse(gpu_buffers, *compute, n));
     if (!grid_velocity_is_current || !velocity_is_current) {
         compute->beginTransferBatch();
         if (!grid_velocity_is_current) {
@@ -509,7 +518,8 @@ bool runGpuFluidAdvectTail(SimulationGridDomainState& state,
                            bool retain_granular_velocity = false,
                            bool* dispatched_tail = nullptr,
                            bool retain_positions = false,
-                           bool contact_lagrangian = false) {
+                           bool contact_lagrangian = false,
+                           bool keep_device_resident = false) {
     if (dispatched_tail) {
         *dispatched_tail = false;
     }
@@ -620,11 +630,14 @@ bool runGpuFluidAdvectTail(SimulationGridDomainState& state,
     if (dispatched && buffers.matter_model.enabled) {
         return true; // Mixed coordinator publishes both disjoint lanes together.
     }
-    if (dispatched && retain_positions && retain_granular_velocity && !download_affine &&
-        params.granular_enabled &&
-        params.boundary == Fluid::APICSolverParams::BoundaryMode::Closed) {
-        // The next occupancy pass reads these positions directly. Submission is
-        // bounded by the backend descriptor pool, rather than a particle readback.
+    if (dispatched && (keep_device_resident ||
+        (retain_positions && retain_granular_velocity && !download_affine &&
+         params.granular_enabled &&
+         params.boundary == Fluid::APICSolverParams::BoundaryMode::Closed))) {
+        // The next step or viewport reads these device positions directly.
+        if (deferred_g2p_available) {
+            *deferred_g2p_available = true;
+        }
         return true;
     }
     compute->beginTransferBatch();

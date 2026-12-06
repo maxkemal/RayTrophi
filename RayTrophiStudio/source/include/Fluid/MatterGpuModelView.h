@@ -22,6 +22,7 @@ struct MatterGpuModelView {
     // of a dry MPM lane's scatter (resting snow, 2026-11-04 measured).
     bool mass_gradient_wanted = true;
     bool pressure_statics_uploaded = false;
+    bool solid_vel_uploaded = false;
     bool viscosity_statics_uploaded = false;
     // The pressure buffer holds this frame's previous projection of the same
     // lane: the next substep's solve starts from it (FluidGpuPressure.inl).

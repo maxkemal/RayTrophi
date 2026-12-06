@@ -1,19 +1,24 @@
 #include "Game/GameDesign.h"
+#include "Game/AndroidReleaseProfile.h"
 #include "AnimationController.h"
 #include "Audio/AudioService.h"
 #include "Core/PlayerThirdPersonController.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
 #include "Game/GameFlow.h"
+#include "Game/GameIdentity.h"
 #include "Game/GameModule.h"
 #include "Game/GameRulesV2.h"
 #include "Game/GameRuntime.h"
+#include "Game/GameScript.h"
 #include "Game/HudCanvas.h"
+#include "Game/InputMap.h"
 #include "globals.h"
 #include "scene_data.h"
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -31,6 +36,9 @@ json authored_variables = json::object();
 json authored_components = json::object();
 json authored_rules_v2 = json::array();
 json authored_hud = json::array();
+json authored_gameplay_script;
+json authored_windows_build_profile;
+json authored_android_release_profile;
 std::uint64_t authored_interaction_revision = 0;
 std::uint64_t checked_interaction_geometry = 0;
 constexpr size_t kMaxInteractionTargets = 128;
@@ -40,6 +48,7 @@ std::string apply_status; // generic sections only; modules keep their own
 
 json saveGameDesign(const std::string &project_filepath,
                     const std::string &source_project_filepath) {
+  const auto input_map = authoredInputMap();
   const auto enabled_modules = registry().enabledOptionalModules();
   std::vector<json> fragments;
   for (const auto &hooks : registry().hooks()) {
@@ -63,7 +72,10 @@ json saveGameDesign(const std::string &project_filepath,
       authored_interaction_targets.empty() &&
       authored_audio_cues.empty() && authoredSession().is_null() &&
       authored_variables.empty() && authored_components.empty() &&
-      authored_rules_v2.empty() && authored_hud.empty()) {
+      authored_rules_v2.empty() && authored_hud.empty() &&
+      authored_gameplay_script.is_null() && authored_windows_build_profile.is_null() &&
+      authored_android_release_profile.is_null() && authoredGameIdentity().is_null() &&
+      input_map.empty()) {
     return nullptr;
   }
   json design = {{"version", 1}};
@@ -97,6 +109,21 @@ json saveGameDesign(const std::string &project_filepath,
   if (!authored_hud.empty()) {
     design["hud"] = authored_hud;
   }
+  if (!authored_gameplay_script.is_null()) {
+    design["gameplay_script"] = authored_gameplay_script;
+  }
+  if (!authored_windows_build_profile.is_null()) {
+    design["windows_build_profile"] = authored_windows_build_profile;
+  }
+  if (!authored_android_release_profile.is_null()) {
+    design["android_release_profile"] = authored_android_release_profile;
+  }
+  if (!input_map.empty()) {
+    design["input_map"] = input_map;
+  }
+  if (!authoredGameIdentity().is_null()) {
+    design["game_identity"] = authoredGameIdentity();
+  }
   for (const auto &fragment : fragments) {
     for (auto it = fragment.begin(); it != fragment.end(); ++it) {
       if (design.contains(it.key())) {
@@ -128,6 +155,12 @@ void gameDesignSaved(const json &saved_design) {
 
 void queueGameDesign(const json &design) {
   pending_design = design.is_object() ? design : json();
+  std::string identity_error;
+  setAuthoredGameIdentity(nullptr, identity_error);
+  if (design.is_object() && design.contains("game_identity") &&
+      !setAuthoredGameIdentity(design["game_identity"], identity_error)) {
+    SCENE_LOG_WARN("[GameDesign] " + identity_error);
+  }
   registry().resetEnabledModules();
   registry().autoEnableFromDesign(pending_design);
   authored_player_camera_mode = "auto";
@@ -140,6 +173,9 @@ void queueGameDesign(const json &design) {
   authored_components = json::object();
   authored_rules_v2 = json::array();
   authored_hud = json::array();
+  authored_gameplay_script = json();
+  authored_windows_build_profile = json();
+  authored_android_release_profile = json();
   ++authored_interaction_revision;
   apply_status.clear();
   for (const auto &hooks : registry().hooks()) {
@@ -150,6 +186,9 @@ void queueGameDesign(const json &design) {
 }
 
 void resetGameDesign() {
+  std::string input_map_error;
+  setAuthoredInputMap(nullptr, input_map_error);
+  setAuthoredGameIdentity(nullptr, input_map_error);
   registry().resetEnabledModules();
   authored_player_camera_mode = "auto";
   authored_controller = json();
@@ -159,6 +198,11 @@ void resetGameDesign() {
   authored_components = json::object();
   authored_rules_v2 = json::array();
   authored_hud = json::array();
+  authored_gameplay_script = json();
+  authored_windows_build_profile = json();
+  authored_android_release_profile = json();
+  script().clear();
+  script().setEnabled(true);
   blackboard().clearSceneAndEntities();
   components().clear();
   rulesV2().clear();
@@ -498,6 +542,194 @@ bool reconcileGameDesign(SceneData &scene) {
   return targets_changed;
 }
 
+const json &authoredGameplayScript() {
+    return authored_gameplay_script;
+}
+
+bool setAuthoredGameplayScript(const json &document, std::string &error) {
+    if (document.is_null()) {
+        script().clear();
+        script().setEnabled(true);
+        authored_gameplay_script = nullptr;
+        return true;
+    }
+    if (!document.is_object() || document.size() != 2 ||
+        !document.contains("source") || !document["source"].is_string() ||
+        !document.contains("enabled") || !document["enabled"].is_boolean()) {
+        error = "expected {source: string, enabled: boolean}";
+        return false;
+    }
+    const auto &source = document["source"].get_ref<const std::string &>();
+    if (source.empty()) {
+        script().clear();
+    } else if ((authored_gameplay_script.is_null() ||
+                authored_gameplay_script["source"] != source) &&
+               !script().loadSource(source, error)) {
+        return false;
+    }
+    script().setEnabled(document["enabled"].get<bool>());
+    authored_gameplay_script = document;
+    return true;
+}
+
+const json &authoredWindowsBuildProfile() {
+    return authored_windows_build_profile;
+}
+
+namespace {
+
+bool normalizeBuildScenes(const json &scenes, json &result, std::string &error) {
+    if (!scenes.is_array() || scenes.empty() || scenes.size() > 64) {
+        error = "scenes must contain 1–64 RTP paths, starting with the startup scene";
+        return false;
+    }
+    result = json::array();
+    std::unordered_set<std::string> unique;
+    for (const auto &entry : scenes) {
+        if (!entry.is_string()) {
+            error = "each scene must be a project-relative .rtp path";
+            return false;
+        }
+        auto path = entry.get<std::string>();
+        std::replace(path.begin(), path.end(), '\\', '/');
+        if (path.empty() || path.size() > 512 || path.front() == '/' ||
+            path.find_first_of(":*?\"<>|\r\n\t") != std::string::npos ||
+            path.find('\0') != std::string::npos) {
+            error = "invalid project-relative scene path: " + path;
+            return false;
+        }
+        const auto file = std::filesystem::path(
+            std::u8string(path.begin(), path.end())).lexically_normal();
+        const auto utf8 = file.generic_u8string();
+        std::string canonical(utf8.begin(), utf8.end());
+        std::string folded = canonical;
+        for (char &c : folded) {
+            if (c >= 'A' && c <= 'Z') {
+                c += 'a' - 'A';
+            }
+        }
+        if (folded.starts_with("../") || !folded.ends_with(".rtp") ||
+            !unique.insert(folded).second) {
+            error = "scene path must be unique and stay inside the project folder: " + path;
+            return false;
+        }
+        result.push_back(std::move(canonical));
+    }
+    return true;
+}
+
+bool buildText(const json &profile, const char *key, std::size_t max_length, std::string &error) {
+    const auto found = profile.find(key);
+    if (found != profile.end() && found->is_string()) {
+        const auto &value = found->get_ref<const std::string &>();
+        if (!value.empty() && value.size() <= max_length &&
+            std::none_of(value.begin(), value.end(), [](unsigned char c) { return c < 32; })) {
+            return true;
+        }
+    }
+    error = std::string(key) + " must contain 1–" + std::to_string(max_length) +
+            " bytes of printable text";
+    return false;
+}
+
+bool validAndroidId(std::string_view id) {
+    if (id.find('.') == std::string_view::npos) {
+        return false;
+    }
+    bool first = true;
+    for (const char c : id) {
+        const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        if (first ? !letter : (!letter && c != '.' && c != '_' && (c < '0' || c > '9'))) {
+            return false;
+        }
+        first = c == '.';
+    }
+    return !first;
+}
+
+} // namespace
+
+bool setAuthoredWindowsBuildProfile(const json &profile, std::string &error) {
+    if (profile.is_null()) {
+        authored_windows_build_profile = nullptr;
+        return true;
+    }
+    if (!profile.is_object() || profile.size() != 3 || !profile.contains("scenes")) {
+        error = "expected {title: string, version: string, scenes: array}";
+        return false;
+    }
+    if (!buildText(profile, "title", 128, error) || !buildText(profile, "version", 128, error)) {
+        return false;
+    }
+    json normalized = profile;
+    if (!normalizeBuildScenes(profile["scenes"], normalized["scenes"], error)) {
+        return false;
+    }
+    authored_windows_build_profile = std::move(normalized);
+    return true;
+}
+
+const json &authoredAndroidReleaseProfile() {
+    return authored_android_release_profile;
+}
+
+bool validateAndroidReleaseProfile(const json &profile, json &normalized, std::string &error) {
+    if (profile.is_null()) {
+        normalized = nullptr;
+        return true;
+    }
+    if (!profile.is_object() || profile.size() != 10 || !profile.contains("scenes") ||
+        !profile.contains("version_code") || !profile.contains("max_texture")) {
+        error = "expected Android release profile fields only; signing passwords are not stored";
+        return false;
+    }
+    if (!buildText(profile, "title", 128, error) ||
+        !buildText(profile, "application_id", 150, error) ||
+        !buildText(profile, "version_name", 128, error) ||
+        !buildText(profile, "format", 8, error) ||
+        !buildText(profile, "abi", 16, error) ||
+        !buildText(profile, "keystore", 1024, error) ||
+        !buildText(profile, "alias", 128, error)) {
+        return false;
+    }
+    if (!validAndroidId(profile["application_id"].get_ref<const std::string &>())) {
+        error = "application_id requires at least two dot-separated Android identifier segments";
+        return false;
+    }
+    const auto &version = profile["version_code"];
+    if (!version.is_number_integer() || version.get<double>() < 1 ||
+        version.get<double>() > 2100000000) {
+        error = "version_code must be an integer from 1 to 2100000000";
+        return false;
+    }
+    const auto &texture = profile["max_texture"];
+    if (!texture.is_number_integer() || texture.get<double>() < 32 ||
+        texture.get<double>() > 4096) {
+        error = "max_texture must be an integer from 32 to 4096";
+        return false;
+    }
+    const auto &format = profile["format"].get_ref<const std::string &>();
+    if (format != "apk" && format != "aab" && format != "both") {
+        error = "format must be apk, aab or both";
+        return false;
+    }
+    const auto &abi = profile["abi"].get_ref<const std::string &>();
+    if (abi != "arm64" && abi != "x86_64" && abi != "both") {
+        error = "abi must be arm64, x86_64 or both";
+        return false;
+    }
+    json staged = profile;
+    if (!normalizeBuildScenes(profile["scenes"], staged["scenes"], error)) {
+        return false;
+    }
+    normalized = std::move(staged);
+    return true;
+}
+
+bool setAuthoredAndroidReleaseProfile(const json &profile, std::string &error) {
+    return validateAndroidReleaseProfile(profile, authored_android_release_profile, error);
+}
+
 void tickGameDesign(SceneData &scene) {
   if (!pending_design.is_object()) {
     return;
@@ -554,6 +786,32 @@ void tickGameDesign(SceneData &scene) {
       note("hud: " + error);
     }
   }
+  script().clear();
+  script().setEnabled(true);
+  if (design.contains("gameplay_script")) {
+    std::string error;
+    if (!setAuthoredGameplayScript(design.at("gameplay_script"), error)) {
+      note("gameplay_script: " + error);
+    }
+  }
+  if (design.contains("windows_build_profile")) {
+    std::string error;
+    if (!setAuthoredWindowsBuildProfile(design.at("windows_build_profile"), error)) {
+      note("windows_build_profile: " + error);
+    }
+  }
+  if (design.contains("android_release_profile")) {
+    std::string error;
+    if (!setAuthoredAndroidReleaseProfile(design.at("android_release_profile"), error)) {
+      note("android_release_profile: " + error);
+    }
+  }
+  if (design.contains("input_map")) {
+    std::string error;
+    if (!setAuthoredInputMap(design.at("input_map"), error)) {
+      note("input_map: " + error);
+    }
+  }
   if (design.contains("player_camera") &&
       design.at("player_camera").is_object()) {
     const auto &cam_obj = design.at("player_camera");
@@ -575,6 +833,7 @@ void tickGameDesign(SceneData &scene) {
     }
   }
   apply_status = problems.empty() ? std::string() : "problems: " + problems;
+  noteSceneDesignApplied();
   if (!problems.empty()) {
     SCENE_LOG_WARN("[GameDesign] " + apply_status);
   }

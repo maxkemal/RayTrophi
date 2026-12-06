@@ -13,6 +13,7 @@
 #include "Camera.h"
 #include "Core/PlayerThirdPersonController.h"
 #include "Game/GameDesign.h"
+#include "Game/InputMap.h"
 #include "Transform.h"
 #include "globals.h"
 #include "imgui.h"
@@ -379,6 +380,7 @@ void resetRuntime() {
     releasePhysicsEventTap();
     Input::bodyPoses().clear();
     coverage_time = contact_time = runtime_clock_s = 0.0;
+    setInputMapClock(0.0);
     metrics.clear();
     contact_targets.clear();
     std::vector<Event> discarded;
@@ -635,6 +637,24 @@ bool routeStudioPlaytestInput(const SDL_Event& event, bool blocked) {
     if (!playtestActive()) {
         return false;
     }
+    const bool was_modal = hudCanvas().menuBlocksGameplay();
+    if (hudCanvas().routeMenuInput(event, blocked && !studio_player.relative_mouse)) {
+        if (!was_modal && hudCanvas().menuBlocksGameplay()) {
+            releaseInputMapActions();
+            for (const auto &hooks : registry().hooks()) {
+                if (registry().isModuleEnabled(hooks.module) && hooks.cancel_input) {
+                    hooks.cancel_input();
+                }
+            }
+        }
+        return true;
+    }
+    if (hudCanvas().menuBlocksGameplay()) {
+        return false;
+    }
+    if (routeMappedInput(event, blocked || playtest().paused || playtest().ejected)) {
+        return true;
+    }
     if (!controller.ready()) {
         if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
             for (const auto& hooks : registry().hooks()) {
@@ -715,6 +735,11 @@ bool tickStudioPlayer(SceneData& scene, float dt, bool blocked) {
     auto& controller = AppRuntime::thirdPersonController();
     if (!playtestActive()) {
         releaseStudioMouse();
+        return false;
+    }
+    if (hudCanvas().menuBlocksGameplay()) {
+        releaseStudioMouse();
+        controller.setSuspended(true);
         return false;
     }
     if (!controller.ready()) {
@@ -893,6 +918,7 @@ void tickRuntime(SceneData &scene, double dt) {
     }
     const double clamped_dt = (std::min)(dt, 0.25);
     runtime_clock_s += clamped_dt;
+    setInputMapClock(runtime_clock_s);
 
     // One trace record per game frame, whichever early return leaves below.
     // Studio Playtest and the Player both step the game here (the shared

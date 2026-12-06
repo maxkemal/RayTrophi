@@ -66,7 +66,8 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
                               SimulationGridDomainComputeBuffers& gpu_buffers,
                               const std::vector<float>& fluid_mask_cpu,
                               Fluid::APICSolverStats* mgpcg_stats = nullptr,
-                              bool velocity_input_on_device = false) {
+                              bool velocity_input_on_device = false,
+                              bool skip_velocity_download = false) {
     auto& grid = state.grid;
     if (!compute || !compute->supportsDispatch() || dt <= 0.0f ||
         grid.nx <= 0 || grid.ny <= 0 || grid.nz <= 0 ||
@@ -160,28 +161,24 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
     // Upload velocity (already reflects boundary + viscosity from CPU) + mask.
     // Batched: one submission instead of four (Vulkan submit+fence per copy).
     const auto mg_upload_begin = SimulationClock::now();
-    compute->beginTransferBatch();
-    bool ok = (gpu_buffers.matter_model.enabled || velocity_input_on_device ||
-             compute->uploadBuffer(gpu_buffers.vel_x, grid.vel_x.data(),
-                                     grid.vel_x.size() * sizeof(float))) &&
-              (gpu_buffers.matter_model.enabled || velocity_input_on_device ||
-             compute->uploadBuffer(gpu_buffers.vel_y, grid.vel_y.data(),
-                                     grid.vel_y.size() * sizeof(float))) &&
-              (gpu_buffers.matter_model.enabled || velocity_input_on_device ||
-             compute->uploadBuffer(gpu_buffers.vel_z, grid.vel_z.data(),
-                                     grid.vel_z.size() * sizeof(float))) &&
-              // cell_count, NOT fluid_mask_cpu.size(): the caller's scratch vector is
-              // function-static and grow-only (buildFluidMaskFromParticles keeps the
-              // high-water mark to avoid reallocating every step). Run a 4.6M-cell
-              // domain, then open a new project with a 125k-cell one in the SAME
-              // session and the vector is still 4.6M long — uploading its full size
-              // into the correctly-sized 125k buffer overflows it, uploadBuffer
-              // returns false, and the whole pressure+G2P path silently drops to the
-              // CPU. Only the live cells are ever read by the kernels anyway.
+    const bool need_vel_upload = !gpu_buffers.matter_model.enabled && !velocity_input_on_device;
+    const bool need_mask_upload = !gpu_buffers.fluid_mask_device_valid;
+    bool ok = true;
+    if (need_vel_upload || need_mask_upload) {
+        compute->beginTransferBatch();
+        ok = (!need_vel_upload ||
+              (compute->uploadBuffer(gpu_buffers.vel_x, grid.vel_x.data(),
+                                     grid.vel_x.size() * sizeof(float)) &&
+               compute->uploadBuffer(gpu_buffers.vel_y, grid.vel_y.data(),
+                                     grid.vel_y.size() * sizeof(float)) &&
+               compute->uploadBuffer(gpu_buffers.vel_z, grid.vel_z.data(),
+                                     grid.vel_z.size() * sizeof(float)))) &&
+             (!need_mask_upload ||
               Fluid::ActiveWindow::uploadPreparedMask(
                   *compute, gpu_buffers.fluid_mask, fluid_mask_cpu, cell_count,
-                  gpu_buffers.fluid_mask_device_valid);
-    ok = compute->endTransferBatch() && ok;
+                  gpu_buffers.fluid_mask_device_valid));
+        ok = compute->endTransferBatch() && ok;
+    }
     if (!ok) return bail("velocity + fluid_mask upload");
     const float mg_upload_ms = elapsedMilliseconds(mg_upload_begin, SimulationClock::now());
 
@@ -200,6 +197,19 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
                         (grid.fluid_phi.size() == cell_count) &&
                         gpu_buffers.var_fluid_phi.valid();
 
+    const bool pure_liquid_device = !gpu_buffers.matter_model.enabled &&
+        gpu_buffers.residency.owner == Fluid::ParticleDataOwner::Device;
+    const uint64_t pure_collider_hash = (is_variational && pure_liquid_device)
+        ? Fluid::computeColliderUploadHash(grid) : 0ull;
+    const bool pure_weights_cached = pure_liquid_device && !mac.compact &&
+        pure_collider_hash != 0ull &&
+        pure_collider_hash == gpu_buffers.residency.collider_upload_hash &&
+        mac.solid_weight[0].valid() && mac.solid_weight[1].valid() && mac.solid_weight[2].valid();
+    const bool pure_sv_cached = pure_liquid_device &&
+        pure_collider_hash != 0ull &&
+        pure_collider_hash == gpu_buffers.residency.collider_upload_hash &&
+        gpu_buffers.var_svx.valid() && gpu_buffers.var_svy.valid() && gpu_buffers.var_svz.valid();
+
     if (is_variational && mac.compact) {
         std::string weight_error;
         // P2G may reorder its tile slots every substep. Static collider data
@@ -209,22 +219,24 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
             return bail(weight_error.c_str());
         }
     }
-    if (is_variational && (!gpu_buffers.matter_model.enabled ||
-        !gpu_buffers.matter_model.pressure_statics_uploaded)) {
-        if (!mac.compact) {
-            const std::array<const std::vector<uint8_t>*, 3> host_weights = {
-                &grid.u_weight, &grid.v_weight, &grid.w_weight
-            };
-            for (std::size_t axis = 0; axis < 3; ++axis) {
-                std::vector<float> values(host_weights[axis]->size());
-                for (std::size_t i = 0; i < values.size(); ++i) {
-                    values[i] = FluidSim::FluidGrid::weightToFloat((*host_weights[axis])[i]);
-                }
-                ok = compute->uploadBuffer(mac.solid_weight[axis], values.data(),
-                                           values.size() * sizeof(float)) && ok;
+    if (is_variational && !mac.compact && !pure_weights_cached &&
+        (!gpu_buffers.matter_model.enabled ||
+         !gpu_buffers.matter_model.pressure_statics_uploaded)) {
+        const std::array<const std::vector<uint8_t>*, 3> host_weights = {
+            &grid.u_weight, &grid.v_weight, &grid.w_weight
+        };
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            std::vector<float> values(host_weights[axis]->size());
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                values[i] = FluidSim::FluidGrid::weightToFloat((*host_weights[axis])[i]);
             }
+            ok = compute->uploadBuffer(mac.solid_weight[axis], values.data(),
+                                       values.size() * sizeof(float)) && ok;
         }
-
+    }
+    if (is_variational && !pure_sv_cached &&
+        (!gpu_buffers.matter_model.enabled ||
+         !gpu_buffers.matter_model.solid_vel_uploaded)) {
         // Deinterleave and upload solid velocities
         std::vector<float> svx(cell_count, 0.0f);
         std::vector<float> svy(cell_count, 0.0f);
@@ -236,15 +248,23 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
                 svz[i] = grid.solid_vel[i].z;
             }
         }
+        compute->beginTransferBatch();
         ok = ok && compute->uploadBuffer(gpu_buffers.var_svx, svx.data(), svx.size() * sizeof(float));
         ok = ok && compute->uploadBuffer(gpu_buffers.var_svy, svy.data(), svy.size() * sizeof(float));
         ok = ok && compute->uploadBuffer(gpu_buffers.var_svz, svz.data(), svz.size() * sizeof(float));
+        ok = compute->endTransferBatch() && ok;
+        if (ok && gpu_buffers.matter_model.enabled) {
+            gpu_buffers.matter_model.solid_vel_uploaded = true;
+        }
     }
 
     if (is_gfm) {
         ok = ok && compute->uploadBuffer(gpu_buffers.var_fluid_phi, grid.fluid_phi.data(), grid.fluid_phi.size() * sizeof(float));
     }
     if (!ok) return bail("variational weight / solid-velocity upload");
+    if (is_variational && pure_liquid_device && ok) {
+        gpu_buffers.residency.collider_upload_hash = pure_collider_hash;
+    }
     if (gpu_buffers.matter_model.enabled) {
         gpu_buffers.matter_model.pressure_statics_uploaded = true;
     }
@@ -269,6 +289,8 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
             if (!armed) return;
             runGpuMatterLiquidWall(grid, compute, buffers, 2, dt);
             buffers.matter_model.pressure_statics_uploaded = false;
+            buffers.matter_model.solid_vel_uploaded = false;
+            buffers.residency.collider_upload_hash = 0ull;
         }
     } band_restore{grid, compute, gpu_buffers, dt};
     if (liquid_wall && gridHasGluedCollider(grid)) {
@@ -311,6 +333,7 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
 
     auto pressure_window = Fluid::ActiveWindow::full(grid.nx, grid.ny, grid.nz);
     if (!gpu_buffers.matter_model.enabled &&
+        gpu_buffers.residency.owner != Fluid::ParticleDataOwner::Device &&
         compute->backendType() == ComputeBackendType::VulkanCompute &&
         fluid_params.boundary != Fluid::APICSolverParams::BoundaryMode::Periodic) {
         pressure_window = gpu_buffers.fluid_mask_device_valid
@@ -493,11 +516,15 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
         gradient.buffer_count = gradient_count;
         gradient.constants = &c;
         gradient.constants_size = sizeof(c);
-        gradient.groups = FluidGpuDispatch::groups256(mac.compact ? mac.face_lanes : max_faces);
+        if (mac.compact && mac.indirect_groups.valid()) {
+            gradient.indirect_groups = mac.indirect_groups;
+        } else {
+            gradient.groups = FluidGpuDispatch::groups256(mac.compact ? mac.face_lanes : max_faces);
+        }
         if (!compute->dispatch(gradient)) {
             return bail("sparse pressure gradient publication");
         }
-        if (!gpu_buffers.matter_model.enabled) {
+        if (!gpu_buffers.matter_model.enabled && !skip_velocity_download) {
             compute->beginTransferBatch();
             ok = compute->downloadBuffer(gpu_buffers.vel_x, grid.vel_x.data(),
                                           grid.vel_x.size() * sizeof(float)) &&
@@ -862,14 +889,15 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
         { ComputeBufferHandle b[2] = { gpu_buffers.cg_search, gpu_buffers.cg_z };
           ok = ok && dispatch1("sim_fluid_cg_copy", b, 2, cell_groups); }
 
-        constexpr int kCheckEvery = 8;
+        const int check_every = std::clamp(
+            RayTrophiSim::DomainScheduler::pressureCheckInterval(), 1, 64);
         // A warm start is often converged already: look after 2 iterations.
         constexpr int kWarmFirstCheck = 2;
         double host_scalars[7] = {};
         int done_iters = 0;
         while (ok && done_iters < max_iter_pre) {
             const int batch = std::min(warm_start && done_iters == 0 ? kWarmFirstCheck
-                                                                       : kCheckEvery,
+                                                                       : check_every,
                                        max_iter_pre - done_iters);
             for (int k = 0; k < batch && ok; ++k) {
                 // As = A s + partials(s.As) fused ; alpha = sigma/sAs
@@ -974,18 +1002,17 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
 
         // No synchronize(): the download batch flushes gradient dispatch +
         // downloads in one submit (see the P2G tail note).
-        compute->beginTransferBatch();
-        ok = ok &&
-             (gpu_buffers.matter_model.enabled ||
-             compute->downloadBuffer(gpu_buffers.vel_x, grid.vel_x.data(),
-                                     grid.vel_x.size() * sizeof(float))) &&
-             (gpu_buffers.matter_model.enabled ||
-             compute->downloadBuffer(gpu_buffers.vel_y, grid.vel_y.data(),
-                                     grid.vel_y.size() * sizeof(float))) &&
-             (gpu_buffers.matter_model.enabled ||
-             compute->downloadBuffer(gpu_buffers.vel_z, grid.vel_z.data(),
-                                     grid.vel_z.size() * sizeof(float)));
-        ok = compute->endTransferBatch() && ok;
+        if (!gpu_buffers.matter_model.enabled && !skip_velocity_download) {
+            compute->beginTransferBatch();
+            ok = ok &&
+                 compute->downloadBuffer(gpu_buffers.vel_x, grid.vel_x.data(),
+                                         grid.vel_x.size() * sizeof(float)) &&
+                 compute->downloadBuffer(gpu_buffers.vel_y, grid.vel_y.data(),
+                                         grid.vel_y.size() * sizeof(float)) &&
+                 compute->downloadBuffer(gpu_buffers.vel_z, grid.vel_z.data(),
+                                         grid.vel_z.size() * sizeof(float));
+            ok = compute->endTransferBatch() && ok;
+        }
 
         // Phase breakdown, averaged and logged every ~240 substeps (see the
         // matching block in runGpuFluidP2G). cg=init+iterations+syncs,
@@ -1100,18 +1127,17 @@ bool runGpuFluidMGPCGPressure(SimulationGridDomainState& state,
 
     // Download updated velocities for CPU boundary re-enforcement and G2P.
     // No synchronize(): the batch flushes in one submit (see the P2G note).
-    compute->beginTransferBatch();
-    ok = ok &&
-         (gpu_buffers.matter_model.enabled ||
+    if (!gpu_buffers.matter_model.enabled && !skip_velocity_download) {
+        compute->beginTransferBatch();
+        ok = ok &&
              compute->downloadBuffer(gpu_buffers.vel_x, grid.vel_x.data(),
-                                     grid.vel_x.size() * sizeof(float))) &&
-         (gpu_buffers.matter_model.enabled ||
+                                     grid.vel_x.size() * sizeof(float)) &&
              compute->downloadBuffer(gpu_buffers.vel_y, grid.vel_y.data(),
-                                     grid.vel_y.size() * sizeof(float))) &&
-         (gpu_buffers.matter_model.enabled ||
+                                     grid.vel_y.size() * sizeof(float)) &&
              compute->downloadBuffer(gpu_buffers.vel_z, grid.vel_z.data(),
-                                     grid.vel_z.size() * sizeof(float)));
-    ok = compute->endTransferBatch() && ok;
+                                     grid.vel_z.size() * sizeof(float));
+        ok = compute->endTransferBatch() && ok;
+    }
 
     // Phase breakdown for the generic/CUDA path — mirrors the Vulkan
     // device-scalar branch above so both backends print a comparable line.

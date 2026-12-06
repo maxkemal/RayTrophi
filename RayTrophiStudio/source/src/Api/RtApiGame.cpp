@@ -1,8 +1,11 @@
 #include "Api/RtApiGame.h"
+#include "Api/RtApiInputMap.h"
+#include "Api/RtApiPackageProcess.h"
 #include "Audio/AudioService.h"
 #include "Camera.h"
 #include "Core/PlayerThirdPersonController.h"
 #include "Core/RuntimeFrameStep.h"
+#include "Core/RuntimeProjectHost.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
 #include "Game/GameModule.h"
@@ -13,11 +16,15 @@
 #include "Game/GameRuntime.h"
 #include "Game/GameScript.h"
 #include "Game/GameSession.h"
+#include "Game/HudCanvas.h"
+#include "Game/InputMap.h"
+#include "Game/ModuleInspector.h"
 #include "Game/PlaytestSnapshot.h"
 #include "Game/SurfaceQuery.h"
 #include "RtApiInternal.h"
 #include "Game/GameDesign.h"
 #include "Game/GameDesignEditCommand.h"
+#include "Game/GameIdentity.h"
 #ifndef RT_PLAYER
 #include "../Physics/Jolt/JoltWorld.h"
 #include "ProjectManager.h"
@@ -31,8 +38,15 @@
 #include "scene_ui.h"
 
 #include <chrono>
+#include <cstdio>
+#if defined(_WIN32) && !defined(RT_PLAYER)
+#include <Windows.h>
+#include <future>
+#include <mutex>
+#endif
 
 namespace rtapi {
+void msfClearIgnitionFields();  // RtApiFluid.cpp
 Result gameSessionCommand(const std::string &operation, const nlohmann::json &config,
                           nlohmann::json &output) {
     if (!g_ctx) {
@@ -40,11 +54,55 @@ Result gameSessionCommand(const std::string &operation, const nlohmann::json &co
     }
     const bool read_only = operation == "status" || operation == "controller.status" ||
                            operation == "interaction.status" || operation == "authored.status" ||
-                           operation == "audio_cues.status";
+                           operation == "audio_cues.status" || operation == "module_inspector.status";
     if (!read_only && renderJobActive()) {
         return Result::fail("scene is locked by the final render job");
     }
     try {
+        if (operation == "module_inspector.status") {
+            if (!config.is_object() || !config.empty()) {
+                return Result::fail("module_inspector.status takes no settings");
+            }
+            output = Game::moduleInspectorStatus(g_ctx->scene);
+            return Result::success();
+        }
+        if (operation == "module_inspector.configure") {
+#ifdef RT_PLAYER
+            return Result::fail("module Inspector authoring is available in Studio");
+#else
+            if (!config.is_object() || config.size() != 2 || !config.contains("module") ||
+                !config["module"].is_string() || !config.contains("values")) {
+                return Result::fail("module_inspector.configure requires {module, values}");
+            }
+            if (!g_history || Game::modulesSetupPending() || Game::playtestActive()) {
+                return Result::fail("finish loading and stop Playtest before editing modules");
+            }
+            const auto module = config["module"].get<std::string>();
+            nlohmann::json before, after;
+            std::string error;
+            if (!Game::editModuleInspector(g_ctx->scene, module, config["values"],
+                                           before, after, error)) {
+                return Result::fail(error);
+            }
+            if (!after.empty()) {
+                Game::recordDesignEdit(g_history, "Edit module Inspector", std::move(before),
+                    std::move(after), [module](const nlohmann::json &values, std::string &issue) {
+                        if (!g_ctx || Game::modulesSetupPending() || Game::playtestActive()) {
+                            issue = "finish loading and stop Playtest before editing modules";
+                            return false;
+                        }
+                        if (!Game::restoreModuleInspector(g_ctx->scene, module, values, issue)) {
+                            return false;
+                        }
+                        ProjectManager::getInstance().markModified();
+                        return true;
+                    });
+                ProjectManager::getInstance().markModified();
+            }
+            output = Game::moduleInspectorStatus(g_ctx->scene);
+            return Result::success();
+#endif
+        }
         if (operation == "audio_cues.status" || operation == "audio_cues.configure") {
             const bool configure = operation == "audio_cues.configure";
             if (!config.is_object() || (!configure && !config.empty()) ||
@@ -319,6 +377,7 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
             return Result::fail("Playtest transport is unavailable during a simulation bake");
         }
         if (operation == "pause") {
+            Game::releaseInputMapActions();
             p.paused = true;
             Game::releaseStudioPlaytestInput(false);
         } else if (operation == "resume") {
@@ -335,6 +394,9 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
                 return Result::fail("Playtest has no third-person camera to hand off");
             }
             p.ejected = operation == "eject";
+            if (p.ejected) {
+                Game::releaseInputMapActions();
+            }
             Game::releaseStudioPlaytestInput(true);
         }
         g_ctx->start_render = true;
@@ -365,6 +427,7 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
         Game::playtestSnapshot().capture(g_ctx->scene);
 #endif
         p = Game::PlaytestState{};
+        Game::hudCanvas().resetMenu();
         p.previous_timeline_mode = g_sim_timeline_mode;
 #ifndef RT_PLAYER
         if (AppRuntime::thirdPersonController().ready() && g_viewport_backend &&
@@ -374,6 +437,7 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
         }
 #endif
         SimulationTransport::setTimelineMode(*g_ctx, false);
+        g_ctx->scene.setSimLiveNeverRewinds(true);
         for (const auto &hooks : Game::registry().hooks()) {
             if (!Game::registry().isModuleEnabled(hooks.module)) {
                 continue;
@@ -386,6 +450,7 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
         p.active = true;
         g_ctx->start_render = true;
     } else if (operation == "stop" && p.active) {
+        Game::releaseInputMapActions();
 #ifndef RT_PLAYER
         Game::stopStudioPlayer(g_ctx->scene);
         Game::endAuthoredSession();
@@ -404,6 +469,13 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
         // light, field, climate, joint and game-state value back to its Play-time value.
         Game::playtestSnapshot().restore(g_ctx->scene);
 #endif
+        // The snapshot does not capture simulation state; make "Stop returns to
+        // the seeded start" explicit instead of an accident of the timeline path.
+        // Ignition fields born during play are not in the snapshot: remove them
+        // first, then rewind every domain to its seed (same call as sim.reset).
+        msfClearIgnitionFields();
+        resetFluidSimulation();
+        g_ctx->scene.setSimLiveNeverRewinds(false);
         SimulationTransport::setTimelineMode(*g_ctx, p.previous_timeline_mode);
         if (p.restore_rendered_shading && g_ctx->scene_ui_ptr &&
             g_ctx->scene_ui_ptr->viewport_settings.shading_mode == 1) {
@@ -535,6 +607,82 @@ Result gameDebugOverlay(const nlohmann::json& config, nlohmann::json& output) {
     output = {{"colliders", next.colliders}, {"triggers", next.triggers},
               {"domains", next.domains}, {"paths", next.paths}};
     debugOverlaySettings = next;
+    return Result::success();
+#endif
+}
+
+Result gameInputMap(const std::string &operation, const nlohmann::json &config,
+                    nlohmann::json &output) {
+    if (!config.is_object()) {
+        return Result::fail("game.input_map requires a config object");
+    }
+    if (operation == "status") {
+        output = Game::inputMapStatus();
+        return Result::success();
+    }
+    if (operation == "tap_key") {
+#ifdef RT_PLAYER
+        if (config.size() != 1 || !config.contains("key") || !config["key"].is_string()) {
+            return Result::fail("game.input_map tap_key requires a physical key name");
+        }
+        std::string error;
+        if (!Game::enqueueMappedKeyTap(config["key"].get_ref<const std::string &>(), error)) {
+            return Result::fail(error);
+        }
+        output = {{"queued", true}};
+        return Result::success();
+#else
+        return Result::fail("tap_key is available in Player");
+#endif
+    }
+    if (operation != "validate" && operation != "configure") {
+        return Result::fail("unknown game.input_map operation: " + operation);
+    }
+    if (config.size() != 1 || !config.contains("actions")) {
+        return Result::fail("game.input_map requires config.actions");
+    }
+    std::string error;
+    if (operation == "validate") {
+        nlohmann::json normalized;
+        if (!Game::validateInputMap(config["actions"], normalized, error)) {
+            return Result::fail(error);
+        }
+        output = {{"actions", std::move(normalized)}};
+        return Result::success();
+    }
+#ifdef RT_PLAYER
+    return Result::fail("Configure Input Map in Studio and save the project");
+#else
+    if (!g_ctx) {
+        return notBound();
+    }
+    if (Game::modulesSetupPending() || Game::playtestActive() || renderJobActive()) {
+        return Result::fail("Finish opening the project or stop Playtest/rendering first");
+    }
+    if (!config["actions"].is_array()) {
+        return Result::fail("game.input_map configure requires an actions array");
+    }
+    auto before = Game::authoredInputMap();
+    if (!Game::setAuthoredInputMap(config["actions"], error)) {
+        return Result::fail(error);
+    }
+    auto after = Game::authoredInputMap();
+    if (!(before.empty() && after.empty()) && before != after) {
+        ProjectManager::getInstance().markModified();
+        Game::recordDesignEdit(g_history, "Input Map", std::move(before), std::move(after),
+            [](const nlohmann::json &state, std::string &error) {
+                if (Game::playtestActive()) {
+                    error = "Stop Playtest before editing Input Map";
+                    return false;
+                }
+                if (!Game::setAuthoredInputMap(state, error)) {
+                    return false;
+                }
+                ProjectManager::getInstance().markModified();
+                return true;
+            });
+    }
+    output = Game::inputMapStatus();
     return Result::success();
 #endif
 }
@@ -1292,7 +1440,55 @@ Result gameScriptCommand(const std::string &operation, const nlohmann::json &con
     }
     if (operation == "status" || operation.empty()) {
         output = Game::script().statusJson();
+        output["authored"] = Game::authoredGameplayScript();
         return Result::success();
+    }
+    if (operation == "clear" || operation == "set_enabled" || operation == "load") {
+#ifndef RT_PLAYER
+        if (Game::modulesSetupPending() || Game::playtestActive() || renderJobActive()) {
+            return Result::fail("Finish opening the project or stop Playtest/rendering first");
+        }
+        auto before = Game::authoredGameplayScript();
+        auto after = before;
+        if (after.is_null()) {
+            after = {{"source", ""}, {"enabled", true}};
+        }
+        if (operation == "clear") {
+            after = nullptr;
+        } else if (operation == "set_enabled") {
+            if (!config.contains("enabled") || !config["enabled"].is_boolean()) {
+                return Result::fail("game.script set_enabled requires boolean enabled");
+            }
+            after["enabled"] = config["enabled"];
+        } else {
+            if (!config.contains("source") || !config["source"].is_string()) {
+                return Result::fail("game.script load requires string source");
+            }
+            after["source"] = config["source"];
+        }
+        std::string error;
+        if (!Game::setAuthoredGameplayScript(after, error)) {
+            return Result::fail(error);
+        }
+        if (before != after) {
+            ProjectManager::getInstance().markModified();
+            Game::recordDesignEdit(g_history, "Gameplay Script", before, after,
+                [](const nlohmann::json &state, std::string &error) {
+                    if (Game::playtestActive()) {
+                        error = "Stop Playtest before editing the gameplay script";
+                        return false;
+                    }
+                    if (!Game::setAuthoredGameplayScript(state, error)) {
+                        return false;
+                    }
+                    ProjectManager::getInstance().markModified();
+                    return true;
+                });
+        }
+        output = Game::script().statusJson();
+        output["authored"] = Game::authoredGameplayScript();
+        return Result::success();
+#endif
     }
     if (operation == "clear") {
         Game::script().clear();
@@ -1330,98 +1526,296 @@ Result gameScriptCommand(const std::string &operation, const nlohmann::json &con
     return Result::fail("unknown game.script operation: " + operation);
 }
 
-Result gameBuildPackage(const nlohmann::json &config, nlohmann::json &output) {
-#ifdef RT_PLAYER
-    (void)config;
-    (void)output;
-    return Result::fail("game.build_package is Studio-only");
-#else
-    if (!config.is_object()) {
-        return Result::fail("game.build_package requires a JSON object");
-    }
-    std::string scene_path =
-        (config.contains("scene_path") && config["scene_path"].is_string())
-            ? config["scene_path"].get<std::string>()
-            : ProjectManager::getInstance().getCurrentFilePath();
-    if (scene_path.empty()) {
-        return Result::fail("Save the project (.rtp) first or pass scene_path");
-    }
-    std::string scene_name =
-        (config.contains("scene_name") && config["scene_name"].is_string())
-            ? config["scene_name"].get<std::string>()
-            : ProjectManager::getInstance().getProjectName();
-    if (scene_name.empty()) {
-        scene_name = "RayTrophi Game";
-    }
-    auto hasUnsafeChars = [](const std::string &s) {
-        return s.find_first_of("\";|&`$\r\n") != std::string::npos;
-    };
-    if (hasUnsafeChars(scene_path) || hasUnsafeChars(scene_name)) {
-        return Result::fail("scene_path and scene_name must not contain shell metacharacters");
-    }
-    const bool zip = config.value("zip", false);
-    const bool preflight = config.value("preflight_only", false);
+#if defined(_WIN32) && !defined(RT_PLAYER)
+namespace {
 
-    std::string script_path = "scripts\\package_player.ps1";
-    {
-        std::error_code ec;
-        std::filesystem::path dir = std::filesystem::current_path(ec);
-        for (int up = 0; up < 5 && !ec && !dir.empty(); ++up) {
-            const auto cand = dir / "scripts" / "package_player.ps1";
-            if (std::filesystem::exists(cand, ec)) {
-                script_path = cand.string();
-                break;
-            }
-            const auto parent = dir.parent_path();
-            if (parent == dir) break;
-            dir = parent;
+using json = nlohmann::json;
+namespace fs = std::filesystem;
+
+struct WindowsPackageJob {
+    std::future<json> future;
+    json status = {{"state", "idle"}};
+};
+
+WindowsPackageJob windows_package_job;
+
+} // namespace
+
+namespace package {
+
+fs::path locateScript(const fs::path &leaf) {
+    std::error_code ec;
+    auto dir = fs::current_path(ec);
+    while (!ec && !dir.empty()) {
+        const auto candidate = dir / "scripts" / leaf;
+        if (fs::is_regular_file(candidate, ec)) {
+            return candidate;
         }
-    }
-
-    std::string cmd =
-        "powershell -NoProfile -ExecutionPolicy Bypass -File \"" + script_path + "\" "
-        "-Scenes \"" + scene_path + "\" -SceneNames \"" + scene_name + "\"";
-    if (zip) {
-        cmd += " -Zip";
-    }
-    if (preflight) {
-        cmd += " -ScenePreflightOnly";
-    }
-    cmd += " 2>&1";
-
-    std::string log;
-    int exit_code = -1;
-#ifdef _WIN32
-    FILE *pipe = _popen(cmd.c_str(), "r");
-    if (!pipe) {
-        return Result::fail("Failed to launch scripts/package_player.ps1");
-    }
-    char buf[512];
-    while (std::fgets(buf, sizeof(buf), pipe) != nullptr) {
-        log += buf;
-        if (log.size() > 32768) {
-            log.resize(32768);
-            log += "\n...[truncated]...";
+        if (dir == dir.parent_path()) {
             break;
         }
+        ec.clear();
+        dir = dir.parent_path();
     }
-    exit_code = _pclose(pipe);
-#else
-    return Result::fail("game.build_package is only supported on Windows Studio");
+    return {};
+}
+
+namespace {
+using WinHandle = std::unique_ptr<void, decltype(&CloseHandle)>;
+
+struct PackagePipe {
+    WinHandle read{nullptr, CloseHandle};
+    WinHandle write{nullptr, CloseHandle};
+
+    bool open(bool child_reads) {
+        SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+        HANDLE reader = nullptr;
+        HANDLE writer = nullptr;
+        if (!CreatePipe(&reader, &writer, &security, 0)) {
+            return false;
+        }
+        read.reset(reader);
+        write.reset(writer);
+        return SetHandleInformation(child_reads ? writer : reader, HANDLE_FLAG_INHERIT, 0)
+            != FALSE;
+    }
+};
+} // namespace
+
+ProcessResult runScript(const fs::path &script, const std::wstring &arguments,
+                        std::string_view request_text) {
+    wchar_t system_dir[MAX_PATH]{};
+    const auto length = GetSystemDirectoryW(system_dir, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH) {
+        return {1, "Cannot locate Windows PowerShell"};
+    }
+    const auto powershell = fs::path(system_dir) / "WindowsPowerShell/v1.0/powershell.exe";
+    // Paths point to files, so they cannot contain quotes or have trailing separators.
+    std::wstring command = L"\"" + powershell.native() +
+        L"\" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" +
+        script.native() + L"\"" + arguments;
+    static std::mutex spawn_mutex;
+    std::unique_lock spawn_lock(spawn_mutex);
+    PackagePipe input;
+    PackagePipe output;
+    if (!input.open(true) || !output.open(false)) {
+        return {1, "Cannot open the Windows packaging pipes"};
+    }
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdInput = input.read.get();
+    startup.hStdOutput = output.write.get();
+    startup.hStdError = output.write.get();
+    PROCESS_INFORMATION process{};
+    const auto root = script.parent_path().parent_path();
+    if (!CreateProcessW(powershell.c_str(), command.data(), nullptr, nullptr, TRUE,
+                        CREATE_NO_WINDOW, nullptr, root.c_str(), &startup, &process)) {
+        return {1, "Cannot start Windows packager. Error " + std::to_string(GetLastError())};
+    }
+    WinHandle child(process.hProcess, CloseHandle);
+    CloseHandle(process.hThread);
+    input.read.reset();
+    output.write.reset();
+    spawn_lock.unlock();
+    DWORD written = 0;
+    const bool sent = request_text.empty() || (WriteFile(input.write.get(), request_text.data(),
+                                static_cast<DWORD>(request_text.size()), &written, nullptr) &&
+                      written == request_text.size());
+    input.write.reset();
+
+    std::string log;
+    char chunk[4096];
+    DWORD read = 0;
+    while (ReadFile(output.read.get(), chunk, sizeof(chunk), &read, nullptr) && read > 0) {
+        log.append(chunk, read);
+        if (log.size() > 32768) {
+            log.erase(0, log.size() - 32768);
+        }
+    }
+    WaitForSingleObject(child.get(), INFINITE);
+    DWORD exit_code = 1;
+    GetExitCodeProcess(child.get(), &exit_code);
+    if (!sent) {
+        log += "\nCould not send the full build profile to PowerShell.";
+    }
+    return {sent ? exit_code : 1, std::move(log)};
+}
+
+} // namespace package
+
+namespace {
+
+json runWindowsPackage(const fs::path &script, const json &request, bool zip, bool preflight) {
+    std::wstring arguments = L" -ReadProfileRequest";
+    if (zip) {
+        arguments += L" -Zip";
+    }
+    if (preflight) {
+        arguments += L" -ScenePreflightOnly";
+    }
+    auto result = package::runScript(script, arguments, request.dump(-1, ' ', true));
+    const bool ok = result.exit_code == 0;
+    const auto root = script.parent_path().parent_path();
+    const auto out = root / "dist/RayTrophiPlayer";
+    return {{"state", ok ? "succeeded" : "failed"}, {"ok", ok},
+            {"exit_code", result.exit_code}, {"preflight_only", preflight}, {"zip", zip},
+            {"out_dir", AppRuntime::projectPathToUtf8(out)},
+            {"zip_path", ok && zip && !preflight ? AppRuntime::projectPathToUtf8(out) + ".zip" : ""},
+            {"log", std::move(result.log)}};
+}
+
+Result startPlayerTest(const fs::path &exe, const fs::path &startup_scene, json &output) {
+    // Both arguments name files, so neither can contain quote characters or end in backslash.
+    std::wstring command = L"\"" + exe.native() + L"\" --project \"" +
+        startup_scene.native() + L"\"";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr,
+                        exe.parent_path().c_str(), &startup, &process)) {
+        return Result::fail("Could not start Player. Windows error " +
+                            std::to_string(GetLastError()));
+    }
+    output = {{"state", "player_started"}, {"pid", process.dwProcessId},
+              {"startup_scene", AppRuntime::projectPathToUtf8(startup_scene)}};
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return Result::success();
+}
+
+} // namespace
 #endif
 
-    output = nlohmann::json{
-        {"ok", exit_code == 0},
-        {"exit_code", exit_code},
-        {"out_dir", "dist/RayTrophiPlayer"},
-        {"scene_path", scene_path},
-        {"scene_name", scene_name},
-        {"preflight_only", preflight},
-        {"zip", zip},
-        {"log", log}
-    };
-    return exit_code == 0 ? Result::success()
-                          : Result::fail("package_player.ps1 exited with code " + std::to_string(exit_code));
+Result gameBuildPackage(const nlohmann::json &config, nlohmann::json &output) {
+#if !defined(_WIN32) || defined(RT_PLAYER)
+    (void)config;
+    (void)output;
+    return Result::fail("game.build_package is only supported on Windows Studio");
+#else
+    if (!config.is_object() || (config.contains("operation") && !config["operation"].is_string())) {
+        return Result::fail("game.build_package requires an object with an optional operation");
+    }
+    const auto operation = config.value("operation", std::string());
+    const bool legacy = operation.empty();
+    auto &job = windows_package_job;
+    if (job.future.valid() &&
+        job.future.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        try {
+            job.status = job.future.get();
+        } catch (const std::exception &ex) {
+            job.status = {{"state", "failed"}, {"log", ex.what()}};
+        }
+    }
+    if (operation == "status") {
+        output = job.status;
+        output["profile"] = Game::authoredWindowsBuildProfile();
+        return Result::success();
+    }
+    if (Game::modulesSetupPending() || Game::playtestActive() || renderJobActive()) {
+        return Result::fail("Finish opening the project or stop Playtest/rendering first");
+    }
+    auto &projects = ProjectManager::getInstance();
+    if (operation == "configure") {
+        if (!config.contains("profile")) {
+            return Result::fail("configure requires a profile object or null to clear it");
+        }
+        const auto before = Game::authoredWindowsBuildProfile();
+        std::string error;
+        if (!Game::setAuthoredWindowsBuildProfile(config["profile"], error)) {
+            return Result::fail(error);
+        }
+        const auto after = Game::authoredWindowsBuildProfile();
+        if (after != before) {
+            projects.markModified();
+            Game::recordDesignEdit(g_history, "Windows Build Profile", before, after,
+                [](const json &state, std::string &error) {
+                    if (!Game::setAuthoredWindowsBuildProfile(state, error)) {
+                        return false;
+                    }
+                    ProjectManager::getInstance().markModified();
+                    return true;
+                });
+        }
+        output = {{"profile", after}};
+        return Result::success();
+    }
+    if (!legacy && operation != "preflight" && operation != "build" && operation != "test") {
+        return Result::fail("unknown game.build_package operation: " + operation);
+    }
+    if (job.future.valid()) {
+        return Result::fail("A Windows package job is already running");
+    }
+    for (const char *key : {"zip", "preflight_only"}) {
+        if (config.contains(key) && !config[key].is_boolean()) {
+            return Result::fail(std::string(key) + " must be boolean");
+        }
+    }
+    const auto script = package::locateScript(L"package_player.ps1");
+    if (script.empty()) {
+        return Result::fail("Cannot find scripts/package_player.ps1 from Studio");
+    }
+    const auto root = script.parent_path().parent_path();
+    const auto current = projects.getCurrentFilePath();
+    json request;
+    if (legacy) {
+        for (const char *key : {"scene_path", "scene_name"}) {
+            if (config.contains(key) && !config[key].is_string()) {
+                return Result::fail(std::string(key) + " must be a string");
+            }
+        }
+        const auto path = config.value("scene_path", current);
+        if (path.empty()) {
+            return Result::fail("Save the project first or pass scene_path");
+        }
+        request = {{"scenes", json::array({path})},
+                   {"title", config.value("scene_name", projects.getProjectName())}};
+    } else {
+        request = Game::authoredWindowsBuildProfile();
+        if (current.empty() || request.is_null() || projects.hasUnsavedChanges()) {
+            return Result::fail("Apply the Windows Build Profile and save the project first");
+        }
+        std::error_code ec;
+        const auto project = fs::absolute(AppRuntime::projectPathFromUtf8(current), ec);
+        if (ec || !fs::is_regular_file(project, ec)) {
+            return Result::fail("Saved project file is unavailable");
+        }
+        const auto project_root = project.parent_path();
+        request["root"] = AppRuntime::projectPathToUtf8(project_root);
+        const auto &identity = Game::authoredGameIdentity();
+        if (!identity.is_null()) {
+            const auto startup = project_root / AppRuntime::projectPathFromUtf8(
+                request["scenes"][0].get<std::string>());
+            if (!fs::equivalent(project, startup, ec)) {
+                return Result::fail("The game identity owner must be the first profile scene");
+            }
+            request["game_identity"] = identity;
+        }
+        const auto exe = root / "x64/Release/RayTrophiPlayer.exe";
+        if (!fs::is_regular_file(exe, ec)) {
+            return Result::fail("Windows Release RayTrophiPlayer.exe is missing");
+        }
+        if (operation == "test") {
+            const auto scene = project_root / AppRuntime::projectPathFromUtf8(
+                request["scenes"][0].get<std::string>());
+            if (!fs::is_regular_file(scene, ec)) {
+                return Result::fail("Startup scene is missing: " +
+                                    AppRuntime::projectPathToUtf8(scene));
+            }
+            return startPlayerTest(exe, scene, output);
+        }
+    }
+    const bool preflight = operation == "preflight" || config.value("preflight_only", false);
+    const bool zip = config.value("zip", false);
+    if (legacy) {
+        output = runWindowsPackage(script, request, zip, preflight);
+        return output.value("ok", false) ? Result::success()
+                                        : Result::fail(output.value("log", std::string()));
+    }
+    job.future = std::async(std::launch::async, runWindowsPackage, script, request, zip, preflight);
+    job.status = {{"state", "running"}, {"operation", operation}};
+    output = job.status;
+    return Result::success();
 #endif
 }
 } // namespace rtapi

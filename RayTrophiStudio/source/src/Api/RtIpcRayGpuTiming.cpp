@@ -13,6 +13,32 @@ bool requireBool(const nlohmann::json& params, const char* key) {
 
 bool dispatchRayGpuTimingIpc(const std::string& method, const nlohmann::json& params,
     const RtIpcParticleEnqueue& enqueue, nlohmann::json& output) {
+    if (method == "render.rt_sampling") {
+        output = enqueue([params](UIContext&) {
+            if (!params.empty()) {
+                return nlohmann::json{{"__error", "RT sampling status accepts no parameters"}};
+            }
+            return rtapi::directRtSamplingStatus();
+        });
+        return true;
+    }
+    if (method == "render.set_rt_sampling") {
+        output = enqueue([params](UIContext&) {
+            if (!params.is_object() || params.size() != 1 ||
+                !params.contains("samples_per_frame")) {
+                return nlohmann::json{{"__error", "samples_per_frame must be 1, 2 or null"}};
+            }
+            const auto& value = params.at("samples_per_frame");
+            if (!value.is_null() && !(value.is_number_integer() && (value == 1 || value == 2))) {
+                return nlohmann::json{{"__error", "samples_per_frame must be 1, 2 or null"}};
+            }
+            const auto result = rtapi::setDirectRtSamplesPerFrame(
+                value.is_null() ? std::nullopt : std::optional<int>(value.get<int>()));
+            return result.ok ? rtapi::directRtSamplingStatus() :
+                nlohmann::json{{"__error", result.error}};
+        });
+        return true;
+    }
     if (method == "render.gpu_timing_stats") {
         output = enqueue([params](UIContext&) {
             if (!params.empty()) {

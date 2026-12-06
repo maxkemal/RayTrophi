@@ -10,6 +10,9 @@
 #include "UI/AudioUI.h"
 #include "UI/RigViewUI.h"
 #include "UI/CharacterLifecycleUI.h"
+#include "UI/ObjectRenamePopup.h"
+#include "UI/OutlinerSmartView.h"
+#include "Core/SceneOutlinerState.h"
 #include "renderer.h"
 #include "OptixWrapper.h"
 #include "ColorProcessingParams.h"
@@ -1159,6 +1162,8 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
 
         static ImGuiTextFilter filter;
         filter.Draw("Filter##objects");
+        auto& smart_state = UI::OutlinerSmart::sharedState();
+        UI::OutlinerSmart::drawSmartToolbar(ctx, smart_state);
 
         auto isLinkedSplineSkinDisplay = [&](const std::string& objectName) {
             for (const auto& splineEntry : spline_ui_cache) {
@@ -1169,14 +1174,22 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
             return false;
         };
 
+        auto isObjectVisibleInCache = [&](const std::string& obj_name,
+                                          const std::vector<std::pair<int, std::shared_ptr<Triangle>>>& pairs) {
+            bool vis = !pairs.empty() ? pairs[0].second->visible : true;
+            if (ctx.scene.isEditorPendingDeleteObjectName(obj_name)) vis = false;
+            return vis;
+        };
+
         const auto visible_object_indices = HierarchyUI::buildLiveObjectView(
             mesh_ui_cache,
             [&ctx](const std::string& name) {
                 return ctx.scene.hasLiveSimulationObject(name);
             },
             [&](const std::string& name) {
-                return !isLinkedSplineSkinDisplay(name) &&
-                    (!filter.IsActive() || filter.PassFilter(name.c_str()));
+                if (isLinkedSplineSkinDisplay(name)) return false;
+                if (filter.IsActive() && !filter.PassFilter(name.c_str())) return false;
+                return true;
             },
             [&ctx](const std::string& name) {
                 for (const auto& group : ctx.scene.object_groups) {
@@ -1185,11 +1198,44 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                 return false;
             });
 
-        // Object rows are not fixed-height: a selected/skinned row expands to
-        // transforms, bones and animations. ImGuiListClipper assumes uniform
-        // rows and can assert when an earlier cached/deleted row is skipped;
-        // iterate the already-filtered live view directly for correctness.
+        // Apply smart filter chip & prepare names table for import/runtime partitioning.
+        std::vector<std::string> cache_names(mesh_ui_cache.size());
+        std::vector<std::size_t> smart_filtered_indices;
+        smart_filtered_indices.reserve(visible_object_indices.size());
         for (const std::size_t cache_index : visible_object_indices) {
+            const auto& kv = mesh_ui_cache[cache_index];
+            cache_names[cache_index] = kv.first;
+            const bool has_skin = !kv.second.empty() && kv.second[0].second->hasSkinData();
+            const bool all_vis = isObjectVisibleInCache(kv.first, kv.second);
+            const auto kind = UI::OutlinerSmart::classifyObject(ctx.scene, kv.first, has_skin);
+            if (UI::OutlinerSmart::passesSmartFilter(ctx.scene, kv.first, all_vis, kind,
+                                                     smart_state.filter_kind)) {
+                smart_filtered_indices.push_back(cache_index);
+            }
+        }
+
+        std::vector<UI::OutlinerSmart::ImportCluster> import_clusters;
+        std::vector<std::size_t> standalone_indices;
+        std::vector<std::size_t> runtime_indices;
+        UI::OutlinerSmart::partitionObjects(ctx.scene, smart_filtered_indices, cache_names,
+                                            smart_state.group_by_import, import_clusters,
+                                            standalone_indices, runtime_indices);
+
+        auto collectSelectedObjectNames = [&]() {
+            std::vector<std::string> names;
+            for (const auto& item : sel.multi_selection) {
+                if (item.type == SelectableType::Object && !item.name.empty()) {
+                    names.push_back(item.name);
+                }
+            }
+            if (names.empty() && sel.selected.type == SelectableType::Object &&
+                !sel.selected.name.empty()) {
+                names.push_back(sel.selected.name);
+            }
+            return names;
+        };
+
+        auto drawObjectRow = [&](const std::size_t cache_index) {
                 auto& kv = mesh_ui_cache[cache_index];
                 const std::string& name = kv.first;
 
@@ -1201,67 +1247,80 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                     obj_item.object_index = kv.second[0].first;
                 }
                 bool is_selected = sel.isSelected(obj_item);
-                
-                // Check if this object has skinning data
-                bool has_skinning = false;
-                if (!kv.second.empty()) {
-                    has_skinning = kv.second[0].second->hasSkinData();
-                }
+                bool has_skinning = !kv.second.empty() && kv.second[0].second->hasSkinData();
+                bool all_visible = isObjectVisibleInCache(name, kv.second);
+                bool is_locked = Core::isObjectLocked(ctx.scene, name);
+                bool is_solo = Core::isSoloActive(ctx.scene) && Core::soloTarget(ctx.scene) == name;
+                const auto obj_kind = UI::OutlinerSmart::classifyObject(ctx.scene, name, has_skinning);
+
                 ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
-                // Always allow tree expansion for skinned meshes
                 if (!is_selected && !has_skinning) flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
                 if (is_selected) flags |= ImGuiTreeNodeFlags_Selected | ImGuiTreeNodeFlags_DefaultOpen;
 
-                // OBJECT ITEM START
                 ImGui::PushID(static_cast<int>(cache_index));
 
-                // Visibility Toggle (Mesh level)
-                bool all_visible = true;
-                if (!kv.second.empty()) all_visible = kv.second[0].second->visible;
-                if (ctx.scene.isEditorPendingDeleteObjectName(name)) all_visible = false;
-
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-                if (ImGui::Button(all_visible ? "(o)" : "( )")) {
+                if (UI::OutlinerSmart::miniIconButton(
+                        "##vis",
+                        all_visible ? UI::OutlinerSmart::MiniIcon::EyeOpen
+                                    : UI::OutlinerSmart::MiniIcon::EyeClosed,
+                        all_visible,
+                        ImVec4(0.76f, 0.86f, 0.96f, 0.92f),
+                        ImVec4(0.45f, 0.48f, 0.54f, 0.55f),
+                        all_visible ? "Hide object" : "Show object")) {
                     bool new_visible = !all_visible && !ctx.scene.isEditorPendingDeleteObjectName(name);
-                    // Multi-material imports (one nodeName over several meshes) are
-                    // handled by the core setter: every entry and its parentMesh flip.
                     setHierarchyObjectVisibility(name, new_visible);
                 }
-                ImGui::PopStyleColor();
-                ImGui::SameLine();
-              
-                // Check if this object has skinning data
-             
-                if (!kv.second.empty()) {
-                    has_skinning = kv.second[0].second->hasSkinData();
+                ImGui::SameLine(0.0f, 1.0f);
+                if (UI::OutlinerSmart::miniIconButton(
+                        "##lock",
+                        is_locked ? UI::OutlinerSmart::MiniIcon::LockClosed
+                                  : UI::OutlinerSmart::MiniIcon::LockOpen,
+                        is_locked,
+                        ImVec4(0.96f, 0.72f, 0.28f, 1.0f),
+                        ImVec4(0.42f, 0.45f, 0.52f, 0.42f),
+                        is_locked ? "Unlock viewport selection" : "Lock viewport selection")) {
+                    rtapi::setObjectLocked(name, !is_locked);
                 }
+                ImGui::SameLine(0.0f, 1.0f);
+                if (UI::OutlinerSmart::miniIconButton(
+                        "##solo",
+                        UI::OutlinerSmart::MiniIcon::Solo,
+                        is_solo,
+                        ImVec4(0.98f, 0.62f, 0.18f, 1.0f),
+                        ImVec4(0.42f, 0.45f, 0.52f, 0.38f),
+                        is_solo ? "Exit Solo (restore visibility)" : "Solo (isolate in viewport)")) {
+                    if (is_solo) {
+                        rtapi::clearSolo();
+                    } else {
+                        rtapi::setSoloObject(name);
+                    }
+                }
+                ImGui::SameLine(0.0f, 3.0f);
 
-             
-                // Always allow tree expansion for skinned meshes
-                if (!is_selected && !has_skinning) flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-                if (is_selected) flags |= ImGuiTreeNodeFlags_Selected | ImGuiTreeNodeFlags_DefaultOpen;
+                UI::OutlinerSmart::drawObjectKindIcon(obj_kind, 14.0f);
+                ImGui::SameLine(0.0f, 2.0f);
 
-                // Different color/icon for skinned meshes
-                ImVec4 textColor = has_skinning ? ImVec4(0.9f, 0.7f, 0.5f, 1.0f) : ImVec4(0.8f, 0.8f, 0.85f, 1.0f);
-                if (!all_visible) textColor.w = 0.5f;
-
-                ImVec2 pos = ImGui::GetCursorScreenPos();
-                UIWidgets::DrawIcon(has_skinning ? UIWidgets::IconType::Bone : UIWidgets::IconType::Mesh, 
-                    pos, 16, ImGui::ColorConvertFloat4ToU32(textColor));
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 20);
+                ImVec4 textColor = has_skinning ? ImVec4(0.92f, 0.74f, 0.52f, 1.0f)
+                                                : ImVec4(0.84f, 0.87f, 0.92f, 1.0f);
+                if (obj_kind == UI::OutlinerSmart::ObjectKind::RuntimeGenerated) {
+                    textColor = ImVec4(0.62f, 0.70f, 0.82f, 0.88f);
+                }
+                if (!all_visible) textColor.w = 0.48f;
 
                 ImGui::PushStyleColor(ImGuiCol_Text, textColor);
-                
                 std::string displayName = (name.empty() ? "Unnamed Object" : name);
 
                 bool node_open = false;
                 if (is_selected || has_skinning) {
                     node_open = ImGui::TreeNodeEx(displayName.c_str(), flags);
-                }
-                else {
-                    ImGui::TreeNodeEx(displayName.c_str(), flags); // Leaf, no push
+                } else {
+                    ImGui::TreeNodeEx(displayName.c_str(), flags);
                 }
                 ImGui::PopStyleColor();
+
+                if (smart_state.reveal_requested && is_selected) {
+                    ImGui::SetScrollHereY(0.5f);
+                }
 
                 if (ImGui::IsItemClicked()) {
                     if (!kv.second.empty()) {
@@ -1269,7 +1328,6 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                         bool ctrl_held = ImGui::GetIO().KeyCtrl;
                         
                         if (ctrl_held) {
-                            // Ctrl+Click: Toggle selection (add/remove from multi-selection)
                             SelectableItem item;
                             item.type = SelectableType::Object;
                             item.object = first_pair.second;
@@ -1284,7 +1342,6 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                                 sel.addToSelection(item);
                             }
                         } else {
-                            // Normal click: Single selection (replaces current)
                             if (first_pair.second->parentMesh) {
                                 sel.selectObject(first_pair.second->parentMesh, first_pair.first, name,
                                                  first_pair.second->faceIndex, first_pair.second);
@@ -1293,8 +1350,6 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                             }
                         }
                         
-                        // Persistent terrain_id is authoritative after save/load and
-                        // also survives artist renaming. Keep the name path for old data.
                         TerrainObject* terrain = first_pair.second->terrain_id >= 0
                             ? TerrainManager::getInstance().getTerrain(first_pair.second->terrain_id)
                             : nullptr;
@@ -1312,8 +1367,15 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                     }
                 }
 
-                // Context Menu
                 if (ImGui::BeginPopupContextItem()) {
+                    if (ImGui::MenuItem("Rename...", "F2")) {
+                        if (!is_selected && !kv.second.empty()) sel.selectObject(kv.second[0].second, kv.second[0].first, name);
+                        UI::ObjectRenamePopup::open(name);
+                    }
+                    const auto sel_names = collectSelectedObjectNames();
+                    if (sel_names.size() > 1 && ImGui::MenuItem("Batch Rename Selected...")) {
+                        UI::ObjectRenamePopup::openBatch(sel_names);
+                    }
                     if (ImGui::MenuItem("Duplicate", "Shift+D")) {
                         if (!is_selected && !kv.second.empty()) sel.selectObject(kv.second[0].second, kv.second[0].first, name);
                         triggerDuplicate(ctx);
@@ -1327,6 +1389,13 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                         bool new_visible = !all_visible && !ctx.scene.isEditorPendingDeleteObjectName(name);
                         setHierarchyObjectVisibility(name, new_visible);
                     }
+                    if (ImGui::MenuItem(is_locked ? "Unlock Selection" : "Lock Selection", nullptr, is_locked)) {
+                        rtapi::setObjectLocked(name, !is_locked);
+                    }
+                    if (ImGui::MenuItem(is_solo ? "Exit Solo" : "Solo / Isolate", nullptr, is_solo)) {
+                        if (is_solo) rtapi::clearSolo();
+                        else rtapi::setSoloObject(name);
+                    }
                     ImGui::EndPopup();
                 }
 
@@ -1334,7 +1403,6 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.7f, 0.7f, 0.7f, 1.0f));
                     ImGui::Indent();
                     
-                    // Identify model context for prefix-based filtering
                     SceneData::ImportedModelContext* model_ctx = nullptr;
                     for (auto& mctx : ctx.scene.importedModelContexts) {
                         if (!mctx.importName.empty() && name.find(mctx.importName + "_") == 0) {
@@ -1344,9 +1412,7 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                     }
                     std::string prefix = (model_ctx ? model_ctx->importName : "") + "_";
 
-                    // === SKINNING INFO (for skinned meshes) ===
                     if (has_skinning) {
-                        // Bones sub-tree
                         bool has_bones = false;
                         for (const auto& [bn, bi] : ctx.scene.boneData.boneNameToIndex) {
                             if (bn.find(prefix) == 0) { has_bones = true; break; }
@@ -1357,7 +1423,6 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                             if (ImGui::TreeNodeEx("Bones##skinned", ImGuiTreeNodeFlags_SpanAvailWidth)) {
                                 ImGui::PopStyleColor();
                                 
-                                // Show only bones for this model
                                 for (const auto& [boneName, boneIdx] : ctx.scene.boneData.boneNameToIndex) {
                                     if (boneName.find(prefix) == 0) {
                                         ImGui::BulletText("%d: %s", boneIdx, boneName.c_str());
@@ -1369,7 +1434,6 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                             }
                         }
                         
-                        // Animations sub-tree
                         if (model_ctx && model_ctx->animator) {
                             auto& clips = model_ctx->animator->getAllClips();
                             if (!clips.empty()) {
@@ -1402,10 +1466,8 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                         ImGui::Separator();
                     }
 
-                    // --- In-Tree Properties (for selected objects) ---
                     if (is_selected) {
                         Vec3 pos = sel.selected.position;
-                        // Position Control
                         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x);
                         if (ImGui::DragFloat3("##Pos", &pos.x, 0.1f)) {
                             Vec3 delta = pos - sel.selected.position;
@@ -1418,7 +1480,6 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                                     t_handle->base.m[1][3] = pos.y;
                                     t_handle->base.m[2][3] = pos.z;
                                 }
-                                // Sync Updates
                                 ctx.renderer.rebuildBVH(ctx.scene, ctx.render_settings.UI_use_embree);
                                 ctx.renderer.resetCPUAccumulation();
                                 if (ctx.backend_ptr) {
@@ -1451,14 +1512,85 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                     ImGui::TreePop();
                 }
                 ImGui::PopID();
+        };
+
+        // 1. Imported model clusters (collapsible folders with folder-level actions)
+        for (size_t ci = 0; ci < import_clusters.size(); ++ci) {
+            const auto& cluster = import_clusters[ci];
+            ImGui::PushID(static_cast<int>(ci + 50000));
+            bool cluster_has_selected = false;
+            for (std::size_t idx : cluster.indices) {
+                if (sel.selected.type == SelectableType::Object &&
+                    sel.selected.name == mesh_ui_cache[idx].first) {
+                    cluster_has_selected = true;
+                    break;
+                }
+            }
+            if ((smart_state.reveal_requested && cluster_has_selected) || filter.IsActive()) {
+                ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+            }
+            const ImVec2 ipos = ImGui::GetCursorScreenPos();
+            UI::OutlinerSmart::drawMiniIcon(ImGui::GetWindowDrawList(),
+                                            UI::OutlinerSmart::MiniIcon::ImportFolder,
+                                            ImVec2(ipos.x, ipos.y + 1.0f), 14.0f,
+                                            IM_COL32(140, 195, 245, 235));
+            ImGui::Dummy(ImVec2(16.0f, 14.0f));
+            ImGui::SameLine(0.0f, 2.0f);
+            const std::string folder_label = cluster.prefix + " (" +
+                                             std::to_string(cluster.indices.size()) + ")###impfolder";
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.74f, 0.88f, 1.0f, 1.0f));
+            const bool folder_open = ImGui::TreeNodeEx(folder_label.c_str(),
+                                                       ImGuiTreeNodeFlags_SpanAvailWidth |
+                                                       ImGuiTreeNodeFlags_OpenOnArrow);
+            ImGui::PopStyleColor();
+            if (ImGui::BeginPopupContextItem()) {
+                std::vector<std::string> cluster_names;
+                cluster_names.reserve(cluster.indices.size());
+                for (std::size_t idx : cluster.indices) {
+                    cluster_names.push_back(mesh_ui_cache[idx].first);
+                }
+                if (ImGui::MenuItem("Batch Rename Group...")) {
+                    UI::ObjectRenamePopup::openBatch(cluster_names);
+                }
+                if (ImGui::MenuItem("Show All in Group")) {
+                    for (const auto& n : cluster_names) setHierarchyObjectVisibility(n, true);
+                }
+                if (ImGui::MenuItem("Hide All in Group")) {
+                    for (const auto& n : cluster_names) setHierarchyObjectVisibility(n, false);
+                }
+                if (ImGui::MenuItem("Lock All in Group")) {
+                    for (const auto& n : cluster_names) rtapi::setObjectLocked(n, true);
+                }
+                if (ImGui::MenuItem("Unlock All in Group")) {
+                    for (const auto& n : cluster_names) rtapi::setObjectLocked(n, false);
+                }
+                ImGui::EndPopup();
+            }
+            if (folder_open) {
+                for (std::size_t idx : cluster.indices) {
+                    drawObjectRow(idx);
+                }
+                ImGui::TreePop();
+            }
+            ImGui::PopID();
         }
 
-        // Mesh-free profile sources are first-class outliner objects. Keep this
-        // path independent from mesh_cache so adding a spline never manufactures
-        // a facade or routes selection through triangle editing code.
+        // 2. Standalone user objects
+        for (const std::size_t cache_index : standalone_indices) {
+            drawObjectRow(cache_index);
+        }
+
+        // 3. SplineObjects (filtered, pending-delete aware, vector icon, right-click rename)
         for (size_t spline_index = 0; spline_index < spline_ui_cache.size(); ++spline_index) {
             auto& entry = spline_ui_cache[spline_index];
             const std::string& name = entry.first;
+            if (ctx.scene.isEditorPendingDeleteObjectName(name)) continue;
+            if (filter.IsActive() && !filter.PassFilter(name.c_str())) continue;
+            if (!UI::OutlinerSmart::passesSmartFilter(ctx.scene, name, true,
+                                                      UI::OutlinerSmart::ObjectKind::Spline,
+                                                      smart_state.filter_kind)) {
+                continue;
+            }
             auto spline = entry.second.second;
             SelectableItem spline_item;
             spline_item.type = SelectableType::Object;
@@ -1468,16 +1600,21 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
             const bool spline_selected = sel.isSelected(spline_item);
 
             ImGui::PushID(static_cast<int>(spline_index + 100000));
+            UI::OutlinerSmart::drawObjectKindIcon(UI::OutlinerSmart::ObjectKind::Spline, 14.0f);
+            ImGui::SameLine(0.0f, 3.0f);
             ImGuiTreeNodeFlags spline_flags = ImGuiTreeNodeFlags_Leaf |
                 ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
             if (spline_selected) spline_flags |= ImGuiTreeNodeFlags_Selected;
             ImGui::PushStyleColor(ImGuiCol_Text, spline_selected
                 ? ImVec4(0.25f, 1.0f, 0.85f, 1.0f)
                 : ImVec4(0.65f, 0.9f, 0.85f, 1.0f));
-            const std::string splineLabel = std::string("Spline  ") + name +
+            const std::string splineLabel = name +
                 (spline->skin_display.enabled ? "  [Skin]" : "");
             ImGui::TreeNodeEx(splineLabel.c_str(), spline_flags);
             ImGui::PopStyleColor();
+            if (smart_state.reveal_requested && spline_selected) {
+                ImGui::SetScrollHereY(0.5f);
+            }
             if (ImGui::IsItemClicked()) {
                 if (ImGui::GetIO().KeyCtrl) {
                     sel.isSelected(spline_item) ? sel.removeFromSelection(spline_item)
@@ -1486,13 +1623,46 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                     sel.selectObject(spline, entry.second.first, name);
                 }
             }
+            if (ImGui::BeginPopupContextItem()) {
+                if (ImGui::MenuItem("Rename...", "F2")) {
+                    sel.selectObject(spline, entry.second.first, name);
+                    UI::ObjectRenamePopup::open(name);
+                }
+                ImGui::EndPopup();
+            }
             ImGui::PopID();
         }
+
+        // 4. Runtime / Generated transient objects (collapsed by default so user scenes stay clean)
+        if (!runtime_indices.empty()) {
+            ImGui::Separator();
+            if (smart_state.filter_kind == UI::OutlinerSmart::FilterKind::Runtime) {
+                ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+            }
+            UI::OutlinerSmart::drawObjectKindIcon(UI::OutlinerSmart::ObjectKind::RuntimeGenerated, 14.0f);
+            ImGui::SameLine(0.0f, 3.0f);
+            const std::string rt_label = "Runtime / Generated (" +
+                                         std::to_string(runtime_indices.size()) + ")###runtime_bucket";
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.62f, 0.72f, 0.86f, 0.90f));
+            const bool rt_open = ImGui::TreeNodeEx(rt_label.c_str(),
+                                                   ImGuiTreeNodeFlags_SpanAvailWidth |
+                                                   ImGuiTreeNodeFlags_OpenOnArrow);
+            ImGui::PopStyleColor();
+            if (rt_open) {
+                for (const std::size_t cache_index : runtime_indices) {
+                    drawObjectRow(cache_index);
+                }
+                ImGui::TreePop();
+            }
+        }
+        smart_state.reveal_requested = false;
         ImGui::TreePop();
     }
 
     AudioUI::drawHierarchy(ctx);
     ImGui::EndChild(); // End HierarchyTree
+    UI::ObjectRenamePopup::handleHotkey(ctx);
+    UI::ObjectRenamePopup::draw(ctx);
     
     // --- VERTICAL RESIZE SPLITTER ---
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
@@ -1534,9 +1704,15 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
             ImGui::TextColored(typeColor, "%s %s", typeIcon, sel.selected.name.c_str());
             ImGui::TextDisabled("Active selection details and contextual editing controls.");
 
-            // Gizmo and Delete not applicable for World (environment can't be transformed or deleted)
+            // Gizmo, Rename and Delete not applicable for World (environment can't be transformed or deleted)
             if (sel.selected.type != SelectableType::World) {
                 ImGui::Checkbox("Gizmo", &sel.show_gizmo);
+                if (sel.selected.type == SelectableType::Object && !sel.selected.name.empty()) {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Rename##SelectionHeaderRename")) {
+                        UI::ObjectRenamePopup::open(sel.selected.name);
+                    }
+                }
                 ImGui::SameLine();
                 UIWidgets::PushControlSurfaceStyle(ImVec4(1.0f, 0.42f, 0.38f, 1.0f));
                 if (UIWidgets::IconActionButton("DeleteSelectionQuick", UIWidgets::IconType::Stop, "",

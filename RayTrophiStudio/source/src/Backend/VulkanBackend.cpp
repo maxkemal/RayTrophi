@@ -1,4 +1,5 @@
 #include "Backend/VulkanMaterialTextureBinding.h"
+#include "Backend/VulkanRtSampleBatch.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
 #include "Viewport/PlayerSwapchainPresenter.h"
 #endif
@@ -7801,7 +7802,8 @@ bool VulkanDevice::submitTraceTonemapAsync(uint32_t slot, uint32_t w, uint32_t h
     const std::function<void(VkCommandBuffer)>& prepass,
     const std::function<void(VkCommandBuffer)>& beforeTonemap,
     const std::function<void(VkCommandBuffer)>& afterTonemap,
-    uint32_t renderWidth, uint32_t renderHeight, bool readback) {
+    uint32_t renderWidth, uint32_t renderHeight, bool readback, uint32_t traceSamples,
+    bool ldrColorWrites) {
     if (slot >= kFrameSlotCount) return false;
     if (!m_rtPipelineReady || !fpCmdTraceRaysKHR || !m_tlas.accel) return false;
     if (m_tonemapPipeline == VK_NULL_HANDLE || m_tonemapDescSet == VK_NULL_HANDLE) return false;
@@ -7860,16 +7862,13 @@ bool VulkanDevice::submitTraceTonemapAsync(uint32_t slot, uint32_t w, uint32_t h
         if (m_rtDescriptorSet)
             vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR,
                 m_rtPipelineLayout, 0, 1, &m_rtDescriptorSet, 0, nullptr);
-        if (!m_pushConstantData.empty())
-            vkCmdPushConstants(cmd, m_rtPipelineLayout,
-                VK_SHADER_STAGE_RAYGEN_BIT_KHR | VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR |
-                VK_SHADER_STAGE_MISS_BIT_KHR  | VK_SHADER_STAGE_ANY_HIT_BIT_KHR,
-                0, (uint32_t)m_pushConstantData.size(), m_pushConstantData.data());
         const uint32_t traceW = renderWidth ? renderWidth : w;
         const uint32_t traceH = renderHeight ? renderHeight : h;
         const uint32_t timingToken = beginRayGpuTiming(cmd, traceW, traceH);
-        fpCmdTraceRaysKHR(cmd, &m_sbtRaygenRegion, &m_sbtMissRegion,
-                          &m_sbtHitRegion, &m_sbtCallableRegion, traceW, traceH, 1);
+        recordRtSampleBatch(cmd, m_rtPipelineLayout, m_pushConstantData, traceSamples, [&] {
+            fpCmdTraceRaysKHR(cmd, &m_sbtRaygenRegion, &m_sbtMissRegion,
+                              &m_sbtHitRegion, &m_sbtCallableRegion, traceW, traceH, 1);
+        });
         endRayGpuTiming(cmd, timingToken);
     }
 
@@ -7937,6 +7936,11 @@ bool VulkanDevice::submitTraceTonemapAsync(uint32_t slot, uint32_t w, uint32_t h
         VkImageMemoryBarrier ldrBarrier{};
         ldrBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
         ldrBarrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        VkPipelineStageFlags ldrWriteStages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        if (ldrColorWrites) {
+            ldrBarrier.srcAccessMask |= VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+            ldrWriteStages |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        }
         ldrBarrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
         ldrBarrier.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
         ldrBarrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
@@ -7945,7 +7949,7 @@ bool VulkanDevice::submitTraceTonemapAsync(uint32_t slot, uint32_t w, uint32_t h
         ldrBarrier.image = ldrImage.image;
         ldrBarrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
         vkCmdPipelineBarrier(cmd,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+            ldrWriteStages, VK_PIPELINE_STAGE_TRANSFER_BIT,
             0, 0, nullptr, 0, nullptr, 1, &ldrBarrier);
 
         // ── 5. Copy LDR → this slot's staging ────────────────────────────────────
@@ -9058,9 +9062,19 @@ uint32_t VulkanBackendAdapter::uploadTriangleMeshIndexed(const TriangleMesh* mes
     if (!m_device || !m_device->isInitialized() || !m_device->hasHardwareRT()) return UINT32_MAX;
     if (!mesh || !mesh->geometry) return UINT32_MAX;
 
-    // Fast path: mesh already uploaded.
+    // Scene assembly clears the lookup used by deformation refits, but keeps cached BLASes.
     auto it = m_meshRegistry.find(meshName);
-    if (it != m_meshRegistry.end()) return it->second;
+    if (it != m_meshRegistry.end()) {
+        const auto index = it->second;
+        if (index < m_device->m_blasList.size()) {
+            const auto &cached = m_device->m_blasList[index];
+            if (cached.allowUpdate && cached.indexCount == mesh->geometry->indices.size() &&
+                cached.vertexCount == mesh->geometry->get_vertex_count()) {
+                m_soloBlasIndexedMesh[index] = {const_cast<TriangleMesh *>(mesh), useOriginalSpace};
+            }
+        }
+        return it->second;
+    }
 
     const DNA::GeometryDetail& geom = *mesh->geometry;
     const size_t vCount   = geom.get_vertex_count();
@@ -9407,7 +9421,7 @@ uint32_t VulkanBackendAdapter::uploadWeldedTriangles(const std::vector<TriangleD
 // MODE_UPDATE the acceleration structure. Cheaper than the 3N gather (no per-corner expand)
 // and topology-stable. Phase 2 will add a dirty-region partial path; for now any edit re-pushes
 // the whole vertex array (still a refit, not a full rebuild).
-bool VulkanBackendAdapter::refitIndexedSoloBLAS(uint32_t blasIndex) {
+bool VulkanBackendAdapter::refitIndexedSoloBLAS(uint32_t blasIndex, bool refreshTlas) {
     // *** Measured only AFTER the Solid-mode refit was fixed and RT stayed slow:
     //   this is the RT half of the same path and it had NO section at all, so
     //   "RT is still slow" could not be attributed to anything.
@@ -9585,6 +9599,9 @@ bool VulkanBackendAdapter::refitIndexedSoloBLAS(uint32_t blasIndex) {
             SCENE_LOG_WARN("[refitIndexedSoloBLAS] Vulkan BLAS update failed");
             return false;
         }
+    }
+    if (!refreshTlas) {
+        return true;
     }
     // runs empty => the mesh SoA already matches the BLAS, so neither the
     // upload nor the MODE_UPDATE refit has anything to do. The TLAS refresh
@@ -10324,6 +10341,10 @@ bool VulkanBackendAdapter::updateInteractiveMesh(const std::string& nodeName,
 }
 
 bool VulkanBackendAdapter::refitFlatMeshBLAS(const std::string& nodeName) {
+    return refitFlatMeshBLAS(nodeName, true);
+}
+
+bool VulkanBackendAdapter::refitFlatMeshBLAS(const std::string &nodeName, bool refreshTlas) {
     if (!m_device || !m_device->isInitialized() || !m_device->hasHardwareRT()) {
         SCENE_LOG_WARN("[refitFlatMeshBLAS] Hardware RT or device not initialized");
         return false;
@@ -10348,7 +10369,7 @@ bool VulkanBackendAdapter::refitFlatMeshBLAS(const std::string& nodeName) {
         // Same per-frame spam as the upload log below it — edge-trigger by node.
         SCENE_LOG_ON_CHANGE("blasroute." + nodeName, (long long)blasIndex,
             "[refitFlatMeshBLAS] Routing to refitIndexedSoloBLAS for node: " + nodeName);
-        return refitIndexedSoloBLAS(blasIndex);
+        return refitIndexedSoloBLAS(blasIndex, refreshTlas);
     }
     SCENE_LOG_WARN("[refitFlatMeshBLAS] No matching TriangleMesh instance found for name: " + nodeName);
     return false;
@@ -19163,9 +19184,10 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
             }
             updateTonemapDebugState();
             const uint32_t slot = m_tonemappedFrameSlot;
+            const auto billboards = prepareDirectRtBillboards(slot, 0, 0);
             if (m_device->submitTraceTonemapAsync(slot, width, height, m_outputImage,
-                    m_tonemappedImage, m_tonemappedStagings[slot], false, {}, {}, {},
-                    0, 0, readback)) {
+                    m_tonemappedImage, m_tonemappedStagings[slot], false, {}, {}, billboards,
+                    0, 0, readback, 1, static_cast<bool>(billboards))) {
                 m_tonemappedSlotInFlight[slot] = true;
                 publishDirectRtImage();
                 if (readback && m_device->waitFrameSlot(slot) && fb) {
@@ -19284,6 +19306,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
     // 1. Recreate output image if size changed
     if (m_imageWidth != width || m_imageHeight != height) {
         drainInFlightTraces();
+        releaseDirectRtBillboardTargets();
         retireDirectRtImage();
         releaseUpscaleResources();
         if (m_outputImage.image) m_device->destroyImage(m_outputImage);
@@ -19384,9 +19407,12 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         // Single shared LDR image is safe across the 2-slot ping-pong because both
         // submissions go to the same queue in order. Stagings are doubled so CPU can
         // memcpy slot N-1 while GPU writes slot N+1 next frame.
+        VkImageUsageFlags tonemapUsage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+#if defined(RT_PLAYER) && defined(_WIN32)
+        tonemapUsage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+#endif
         m_tonemappedImage = m_device->createImage2D(
-            width, height, VK_FORMAT_R8G8B8A8_UNORM,
-            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+            width, height, VK_FORMAT_R8G8B8A8_UNORM, tonemapUsage);
         const bool readbackRequired = !wantsDirectRtPresentation() || directRtCaptureRequested();
         if (!m_tonemappedImage.image ||
             (readbackRequired && !ensureTonemappedReadbackBuffers(width, height))) {
@@ -19790,6 +19816,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
     };
 
     static_assert(sizeof(CameraPushConstants) == 212, "CameraPC motion AOV ABI");
+    static_assert(offsetof(CameraPushConstants, frameCount) == VulkanRT::rtFrameCountOffset);
     syncUpscaleFrame(width, height, true);
     CameraPushConstants pushConst{};
     
@@ -19814,7 +19841,9 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
     pushConst.frameCount = this->m_currentSamples;
     pushConst.minSamples = m_useAdaptiveSampling ? static_cast<uint32_t>(std::max(1, m_minSamples)) : 0u;
     pushConst.lightCount = (uint32_t)m_cachedLights.size();
-    pushConst.varianceThreshold = m_useAdaptiveSampling ? m_varianceThreshold : 0.0f;
+    const bool adaptiveSampling = m_useAdaptiveSampling &&
+        !(m_directRtSamplesPerFrame != 0 && wantsDirectRtPresentation());
+    pushConst.varianceThreshold = adaptiveSampling ? m_varianceThreshold : 0.0f;
     pushConst.maxSamples = m_targetSamples;
     pushConst.exposureFactor = 1.0f; // scene-linear accumulation; exposure belongs exclusively to display post
 
@@ -20204,7 +20233,9 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
             }
 
             // 1. Submit current frame's work asynchronously (no host wait).
-            const bool submitted = submitRealtimeTrace(submitSlot, width, height, hairPrepass);
+            uint32_t traceSamples = 1;
+            const bool submitted =
+                submitRealtimeTrace(submitSlot, width, height, hairPrepass, traceSamples);
             if (submitted) {
                 m_tonemappedSlotInFlight[submitSlot] = true;
                 m_volumeTemporal.advance();
@@ -20243,7 +20274,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
                 }
                 m_tonemappedFrameSlot = consumeSlot;
                 if (submitted) {
-                    ++m_currentSamples;
+                    m_currentSamples += static_cast<int>(traceSamples);
                 }
                 return;
             }

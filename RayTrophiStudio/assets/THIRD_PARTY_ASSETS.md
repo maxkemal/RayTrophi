@@ -111,6 +111,22 @@ the product URL and its stated license below.
 
 ---
 
+## SFXMint park audio
+
+| Original under `assets/audio/` | Source |
+|---|---|
+| `sfxmint-animal-bird-57.wav` | [Sparrow Quick Bird Chirping 57](https://sfxmint.com/sounds/animal-bird-57) |
+| `sfxmint-animal-bird-05.wav` | [Distant Bird Chirping 05](https://sfxmint.com/sounds/animal-bird-05) |
+| `sfxmint-growth-a3585cc018b5ba7237b35d4f-part-1-v1.wav` | [Morning Mountain Pine Forest](https://sfxmint.com/sounds/morning-mountain-pine-forest) |
+
+These three published, AI-generated sounds use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+SFXMint's public-library terms explicitly allow “Redistribute them, including as part of paid products.”
+The scenes ship mono copies of the two bird calls. The stereo forest recording
+remains in the authoring library for audition.
+[SFXMint public-library license](https://sfxmint.com/license)
+
+---
+
 ## Everything else
 
 `assets/scenes/default/default.glb`, `assets/templates/**`, `assets/matcaps/**`

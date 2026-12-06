@@ -18,6 +18,32 @@ Backend::VulkanBackendAdapter* timingBackend() {
 }
 
 namespace rtapi {
+Result setDirectRtSamplesPerFrame(std::optional<int> samples) {
+    if (samples && *samples != 1 && *samples != 2) {
+        return Result::fail("samples_per_frame must be 1, 2 or null");
+    }
+    auto* backend = timingBackend();
+    if (!backend || (samples && !backend->wantsDirectRtPresentation())) {
+        return Result::fail("RT sample batching requires Player Full Vulkan RT");
+    }
+    if (samples && g_ctx->render_settings.upscale.mode != VulkanRT::UpscaleMode::Off) {
+        return Result::fail("Fixed RT sampling requires FSR off");
+    }
+    backend->setDirectRtSamplesPerFrame(static_cast<uint32_t>(samples.value_or(0)));
+    return Result::success();
+}
+
+nlohmann::json directRtSamplingStatus() {
+    auto* backend = timingBackend();
+    if (!backend || !backend->wantsDirectRtPresentation()) {
+        return {{"available", false}, {"reason", "Player Full Vulkan RT is required"}};
+    }
+    const auto samples = backend->directRtSamplesPerFrame();
+    return {{"available", true},
+        {"samples_per_frame", samples ? nlohmann::json(samples) : nlohmann::json(nullptr)},
+        {"last_submitted_samples", backend->lastDirectRtSamplesPerFrame()}};
+}
+
 Result setRayGpuTimingCapture(bool enabled) {
     auto* backend = timingBackend();
     if (!backend) {

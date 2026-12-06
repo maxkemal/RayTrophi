@@ -573,6 +573,18 @@ public:
         });
     }
 
+    template <class Fn>
+    void forEachStorageColumn(Fn&& fn) {
+        FluidParticles unused;
+        forEachColumnPair(*this, unused, [&](auto& col, auto&) { fn(col); });
+    }
+
+    template <class Fn>
+    void forEachStorageColumn(Fn&& fn) const {
+        FluidParticles unused;
+        forEachColumnPair(*this, unused, [&](const auto& col, auto&) { fn(col); });
+    }
+
 private:
     // The one list of per-particle arrays the copy paths visit (see compact).
     template <class Self, class Other, class Fn>

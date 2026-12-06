@@ -16,7 +16,8 @@ layout(binding = 4, rgba16f) uniform readonly image2D motionImage;
 layout(binding = 5, rgba32f) uniform readonly image2D previousColor;
 layout(binding = 6, rgba32f) uniform image2D nextColor;
 layout(binding = 7, rgba32f) uniform readonly image2D previousMoments;
-layout(binding = 8, rgba32f) uniform writeonly image2D nextMoments;
+// xy: luminance moments; z: history length; w: local shading change confidence.
+layout(binding = 8, rgba32f) uniform image2D nextMoments;
 layout(binding = 9, rgba32f) uniform readonly image2D inputWork;
 layout(binding = 10, rgba32f) uniform writeonly image2D outputWork;
 layout(std430, binding = 12) buffer Statistics {
@@ -213,6 +214,62 @@ bool consistentTap(uvec4 cur, vec3 curN, float footprint, uvec4 prev) {
            length(d) < 3.0 * footprint + floatEps;
 }
 
+float relativeLightChange(float current, float history) {
+    return (current - history) / max(max(current, history), 0.05);
+}
+
+// Geometry can reproject correctly while the light on it has moved. Look for
+// a coherent same-surface change before shortening history, so one noisy ray
+// does not discard it. Both lighting up and darkening matter for shadow edges.
+float shadingChange(ivec2 p, uvec4 surface, vec4 motion, float current,
+                    float history, vec2 oldMoments) {
+    uint material = surface.w & 0xFFFFu;
+    if (material == MISS_MATERIAL || motion.w >= 0.5 || motion.z >= 0.5) {
+        return 0.0;
+    }
+    float gloss = clamp(4.0 * motion.w, 0.0, 1.0);
+    float delta = relativeLightChange(current, history);
+    float threshold = mix(0.42, 0.23, gloss);
+    if (abs(delta) <= threshold) {
+        return 0.0;
+    }
+    float sigma = sqrt(max(oldMoments.y - oldMoments.x * oldMoments.x, 0.0));
+    threshold += min(0.16, 0.2 * sigma / max(max(current, history), 0.05));
+    if (abs(delta) <= threshold) {
+        return 0.0;
+    }
+
+    const ivec2 steps[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+    float direction = sign(delta);
+    vec3 surfaceNormal = recordNormal(surface.w);
+    int agreement = 0;
+    for (int i = 0; i < 4; ++i) {
+        ivec2 q = p + steps[i];
+        if (!onScreen(q)) continue;
+        uvec4 neighbor = currentRecord(q);
+        if ((neighbor.w & 0xFFFFu) != material ||
+            dot(recordNormal(neighbor.w), surfaceNormal) < 0.85) {
+            continue;
+        }
+        vec4 neighborMotion = imageLoad(motionImage, q);
+        if (neighborMotion.w >= 0.5 || neighborMotion.z >= 0.5) continue;
+        ivec2 previous = ivec2(floor(vec2(q) + 0.5 + neighborMotion.xy));
+        if (!onScreen(previous) || (previousRecord(previous).w & 0xFFFFu) != material) continue;
+        vec4 prior = imageLoad(previousColor, previous);
+        if (prior.a < 1.0) continue;
+        float neighborDelta = relativeLightChange(dot(illumination(q), LUMA), dot(prior.rgb, LUMA));
+        if (direction * neighborDelta > 0.6 * threshold) {
+            ++agreement;
+            if (agreement == 2) break;
+        }
+    }
+    if (agreement < 2) {
+        // A narrow, glossy highlight can have only one agreeing neighbor.
+        if (agreement == 0 || gloss < 0.65 || abs(delta) < 0.65) return 0.0;
+    }
+    return smoothstep(threshold, min(threshold + 0.30, 1.0), abs(delta));
+}
+
 // Firefly clamp for a sample that starts a new history: luminance above the
 // neighbourhood mean + k sigma is scaled down (hue kept). Same-material
 // neighbours when there are enough, so a silhouette pixel is not judged
@@ -312,13 +369,14 @@ void temporal(ivec2 p) {
             // Reactive SDF/fog pixels did not record reusable history. A newly
             // exposed background (notably sky with material 0xFFFF) must not
             // borrow their colour just because the packed material IDs match.
-            if (imageLoad(previousMoments, q).z < 1.0) continue;
+            vec4 tapMoments = imageLoad(previousMoments, q);
+            if (tapMoments.z < 1.0) continue;
             bool ok = (raygenAccepted && q == raygenTap) ||
                       consistentTap(cur, curN, footprint, previousRecord(q));
             if (!ok) continue;
             float w = (corner[i].x == 1 ? f.x : 1.0 - f.x) * (corner[i].y == 1 ? f.y : 1.0 - f.y);
             history += imageLoad(previousColor, q).rgb * w;
-            old += imageLoad(previousMoments, q) * w;
+            old += tapMoments * w;
             weightSum += w;
         }
         if (weightSum > 1e-3) {
@@ -334,11 +392,12 @@ void temporal(ivec2 p) {
                 for (int x = -1; x <= 1; ++x) {
                     ivec2 q = raygenTap + ivec2(x, y);
                     if (!onScreen(q)) continue;
-                    if (imageLoad(previousMoments, q).z < 1.0) continue;
+                    vec4 tapMoments = imageLoad(previousMoments, q);
+                    if (tapMoments.z < 1.0) continue;
                     if (!(raygenAccepted && q == raygenTap) &&
                         !consistentTap(cur, curN, footprint, previousRecord(q))) continue;
                     history += imageLoad(previousColor, q).rgb;
-                    old += imageLoad(previousMoments, q);
+                    old += tapMoments;
                     hits += 1.0;
                 }
             }
@@ -359,15 +418,24 @@ void temporal(ivec2 p) {
         current = clampFirefly(p, current, material);
     }
     float lum = dot(current, LUMA);
+    float change = found && n > 1.0
+        ? shadingChange(p, cur, mv, lum, dot(history, LUMA), old.xy)
+        : 0.0;
     vec4 moments = vec4(lum, lum * lum, 1.0, 0.0);
     vec3 color = current;
     if (found) {
-        float alpha = max(1.0 / n, mv.z);
+        n = mix(n, min(n, 2.0), change);
+        float alpha = max(max(1.0 / n, mv.z), 0.75 * change);
         color = mix(history, current, alpha);
         moments.xy = mix(old.xy, vec2(lum, lum * lum), alpha);
+        // A confirmed lighting step is not temporal sample noise.
+        float shift = lum - old.x;
+        moments.y = max(moments.x * moments.x,
+            moments.y - change * alpha * (1.0 - alpha) * shift * shift);
         moments.z = n;
     }
-    moments.w = max(moments.y - moments.x * moments.x, 0.0);
+    float variance = max(moments.y - moments.x * moments.x, 0.0);
+    moments.w = change;
     if (mv.z >= 0.9) {
         // Zero is an explicit invalid-history marker, consumed by both tap
         // searches and the camera-stop bridge. Preserve current-frame colour.
@@ -375,7 +443,7 @@ void temporal(ivec2 p) {
     }
     imageStore(nextColor, p, vec4(color, moments.z));
     imageStore(nextMoments, p, moments);
-    imageStore(outputWork, p, vec4(color, moments.w));
+    imageStore(outputWork, p, vec4(color, variance));
     historyCounts[gl_LocalInvocationIndex] = uint(moments.z);
 }
 
@@ -393,6 +461,9 @@ void storeAtrous(ivec2 p, vec4 filtered) {
         float historyLength = prevHist.a;
         float fb = clamp((4.0 - historyLength) * 0.25, 0.0, 1.0);
         if (fb > 0.001) {
+            // A shading change shortened history on a tracked surface.
+            // Avoid feeding the blurred edge back as if it were a disocclusion.
+            fb *= 1.0 - imageLoad(nextMoments, p).w;
             imageStore(nextColor, p, vec4(mix(prevHist.rgb, filtered.rgb, fb), historyLength));
         }
     }
@@ -458,9 +529,13 @@ void main() {
         float historyLength = imageLoad(nextColor, p).a;
         // Still frame: the spatial spread of the accumulated mean is its noise
         // (plus real lighting detail, which the edge stops keep).
-        float variance = (pc.historyFlags & SVGF_STATIC) != 0u ? spatial :
-            historyLength < 4.0 ?
-            max(center.a, spatial * 4.0 / max(historyLength, 1.0)) : center.a;
+        float variance = center.a;
+        if ((pc.historyFlags & SVGF_STATIC) != 0u) {
+            variance = spatial;
+        } else if (historyLength < 4.0) {
+            float bootstrap = max(center.a, spatial * 4.0 / max(historyLength, 1.0));
+            variance = mix(bootstrap, center.a, imageLoad(nextMoments, p).w);
+        }
         imageStore(outputWork, p, vec4(center.rgb, variance));
         return;
     }

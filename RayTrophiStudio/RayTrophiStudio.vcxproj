@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|ARM">
@@ -433,6 +433,7 @@
     <ClInclude Include="source\include\Fluid\MatterGpuPartition.h" />
     <ClInclude Include="source\include\Fluid\MatterGpuRuntime.h" />
     <ClInclude Include="source\include\Fluid\MatterGpuParticleLease.h" />
+    <ClInclude Include="source\include\Fluid\MatterDeviceResidency.h" />
     <ClInclude Include="source\include\Fluid\MatterGpuModelView.h" />
     <ClInclude Include="source\include\Fluid\MatterMixedStep.h" />
     <ClInclude Include="source\include\Fluid\MatterMacContact.h" />
@@ -569,6 +570,28 @@
     <ClCompile Include="source\src\UI\SimulationTransport.cpp" />
     <ClCompile Include="source\src\Api\RtApiSimulationTransport.cpp" />
     <ClCompile Include="source\src\Api\RtIpcSimulationTransport.cpp" />
+    <ClInclude Include="source\include\Physics\SimDomainScheduler.h" />
+    <ClCompile Include="source\src\Physics\SimDomainScheduler.cpp" />
+    <ClCompile Include="source\src\Game\GameDomainFocus.cpp" />
+    <ClInclude Include="source\include\Api\SimRuntimeApi.h" />
+    <ClCompile Include="source\src\Api\RtApiSimRuntime.cpp" />
+    <ClCompile Include="source\src\Api\RtApiSimProbe.cpp" />
+    <ClCompile Include="source\src\Physics\Fluid\DomainProbe.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcSimProbe.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcSimRuntime.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonSimRuntime.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonSimProbe.cpp" />
+    <ClInclude Include="source\include\Api\SimProbeApi.h" />
+    <ClInclude Include="source\src\Api\RtSimProbe.h" />
+    <ClInclude Include="source\include\Fluid\DomainProbe.h" />
+    <ClInclude Include="source\src\Api\RtSimRuntime.h" />
+    <ClInclude Include="source\include\Fluid\DomainOutcome.h" />
+    <ClCompile Include="source\src\Physics\Fluid\DomainOutcome.cpp" />
+    <ClInclude Include="source\include\Api\SimOutcomeApi.h" />
+    <ClInclude Include="source\src\Api\RtSimOutcome.h" />
+    <ClCompile Include="source\src\Api\RtApiSimOutcome.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcSimOutcome.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonSimOutcome.cpp" />
     <ClCompile Include="source\src\Api\RtPythonSimulationTransport.cpp" />
     <ClInclude Include="source\include\UI\SimulationTransport.h" />
     <ClInclude Include="source\include\Fluid\MatterCacheRestore.h" />
@@ -585,6 +608,7 @@
     <ClCompile Include="source\src\Physics\Fluid\MatterModelBatch.cpp" />
     <ClCompile Include="source\src\Physics\Fluid\MatterGpuPartition.cpp" />
     <ClCompile Include="source\src\Physics\Fluid\MatterMpmSleep.cpp" />
+    <ClCompile Include="source\src\Physics\Fluid\MatterDeviceResidency.cpp" />
     <ClCompile Include="source\src\Physics\Fluid\MatterGpuModelView.cpp" />
     <ClCompile Include="source\src\Physics\Fluid\MatterMixedStep.cpp" />
     <ClCompile Include="source\src\Physics\Fluid\MatterMacContact.cpp" />
@@ -990,6 +1014,7 @@
     <ClInclude Include="source\src\Api\RtPythonGrainGenerator.h" />
     <ClCompile Include="source\src\UI\GrainGeneratorUI.cpp" />
     <ClCompile Include="source\src\UI\GameDesignUI.cpp" />
+    <ClCompile Include="source\src\UI\GameIdentityUI.cpp" />
     <ClCompile Include="source\src\UI\PlayTransportBar.cpp" />
     <ClInclude Include="source\include\UI\PlayTransportBar.h" />
     <ClInclude Include="source\include\UI\PlaytestDebugOverlay.h" />
@@ -997,6 +1022,8 @@
     <ClCompile Include="source\src\UI\AiActionCardUI.cpp" />
     <ClCompile Include="source\src\UI\PlaytestDebugOverlay.cpp" />
     <ClCompile Include="source\src\UI\GameToolsUI.cpp" />
+    <ClCompile Include="source\src\UI\InputMapPanel.cpp" />
+    <ClInclude Include="source\include\UI\InputMapPanel.h" />
     <ClInclude Include="source\include\UI\GameToolsUI.h" />
     <ClCompile Include="source\src\UI\AuthoringKit.cpp" />
     <ClInclude Include="source\include\UI\AuthoringKit.h" />
@@ -1006,6 +1033,12 @@
     <ClInclude Include="source\include\UI\ImagePreview.h" />
     <ClCompile Include="source\src\UI\PrefabBlueprintPanel.cpp" />
     <ClCompile Include="source\src\UI\MapNpcAuthoringPanel.cpp" />
+    <ClCompile Include="source\src\UI\AndroidReleasePanel.cpp" />
+    <ClCompile Include="source\src\Api\RtApiAndroidRelease.cpp" />
+    <ClInclude Include="source\include\UI\AndroidReleasePanel.h" />
+    <ClInclude Include="source\include\Api\RtApiAndroidRelease.h" />
+    <ClInclude Include="source\include\Api\RtApiPackageProcess.h" />
+    <ClInclude Include="source\include\Game\AndroidReleaseProfile.h" />
     <ClInclude Include="source\include\UI\PrefabBlueprintPanel.h" />
     <ClInclude Include="source\include\UI\MapNpcAuthoringPanel.h" />
     <ClCompile Include="source\src\UI\HudCanvasEditorUI.cpp" />
@@ -1018,6 +1051,10 @@
     <ClInclude Include="source\include\UI\LogicNodeGraphUI.h" />
     <ClCompile Include="source\src\UI\OutlinerPanel.cpp" />
     <ClInclude Include="source\include\UI\OutlinerPanel.h" />
+    <ClCompile Include="source\src\UI\ObjectRenamePopup.cpp" />
+    <ClInclude Include="source\include\UI\ObjectRenamePopup.h" />
+    <ClCompile Include="source\src\UI\OutlinerSmartView.cpp" />
+    <ClInclude Include="source\include\UI\OutlinerSmartView.h" />
     <ClCompile Include="source\src\UI\EntityInspectorPanel.cpp" />
     <ClInclude Include="source\include\UI\EntityInspectorPanel.h" />
   </ItemGroup>
@@ -2063,6 +2100,7 @@
     <ClCompile Include="source\src\Template\TemplateLoader.cpp" />
     <ClCompile Include="source\src\Template\TemplateRecipeStage.cpp" />
     <ClCompile Include="source\src\Template\TemplateSession.cpp" />
+    <ClCompile Include="source\src\Template\TemplateBundle.cpp" />
     <ClCompile Include="source\src\Template\TemplateUiStateAdapter.cpp" />
     <ClCompile Include="source\src\Template\StartupPreferences.cpp" />
     <ClCompile Include="source\src\Template\UserTemplateManager.cpp" />
@@ -2287,12 +2325,14 @@
     <ClCompile Include="source\src\Input\BodyProxy.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRigMath.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRig.cpp" />
+    <ClCompile Include="source\src\Input\PerceptionState.cpp" />
     <ClCompile Include="source\src\Api\RtApiExternalBody.cpp" />
     <ClCompile Include="source\src\Api\RtPythonExternalBody.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClInclude Include="source\include\Input\ExternalBodyRigMath.h" />
     <ClInclude Include="source\include\Input\ExternalBodyRig.h" />
+    <ClInclude Include="source\include\Input\PerceptionState.h" />
     <ClInclude Include="source\include\Api\RtApiExternalBody.h" />
     <ClInclude Include="source\include\Api\RtApiCharacter.h" />
     <ClInclude Include="source\include\UI\CharacterLifecycleUI.h" />
@@ -2312,12 +2352,16 @@
     <ClCompile Include="source\src\Game\GameRules.cpp" />
     <ClCompile Include="source\src\Game\GameRulesV2.cpp" />
     <ClCompile Include="source\src\Game\GameDesign.cpp" />
+    <ClCompile Include="source\src\Game\InputMap.cpp" />
+    <ClInclude Include="source\include\Game\InputMap.h" />
+    <ClInclude Include="source\include\Api\RtApiInputMap.h" />
     <ClCompile Include="source\src\Game\GameDesignEditCommand.cpp" />
     <ClCompile Include="source\src\Game\GameCoreActionsWorld.cpp" />
     <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Game\GameSession.cpp" />
     <ClCompile Include="source\src\Game\GameRuntime.cpp" />
     <ClCompile Include="source\src\Game\GameFlow.cpp" />
+    <ClCompile Include="source\src\Game\GameIdentity.cpp" />
     <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp" />
     <ClCompile Include="source\src\Game\HudCanvas.cpp" />
     <ClCompile Include="source\src\Game\SurfaceQuery.cpp" />
@@ -2338,6 +2382,10 @@
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="source\src\Core\PlayerCameraMatch.cpp" />
+    <ClCompile Include="source\src\Core\SceneObjectRename.cpp" />
+    <ClInclude Include="source\include\Core\SceneObjectRename.h" />
+    <ClCompile Include="source\src\Core\SceneOutlinerState.cpp" />
+    <ClInclude Include="source\include\Core\SceneOutlinerState.h" />
     <ClCompile Include="source\src\Core\FloorCameraPose.cpp" />
     <ClCompile Include="source\src\Core\PlayerOperator.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -2349,6 +2397,9 @@
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorCameraUI.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\PlayerOperatorMultisensorUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorKidUI.cpp">
@@ -2374,6 +2425,8 @@
     <ClCompile Include="source\src\Paint\BalloonEffects.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonEffects.cpp')" />
     <ClCompile Include="source\src\Paint\BalloonPaintDemo.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonPaintDemo.cpp')" />
     <ClCompile Include="source\src\Paint\BalloonGiftBox.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonGiftBox.cpp')" />
+    <ClCompile Include="source\src\Paint\BalloonParkBirds.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonParkBirds.cpp')" />
+    <ClCompile Include="source\src\Paint\BalloonParkButterflies.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonParkButterflies.cpp')" />
     <ClCompile Include="source\src\Paint\BalloonParkLife.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonParkLife.cpp')" />
     <ClCompile Include="source\src\Paint\PaintGameModule.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintGameModule.cpp')" />
     <ClCompile Include="source\src\Paint\PaintPlayerInput.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintPlayerInput.cpp')">
@@ -2665,6 +2718,14 @@
     <ClCompile Include="source\src\Blueprint\BlueprintExporter.cpp" />
     <ClCompile Include="source\src\Blueprint\BlueprintYaml.cpp" />
     <ClCompile Include="source\src\Prefab\PrefabRegistry.cpp" />
+    <ClCompile Include="source\src\Prefab\LinkedPrefab.cpp" />
+    <ClInclude Include="source\include\Prefab\LinkedPrefab.h" />
+    <ClInclude Include="source\include\Api\RtApiLinkedPrefab.h" />
+    <ClCompile Include="source\src\UI\LinkedPrefabPanel.cpp" />
+    <ClInclude Include="source\include\UI\LinkedPrefabPanel.h" />
+    <ClCompile Include="source\src\UI\ModuleInspectorUI.cpp" />
+    <ClInclude Include="source\include\UI\ModuleInspectorUI.h" />
+    <ClInclude Include="source\include\Game\ModuleInspector.h" />
     <ClCompile Include="source\src\Prefab\PrefabLibrary.cpp" />
     <ClCompile Include="source\src\UI\MeshEditToolDock.cpp" />
     <ClCompile Include="source\src\Api\RtIpcMeshTools.cpp" />
@@ -3355,6 +3416,7 @@
     </ClCompile>
     <ClInclude Include="source\include\Fluid\MatterAudioTelemetry.h" />
     <None Include="source\shaders\sim_audio_gas_flow.comp" />
+    <None Include="source\shaders\sim_domain_probe.comp" />
     <ClCompile Include="source\src\Scene\AudioClips.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>

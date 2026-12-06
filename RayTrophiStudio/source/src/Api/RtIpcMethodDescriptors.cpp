@@ -3030,6 +3030,23 @@ static const MethodDescriptor desc_forcefield_types = {
 };
 static const MethodRegistration reg_forcefield_types(desc_forcefield_types);
 
+static const MethodParam params_game_android_release[] = {
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_game_android_release = {
+    "game.android_release", "game",
+    "Author or run the Android store signing and package profile in Windows Studio",
+    "status returns the project profile, signing environment readiness and last job. validate/configure take config.profile {title,application_id,version_code,version_name,format,abi,keystore,alias,scenes,max_texture}, or null to clear. Configure is undoable. Scenes are ordered project-relative RTP paths; the first is the startup scene. Save the project before preflight or build. Format apk|aab|both and ABI arm64|x86_64|both. Preflight and build are asynchronous; status returns result artifacts and job log. Signing passwords are read from Studio's process environment.",
+    "write", "SceneWrite|FilesRead|FilesWrite", false, "any",
+    "game|android|release",
+    "game.build_package|project.save",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_android_release, 2,
+    true
+};
+static const MethodRegistration reg_game_android_release(desc_game_android_release);
+
 static const MethodParam params_game_blackboard[] = {
     {"config", "object", false, "", nullptr, nullptr, nullptr, false},
     {"operation", "string", false, "", "status", nullptr, "string", false},
@@ -3053,7 +3070,7 @@ static const MethodParam params_game_build_package[] = {
 static const MethodDescriptor desc_game_build_package = {
     "game.build_package", "game",
     "Preflight or build a standalone RayTrophiPlayer distribution via scripts/package_player.ps1",
-    "Studio-only. Accepts scene_path (defaults to current saved .rtp), scene_name, zip (default false), and preflight_only (default false). Outputs to canonical dist/RayTrophiPlayer.",
+    "Windows Studio only. config.operation: status returns profile and last job; configure takes profile {title,version,scenes} or null. scenes is an ordered list of unique RTP paths relative to the saved project folder; the first starts in Player. Save after configure. preflight and build start a background job; poll status until succeeded or failed. build accepts zip:true. test launches a separate Player process with the saved startup scene and returns pid. Outputs to canonical dist/RayTrophiPlayer. Omitting operation preserves synchronous single-scene scene_path, scene_name, zip and preflight_only.",
     "write", "SceneWrite", false, "any",
     "game|build|package",
     "project.save|game.playtest",
@@ -3112,6 +3129,23 @@ static const MethodDescriptor desc_game_delete_progress = {
 };
 static const MethodRegistration reg_game_delete_progress(desc_game_delete_progress);
 
+static const MethodParam params_game_identity[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_identity = {
+    "game.identity", "game",
+    "Manage the stable game ID and the portable scene catalog",
+    "status returns identity, game_id and the current scene_id. validate and configure accept config.identity {game_id, scenes:[{id,path}]}. IDs are lowercase ASCII slugs and paths are relative to the owner RTP. Configure in Studio and save the startup RTP. The packaged catalog is read-only in Player.",
+    "write", "SceneWrite", false, "any",
+    "game|identity",
+    "game.build_package|game.save_progress|game.load_progress",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_identity, 2,
+    true
+};
+static const MethodRegistration reg_game_identity(desc_game_identity);
+
 static const MethodParam params_game_input_inject[] = {
     {"config", "any", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -3127,6 +3161,23 @@ static const MethodDescriptor desc_game_input_inject = {
     true
 };
 static const MethodRegistration reg_game_input_inject(desc_game_input_inject);
+
+static const MethodParam params_game_input_map[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_input_map = {
+    "game.input_map", "game",
+    "Inspect, validate or author the project's digital Input Map",
+    "status returns {actions,active,gamepads,last_mapped_key_down}. last_mapped_key_down is null until the mapper sees a non-repeat down for an authored binding, then {key,action,blocked,synthetic}; applying or clearing the map resets it. validate/configure take config.actions, an array of {id,bindings}. Binding forms: {device:keyboard,key:SDL scancode name}, {device:gamepad,button:SDL button name}, {device:gamepad_axis,axis:SDL axis name,direction:-1|1,threshold:0.15..0.95}, {device:touch,rect:[left,top,width,height]} with normalized window coordinates. Duplicate controls and intersecting touch rectangles are rejected. Configure is undoable in Studio outside Playtest; save the RTP to persist. Player supports status/validate and tap_key {key}, which queues a synthetic tap for a currently bound physical key through the Player input loop and respects its UI capture. Bound actions emit input.pressed/released events with target=action ID.",
+    "write", "SceneWrite", false, "any",
+    "game|input|map",
+    "game.rules_v2|game.session|game.post_event",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_input_map, 2,
+    true
+};
+static const MethodRegistration reg_game_input_map(desc_game_input_map);
 
 static const MethodParam params_game_inspector_workspace[] = {
     {"mode", "string", true, "", nullptr, "['scene_world', 'terrain_environment', 'lookdev_hair_paint', 'sim_physics', 'gameplay_ui']", "string", false},
@@ -3147,7 +3198,7 @@ static const MethodRegistration reg_game_inspector_workspace(desc_game_inspector
 static const MethodDescriptor desc_game_list_progress = {
     "game.list_progress", "game",
     "List saved progress slots with version, scene and timestamp",
-    "Returns {slots[{slot,valid,version?,scene?,saved_at?}],directory}. valid=false marks a file that is not parseable JSON. Read only.",
+    "Returns {slots[{slot,valid,version?,scene?,scene_id?,saved_at?,error?}],directory}. The list validates the save data and checks v2 scene IDs against the current game catalog.",
     "read", "Read", false, "any",
     "game|list|progress",
     nullptr,
@@ -3163,7 +3214,7 @@ static const MethodParam params_game_load_progress[] = {
 static const MethodDescriptor desc_game_load_progress = {
     "game.load_progress", "game",
     "Restore the Blackboard persistent scope from a progress slot and queue its scene when it differs",
-    "slot (required). Corrupt JSON, wrong version or an invalid value is an error and leaves the Blackboard untouched. If the saved scene differs from the open project a scene.load is requested (Player loads it; Studio reports deferred_in_studio under scene_load); a missing scene file fails before any variable is restored. Returns {slot,variables,saved_at,scene_load}. Same Rules v2 action: game.load {slot}.",
+    "slot (required). Corrupt JSON, wrong version or an invalid value is an error and leaves the Blackboard untouched. If the saved scene differs from the open project a scene.load is requested (Player loads it; Studio reports deferred_in_studio under scene_load); a missing scene fails before any variable is restored. A queued resume commits its variables after the target has opened in Player. Returns {slot,variables,saved_at,scene_load,game_id?,scene_id?}. Same Rules v2 action: game.load {slot}.",
     "write", "FilesRead|SceneWrite", false, "any",
     "game|load|progress|persistent",
     nullptr,
@@ -3334,8 +3385,8 @@ static const MethodParam params_game_save_progress[] = {
 };
 static const MethodDescriptor desc_game_save_progress = {
     "game.save_progress", "game",
-    "Write the Blackboard persistent scope and scene path to a progress slot (separate from the project file)",
-    "slot (required) must match ^[A-Za-z0-9_-]{1,32}$. File: SDL_GetPrefPath(RayTrophi, <project stem>)/saves/<slot>.json, written via temp file + rename, schema version 1. Returns {slot,path,version,variables,scene}. Same Rules v2 action: game.save {slot}.",
+    "Write the Blackboard persistent scope and scene identity to a progress slot (separate from the project file)",
+    "slot (required) must match ^[A-Za-z0-9_-]{1,32}$. Identified games save schema v2 game_id and scene_id in their game-wide preference folder. Identity-free projects use legacy v1. The slot is replaced atomically. Returns {slot,path,version,variables,scene,game_id?,scene_id?}. Same Rules v2 action: game.save {slot}.",
     "write", "FilesWrite", false, "any",
     "game|save|progress|persistent",
     nullptr,
@@ -3352,7 +3403,7 @@ static const MethodParam params_game_script[] = {
 static const MethodDescriptor desc_game_script = {
     "game.script", "game",
     "Load, inspect, or run sandboxed Lua-style runtime gameplay scripts",
-    "Operations: status, load (source), run (source), clear, set_enabled (enabled). Supports on_tick(dt) and on_event(event, target, value) with built-in get_var, set_var, toast, post_event, npc_set_goal, npc_set_state, log. Works identically in Studio Playtest, Windows Player, and Android Player.",
+    "Operations: status, load (source), run (source), clear, set_enabled (enabled). In Studio load/clear/set_enabled edit the undoable RTP gameplay_script section outside Playtest. Save the project to keep it. Player loads the authored script when opening a scene; its IPC edits are session-local. status includes authored. run evaluates a transient snippet. Source limit is 64 KiB. World-mutating built-ins belong in on_tick(dt) or on_event(event, target, value), outside source initialization.",
     "write", "SceneWrite", false, "any",
     "game|script",
     "game.rules_v2|game.blackboard|game.npc",
@@ -3368,8 +3419,8 @@ static const MethodParam params_game_session[] = {
 };
 static const MethodDescriptor desc_game_session = {
     "game.session", "game",
-    "Configure, start, stop, reset or read the shared paint-room session",
-    "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), coverage_goal 0.001..1 (0.65), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only.",
+    "Control game sessions and edit project module Inspector settings",
+    "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), coverage_goal 0.001..1 (0.65), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only. module_inspector.status takes an empty config and lists enabled Inspector modules with id, label, typed fields, available, values and message. Studio module_inspector.configure takes {module,values} and atomically applies a validated patch of module-defined fields, with undo/redo and persistence through the module's existing RTP sections. Player supports status only for Inspector operations.",
     "write", "SceneWrite", false, "any",
     "game|session",
     "game.rules|game.post_event|input.set_body_poses|paint.wet_coverage",
@@ -4193,6 +4244,19 @@ static const MethodDescriptor desc_hair_update = {
 };
 static const MethodRegistration reg_hair_update(desc_hair_update);
 
+static const MethodDescriptor desc_hud_apply_template = {
+    "hud.apply_template", "hud",
+    "Append the editable player menu template as one undoable Studio operation",
+    "The player_menu template adds main, pause, and settings widgets with safe-area positioning. A conflicting widget ID rejects the entire operation. Save the project to persist the widgets in RTP.",
+    "write", "SceneWrite", false, "any",
+    "hud|apply|template",
+    "hud.status|hud.menu|project.save",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_hud_apply_template(desc_hud_apply_template);
+
 static const MethodDescriptor desc_hud_clear = {
     "hud.clear", "hud",
     nullptr,
@@ -4218,6 +4282,19 @@ static const MethodDescriptor desc_hud_configure = {
     false
 };
 static const MethodRegistration reg_hud_configure(desc_hud_configure);
+
+static const MethodDescriptor desc_hud_menu = {
+    "hud.menu", "hud",
+    "Run an action on the active player menu page",
+    "Actions: start, continue, resume, pause, settings, back, toggle_hud. Starting from the main menu emits hud.started with target start. Continue loads the checkpoint slot from the main menu. Returns HUD status with the resulting page and gameplay HUD setting. Actions are available only on the matching page; invalid actions leave state unchanged. Runtime state is reset when opening a project.",
+    "write", "SceneWrite", false, "any",
+    "hud|menu",
+    "hud.status|hud.apply_template",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_hud_menu(desc_hud_menu);
 
 static const MethodDescriptor desc_hud_remove_widget = {
     "hud.remove_widget", "hud",
@@ -4253,7 +4330,7 @@ static const MethodParam params_hud_status[] = {
 static const MethodDescriptor desc_hud_status = {
     "hud.status", "hud",
     "Read HUD widgets and optionally resolve live bindings and layout",
-    "With canvas_size, preview contains each widget's id, rect [x,y,width,height], Blackboard visibility, resolved text, and progress fraction when applicable. A draft widget is validated without modifying authored HUD state. message_time_s optionally samples toast opacity, vertical slide, and scale from 0 to 3 seconds.",
+    "Returns the authored widgets and transient menu {page,gameplay_hud}. With canvas_size, preview returns each widget's id, rect [x,y,width,height], visibility, safe-area containment, resolved text and progress fraction where applicable. The safe_rect [x,y,width,height] uses at least 5 percent per edge. safe_insets [left,top,right,bottom] simulates additional device margins in logical pixels. menu_page gameplay|main|pause|settings selects the preview without changing the runtime page. A draft widget is validated without modifying authored state. message_time_s samples toast transitions from 0 to 3 seconds.",
     "read", "Read", false, "any",
     "hud|status",
     nullptr,
@@ -7220,6 +7297,35 @@ static const MethodDescriptor desc_particle_step = {
 };
 static const MethodRegistration reg_particle_step(desc_particle_step);
 
+static const MethodParam params_perception_set_streams[] = {
+    {"config", "object", false, "Optional partial update object of perception stream/topology fields", "{}", nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_perception_set_streams = {
+    "perception.set_streams", "perception",
+    "Configure or update perception stream, representation, and runtime topology state (partial update)",
+    "Accepts config object (or top-level fields) with any of: want_skeleton (bool), want_card (bool), card_max_side (int 64..1024), card_fps (int 1..60), representation (card|avatar|proxy_only|hybrid), topology (offline|local|remote), connected (bool), camera_count (int 0..4), kinds (array<=4 of rgb|rgbd), has_depth (bool), supports_card (bool), hero_camera_id (string), remote_host (string), skeleton_fps (number>=0), card_fps_actual (number>=0). Empty object only reads. Atomic: invalid fields change nothing.",
+    "write", "SceneWrite", false, "any",
+    "perception|set|streams|camera|stream|configure|representation|topology",
+    "perception.status|input.body_proxy_config",
+    nullptr, nullptr, nullptr, nullptr,
+    params_perception_set_streams, 1,
+    true
+};
+static const MethodRegistration reg_perception_set_streams(desc_perception_set_streams);
+
+static const MethodDescriptor desc_perception_status = {
+    "perception.status", "perception",
+    "Read the current multi-camera perception stream, representation, and topology state",
+    "Returns want_skeleton, want_card, derived stream_mode (skeleton_and_card|skeleton_only|card_only|disabled), card_max_side, card_fps, representation (card|avatar|proxy_only|hybrid), topology (offline|local|remote), connected, camera_count, kinds (rgb|rgbd), has_depth, supports_card, hero_camera_id, remote_host, skeleton_fps, and card_fps_actual. The cards object reports max_cards (tracked capacity), active_track_ids (fresh tracked cards), and drawn_track_ids (tracked cards submitted in the latest visible overlay).",
+    "read", "Read", false, "any",
+    "perception|status|camera|stream|skeleton|card|topology",
+    "perception.set_streams|input.body_poses|input.body_proxies",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_perception_status(desc_perception_status);
+
 static const MethodParam params_perf_get[] = {
     {"name", "string", true, "", nullptr, nullptr, "string", false},
 };
@@ -7922,7 +8028,7 @@ static const MethodParam params_player_operator[] = {
 static const MethodDescriptor desc_player_operator = {
     "player.operator", "player",
     "Control the Player operator console services: library, cameras and player appearance",
-    "Player only; UI and Python rt.player.operator use this same service. operation: status; console.open (config.page: games|settings|display|audio|camera|players)/console.close/console.status (the operator console; returns {open,page}; on Android it is shown only when opened this way); launcher.status/show/select/exit (launcher.exit quits the app via SDL_QUIT; Android kid launcher, the visible library/loading/pause screens as values: status returns {screen: playing|library|loading|pause, games, selected_index, project, muted, phase/progress/error while loading}; show config.screen library|pause|playing; select config.index starts opening that library card exactly like a tap; the Android Back button toggles playing and pause; other platforms fail); language.status/set (set config.locale to a code from language.status.available; persists operator locale, no gameplay changes); game.settings.status/apply/save/preset/restore/clear_paint/renew_balloons (gameplay settings, local per-project profiles, draft presets, restore schedules authored scene reload); library.refresh/add/remove/open (path for add/remove/open); camera.refresh/configure/preview/start/stop (configure rotation 0|90|180|270 = degrees clockwise that make the picture upright; calibration, preview and tracking use the upright size; a device or rotation change drops the calibration, a new mode with the same picture shape rescales the saved corners, another shape drops it; the preview is letterboxed into 640x360 with the aspect kept); calibration.save (v2, docs/dev/PLAYER_BODY_ROOM_MAPPING.md: config corners {back_left, back_right, front_right, front_left: [u,v] unmirrored camera pixels; front = floor edge nearest the camera}, room_size [width, depth] 0.2..30 m, optional camera_pitch_degrees/camera_roll_degrees -90..90; room X left->right, Z back(0)->front; refuses front-not-below-back, swapped left/right and non-convex corners; v1 files are not ready); calibration.placement (per current project: mode auto|manual, center [x,z] and yaw_degrees imply manual, step_scale 1..2 stretches foot positions only, reset true = auto/1; auto follows the scene camera home pose - room front edge faces it, centre where it looks on the floor; refused while the camera runs); status adds room_placement {mode, center, yaw_degrees, step_scale, mirror, saved, auto_source}, play_area {center, size, yaw_degrees} while tracking (null otherwise), calibration_summary {room_size, corners, coverage, camera_pitch_degrees, camera_roll_degrees}; camera mirror is ONE mirror for preview, positions and cutout; camera status while tracking has people, rejected and outside (beyond the calibrated floor + 0.5 m); display.configure/monitor; audio.configure; avatar.bind; appearance.camera; game.start/stop/reset. config is an object; unknown fields/operations fail. Library scans are asynchronous, deduplicated, depth <=6, <=50000 entries per root, <=4096 projects and <=16 roots. library.open schedules project.open outside the UI frame. Camera uses stable Windows MF symbolic device IDs and native modes, never silently switches devices. Preview is shared-memory only. Stop is asynchronous; settings cannot change while a camera worker runs. Tracking requires floor calibration and packaged model/runtime. Camera appearance uses existing video_card; avatar.bind requires character/person_id and a prepared mapping or saved profile. Avatar binding uses the existing external-pose solver. Operator settings are local to player_operator.json. Mutation failures from file I/O or existing services can leave partial results; errors are reported. This multi-operation endpoint requires Admin, SceneWrite, FilesRead and FilesWrite capabilities, including for status. Camera match (2026-12-01, docs/dev/PLAYER_CAMERA_MATCH.md): calibration.camera_match {enabled?: bool, vfov_degrees?: 0 (estimate from the floor corners) or 20..110} - while tracking runs the scene camera takes the webcam's pose and vertical field of view, estimated from the saved floor calibration (homography, principal point = picture centre) and moved into the scene by the room placement (mirror and step_scale included); the game's authored camera is restored when the camera stops, matching is disabled or the game changes. Auto room placement keeps following the authored camera while matched. status adds camera_match {enabled, vfov_degrees, active, coverage, error, estimate {valid, error, focal_source, focal_px, vfov_degrees, position_room, forward_room, up_room, height_m, pitch_degrees, roll_degrees, depth_cm_per_px {back, front}}, issues [coverage_low (<30 % of the picture height), depth_coarse (> 3 cm per pixel at the back edge), pose_unknown, camera_height_implausible (outside 0.4..3.5 m: room size or corners do not match), fov_implausible, camera_tilted_sideways (> 8 deg roll)]} and card_light. appearance.card_light {value 0..1} sets and saves the camera card's scene light share (input.body_proxy_config card_ambient_tint).",
+    "Player only; UI and Python rt.player.operator use this same service. operation: status; console.open (config.page: games|settings|display|audio|camera|players)/console.close/console.status (the operator console; returns {open,page}; on Android it is shown only when opened this way); launcher.status/show/select/exit (launcher.exit quits the app via SDL_QUIT; Android kid launcher, the visible library/loading/pause screens as values: status returns {screen: playing|library|loading|pause, games, selected_index, project, muted, phase/progress/error while loading}; show config.screen library|pause|playing; select config.index starts opening that library card exactly like a tap; the Android Back button toggles playing and pause; other platforms fail); language.status/set (set config.locale to a code from language.status.available; persists operator locale, no gameplay changes); game.settings.status/apply/save/preset/restore/clear_paint/renew_balloons (gameplay settings, local per-project profiles, draft presets, restore schedules authored scene reload); library.refresh/add/remove/open (path for add/remove/open); camera.refresh/configure/preview/start/stop (configure rotation 0|90|180|270 = degrees clockwise that make the picture upright; calibration, preview and tracking use the upright size; a device or rotation change drops the calibration, a new mode with the same picture shape rescales the saved corners, another shape drops it; the preview is letterboxed into 640x360 with the aspect kept); calibration.save (v2, docs/dev/PLAYER_BODY_ROOM_MAPPING.md: config corners {back_left, back_right, front_right, front_left: [u,v] unmirrored camera pixels; front = floor edge nearest the camera}, room_size [width, depth] 0.2..30 m, optional camera_pitch_degrees/camera_roll_degrees -90..90; room X left->right, Z back(0)->front; refuses front-not-below-back, swapped left/right and non-convex corners; v1 files are not ready); calibration.placement (per current project: mode auto|manual, center [x,z] and yaw_degrees imply manual, step_scale 1..2 stretches foot positions only, reset true = auto/1; auto follows the scene camera home pose - room front edge faces it, centre where it looks on the floor; refused while the camera runs); status adds room_placement {mode, center, yaw_degrees, step_scale, mirror, saved, auto_source}, play_area {center, size, yaw_degrees} while tracking (null otherwise), calibration_summary {room_size, corners, coverage, camera_pitch_degrees, camera_roll_degrees}; camera mirror is ONE mirror for preview, positions and cutout; camera status while tracking has people, rejected and outside (beyond the calibrated floor + 0.5 m); display.configure/monitor; audio.configure; avatar.bind; appearance.camera; game.start/stop/reset. config is an object; unknown fields/operations fail. Library scans are asynchronous, deduplicated, depth <=6, <=50000 entries per root, <=4096 projects and <=16 roots. library.open schedules project.open outside the UI frame. Camera uses stable Windows MF symbolic device IDs and native modes, never silently switches devices. Preview is shared-memory only. Stop is asynchronous; settings cannot change while a camera worker runs. Tracking requires floor calibration and packaged model/runtime. Camera appearance uses existing video_card; avatar.bind requires character/person_id and a prepared mapping or saved profile. Avatar binding uses the existing external-pose solver. render.tone_mapping {mode: scene|agx|aces_fitted|uncharted|filmic|linear|reinhard} uses the Studio post service and saves an optional local Player override. scene clears the override and restores the current project view transform; a saved override survives project reloads. render.status returns tone_mapping {mode, active, scene}. render.color {ev_compensation?: -4..4, saturation?: 0..4, gamma?: 0.1..10} updates local Player display overrides without changing the authored RTP or exposure mode. Exclusive reset:true clears color and tone mapping overrides together. render.status.color returns {ev_compensation,gain,saturation,gamma,scene,saved}; gain is before metering. Player starts in Fast Raster. render.configure presentation_tier accepts automatic, fast_raster, hybrid_rayfusion_rt, or full_vulkan_rt for this session. presentation_tier, rt_shadow and probe_producer are transient. Legacy RT preferences are discarded at startup. Operator settings are local to player_operator.json. Mutation failures from file I/O or existing services can leave partial results; errors are reported. This multi-operation endpoint requires Admin, SceneWrite, FilesRead and FilesWrite capabilities, including for status. Camera match (2026-12-01, docs/dev/PLAYER_CAMERA_MATCH.md): calibration.camera_match {enabled?: bool, vfov_degrees?: 0 (estimate from the floor corners) or 20..110} - while tracking runs the scene camera takes the webcam's pose and vertical field of view, estimated from the saved floor calibration (homography, principal point = picture centre) and moved into the scene by the room placement (mirror and step_scale included); the game's authored camera is restored when the camera stops, matching is disabled or the game changes. Auto room placement keeps following the authored camera while matched. status adds camera_match {enabled, vfov_degrees, active, coverage, error, estimate {valid, error, focal_source, focal_px, vfov_degrees, position_room, forward_room, up_room, height_m, pitch_degrees, roll_degrees, depth_cm_per_px {back, front}}, issues [coverage_low (<30 % of the picture height), depth_coarse (> 3 cm per pixel at the back edge), pose_unknown, camera_height_implausible (outside 0.4..3.5 m: room size or corners do not match), fov_implausible, camera_tilted_sideways (> 8 deg roll)]} and card_light. appearance.card_light {value 0..1} sets and saves the camera card's scene light share (input.body_proxy_config card_ambient_tint).",
     "write", "Admin|SceneWrite|FilesRead|FilesWrite", false, "any",
     "player|operator|console|library|camera|avatar|configuration",
     "player.display|player.set_display|input.body_poses|anim.external_poses",
@@ -8175,6 +8281,23 @@ static const MethodDescriptor desc_prefab_instantiate = {
     true
 };
 static const MethodRegistration reg_prefab_instantiate(desc_prefab_instantiate);
+
+static const MethodParam params_prefab_linked[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_prefab_linked = {
+    "prefab.linked", "prefab",
+    "Author project-local linked prefab sources, instances and overrides",
+    "status returns sources [{id,members}] and instances [{id,source,source_missing,members:[{member,object,overridden,material_slots:[{slot,material,source_material,overridden}]}]}]. Member-level overridden reports the transform. Studio source_create uses {id,names} of 1–64 existing static flat meshes. instantiate uses {source,instance,offset?}. set_material uses {instance,member,slot,material} and assigns an existing project material by name to a zero-based source slot. apply/revert use {instance,kind?}, where kind is all (default), transform or material. Apply promotes overrides and updates inherited values in peers. Revert restores source values. unlink uses {instance} and keeps the scene geometry. Mutations are undoable and saved in the RTP. Player supports status.",
+    "write", "SceneWrite", false, "any",
+    "prefab|linked",
+    "prefab.instantiate|material.list|scene.set_transform|project.save|undo|redo",
+    nullptr, nullptr, nullptr, nullptr,
+    params_prefab_linked, 2,
+    true
+};
+static const MethodRegistration reg_prefab_linked(desc_prefab_linked);
 
 static const MethodDescriptor desc_prefab_list = {
     "prefab.list", "prefab",
@@ -8643,7 +8766,7 @@ static const MethodParam params_render_motion_stats[] = {
 static const MethodDescriptor desc_render_motion_stats = {
     "render.motion_stats", "render",
     "Motion AOV state per Vulkan device, and optionally one read-back summary of the RT or raster motion image",
-    "Contract (RT raygen and raster TAA alike): xy = previous-frame pixel position minus this pixel's centre, in pixels, y down; z = reactive (1 volume primary, 0.5 mostly transmissive primary, 0 otherwise; always 0 on raster); w = 1 when the history was rejected (first frame, off-screen, material/normal/position mismatch). RT: every dispatch is a frame; previous instance transforms apply only to the first dispatch after a TLAS build (object_motion_dispatches counts those). RT skinned_motion_dispatches counts traces with available prior skinned positions. Raster motion is written by its temporal pass while viewport TAA is enabled (raster_reason says why not). sample='rt'|'raster' does one synchronous GPU readback of the full image (stalls a frame) and returns rejected_fraction, reactive_fraction, mean_dx/mean_dy and mean/max motion over accepted pixels; those keys are ABSENT, not zero, when nothing was read. Expected on a still camera: mean_motion_px ~0 and rejected_fraction ~0 once history_valid. The motion of a sample includes only what moved between the last two dispatches - after the camera stops it returns to 0 within one dispatch. B3: raster is active only in Material/RayFusion with TAA; other modes refuse stale raster samples. raster_objects_available reports the global instance previous-model path, including GPU culling compaction. Per-mesh fallback is camera-only. B2 live stationary RT rejection was about 4 percent at thin jittered geometry edges; a zero-rejection threshold is not an acceptance criterion.",
+    "Contract (RT raygen and raster TAA alike): xy = previous-frame pixel position minus this pixel's centre, in pixels, y down; z = reactive (1 volume primary, 0.5 mostly transmissive primary, 0 otherwise; always 0 on raster); w > 0.5 indicates geometric history rejection (first frame, off-screen, material/normal/position mismatch); accepted RT pixels can carry a gloss guide in [0, 0.25] for SVGF. RT: every dispatch is a frame; previous instance transforms apply only to the first dispatch after a TLAS build (object_motion_dispatches counts those). RT skinned_motion_dispatches counts traces with available prior skinned positions. Raster motion is written by its temporal pass while viewport TAA is enabled (raster_reason says why not). sample='rt'|'raster' does one synchronous GPU readback of the full image (stalls a frame) and returns rejected_fraction, reactive_fraction, mean_dx/mean_dy and mean/max motion over accepted pixels; those keys are ABSENT, not zero, when nothing was read. Expected on a still camera: mean_motion_px ~0 and rejected_fraction ~0 once history_valid. The motion of a sample includes only what moved between the last two dispatches - after the camera stops it returns to 0 within one dispatch. B3: raster is active only in Material/RayFusion with TAA; other modes refuse stale raster samples. raster_objects_available reports the global instance previous-model path, including GPU culling compaction. Per-mesh fallback is camera-only. B2 live stationary RT rejection was about 4 percent at thin jittered geometry edges; a zero-rejection threshold is not an acceptance criterion.",
     "read", "Read", false, "any",
     "render|motion|stats|vectors|velocity|temporal|reprojection|disocclusion|history|read",
     "render.set_motion|render.set_settings|viewport.taa",
@@ -8743,6 +8866,19 @@ static const MethodDescriptor desc_render_rt_pipeline_status = {
     true
 };
 static const MethodRegistration reg_render_rt_pipeline_status(desc_render_rt_pipeline_status);
+
+static const MethodDescriptor desc_render_rt_sampling = {
+    "render.rt_sampling", "render",
+    "Read Player Full RT fixed sampling and the most recent submitted sample count",
+    "samples_per_frame is null when using the default renderer policy. last_submitted_samples is zero before the first draw after a sampling change.",
+    "read", "Read", false, "any",
+    "render|rt|sampling|samples|spp",
+    "render.set_rt_sampling",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_render_rt_sampling(desc_render_rt_sampling);
 
 static const MethodDescriptor desc_render_sequence_status = {
     "render.sequence_status", "render",
@@ -8854,6 +8990,22 @@ static const MethodDescriptor desc_render_set_realtime_denoiser = {
 };
 static const MethodRegistration reg_render_set_realtime_denoiser(desc_render_set_realtime_denoiser);
 
+static const MethodParam params_render_set_rt_sampling[] = {
+    {"samples_per_frame", "integer", true, "1 or 2, or null to restore the default policy.", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_render_set_rt_sampling = {
+    "render.set_rt_sampling", "render",
+    "Set fixed samples per presented Player Full RT frame for a measurement",
+    "Requires FSR off. SVGF can filter the averaged samples once per frame. Fixed sampling temporarily disables adaptive sampling. The override lasts for the current backend session.",
+    "render", "Render", false, "any",
+    "render|set|rt|sampling|samples|spp",
+    "render.rt_sampling",
+    nullptr, nullptr, nullptr, nullptr,
+    params_render_set_rt_sampling, 1,
+    true
+};
+static const MethodRegistration reg_render_set_rt_sampling(desc_render_set_rt_sampling);
+
 static const MethodParam params_render_set_settings[] = {
     {"debug_view", "int", false, "", nullptr, nullptr, "number", false},
     {"diffuse_bounces", "int", false, "", nullptr, nullptr, "number", false},
@@ -8879,6 +9031,7 @@ static const MethodParam params_render_set_upscale[] = {
     {"quality", "string", false, "", nullptr, "['quality', 'balanced', 'performance', 'ultra_performance', 'native_aa']", "string", false},
     {"sharpness", "number", false, "Finite inclusive range 0..1. Omitted fields retain current values.", nullptr, nullptr, "number", false},
     {"rejection_reactive", "boolean", false, "Default true. Raygen's motion-history rejections (motion AOV w) that form a 3x3 cluster (>= 4 of 9, full at 7) are written into FSR's reactive mask, so content that moved without a matching vector (sim particles, deforming surfaces) uses the new frame instead of dragging old history. Isolated rejections (jittered silhouettes) are ignored to keep anti-aliasing. false = reactive from volume/transmission only, which ghosted moving particles under FSR while SVGF alone was clean.", nullptr, nullptr, "bool", false},
+    {"shading_history", "boolean", false, "Default true. Use a local shading-change composition mask for Full RT Native AA on raw input. Set false for an A/B comparison. This does not affect resolution or the geometric reactive mask.", nullptr, nullptr, "bool", false},
 };
 static const MethodDescriptor desc_render_set_upscale = {
     "render.set_upscale", "render",
@@ -8888,7 +9041,7 @@ static const MethodDescriptor desc_render_set_upscale = {
     "render|set|upscale",
     "render.upscale_stats|render.set_realtime_denoiser|render.motion_stats",
     nullptr, nullptr, nullptr, nullptr,
-    params_render_set_upscale, 4,
+    params_render_set_upscale, 5,
     true
 };
 static const MethodRegistration reg_render_set_upscale(desc_render_set_upscale);
@@ -8985,7 +9138,7 @@ static const MethodParam params_render_upscale_stats[] = {
 static const MethodDescriptor desc_render_upscale_stats = {
     "render.upscale_stats", "render",
     "Read FSR requested settings, observed runtime/provider, render/display extents, jitter and GPU timings",
-    "synchronize=true waits for the GPU and collects completed timestamp queries; false never loads the DLL or probes the GPU. Capability is lazily checked on a requested moving frame. available differs from active; reason is a capability/error reason, inactive_reason explains deliberate full-resolution paths. gpu_ms covers input conversion + FSR + display composition + bridge-position save. input_provider is who produced FSR's colour input on the last dispatch: \"svgf\" or \"none\" (raw accumulation). svgf_filter_ms is temporal+variance+atrous only (0 when the provider is not svgf); do not add SVGF total_ms (its enclosing submission includes FSR again). ffx_version is the queried provider name, not DLL file version. Extent changes discard stale frame slots. SDK preparation: scripts/setup_fidelityfx.ps1.",
+    "synchronize=true waits for the GPU and collects completed timestamp queries; false never loads the DLL or probes the GPU. Capability is lazily checked on a requested moving frame. available differs from active; reason is a capability/error reason, inactive_reason explains deliberate full-resolution paths. gpu_ms covers input conversion + FSR + display composition + bridge-position save. input_provider is who produced FSR's colour input on the last dispatch: \"svgf\" or \"none\" (raw accumulation). active_quality identifies the last successful active FSR dispatch. shading_history_active identifies the composition mask on a successful raw Full RT Native AA dispatch. svgf_filter_ms is temporal+variance+atrous only (0 when the provider is not svgf); do not add SVGF total_ms (its enclosing submission includes FSR again). ffx_version is the queried provider name, not DLL file version. Extent changes discard stale frame slots. SDK preparation: scripts/setup_fidelityfx.ps1.",
     "read", "Read", false, "any",
     "render|upscale|stats",
     "render.set_upscale|render.gpu_timing_stats|render.realtime_denoiser_stats",
@@ -11112,6 +11265,29 @@ static const MethodDescriptor desc_scene_add_primitive = {
 };
 static const MethodRegistration reg_scene_add_primitive(desc_scene_add_primitive);
 
+static const MethodParam params_scene_batch_rename[] = {
+    {"decode_unicode", "bool", false, "", "false", nullptr, "bool", false},
+    {"find", "any", false, "", nullptr, nullptr, "string", false},
+    {"names", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"number_start", "int", false, "", "1", nullptr, "number", false},
+    {"numbering", "bool", false, "", "false", nullptr, "bool", false},
+    {"prefix", "any", false, "", nullptr, nullptr, "string", false},
+    {"replace", "any", false, "", nullptr, nullptr, "string", false},
+    {"suffix", "any", false, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_scene_batch_rename = {
+    "scene.batch_rename", "scene",
+    "Batch rename multiple scene objects atomically with find/replace, prefix/suffix, Unicode escape decoding, or numbering",
+    nullptr,
+    "write", "SceneWrite", true, "array",
+    "scene|batch|rename|unicode|object",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_scene_batch_rename, 8,
+    true
+};
+static const MethodRegistration reg_scene_batch_rename(desc_scene_batch_rename);
+
 static const MethodParam params_scene_create_mesh[] = {
     {"name", "string", true, "", nullptr, nullptr, nullptr, true},
     {"positions", "array", true, "", nullptr, nullptr, nullptr, true},
@@ -11479,6 +11655,23 @@ static const MethodDescriptor desc_scene_raycast = {
 };
 static const MethodRegistration reg_scene_raycast(desc_scene_raycast);
 
+static const MethodParam params_scene_rename[] = {
+    {"name", "string", true, "", nullptr, nullptr, "string", false},
+    {"new_name", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_scene_rename = {
+    "scene.rename", "scene",
+    "Rename a scene object and return its applied name",
+    nullptr,
+    "write", "SceneWrite", true, "string",
+    "scene|rename|object|name",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_scene_rename, 2,
+    true
+};
+static const MethodRegistration reg_scene_rename(desc_scene_rename);
+
 static const MethodParam params_scene_set_fbx_reader[] = {
     {"reader", "string", false, "", nullptr, nullptr, "string", false},
 };
@@ -11494,6 +11687,23 @@ static const MethodDescriptor desc_scene_set_fbx_reader = {
     false
 };
 static const MethodRegistration reg_scene_set_fbx_reader(desc_scene_set_fbx_reader);
+
+static const MethodParam params_scene_set_locked[] = {
+    {"name", "string", true, "", nullptr, nullptr, "string", false},
+    {"locked", "bool", false, "", "true", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_scene_set_locked = {
+    "scene.set_locked", "scene",
+    "Lock or unlock viewport selection for a scene object",
+    nullptr,
+    "write", "SceneWrite", false, "null",
+    "scene|set|locked|lock|selection|outliner",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_scene_set_locked, 2,
+    true
+};
+static const MethodRegistration reg_scene_set_locked(desc_scene_set_locked);
 
 static const MethodParam params_scene_set_transform[] = {
     {"name", "string", true, "Object name", nullptr, nullptr, "string", false},
@@ -11531,6 +11741,22 @@ static const MethodDescriptor desc_scene_set_visible = {
     true
 };
 static const MethodRegistration reg_scene_set_visible(desc_scene_set_visible);
+
+static const MethodParam params_scene_solo[] = {
+    {"name", "any", false, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_scene_solo = {
+    "scene.solo", "scene",
+    "Isolate (solo) a scene object in the viewport, or pass empty name to restore previous visibility",
+    nullptr,
+    "write", "SceneWrite", false, "null",
+    "scene|solo|isolate|visibility|outliner",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_scene_solo, 1,
+    true
+};
+static const MethodRegistration reg_scene_solo(desc_scene_solo);
 
 static const MethodParam params_script_run_file[] = {
     {"path", "string", true, "", nullptr, nullptr, "string", false},
@@ -11753,6 +11979,91 @@ static const MethodDescriptor desc_sim_create_unified_domain = {
 };
 static const MethodRegistration reg_sim_create_unified_domain(desc_sim_create_unified_domain);
 
+static const MethodDescriptor desc_sim_domain_commit_outcome = {
+    "sim.domain_commit_outcome", "sim",
+    "Bake a fluid/matter domain's current live particles into a static flat TriangleMesh and optionally retire the domain (Dormant + release GPU buffers)",
+    "Reconstructs the domain's current liquid/matter particles via level-set + Marching Cubes into a canonical flat TriangleMesh (SoA DNA::GeometryDetail) in scene.world.objects and bumps scene geometry dirty flags for Studio and Player. When retire_domain=true (default), retires the domain's SDF/volume representation, clears particles if clear_particles=true, marks the domain Dormant and disabled, and immediately releases its GPU compute buffers.",
+    "write", "SceneWrite", false, "any",
+    "sim|domain|commit|outcome|mesh|retire|dormant|game|write",
+    "sim.domain_snapshot|sim.domain_sleep|sim.runtime_status",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_sim_domain_commit_outcome(desc_sim_domain_commit_outcome);
+
+static const MethodParam params_sim_domain_policy[] = {
+    {"domain", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"dormant_after_s", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"policy", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"priority", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"sleep_delay_s", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"sleep_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"wake_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_sim_domain_policy = {
+    "sim.domain_policy", "sim",
+    "Get or set one domain's authored runtime policy (always_active|proximity|manual, wake/sleep radius, delays, priority)",
+    "No policy fields = get. sleep_radius_m must exceed wake_radius_m (hysteresis). always_active reproduces the pre-scheduler behaviour (default). Proximity domains that start far away begin asleep. manual domains start asleep and only wake by sim.domain_wake or an overlapping bounded force field (msf.ignite pulses count). dormant_after_s > 0 releases the domain's GPU grid buffers after that long asleep (particles stay on the host; waking pays a one-time upload).",
+    "write", "SceneWrite", false, "any",
+    "sim|domain|policy|scheduler",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_sim_domain_policy, 7,
+    true
+};
+static const MethodRegistration reg_sim_domain_policy(desc_sim_domain_policy);
+
+static const MethodParam params_sim_domain_sleep[] = {
+    {"domain", "string", false, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_sim_domain_sleep = {
+    "sim.domain_sleep", "sim",
+    "Explicitly put a domain to sleep and hold it asleep until sim.domain_wake or an interaction wake",
+    "Refused for runtime_policy always_active. The state flips at the next live sim tick; outside a live runtime nothing changes.",
+    "write", "SceneWrite", false, "any",
+    "sim|domain|sleep|scheduler",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_sim_domain_sleep, 1,
+    true
+};
+static const MethodRegistration reg_sim_domain_sleep(desc_sim_domain_sleep);
+
+static const MethodParam params_sim_domain_snapshot[] = {
+    {"operation", "string", false, "", nullptr, nullptr, "string", false},
+    {"domain", "string", false, "", nullptr, nullptr, "string", false},
+    {"path", "string", false, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_sim_domain_snapshot = {
+    "sim.domain_snapshot", "sim",
+    "Save or load a binary warm-start resumable snapshot of a simulation domain (particles with velocity/affine/MPM sidecars, DEM bonds, and gas grid)",
+    "operation='save'|'load'. Unlike render-only .simcache, saves and restores all 35 FluidParticles SoA columns (including velocity, affine C, temperature, fusion fraction, and all 16 MPM granular sidecars), DEM bond network, and gas grid fields (scalars + MAC velocities). Loading re-enables and wakes the domain and drops stale GPU buffers so the next step uploads cleanly.",
+    "write", "SceneWrite|FilesRead|FilesWrite", false, "any",
+    "sim|domain|snapshot|warmstart|save|load|game|write",
+    "sim.domain_commit_outcome|sim.domain_wake|sim.runtime_status",
+    nullptr, nullptr, nullptr, nullptr,
+    params_sim_domain_snapshot, 3,
+    true
+};
+static const MethodRegistration reg_sim_domain_snapshot(desc_sim_domain_snapshot);
+
+static const MethodParam params_sim_domain_wake[] = {
+    {"domain", "string", false, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_sim_domain_wake = {
+    "sim.domain_wake", "sim",
+    "Explicitly wake a domain and hold it awake until sim.domain_sleep",
+    "Takes effect immediately. Never catches up the slept time: the domain resumes with its normal dt.",
+    "write", "SceneWrite", false, "any",
+    "sim|domain|wake|scheduler",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_sim_domain_wake, 1,
+    true
+};
+static const MethodRegistration reg_sim_domain_wake(desc_sim_domain_wake);
+
 static const MethodDescriptor desc_sim_get_mode = {
     "sim.get_mode", "sim",
     "Read timeline/live simulation mode and playback/cache state",
@@ -11782,6 +12093,50 @@ static const MethodDescriptor desc_sim_move_domain = {
     true
 };
 static const MethodRegistration reg_sim_move_domain(desc_sim_move_domain);
+
+static const MethodParam params_sim_probe[] = {
+    {"position", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"probe", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"radius", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_sim_probe = {
+    "sim.probe", "sim",
+    "Aggregate the unified simulation domains inside a sphere: liquid occupancy/depth, gas temperature/flame, hottest MSF surface, melted structures, plus the game bridge's last values",
+    "EVERY channel (liquid, heat, surface) carries a status: 'measured' is a measurement; 'no_sources' means nothing in the world simulates that channel inside the sphere (a definite absence); 'pending' means the gas reduction was queued and answers 1-2 simulation steps later - CALL AGAIN with the same 'probe' id; 'no_data:<reason>' (domain_dormant, asleep_never_measured, gas_never_stepped, gas_field_not_resident_and_host_stale, msf_not_read_back, domain_not_built, ...) means NO reading exists. A value next to a status other than 'measured' is a default, not a zero. Liquid comes from host particle POSITIONS (an estimate: parcels x voxel^3/particles_per_cell over the sphere; depth is the contiguous liquid column above the centre). Heat is a one-workgroup GPU reduction of the sphere (max/mean temperature in Kelvin, flame field, fuel) read back with delay - heat.age_s says how old it is; a sleeping domain still answers from its last state (domain_state reports it). Surface temperature is the MSF host mirror, one readback behind. 'bridge' is what the game SimBridge last published for the player (feet/body probes) and 'bridge_config' its hysteresis thresholds. Transient probe ids expire after ~2 s without a call.",
+    "read", "Read", false, "any",
+    "sim|probe|game|liquid|fire|heat|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_sim_probe, 3,
+    true
+};
+static const MethodRegistration reg_sim_probe(desc_sim_probe);
+
+static const MethodDescriptor desc_sim_runtime_config = {
+    "sim.runtime_config", "sim",
+    "Get/set the live-sim rate policy (fixed step rate, steps per tick cap, render interpolation), domain scheduler limits (max_active_domains, sim_budget_ms), and live CG pressure check interval; reports step/drop/alpha status",
+    "No params = read. sim_hz: 0 = automatic (60, or 30 on the mobile_low_power quality tier) or 1..1000. max_steps_per_tick: 1..16; surplus real time beyond the cap is DROPPED (slow motion, counted in dropped_seconds_total). interpolate: draw domain splat particles at lerp(previous step, current step, alpha) between steps (foam, gas and volume grids stay at the step rate). Applies to live free-run only (timeline bake/scrub is frame-locked). A tick that banks less than one step runs no solver work. Returns {scheduler, config, status}: status = steps_last_tick, steps_total, idle_ticks, dropped_seconds_total/last_tick, accumulator_seconds, alpha, interpolated_domains. SNEAKY: interpolation hides a sim that runs below real time (steps_total grows slower than wall time, or dropped_seconds_total grows) because motion still looks smooth - read dropped_seconds_total, not the picture. DOMAIN SCHEDULER LIMITS (G1a), same method: max_active_domains (0 = unlimited) and sim_budget_ms (0 = unlimited) override the quality-tier defaults (MobileLowPower 1 domain/8 ms, DesktopBalanced 2/12, DesktopHigh 4/20) until the tier changes or reset_to_tier_defaults is sent; reply field 'scheduler' carries them. max_active_domains is enforced (priority, then distance); AlwaysActive, interaction-held and explicitly woken domains are never slept by it - when they alone exceed it sim.runtime_status global.over_limit is true. sim_budget_ms is REPORT-ONLY in v1 (over_budget). pressure_check_interval (0 = auto [default 8], or 1..64 iterations between GPU CG residual readbacks). max_live_substeps (-1 = auto by tier in live runtime [MobileLowPower 8, DesktopBalanced 16, DesktopHigh 24] / uncapped in Studio editor, 0 = uncapped, 1..256 = cap with CFL-stable modulus scaling). gpu_resident (bool, auto true in live runtime, false in Studio editor): keeps closed-boundary particle state exclusively on GPU VRAM (0 B/frame particle transfer).",
+    "write", "SceneWrite", false, "any",
+    "sim|runtime|config|simulation|live|timestep|interpolation|performance|scheduler|budget|write",
+    "sim.set_mode|sim.get_mode|sim.control_state|sim.runtime_status",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_sim_runtime_config(desc_sim_runtime_config);
+
+static const MethodDescriptor desc_sim_runtime_status = {
+    "sim.runtime_status", "sim",
+    "Per-domain scheduler state (active/asleep/dormant, wake reason, distance to focus, steps) plus global limits and over-limit/over-budget flags",
+    "READ 'state' AND 'steps' TOGETHER: a domain reported asleep whose steps still climb is a scheduler that is not reaching the step loop; a domain reported asleep whose GPU time (perf.gpu_kernel_timings) does not drop is one still being touched by another consumer. over_budget is REPORT-ONLY in v1 (host wall time of the last simulation.timeline section vs sim_budget_ms); last_sim_ms is null when unmeasured, never 0. Outside a live runtime (Studio editor/timeline) every domain reads active and global.live is false - the scheduler does not act there. distance_to_focus is measured from the domain AABB to the nearest focus point (active camera plus registered focus providers such as the player capsule).",
+    "read", "Read", false, "any",
+    "sim|runtime|status|scheduler|domain|game",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_sim_runtime_status(desc_sim_runtime_status);
 
 static const MethodParam params_sim_set_mode[] = {
     {"mode", "string", true, "", nullptr, nullptr, "string", true},
@@ -12586,17 +12941,18 @@ static const MethodRegistration reg_templates_list(desc_templates_list);
 
 static const MethodParam params_templates_open[] = {
     {"conflict_policy", "string", false, "", "reject", nullptr, "string", false},
+    {"destination", "string", false, "", "", nullptr, "string", false},
     {"id", "string", false, "", nullptr, nullptr, "string", false},
 };
 static const MethodDescriptor desc_templates_open = {
     "templates.open", "templates",
     "Open a template as the current scene",
-    nullptr,
+    "Bundle templates require an absolute destination for a new folder. A bundle result contains project_path and created_scenes. Existing templates open with no destination. The same conflict policy protects unsaved changes.",
     "write", "SceneWrite", false, "any",
     "templates|open|template|load|start",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_templates_open, 2,
+    params_templates_open, 3,
     true
 };
 static const MethodRegistration reg_templates_open(desc_templates_open);
@@ -13685,7 +14041,7 @@ static const MethodRegistration reg_viewport_get_gizmo_occlusion(desc_viewport_g
 static const MethodDescriptor desc_viewport_get_presentation_status = {
     "viewport.get_presentation_status", "viewport",
     "Read the Vulkan interactive presentation tier and RayFusion AS status",
-    "Reports the requested and active tiers, fallback reason, RT capabilities, AS counters, direct-present and capture counts, and raster FSR status.",
+    "Reports the requested and active tiers, fallback reason, RT capabilities, AS counters, direct-present and capture counts, and raster FSR status. direct_rt_billboard_draws is the number of billboard draw commands recorded for the current Full RT presentation frame, zero when the overlay is idle or unavailable.",
     "render", "Render", false, "any",
     "viewport|get|presentation|status",
     nullptr,
@@ -13891,7 +14247,7 @@ static const MethodParam params_viewport_set_presentation_tier[] = {
 static const MethodDescriptor desc_viewport_set_presentation_tier = {
     "viewport.set_presentation_tier", "viewport",
     "Select an interactive Vulkan presentation policy",
-    "Fast raster gates RayFusion AS maintenance and its consumers. Hybrid requires hardware RT and ray query. Full RT directly presents on Windows Player when Vulkan 1.3 KHR and the swapchain are available. Other cases fall back to hybrid or fast raster with a reason. Automatic restores prior RT shadow control.",
+    "Fast raster gates RayFusion AS maintenance and its consumers. Hybrid requires hardware RT and ray query. Studio resolves its selected mode from hardware capabilities and reports a fallback reason. Player starts in fast_raster; explicit tier requests apply to the current session and are never persisted.",
     "render", "Render", false, "any",
     "viewport|set|presentation|tier",
     "viewport.get_presentation_status",

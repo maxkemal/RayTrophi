@@ -19,6 +19,7 @@
 #include "Viewport/RasterBackground.h"
 #include "Viewport/RasterImageBarrier.h"
 #include "Viewport/RasterInstanceUpload.h"
+#include "Viewport/RasterRefitUploads.h"
 #include "Viewport/RasterSkinningBatch.h"
 #include "Viewport/RasterViewportFrameRing.h"
 #include "PerfProfile.h"
@@ -289,6 +290,12 @@ static std::vector<float> bakeEnvMap(bool outdoor) {
 } // namespace
 
 VulkanViewportBackend::~VulkanViewportBackend() {
+#if defined(RT_PLAYER) && defined(_WIN32)
+    if (m_device && m_device->isInitialized()) {
+        drainInFlightTraces();
+        destroyDirectRtBillboards();
+    }
+#endif
     if (m_device) {
         destroyRasterFsr();
         m_syncBillboardVertices.release(*m_device);
@@ -355,8 +362,8 @@ void VulkanViewportBackend::uploadTerrainLayerMaterials(const std::vector<Terrai
     m_device->waitIdle();
 
     // Convert IBackend::TerrainLayerData → VkTerrainLayerData.
-    // Splat map textures are resolved from the viewport backend's own uploaded-image cache
-    // (they were already uploaded by the material texture upload pass).
+    // Terrain masks are uploaded separately from the material texture batch.
+    const int64_t nextTextureIdBeforeTerrain = m_nextTextureID;
     std::vector<VulkanRT::VkTerrainLayerData> gpuLayers;
     gpuLayers.reserve(layers.size());
 
@@ -492,6 +499,11 @@ void VulkanViewportBackend::uploadTerrainLayerMaterials(const std::vector<Terrai
         // ld.overlayMask. Zeroing it here would clear every overlay binding.
 
         gpuLayers.push_back(gld);
+    }
+
+    // Publish newly uploaded masks in the raster shader's slot-to-page table.
+    if (m_nextTextureID != nextTextureIdBeforeTerrain) {
+        compactMaterialTexturesLocked();
     }
 
     // Upload terrain layer SSBO to this backend's device (no RT descriptor touched).
@@ -760,6 +772,12 @@ void VulkanBackendAdapter::updateMaterialPreviewSceneLightBindings() {
 
 void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(bool keepPipeline) {
     if (!m_device) return;
+#if defined(RT_PLAYER) && defined(_WIN32)
+    if (!keepPipeline && m_device->isInitialized()) {
+        if (m_rtBillboards.framebuffer) drainInFlightTraces();
+        destroyDirectRtBillboards();
+    }
+#endif
     destroyRasterFsr();
     m_device->invalidateCloudSceneDescriptors();
     destroyMaterialPreviewTransmissionResources();
@@ -5837,6 +5855,13 @@ bool VulkanViewportBackend::updateRasterMeshFromTriangles(
 bool VulkanViewportBackend::updateRasterMeshFromMeshSoA(const std::string& nodeName,
                                                         const TriangleMesh* mesh,
                                                         const std::vector<uint32_t>* dirtyVertices) {
+    return refitRasterMeshSoA(nodeName, mesh, dirtyVertices, nullptr);
+}
+
+bool VulkanViewportBackend::refitRasterMeshSoA(const std::string &nodeName,
+                                              const TriangleMesh *mesh,
+                                              const std::vector<uint32_t> *dirtyVertices,
+                                              RasterRefitUploads *uploads) {
     // * Measured so the incremental path can be told apart from a full rebuild.
     // Without it, "sculpting is slow" cannot be attributed: a dab that silently
     // falls back to buildRasterGeometry looks exactly like a dab that is simply
@@ -5844,7 +5869,7 @@ bool VulkanViewportBackend::updateRasterMeshFromMeshSoA(const std::string& nodeN
     // climbs per dab, the refit is being skipped -- not merely slow.
     RTPERF_SCOPE("raster.solid.soa_refit");
     if (!m_device || !m_device->isInitialized() || !mesh || !mesh->geometry) return false;
-    {
+    if (!uploads || uploads->firstRefit()) {
         // Waits for the in-flight viewport frame. Measured separately because a
         // refit that is merely BLOCKED on the GPU and one that is doing too
         // much CPU work read identically in the parent section.
@@ -6024,7 +6049,7 @@ bool VulkanViewportBackend::updateRasterMeshFromMeshSoA(const std::string& nodeN
     }
     if (!useHintOnly) {
         RTPERF_SCOPE("raster.solid.soa_refit.diff");
-        #pragma omp parallel for num_threads(get_omp_threads_limit()) schedule(static)
+        #pragma omp parallel for if(vertCount >= 8192) num_threads(get_omp_threads_limit()) schedule(static)
         for (int c = 0; c < kChunks; ++c) {
             const size_t begin = vertCount * static_cast<size_t>(c) / kChunks;
             const size_t end = vertCount * static_cast<size_t>(c + 1) / kChunks;
@@ -6108,16 +6133,23 @@ bool VulkanViewportBackend::updateRasterMeshFromMeshSoA(const std::string& nodeN
         return runs;
     };
 
+    const auto upload = [&](const VulkanRT::BufferHandle &buf, const void *data,
+                            uint64_t size, uint64_t offset) {
+        if (uploads) {
+            uploads->upload(buf, data, size, offset);
+        } else {
+            m_device->uploadBuffer(buf, data, size, offset);
+        }
+    };
     auto uploadFloatRuns = [&](const VulkanRT::BufferHandle& buf,
                                const std::vector<float>& mirror,
                                size_t comps,
                                const std::vector<SlotRun>& runs) {
         if (!buf.buffer) return;
         for (const SlotRun& r : runs) {
-            m_device->uploadBuffer(buf,
-                                   mirror.data() + r.begin * comps,
-                                   static_cast<uint64_t>(r.end - r.begin) * comps * sizeof(float),
-                                   static_cast<uint64_t>(r.begin) * comps * sizeof(float));
+            upload(buf, mirror.data() + r.begin * comps,
+                   static_cast<uint64_t>(r.end - r.begin) * comps * sizeof(float),
+                   static_cast<uint64_t>(r.begin) * comps * sizeof(float));
         }
     };
 
@@ -6138,10 +6170,9 @@ bool VulkanViewportBackend::updateRasterMeshFromMeshSoA(const std::string& nodeN
         RTPERF_SCOPE("raster.solid.soa_refit.upload_matid");
         if (rmb.matIdBuffer.buffer) {
             for (const SlotRun& r : matRuns) {
-                m_device->uploadBuffer(rmb.matIdBuffer,
-                                       rmb.cpuMatIds.data() + r.begin,
-                                       static_cast<uint64_t>(r.end - r.begin) * sizeof(uint32_t),
-                                       static_cast<uint64_t>(r.begin) * sizeof(uint32_t));
+                upload(rmb.matIdBuffer, rmb.cpuMatIds.data() + r.begin,
+                       static_cast<uint64_t>(r.end - r.begin) * sizeof(uint32_t),
+                       static_cast<uint64_t>(r.begin) * sizeof(uint32_t));
             }
         }
         // Dropped ONLY on a real materialID change: doing it unconditionally is

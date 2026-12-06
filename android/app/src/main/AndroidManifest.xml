@@ -10,7 +10,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="Gizli Renkler"
+        android:label="${rtApplicationLabel}"
         android:icon="@mipmap/ic_launcher"
         android:hasCode="true"
         android:extractNativeLibs="true"

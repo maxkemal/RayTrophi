@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "SimulationDomainLanes.h"
 #include "Fluid/MatterFogStreams.h"
 #include "Fluid/SourceSplatGeometry.h"
@@ -21,6 +21,7 @@
 #include "Fluid/FluidRenderMode.h"
 #include "Fluid/FluidRenderProxy.h"
 #include "Fluid/GranularGpuState.h"
+#include "Fluid/MatterDeviceResidency.h"
 #include "Fluid/SubstanceTag.h"
 #include "Fluid/MeshVolumeTest.h"
 #include "Fluid/MatterConstitutive.h"
@@ -372,8 +373,31 @@ inline int effectiveTurbulenceOctaves(int requested, float scale,
     return (std::max)(1, (std::min)(requested, allowed));
 }
 
+// Authored live-runtime (game) policy of a grid domain. Read by the domain
+// scheduler (Physics/SimDomainScheduler.h) only while a game runtime is live
+// (Player, Studio Playtest); the timeline/editor path ignores it.
+enum class DomainRuntimePolicy : int {
+    AlwaysActive = 0, // steps every tick (the pre-scheduler behaviour)
+    Proximity = 1,    // wakes/sleeps by distance to the nearest focus point
+    Manual = 2        // only explicit wake/sleep requests and interaction wakes
+};
+
+// Non-serialized live state of one domain (see GridDomainRuntimeSlot).
+enum class DomainRuntimeState : uint8_t {
+    Active = 0,  // steps every tick
+    Asleep = 1,  // no step; buffers and particles kept; render continues
+    Dormant = 2  // Asleep + this domain's GPU grid buffers released
+};
+
 struct SimulationGridDomainDesc {
     std::string name = "Physics Domain";
+    // ---- Live runtime policy (serialized; scheduler-only, see above) -------
+    DomainRuntimePolicy runtime_policy = DomainRuntimePolicy::AlwaysActive;
+    float wake_radius_m = 20.0f;   // wake when the AABB is within this of a focus
+    float sleep_radius_m = 30.0f;  // sleep once farther than this (> wake radius)
+    float sleep_delay_s = 3.0f;    // seconds beyond sleep_radius_m before Asleep
+    float dormant_after_s = 0.0f;  // Asleep this long -> Dormant (0 = never)
+    int runtime_priority = 0;      // higher keeps its slot under max_active_domains
     // Gas/Liquid are lane presets; legacy enum values are accepted only on load.
     SimulationDomainType type = SimulationDomainType::Matter;
     bool gas_lane_enabled = true;
@@ -1219,6 +1243,17 @@ struct SimulationMotionProbe {
     float max_m = 0.0f;
 };
 
+// Live scheduler slot of one grid domain, parallel to gridDomains(). Lives
+// beside (not inside) SimulationGridDomainState because the states are cleared
+// on every rewind/cache restore and a sleeping domain must stay asleep across
+// that. Written by the domain scheduler; the step loop only reads `state` and
+// maintains `steps` / `buffers_released`.
+struct GridDomainRuntimeSlot {
+    DomainRuntimeState state = DomainRuntimeState::Active;
+    bool buffers_released = false; // Dormant release already performed
+    uint64_t steps = 0;            // steps taken since the slot was created
+};
+
 struct SimulationGridDomainState {
     // Mirror of the desc's type so consumers (renderer, timeline cache, UI)
     // can branch on type without holding a desc reference.
@@ -1600,6 +1635,7 @@ struct SimulationGridDomainComputeBuffers {
     // once by state shared on a reasoning that a later reader has to rebuild.
     ComputeBufferHandle substance_viscosity;
     ComputeBufferHandle fluid_positions;
+    ComputeBufferHandle fluid_prev_positions;
     ComputeBufferHandle fluid_velocities;
     ComputeBufferHandle fluid_affine;
     // GPU mirror of FluidParticles::mass_fraction. Kept separate so existing
@@ -1746,6 +1782,9 @@ struct SimulationGridDomainComputeBuffers {
     // GPU-resident simulation fields flag. When true, GPU compute kernels
     // operate directly between persistent VRAM buffers without host round-trips.
     bool gpu_resident_fields_valid = false;
+    uint32_t fluid_prev_count = 0;
+    uint64_t fluid_prev_version = 0;
+    Fluid::MatterDeviceResidencyState residency;
 };
 
 struct SimulationFlowSourceDesc {
@@ -2294,8 +2333,11 @@ struct ParticleResidentDrawBuffers {
 struct FluidResidentPositionBuffer {
     void* device = nullptr;
     void* positions = nullptr;
+    void* prev_positions = nullptr;
     uint32_t particle_count = 0;
+    uint32_t prev_particle_count = 0;
     uint64_t state_version = 0;
+    uint64_t prev_state_version = 0;
 };
 
 // Host snapshots of device kinematics, cumulative since the runtime was made.
@@ -2629,6 +2671,20 @@ public:
     std::vector<SimulationGridDomainDesc>& gridDomains();
     const std::vector<SimulationGridDomainDesc>& gridDomains() const;
     const std::vector<SimulationGridDomainState>& gridDomainStates() const;
+    std::vector<SimulationGridDomainState>& gridDomainStatesMutable() {
+        return grid_domain_states_;
+    }
+    // Live scheduler slots (resized to gridDomains() on access). Asleep and
+    // Dormant domains take no step; see Physics/SimDomainScheduler.h.
+    std::vector<GridDomainRuntimeSlot>& gridDomainRuntimeSlots();
+    const std::vector<GridDomainRuntimeSlot>& gridDomainRuntimeSlots() const {
+        return grid_domain_runtime_slots_;
+    }
+    bool gridDomainRuntimeSkipped(std::size_t index) const {
+        return index < grid_domain_runtime_slots_.size() &&
+               grid_domain_runtime_slots_[index].state != DomainRuntimeState::Active;
+    }
+    bool releaseGridDomainBuffers(std::size_t domain_index, SimulationComputeContext* compute);
     nlohmann::json demBondOperation(const std::string& domain, const nlohmann::json& request);
     std::vector<SimulationGridDomainState> captureGridDomainStatesForCache(
         SimulationComputeContext& compute) const;
@@ -2639,6 +2695,13 @@ public:
         std::size_t domain_index,
         const SimulationComputeContext& compute,
         FluidResidentPositionBuffer& out) const;
+    Fluid::ParticleDataOwner domainParticleOwner(std::size_t domain_index) const;
+    bool isDomainDeviceResident(std::size_t domain_index) const;
+    bool isDomainCachedHasSplat(std::size_t domain_index) const;
+    bool isDomainCachedAllSplat(std::size_t domain_index) const;
+    bool syncDomainParticlesToHost(std::size_t domain_index, SimulationComputeContext* compute);
+    bool syncAllDomainsToHost(SimulationComputeContext* compute);
+    void captureGpuFluidPrevPositions(SimulationComputeContext* compute);
 
     /// Read a GPU-resident gas domain's density and temperature grids back to
     /// the host.
@@ -3000,6 +3063,7 @@ private:
 
     std::vector<SimulationGridDomainDesc> grid_domains_;
     std::vector<SimulationGridDomainState> grid_domain_states_;
+    std::vector<GridDomainRuntimeSlot> grid_domain_runtime_slots_;
     // A Matter domain owns two independent solver states. Keep their device
     // allocations independent too: reusing the gas buffers for APIC let the
     // liquid kernels overwrite the gas device fields. This separation is also

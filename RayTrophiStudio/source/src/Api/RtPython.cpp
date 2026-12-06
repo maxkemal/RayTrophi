@@ -13,6 +13,9 @@
 #include "RtPhaseGrid.h"
 #include "RtMatterLanes.h"
 #include "RtSimulationTransport.h"
+#include "RtSimRuntime.h"
+#include "RtSimOutcome.h"
+#include "RtSimProbe.h"
 #include "RtMatterModels.h"
 #include "RtDomainVisualBindings.h"
 #include "RtFluidLabelBindings.h"
@@ -52,6 +55,8 @@
 #include <pybind11/stl.h>
 
 #include "Api/RtApi.h"
+#include "Core/SceneObjectRename.h"
+#include "Core/SceneOutlinerState.h"
 #include "Fluid/FluidFoam.h"
 #include "Api/RtUi.h"   // Faz 4b: addon panels + regions (implementation in RtUi.cpp)
 #include "RtUiBindings.h"
@@ -414,6 +419,59 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         std::string newName;
         requireResult(rtapi::duplicateObject(name, newName));
         return newName;
+    });
+    scene.def("rename", [](const std::string& name, const std::string& new_name) {
+        std::string appliedName;
+        requireResult(rtapi::renameObject(name, new_name, appliedName));
+        return appliedName;
+    }, py::arg("name"), py::arg("new_name"));
+    scene.def("batch_rename", [](const std::vector<std::string>& names,
+                                 const std::string& find,
+                                 const std::string& replace,
+                                 const std::string& prefix,
+                                 const std::string& suffix,
+                                 bool decode_unicode,
+                                 bool numbering,
+                                 int number_start) {
+        Core::BatchRenameOptions opts;
+        opts.find_text = find;
+        opts.replace_text = replace;
+        opts.prefix = prefix;
+        opts.suffix = suffix;
+        opts.decode_unicode_escapes = decode_unicode;
+        opts.add_numbering = numbering;
+        opts.number_start = number_start;
+        std::vector<Core::BatchRenamePair> pairs;
+        requireResult(rtapi::batchRenameObjects(names, opts, pairs));
+        py::list out;
+        for (const auto& p : pairs) {
+            py::dict d;
+            d["old_name"] = p.old_name;
+            d["new_name"] = p.new_name;
+            out.append(d);
+        }
+        return out;
+    }, py::arg("names"), py::arg("find") = "", py::arg("replace") = "",
+       py::arg("prefix") = "", py::arg("suffix") = "",
+       py::arg("decode_unicode") = false, py::arg("numbering") = false,
+       py::arg("number_start") = 1);
+    scene.def("set_locked", [](const std::string& name, bool locked) {
+        requireResult(rtapi::setObjectLocked(name, locked));
+    }, py::arg("name"), py::arg("locked") = true);
+    scene.def("is_locked", [](const std::string& name) {
+        bool locked = false;
+        requireResult(rtapi::isObjectLocked(name, locked));
+        return locked;
+    }, py::arg("name"));
+    scene.def("solo", [](const std::string& name) {
+        if (name.empty()) {
+            requireResult(rtapi::clearSolo());
+        } else {
+            requireResult(rtapi::setSoloObject(name));
+        }
+    }, py::arg("name") = "");
+    scene.def("clear_solo", []() {
+        requireResult(rtapi::clearSolo());
     });
     scene.def("import_model", [](const std::string& path) { requireResult(rtapi::importModel(path)); });
     scene.def("import_vdb", [](const std::string& path, int orientation) {
@@ -3162,6 +3220,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["dispatch_calls"] = s.dispatch_calls;
         d["batch_end_calls"] = s.batch_end_calls;
         d["synchronize_calls"] = s.synchronize_calls;
+        d["fence_waits"] = s.fence_waits;
         d["upload_call_ms"] = s.upload_call_ms;
         d["download_call_ms"] = s.download_call_ms;
         d["dispatch_call_ms"] = s.dispatch_call_ms;
@@ -6063,6 +6122,9 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
 
     py::module_ timeline = module.def_submodule("timeline", "Timeline controls");
     rtpy::registerSimulationTransportBindings(timeline, sim);
+    rtpy::registerSimRuntimeBindings(sim);
+    rtpy::registerSimOutcomeBindings(sim);
+    rtpy::registerSimProbeBindings(sim);
     timeline.def("get_frame", &rtapi::currentFrame);
     timeline.def("set_frame", [](int frame) { requireResult(rtapi::setFrame(frame)); }, py::arg("frame"));
     timeline.def("set_range", [](int start_frame, int end_frame) {

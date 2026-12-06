@@ -5,18 +5,32 @@
 #include "Fluid/GasInventoryGpu.h"
 #include "Game/GameModule.h"
 #include "Game/GameRuntime.h"
+#include "Game/HudCanvas.h"
 #include "globals.h"
 #include "PerfProfile.h"
+#include "Physics/SimDomainScheduler.h"
 #include "scene_data.h"
+
+#include "Core/RuntimeFrameStep.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 
 namespace AppRuntime {
 
 SimulationClock& simulationClock() {
     static SimulationClock clock;
     return clock;
+}
+
+float SimulationClock::liveStepSeconds() const {
+    float hz = rate_.sim_hz;
+    if (!(hz > 0.0f)) {
+        hz = currentQualityTier() == RuntimeQualityTier::MobileLowPower ? 30.0f : 60.0f;
+    }
+    hz = std::clamp(hz, 1.0f, 1000.0f);
+    return 1.0f / hz;
 }
 
 namespace {
@@ -79,7 +93,13 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     if (input.render_owns_sim) {
         return result;
     }
+    // Paused Playtest "step once": exactly one fixed-size step, bypassing the
+    // accumulator (a paused clock must not bank time).
+    bool forced_single_step = false;
 #ifndef RT_PLAYER
+    if (Game::playtestActive() && Game::hudCanvas().menuBlocksGameplay()) {
+        return result;
+    }
     if (Game::playtestActive() && Game::playtest().paused) {
         if (!Game::consumeStudioPlaytestStep()) {
             return result;
@@ -87,6 +107,7 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
         input.dt_seconds = Game::kStudioPlaytestStepSeconds;
         input.live_mode = true;
         input.ui_editing = false;
+        forced_single_step = true;
     }
 #endif
     const auto demo_frame_start = std::chrono::steady_clock::now();
@@ -100,6 +121,10 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
         }
     }
     if (!scene.anySimulationRuntimeEnabled()) {
+        accumulator_ = 0.0f;
+        interp_.alpha = 1.0f;
+        interp_.interpolated_domains = 0;
+        stats_.steps_last_tick = 0;
         if (tickSurfaces(scene, std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f))) {
             result.render_updated = true;
             ++stats_.render_updates;
@@ -108,7 +133,85 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     }
     ++stats_.ticks;
 
-    const float dt = std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f);
+    float dt = std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f);
+    RayTrophiSim::DomainScheduler::tick(scene, dt, RayTrophiSim::DomainScheduler::isLiveGameRuntime() && input.live_mode && !input.ui_editing);
+
+    // ---- Fixed-rate live stepping ------------------------------------------
+    // Live free-run (not the timeline bake/scrub path, which keeps its own
+    // frame-locked dt) advances in whole steps of 1/sim_hz. Real time banks in
+    // the accumulator; at most max_steps_per_tick steps run per tick and the
+    // surplus is dropped (slow motion, never a spiral of death). A tick that
+    // banks less than one step runs NO simulation work at all: no GPU wait, no
+    // step, no readback, no submit. Game rules and module live_tick hooks above
+    // already ran every frame; only the solver is rate-limited.
+    const bool fixed_rate_live = input.live_mode && !input.playing;
+    int live_steps = 1;
+    stats_.dropped_seconds_last_tick = 0.0;
+    if (fixed_rate_live) {
+        const float step_dt = liveStepSeconds();
+        if (forced_single_step) {
+            accumulator_ = 0.0f;
+            interp_.alpha = 1.0f;
+            live_steps = 1;
+            dt = std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f);
+        } else {
+            const float real_dt = std::isfinite(input.dt_seconds)
+                ? std::clamp(input.dt_seconds, 0.0f, 0.25f) : 0.0f;
+            const int max_steps = std::max(1, rate_.max_steps_per_tick);
+            accumulator_ += real_dt;
+            // Tolerance: a vsynced 60 Hz frame measuring 16.66 ms against a
+            // 16.6667 ms step must not flip between 0 and 2 steps.
+            const float eps = step_dt * 1.0e-3f;
+            live_steps = 0;
+            while (accumulator_ + eps >= step_dt && live_steps < max_steps) {
+                accumulator_ -= step_dt;
+                ++live_steps;
+            }
+            accumulator_ = std::max(accumulator_, 0.0f);
+            if (accumulator_ + eps >= step_dt) {
+                const float whole = std::floor((accumulator_ + eps) / step_dt) * step_dt;
+                accumulator_ = std::max(accumulator_ - whole, 0.0f);
+                stats_.dropped_seconds_last_tick = whole;
+                stats_.dropped_seconds_total += whole;
+            }
+            const bool dropped = stats_.dropped_seconds_last_tick > 0.0;
+            interp_.alpha = (rate_.interpolate && !dropped)
+                ? std::clamp(accumulator_ / step_dt, 0.0f, 1.0f) : 1.0f;
+        }
+        interp_.enabled = rate_.interpolate;
+        dt = step_dt;
+        if (forced_single_step) dt = std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f);
+        // Frame numbers in live mode count FIXED steps, so the world's nominal
+        // step must be the real one (msf.ignite sizes its frame span with it).
+        scene.getSimulationWorld().setFixedTimestep(forced_single_step ? dt : step_dt);
+        stats_.steps_last_tick = static_cast<std::uint32_t>(live_steps);
+        stats_.live_steps_total += static_cast<std::uint64_t>(live_steps);
+        if (live_steps == 0) {
+            // A play->live edge is handled by the first stepping tick below
+            // (previous_playing_ stays as it was until then).
+            ++stats_.live_idle_ticks;
+            stats_.last_live_mode = true;
+            stats_.last_playing = false;
+            result.render_updated = true;  // live mode: the viewer keeps presenting
+            ++stats_.render_updates;
+            // Wet paint and other timeless surfaces still run on wall time; they
+            // need no solver fence (the no-runtime path above runs them without
+            // one as well).
+            tickSurfaces(scene, std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f));
+            const double idle_ms = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - demo_frame_start).count();
+            for (const auto& hooks : Game::registry().hooks()) {
+                if (!Game::registry().isModuleEnabled(hooks.module)) continue;
+                if (hooks.frame_end) hooks.frame_end(idle_ms, input.dt_seconds);
+            }
+            return result;
+        }
+    } else {
+        accumulator_ = 0.0f;
+        interp_.alpha = 1.0f;
+        interp_.interpolated_domains = 0;
+        stats_.steps_last_tick = 0;
+    }
     // Vulkan RT samples live Gas fields directly from the simulation compute
     // buffers (device addresses, not a copied NanoVDB snapshot). The interactive
     // renderer may have two asynchronous frame slots still reading those buffers.
@@ -152,11 +255,11 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     {
         RTPERF_FRAME_SCOPE("simulation.timeline");
         scene.updateSimulationTimeline(input.timeline_frame, input.playing, dt, 24.0f,
-                                       input.live_mode, input.ui_editing);
+                                       input.live_mode, input.ui_editing, live_steps);
     }
     result.drove = true;
     ++stats_.driven_ticks;
-    stats_.driven_seconds += dt;
+    stats_.driven_seconds += fixed_rate_live ? dt * static_cast<float>(live_steps) : dt;
     stats_.last_dt_seconds = dt;
     stats_.last_live_mode = input.live_mode;
     stats_.last_playing = input.playing;

@@ -1,5 +1,8 @@
 #include "Template/TemplateLoader.h"
 
+#ifndef RT_PLAYER
+#include "Template/TemplateBundle.h"
+#endif
 #include "Template/TemplateRecipeStage.h"
 #include "Template/TemplateRegistry.h"
 #include "json.hpp"
@@ -135,6 +138,14 @@ TemplateLoadPlan TemplateLoader::prepare(const std::string& template_id,
 
     if (metadata->scene_type == "project") plan = preflightProject(std::move(plan));
     else if (metadata->scene_type == "recipe") plan = preflightRecipe(std::move(plan));
+#ifndef RT_PLAYER
+    else if (metadata->scene_type == "bundle") {
+        std::string error;
+        if (!validateTemplateBundle(plan.scene_path, error)) {
+            fail(plan, "invalid_bundle", error);
+        }
+    }
+#endif
     else fail(plan, "unsupported_scene_type", "unsupported scene type: " + metadata->scene_type);
 
     if (plan.errors.empty()) {

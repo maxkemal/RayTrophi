@@ -1,10 +1,14 @@
 #include "RtIpcGame.h"
 #include "Api/RtApi.h"
+#include "Api/RtApiAndroidRelease.h"
 #include "Api/RtApiAuthoringGraph.h"
 #include "Api/RtApiBlueprint.h"
 #include "Api/RtApiSceneAuthoring.h"
 #include "Api/RtApiGame.h"
+#include "Api/RtApiLinkedPrefab.h"
+#include "Api/RtApiInputMap.h"
 #include "Api/RtApiGameFlow.h"
+#include "Game/GameIdentity.h"
 #include "Api/RtApiHud.h"
 #include "Api/RtApiObserve.h"
 
@@ -165,6 +169,16 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         return true;
     }
 #endif
+    if (method == "prefab.linked") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::linkedPrefabCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
     if (method == "game.session") {
         const auto operation = params.value("operation", std::string("status"));
         const auto config = params.value("config", json::object());
@@ -255,6 +269,26 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         output = enqueue([operation, config](UIContext &) {
             json result;
             const auto status = rtapi::gamePlayerCamera(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.identity") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameIdentityCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.input_map") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameInputMap(operation, config, result);
             return status.ok ? result : json{{"__error", status.error}};
         });
         return true;
@@ -357,6 +391,16 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         return true;
     }
 #ifndef RT_PLAYER
+    if (method == "game.android_release") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::androidReleaseCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
     if (method == "game.build_package") {
         const auto config = params.value("config", params);
         output = enqueue([config](UIContext &) {
@@ -450,6 +494,11 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         if (params.contains("widget")) {
             config["widget"] = params.at("widget");
         }
+        for (const char *key : {"safe_insets", "menu_page"}) {
+            if (params.contains(key)) {
+                config[key] = params.at(key);
+            }
+        }
         output = enqueue([config](UIContext &) {
             json result;
             const auto status = rtapi::hudCommand("status", config, result);
@@ -457,7 +506,8 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         });
         return true;
     }
-    if (method == "hud.configure" || method == "hud.set_widget" ||
+    if (method == "hud.menu" || method == "hud.apply_template" ||
+        method == "hud.configure" || method == "hud.set_widget" ||
         method == "hud.remove_widget" || method == "hud.clear") {
         const std::string op = method.substr(4);
         output = enqueue([op, params](UIContext &) {

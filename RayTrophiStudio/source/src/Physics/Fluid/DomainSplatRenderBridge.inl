@@ -8,8 +8,18 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
     bool structural_change = false;
     bool motion_change = false;
 
+    // Fixed-rate live stepping: blend the previous and the current step by the
+    // clock's accumulator fraction. alpha == 1 (or interpolation off) draws the
+    // current step exactly as before.
+    auto& render_interp = AppRuntime::simulationClock().renderInterp();
+    const bool interp_on = render_interp.enabled && render_interp.alpha < 1.0f;
+    const float interp_alpha = std::clamp(render_interp.alpha, 0.0f, 1.0f);
+    std::uint32_t interpolated_domains = 0;
+
     for (auto& system : particle_systems) {
         if (!system.runtime) continue;
+        const std::uint64_t interp_system_key =
+            static_cast<std::uint64_t>(&system - particle_systems.data()) << 32;
         const auto& states  = system.runtime->gridDomainStates();
         auto& domains       = system.runtime->gridDomains();
 
@@ -36,19 +46,31 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
         system.domain_particle_pool_capacities.resize(live_domain_count, 0);
 
         for (std::size_t d = 0; d < states.size(); ++d) {
+            if (!g_solid_viewport_active && system.runtime->isDomainDeviceResident(d)) {
+                system.runtime->syncDomainParticlesToHost(d, &getSimulationWorld().compute());
+            }
             const auto& state  = states[d];
             const auto& render_particles = d < domains.size()
                 ? RayTrophiSim::Fluid::domainSplatParticles(domains[d], state)
                 : state.particles;
             const bool is_fluid = RayTrophiSim::simulationDomainHasLiquid(state);
+            const bool device_resident = system.runtime->isDomainDeviceResident(d);
             // The one view decision (FluidViewResolver); splat vs surface vs fog
             // is never re-derived from the mode or the bindings in this file.
             RayTrophiSim::Fluid::FluidViewPlan view_plan;
+            bool view_all_splat = false;
             if (is_fluid && d < domains.size()) {
-                view_plan = RayTrophiSim::Fluid::resolveFluidViews(
-                    domains[d], domains[d].fluid_visual_samples.enabled
-                        ? RayTrophiSim::Fluid::distinctViewKeys(render_particles)
-                        : RayTrophiSim::Fluid::cachedDistinctViewKeys(render_particles, state.version));
+                if (device_resident) {
+                    view_plan.splat = system.runtime->isDomainCachedHasSplat(d);
+                    view_all_splat = system.runtime->isDomainCachedAllSplat(d);
+                    view_plan.surface = !view_all_splat;
+                } else {
+                    view_plan = RayTrophiSim::Fluid::resolveFluidViews(
+                        domains[d], domains[d].fluid_visual_samples.enabled
+                            ? RayTrophiSim::Fluid::distinctViewKeys(render_particles)
+                            : RayTrophiSim::Fluid::cachedDistinctViewKeys(render_particles, state.version));
+                    view_all_splat = view_plan.allLiveIn(RayTrophiSim::Fluid::FluidView::Splat);
+                }
             }
 
             // Solid, Matcap, Material Preview and RayFusion share the native
@@ -71,6 +93,7 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
             int& group_id = system.domain_particle_render_group_ids[d];
 
             if (!lifecycle_alive) {
+                g_splat_interp_prev.erase(interp_system_key | d);
                 if (group_id >= 0) {
                     if (InstanceGroup* g = im.getGroup(group_id)) {
                         if (!g->instances.empty()) structural_change = true;
@@ -127,7 +150,8 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
             // keep the pool - deleting it is a structural RT rebuild, and it would
             // come back with the next droplet - hide its instances, skip the walk.
             // A pool that never existed is not created until a parcel needs it.
-            if (!view_plan.anyLiveIn(RayTrophiSim::Fluid::FluidView::Splat) &&
+            if (!device_resident &&
+                !view_plan.anyLiveIn(RayTrophiSim::Fluid::FluidView::Splat) &&
                 !needs_raster_sdf_proxy) {
                 InstanceGroup* existing = (group_id >= 0) ? im.getGroup(group_id) : nullptr;
                 if (!existing) continue;
@@ -150,7 +174,7 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
             // later forces a full BLAS/TLAS structural rebuild exactly while the
             // melted source mesh and SurfaceSDF bindings are also being restored.
             // That three-way transition was a repeatable Vulkan TDR trigger.
-            if (render_particles.empty()) {
+            if (render_particles.empty() && !device_resident) {
                 InstanceGroup* existing = (group_id >= 0) ? im.getGroup(group_id) : nullptr;
                 if (!existing) continue;
                 bool had_visible = false;
@@ -225,6 +249,19 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
             if (group->point_sphere_visual_size_variation != visual_size_variation) {
                 group->point_sphere_visual_size_variation = visual_size_variation;
                 structural_change = true;
+            }
+            if (g_solid_viewport_active && g_fluid_sphere_proxy_ready.load() &&
+                procedural_splats && !domains[d].fluid_visual_samples.enabled &&
+                !dconfig.fluid_params.grain.enabled &&
+                !dconfig.fluid_grain_mesh_near_enabled &&
+                !RayTrophiSim::Fluid::hasSourceSplatMeshes(*system.runtime, d) &&
+                !dconfig.fluid_params.pore_exchange.wet_appearance_enabled &&
+                view_all_splat &&
+                (device_resident || group->raster_sphere_active)) {
+                if (interp_on) {
+                    ++interpolated_domains;
+                }
+                continue;
             }
             // ── Near grain meshes (GrainMeshNear.h, K0 measurement) ──────────
             // Evaluated before the skip test: a camera move re-splits a paused
@@ -328,10 +365,27 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
             }
             sig = hashCombine(sig,
                 RayTrophiSim::Fluid::matterPoreSettingsHash(dconfig.fluid_params.pore_exchange));
+            // Render interpolation applies only to the plain particle set; a
+            // visual-sample domain draws a derived set whose identities are not
+            // the solver's, so it stays at the step rate.
+            SplatInterpPrev* interp_prev = nullptr;
+            uint64_t interp_key = 0;
+            if (interp_on && !domains[d].fluid_visual_samples.enabled) {
+                const auto prev_it = g_splat_interp_prev.find(interp_system_key | d);
+                if (prev_it != g_splat_interp_prev.end() &&
+                    prev_it->second.state_version != state.version &&
+                    !prev_it->second.position.empty()) {
+                    interp_prev = &prev_it->second;
+                    uint32_t alpha_bits = 0;
+                    std::memcpy(&alpha_bits, &interp_alpha, sizeof(alpha_bits));
+                    interp_key = hashCombine(0x696e7465ull, alpha_bits);
+                    ++interpolated_domains;
+                }
+            }
             FluidSourceState& st = g_fluid_source_state[group_id];
             if (!group->sources.empty() && st.signature == sig &&
                 st.state_version == state.version && st.content_hash != 0u &&
-                st.near_camera_key == near_camera_key) {
+                st.near_camera_key == near_camera_key && st.interp_key == interp_key) {
                 if (near_active) {
                     const auto near_it = g_grain_mesh_groups.find(group_id);
                     if (near_it != g_grain_mesh_groups.end()) near_it->second.touched = true;
@@ -339,6 +393,7 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
                 continue;
             }
             st.near_camera_key = near_camera_key;
+            st.interp_key = interp_key;
             if (group->sources.empty() || st.signature != sig ||
                 st.source_material_keys.size() != group->sources.size()) {
                 group->sources.clear();
@@ -607,6 +662,67 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
             }
 
             const float voxel = std::max(1e-4f, RayTrophiSim::Fluid::liquidGrid(state).voxel_size);
+
+            // Resolve snapshot index per current particle, once per (snapshot,
+            // current) version pair; the frames between two steps reuse it.
+            if (interp_prev) {
+                SplatInterpPrev& ip = *interp_prev;
+                if (ip.map_prev_version != ip.state_version ||
+                    ip.map_cur_version != state.version) {
+                    ip.map_prev_version = ip.state_version;
+                    ip.map_cur_version = state.version;
+                    ip.map_valid = false;
+                    ip.map_identity = false;
+                    ip.prev_index.clear();
+                    const auto& cur_ids = render_particles.particle_id;
+                    const std::size_t cur_n = render_particles.size();
+                    if (ip.ids.size() == ip.position.size() && cur_ids.size() == cur_n) {
+                        if (ip.ids == cur_ids) {
+                            ip.map_identity = true;
+                            ip.map_valid = true;
+                        } else {
+                            std::unordered_map<uint64_t, int32_t> by_id;
+                            by_id.reserve(ip.ids.size());
+                            for (std::size_t k = 0; k < ip.ids.size(); ++k) {
+                                by_id.emplace(ip.ids[k], static_cast<int32_t>(k));
+                            }
+                            ip.prev_index.assign(cur_n, -1);
+                            for (std::size_t k = 0; k < cur_n; ++k) {
+                                const auto found = by_id.find(cur_ids[k]);
+                                if (found != by_id.end()) ip.prev_index[k] = found->second;
+                            }
+                            ip.map_valid = true;
+                        }
+                    } else if (ip.ids.empty() && cur_ids.empty() &&
+                               ip.position.size() == cur_n) {
+                        // No identity columns on either side: only an equal count
+                        // can be trusted to be the same particles in the same order.
+                        ip.map_identity = true;
+                        ip.map_valid = true;
+                    }
+                }
+                if (!ip.map_valid) interp_prev = nullptr;
+            }
+            // A particle that moved more than two voxels in one step was
+            // teleported (reseed, rewind, recycled emitter slot): never blend it.
+            const float interp_snap_d2 = 4.0f * voxel * voxel;
+            auto renderPosition = [&](std::size_t pi, const Vec3& cur) -> Vec3 {
+                if (!interp_prev) return cur;
+                const Vec3* before = nullptr;
+                if (interp_prev->map_identity) {
+                    if (pi < interp_prev->position.size()) before = &interp_prev->position[pi];
+                } else if (pi < interp_prev->prev_index.size() &&
+                           interp_prev->prev_index[pi] >= 0) {
+                    before = &interp_prev->position[static_cast<std::size_t>(interp_prev->prev_index[pi])];
+                }
+                if (!before) return cur;
+                const float dx = cur.x - before->x;
+                const float dy = cur.y - before->y;
+                const float dz = cur.z - before->z;
+                if (!(dx * dx + dy * dy + dz * dz <= interp_snap_d2)) return cur;
+                return Vec3(before->x + dx * interp_alpha, before->y + dy * interp_alpha,
+                            before->z + dz * interp_alpha);
+            };
             const RayTrophiSim::Fluid::FluidParticleVisualRadius visual_radius =
                 RayTrophiSim::Fluid::resolveFluidParticleVisualRadius(
                     dconfig.fluid_params.granular_enabled,
@@ -664,7 +780,7 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
                         tr.scale = Vec3(0.0f, 0.0f, 0.0f);
                         continue;
                     }
-                    tr.position = p;
+                    tr.position = renderPosition(pi, p);
                     tr.rotation = GF::domainSplatRotation(domains[d], state, pi, tr.rotation);
                     const float d = GF::domainSplatDiameter(domains[d], state, pi, GF::splatCarrierDiameter(
                         dconfig, render_particles, pi, liquid_diam));
@@ -683,6 +799,7 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
             content = hashCombine(content, grain_domain ? quantize(liquid_diam) : 0ull);
             content = hashCombine(content, static_cast<uint64_t>(drawn));
             content = hashCombine(content, near_camera_key);
+            content = hashCombine(content, interp_key);
 
             if (near_group && near_state) {
                 GrainMeshGroupState& ms = *near_state;
@@ -729,7 +846,7 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
                         if (!near_group->point_sphere_ids.empty()) {
                             near_group->point_sphere_ids[near_base + local] = particleId(pi);
                         }
-                        tr.position = render_particles.position[pi];
+                        tr.position = renderPosition(pi, render_particles.position[pi]);
                         tr.rotation = GF::domainSplatRotation(domains[d], state, pi,
                             exemplar.random_orientation
                                 ? GF::grainEulerDegreesFor(particleId(pi)) : Vec3(0.0f));
@@ -827,5 +944,44 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
         g_gpu_refit_pending = true;
     }
     if (structural_change || motion_change) g_particle_cpu_geometry_dirty = true;
+    render_interp.interpolated_domains = interpolated_domains;
+}
+
+void SceneData::captureSplatInterpolationPrev() {
+    if (!AppRuntime::simulationClock().rateConfig().interpolate) {
+        g_splat_interp_prev.clear();
+        return;
+    }
+    RayTrophiSim::SimulationComputeContext& sim_compute = getSimulationWorld().compute();
+    for (auto& system : particle_systems) {
+        if (!system.runtime) continue;
+        system.runtime->captureGpuFluidPrevPositions(&sim_compute);
+        const std::uint64_t system_key =
+            static_cast<std::uint64_t>(&system - particle_systems.data()) << 32;
+        const auto& states = system.runtime->gridDomainStates();
+        const auto& domains = system.runtime->gridDomains();
+        for (std::size_t d = 0; d < states.size(); ++d) {
+            const auto& state = states[d];
+            const std::uint64_t key = system_key | d;
+            if (!state.valid || d >= domains.size() ||
+                domains[d].fluid_visual_samples.enabled ||
+                !RayTrophiSim::simulationDomainHasLiquid(state)) {
+                g_splat_interp_prev.erase(key);
+                continue;
+            }
+            if (system.runtime->isDomainDeviceResident(d)) {
+                g_splat_interp_prev.erase(key);
+                continue;
+            }
+            SplatInterpPrev& snap = g_splat_interp_prev[key];
+            // The state did not move since the last capture (a sleeping domain):
+            // the snapshot already equals it.
+            if (snap.state_version == state.version) continue;
+            snap.state_version = state.version;
+            snap.ids = state.particles.particle_id;  // assignment reuses capacity
+            snap.position = state.particles.position;
+            if (snap.ids.size() != snap.position.size()) snap.ids.clear();
+        }
+    }
 }
 

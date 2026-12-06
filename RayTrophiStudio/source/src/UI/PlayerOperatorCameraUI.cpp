@@ -618,6 +618,25 @@ void camera(SDL_Renderer *renderer) {
     heading(tr("player.camera_room", "Camera & room"),
             tr("player.choose_the_right_lens_check_the_picture_then_prepare_body_tracking",
                "Choose the right lens, check the picture, then prepare body tracking."));
+    const float avail_width = ImGui::GetContentRegionAvail().x;
+    const bool wide_tabs = avail_width >= S(460.0f);
+    const float tab_width = wide_tabs ? S(220.0f) : avail_width;
+    if (action(trId("player.camera_source_single", "Local Single Camera"),
+               ImVec2(tab_width, 34.0f), ui.camera_source_mode == 0)) {
+        ui.camera_source_mode = 0;
+    }
+    if (wide_tabs) {
+        ImGui::SameLine(0.0f, S(8.0f));
+    }
+    if (action(trId("player.camera_source_multisensor", "Multi-Camera / Perception Server"),
+               ImVec2(tab_width, 34.0f), ui.camera_source_mode == 1)) {
+        ui.camera_source_mode = 1;
+    }
+    ImGui::Spacing();
+    if (ui.camera_source_mode == 1) {
+        drawMultisensorCameraPanel();
+        return;
+    }
     const auto camera = ui.status["camera"];
     const auto settings = ui.status["preferences"]["camera"];
     const bool active = camera.value("active", false);

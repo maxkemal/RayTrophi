@@ -47,9 +47,11 @@ struct FluidSpherePushConstants {
     uint32_t parentCount;
     uint32_t childrenPerParent;
     float sizeVariation;
+    float interpAlpha;
+    float teleportMaxDistSq;
 };
 static_assert(sizeof(SpherePushConstants) == 168, "Must match solid pipeline layout");
-static_assert(sizeof(FluidSpherePushConstants) == 188,
+static_assert(sizeof(FluidSpherePushConstants) == 196,
               "Must match fluid_sphere_proxy.vert push constants");
 static_assert(sizeof(ParticlePushConstants) == 112,
               "particle push constants must stay within the guaranteed 128 bytes");
@@ -285,6 +287,69 @@ void createBillboardPipelines(VkDevice device, VkRenderPass renderPass, VkPipeli
 void VulkanViewportBackend::ensureParticleBillboardPipelines(const std::string& shaderDir) {
     auto& iv = m_interactiveViewport;
     VkDevice vkDevice = m_device->getDevice();
+    if (iv.matcapDescLayout == VK_NULL_HANDLE) {
+        VkDescriptorSetLayoutBinding matcapBinding{};
+        matcapBinding.binding = 0;
+        matcapBinding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        matcapBinding.descriptorCount = 1;
+        matcapBinding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        VkDescriptorSetLayoutCreateInfo dslci{};
+        dslci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+        dslci.bindingCount = 1;
+        dslci.pBindings = &matcapBinding;
+        if (vkCreateDescriptorSetLayout(vkDevice, &dslci, nullptr,
+                                        &iv.matcapDescLayout) != VK_SUCCESS) {
+            iv.matcapDescLayout = VK_NULL_HANDLE;
+        }
+    }
+    if (iv.matcapDescPool == VK_NULL_HANDLE && iv.matcapDescLayout != VK_NULL_HANDLE) {
+        VkDescriptorPoolSize poolSize{};
+        poolSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        poolSize.descriptorCount = 1;
+        VkDescriptorPoolCreateInfo dpci{};
+        dpci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+        dpci.poolSizeCount = 1;
+        dpci.pPoolSizes = &poolSize;
+        dpci.maxSets = 1;
+        if (vkCreateDescriptorPool(vkDevice, &dpci, nullptr, &iv.matcapDescPool) != VK_SUCCESS) {
+            iv.matcapDescPool = VK_NULL_HANDLE;
+        }
+    }
+    if (iv.matcapDescSet == VK_NULL_HANDLE &&
+        iv.matcapDescPool != VK_NULL_HANDLE &&
+        iv.matcapDescLayout != VK_NULL_HANDLE) {
+        VkDescriptorSetAllocateInfo dsai{};
+        dsai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        dsai.descriptorPool = iv.matcapDescPool;
+        dsai.descriptorSetCount = 1;
+        dsai.pSetLayouts = &iv.matcapDescLayout;
+        if (vkAllocateDescriptorSets(vkDevice, &dsai, &iv.matcapDescSet) != VK_SUCCESS) {
+            iv.matcapDescSet = VK_NULL_HANDLE;
+        } else {
+            if (!iv.matcapImage.image) {
+                std::vector<uint8_t> white(4 * 2 * 2, 255);
+                const int64_t id = this->uploadTexture2D(white.data(), 2, 2, 4, false, false);
+                const auto it = id ? m_uploadedImages.find(id) : m_uploadedImages.end();
+                if (it != m_uploadedImages.end()) {
+                    iv.matcapImage = it->second;
+                }
+            }
+            if (iv.matcapImage.image) {
+                VkDescriptorImageInfo di{};
+                di.sampler = iv.matcapImage.sampler;
+                di.imageView = iv.matcapImage.view;
+                di.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                VkWriteDescriptorSet wds{};
+                wds.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                wds.dstSet = iv.matcapDescSet;
+                wds.dstBinding = 0;
+                wds.descriptorCount = 1;
+                wds.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+                wds.pImageInfo = &di;
+                vkUpdateDescriptorSets(vkDevice, 1, &wds, 0, nullptr);
+            }
+        }
+    }
     if (iv.sphereImpostorPipeline == VK_NULL_HANDLE && iv.pipelineLayout) {
         VkShaderModule vert = createModule(vkDevice, shaderDir + "/sphere_impostor.spv");
         VkShaderModule frag = createModule(vkDevice, shaderDir + "/sphere_impostor_frag.spv");
@@ -308,15 +373,22 @@ void VulkanViewportBackend::ensureParticleBillboardPipelines(const std::string& 
     }
 
     if (iv.fluidSphereProxyDescLayout == VK_NULL_HANDLE) {
-        iv.fluidSphereProxyDescLayout = createStorageLayout(vkDevice, 1);
+        iv.fluidSphereProxyDescLayout = createStorageLayout(vkDevice, 2);
     }
     if (iv.fluidSphereProxyPipelineLayout == VK_NULL_HANDLE &&
         iv.matcapDescLayout != VK_NULL_HANDLE &&
         iv.fluidSphereProxyDescLayout != VK_NULL_HANDLE) {
-        const VkDescriptorSetLayout sets[2] = {
-            iv.matcapDescLayout, iv.fluidSphereProxyDescLayout};
-        iv.fluidSphereProxyPipelineLayout =
-            createFluidSpherePipelineLayout(vkDevice, sets);
+        VkPhysicalDeviceProperties props{};
+        vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(), &props);
+        if (props.limits.maxPushConstantsSize >= sizeof(FluidSpherePushConstants)) {
+            const VkDescriptorSetLayout sets[2] = {
+                iv.matcapDescLayout, iv.fluidSphereProxyDescLayout};
+            iv.fluidSphereProxyPipelineLayout =
+                createFluidSpherePipelineLayout(vkDevice, sets);
+        } else {
+            SCENE_LOG_WARN("[Particles] maxPushConstantsSize < FluidSpherePushConstants; "
+                           "using CPU sphere fallback.");
+        }
     }
     if (iv.fluidSphereProxyPipeline == VK_NULL_HANDLE &&
         iv.fluidSphereProxyPipelineLayout != VK_NULL_HANDLE) {
@@ -538,13 +610,15 @@ void VulkanViewportBackend::makeParticleBillboardCompactionVisible(VkCommandBuff
                         VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_SHADER_READ_BIT);
 }
 
-void VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
+uint32_t VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
                                                      const float viewProjGL[16],
                                                      const float viewGL[16],
-                                                     bool usingFrameRing) {
+                                                     bool usingFrameRing,
+                                                     ParticleBillboardFrameBuffer* rtVertices) {
     auto& iv = m_interactiveViewport;
+    uint32_t billboardDraws = 0;
     m_sphereImpostorsDrawn = 0;
-    if (iv.fluidSphereProxyPipeline && iv.fluidSphereProxyPipelineLayout &&
+    if (!rtVertices && iv.fluidSphereProxyPipeline && iv.fluidSphereProxyPipelineLayout &&
         iv.matcapDescSet) {
         bool bound = false;
         const std::size_t count = std::min(
@@ -568,13 +642,23 @@ void VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
             FluidSpherePushConstants pc{};
             std::memcpy(pc.sphere.viewProj, viewProjGL, sizeof(pc.sphere.viewProj));
             std::memcpy(pc.sphere.view, viewGL, sizeof(pc.sphere.view));
-            pc.sphere.useMatcap = m_viewportMode == ViewportMode::Matcap
-                ? (iv.matcapUserLoaded ? 1 : iv.matcapPreset) : 0;
+            if (draw.use_tint) {
+                pc.sphere.useMatcap = -2;
+                pc.sphere.overrides[0] = draw.base_color[0];
+                pc.sphere.overrides[1] = draw.base_color[1];
+                pc.sphere.overrides[2] = draw.base_color[2];
+                pc.sphere.overrides[8] = 1.0f;
+            } else {
+                pc.sphere.useMatcap = m_viewportMode == ViewportMode::Matcap
+                    ? (iv.matcapUserLoaded ? 1 : iv.matcapPreset) : 0;
+            }
             pc.childRadius = draw.child_radius;
             pc.spreadRadius = draw.spread_radius;
             pc.parentCount = draw.parent_count;
             pc.childrenPerParent = draw.children_per_parent;
             pc.sizeVariation = draw.size_variation;
+            pc.interpAlpha = draw.interp_alpha;
+            pc.teleportMaxDistSq = draw.teleport_max_dist_sq;
             vkCmdPushConstants(
                 cmd, iv.fluidSphereProxyPipelineLayout,
                 VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
@@ -584,7 +668,7 @@ void VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
                 static_cast<uint64_t>(draw.parent_count) * draw.children_per_parent;
         }
     }
-    if (iv.sphereImpostorPipeline && iv.sphereImpostorBuffer.buffer &&
+    if (!rtVertices && iv.sphereImpostorPipeline && iv.sphereImpostorBuffer.buffer &&
         iv.matcapDescSet && !iv.sphereImpostorsUploaded.empty() &&
         (m_viewportMode == ViewportMode::Solid || m_viewportMode == ViewportMode::Matcap)) {
         SpherePushConstants sphere{};
@@ -606,7 +690,7 @@ void VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
     if (iv.particlePipelineLayout == VK_NULL_HANDLE || iv.particleDescSet == VK_NULL_HANDLE ||
         !iv.particleLutBuffer.buffer || !iv.particleRowLookupBuffer.buffer ||
         iv.particleLutDescriptorStale) {
-        return;
+        return 0;
     }
     ParticlePushConstants pc{};
     std::memcpy(pc.viewProj, viewProjGL, sizeof(pc.viewProj));
@@ -620,8 +704,11 @@ void VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
 
     VkBuffer quad_vertices = VK_NULL_HANDLE;
     if (!iv.particleAlphaVertices.empty() || !iv.particleAddVertices.empty()) {
-        auto* vertices = usingFrameRing ? m_rasterFrameRing->recordingBillboards(cmd)
-                                        : &m_syncBillboardVertices;
+        auto* vertices = rtVertices;
+        if (!vertices) {
+            vertices = usingFrameRing ? m_rasterFrameRing->recordingBillboards(cmd)
+                                      : &m_syncBillboardVertices;
+        }
         if (vertices) {
             RTPERF_FRAME_SCOPE("viewport.particle_billboards.vertex_write");
             quad_vertices = vertices->write(*m_device, iv.particleAlphaVertices,
@@ -640,6 +727,7 @@ void VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
                            sizeof(ParticlePushConstants), &pc);
         vkCmdBindVertexBuffers(cmd, 0, 1, &quad_vertices, &offset);
         vkCmdDraw(cmd, vcount, 1, 0, 0);
+        ++billboardDraws;
     };
     auto drawPulled = [&](VkPipeline pipeline, bool alphaPass) {
         if (pipeline == VK_NULL_HANDLE || iv.particlePullPipelineLayout == VK_NULL_HANDLE) {
@@ -681,6 +769,7 @@ void VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
             } else {
                 vkCmdDraw(cmd, d.particle_count * 6u, 1, 0, 0);
             }
+            ++billboardDraws;
         }
     };
     // Alpha first, additive on top.
@@ -690,6 +779,7 @@ void VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
               ParticleBillboardFrameBuffer::byteSize(iv.particleAlphaVertices.size()),
               static_cast<uint32_t>(iv.particleAddVertices.size()));
     drawPulled(iv.particlePullAddPipeline, /*alphaPass=*/false);
+    return billboardDraws;
 }
 
 void VulkanViewportBackend::destroyParticleBillboardResources(bool keepPipeline) {
@@ -875,6 +965,9 @@ void VulkanBackendAdapter::uploadParticleBillboards(ParticleBillboardUpload& dat
     if (writes) {
         RTPERF_FRAME_SCOPE("viewport.particle_billboards.drain");
         drainInteractiveViewportInFlight();
+#if defined(RT_PLAYER) && defined(_WIN32)
+        drainInFlightTraces();
+#endif
     }
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
     if (!m_device) return;
@@ -931,10 +1024,16 @@ void VulkanBackendAdapter::uploadParticleBillboards(ParticleBillboardUpload& dat
         const auto& current = iv.fluidSphereProxyDraws[i];
         fluidProxyChanged =
             incoming.position_buffer != current.position_buffer ||
+            incoming.prev_position_buffer != current.prev_position_buffer ||
             incoming.parent_count != current.parent_count ||
             incoming.children_per_parent != current.children_per_parent ||
             incoming.child_radius != current.child_radius ||
             incoming.spread_radius != current.spread_radius ||
+            incoming.interp_alpha != current.interp_alpha ||
+            incoming.use_tint != current.use_tint ||
+            incoming.base_color[0] != current.base_color[0] ||
+            incoming.base_color[1] != current.base_color[1] ||
+            incoming.base_color[2] != current.base_color[2] ||
             incoming.state_version != current.state_version;
     }
     iv.fluidSphereProxyDraws = data.fluid_sphere_proxies;
@@ -954,7 +1053,7 @@ void VulkanBackendAdapter::uploadParticleBillboards(ParticleBillboardUpload& dat
             while (capacity < needed) capacity *= 2;
             VkDescriptorPoolSize poolSize{};
             poolSize.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            poolSize.descriptorCount = capacity;
+            poolSize.descriptorCount = capacity * 2u;
             VkDescriptorPoolCreateInfo poolInfo{};
             poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
             poolInfo.poolSizeCount = 1;
@@ -985,19 +1084,29 @@ void VulkanBackendAdapter::uploadParticleBillboards(ParticleBillboardUpload& dat
         for (std::size_t i = 0; i < proxyCount; ++i) {
             auto& slot = iv.fluidSphereProxySlots[i];
             const uint64_t buffer = data.fluid_sphere_proxies[i].position_buffer;
-            if (slot.positionBuffer == buffer || !slot.set || buffer == 0) continue;
-            VkDescriptorBufferInfo info{};
-            info.buffer = toVkBuffer(buffer);
-            info.range = VK_WHOLE_SIZE;
-            VkWriteDescriptorSet write{};
-            write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            write.dstSet = slot.set;
-            write.dstBinding = 0;
-            write.descriptorCount = 1;
-            write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-            write.pBufferInfo = &info;
-            vkUpdateDescriptorSets(vkDevice, 1, &write, 0, nullptr);
+            const uint64_t prevBuffer = data.fluid_sphere_proxies[i].prev_position_buffer
+                ? data.fluid_sphere_proxies[i].prev_position_buffer : buffer;
+            if ((slot.positionBuffer == buffer && slot.prevPositionBuffer == prevBuffer) ||
+                !slot.set || buffer == 0) {
+                continue;
+            }
+            VkDescriptorBufferInfo infos[2]{};
+            infos[0].buffer = toVkBuffer(buffer);
+            infos[0].range = VK_WHOLE_SIZE;
+            infos[1].buffer = toVkBuffer(prevBuffer);
+            infos[1].range = VK_WHOLE_SIZE;
+            VkWriteDescriptorSet writes[2]{};
+            for (uint32_t b = 0; b < 2u; ++b) {
+                writes[b].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+                writes[b].dstSet = slot.set;
+                writes[b].dstBinding = b;
+                writes[b].descriptorCount = 1;
+                writes[b].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                writes[b].pBufferInfo = &infos[b];
+            }
+            vkUpdateDescriptorSets(vkDevice, 2, writes, 0, nullptr);
             slot.positionBuffer = buffer;
+            slot.prevPositionBuffer = prevBuffer;
         }
     }
     const bool had_quads = !iv.particleAddVertices.empty() || !iv.particleAlphaVertices.empty();

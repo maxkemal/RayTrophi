@@ -250,26 +250,27 @@ std::vector<PaletteItem> buildCommands(const std::vector<std::string>& prefabIds
         true
     });
     items.push_back({
-        "Build Game: Preflight Check (game.build_package)",
+        "Build Game: Preflight Windows Profile",
         "Build",
         [](std::string& infoOut) {
             json out;
-            const auto res = rtapi::gameBuildPackage(json{{"preflight_only", true}}, out);
+            const auto res = rtapi::gameBuildPackage(json{{"operation", "preflight"}}, out);
             if (res.ok) {
-                infoOut = "Scene preflight check passed!";
+                infoOut = "Preflight started. See the Windows Build Profile for results.";
             }
             return res;
         },
         true
     });
     items.push_back({
-        "Build Game: Package Player (dist/RayTrophiPlayer)",
+        "Build Game: Build Windows ZIP",
         "Build",
         [](std::string& infoOut) {
             json out;
-            const auto res = rtapi::gameBuildPackage(json{{"preflight_only", false}}, out);
+            const auto res = rtapi::gameBuildPackage(
+                json{{"operation", "build"}, {"zip", true}}, out);
             if (res.ok) {
-                infoOut = "Packaged standalone game to dist/RayTrophiPlayer!";
+                infoOut = "Packaging started. See the Windows Build Profile for results.";
             }
             return res;
         },

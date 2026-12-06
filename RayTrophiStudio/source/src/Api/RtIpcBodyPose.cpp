@@ -101,5 +101,26 @@ bool dispatchBodyPoseIpc(const std::string &method, const json &params,
         });
         return true;
     }
+    if (method == "perception.status") {
+        output = enqueue([](UIContext &) {
+            json value;
+            const auto result = rtapi::getPerceptionStatus(value);
+            return result.ok ? value : json{{"__error", result.error}};
+        });
+        return true;
+    }
+    if (method == "perception.set_streams") {
+        const json config = params.contains("config") ? params.at("config") : params;
+        if (!config.is_object()) {
+            output = {{"__error", "config must be an object"}};
+            return true;
+        }
+        output = enqueue([config](UIContext &) {
+            json value;
+            const auto result = rtapi::setPerceptionStreams(config, value);
+            return result.ok ? value : json{{"__error", result.error}};
+        });
+        return true;
+    }
     return false;
 }

@@ -10,9 +10,16 @@
 
 #ifdef RT_PLAYER
 #include "Core/PlayerVideoCard.h"
+#ifdef _WIN32
+#include "Core/PlayerVideoCards.h"
+#include "Input/PerceptionState.h"
+#endif
 #include "Core/RuntimeProjectHost.h"
 #include "Game/GameModule.h"
 #include "UI/PlayerOperatorUI.h"
+#ifdef __ANDROID__
+#include "UI/PlayerKidLauncher.h"
+#endif
 #endif
 
 #include <SDL.h>
@@ -33,6 +40,9 @@ namespace AppRuntime {
 #ifdef RT_PLAYER
 namespace {
 PlayerVideoCard video_card;
+#ifdef _WIN32
+PlayerVideoCards video_cards;
+#endif
 }
 #endif
 
@@ -80,7 +90,16 @@ void FrameCycle::pumpMainThreadWork(bool scene_ready) {
     }
     was_enabled = enabled;
     last_packet = packet;
-    if (video_card.poll(playerVideoCardEnabled(), renderer)) {
+    const bool cards_enabled = playerVideoCardEnabled();
+    bool use_legacy = cards_enabled;
+#ifdef _WIN32
+    if (video_cards.poll(cards_enabled, renderer)) {
+        Input::perceptionState().setActiveCardTracks(video_cards.activeTrackIds());
+        requestRedraw();
+    }
+    use_legacy = cards_enabled && !video_cards.active();
+#endif
+    if (video_card.poll(use_legacy, renderer)) {
         requestRedraw();
     }
 #endif
@@ -127,16 +146,37 @@ void FrameCycle::beginUiFrame(bool draw_runtime_overlays) {
             }
             if (hooks.draw_runtime_overlay) hooks.draw_runtime_overlay();
         }
-        Game::hudCanvas().draw();
+#ifdef __ANDROID__
+        if (!kidLauncherPaused())
+#endif
+        {
+            Game::hudCanvas().draw();
+        }
     }
-    if (draw_runtime_overlays && original_surface &&
-        (playerBodyOverlayEnabled() || playerVideoCardEnabled())) {
+    const bool draw_perception = draw_runtime_overlays && original_surface &&
+        (playerBodyOverlayEnabled() || playerVideoCardEnabled());
+    if (draw_perception) {
         const PlayerOverlayProjection projection(original_surface->w, original_surface->h);
-        video_card.draw(projection);
+        if (playerVideoCardEnabled()) {
+#ifdef _WIN32
+            if (video_cards.active()) {
+                Input::perceptionState().setDrawnCardTracks(video_cards.draw(projection));
+            } else {
+                video_card.draw(projection);
+            }
+#else
+            video_card.draw(projection);
+#endif
+        }
         if (playerBodyOverlayEnabled()) {
             drawPlayerBodyOverlay(projection);
         }
     }
+#ifdef _WIN32
+    if ((!draw_perception || !playerVideoCardEnabled()) && video_cards.active()) {
+        Input::perceptionState().setDrawnCardTracks({});
+    }
+#endif
 #else
     (void)draw_runtime_overlays;
 #endif

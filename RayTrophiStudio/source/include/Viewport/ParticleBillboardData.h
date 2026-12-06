@@ -59,12 +59,17 @@ struct ParticlePulledDraw {
 // parent deterministically in the vertex shader; no child list is stored and
 // no child feeds back into the solver.
 struct FluidSphereProxyDraw {
-    uint64_t position_buffer = 0;  // simulation-owned VkBuffer of packed Vec3
+    uint64_t position_buffer = 0;       // simulation-owned VkBuffer of packed Vec3
+    uint64_t prev_position_buffer = 0;  // previous step VkBuffer (0 => position_buffer)
     uint32_t parent_count = 0;
     uint32_t children_per_parent = 1;
     float child_radius = 0.0f;
     float spread_radius = 0.0f;
     float size_variation = 0.0f;
+    float interp_alpha = 1.0f;
+    float teleport_max_dist_sq = 0.0f;
+    float base_color[3] = {0.74f, 0.76f, 0.80f};
+    bool use_tint = false;
     uint64_t state_version = 0;
 };
 

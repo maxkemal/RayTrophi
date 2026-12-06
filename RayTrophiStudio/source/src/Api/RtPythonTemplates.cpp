@@ -5,6 +5,7 @@
 #include "UI/TemplateHubUI.h"
 #include "ProjectManager.h"
 #include "Api/RtApi.h"
+#include "Api/RtApiTemplateBundle.h"
 
 #include <pybind11/stl.h>
 
@@ -129,12 +130,21 @@ void registerTemplateBindings(py::module_& root) {
     }, py::arg("id"), py::arg("conflict_policy") = "reject",
        "Preflight a template without mutating the active project or UI.");
 
-    module.def("open", [](const std::string& id, const std::string& conflict_policy) {
+    module.def("open", [](const std::string& id, const std::string& conflict_policy,
+                          const std::string& destination) {
         rtapi::TemplateOpenInfo info;
-        (void)rtapi::openTemplate(id, conflict_policy, info);
-        return openInfoDict(info);
-    }, py::arg("id"), py::arg("conflict_policy") = "reject",
-       "Open a preflighted template through the canonical transactional recipe boundary.");
+        std::string projectPath;
+        std::vector<std::string> scenes;
+        (void)rtapi::openTemplateAtDestination(
+            id, conflict_policy, destination, info, projectPath, scenes);
+        auto result = openInfoDict(info);
+        if (!projectPath.empty()) {
+            result["project_path"] = projectPath;
+            result["created_scenes"] = scenes;
+        }
+        return result;
+    }, py::arg("id"), py::arg("conflict_policy") = "reject", py::arg("destination") = "",
+       "Open a template. Bundle templates create a project in a new absolute destination folder.");
 
     module.def("save_user_template", [](const std::string& display_name,
                                         const std::string& description,

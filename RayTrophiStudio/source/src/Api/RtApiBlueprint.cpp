@@ -1,4 +1,5 @@
 #include "Api/RtApiBlueprint.h"
+#include "Api/RtApiLinkedPrefab.h"
 #include "Api/RtApi.h"
 #include "Api/RtApiInternal.h"
 #include "Blueprint/BlueprintYaml.h"
@@ -225,7 +226,8 @@ Result resolveAuthoringDocument(const json& object, const json& yaml, const char
 }
 
 static Result applyBlueprintWithSource(const json& document, std::string_view sourceId,
-                                       json& output) {
+                                       json& output,
+                                       const std::function<void(const MeshList&)> &prepare = {}) {
     if (!g_ctx || !g_history) {
         return Result::fail("rtapi is not bound to SceneHistory");
     }
@@ -248,6 +250,9 @@ static Result applyBlueprintWithSource(const json& document, std::string_view so
             names.push_back(name);
         }
 
+        if (prepare) {
+            prepare(compiled.meshes);
+        }
         auto command = std::make_unique<AddBlueprintContent>(std::move(compiled));
         json result = {{"created", std::move(names)}};
         g_history->executeAndRecord(*g_ctx, std::move(command));
@@ -262,6 +267,11 @@ static Result applyBlueprintWithSource(const json& document, std::string_view so
 
 Result applyBlueprint(const json& document, json& output) {
     return applyBlueprintWithSource(document, {}, output);
+}
+
+Result applyLinkedBlueprint(const json &document, std::string_view source,
+                            const std::function<void(const MeshList &)> &prepare, json &output) {
+    return applyBlueprintWithSource(document, source, output, prepare);
 }
 
 Result patchBlueprint(const json& document, const json& operations, json& output) {

@@ -9,6 +9,7 @@
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Core/PlayerSceneLoad.h"
 #ifdef RT_PLAYER
+#include "Core/PlayerOperator.h"
 #include "Core/RuntimeProjectHost.h"
 #endif
 #include "Audio/AudioRuntime.h"
@@ -18,6 +19,7 @@
 #include "Core/RuntimeSimulationClock.h"
 #include "PostProcess/PostService.h"
 #include "Game/GameModule.h"
+#include "Game/GameIdentity.h"
 #include "Game/GameRuntime.h"
 #include "Backend/VulkanViewportBackend.h"
 #include "ProjectManager.h"
@@ -177,6 +179,9 @@ rtapi::Result RuntimeSceneViewer::initializeBackend() {
     if (!PlayerSwapchainPresenter::instance().attach(*backend->getVulkanDevice())) {
         return rtapi::Result::fail("Player Vulkan swapchain initialization failed");
     }
+#endif
+#ifdef RT_PLAYER
+    backend->setPresentationTier(Backend::RenderPresentationTier::FastRaster);
 #endif
     backend->setViewportMode(Backend::ViewportMode::MaterialPreview);
     // Match Studio: capture opts into synchronous readback; ordinary display
@@ -398,10 +403,14 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
         height_ = 0;
         frames_rendered_ = 0;
         pixel_signature_ = 0;
-        simulation_stopped_ = false;
         simulation_error_.clear();
         raster_refits_ = 0;
         raster_rebuilds_ = 0;
+        raster_refit_nodes_ = 0;
+        raster_refit_total_ms_ = 0.0;
+        direct_rt_geometry_rebuilds_ = 0;
+        direct_rt_blas_refit_nodes_ = 0;
+        direct_rt_transform_batches_ = 0;
         particle_draws_ = 0;
         particle_uploads_ = 0;
         error_.clear();
@@ -463,6 +472,10 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
         refresh_requested_ = true;
         last_open_error_.clear();
         rtapi::notifySceneLoaded();
+#ifdef RT_PLAYER
+        Game::bindOpenedGameIdentity(path);
+        restorePlayerOperatorToneMapping();
+#endif
         if (Game::modulesSetupPending()) {
             load.checkpoint(91, "game_design");
         } else {
@@ -523,10 +536,9 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         refresh_requested_ = true;
     }
     context_.apply_tonemap = false;
-    if (simulation_stopped_) {
-        return;
-    }
     auto& scene = context_.scene;
+    // A game never rewinds its live simulation implicitly (see scene_data.h).
+    scene.setSimLiveNeverRewinds(true);
     // The raster viewport is the only render path here and it supports the
     // per-node refit, so physics write-back takes the cheap path (Studio sets the
     // same flag from its frame tail).
@@ -566,10 +578,16 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         load.checkpoint(97, "first_frame", status);
         refresh_requested_ = true;
     }
-    if (clock.pause_requested) {
-        simulation_stopped_ = true;
+    // A gas inventory step error holds only the affected domain: the simulation
+    // step skips a held domain itself ("remains held; reset required"). The
+    // frame step (controller, animation, game rules, HUD) must keep running,
+    // so the error is recorded for status and logged once per distinct message.
+    if (clock.step_error != simulation_error_) {
         simulation_error_ = clock.step_error;
-        SCENE_LOG_WARN("[Player] Simulation stopped: " + simulation_error_);
+        if (!simulation_error_.empty()) {
+            SCENE_LOG_WARN("[Player] Gas inventory held, domain stepping paused; game keeps running: " +
+                           simulation_error_);
+        }
     }
 
     // Liquid / Matter splat and whitewater instances: the same bridges Studio's
@@ -587,32 +605,51 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
 
     bool changed = clock.render_updated || animated || step.actor_changed ||
                    step.interaction_hint || step.foliage_updated;
-    const bool geometryChanged = g_geometry_deform_pending || g_viewport_raster_rebuild_pending;
     const bool transformsChanged = g_gpu_refit_pending;
-    direct_rt_geometry_dirty_ = direct_rt_geometry_dirty_ || geometryChanged;
-    if (!direct_rt_geometry_dirty_ &&
-        backend_->getViewportMode() == Backend::ViewportMode::Rendered &&
-        (transformsChanged || animated)) {
-        // Its fast path also refreshes the procedural sphere cloud (splat liquids),
-        // so no updateInstanceTransforms here: that one waitIdles and rebuilds the
-        // instance mapping, which is what made skinned scenes expensive.
-        backend_->updateSceneGeometry(scene.world.objects, context_.renderer.finalBoneMatrices);
-        backend_->resetAccumulation();
-    }
+    const bool rendered = backend_->getViewportMode() == Backend::ViewportMode::Rendered;
+    direct_rt_geometry_dirty_ |= g_viewport_raster_rebuild_pending;
+    bool rt_refit = false;
 
-    // Keep the raster scene current for a tier change or fallback.
     if (g_geometry_deform_pending) {
         g_geometry_deform_pending = false;
         const auto nodes = scene.takePendingDeformNodes();
-        if (!g_viewport_raster_rebuild_pending &&
-            refitRasterDeformedNodes(*backend_, scene, nodes)) {
-            ++raster_refits_;
+        if (rendered && !direct_rt_geometry_dirty_) {
+            auto *vulkan = dynamic_cast<Backend::VulkanBackendAdapter *>(backend_);
+            rt_refit = vulkan && vulkan->refitFlatMeshBlasBatch(nodes);
+        }
+        if (rt_refit) {
+            direct_rt_blas_refit_nodes_ += nodes.size();
         } else {
-            g_viewport_raster_rebuild_pending = true;
+            direct_rt_geometry_dirty_ = true;
+        }
+        if (!rendered) {
+            const auto refit_start = std::chrono::steady_clock::now();
+            if (!g_viewport_raster_rebuild_pending &&
+                refitRasterDeformedNodes(*backend_, scene, nodes)) {
+                ++raster_refits_;
+                raster_refit_nodes_ += nodes.size();
+                raster_refit_total_ms_ += std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - refit_start).count();
+            } else {
+                g_viewport_raster_rebuild_pending = true;
+            }
         }
         changed = true;
     }
-    if (g_viewport_raster_rebuild_pending) {
+    if (rendered && !direct_rt_geometry_dirty_ && (transformsChanged || animated || rt_refit)) {
+        // One TLAS refresh for the updated bounds and all live transforms.
+        // This path also refreshes the procedural sphere cloud without remapping instances.
+        backend_->updateSceneGeometry(scene.world.objects, context_.renderer.finalBoneMatrices);
+        ++direct_rt_transform_batches_;
+        backend_->resetAccumulation();
+    }
+    if (rendered) {
+        // Returning to raster always rebuilds it from the current scene in restoreRaster().
+        // Do not service raster work while Full RT owns presentation.
+        changed |= g_viewport_raster_rebuild_pending || g_gpu_refit_pending;
+        g_viewport_raster_rebuild_pending = false;
+        g_gpu_refit_pending = false;
+    } else if (g_viewport_raster_rebuild_pending) {
         buildRasterScene(*backend_, scene, context_.renderer);
         g_viewport_raster_rebuild_pending = false;
         g_gpu_refit_pending = false;  // a full build carries the current transforms
@@ -626,7 +663,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // Run after generic deform/instance servicing: that path reads P_orig and
     // cannot substitute for skinning (FBX bind vertices may still be centimetres).
     // This is the same bind buffers + bone matrices service Studio uses.
-    if (animated) {
+    if (animated && !rendered) {
         backend_->syncRasterSkinnedVertices(
             scene.world.objects, context_.renderer.finalBoneMatrices);
         ++animation_skin_sync_calls_;
@@ -645,11 +682,16 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // a refused refresh falls back to the full raster build next iteration.
     if (g_viewport_raster_scatter_update_pending) {
         g_viewport_raster_scatter_update_pending = false;
-        auto* vulkan = dynamic_cast<Backend::VulkanBackendAdapter*>(backend_);
-        if (vulkan && vulkan->refreshRasterScatterInstances()) {
+        if (rendered) {
+            direct_rt_geometry_dirty_ = true;
             changed = true;
         } else {
-            g_viewport_raster_rebuild_pending = true;
+            auto *vulkan = dynamic_cast<Backend::VulkanBackendAdapter *>(backend_);
+            if (vulkan && vulkan->refreshRasterScatterInstances()) {
+                changed = true;
+            } else {
+                g_viewport_raster_rebuild_pending = true;
+            }
         }
     }
 
@@ -746,6 +788,7 @@ void RuntimeSceneViewer::rebuildDirectRtGeometry() {
     context_.renderer.updateBackendGasVolumes(scene);
     backend_->resetAccumulation();
     direct_rt_geometry_dirty_ = false;
+    ++direct_rt_geometry_rebuilds_;
 }
 
 bool RuntimeSceneViewer::syncRenderPresentation() {
@@ -842,6 +885,9 @@ bool RuntimeSceneViewer::render(SDL_Surface* surface, SDL_Texture* texture) {
                 const auto& settings = context_.render_settings;
                 params.samplesPerPixel = settings.max_samples > 0 ? settings.max_samples : 100;
                 params.minSamples = settings.min_samples;
+                params.maxBounces = settings.max_bounces;
+                params.diffuseBounces = settings.diffuse_bounces;
+                params.transmissionBounces = settings.transmission_bounces;
                 params.useAdaptiveSampling = settings.use_adaptive_sampling;
                 params.adaptiveThreshold = settings.variance_threshold;
             }
@@ -998,11 +1044,15 @@ nlohmann::json RuntimeSceneViewer::simulationStatus() const {
         {"particle_systems", context_.scene.particle_systems.size()},
         {"particles_alive", aliveParticles()},
         {"particle_draws", particle_draws_}, {"particle_uploads", particle_uploads_},
-        {"stopped", simulation_stopped_}, {"error", simulation_error_},
+        {"stopped", !simulation_error_.empty()}, {"error", simulation_error_},
         {"clock_ticks", clock.ticks}, {"driven_ticks", clock.driven_ticks},
         {"driven_seconds", clock.driven_seconds}, {"last_dt_seconds", clock.last_dt_seconds},
         {"live_mode", clock.last_live_mode}, {"render_updates", clock.render_updates},
         {"raster_refits", raster_refits_}, {"raster_rebuilds", raster_rebuilds_},
+        {"raster_refit_nodes", raster_refit_nodes_}, {"raster_refit_total_ms", raster_refit_total_ms_},
+        {"direct_rt_geometry_rebuilds", direct_rt_geometry_rebuilds_},
+        {"direct_rt_blas_refit_nodes", direct_rt_blas_refit_nodes_},
+        {"direct_rt_transform_batches", direct_rt_transform_batches_},
         {"clouds_enabled", context_.renderer.world.getClouds().anyEnabled()},
         {"cloud_time_s", cloud_time_s_}, {"cloud_pushes", cloud_pushes_},
         {"world_syncs", world_syncs_},

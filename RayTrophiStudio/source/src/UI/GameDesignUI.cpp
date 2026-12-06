@@ -1,4 +1,5 @@
 #include "UI/GameDesignUI.h"
+#include "UI/GameIdentityUI.h"
 
 #include "AnimationController.h"
 #include "Api/RtApi.h"
@@ -9,6 +10,7 @@
 #include "Core/PlayerThirdPersonController.h"
 #include "UI/AudioSourceLabel.h"
 #include "UI/AuthoringKit.h"
+#include "UI/ModuleInspectorUI.h"
 #include "UIContext.h"
 #include "imgui.h"
 #include "json.hpp"
@@ -667,8 +669,6 @@ struct DemoDraft {
   bool jolt_motion = false;
   bool impact_soft_body = true;
   float wind_strength = 0.25f;
-  bool park_flowers = true;
-  bool park_prop_blob = true;
   float size_min = 1.0f;
   float size_max = 1.0f;
   float idle_reset_seconds = 0.0f;          // 0 = off
@@ -742,17 +742,6 @@ void syncDraft(const json &config) {
   draft.jolt_motion = config.value("jolt_motion", false);
   draft.impact_soft_body = config.value("impact_soft_body", true);
   draft.wind_strength = config.value("wind_strength", 0.25f);
-  draft.park_flowers = true;
-  draft.park_prop_blob = true;
-  if (config.contains("park_life") && config["park_life"].is_object()) {
-    const auto &pl = config["park_life"];
-    if (pl.contains("flowers_enabled") && pl["flowers_enabled"].is_boolean()) {
-      draft.park_flowers = pl["flowers_enabled"].get<bool>();
-    }
-    if (pl.contains("props_enabled") && pl["props_enabled"].is_boolean()) {
-      draft.park_prop_blob = pl["props_enabled"].get<bool>();
-    }
-  }
   draft.interaction_mode = config.value(
       "interaction_mode", config.contains("visual_nodes") ? std::string("carry")
                                                           : std::string("pop"));
@@ -872,8 +861,6 @@ json draftConfig() {
     config["impact_soft_body"] = draft.impact_soft_body;
     config["wind_strength"] = draft.wind_strength;
   }
-  config["park_life"] = {{"flowers_enabled", draft.park_flowers},
-                         {"props_enabled", draft.park_prop_blob}};
   return config;
 }
 
@@ -1416,14 +1403,6 @@ void drawDemo(const std::string &selected_object,
         "each other. Mesh balloons only.");
   }
   ImGui::EndDisabled();
-  ImGui::SeparatorText("Living park");
-  if (ImGui::Checkbox("Park flowers", &draft.park_flowers) && prepared) {
-    demoCommand("park_life", {{"flowers_enabled", draft.park_flowers}});
-  }
-  if (ImGui::Checkbox("Living park objects (blob)", &draft.park_prop_blob) &&
-      prepared) {
-    demoCommand("park_life", {{"props_enabled", draft.park_prop_blob}});
-  }
   bool spawn_auto = draft.spawn_auto;
   if (ImGui::Checkbox("Balloon area from the room", &spawn_auto)) {
     draft.spawn_auto = spawn_auto;
@@ -1484,7 +1463,12 @@ void drawDemo(const std::string &selected_object,
   if (ImGui::Button(prepared ? "Reconfigure" : "Prepare demo")) {
     // No surface list: the demo paints this scene's wet paint surfaces as set
     // above.
-    demoCommand("configure", draftConfig());
+    auto config = draftConfig();
+    if (prepared && status.contains("config") && status["config"].is_object() &&
+        status["config"].contains("park_life")) {
+      config["park_life"] = status["config"]["park_life"];
+    }
+    demoCommand("configure", config);
   }
   ImGui::EndDisabled();
   if (!has_surfaces &&
@@ -1858,6 +1842,10 @@ void drawSection(const std::string &selected_object) {
   drawGameSession();
   ImGui::PopID();
 
+  ImGui::PushID("game-identity-authoring");
+  GameIdentityUI::draw();
+  ImGui::PopID();
+
   std::vector<std::string> enabled_modules;
   {
     nlohmann::json mod_info;
@@ -1917,6 +1905,8 @@ void drawSection(const std::string &selected_object) {
       }
     }
   }
+
+  ModuleInspectorUI::draw();
 
   const bool paint_enabled =
       std::find(enabled_modules.begin(), enabled_modules.end(), "paint") !=

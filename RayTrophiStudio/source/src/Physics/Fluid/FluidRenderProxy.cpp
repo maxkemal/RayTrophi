@@ -325,19 +325,29 @@ bool ParticleSimulationSystem::fluidResidentPositionBuffer(
     const SimulationGridDomainComputeBuffers& buffers = matter
         ? matter_liquid_compute_buffers_[domain_index]
         : grid_domain_compute_buffers_[domain_index];
-    const std::size_t count = state.particles.size();
+    const bool device_owned =
+        buffers.residency.owner == Fluid::ParticleDataOwner::Device;
+    const std::size_t count = device_owned
+        ? static_cast<std::size_t>(buffers.residency.device_particle_count)
+        : state.particles.size();
     if (!state.valid || !simulationDomainHasLiquid(state) || count == 0 ||
         count > std::numeric_limits<uint32_t>::max() ||
         buffers.backend != ComputeBackendType::VulkanCompute ||
         !buffers.fluid_positions.valid() ||
-        buffers.fluid_uploaded_particle_count < count) {
+        (!device_owned && buffers.fluid_uploaded_particle_count < count)) {
         return false;
     }
 
     out.device = compute.nativeDevice();
     out.positions = compute.nativeBufferPtr(buffers.fluid_positions);
+    out.prev_positions = (buffers.fluid_prev_positions.valid() &&
+                          buffers.fluid_prev_count == count)
+        ? compute.nativeBufferPtr(buffers.fluid_prev_positions)
+        : out.positions;
     out.particle_count = static_cast<uint32_t>(count);
+    out.prev_particle_count = buffers.fluid_prev_count;
     out.state_version = state.version;
+    out.prev_state_version = buffers.fluid_prev_version;
     return out.device != nullptr && out.positions != nullptr;
 }
 
