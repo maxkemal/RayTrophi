@@ -91,12 +91,29 @@ void main() {
         vec3 radiance=vec3(0);
         rayQueryInitializeEXT(query,rfScene,gl_RayFlagsNoOpaqueEXT,0xFFu,origin,0.001,direction,pc.params.z);
         while (rayQueryProceedEXT(query)) {
-            if (rayQueryGetIntersectionTypeEXT(query,false)==gl_RayQueryCandidateIntersectionTriangleEXT &&
-                rfCandidateOccludes(rayQueryGetIntersectionInstanceCustomIndexEXT(query,false),
-                    rayQueryGetIntersectionPrimitiveIndexEXT(query,false),rayQueryGetIntersectionBarycentricsEXT(query,false)))
-                rayQueryConfirmIntersectionEXT(query);
+            uint candType = rayQueryGetIntersectionTypeEXT(query, false);
+            if (candType == gl_RayQueryCandidateIntersectionTriangleEXT) {
+                if (rfCandidateOccludes(
+                        uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)),
+                        uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
+                        rayQueryGetIntersectionBarycentricsEXT(query, false))) {
+                    rayQueryConfirmIntersectionEXT(query);
+                }
+            } else if (candType == gl_RayQueryCandidateIntersectionAABBEXT) {
+                if (uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)) ==
+                    RF_SPHERE_CUSTOM_INDEX) {
+                    uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false));
+                    float tHit = 0.0;
+                    if (primId < rfSpheres.length() &&
+                        rfIntersectSphereRay(origin, direction, 0.001, pc.params.z,
+                                             rfSpheres[primId].centerRadius, tHit)) {
+                        rayQueryGenerateIntersectionEXT(query, tHit);
+                    }
+                }
+            }
         }
-        if (rayQueryGetIntersectionTypeEXT(query,true)==gl_RayQueryCommittedIntersectionNoneEXT) {
+        uint hitType = rayQueryGetIntersectionTypeEXT(query, true);
+        if (hitType == gl_RayQueryCommittedIntersectionNoneEXT) {
             ++skySamples;
             // Finite-distance experiment: geometry beyond the radius is approximated by environment.
             // ★★★★★ MIP 0 DEGIL: bu bir yarim kure integralinin tek ornegi ve mip 0
@@ -111,22 +128,31 @@ void main() {
             //   altina tasimak, cozulemeyen her duvari "acik gokyuzu" ilan eder
             //   -- olculmus bir engeli, olcumun YOKLUGUNA cevirir.
             ++blockedSamples;
-            uint instance=rayQueryGetIntersectionInstanceCustomIndexEXT(query,true);
-            uint triangle=rayQueryGetIntersectionPrimitiveIndexEXT(query,true);
-            vec2 bary=rayQueryGetIntersectionBarycentricsEXT(query,true);
-            RfBounceMaterial mat; vec2 uv; bool validUv; uvec2 addr; uvec3 corner;
-            // Reject this SAMPLE, not all work already measured for the pixel.
-            // Whole-pixel rejection made usable coverage decrease as q^samples.
-            if (!rfResolveHit(instance,triangle,bary,mat,uv,validUv,addr,corner) || mat.diffuse.w<0.5) continue;
-            // ★★★★★ Arka yuz REDDEDILMEZ. `rfBounceRadiance` normali gelen isina
-            //   dogru cevirir (satir ~373), tipki referans `closesthit.rchit`
-            //   gibi. Eski `continue`, kapali bir ic mekanda orneklerin buyuk
-            //   cogunlugunu atiyordu -- ve atilan her ornek `supportedSamples`
-            //   disinda kaldigi icin tuketici o orani ENGELSIZ gokyuzuyle
-            //   dolduruyordu: engellenen isin pikseli karartmak yerine
-            //   AYDINLATIYORDU.
-            radiance=rfBounceRadiance(instance,triangle,rayQueryGetIntersectionObjectToWorldEXT(query,true),bary,
-                origin+direction*rayQueryGetIntersectionTEXT(query,true),direction,rfHash(seed+sampleIndex));
+            uint instance = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, true));
+            if (hitType == gl_RayQueryCommittedIntersectionGeneratedEXT) {
+                if (instance != RF_SPHERE_CUSTOM_INDEX) continue;
+                uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true));
+                vec3 hitPos = origin + direction * rayQueryGetIntersectionTEXT(query, true);
+                radiance = rfSphereBounceRadiance(
+                    primId, hitPos, direction, 0.005, pc.params.z,
+                    uint(pc.params2.z), uint(pc.params2.w), rfHash(seed + sampleIndex));
+            } else {
+                uint triangle=uint(rayQueryGetIntersectionPrimitiveIndexEXT(query,true));
+                vec2 bary=rayQueryGetIntersectionBarycentricsEXT(query,true);
+                RfBounceMaterial mat; vec2 uv; bool validUv; uvec2 addr; uvec3 corner;
+                // Reject this SAMPLE, not all work already measured for the pixel.
+                // Whole-pixel rejection made usable coverage decrease as q^samples.
+                if (!rfResolveHit(instance,triangle,bary,mat,uv,validUv,addr,corner) || mat.diffuse.w<0.5) continue;
+                // ★★★★★ Arka yuz REDDEDILMEZ. `rfBounceRadiance` normali gelen isina
+                //   dogru cevirir (satir ~373), tipki referans `closesthit.rchit`
+                //   gibi. Eski `continue`, kapali bir ic mekanda orneklerin buyuk
+                //   cogunlugunu atiyordu -- ve atilan her ornek `supportedSamples`
+                //   disinda kaldigi icin tuketici o orani ENGELSIZ gokyuzuyle
+                //   dolduruyordu: engellenen isin pikseli karartmak yerine
+                //   AYDINLATIYORDU.
+                radiance=rfBounceRadiance(instance,triangle,rayQueryGetIntersectionObjectToWorldEXT(query,true),bary,
+                    origin+direction*rayQueryGetIntersectionTEXT(query,true),direction,rfHash(seed+sampleIndex));
+            }
         }
         if (any(isnan(radiance)) || any(isinf(radiance))) continue;
         sum+=max(radiance,vec3(0));

@@ -36,6 +36,8 @@ layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer RfI
 layout(set=0, binding=4, std430) readonly buffer RfHitTable { RfHitInstance rfHits[]; };
 layout(set=0, binding=5, std430) readonly buffer RfMaterialTable { RfBounceMaterial rfMaterials[]; };
 layout(set=0, binding=6, std430) readonly buffer RfLightTable { RfBounceLight rfLights[]; };
+#include "include/rayfusion_sphere_query.glsl"
+layout(set = 0, binding = 15, std430) readonly buffer RfSpheres { RfSphereRecord rfSpheres[]; };
 // ★★★★★ Emissive UCGEN tablosu. Bunun ekledigi sey bir lob degil, bir
 //   KESTIRICI: emissive geometri bugune kadar orneklenebilir bir isik degildi,
 //   yani bir lamba ancak yarim kure isininin SANSINA bulunuyordu. Belirtisi de
@@ -245,7 +247,23 @@ bool rfClear(vec3 p, vec3 d, float distance) {
                 rayQueryConfirmIntersectionEXT(shadow);
         } else if (rayQueryGetIntersectionTypeEXT(shadow, false) ==
             gl_RayQueryCandidateIntersectionAABBEXT) {
-            rayQueryGenerateIntersectionEXT(shadow, rayQueryGetIntersectionTEXT(shadow, false));
+            if (uint(rayQueryGetIntersectionInstanceCustomIndexEXT(shadow, false)) ==
+                RF_SPHERE_CUSTOM_INDEX) {
+                uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(shadow, false));
+                float tHit = 0.0;
+                if (primId < rfSpheres.length() &&
+                    rfIntersectSphereRay(p, d, 0.001, distance,
+                                         rfSpheres[primId].centerRadius, tHit)) {
+                    uint mid = rfSpheres[primId].materialId;
+                    bool solid = (mid >= rfMaterials.length()) ||
+                        (clamp(rfMaterials[mid].emission.w, 0.0, 1.0) > 0.05);
+                    if (solid) {
+                        rayQueryGenerateIntersectionEXT(shadow, tHit);
+                    }
+                }
+            } else {
+                rayQueryGenerateIntersectionEXT(shadow, rayQueryGetIntersectionTEXT(shadow, false));
+            }
         }
     }
     return rayQueryGetIntersectionTypeEXT(shadow, true) == gl_RayQueryCommittedIntersectionNoneEXT;
@@ -466,4 +484,70 @@ vec3 rfHairBounceRadiance(uint instance, vec3 hitPosition, vec3 rayDirection, ui
         }
     }
     return hairColor * incoming * 0.318309886;
+}
+
+vec3 rfSphereBounceRadiance(uint primId, vec3 hitPos, vec3 rayDir,
+                            float tminBase, float maxDist,
+                            uint lightCount, uint bindlessCap, uint rngSeed) {
+    if (primId >= rfSpheres.length()) {
+        RF_BOUNCE_COUNT(rfRejectUnresolved);
+        return vec3(0.0);
+    }
+    RfSphereRecord s = rfSpheres[primId];
+    if (s.centerRadius.w <= 0.0) {
+        RF_BOUNCE_COUNT(rfRejectDegenerate);
+        return vec3(0.0);
+    }
+    if (s.materialId >= rfMaterials.length()) {
+        RF_BOUNCE_COUNT(rfRejectUnresolved);
+        return vec3(0.0);
+    }
+    RfBounceMaterial mat = rfMaterials[s.materialId];
+
+    vec3 albedo = mat.diffuse.rgb;
+    vec3 emission = mat.emission.rgb;
+    float metallic = mat.uvTiling.w;
+    float specular = mat.scalars.x;
+    float f0 = clamp(0.08 * specular, 0.0, 1.0);
+    vec3 diffuse = albedo * ((1.0 - clamp(metallic, 0.0, 1.0)) *
+                             (1.0 - (f0 + (1.0 - f0) / 21.0)));
+    diffuse *= 1.0 - 0.04 * mat.scalars.w;
+
+    vec3 N = normalize(hitPos - s.centerRadius.xyz);
+    if (dot(N, rayDir) > 0.0) N = -N;
+    vec3 p = hitPos + N * max(tminBase, 0.005);
+    RF_BOUNCE_COUNT(rfShadedCount);
+
+    uint seed = rngSeed;
+    float u = rfRandom(seed);
+    float phi = 2.0 * RF_PI * rfRandom(seed);
+    vec3 tangent = normalize(cross(abs(N.y) < 0.99 ? vec3(0.0, 1.0, 0.0)
+                                                 : vec3(1.0, 0.0, 0.0), N));
+    vec3 d = normalize(tangent * (sqrt(u) * cos(phi)) +
+                       cross(N, tangent) * (sqrt(u) * sin(phi)) +
+                       N * sqrt(max(1.0 - u, 0.0)));
+    vec3 incoming = rfClear(p, d, maxDist)
+        ? max(textureLod(rfEnvRadiance, rfDirectionToUv(d),
+                         rfEnvHemisphereLod(1u)).rgb, vec3(0.0)) * RF_ENV_SCALE
+        : vec3(0.0);
+    incoming += rfEmissiveNee(p, N, seed);
+
+    if (lightCount > 0u) {
+        uint selected = min(uint(rfRandom(seed) * float(lightCount)), lightCount - 1u);
+        RfBounceLight light = rfLights[selected];
+        vec3 delta = light.position.w > 0.5 ? light.direction.xyz : light.position.xyz - p;
+        float d2 = dot(delta, delta);
+        if (d2 > 1e-8) {
+            vec3 l = delta * inversesqrt(d2);
+            float dist = light.position.w > 0.5 ? maxDist : max(sqrt(d2) - 0.005, 0.0);
+            float cosine = max(dot(N, l), 0.0);
+            if (cosine > 0.0 && rfClear(p, l, dist)) {
+                float falloff = light.position.w > 0.5 ? 1.0 : 1.0 / d2;
+                incoming += light.radiance.rgb * (cosine * falloff * float(lightCount) / RF_PI);
+            }
+        }
+    }
+
+    bool representedInNee = RF_EMISSIVE_COUNT > 0u && mat.emissive.x >= 0.5;
+    return (representedInNee ? vec3(0.0) : emission) + diffuse * incoming;
 }

@@ -1,4 +1,4 @@
-﻿#include "Backend/VulkanTlasGeneration.h"
+#include "Backend/VulkanTlasGeneration.h"
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Backend/VulkanMaterialTextureStorage.h"
@@ -308,8 +308,8 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
         }
         // ★ 13 binding: 12 = emissive ucgen tablosu. `rfEmissives` statik olarak
         //   kullanilan bir kaynak, yani BEYAN eden gecis onu BAGLAMAK zorunda.
-        VkDescriptorSetLayoutBinding bindings[15]{};
-        for (uint32_t i = 0; i < 14; ++i) {
+        VkDescriptorSetLayoutBinding bindings[16]{};
+        for (uint32_t i = 0; i < 16; ++i) {
             bindings[i].binding = i;
             bindings[i].descriptorCount = 1;
             bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
@@ -323,7 +323,7 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
         bindings[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
         VkDescriptorSetLayoutCreateInfo ci{};
         ci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        ci.bindingCount = 15;  // 13 = delta buffer, 14 = material texture slot->ref table
+        ci.bindingCount = 16;  // 13 = delta buffer, 14 = material texture slot->ref table, 15 = RfSpheres
         ci.pBindings = bindings;
         if (vkCreateDescriptorSetLayout(device, &ci, nullptr, &s.setLayout) != VK_SUCCESS) {
             s.reason = "reflection descriptor layout failed";
@@ -336,7 +336,7 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
     if (!s.pool) {
         VkDescriptorPoolSize sizes[] = {
             {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1},
-            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 11},   // +1 slot->ref table
+            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 12},   // +1 slot->ref table, +1 RfSpheres
             Backend::MaterialTextureBinding::pagesPoolSize(4u),
             {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1}};
         VkDescriptorPoolCreateInfo ci{};
@@ -443,6 +443,7 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
     // Binding 8 = RfBounceCounters. Bu gecis onlari saymiyor
     // (RF_BOUNCE_COUNT bos), ama include onlari BEYAN ediyor: gecerli bir
     // tampon baglanmasi gerek. Kendi sayac tamponumuz yeterince buyuk.
+    const VkBuffer sphereBuf = rayFusionSphereSsboBuffer();
     VkDescriptorBufferInfo bufferInfos[] = {
         {s.counters.buffer, 0, VK_WHOLE_SIZE},   // 1  kendi sayaclarimiz
         {bounce[0].buffer, 0, VK_WHOLE_SIZE},    // 4  hits
@@ -450,10 +451,13 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
         {bounce[2].buffer, 0, VK_WHOLE_SIZE},    // 6  lights
         {s.counters.buffer, 0, VK_WHOLE_SIZE},   // 8  bounce counters (kullanilmiyor)
         {bounce[3].buffer, 0, VK_WHOLE_SIZE},    // 12 emissive ucgenler
-        {s.deltas.buffer, 0, VK_WHOLE_SIZE}};   // 13 yansima deltalari
+        {s.deltas.buffer, 0, VK_WHOLE_SIZE},     // 13 yansima deltalari
+        {sphereBuf != VK_NULL_HANDLE ? sphereBuf : s.counters.buffer,
+         0,
+         sphereBuf != VK_NULL_HANDLE ? rayFusionSphereSsboSize() : VK_WHOLE_SIZE}};  // 15 RfSpheres
 
-    VkWriteDescriptorSet writes[15]{};
-    for (uint32_t i = 0; i < 14; ++i) {
+    VkWriteDescriptorSet writes[16]{};
+    for (uint32_t i = 0; i < 16; ++i) {
         writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writes[i].dstSet = s.set;
         writes[i].dstBinding = i;
@@ -485,6 +489,7 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
     writes[11].pImageInfo = &hdr;
     writes[12].pBufferInfo = &bufferInfos[5];
     writes[13].pBufferInfo = &bufferInfos[6];
+    writes[15].pBufferInfo = &bufferInfos[7];
 
     // ★ Imza: baglanan her kaynagin handle'i + kapasiteler. Doku dizisinin
     //   tamami hash'lenir -- tek bir slotun view'i degistiyse (asset yeniden
@@ -507,10 +512,12 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
     for (int i = 0; i < 4; ++i) mix(uint64_t(bounce[i].buffer));
     for (const auto& page : textures.pages) mix(uint64_t(page.imageView));
     mix(uint64_t(textures.refTable.buffer));
+    mix(uint64_t(bufferInfos[7].buffer));
+    mix(uint64_t(bufferInfos[7].range));
     mix(textureCacheGeneration());
     if (s.descriptorSignature != signature) {
         drainInteractiveViewportInFlight();
-        vkUpdateDescriptorSets(device, 15, writes, 0, nullptr);
+        vkUpdateDescriptorSets(device, 16, writes, 0, nullptr);
         s.descriptorSignature = signature;
     }
 

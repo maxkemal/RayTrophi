@@ -1,6 +1,8 @@
 #include "Backend/VulkanBackend.h"
 #include "PerfProfile.h"
 #include "globals.h"
+#include "Viewport/RayFusionSphereAS.h"
+#include "Viewport/RayFusionSphereImpostor.h"
 #include "Viewport/SkinnedAsScheduler.h"
 
 #include <algorithm>
@@ -618,7 +620,8 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
             : "device reports no hardware ray tracing";
         return false;
     }
-    if (m_rasterMeshes.empty()) {
+    if (m_rasterMeshes.empty() &&
+        !(m_rayFusionSphereAS && m_rayFusionSphereAS->hasActiveSpheres())) {
         state->ready = false;
         state->inactiveReason = "raster geometry not built yet";
         return false;
@@ -635,7 +638,12 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
     }
     const auto geometrySignature = acousticCompatibleGeometrySignature(
         m_rasterMeshes, rayFusionMeshKeys);
-    const auto instanceSignature = acousticCompatiblePlacementSignature(m_rasterInstances);
+    uint64_t instanceSignature = acousticCompatiblePlacementSignature(m_rasterInstances);
+    if (m_rayFusionSphereAS && m_rayFusionSphereAS->hasActiveSpheres()) {
+        instanceSignature ^= m_rayFusionSphereAS->version() * 1099511628211ull;
+        instanceSignature ^= static_cast<uint64_t>(m_rayFusionSphereAS->sphereCount()) << 32;
+        instanceSignature ^= static_cast<uint64_t>(m_rayFusionSphereAS->blasIndex() + 1) * 0x9e3779b97f4a7c15ull;
+    }
     state->lastSignatureMs = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - signatureStart).count();
 
@@ -685,7 +693,8 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
         return false;
     }
     if (state->blasIndices.empty() && !m_device->m_blasList.empty()
-        && m_hairVkInstances.empty()) {
+        && m_hairVkInstances.empty()
+        && !(m_rayFusionSphereAS && m_rayFusionSphereAS->blasIndex() >= 0)) {
         state->inactiveReason = "device BLAS list already owned by the render backend";
         return false;
     }
@@ -1208,6 +1217,10 @@ bool VulkanBackendAdapter::rebuildRayFusionTLAS() {
         ++state->hairInstanceCount;
     }
 
+    if (m_rayFusionSphereAS && m_rayFusionSphereAS->hasActiveSpheres()) {
+        m_rayFusionSphereAS->appendTlasInstance(tlasInfo.instances);
+    }
+
     if (tlasInfo.instances.empty()) {
         state->instanceCount = 0;
         state->inactiveReason = state->instancesHidden > 0
@@ -1668,11 +1681,118 @@ void VulkanBackendAdapter::destroyRayFusionSceneAS() {
         m_rayFusionSceneAS.reset();
         return;
     }
+    if (m_rayFusionSphereAS) {
+        m_rayFusionSphereAS->destroy(*m_device);
+    }
     if (!state->blasIndices.empty()) {
         m_device->destroyOwnedBLASRange(state->blasIndices.front(),
                                         static_cast<uint32_t>(state->blasIndices.size()));
     }
     m_rayFusionSceneAS.reset();
+}
+
+void VulkanBackendAdapter::syncRayFusionSpheresFromGroups(
+    const std::vector<InstanceGroup>& instanceGroups) {
+    if (!m_device || !m_device->isInitialized()) return;
+
+    RayFusion::SphereCloudSnapshot snap;
+    RayFusion::collectRayFusionSpheres(instanceGroups, snap, m_rayFusionSpherePrevCache);
+
+    if (snap.instances.empty()) {
+        const bool hadAny = (m_rayFusionSpheres && m_rayFusionSpheres->hasSpheres()) ||
+                            (m_rayFusionSphereAS && m_rayFusionSphereAS->hasActiveSpheres());
+        if (m_rayFusionSpheres) {
+            m_rayFusionSpheres->clear();
+        }
+        if (m_rayFusionSphereAS) {
+            m_rayFusionSphereAS->clear(*m_device);
+        }
+        if (hadAny) {
+            ++m_rayFusionSphereVersion;
+            markRasterShadowCacheDirty();
+            m_interactiveViewport.dirty = true;
+        }
+        return;
+    }
+
+    if (!m_rayFusionSpheres) {
+        m_rayFusionSpheres = std::make_shared<RayFusion::SphereImpostorRenderer>();
+    }
+    ++m_rayFusionSphereVersion;
+    const uint64_t ver = m_rayFusionSphereVersion;
+    m_rayFusionSpheres->upload(
+        *m_device,
+        snap.instances.data(),
+        static_cast<uint32_t>(snap.instances.size()),
+        snap.boundsMin,
+        snap.boundsMax,
+        ver);
+
+    if (m_device->hasHardwareRT() &&
+        m_device->getCapabilities().supportsRayQuery &&
+        !m_rayFusionSceneASYielded &&
+        shouldUseInteractiveViewport()) {
+        if (!m_rayFusionSphereAS) {
+            m_rayFusionSphereAS = std::make_shared<RayFusion::SphereSceneAS>();
+            m_rayFusionSphereAS->initialize(*m_device);
+        }
+        std::vector<RayFusion::RayFusionSphereGpuRecord> records(snap.instances.size());
+        for (size_t i = 0; i < snap.instances.size(); ++i) {
+            const auto& src = snap.instances[i];
+            auto& dst = records[i];
+            dst.center_x = src.center_x;
+            dst.center_y = src.center_y;
+            dst.center_z = src.center_z;
+            dst.radius = src.radius;
+            dst.material_id = src.material_id;
+            dst.object_random = src.object_random;
+            dst.pad0 = 0u;
+            dst.pad1 = 0u;
+        }
+        m_rayFusionSphereAS->update(
+            *m_device,
+            records.data(),
+            static_cast<uint32_t>(records.size()),
+            ver);
+    }
+
+    markRasterShadowCacheDirty();
+    m_interactiveViewport.dirty = true;
+}
+
+void VulkanBackendAdapter::destroyRayFusionSpheres() {
+    if (m_rayFusionSpheres && m_device && m_device->isInitialized()) {
+        m_rayFusionSpheres->destroy(m_device->getDevice());
+    }
+    m_rayFusionSpheres.reset();
+    if (m_rayFusionSphereAS && m_device && m_device->isInitialized()) {
+        m_rayFusionSphereAS->destroy(*m_device);
+    }
+    m_rayFusionSphereAS.reset();
+    m_rayFusionSpherePrevCache.clear();
+}
+
+VkBuffer VulkanBackendAdapter::rayFusionSphereSsboBuffer() const {
+    if (m_rayFusionSphereAS) {
+        VkBuffer buf = m_rayFusionSphereAS->ssboBuffer();
+        if (buf != VK_NULL_HANDLE) return buf;
+    }
+    if (m_device && m_device->isInitialized()) {
+        auto* self = const_cast<VulkanBackendAdapter*>(this);
+        if (!self->m_rayFusionSphereAS) {
+            self->m_rayFusionSphereAS = std::make_shared<RayFusion::SphereSceneAS>();
+            self->m_rayFusionSphereAS->initialize(*self->m_device);
+        }
+        return self->m_rayFusionSphereAS->ssboBuffer();
+    }
+    return VK_NULL_HANDLE;
+}
+
+VkDeviceSize VulkanBackendAdapter::rayFusionSphereSsboSize() const {
+    if (m_rayFusionSphereAS && m_rayFusionSphereAS->ssboBuffer() != VK_NULL_HANDLE) {
+        return m_rayFusionSphereAS->ssboSize();
+    }
+    return sizeof(RayFusion::RayFusionSphereGpuRecord);
 }
 
 void VulkanBackendAdapter::yieldRayFusionSceneAS() {

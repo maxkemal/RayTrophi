@@ -54,7 +54,7 @@ set(RT_DEP_LIST RT_SDL2_DIR RT_SDL2_IMAGE_DIR)
 set(RT_DEP_RT_SDL2_DIR_TARGET SDL2)
 set(RT_DEP_RT_SDL2_IMAGE_DIR_TARGET SDL2_image)
 
-# Player sources (917, of which 5 are Android stubs).
+# Player sources (922, of which 5 are Android stubs).
 set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/external/imgui-knobs/imgui-knobs.cpp"
     "${RT_PROJECT_DIR}/external/imgui/imgui.cpp"
@@ -498,8 +498,6 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Core/globals.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/Localization.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/PlayerCameraMatch.cpp"
-    "${RT_PROJECT_DIR}/source/src/Core/SceneObjectRename.cpp"
-    "${RT_PROJECT_DIR}/source/src/Core/SceneOutlinerState.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/PlayerGameSettings.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/PlayerMain.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/PlayerOperator.cpp"
@@ -513,6 +511,8 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Core/RuntimeSceneViewer.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/RuntimeSimulationClock.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/RuntimeState.cpp"
+    "${RT_PROJECT_DIR}/source/src/Core/SceneObjectRename.cpp"
+    "${RT_PROJECT_DIR}/source/src/Core/SceneOutlinerState.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/ThreadLocalRNG.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/VulkanSceneSync.cpp"
     "${RT_PROJECT_DIR}/source/src/Device/SimulationComputeVulkan.cpp"
@@ -941,6 +941,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/UV/UvService.cpp"
     "${RT_PROJECT_DIR}/source/src/UV/UvXatlasBackend.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/BodyCapsuleShadows.cpp"
+    "${RT_PROJECT_DIR}/source/src/Viewport/DirectRtBillboards.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/MaterialPreviewCoverage.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/MaterialPreviewIbl.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/MaterialPreviewProbeField.cpp"
@@ -966,6 +967,8 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Viewport/RayFusionProbeOverlay.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/RayFusionProbeTrace.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/RayFusionSceneAS.cpp"
+    "${RT_PROJECT_DIR}/source/src/Viewport/RayFusionSphereAS.cpp"
+    "${RT_PROJECT_DIR}/source/src/Viewport/RayFusionSphereImpostor.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/RayFusionViewportPasses.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/RealtimeRenderSettings.cpp"
     "${RT_PROJECT_DIR}/source/src/Viewport/RenderPresentationTier.cpp"
@@ -1150,7 +1153,6 @@ set(RT_PLAYER_EXCEPTION_SOURCES
 
 # Optional local sources (included automatically when present on disk).
 foreach(_rt_opt_src
-    "${RT_PROJECT_DIR}/source/src/Paint/BalloonPlayerInput.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonBodyInteraction.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonEffects.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonGiftBox.cpp"
@@ -1159,6 +1161,7 @@ foreach(_rt_opt_src
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonParkBirds.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonParkButterflies.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonParkLife.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/BalloonPlayerInput.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenGameObjects.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenGamePlacement.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenObjectMotion.cpp"
@@ -1175,9 +1178,9 @@ foreach(_rt_opt_src
 endforeach()
 
 foreach(_rt_opt_src
-    "${RT_PROJECT_DIR}/source/src/Paint/BalloonPlayerInput.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonBodyInteraction.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/BalloonInteraction.cpp"
+    "${RT_PROJECT_DIR}/source/src/Paint/BalloonPlayerInput.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenGameObjects.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenGamePlacement.cpp"
     "${RT_PROJECT_DIR}/source/src/Paint/HiddenObjectMotion.cpp"

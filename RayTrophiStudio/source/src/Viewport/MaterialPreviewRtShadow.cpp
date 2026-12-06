@@ -106,8 +106,8 @@ bool VulkanBackendAdapter::ensureRtShadowResources(uint32_t width, uint32_t heig
     VkPhysicalDeviceProperties props{};
     vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(),&props);
     s.textureCount=Backend::MaterialTextureBinding::kPageCount;
-    VkDescriptorSetLayoutBinding bindings[9]{};
-    for(uint32_t i=0;i<8;++i) {
+    VkDescriptorSetLayoutBinding bindings[10]{};
+    for(uint32_t i=0;i<10;++i) {
         bindings[i].binding=i; bindings[i].descriptorCount=1;
         bindings[i].stageFlags=VK_SHADER_STAGE_COMPUTE_BIT;
         bindings[i].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -118,14 +118,14 @@ bool VulkanBackendAdapter::ensureRtShadowResources(uint32_t width, uint32_t heig
     bindings[8]=Backend::MaterialTextureBinding::refTableBinding(8,VK_SHADER_STAGE_COMPUTE_BIT);
     if (!s.setLayout) {
         VkDescriptorSetLayoutCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        ci.bindingCount=9;ci.pBindings=bindings;
+        ci.bindingCount=10;ci.pBindings=bindings;
         if(vkCreateDescriptorSetLayout(vk,&ci,nullptr,&s.setLayout)!=VK_SUCCESS) {
             s.reason="shadow descriptor layout failed";return false;
         }
     }
     if(!s.pool) {
         VkDescriptorPoolSize sizes[]={{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,1},
-            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,6},   // +1 slot->ref table
+            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,7},   // +1 slot->ref table, +1 RfSpheres
             Backend::MaterialTextureBinding::pagesPoolSize(1u)};
         VkDescriptorPoolCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         ci.maxSets=1;ci.poolSizeCount=3;ci.pPoolSizes=sizes;
@@ -451,8 +451,21 @@ bool VulkanBackendAdapter::prepareRtShadowFrame(VkCommandBuffer cmd,uint32_t wid
     writes[6].pBufferInfo=&volumeInfo;
     VkDescriptorBufferInfo lightInfo{s.lights.buffer, 0, VK_WHOLE_SIZE};
     writes[7].pBufferInfo = &lightInfo;
+    const VkBuffer sphereBuf = rayFusionSphereSsboBuffer();
+    VkDescriptorBufferInfo sphereInfo{
+        sphereBuf != VK_NULL_HANDLE ? sphereBuf : s.mask.buffer,
+        0,
+        sphereBuf != VK_NULL_HANDLE ? rayFusionSphereSsboSize() : VK_WHOLE_SIZE};
+    VkWriteDescriptorSet sphereWrite{};
+    sphereWrite.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    sphereWrite.dstSet = s.set;
+    sphereWrite.dstBinding = 9;
+    sphereWrite.descriptorCount = 1;
+    sphereWrite.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    sphereWrite.pBufferInfo = &sphereInfo;
     vkUpdateDescriptorSets(m_device->getDevice(),8,writes,0,nullptr);
-    vkUpdateDescriptorSets(m_device->getDevice(),1,&textureWrites[1],0,nullptr);
+    VkWriteDescriptorSet extraWrites[2] = {textureWrites[1], sphereWrite};
+    vkUpdateDescriptorSets(m_device->getDevice(),2,extraWrites,0,nullptr);
     s.tableSignature=tableSignature;s.contentSignature=contentSignature;s.tableSignatureValid=true;
     s.reason.clear();s.prepared=true;m_rtShadowCoveredLastFrame=true;
     prepareScreenGiFrame();

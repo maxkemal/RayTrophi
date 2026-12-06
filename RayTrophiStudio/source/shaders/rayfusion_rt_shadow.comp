@@ -29,9 +29,13 @@ layout(set=0,binding=4,std430) readonly buffer Materials { Material materials[];
 #undef MATERIAL_TEXTURE_BINDING
 #undef MATERIAL_TEXTURE_REF_BINDING
 #include "surface_sdf_shadow_query.glsl"
+#include "include/rayfusion_sphere_query.glsl"
 struct ShadowLight { vec4 positionType; vec4 toLight; };
 layout(set = 0, binding = 7, std430) readonly buffer ShadowLights {
     ShadowLight shadowLights[];
+};
+layout(set = 0, binding = 9, std430) readonly buffer RfSpheres {
+    RfSphereRecord rfSpheres[];
 };
 layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer Ids { uint ids[]; };
 layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer UVs { float uv[]; };
@@ -126,12 +130,30 @@ void main(){
             gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsNoOpaqueEXT,
             0xFFu, origin, tmin, direction, rayMax);
         while (rayQueryProceedEXT(query)) {
-            if (rayQueryGetIntersectionTypeEXT(query, false) ==
-                    gl_RayQueryCandidateIntersectionTriangleEXT &&
-                occludes(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false),
-                    rayQueryGetIntersectionPrimitiveIndexEXT(query, false),
-                    rayQueryGetIntersectionBarycentricsEXT(query, false))) {
-                rayQueryConfirmIntersectionEXT(query);
+            uint candType = rayQueryGetIntersectionTypeEXT(query, false);
+            if (candType == gl_RayQueryCandidateIntersectionTriangleEXT) {
+                if (occludes(
+                        uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)),
+                        uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
+                        rayQueryGetIntersectionBarycentricsEXT(query, false))) {
+                    rayQueryConfirmIntersectionEXT(query);
+                }
+            } else if (candType == gl_RayQueryCandidateIntersectionAABBEXT) {
+                if (uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)) ==
+                    RF_SPHERE_CUSTOM_INDEX) {
+                    uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false));
+                    float tHit = 0.0;
+                    if (primId < rfSpheres.length() &&
+                        rfIntersectSphereRay(origin, direction, tmin, rayMax,
+                            rfSpheres[primId].centerRadius, tHit)) {
+                        uint mid = rfSpheres[primId].materialId;
+                        bool solid = (mid >= pc.flags.y) ||
+                            (clamp(materials[mid].opacity, 0.0, 1.0) > 0.05);
+                        if (solid) {
+                            rayQueryGenerateIntersectionEXT(query, tHit);
+                        }
+                    }
+                }
             }
         }
         bool blocked = rayQueryGetIntersectionTypeEXT(query, true) !=

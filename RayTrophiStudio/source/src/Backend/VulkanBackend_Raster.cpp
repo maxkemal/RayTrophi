@@ -564,6 +564,7 @@ void VulkanBackendAdapter::uploadVisibleRasterInstances(RasterMeshBuffer& mesh) 
 
 void VulkanBackendAdapter::uploadRasterInstanceBuffer(RasterMeshBuffer& mesh) {
     if (!m_device) return;
+    markRasterShadowCacheDirty();
 
     // ── Production instancing path ──
     if (m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf && m_rasterGlobalInstBuf->isReady()) {

@@ -1,4 +1,4 @@
-﻿#include "Viewport/RenderPresentationTier.h"
+#include "Viewport/RenderPresentationTier.h"
 #include "Backend/LensWeatherGpu.h"
 #include "Audio/AcousticRenderDebug.h"
 #include "PostProcess/VulkanExposure.h"
@@ -1919,6 +1919,13 @@ namespace {
 #define VK_ERROR() VulkanLogHelper(LogLevel::Error)
 #define VK_WARN() VulkanLogHelper(LogLevel::Warning)
 
+struct InstanceGroup;
+
+namespace RayFusion {
+class SphereImpostorRenderer;
+class SphereSceneAS;
+}
+
 namespace Backend {
 
 class MaterialPreviewShadowResources;
@@ -3742,6 +3749,20 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     std::shared_ptr<RayFusionSceneASResources> m_rayFusionSceneAS;
     bool m_rayFusionSceneASYielded = false;
     uint64_t m_rayFusionSceneASYields = 0;
+    std::shared_ptr<RayFusion::SphereImpostorRenderer> m_rayFusionSpheres;
+    std::shared_ptr<RayFusion::SphereSceneAS> m_rayFusionSphereAS;
+    std::unordered_map<uint64_t, std::vector<std::array<float, 4>>> m_rayFusionSpherePrevCache;
+    uint64_t m_rayFusionSphereVersion = 0;
+    bool m_rasterShadowCacheDirty = true;
+    uint64_t m_rasterInstancesShadowHash = 0;
+    Vec3 m_rasterSceneBoundsMin{ 0.0f, 0.0f, 0.0f };
+    Vec3 m_rasterSceneBoundsMax{ 0.0f, 0.0f, 0.0f };
+    bool m_rasterSceneBoundsValid = false;
+    void markRasterShadowCacheDirty() { m_rasterShadowCacheDirty = true; }
+    void syncRayFusionSpheresFromGroups(const std::vector<InstanceGroup>& instanceGroups);
+    void destroyRayFusionSpheres();
+    VkBuffer rayFusionSphereSsboBuffer() const;
+    VkDeviceSize rayFusionSphereSsboSize() const;
     std::shared_ptr<RayFusionProbeTraceResources> m_rayFusionProbeTrace;
 
     // Same-frame directional RT shadows; off by default, cascade fallback.

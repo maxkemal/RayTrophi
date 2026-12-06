@@ -141,7 +141,7 @@ bool VulkanBackendAdapter::ensureRayFusionProbeTraceResources(uint32_t capacity)
     // (binding 14), the shared viewport ABI (VulkanMaterialTextureBinding.h).
     state->textureArrayLen = Backend::MaterialTextureBinding::kPageCount;
 
-    VkDescriptorSetLayoutBinding bindings[10]{};
+    VkDescriptorSetLayoutBinding bindings[11]{};
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
     bindings[1].binding = 1;
@@ -165,10 +165,14 @@ bool VulkanBackendAdapter::ensureRayFusionProbeTraceResources(uint32_t capacity)
     }
     bindings[7] = Backend::MaterialTextureBinding::pagesBinding(7, VK_SHADER_STAGE_COMPUTE_BIT);
     bindings[9] = Backend::MaterialTextureBinding::refTableBinding(14, VK_SHADER_STAGE_COMPUTE_BIT);
+    bindings[10].binding = 15;
+    bindings[10].descriptorCount = 1;
+    bindings[10].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    bindings[10].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
 
     VkDescriptorSetLayoutCreateInfo dlci{};
     dlci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dlci.bindingCount = 10;
+    dlci.bindingCount = 11;
     dlci.pBindings = bindings;
     if (vkCreateDescriptorSetLayout(device, &dlci, nullptr, &state->layout) != VK_SUCCESS) {
         state->inactiveReason = "descriptor set layout creation failed";
@@ -217,7 +221,7 @@ bool VulkanBackendAdapter::ensureRayFusionProbeTraceResources(uint32_t capacity)
 
     VkDescriptorPoolSize poolSizes[3] = {
         {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1u},
-        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 7u},   // +1 slot->ref table
+        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 8u},   // +1 slot->ref table, +1 RfSpheres
         Backend::MaterialTextureBinding::pagesPoolSize(1u)
     };
     VkDescriptorPoolCreateInfo dpci{};
@@ -344,15 +348,22 @@ bool VulkanBackendAdapter::traceRayFusionProbes(const float* origins, uint32_t p
         counterInfo.range = VK_WHOLE_SIZE;
 
         VkDescriptorBufferInfo bounceInfo[3]{};
-        VkWriteDescriptorSet writes[8]{};
-        for (uint32_t i = 0; i < 8; ++i) {
+        const VkBuffer sphereBuf = rayFusionSphereSsboBuffer();
+        VkDescriptorBufferInfo sphereInfo{};
+        sphereInfo.buffer = sphereBuf != VK_NULL_HANDLE ? sphereBuf : state->counters.buffer;
+        sphereInfo.offset = 0;
+        sphereInfo.range = sphereBuf != VK_NULL_HANDLE ? rayFusionSphereSsboSize() : VK_WHOLE_SIZE;
+        VkWriteDescriptorSet writes[9]{};
+        for (uint32_t i = 0; i < 9; ++i) {
             writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
             writes[i].dstSet = state->set;
-            writes[i].dstBinding = i < 7u ? i : 8u;
+            writes[i].dstBinding = i < 7u ? i : (i == 7u ? 8u : 15u);
             writes[i].descriptorCount = 1;
         }
         writes[7].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[7].pBufferInfo = &counterInfo;
+        writes[8].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[8].pBufferInfo = &sphereInfo;
         writes[0].descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
         writes[0].pNext = &asInfo;
         writes[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -367,7 +378,7 @@ bool VulkanBackendAdapter::traceRayFusionProbes(const float* origins, uint32_t p
             writes[4+i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             writes[4+i].pBufferInfo = &bounceInfo[i];
         }
-        vkUpdateDescriptorSets(device, 8, writes, 0, nullptr);
+        vkUpdateDescriptorSets(device, 9, writes, 0, nullptr);
 
         // Material texture pages + slot->ref table. Rewritten only when the
         // texture generation moves (compaction bumps it) - writing them on every

@@ -3685,6 +3685,12 @@
     <ClCompile Include="source\src\Viewport\RayFusionSceneAS.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\RayFusionSphereAS.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\RayFusionSphereImpostor.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Viewport\MaterialPreviewRtShadow.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>

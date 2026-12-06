@@ -133,8 +133,20 @@ void main() {
                         uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
                         rayQueryGetIntersectionBarycentricsEXT(query, false)))
                     rayQueryConfirmIntersectionEXT(query);
-            } else if (rayQueryGetIntersectionTypeEXT(query, false) == gl_RayQueryCandidateIntersectionAABBEXT) {
-                rayQueryGenerateIntersectionEXT(query, rayQueryGetIntersectionTEXT(query, false));
+            } else if (rayQueryGetIntersectionTypeEXT(query, false) ==
+                       gl_RayQueryCandidateIntersectionAABBEXT) {
+                if (uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)) ==
+                    RF_SPHERE_CUSTOM_INDEX) {
+                    uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false));
+                    float tHit = 0.0;
+                    if (primId < rfSpheres.length() &&
+                        rfIntersectSphereRay(origin, direction, tmin, tmax,
+                                             rfSpheres[primId].centerRadius, tHit)) {
+                        rayQueryGenerateIntersectionEXT(query, tHit);
+                    }
+                } else {
+                    rayQueryGenerateIntersectionEXT(query, rayQueryGetIntersectionTEXT(query, false));
+                }
             }
         }
 
@@ -146,15 +158,18 @@ void main() {
             // tablosu ister). Buraya bir sabit albedo koymak ÖLÇÜLMEMİŞ bir
             // sayıyı ölçüm gibi göstermek olurdu; sıfır ise dürüst bir alt
             // sınır ve farkı tam olarak GÖRÜNÜRLÜK kadar yapar.
-            bool isHair = (hitType == gl_RayQueryCommittedIntersectionGeneratedEXT);
+            uint inst = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, true));
+            bool isGenerated = (hitType == gl_RayQueryCommittedIntersectionGeneratedEXT);
+            bool isSphere = isGenerated && (inst == RF_SPHERE_CUSTOM_INDEX);
+            bool isHair = isGenerated && !isSphere;
             hitDistance = rayQueryGetIntersectionTEXT(query, true);
             bool frontFace = true;
             bool thinHit = false;
-            if (!isHair) {
+            if (!isGenerated) {
                 frontFace = rayQueryGetIntersectionFrontFaceEXT(query, true);
                 thinHit = !frontFace && rfThinHit(
-                    rayQueryGetIntersectionInstanceCustomIndexEXT(query, true),
-                    rayQueryGetIntersectionPrimitiveIndexEXT(query, true),
+                    inst,
+                    uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true)),
                     rayQueryGetIntersectionBarycentricsEXT(query, true));
             }
             // ★★★★★ ARKA YUZ KAPISI KALDIRILDI (2026-09-15), ve gerekce OLCUM:
@@ -179,20 +194,26 @@ void main() {
             } else {
                 // Sayac SILINMEDI, ANLAMI DEGISTI -- bu yuzden ADI da degisti:
                 // artik "atlandi" degil "arka yuzdu ve yine de golgelendi".
-                if (!(frontFace || thinHit) && !isHair) atomicAdd(rfBackFaceShaded, 1u);
+                if (!(frontFace || thinHit) && !isGenerated) atomicAdd(rfBackFaceShaded, 1u);
             }
             if (pc.params2.y >= 0.5) {
-                uint inst = rayQueryGetIntersectionInstanceCustomIndexEXT(query, true);
-                if (isHair) {
-                    radiance = rfHairBounceRadiance(inst, origin + direction * hitDistance, direction, rfHash(probeIndex * RF_RAYS + lane + 1u));
+                uint rngSeed = rfHash(probeIndex * RF_RAYS + lane + 1u);
+                vec3 hitPos = origin + direction * hitDistance;
+                if (isSphere) {
+                    uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true));
+                    radiance = rfSphereBounceRadiance(
+                        primId, hitPos, direction, tmin, tmax,
+                        floatBitsToUint(pc.params2.z) & 0xFFFFu,
+                        uint(pc.params2.w), rngSeed);
+                } else if (isHair) {
+                    radiance = rfHairBounceRadiance(inst, hitPos, direction, rngSeed);
                 } else {
                     radiance = rfBounceRadiance(
                         inst,
-                        rayQueryGetIntersectionPrimitiveIndexEXT(query, true),
+                        uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true)),
                         rayQueryGetIntersectionObjectToWorldEXT(query, true),
                         rayQueryGetIntersectionBarycentricsEXT(query, true),
-                        origin + direction * hitDistance, direction,
-                        rfHash(probeIndex * RF_RAYS + lane + 1u));
+                        hitPos, direction, rngSeed);
                 }
             }
             atomicAdd(sHitCount, 1u);

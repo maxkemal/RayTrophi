@@ -224,13 +224,26 @@ void main() {
         rayQueryInitializeEXT(query, rfScene, gl_RayFlagsNoOpaqueEXT, 0xFFu,
                               origin, tmin, direction, pc.params.z);
         while (rayQueryProceedEXT(query)) {
-            if (rayQueryGetIntersectionTypeEXT(query, false) ==
-                    gl_RayQueryCandidateIntersectionTriangleEXT &&
-                rfCandidateOccludes(
-                    rayQueryGetIntersectionInstanceCustomIndexEXT(query, false),
-                    rayQueryGetIntersectionPrimitiveIndexEXT(query, false),
-                    rayQueryGetIntersectionBarycentricsEXT(query, false)))
-                rayQueryConfirmIntersectionEXT(query);
+            uint candType = rayQueryGetIntersectionTypeEXT(query, false);
+            if (candType == gl_RayQueryCandidateIntersectionTriangleEXT) {
+                if (rfCandidateOccludes(
+                        uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)),
+                        uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
+                        rayQueryGetIntersectionBarycentricsEXT(query, false))) {
+                    rayQueryConfirmIntersectionEXT(query);
+                }
+            } else if (candType == gl_RayQueryCandidateIntersectionAABBEXT) {
+                if (uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)) ==
+                    RF_SPHERE_CUSTOM_INDEX) {
+                    uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false));
+                    float tHit = 0.0;
+                    if (primId < rfSpheres.length() &&
+                        rfIntersectSphereRay(origin, direction, tmin, pc.params.z,
+                                             rfSpheres[primId].centerRadius, tHit)) {
+                        rayQueryGenerateIntersectionEXT(query, tHit);
+                    }
+                }
+            }
         }
 
         // ★★★ Cikarilan terim HER ZAMAN R yonunden okunur, orneklenen yonden
@@ -240,8 +253,8 @@ void main() {
         vec3 mirror = reflect(-view, normal);
         vec3 envAlongMirror = rfPrefilteredEnv(mirror, roughness);
 
-        if (rayQueryGetIntersectionTypeEXT(query, true) ==
-                gl_RayQueryCommittedIntersectionNoneEXT) {
+        uint hitType = rayQueryGetIntersectionTypeEXT(query, true);
+        if (hitType == gl_RayQueryCommittedIntersectionNoneEXT) {
             // Iskalama: gokyuzu. Cikarilan ile eklenen ayni olsun diye AYNI
             // lookup kullanilir -- fark sifir, piksel dokunulmamis kalir.
             atomicAdd(rfSkyMisses, 1u);
@@ -251,21 +264,31 @@ void main() {
             continue;
         }
 
-        uint instance = rayQueryGetIntersectionInstanceCustomIndexEXT(query, true);
-        uint triangle = rayQueryGetIntersectionPrimitiveIndexEXT(query, true);
-        vec2 bary = rayQueryGetIntersectionBarycentricsEXT(query, true);
-        RfBounceMaterial material; vec2 uv; bool uvValid; uvec2 address; uvec3 corner;
-        // Destegi olmayan isabet, olculmus isi ATMADAN elenir: butun pikseli
-        // reddetmek kullanilabilir kapsami q^samples gibi dusururdu.
-        if (!rfResolveHit(instance, triangle, bary, material, uv, uvValid, address, corner) ||
-            material.diffuse.w < 0.5) continue;
-        if (!rayQueryGetIntersectionFrontFaceEXT(query, true) &&
-            !rfThinHit(instance, triangle, bary)) continue;
+        uint instance = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, true));
+        vec3 radiance = vec3(0.0);
+        if (hitType == gl_RayQueryCommittedIntersectionGeneratedEXT) {
+            if (instance != RF_SPHERE_CUSTOM_INDEX) continue;
+            uint primId = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true));
+            vec3 hitPos = origin + direction * rayQueryGetIntersectionTEXT(query, true);
+            radiance = rfSphereBounceRadiance(
+                primId, hitPos, direction, tmin, pc.params.z,
+                uint(pc.params2.z), uint(pc.params2.w), rfHash(seed + index));
+        } else {
+            uint triangle = uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, true));
+            vec2 bary = rayQueryGetIntersectionBarycentricsEXT(query, true);
+            RfBounceMaterial material; vec2 uv; bool uvValid; uvec2 address; uvec3 corner;
+            // Destegi olmayan isabet, olculmus isi ATMADAN elenir: butun pikseli
+            // reddetmek kullanilabilir kapsami q^samples gibi dusururdu.
+            if (!rfResolveHit(instance, triangle, bary, material, uv, uvValid, address, corner) ||
+                material.diffuse.w < 0.5) continue;
+            if (!rayQueryGetIntersectionFrontFaceEXT(query, true) &&
+                !rfThinHit(instance, triangle, bary)) continue;
 
-        vec3 radiance = rfBounceRadiance(
-            instance, triangle, rayQueryGetIntersectionObjectToWorldEXT(query, true), bary,
-            origin + direction * rayQueryGetIntersectionTEXT(query, true), direction,
-            rfHash(seed + index));
+            radiance = rfBounceRadiance(
+                instance, triangle, rayQueryGetIntersectionObjectToWorldEXT(query, true), bary,
+                origin + direction * rayQueryGetIntersectionTEXT(query, true), direction,
+                rfHash(seed + index));
+        }
         if (any(isnan(radiance)) || any(isinf(radiance))) continue;
 
         atomicAdd(rfShadedHits, 1u);

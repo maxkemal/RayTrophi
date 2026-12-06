@@ -257,7 +257,7 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
                 !RayTrophiSim::Fluid::hasSourceSplatMeshes(*system.runtime, d) &&
                 !dconfig.fluid_params.pore_exchange.wet_appearance_enabled &&
                 view_all_splat &&
-                (device_resident || group->raster_sphere_active)) {
+                device_resident) {
                 if (interp_on) {
                     ++interpolated_domains;
                 }

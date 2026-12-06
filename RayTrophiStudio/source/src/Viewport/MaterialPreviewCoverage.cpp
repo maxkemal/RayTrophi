@@ -1,6 +1,7 @@
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Backend/VulkanMaterialTextureStorage.h"
+#include "Viewport/RayFusionSphereImpostor.h"
 #include "Viewport/ViewportPipelineCache.h"
 #include "Backend/VulkanViewportBackend.h"
 #include "PerfProfile.h"
@@ -502,6 +503,9 @@ void VulkanViewportBackend::serviceMaterialPreviewFeatureSpec() {
             if (iv.materialPreviewPipeline) vkDestroyPipeline(device, iv.materialPreviewPipeline, nullptr);
             destroyMaterialPreviewCoveredPipeline();
             destroyMaterialPreviewGlassPipelines();
+            if (m_rayFusionSpheres) {
+                m_rayFusionSpheres->invalidateHdrPipeline(device);
+            }
             iv.materialPreviewPipeline = out;
             recipe.pipeline = out;
             // Copies stages[1] (and with it the specialization) into the

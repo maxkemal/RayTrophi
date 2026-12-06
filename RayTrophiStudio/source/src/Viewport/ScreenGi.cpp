@@ -208,7 +208,7 @@ void VulkanBackendAdapter::prepareScreenGiFrame() {
         if (props.limits.maxPushConstantsSize<sizeof(GiPush)) {s.reason="screen GI push constants unsupported";return;}
         // ★ 13 binding: 12 = emissive ucgen tablosu. `rfEmissives` statik olarak
         //   kullanilan bir kaynak, yani BEYAN eden gecis onu BAGLAMAK zorunda.
-        VkDescriptorSetLayoutBinding bindings[14]{};
+        VkDescriptorSetLayoutBinding bindings[15]{};
         for (uint32_t i=0;i<13;++i) {
             bindings[i].binding=i;bindings[i].descriptorCount=1;
             bindings[i].stageFlags=VK_SHADER_STAGE_COMPUTE_BIT;
@@ -218,14 +218,17 @@ void VulkanBackendAdapter::prepareScreenGiFrame() {
         for (auto i:{2u,3u}) bindings[i].descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         bindings[7]=Backend::MaterialTextureBinding::pagesBinding(7,VK_SHADER_STAGE_COMPUTE_BIT);
         bindings[13]=Backend::MaterialTextureBinding::refTableBinding(14,VK_SHADER_STAGE_COMPUTE_BIT);
+        bindings[14].binding=15;bindings[14].descriptorCount=1;
+        bindings[14].stageFlags=VK_SHADER_STAGE_COMPUTE_BIT;
+        bindings[14].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         VkDescriptorSetLayoutCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        ci.bindingCount=14;ci.pBindings=bindings;
+        ci.bindingCount=15;ci.pBindings=bindings;
         if (vkCreateDescriptorSetLayout(device,&ci,nullptr,&s.setLayout)!=VK_SUCCESS) {s.reason="screen GI descriptor layout failed";return;}
     }
     // Material slots reach the shader through the slot->ref table (binding 14).
     if (!s.pool) {
         VkDescriptorPoolSize sizes[]={{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,1},
-            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,11},Backend::MaterialTextureBinding::pagesPoolSize(2u)};
+            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,12},Backend::MaterialTextureBinding::pagesPoolSize(2u)};
         VkDescriptorPoolCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         ci.maxSets=1;ci.poolSizeCount=3;ci.pPoolSizes=sizes;
         if (vkCreateDescriptorPool(device,&ci,nullptr,&s.pool)!=VK_SUCCESS) {s.reason="screen GI descriptor pool failed";return;}
@@ -275,11 +278,15 @@ void VulkanBackendAdapter::prepareScreenGiFrame() {
         : VK_NULL_HANDLE;
     VkWriteDescriptorSetAccelerationStructureKHR as{};as.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR;
     as.accelerationStructureCount=1;as.pAccelerationStructures=&tlas;
+    const VkBuffer sphereBuf = rayFusionSphereSsboBuffer();
     VkDescriptorBufferInfo bufferInfos[]={{s.raw.buffer,0,VK_WHOLE_SIZE},{bounce[0].buffer,0,VK_WHOLE_SIZE},
         {bounce[1].buffer,0,VK_WHOLE_SIZE},{bounce[2].buffer,0,VK_WHOLE_SIZE},
         {s.counters.buffer,0,VK_WHOLE_SIZE},{s.output.buffer,0,VK_WHOLE_SIZE},
-        {bounce[3].buffer,0,VK_WHOLE_SIZE},{}};
-    VkWriteDescriptorSet writes[14]{};
+        {bounce[3].buffer,0,VK_WHOLE_SIZE},{},
+        {sphereBuf != VK_NULL_HANDLE ? sphereBuf : s.counters.buffer,
+         0,
+         sphereBuf != VK_NULL_HANDLE ? rayFusionSphereSsboSize() : VK_WHOLE_SIZE}};
+    VkWriteDescriptorSet writes[15]{};
     for (uint32_t i=0;i<13;++i) {
         writes[i].sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;writes[i].dstSet=s.set;
         writes[i].dstBinding=i;writes[i].descriptorCount=1;writes[i].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -302,16 +309,11 @@ void VulkanBackendAdapter::prepareScreenGiFrame() {
     bufferInfos[7]={s.stats.buffer,0,VK_WHOLE_SIZE};
     writes[10].pBufferInfo=&bufferInfos[7];writes[11].pBufferInfo=&bufferInfos[4];
     writes[12].pBufferInfo=&bufferInfos[6];
-    // ★★★★★ 10 -> 13. Dizi 13 yazi ile DOLDURULUYORDU ama yalnizca ilk 10'u
-    //   gonderiliyordu; binding 10, 11 ve 12 hic baglanmadi. 12 = `rfEmissives`,
-    //   ve layout'un kendi yorumu "statik olarak kullanilan bir kaynak, yani
-    //   BEYAN eden gecis onu BAGLAMAK zorunda" diyor. Baglanmamis bir
-    //   descriptor'u statik olarak okumak TANIMSIZ davranistir; pratikte surucu
-    //   sifir dondurur, yani emissive NEE sessizce HICBIR sey katmaz. Cokme
-    //   yok, dogrulama katmani kapaliysa uyari yok, yalnizca eksik isik --
-    //   ve eksik dolayli isik, ambient'in fazla baskin gorunmesinin
-    //   sebeplerinden biridir.
-    vkUpdateDescriptorSets(device,14,writes,0,nullptr);
+    writes[14].sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;writes[14].dstSet=s.set;
+    writes[14].dstBinding=15;writes[14].descriptorCount=1;
+    writes[14].descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    writes[14].pBufferInfo=&bufferInfos[8];
+    vkUpdateDescriptorSets(device,15,writes,0,nullptr);
     s.prepared=true;
     s.reason="same-frame diffuse GI; geometric depth normals; scene point/directional bounce only; unsupported hits fall back";
 }

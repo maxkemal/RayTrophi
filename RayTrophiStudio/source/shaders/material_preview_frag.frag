@@ -1,7 +1,7 @@
 #version 450
 precision highp float;
 precision highp int;
-#ifdef PREVIEW_COVERED_SHADING
+#if defined(PREVIEW_COVERED_SHADING) && !defined(RT_SPHERE_IMPOSTOR)
 layout(early_fragment_tests) in;
 #endif
 // Scene feature specialization (PLAYER_ANDROID_PERF_PLAN O3). The host sets
@@ -57,6 +57,26 @@ layout(constant_id = 12) const bool RT_SPEC_CLEARCOAT_IRID = true;
 //   kullaniyor. Buraya ikinci bir tonemap yazma.
 #include "post_chain.glsl"
 
+#ifdef RT_SPHERE_IMPOSTOR
+layout(depth_greater) out float gl_FragDepth;
+layout(location = 0) noperspective in vec3 vSphereNear;
+layout(location = 1) flat in uint vMaterialID;
+layout(location = 2) noperspective in vec3 vSphereFar;
+layout(location = 3) flat in vec4 vSphereCenterRadius;
+layout(location = 4) flat in vec4 vSpherePrevCenterRadius;
+layout(location = 9) flat in float vObjectRandom;
+
+vec3 vWorldNormal;
+vec2 vTexCoord;
+vec3 vWorldPos;
+vec3 vObjectPos;
+vec3 vObjectOrigin;
+vec3 vWorldToObject0;
+vec3 vWorldToObject1;
+vec3 vWorldToObject2;
+vec4 vPreviousClip;
+vec4 vCurrentClip;
+#else
 layout(location = 0) in vec3 vWorldNormal;
 layout(location = 1) flat in uint vMaterialID;
 layout(location = 2) in vec2 vTexCoord;
@@ -69,6 +89,7 @@ layout(location = 8) flat in vec3 vWorldToObject2;
 layout(location = 9) flat in float vObjectRandom;
 layout(location = 10) in vec4 vPreviousClip;
 layout(location = 11) in vec4 vCurrentClip;
+#endif
 
 layout(location = 0) out mediump vec4 outColor;
 // ★★★ RayFusion reflection G-buffer. Bu iki cikis, yansima compute gecisinin
@@ -851,6 +872,40 @@ vec3 previewRigColor(uint preset, int i) {
 }
 
 void main() {
+#ifdef RT_SPHERE_IMPOSTOR
+    vec3 rayDirection = normalize(vSphereFar - vSphereNear);
+    vec3 rayOffset = vSphereNear - vSphereCenterRadius.xyz;
+    float rayB = dot(rayOffset, rayDirection);
+    float sphereR = vSphereCenterRadius.w;
+    float rayC = dot(rayOffset, rayOffset) - sphereR * sphereR;
+    float rayDisc = rayB * rayB - rayC;
+    if (rayDisc < 0.0) discard;
+    float raySqrt = sqrt(rayDisc);
+    float rayT = -rayB - raySqrt;
+    if (rayT < 0.0) rayT = -rayB + raySqrt;
+    if (rayT < 0.0) discard;
+    vec3 hitPos = vSphereNear + rayDirection * rayT;
+    vec4 hitClip = pc.viewProj * vec4(hitPos, 1.0);
+    float hitDepth = hitClip.z / hitClip.w;
+    if (hitClip.w <= 0.0 || hitDepth < 0.0 || hitDepth > 1.0) discard;
+    gl_FragDepth = max(hitDepth, gl_FragCoord.z);
+    vec3 sphereN = normalize(hitPos - vSphereCenterRadius.xyz);
+    vWorldNormal = sphereN;
+    vWorldPos = hitPos;
+    vObjectOrigin = vSphereCenterRadius.xyz;
+    float invR = 1.0 / max(sphereR, 1e-6);
+    vObjectPos = (hitPos - vSphereCenterRadius.xyz) * invR;
+    vWorldToObject0 = vec3(invR, 0.0, 0.0);
+    vWorldToObject1 = vec3(0.0, invR, 0.0);
+    vWorldToObject2 = vec3(0.0, 0.0, invR);
+    vTexCoord = vec2(atan(sphereN.z, sphereN.x) / 6.2831853 + 0.5,
+                     acos(clamp(sphereN.y, -1.0, 1.0)) / 3.14159265);
+    vCurrentClip = rayFusionFrame.curViewProj * vec4(hitPos, 1.0);
+    vec3 prevHitPos = vSpherePrevCenterRadius.xyz + sphereN * vSpherePrevCenterRadius.w;
+    vPreviousClip = (pc.cameraPos.w > 0.5 && rayFusionFrame.motionMeta.x > 0.5)
+        ? (rayFusionFrame.prevViewProj * vec4(prevHitPos, 1.0))
+        : vec4(0.0);
+#endif
     mediump vec3 N = normalize(vWorldNormal);
     uint qualityMode = previewQualityMode();
     uint lightingPreset = RT_SPEC_ALT_LIGHTING ? pc.materialMeta.z : 3u;
@@ -1199,11 +1254,13 @@ void main() {
         // Capture the farthest back-facing surface in view-distance units.
         // Positive IEEE float bits preserve ordering for atomicMax. This image
         // is private to transmission and never replaces selection depth.
+#ifndef RT_SPHERE_IMPOSTOR
         if (!gl_FrontFacing) {
             float backDistance = max(-(rayFusionFrame.view * vec4(vWorldPos, 1.0)).z, 0.0);
             imageAtomicMax(previewTransmissionBackDepth,
                            ivec2(gl_FragCoord.xy), floatBitsToUint(backDistance));
         }
+#endif
         discard;
     }
     if (RT_SPEC_GLASS && drawPhase == PREVIEW_PHASE_TRANSMISSION && !transmissiveFragment) {
@@ -1239,9 +1296,11 @@ void main() {
     // flip shading normal on non-transmissive backfaces so thin single-sided
     // geometry (petals, foliage, cloth) never clamps NdotV to 0 (dark grazing mirror).
     if (!transmissiveFragment) {
+#ifndef RT_SPHERE_IMPOSTOR
         if (!gl_FrontFacing) {
             N = -N;
         }
+#endif
         // Curved thin petals/foliage whose interpolated vertex normal still faces
         // away from the camera would otherwise clamp NdotV to 0 and render as a
         // dark grey grazing mirror instead of diffuse albedo.

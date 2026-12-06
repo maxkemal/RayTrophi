@@ -1400,9 +1400,6 @@
     <ClCompile Include="source\src\Core\Localization.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Paint\BalloonPlayerInput.cpp">
-      <Filter>source\src\Paint</Filter>
-    </ClCompile>
     <ClCompile Include="source\src\Core\PlayerCamera.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1446,6 +1443,12 @@
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\RuntimeState.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\SceneObjectRename.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\SceneOutlinerState.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\ThreadLocalRNG.cpp">
@@ -1686,6 +1689,9 @@
       <Filter>source\src\Paint</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonParkLife.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Paint\BalloonPlayerInput.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Paint\HiddenGameObjects.cpp">
@@ -2786,6 +2792,9 @@
     <ClCompile Include="source\src\Viewport\BodyCapsuleShadows.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\DirectRtBillboards.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Viewport\MaterialPreviewCoverage.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
@@ -2861,10 +2870,13 @@
     <ClCompile Include="source\src\Viewport\RayFusionSceneAS.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Viewport\RayFusionViewportPasses.cpp">
+    <ClCompile Include="source\src\Viewport\RayFusionSphereAS.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Viewport\DirectRtBillboards.cpp">
+    <ClCompile Include="source\src\Viewport\RayFusionSphereImpostor.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\RayFusionViewportPasses.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RealtimeRenderSettings.cpp">

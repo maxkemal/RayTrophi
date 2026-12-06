@@ -107,7 +107,8 @@
     "src/Physics/WaterSystemHost.cpp",
     "src/Api/StudioOnlyIpcHost.cpp",
     "src/UI/SceneUIStateHost.cpp",
-    "src/Render/EmbreeBVHHost.cpp"
+    "src/Render/EmbreeBVHHost.cpp",
+    "src/Viewport/DirectRtBillboards.cpp"
   ],
   "_comment_player_link_alternatives": "Sources Studio lists as None and the Player compiles instead of the offline/Studio implementation (and the Player entry point). Read by scripts/gen_player_vcxproj.py."
 }

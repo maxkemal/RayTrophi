@@ -7,6 +7,7 @@
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Viewport/BodyCapsuleShadows.h"
 #include "Input/BodyProxy.h"
+#include "Viewport/RayFusionSphereImpostor.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Viewport/ViewportPipelineCache.h"
 
@@ -789,6 +790,7 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(bool keepPip
         destroyMaterialPreviewIblResources();
         destroyMaterialPreviewProbeResources();
         destroyRayFusionSceneAS();
+        destroyRayFusionSpheres();
         if (m_rasterSkinningBatch) {
             m_rasterSkinningBatch->reset(m_device.get());
         }
@@ -1118,6 +1120,7 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(bool keepPip
 bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(const std::string& shaderDir, int width, int height) {
     if (!m_device || !m_device->isInitialized() || width <= 0 || height <= 0) return false;
     if (!m_device->supportsGraphicsQueue()) return false;
+    m_rayFusionShaderDir = shaderDir;
 
     // ★★★ Atmosfer LUT compute hatti. Bu backend'in KENDI VulkanDevice'i var ve
     //   RT tembel init'i (hattin tek kurulum yeri idi) etkilesimli modda hic
@@ -4177,8 +4180,9 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void* s, int width, in
     //   raporlanan, sebebi goruntude yazmayan bir ariza.
     const bool hdrPassActive = rasterHdrPassAvailable();
 
+    const bool hasRfSpheres = m_rayFusionSpheres && m_rayFusionSpheres->hasSpheres();
     const bool useMaterialPreview = hdrPassActive &&
-        (!m_rasterInstances.empty() || m_device->m_volumeCount > 0u);
+        (!m_rasterInstances.empty() || hasRfSpheres || m_device->m_volumeCount > 0u);
 
     VkClearValue clearValues[5]{};
     clearValues[0].color = rasterBackgroundColor(
@@ -4240,7 +4244,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void* s, int width, in
         ::render_settings.material_preview_lighting_preset == MaterialPreviewLightingPreset::Scene &&
         m_interactiveViewport.hdrRenderPassLoad != VK_NULL_HANDLE &&
         m_interactiveViewport.materialPreviewDepthPrepassPipeline != VK_NULL_HANDLE &&
-        !m_rasterInstances.empty());
+        (!m_rasterInstances.empty() || hasRfSpheres));
 
     // ★★★★ Yansima RT GOLGEYE BAGLI DEGIL. Screen GI kasitli olarak golgenin
     //   hazirligina baglandi (ayni depth prepass'i istiyor), ama yansimanin
@@ -4251,7 +4255,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void* s, int width, in
     // ★ `reset` KOSULSUZ: bayat bir `ready`, kapatilmis bir gecisi acik
     //   gosterir. `prepare` kendi kapilarini kendi kuruyor.
     resetReflectionFrame(sceneWidth, sceneHeight);
-    if (useMaterialPreview && hdrPassActive && !m_rasterInstances.empty())
+    if (useMaterialPreview && hdrPassActive && (!m_rasterInstances.empty() || hasRfSpheres))
         prepareReflectionFrame();
 
     bool shadowAtlasRan = false;
@@ -4380,7 +4384,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void* s, int width, in
         markRasterStage(cmd, RasterStage::RtShadow, false);
     }
 
-    if (!m_rasterInstances.empty()) {
+    if (!m_rasterInstances.empty() || hasRfSpheres) {
         // ★★★ pass 0 = derinlik on gecisi, pass 1 = asil cizim. AYNI GOVDE iki
         //   kez kosar -- kapilar, buffer cozumlemesi ve instance ofsetleri tek
         //   yerde yasar. Bu dongunun bir KOPYASINI cikarmak, bu dosyada bugun
@@ -4617,6 +4621,66 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void* s, int width, in
                     vkCmdDrawIndexed(cmd, rmb.indexCount, rmb.instanceCount, 0, 0, firstInst);
                 } else {
                     vkCmdDraw(cmd, rmb.vertexCount, rmb.instanceCount, 0, firstInst);
+                }
+            }
+        }
+        if (useMaterialPreview && hasRfSpheres && !m_rayFusionShaderDir.empty()) {
+            RayFusionDrawPush spherePush{};
+            matrixToGL(viewProj, spherePush.viewProj);
+            spherePush.cameraPos[0] = m_camera.origin.x;
+            spherePush.cameraPos[1] = m_camera.origin.y;
+            spherePush.cameraPos[2] = m_camera.origin.z;
+            spherePush.cameraPos[3] = 1.0f;
+            spherePush.lightDir0[0] = 0.45f; spherePush.lightDir0[1] = 0.8f; spherePush.lightDir0[2] = 0.35f; spherePush.lightDir0[3] = 2.5f;
+            spherePush.lightDir1[0] = -0.6f; spherePush.lightDir1[1] = 0.3f; spherePush.lightDir1[2] = 0.4f; spherePush.lightDir1[3] = 0.8f;
+            uint32_t previewQuality = 2u;
+            switch (::render_settings.raster_viewport_quality_preset) {
+                case ::RasterViewportQualityPreset::Performance: previewQuality = 1u; break;
+                case ::RasterViewportQualityPreset::Balanced: previewQuality = 2u; break;
+                case ::RasterViewportQualityPreset::Quality:
+                case ::RasterViewportQualityPreset::Full: previewQuality = 3u; break;
+                case ::RasterViewportQualityPreset::Auto:
+                default: previewQuality = 2u; break;
+            }
+            const uint32_t materialCount = m_externalMaterialBuffer
+                ? m_externalMaterialCount
+                : (m_device ? m_device->m_materialCount : 0u);
+            spherePush.materialMeta[0] = materialCount;
+            spherePush.materialMeta[1] = previewQuality |
+                (m_materialPreviewTransmission ? (1u << 8u) : 0u) |
+                (depthOnlyPass ? (1u << 30u) : 0u);
+            spherePush.materialMeta[2] = static_cast<uint32_t>(::render_settings.material_preview_lighting_preset);
+            spherePush.materialMeta[3] = m_interactiveViewport.materialPreviewTextureArrayLen;
+            if (depthOnlyPass) {
+                if (m_rayFusionSpheres->ensureDepthPrepassPipeline(
+                        *m_device,
+                        m_interactiveViewport.hdrRenderPass,
+                        m_interactiveViewport.materialPreviewPipelineLayout,
+                        VK_SAMPLE_COUNT_1_BIT,
+                        m_rayFusionShaderDir)) {
+                    m_rayFusionSpheres->recordDepthPrepassDraw(
+                        cmd,
+                        m_interactiveViewport.materialPreviewPipelineLayout,
+                        spherePush);
+                }
+            } else {
+                MaterialPreviewSpecStorage sphereSpec{};
+                const uint32_t sphereSpecMask =
+                    materialPreviewSceneFeatureMask() & ~(kMpSpecTerrain | kMpSpecPaintCanvas);
+                fillMaterialPreviewSpec(sphereSpecMask, sphereSpec, materialPreviewActiveTexPages());
+                if (m_rayFusionSpheres->ensureHdrPipeline(
+                        *m_device,
+                        m_interactiveViewport.hdrRenderPass,
+                        m_interactiveViewport.materialPreviewPipelineLayout,
+                        VK_SAMPLE_COUNT_1_BIT,
+                        &sphereSpec.info,
+                        m_rayFusionShaderDir)) {
+                    m_rayFusionSpheres->recordHdrDraw(
+                        cmd,
+                        m_interactiveViewport.materialPreviewPipelineLayout,
+                        m_interactiveViewport.materialPreviewDescSet,
+                        spherePush);
+                    ++rasterDrawCalls;
                 }
             }
         }
@@ -7752,7 +7816,7 @@ void VulkanViewportBackend::buildRasterGeometry(const std::vector<std::shared_pt
     size_t totalValidScatterInstances = 0;
     for (size_t gi = 0; gi < instanceGroups.size(); ++gi) {
         const auto& group = instanceGroups[gi];
-        if (group.raster_sphere_active) continue;
+        if (group.raster_sphere_active || (group.point_sphere_mode && !group.rendered_rt_excluded)) continue;
         if (group.instances.empty() || group.sources.empty()) continue;
         auto& meta = groupMeta[gi];
         meta.entriesBySrc.resize(group.sources.size());
@@ -7839,7 +7903,7 @@ void VulkanViewportBackend::buildRasterGeometry(const std::vector<std::shared_pt
 
     for (size_t gi = 0; gi < instanceGroups.size(); ++gi) {
         const auto& group = instanceGroups[gi];
-        if (group.raster_sphere_active) continue;
+        if (group.raster_sphere_active || (group.point_sphere_mode && !group.rendered_rt_excluded)) continue;
         if (group.instances.empty() || group.sources.empty()) continue;
         const auto& entriesBySrc = groupMeta[gi].entriesBySrc;
         if (entriesBySrc.empty()) continue;
@@ -7946,6 +8010,9 @@ void VulkanViewportBackend::buildRasterGeometry(const std::vector<std::shared_pt
         }
     }
 
+    syncRayFusionSpheresFromGroups(instanceGroups);
+    markRasterShadowCacheDirty();
+
     // Assign localBBox from cached mesh AABB and compute worldBBox per instance.
     // Parallelized — m_rasterMeshBBoxes is read-only from here on; per-instance
     // writes touch disjoint RasterInstance objects.
@@ -8018,8 +8085,9 @@ void VulkanViewportBackend::buildRasterGeometry(const std::vector<std::shared_pt
 
 void VulkanViewportBackend::syncRasterInstanceTransforms(
     const std::vector<std::shared_ptr<Hittable>>& objects) {
-    if (m_rasterInstances.empty()) return;
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    syncRayFusionSpheresFromGroups(InstanceManager::getInstance().getGroups());
+    if (m_rasterInstances.empty()) return;
 
     std::unordered_map<std::string, Matrix4x4> transformMap;
     transformMap.reserve(objects.size());
@@ -8173,6 +8241,7 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
                 uploadRasterInstanceBuffer(meshIt->second);
             }
         }
+        markRasterShadowCacheDirty();
         m_interactiveViewport.dirty = true;
     }
 }
@@ -8781,6 +8850,7 @@ void VulkanBackendAdapter::setRasterInstanceTransformsForNodes(
             // instance buffer — the depth prepass then sees the fresh pose.
             meshIt->second.visibleInstancesDirty = true;
         }
+        markRasterShadowCacheDirty();
     };
 
     for (const auto& node : nodes) {

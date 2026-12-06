@@ -6,6 +6,7 @@
 #include "Viewport/RasterInstanceUpload.h"
 #include "Viewport/RasterMaterialVisibility.h"
 #include "Viewport/MaterialPreviewVolumeShadow.h"
+#include "Viewport/RayFusionSphereImpostor.h"
 #include "AreaLight.h"
 #include "SpotLight.h"
 #include "globals.h"
@@ -786,15 +787,43 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
     // to be redrawn although nothing a local light sees depends on the camera.
     // It now reaches the far corner of the scene bounds instead, so a local
     // view only changes when the light or the scene does.
-    Vec3 sceneLo(1e18f, 1e18f, 1e18f), sceneHi(-1e18f, -1e18f, -1e18f);
-    bool sceneBoundsValid = false;
-    for (const auto& instance : m_rasterInstances) {
-        if (instance.mask == 0 || !instance.worldBBox.is_valid()) continue;
-        const AABB& box = instance.worldBBox;
-        sceneLo.x = std::min(sceneLo.x, box.min.x); sceneHi.x = std::max(sceneHi.x, box.max.x);
-        sceneLo.y = std::min(sceneLo.y, box.min.y); sceneHi.y = std::max(sceneHi.y, box.max.y);
-        sceneLo.z = std::min(sceneLo.z, box.min.z); sceneHi.z = std::max(sceneHi.z, box.max.z);
-        sceneBoundsValid = true;
+    if (m_rasterShadowCacheDirty) {
+        Vec3 lo(1e18f, 1e18f, 1e18f), hi(-1e18f, -1e18f, -1e18f);
+        bool valid = false;
+        uint64_t instHash = 1469598103934665603ull;
+        for (const auto& instance : m_rasterInstances) {
+            instHash = shadowHashMix(instHash, instance.meshKey.data(), instance.meshKey.size());
+            instHash = shadowHashMix(instHash, &instance.transform, sizeof(instance.transform));
+            instHash = shadowHashMix(instHash, uint64_t(instance.mask));
+            if (instance.mask == 0 || !instance.worldBBox.is_valid()) continue;
+            const AABB& box = instance.worldBBox;
+            lo.x = std::min(lo.x, box.min.x); hi.x = std::max(hi.x, box.max.x);
+            lo.y = std::min(lo.y, box.min.y); hi.y = std::max(hi.y, box.max.y);
+            lo.z = std::min(lo.z, box.min.z); hi.z = std::max(hi.z, box.max.z);
+            valid = true;
+        }
+        m_rasterSceneBoundsMin = lo;
+        m_rasterSceneBoundsMax = hi;
+        m_rasterSceneBoundsValid = valid;
+        m_rasterInstancesShadowHash = instHash;
+        m_rasterShadowCacheDirty = false;
+    }
+    Vec3 sceneLo = m_rasterSceneBoundsMin;
+    Vec3 sceneHi = m_rasterSceneBoundsMax;
+    bool sceneBoundsValid = m_rasterSceneBoundsValid;
+    if (m_rayFusionSpheres && m_rayFusionSpheres->hasSpheres()) {
+        Vec3 sLo, sHi;
+        if (m_rayFusionSpheres->bounds(sLo, sHi)) {
+            if (!sceneBoundsValid) {
+                sceneLo = sLo;
+                sceneHi = sHi;
+                sceneBoundsValid = true;
+            } else {
+                sceneLo.x = std::min(sceneLo.x, sLo.x); sceneHi.x = std::max(sceneHi.x, sHi.x);
+                sceneLo.y = std::min(sceneLo.y, sLo.y); sceneHi.y = std::max(sceneHi.y, sHi.y);
+                sceneLo.z = std::min(sceneLo.z, sLo.z); sceneHi.z = std::max(sceneHi.z, sHi.z);
+            }
+        }
     }
     auto localLightFarZ = [&](const Vec3& position) {
         if (!sceneBoundsValid) {
@@ -1270,10 +1299,21 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             }
             signature = shadowHashMix(signature, mesh.matIdsHash);
         }
-        for (const auto& instance : m_rasterInstances) {
-            signature = shadowHashMix(signature, instance.meshKey.data(), instance.meshKey.size());
-            signature = shadowHashMix(signature, &instance.transform, sizeof(instance.transform));
-            signature = shadowHashMix(signature, uint64_t(instance.mask));
+        if (m_rasterShadowCacheDirty) {
+            uint64_t instHash = 1469598103934665603ull;
+            for (const auto& instance : m_rasterInstances) {
+                instHash = shadowHashMix(instHash, instance.meshKey.data(), instance.meshKey.size());
+                instHash = shadowHashMix(instHash, &instance.transform, sizeof(instance.transform));
+                instHash = shadowHashMix(instHash, uint64_t(instance.mask));
+            }
+            m_rasterInstancesShadowHash = instHash;
+            m_rasterShadowCacheDirty = false;
+        }
+        signature = shadowHashMix(signature, m_rasterInstancesShadowHash);
+        signature = shadowHashMix(signature, static_cast<uint64_t>(m_rasterInstances.size()));
+        if (m_rayFusionSpheres && m_rayFusionSpheres->hasSpheres()) {
+            signature = shadowHashMix(signature, m_rayFusionSpheres->version());
+            signature = shadowHashMix(signature, static_cast<uint64_t>(m_rayFusionSpheres->sphereCount()));
         }
         // Opacity (scalar and textured) decides what the alpha pipeline discards.
         signature = shadowHashMix(signature, m_cachedGpuMaterials.data(),
@@ -1483,6 +1523,22 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                 } else {
                     vkCmdDraw(cmd, mesh.vertexCount, mesh.instanceCount, 0, first);
                 }
+            }
+        }
+        if (m_rayFusionSpheres && m_rayFusionSpheres->hasSpheres()) {
+            Vec3 sMin, sMax;
+            const bool cullReject = m_rayFusionSpheres->bounds(sMin, sMax) &&
+                                    frustum.rejects(AABB(sMin, sMax));
+            if (!cullReject &&
+                m_rayFusionSpheres->ensureShadowAtlasPipeline(
+                    *m_device,
+                    state->renderPass,
+                    m_interactiveViewport.materialPreviewPipelineLayout,
+                    state->shaderDir)) {
+                m_rayFusionSpheres->recordShadowDraw(
+                    cmd,
+                    m_interactiveViewport.materialPreviewPipelineLayout,
+                    push);
             }
         }
         vkCmdEndRenderPass(cmd);

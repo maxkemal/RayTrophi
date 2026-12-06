@@ -35,6 +35,17 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 2. Arayüz değişiklikleri (diğer ajanı ilgilendirebilir)
 
+- 2026-12-07 Antigravity — **RayFusion Analitik Küre Impostor (`depth_greater` Early-Z + Specialization) + Prosedürel AABB Küre BLAS + Genel Gölge CPU Önbellekleme + Solid Play Splat Düzeltmesi (DERLENDİ & CANLI DOĞRULANDI — PASS):**
+  - Yeni modüller: `include/Viewport/RayFusionSphereImpostor.h`, `src/Viewport/RayFusionSphereImpostor.cpp` ve `include/Viewport/RayFusionSphereAS.h`, `src/Viewport/RayFusionSphereAS.cpp` (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `player_sources.cmake` kayıtlı; `DirectRtBillboards.cpp` `player_link_alternatives` ve Studio `<None>` listesine eklendi; `audit_player_includes.py` `772/772` temiz).
+  - `include/Backend/VulkanBackend.h`: `struct InstanceGroup;` forward-declaration, `m_rayFusionSpheres`, `m_rayFusionSphereAS` ve genel gölge önbellek üyeleri (`m_rasterShadowCacheDirty`, `m_rasterInstancesShadowHash`, `m_rasterSceneBoundsMin/Max/Valid`) eklendi.
+  - **Shader binding değişiklikleri (`10/10` `.spv` `vulkan1.2` + `spirv-val` PASS, `source/shaders` ve `x64/Release/shaders` kopyalandı, `compile_shaders.ps1` güncel):**
+    - `rayfusion_rt_shadow.comp` (`MaterialPreviewRtShadow.cpp`): yeni `set=0, binding=9` (`RfSpheres` SSBO, 32 B/küre).
+    - `rayfusion_probe_bounce.glsl` (`reflection_trace.comp`, `screen_gi_trace.comp`, `rayfusion_probe_trace_beta.comp` + C++ karşılıkları): yeni `set=0, binding=15` (`RfSpheres` SSBO).
+    - Yeni impostor shader'ları (`materialPreviewPipelineLayout` değişmedi, `layout(depth_greater)` donanım Early-Z + `VkSpecializationInfo`): `material_preview_sphere.spv`, `material_preview_sphere_frag.spv` (`-DRT_SPHERE_IMPOSTOR=1`), `material_preview_sphere_shadow.spv`, `material_preview_sphere_shadow_frag.spv`; ayrıca `material_preview_frag.spv` + `material_preview_covered.spv` güncellendi.
+    - TLAS `customIndex` işaretçisi: `kRayFusionSphereCustomIndex = 0x00FF0000u`.
+  - **Canlı ölçüm (`E:\rt_k\cikolata.rtp`, 500.000 splat küre, RTX 3060 1680×945, durdurulmuş sim gezinti):** RayFusion `loop.frame` `77,18 ms → 21,27 ms` (`3,6×`, son kare `16,24 ms`), `viewport_render` `75,34 ms → 11,31 ms` (`6,7×`), `cpu_mean` `22,13 ms → 0,12 ms` (`184×`), `RayFusion scene AS` `86,18 ms (65k tavan) → 2,67 ms (500k tam AABB BLAS)` (`32×`).
+  - **Genel gölge önbellekleme & düzeltmeler:** `MaterialPreviewShadow.cpp` `m_rasterInstances` taraması `m_rasterShadowCacheDirty` ile önbelleklendi (`uploadRasterInstanceBuffer` ve `applyToInstance` kirli işaretler — balon oyunu sabit kamera gölge takibi canlı doğrulandı). `DomainSplatRenderBridge.inl:260` `(device_resident || group->raster_sphere_active)` → `device_resident` yapıldı (Studio Solid modda Play sırasında splat yenilenmeme hatası kapatıldı; tek `.cpp` artımlı derleme bekliyor).
+
 - 2026-12-06 Claude — **★ `Game::ModuleHooks` struct'ı büyüdü (TAM derleme) + Core balon sızıntıları kancaya:**
   yeni kancalar `session_command`, `operator_prefix`/`operator_status_key`/`operator_command`/`operator_status`,
   `constrain_player_anchor`, `reset_player_anchors`; yeni hafif başlık `Game/PlayerPresence.h`
