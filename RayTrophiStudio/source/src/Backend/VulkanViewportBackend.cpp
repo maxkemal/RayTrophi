@@ -4359,18 +4359,20 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void* s, int width, in
     // ★★★ DERINLIK ON GECISI. Kol acik olsa bile pipeline kurulmamis olabilir;
     //   telemetriye ISTENEN degil UYGULANAN yazilir.
     // On TBDR GPUs (Mali/Adreno/PowerVR) in Performance quality without RT shadows,
-    // hardware Forward Pixel Kill / Early-ZS avoids doubling vertex+tiler work.
+    // skipping the depth prepass avoids doubling tiler binning work. Desktop integrated
+    // GPUs (AMD/Intel iGPUs) are IMR rather than TBDR and measured much faster WITH
+    // the depth prepass enabled (avoids PBR fragment overdraw).
     const VulkanRT::GPUVendor gpuVendor = m_device->getCapabilities().vendor;
     const bool isTiledGpu = gpuVendor == VulkanRT::GPUVendor::ARM_MALI ||
                             gpuVendor == VulkanRT::GPUVendor::QUALCOMM ||
                             gpuVendor == VulkanRT::GPUVendor::APPLE;
-    const bool skipPrepassOnTiled =
+    const bool skipPrepassOnLowPower =
         isTiledGpu &&
         ::render_settings.raster_viewport_quality_preset ==
             RasterViewportQualityPreset::Performance;
     const bool depthPrepassActive =
         useMaterialPreview &&
-        ((m_rasterDepthPrepassAllowed && !skipPrepassOnTiled) || rtShadowFrame) &&
+        ((m_rasterDepthPrepassAllowed && !skipPrepassOnLowPower) || rtShadowFrame) &&
         m_interactiveViewport.materialPreviewDepthPrepassPipeline != VK_NULL_HANDLE;
 
     // ★★★★★ Closed HERE when the prepass does not run, not left to be filled by
@@ -5933,10 +5935,9 @@ bool VulkanViewportBackend::refitRasterMeshSoA(const std::string &nodeName,
     // climbs per dab, the refit is being skipped -- not merely slow.
     RTPERF_SCOPE("raster.solid.soa_refit");
     if (!m_device || !m_device->isInitialized() || !mesh || !mesh->geometry) return false;
-    if (!uploads || uploads->firstRefit()) {
-        // Waits for the in-flight viewport frame. Measured separately because a
-        // refit that is merely BLOCKED on the GPU and one that is doing too
-        // much CPU work read identically in the parent section.
+    if (!uploads) {
+        // Standalone refits without RasterRefitUploads drain readers on CPU;
+        // batched refits order writes on the single GPU queue with barriers.
         RTPERF_SCOPE("raster.solid.soa_refit.drain");
         drainInteractiveViewportInFlight();
     }
@@ -8234,7 +8235,10 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
     changed = !dirtyMeshKeys.empty();
 
     if (changed) {
-        drainInteractiveViewportInFlight();
+        if (!(m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf &&
+              m_rasterGlobalInstBuf->isReady())) {
+            drainInteractiveViewportInFlight();
+        }
         for (const auto& meshKey : dirtyMeshKeys) {
             auto meshIt = m_rasterMeshes.find(meshKey);
             if (meshIt != m_rasterMeshes.end()) {

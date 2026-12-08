@@ -461,4 +461,29 @@ bool routeMappedInput(const SDL_Event &event, bool blocked) {
     return tap;
 }
 
+GamepadSnapshot primaryGamepad() {
+    const std::lock_guard lock(input_mutex);
+    GamepadSnapshot out;
+    if (controllers.empty()) {
+        return out;
+    }
+    SDL_GameController *pad = controllers.begin()->second;
+    if (!pad || !SDL_GameControllerGetAttached(pad)) {
+        return out;
+    }
+    const auto axis = [pad](SDL_GameControllerAxis which) {
+        return std::clamp(static_cast<float>(SDL_GameControllerGetAxis(pad, which)) / 32767.0f,
+                          -1.0f, 1.0f);
+    };
+    out.connected = true;
+    out.left_x = axis(SDL_CONTROLLER_AXIS_LEFTX);
+    out.left_y = axis(SDL_CONTROLLER_AXIS_LEFTY);
+    out.right_x = axis(SDL_CONTROLLER_AXIS_RIGHTX);
+    out.right_y = axis(SDL_CONTROLLER_AXIS_RIGHTY);
+    out.a = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A) != 0;
+    out.b = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B) != 0;
+    out.left_stick = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSTICK) != 0;
+    return out;
+}
+
 } // namespace Game

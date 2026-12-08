@@ -105,7 +105,7 @@ def _press_check(client, suffix, report, scene_before):
     try:
         pb = client.call("game.playtest", operation="start")
         started = pb.get("active")
-        assert started and pb.get("third_person_ready"), pb
+        assert started and pb.get("character_ready"), pb
         feet = client.call("game.input_inject", status_only=True)["position"]
         client.call("prefab.instantiate", id="pressure_plate",
                     arguments={"name": name, "press_offset_y": -0.04, "press_time_s": 0.05})
@@ -142,7 +142,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--press", action="store_true",
                         help="Also run the live pressure-plate test (starts Playtest; needs a "
-                             "scene with a ready third-person player).")
+                             "scene with a ready character controller player).")
     parser.add_argument("--roundtrip", metavar="PATH",
                         help="Save/reopen to this fresh disposable RTP path after all checks.")
     args = parser.parse_args()

@@ -8,7 +8,7 @@ struct SceneData;
 class Camera;
 namespace RayTrophiSim::JoltIntegration { class JoltWorld; }
 union SDL_Event;
-namespace AppRuntime { struct PlayerThirdPersonChanges; }
+namespace AppRuntime { struct CharacterControllerChanges; }
 namespace Game {
 bool runtimeCommand(SceneData &scene, const std::string &operation, const nlohmann::json &config,
                     nlohmann::json &output, std::string &error);
@@ -24,7 +24,7 @@ void endAuthoredSession();
 void restoreRuntimeEntities(SceneData& scene);
 void loadPlayerController(const std::string& project_path);
 bool preparePlayerController(SceneData& scene);
-AppRuntime::PlayerThirdPersonChanges tickPlayerController(SceneData& scene, float dt);
+AppRuntime::CharacterControllerChanges tickPlayerController(SceneData& scene, float dt);
 
 struct InteractionTarget {
     std::string kind;             // provider kind ("door", "balloon"); empty = none

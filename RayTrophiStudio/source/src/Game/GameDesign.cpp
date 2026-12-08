@@ -2,7 +2,7 @@
 #include "Game/AndroidReleaseProfile.h"
 #include "AnimationController.h"
 #include "Audio/AudioService.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
 #include "Game/GameFlow.h"
@@ -86,7 +86,7 @@ json saveGameDesign(const std::string &project_filepath,
     design["player_camera"] = {{"mode", authored_player_camera_mode}};
   }
   if (!authored_controller.is_null()) {
-    design["third_person_controller"] = authored_controller;
+    design["character_controller"] = authored_controller;
   }
   if (!authored_interaction_targets.empty()) {
     design["interaction_targets"] = authored_interaction_targets;
@@ -164,8 +164,15 @@ void queueGameDesign(const json &design) {
   registry().resetEnabledModules();
   registry().autoEnableFromDesign(pending_design);
   authored_player_camera_mode = "auto";
+  if (design.is_object() && design.contains("third_person_controller")) {
+    // Renamed 2026-12-08 (FIRST_PERSON_CONTROLLER.md F0). No silent fallback: the old
+    // key is ignored and reported so a stale project never runs a half-read controller.
+    SCENE_LOG_ERROR("[GameDesign] game_design.third_person_controller was renamed to "
+                    "character_controller (2026-12-08); run "
+                    "scripts/dev/migrate_character_controller.py on this project");
+  }
   authored_controller = design.is_object()
-                            ? design.value("third_person_controller", json())
+                            ? design.value("character_controller", json())
                             : json();
   authored_interaction_targets.clear();
   authored_audio_cues.clear();
@@ -217,7 +224,7 @@ void resetGameDesign() {
   }
 }
 
-const json &authoredThirdPersonController() { return authored_controller; }
+const json &authoredCharacterController() { return authored_controller; }
 
 const std::string &authoredPlayerCameraMode() {
   return authored_player_camera_mode;
@@ -459,11 +466,11 @@ bool setAuthoredInteractionTargets(SceneData &scene, const json &targets,
   return true;
 }
 
-bool setAuthoredThirdPersonController(SceneData &scene, const json &config,
+bool setAuthoredCharacterController(SceneData &scene, const json &config,
                                       std::string &error) {
   try {
-    const auto profile = AppRuntime::parseThirdPersonConfig(config);
-    if (profile.enabled) {
+    const auto profile = AppRuntime::parseCharacterControllerConfig(config);
+    if (profile.enabled && !profile.character.empty()) {
       const auto actor = std::find_if(
           scene.importedModelContexts.begin(),
           scene.importedModelContexts.end(), [&](const auto &model) {
@@ -474,8 +481,8 @@ bool setAuthoredThirdPersonController(SceneData &scene, const json &config,
                                     profile.character);
       }
       const auto &available = actor->animator->getAllClips();
-      for (size_t i = 0; i < AppRuntime::thirdPersonClipSlots.size(); ++i) {
-        const auto *slot = AppRuntime::thirdPersonClipSlots[i];
+      for (size_t i = 0; i < AppRuntime::characterClipSlots.size(); ++i) {
+        const auto *slot = AppRuntime::characterClipSlots[i];
         const auto &name = profile.animation_clips[i];
         const bool required = i < 3 || !name.empty();
         if (required &&
@@ -491,6 +498,8 @@ bool setAuthoredThirdPersonController(SceneData &scene, const json &config,
               (name.empty() ? slot : name));
         }
       }
+    }
+    if (profile.enabled) {
       for (const auto &collider : profile.colliders) {
         if (!scene.getFlatNodeMesh(collider)) {
           throw std::invalid_argument("flat collider not found: " + collider);
@@ -505,7 +514,7 @@ bool setAuthoredThirdPersonController(SceneData &scene, const json &config,
         }
       }
     }
-    authored_controller = AppRuntime::thirdPersonConfigJson(profile);
+    authored_controller = AppRuntime::characterControllerConfigJson(profile);
     return true;
   } catch (const std::exception &exception) {
     error = exception.what();

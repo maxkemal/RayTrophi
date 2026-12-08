@@ -2016,19 +2016,24 @@ void main() {
     // ★ `reflectionRoughness` her zaman yazilir: kapi agirlikta, roughness'ta
     //   degil. Kapiyi roughness'a kurmak temizlenmis her texel'i (gokyuzu
     //   dahil) "mukemmel ayna" ilan etmek olurdu.
-    vec3 rfWeight = rfEnvSpecularWeight;
-    if (transmissionPhase || sceneReflectionValid)
-        rfWeight = vec3(0.0);
-    // ★★★★ DORDUNCU durum ve en sinsisi: YARISAYDAM fragment. Yansima gecisi
-    //   `agirlik * (izlenen - env)` ekliyor, yani fragment shader'in env
-    //   terimini EKLEDIGINI varsayiyor. Blend acikken eklenen miktar alfa ile
-    //   olceklenir (`src * alpha`), ama G-buffer'a yazilan agirlik
-    //   olceklenmemistir -- geri cikarma FAZLA cikarir ve belirtisi "yari
-    //   saydam yuzeyler yansimada kararmis" olur. Kimse bunu yansima hatasi
-    //   diye raporlamaz. Bu yuzden tam opak olmayan fragment env yolunda kalir.
-    if (outputOpacity < 0.999) rfWeight = vec3(0.0);
-    outRfNormal = rfOctEncodeNormal(N);
-    outRfSpecular = vec4(max(rfWeight, vec3(0.0)), reflectionRoughness);
+    if (RT_SPEC_RAYFUSION_GI) {
+        vec3 rfWeight = rfEnvSpecularWeight;
+        if (transmissionPhase || sceneReflectionValid)
+            rfWeight = vec3(0.0);
+        // ★★★★ DORDUNCU durum ve en sinsisi: YARISAYDAM fragment. Yansima gecisi
+        //   `agirlik * (izlenen - env)` ekliyor, yani fragment shader'in env
+        //   terimini EKLEDIGINI varsayiyor. Blend acikken eklenen miktar alfa ile
+        //   olceklenir (`src * alpha`), ama G-buffer'a yazilan agirlik
+        //   olceklenmemistir -- geri cikarma FAZLA cikarir ve belirtisi "yari
+        //   saydam yuzeyler yansimada kararmis" olur. Kimse bunu yansima hatasi
+        //   diye raporlamaz. Bu yuzden tam opak olmayan fragment env yolunda kalir.
+        if (outputOpacity < 0.999) rfWeight = vec3(0.0);
+        outRfNormal = rfOctEncodeNormal(N);
+        outRfSpecular = vec4(max(rfWeight, vec3(0.0)), reflectionRoughness);
+    } else {
+        outRfNormal = vec2(0.0);
+        outRfSpecular = vec4(0.0);
+    }
     if (vPreviousClip.w > 1e-9 && vCurrentClip.w > 1e-9) {
         vec2 deltaUv = (vPreviousClip.xy / vPreviousClip.w -
                         vCurrentClip.xy / vCurrentClip.w) * 0.5;

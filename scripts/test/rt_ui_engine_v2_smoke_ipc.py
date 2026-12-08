@@ -371,7 +371,7 @@ def main():
                 time.sleep(0.1)
                 still_paused = ipc.call("game.playtest", operation="status")
                 assert still_paused["steps_completed"] == status["steps_completed"]
-                if started["third_person_ready"]:
+                if started["character_ready"]:
                     ejected = ipc.call("game.playtest", operation="eject")
                     assert ejected["active"] and ejected["paused"] and ejected["ejected"]
                     possessed = ipc.call("game.playtest", operation="possess")

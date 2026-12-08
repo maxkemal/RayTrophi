@@ -202,6 +202,40 @@ inline void icon(ImDrawList *draw, ImVec2 c, const std::string &kind, ImU32 tint
         draw->AddCircleFilled(add(c, r * .65f, r * .2f), 2, tint);
     }
 }
+inline void pushSectionTabStyle() {
+    ImGui::PushStyleVar(ImGuiStyleVar_TabRounding, S(8));
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        ImVec2(S(14), std::max(S(9), (ui.touch_min - ImGui::GetFontSize()) * .45f)));
+    ImGui::PushStyleColor(ImGuiCol_Tab, ImVec4(.10f, .14f, .22f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_TabHovered, ImVec4(.18f, .25f, .37f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_TabSelected, ImVec4(.18f, .36f, .36f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_TabDimmed, ImVec4(.09f, .12f, .19f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_TabDimmedSelected, ImVec4(.14f, .28f, .29f, 1.0f));
+}
+inline void popSectionTabStyle() {
+    ImGui::PopStyleColor(5);
+    ImGui::PopStyleVar(2);
+}
+inline bool presetCard(const char *id, const char *title, const char *subtitle, ImU32 tint,
+                       bool active, float width, float height = 82.0f) {
+    ImGui::PushID(id);
+    const auto p = ImGui::GetCursorScreenPos();
+    const float h = std::max(S(height), ui.touch_min + S(26));
+    const bool clicked = ImGui::InvisibleButton("preset_card", ImVec2(width, h));
+    const bool hovered = ImGui::IsItemHovered();
+    auto *draw = ImGui::GetWindowDrawList();
+    const ImU32 fill = active ? IM_COL32(30, 52, 62, 255) : panel;
+    const ImU32 edge = active ? tint : (hovered ? tint : border);
+    draw->AddRectFilled(p, add(p, width, h), fill, S(12));
+    draw->AddRect(p, add(p, width, h), edge, S(12), 0, active ? 2.0f : 1.0f);
+    draw->AddCircleFilled(add(p, width - S(16), S(16)), S(4.5f), active ? tint : border);
+    draw->PushClipRect(p, add(p, width, h), true);
+    draw->AddText(add(p, S(14), S(14)), active ? tint : ink, title);
+    draw->AddText(add(p, S(14), S(40)), muted, subtitle);
+    draw->PopClipRect();
+    ImGui::PopID();
+    return clicked;
+}
 void games(SDL_Renderer *renderer);
 void gameSettings();
 void hiddenObjects(json& values, json& patch);

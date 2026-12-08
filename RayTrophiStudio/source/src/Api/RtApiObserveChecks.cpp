@@ -17,7 +17,7 @@
 
 #include "Api/RtApiGame.h"
 #include "Api/RtApiPresentationTier.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 
 #include <algorithm>
 #include <cmath>
@@ -112,7 +112,7 @@ CheckOutcome checkReachableFromSpawn(const nlohmann::json& config,
     std::string character;
     float self_radius = 0.35f;
     {
-        const auto& cfg = AppRuntime::thirdPersonController().config();
+        const auto& cfg = AppRuntime::characterController().config();
         character = cfg.character;
         self_radius = cfg.capsule_radius;
         if (config.contains("from")) {
@@ -125,13 +125,13 @@ CheckOutcome checkReachableFromSpawn(const nlohmann::json& config,
         } else if (cfg.has_spawn) {
             from = cfg.spawn;
             have_from = true;
-            out.result["from_source"] = "third_person_spawn";
+            out.result["from_source"] = "character_spawn";
         }
     }
     if (!have_from) {
         out.measured = false;
         out.result["reason"] =
-            "no third-person spawn configured and no `from` given; nothing to start from";
+            "no character controller spawn configured and no `from` given; nothing to start from";
         return out;
     }
 

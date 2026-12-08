@@ -265,3 +265,19 @@ After incremental Studio and Player builds:
 9. Repackage using the existing default `scripts/package_player.ps1` only after the build.
    Confirm `perception/bridge/operator_camera.py` and `operator_client.py` are included,
    and local operator/calibration settings remain intact.
+
+## Tabbed Display & Game Settings + `surface_normal_maps` (2026-12-08)
+
+Both long control pages were reorganized with descriptive top tabs and 4-card preset selectors
+(`PlayerOperatorWidgets.h`, `PlayerOperatorSettingsUI.cpp`, `PlayerOperatorGameUI.cpp`):
+
+- **Display & Graphics:** 3 top tabs (`Graphics & Performance`, `Display & Resolution`,
+  `Color & Lighting`) + 4 preset cards (`Performance`, `Balanced`, `Quality`, `Custom`).
+- **Game Settings:** 5 top tabs (`Presets & Mode`, `Balloons & Physics`, `Paint & Surface`,
+  `Body Control`, `Room & Reset`) + 4 preset cards (`Calm`, `Balanced`, `Lively`, `Custom`)
+  and a persistent `Apply / Save / Discard` footer outside the scrolling tab body.
+- **`surface_normal_maps` (canonical live toggle):** exposed in `render.configure` /
+  `render.reset` / status and under **Display & Graphics → Graphics & Performance**. Default
+  `true` on PC and desktop iGPU (zero FPS drop after indirect `paint_wet` optimization),
+  default `false` on Android. Toggling it controls wet-paint height/normal/roughness PBR
+  channels while keeping `reveal_picture` and `reveal_opacity` always enabled.

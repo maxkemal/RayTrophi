@@ -2,11 +2,11 @@
 // game.settings.* operations behind the operator console. The settings
 // themselves belong to the game modules (Game::ModuleHooks settings_*); this
 // file only routes patches to the module that owns each key. The camera
-// settings (bounded camera, third-person controller) are engine-generic and
+// settings (bounded camera, character controller) are engine-generic and
 // live here as the "player" section.
 #include "Core/PlayerGameSettings.h"
 #include "Core/PlayerBoundedCamera.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 #include "Core/RuntimeProjectHost.h"
 #include "Game/GameModule.h"
 #include "Api/RtApi.h"
@@ -157,23 +157,23 @@ bool ensureSession(UIContext &context) {
 // ---- engine-generic "player" section: camera settings ----
 json coreValues() {
     json result = {{"bounded_camera", AppRuntime::boundedCamera().enabled}};
-    result["third_person_controller"] =
-        thirdPersonConfigJson(AppRuntime::thirdPersonController().config());
+    result["character_controller"] =
+        characterControllerConfigJson(AppRuntime::characterController().config());
     return result;
 }
 void validateCore(const json &patch, const json &current) {
-    if (patch.contains("third_person_controller")) {
-        const auto &controller = patch["third_person_controller"];
-        require(controller.is_object(), "third_person_controller must be an object");
-        auto merged = current["third_person_controller"];
+    if (patch.contains("character_controller")) {
+        const auto &controller = patch["character_controller"];
+        require(controller.is_object(), "character_controller must be an object");
+        auto merged = current["character_controller"];
         for (const auto &field : controller.items()) {
             require(field.key() != "input_bindings",
                     "Input bindings are authored in Studio and loaded from the project");
             require(merged.contains(field.key()),
-                    "Unsupported third_person_controller field: " + field.key());
+                    "Unsupported character_controller field: " + field.key());
         }
-        merged.update(controller);
-        (void)parseThirdPersonConfig(merged);
+        merged.merge_patch(controller);   // deep: a first_person/third_person patch keeps siblings
+        (void)parseCharacterControllerConfig(merged);
     }
     if (patch.contains("bounded_camera")) {
         require(patch["bounded_camera"].is_boolean(), "bounded_camera must be boolean");
@@ -183,17 +183,17 @@ void applyCore(SceneData &scene, const json &patch, const json &current) {
     if (patch.contains("bounded_camera")) {
         AppRuntime::boundedCamera().setEnabled(patch["bounded_camera"].get<bool>());
     }
-    if (patch.contains("third_person_controller")) {
-        auto value = current["third_person_controller"];
-        value.update(patch["third_person_controller"]);
+    if (patch.contains("character_controller")) {
+        auto value = current["character_controller"];
+        value.merge_patch(patch["character_controller"]);
         require(scene.camera != nullptr, "No active camera");
-        auto &controller = AppRuntime::thirdPersonController();
+        auto &controller = AppRuntime::characterController();
         const auto old = controller.config();
-        controller.configure(parseThirdPersonConfig(value));
+        controller.configure(parseCharacterControllerConfig(value));
         if (!controller.prepare(scene, *scene.camera)) {
             controller.configure(old);
             controller.prepare(scene, *scene.camera);
-            throw std::runtime_error("Third-person camera could not prepare its actor or colliders");
+            throw std::runtime_error("Character controller could not prepare its actor or colliders");
         }
         g_camera_dirty = true;
         g_gpu_refit_pending = true;
@@ -319,8 +319,8 @@ json snapshot(SceneData &scene) {
     };
     json entry = json::object();
     auto core = coreValues();
-    if (core.contains("third_person_controller")) {
-        core["third_person_controller"].erase("input_bindings");
+    if (core.contains("character_controller")) {
+        core["character_controller"].erase("input_bindings");
     }
     entry[kCoreSection] = withoutNulls(std::move(core));
     for (const auto *module : settingsModules()) {

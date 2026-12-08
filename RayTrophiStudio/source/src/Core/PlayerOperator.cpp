@@ -20,6 +20,7 @@
 #include "Api/RtApiRealtimeDenoiser.h"
 #include "Api/RtApiUpscale.h"
 #include "Core/RuntimeFrameStep.h"
+#include "Core/RuntimePerfToggles.h"
 #include "Audio/AudioService.h"
 #include "UIContext.h"
 #include "scene_data.h"
@@ -688,6 +689,7 @@ json renderStatusSnapshot(const State &s) {
         {"rt_shadow_supported", rtShadow.supported},
         {"rt_shadow_ready", rtShadow.ready},
         {"depth_prepass", rtapi::rasterDepthPrepass()},
+        {"surface_normal_maps", AppRuntime::PerfToggles::surfacePaintPbrChannels()},
         {"probe_enabled", RayFusion::playerProbeFieldEnabled()},
         {"probe_supported", probe.supported},
         {"probe_producer", probe.producer_traced_requested ? "traced" : "sky_bake"},
@@ -718,9 +720,9 @@ bool oneOf(const std::string &value, std::initializer_list<const char *> options
 
 void validateRenderConfig(const json &config) {
     keys(config, {"quality", "preview_lighting", "taa", "taa_samples", "dof",
-                  "rt_shadow", "depth_prepass", "probe_enabled", "probe_producer",
-                  "probe_follow_camera", "probe_bounce", "presentation_tier", "upscale",
-                  "upscale_quality", "denoiser"});
+                  "rt_shadow", "depth_prepass", "surface_normal_maps", "probe_enabled",
+                  "probe_producer", "probe_follow_camera", "probe_bounce",
+                  "presentation_tier", "upscale", "upscale_quality", "denoiser"});
     if (config.contains("presentation_tier")) {
         require(config["presentation_tier"].is_string() &&
                     oneOf(config["presentation_tier"].get<std::string>(),
@@ -776,6 +778,10 @@ void validateRenderConfig(const json &config) {
     if (config.contains("depth_prepass")) {
         require(config["depth_prepass"].is_boolean(), "depth_prepass must be a boolean");
     }
+    if (config.contains("surface_normal_maps")) {
+        require(config["surface_normal_maps"].is_boolean(),
+                "surface_normal_maps must be a boolean");
+    }
     if (config.contains("probe_enabled")) {
         require(config["probe_enabled"].is_boolean(), "probe_enabled must be a boolean");
     }
@@ -830,6 +836,10 @@ void applyRenderSettings(State &s, const json &patch) {
     if (patch.contains("depth_prepass")) {
         const auto res = rtapi::setRasterDepthPrepass(patch["depth_prepass"].get<bool>());
         require(res.ok, res.error);
+    }
+    if (patch.contains("surface_normal_maps")) {
+        AppRuntime::PerfToggles::setSurfacePaintPbrChannels(
+            patch["surface_normal_maps"].get<bool>());
     }
     if (patch.contains("probe_enabled")) {
         RayFusion::setPlayerProbeFieldEnabled(patch["probe_enabled"].get<bool>());
@@ -1634,6 +1644,11 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
 #endif
                 {"preview_lighting", "scene"},
                 {"depth_prepass", true},
+#ifdef __ANDROID__
+                {"surface_normal_maps", false},
+#else
+                {"surface_normal_maps", true},
+#endif
                 {"rt_shadow", false},
                 {"probe_enabled", false},
                 {"probe_follow_camera", false},

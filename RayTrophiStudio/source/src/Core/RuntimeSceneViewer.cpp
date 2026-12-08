@@ -5,7 +5,7 @@
 #include <sstream>
 #include "Core/RuntimeSceneViewer.h"
 #include "Core/RuntimeFrameStep.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Core/PlayerSceneLoad.h"
 #ifdef RT_PLAYER
@@ -47,6 +47,7 @@
 #include <exception>
 #include <algorithm>
 #include <chrono>
+#include <unordered_map>
 
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 extern bool g_camera_dirty;
@@ -109,6 +110,30 @@ std::shared_ptr<TriangleMesh> flatMesh(const std::shared_ptr<Hittable>& object) 
     return {};
 }
 
+struct ViewerAdvanceCache {
+    const SceneData* last_particle_scene = nullptr;
+    std::uint64_t last_particle_scene_rev = 0;
+    std::uint64_t last_billboard_sim_steps = UINT64_MAX;
+    bool last_had_particles = false;
+    bool last_had_domains = false;
+    bool last_billboard_has_camera = false;
+    Vec3 last_billboard_lookfrom{};
+    Vec3 last_billboard_lookat{};
+    Vec3 last_billboard_vup{};
+    const void* last_billboard_backend = nullptr;
+    std::uint64_t last_particle_buffer_sig = 0;
+    std::uint64_t last_audio_scene_rev = UINT64_MAX;
+    float audio_tick_accum = 0.0f;
+    std::uint64_t last_cloudless_scene_rev = UINT64_MAX;
+    std::uint64_t last_cloudless_cloud_rev = UINT64_MAX;
+    const void* last_cloudless_backend = nullptr;
+};
+
+std::unordered_map<const RuntimeSceneViewer*, ViewerAdvanceCache>& viewerAdvanceCaches() {
+    static std::unordered_map<const RuntimeSceneViewer*, ViewerAdvanceCache> caches;
+    return caches;
+}
+
 } // namespace
 
 RuntimeSceneViewer::RuntimeSceneViewer(UIContext& context, SceneHistory& history)
@@ -117,6 +142,7 @@ RuntimeSceneViewer::RuntimeSceneViewer(UIContext& context, SceneHistory& history
 }
 
 RuntimeSceneViewer::~RuntimeSceneViewer() {
+    viewerAdvanceCaches().erase(this);
     unbindProjectHost(*this);
     releaseBackend();
 }
@@ -207,6 +233,21 @@ rtapi::Result RuntimeSceneViewer::initializeBackend() {
     }
     g_solid_viewport_active = true;
     g_material_preview_viewport_active = true;
+    // Apply low-power defaults (Desktop iGPU / Android) once on backend init so
+    // explicit user or CLI overrides remain intact.
+    if (AppRuntime::currentQualityTier() == AppRuntime::RuntimeQualityTier::MobileLowPower) {
+        static bool s_applied_low_power_defaults = false;
+        if (!s_applied_low_power_defaults) {
+            s_applied_low_power_defaults = true;
+            ::render_settings.realtime_taa = false;
+            ::render_settings.realtime_depth_of_field = false;
+            if (::render_settings.raster_viewport_quality_preset ==
+                RasterViewportQualityPreset::Auto) {
+                ::render_settings.raster_viewport_quality_preset =
+                    RasterViewportQualityPreset::Performance;
+            }
+        }
+    }
     return rtapi::Result::success();
 }
 
@@ -273,7 +314,7 @@ rtapi::Result RuntimeSceneViewer::prepareScene() {
         return rtapi::Result::fail("project has no active camera");
     }
     if (!Game::preparePlayerController(context_.scene)) {
-        return rtapi::Result::fail("Player third-person setup: missing actor, clips or collision meshes");
+        return rtapi::Result::fail("Player character controller setup: missing actor, clips or collision meshes");
     }
     if (context_.renderer.getHairSystem().getGroomCount() != 0) {
         return rtapi::Result::fail("unsupported_in_player_scene: hair runtime");
@@ -283,6 +324,23 @@ rtapi::Result RuntimeSceneViewer::prepareScene() {
     // render settings (grid_opacity, default 0.4). A game runtime never draws it;
     // opacity 0 is the backend's own "hidden" value.
     context_.render_settings.grid_opacity = 0.0f;
+    // ProjectManager::openProject restores raster_viewport_quality_preset,
+    // realtime_taa, and realtime_depth_of_field from the project JSON. Enforce
+    // MobileLowPower defaults after project load so iGPUs do not pay for
+    // TAA/DoF accidentally re-enabled by a desktop project file.
+    if (AppRuntime::currentQualityTier() == AppRuntime::RuntimeQualityTier::MobileLowPower) {
+        context_.render_settings.realtime_taa = false;
+        context_.render_settings.realtime_depth_of_field = false;
+        ::render_settings.realtime_taa = false;
+        ::render_settings.realtime_depth_of_field = false;
+        if (context_.render_settings.raster_viewport_quality_preset ==
+            RasterViewportQualityPreset::Auto) {
+            context_.render_settings.raster_viewport_quality_preset =
+                RasterViewportQualityPreset::Performance;
+            ::render_settings.raster_viewport_quality_preset =
+                RasterViewportQualityPreset::Performance;
+        }
+    }
     // Same two-way material service Studio uses: Renderer uploads to its own
     // backend and to a separate viewport backend only when one exists. The
     // Player has a single device, so this is one upload.
@@ -421,7 +479,7 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
         for (const auto& hooks : Game::registry().hooks()) {
             if (hooks.before_project_open) hooks.before_project_open();
         }
-        AppRuntime::thirdPersonController().configure({});
+        AppRuntime::characterController().configure({});
         load.checkpoint(15, "project_data");
         if (!ProjectManager::getInstance().openProject(path, context_.scene,
                 context_.render_settings, context_.renderer, backend_,
@@ -572,6 +630,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     }
     const bool animated = step.animation_updated;
     const SimulationClockResult &clock = step.clock;
+    const SimulationClockStats &clock_stats = simulationClock().stats();
     if (load.busy() && load.stage() == "game_design" && !Game::modulesSetupPending()) {
         const std::string status = Game::modulesSetupStatus();
         load.setDetail(status);
@@ -590,6 +649,71 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         }
     }
 
+    const bool sim_stepped = (clock_stats.steps_last_tick > 0);
+    bool has_live_particles = false;
+    bool has_live_domains = !scene.fluid_objects.empty();
+    std::uint64_t particle_buffer_sig = 14695981039346656037ull;
+    const auto mixSig = [&](std::uint64_t v) {
+        particle_buffer_sig ^= v;
+        particle_buffer_sig *= 1099511628211ull;
+    };
+    mixSig(g_scene_geometry_generation.load(std::memory_order_acquire));
+    mixSig(static_cast<std::uint64_t>(scene.particle_systems.size()));
+    for (const auto& ps : scene.particle_systems) {
+        if (!ps.runtime) {
+            continue;
+        }
+        const std::size_t alive_count = ps.runtime->aliveCount();
+        mixSig(reinterpret_cast<std::uint64_t>(ps.runtime.get()));
+        mixSig(static_cast<std::uint64_t>(ps.runtime->buffers().alive.size()));
+        mixSig(static_cast<std::uint64_t>(alive_count));
+        mixSig(ps.runtime->stats().device_resident ? 1ull : 0ull);
+        if (alive_count > 0) {
+            has_live_particles = true;
+        }
+        if (!ps.runtime->gridDomains().empty() || !ps.runtime->gridDomainStates().empty()) {
+            has_live_domains = true;
+        }
+    }
+
+    auto& cache = viewerAdvanceCaches()[this];
+    const bool particle_buffers_changed =
+        (cache.last_particle_buffer_sig != particle_buffer_sig) ||
+        g_viewport_raster_rebuild_pending;
+    const bool particle_scene_changed =
+        (cache.last_particle_scene != &scene) || (cache.last_particle_scene_rev != scene_revision_) ||
+        particle_buffers_changed;
+    const bool sim_steps_changed =
+        (cache.last_billboard_sim_steps != clock_stats.live_steps_total);
+    const bool should_sync_domains = sim_stepped || has_live_domains ||
+        cache.last_had_domains || particle_scene_changed || sim_steps_changed;
+
+    const bool has_cam = (scene.camera != nullptr);
+    const Vec3 cam_lookfrom = has_cam ? scene.camera->lookfrom : Vec3(0.0f);
+    const Vec3 cam_lookat = has_cam ? scene.camera->lookat : Vec3(0.0f);
+    const Vec3 cam_vup = has_cam ? scene.camera->vup : Vec3(0.0f);
+    auto sameVec3Exact = [](const Vec3& a, const Vec3& b) {
+        return a.x == b.x && a.y == b.y && a.z == b.z;
+    };
+    const bool billboard_camera_changed =
+        (cache.last_billboard_has_camera != has_cam) ||
+        (has_cam &&
+         (!sameVec3Exact(cam_lookfrom, cache.last_billboard_lookfrom) ||
+          !sameVec3Exact(cam_lookat, cache.last_billboard_lookat) ||
+          !sameVec3Exact(cam_vup, cache.last_billboard_vup)));
+    const bool billboard_pose_and_sim_unchanged =
+        !sim_stepped &&
+        !sim_steps_changed &&
+        !billboard_camera_changed &&
+        (cache.last_billboard_backend == backend_) &&
+        (has_live_particles == cache.last_had_particles) &&
+        (has_live_domains == cache.last_had_domains) &&
+        !particle_scene_changed;
+    const bool should_upload_billboards =
+        (sim_stepped || has_live_particles || has_live_domains ||
+         cache.last_had_particles || particle_scene_changed || sim_steps_changed) &&
+        !billboard_pose_and_sim_unchanged;
+
     // Liquid / Matter splat and whitewater instances: the same bridges Studio's
     // frame tail reaches through syncParticleRenderInstances. The Player never
     // ran them, so a domain in Particles (splat) mode simulated at full cost but
@@ -597,7 +721,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // sphere proxy (keyed by that group id) skipped it as well. Called directly
     // so particle-system pools stay billboard-only, as before. Volume views
     // (SurfaceSDF, fog) are published by the clock's syncSimulationRenderVolumes.
-    {
+    if (should_sync_domains) {
         RTPERF_FRAME_SCOPE("player.advance.fluid_splat_instances");
         scene.syncDomainFluidParticleInstances(true);
         scene.syncFluidFoamRenderInstances(true);
@@ -668,15 +792,26 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
             scene.world.objects, context_.renderer.finalBoneMatrices);
         ++animation_skin_sync_calls_;
     }
-    // Particles: re-upload every iteration while any system exists. Billboards
-    // face the camera, so even a frozen system needs a new list when it moves.
-    // Same builder and upload Studio's SceneUI calls.
-    if (!scene.particle_systems.empty()) {
+    // Particles: re-upload when simulation steps or live particles/domains exist.
+    // Billboards face the camera, so a system with live particles still updates
+    // even when frozen; idle frames with zero live particles/domains are skipped.
+    if (!scene.particle_systems.empty() && should_upload_billboards) {
         if (auto* vulkan = dynamic_cast<Backend::VulkanBackendAdapter*>(backend_)) {
             particle_draws_ = uploadParticleBillboards(*vulkan, scene, false);
             ++particle_uploads_;
         }
     }
+    cache.last_particle_scene = &scene;
+    cache.last_particle_scene_rev = scene_revision_;
+    cache.last_billboard_sim_steps = clock_stats.live_steps_total;
+    cache.last_had_particles = has_live_particles;
+    cache.last_had_domains = has_live_domains;
+    cache.last_billboard_has_camera = has_cam;
+    cache.last_billboard_lookfrom = cam_lookfrom;
+    cache.last_billboard_lookat = cam_lookat;
+    cache.last_billboard_vup = cam_vup;
+    cache.last_billboard_backend = backend_;
+    cache.last_particle_buffer_sig = particle_buffer_sig;
 
     // Scatter edited at runtime: same raster refresh Studio's frame tail runs;
     // a refused refresh falls back to the full raster build next iteration.
@@ -696,22 +831,50 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     }
 
     // Scene audio: the same per-frame tick Studio's Audio panel runs, with the
-    // game clock as the transport (playing from project open).
-    audio_time_s_ += dt_seconds > 0.0f ? (std::min)(static_cast<double>(dt_seconds), 0.25) : 0.0;
-    audio::tickRuntime(context_, audio_time_s_, true);
-    ++audio_ticks_;
+    // game clock as the transport (playing from project open). Throttled to
+    // 60 Hz while advancing the transport clock every frame so high-FPS loops
+    // do not rescan audio state on every iteration.
+    const double audio_dt = dt_seconds > 0.0f
+        ? (std::min)(static_cast<double>(dt_seconds), 0.25)
+        : 0.0;
+    audio_time_s_ += audio_dt;
+    cache.audio_tick_accum += static_cast<float>(audio_dt);
+    const bool audio_scene_changed =
+        (cache.last_audio_scene_rev != scene_revision_) || (audio_ticks_ == 0);
+    if (audio_scene_changed || cache.audio_tick_accum >= (1.0f / 60.0f)) {
+        audio::tickRuntime(context_, audio_time_s_, true);
+        ++audio_ticks_;
+        cache.audio_tick_accum = 0.0f;
+        cache.last_audio_scene_rev = scene_revision_;
+    }
 
     // Clouds / local weather. Time only runs while a cloud layer is enabled: a
     // per-frame push resets accumulation, so a cloudless scene must not pay a
     // continuous redraw for a sky it does not draw.
-    if (context_.renderer.world.getClouds().anyEnabled()) {
+    const bool clouds_enabled = context_.renderer.world.getClouds().anyEnabled();
+    const std::uint64_t cloud_rev = context_.renderer.world.cloudRevision();
+    if (clouds_enabled) {
         cloud_time_s_ += dt_seconds > 0.0f ? (std::min)(dt_seconds, 0.25f) : 0.0f;
     }
-    if (pushCloudState(context_.renderer.world, scene, cloud_time_s_,
-                       scene.camera ? scene.camera->lookfrom : Vec3(0.0f), cloud_push_,
-                       nullptr, backend_)) {
-        ++cloud_pushes_;
-        changed = true;
+    const bool should_push_clouds = clouds_enabled ||
+        cache.last_cloudless_scene_rev != scene_revision_ ||
+        cache.last_cloudless_cloud_rev != cloud_rev ||
+        cache.last_cloudless_backend != backend_ ||
+        cloud_pushes_ == 0;
+    if (should_push_clouds) {
+        if (pushCloudState(context_.renderer.world, scene, cloud_time_s_,
+                           scene.camera ? scene.camera->lookfrom : Vec3(0.0f), cloud_push_,
+                           nullptr, backend_)) {
+            ++cloud_pushes_;
+            changed = true;
+        }
+        if (!clouds_enabled) {
+            cache.last_cloudless_scene_rev = scene_revision_;
+            cache.last_cloudless_cloud_rev = cloud_rev;
+            cache.last_cloudless_backend = backend_;
+        } else {
+            cache.last_cloudless_cloud_rev = UINT64_MAX;
+        }
     }
     // Sky / atmosphere / sun edits: same world sync Studio's dirty servicing runs.
     if (g_world_dirty || g_viewport_world_dirty) {
@@ -1066,7 +1229,7 @@ nlohmann::json RuntimeSceneViewer::status() const {
     Backend::RasterFrameTelemetry telemetry;
     const bool measured = backend_ && backend_->getInteractiveViewportFrameTelemetry(telemetry) &&
                           telemetry.available;
-    const auto& controller = AppRuntime::thirdPersonController();
+    const auto& controller = AppRuntime::characterController();
     const Vec3& feet = controller.position();
     nlohmann::json result = {
         {"host_active", true}, {"host", "player"},
@@ -1078,7 +1241,7 @@ nlohmann::json RuntimeSceneViewer::status() const {
         {"rendering_supported", true}, {"animation_playback", true},
         {"animation_ticks", animation_ticks_}, {"animation_updates", animation_updates_},
         {"animation_skin_sync_calls", animation_skin_sync_calls_},
-        {"third_person", {{"enabled", controller.config().enabled},
+        {"character_controller", {{"enabled", controller.config().enabled},
                           {"ready", controller.ready()},
                           {"position", {feet.x, feet.y, feet.z}}}},
         {"scene_ready", scene_ready_}, {"frame_available", frame_available_},

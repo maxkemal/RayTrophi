@@ -1,6 +1,6 @@
 """Live IPC check of the CharacterVirtual movement path.
 
-Needs a disposable Studio scene that already has an ENABLED third-person controller
+Needs a disposable Studio scene that already has an ENABLED character controller
 (animated character + clips + at least one flat collider); the same precondition as
 rt_game_virtual_input_ipc.py --exercise-disposable. The script then:
 
@@ -92,9 +92,9 @@ def main():
         return samples
 
     try:
-        original_cfg = session("controller.status").get("third_person_controller") or {}
+        original_cfg = session("controller.status").get("character_controller") or {}
         if not original_cfg.get("enabled"):
-            print("SKIP: no enabled third-person controller in this scene")
+            print("SKIP: no enabled character controller in this scene")
             return 0
         # A planet (radial) controller is tested FLAT: the layout below builds its own
         # floor 1000 m away and assumes up = +Y, so drop world_center for the run.

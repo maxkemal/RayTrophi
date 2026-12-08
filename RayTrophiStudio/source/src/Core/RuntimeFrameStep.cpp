@@ -1,5 +1,5 @@
 #include "Core/RuntimeFrameStep.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 #include "FoliageWindSystem.h"
 #include "Game/GameRuntime.h"
 #include "Renderer.h"
@@ -12,6 +12,7 @@ namespace AppRuntime {
 namespace {
 
 std::atomic<int> g_runtime_quality_tier{-1};
+std::atomic<bool> g_low_power_gpu_detected{false};
 
 } // namespace
 
@@ -19,8 +20,18 @@ RuntimeQualityTier detectDefaultQualityTier() {
 #ifdef __ANDROID__
     return RuntimeQualityTier::MobileLowPower;
 #else
-    return RuntimeQualityTier::DesktopBalanced;
+    return g_low_power_gpu_detected.load(std::memory_order_acquire)
+        ? RuntimeQualityTier::MobileLowPower
+        : RuntimeQualityTier::DesktopBalanced;
 #endif
+}
+
+void setLowPowerGpuDetected(bool low_power) {
+    g_low_power_gpu_detected.store(low_power, std::memory_order_release);
+}
+
+bool isLowPowerGpuDetected() {
+    return g_low_power_gpu_detected.load(std::memory_order_acquire);
 }
 
 RuntimeQualityTier currentQualityTier() {
@@ -95,12 +106,12 @@ FrameStepResult stepRuntimeFrame(SceneData &scene, Renderer &renderer,
                                  const FrameStepInput &input) {
     FrameStepResult result;
 
-    // 1. Third-person controller & virtual input queue
-    const auto third_person = Game::tickPlayerController(scene, input.dt_seconds);
-    result.camera_changed = third_person.camera;
-    result.actor_changed = third_person.actor;
-    result.interaction_hint = third_person.interaction_hint;
-    if (third_person.actor) {
+    // 1. Character controller & virtual input queue
+    const auto character = Game::tickPlayerController(scene, input.dt_seconds);
+    result.camera_changed = character.camera;
+    result.actor_changed = character.actor;
+    result.interaction_hint = character.interaction_hint;
+    if (character.actor) {
         g_gpu_refit_pending = true;
     }
 

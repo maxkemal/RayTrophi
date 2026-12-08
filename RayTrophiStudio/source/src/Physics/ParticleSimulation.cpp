@@ -2,6 +2,7 @@
 #include "Fluid/DomainVisualService.h"
 #include "Fluid/DomainWallGpuConstants.h"
 #include "ParticleSimulation.h"
+#include "Core/RuntimePerfToggles.h"
 #include "Physics/SimDomainScheduler.h"
 #include "Physics/ParticleColliderCache.h"
 #include "Fluid/FluidSeedBox.h"
@@ -9801,6 +9802,23 @@ void ParticleSimulationSystem::step(const SimulationContext& context) {
     stats_.total_ms = elapsedMilliseconds(total_start, SimulationClock::now());
 }
 
+ColliderRefreshEntry& colliderRefreshMemoEntry(const void* system_key) {
+    static thread_local std::unordered_map<const void*, ColliderRefreshEntry> memo;
+    auto it = memo.find(system_key);
+    if (it != memo.end()) {
+        return it->second;
+    }
+    if (memo.size() > 256u) {
+        memo.clear();
+    }
+    return memo[system_key];
+}
+
+uint64_t nextColliderRefreshGeneration() {
+    static thread_local uint64_t counter = 0u;
+    return ++counter;
+}
+
 void ParticleSimulationSystem::refreshResolvedColliders(float particle_radius) {
     if (shouldSkipColliderRefresh(this, colliders_, particle_radius,
                                   !resolved_colliders_.empty())) {
@@ -9956,11 +9974,87 @@ void ParticleSimulationSystem::refreshResolvedColliders(float particle_radius) {
 
         resolved_colliders_.push_back(resolved);
     }
+
+    uint64_t resolved_hash = 14695981039346656037ull;
+    const auto mixBytes = [&](const void* data, std::size_t size) {
+        const auto* bytes = static_cast<const uint8_t*>(data);
+        for (std::size_t i = 0; i < size; ++i) {
+            resolved_hash ^= static_cast<uint64_t>(bytes[i]);
+            resolved_hash *= 1099511628211ull;
+        }
+    };
+    const auto mixValue = [&](const auto& value) {
+        mixBytes(&value, sizeof(value));
+    };
+    const auto mixVec3 = [&](const Vec3& v) {
+        mixValue(v.x);
+        mixValue(v.y);
+        mixValue(v.z);
+    };
+
+    mixValue(resolved_colliders_.size());
+    for (const auto& rc : resolved_colliders_) {
+        mixValue(rc.source_index);
+        const uint8_t flags = static_cast<uint8_t>((rc.has_obb ? 1u : 0u) |
+                                                   (rc.desc.enabled ? 2u : 0u));
+        mixValue(flags);
+        mixValue(static_cast<uint32_t>(rc.desc.source_mode));
+        mixValue(rc.desc.restitution);
+        mixValue(rc.desc.friction);
+        mixValue(rc.desc.thickness);
+        switch (rc.desc.source_mode) {
+            case ParticleColliderSourceMode::PlaneY:
+                mixValue(rc.desc.plane_y);
+                break;
+            case ParticleColliderSourceMode::Sphere:
+                mixVec3(rc.desc.sphere_center);
+                mixValue(rc.desc.sphere_radius);
+                break;
+            case ParticleColliderSourceMode::Capsule:
+                mixVec3(rc.desc.capsule_start);
+                mixVec3(rc.desc.capsule_end);
+                mixValue(rc.desc.capsule_radius);
+                break;
+            case ParticleColliderSourceMode::ObjectAABB:
+                mixVec3(rc.desc.bounds_min);
+                mixVec3(rc.desc.bounds_max);
+                break;
+            default:
+                break;
+        }
+        if (rc.has_obb) {
+            mixVec3(rc.obb.local_bounds_min);
+            mixVec3(rc.obb.local_bounds_max);
+            mixBytes(rc.obb.local_to_world.m, sizeof(rc.obb.local_to_world.m));
+        }
+        const std::uintptr_t sdf_ptr = reinterpret_cast<std::uintptr_t>(rc.desc.sdf_grid_data.get());
+        mixValue(sdf_ptr);
+        if (rc.desc.sdf_grid_data) {
+            mixValue(rc.desc.sdf_grid_data->size());
+            mixValue(rc.desc.sdf_nx);
+            mixValue(rc.desc.sdf_ny);
+            mixValue(rc.desc.sdf_nz);
+            mixVec3(rc.desc.sdf_origin);
+            mixVec3(rc.desc.sdf_extents);
+            mixVec3(rc.desc.sdf_mesh_size);
+        }
+        if (rc.desc.source_mode == ParticleColliderSourceMode::ObjectConvexDecomp ||
+            rc.desc.source_mode == ParticleColliderSourceMode::ObjectMeshBVH) {
+            mixValue(rc.desc.last_mesh_cache_version);
+            const std::uintptr_t tri_ptr =
+                reinterpret_cast<std::uintptr_t>(rc.desc.local_triangles_cache.get());
+            mixValue(tri_ptr);
+        }
+    }
+    noteColliderRefreshResult(this, resolved_hash);
 }
 
 void ParticleSimulationSystem::applyColliders(Vec3& position, Vec3& velocity,
                                               const Vec3* previous_position,
                                               ColliderHit* hit) const {
+    if (!AppRuntime::PerfToggles::particleCollision()) {
+        return;
+    }
     // A contact is whatever moved the particle: each resolver below pushes the
     // position out and/or reflects the velocity. The hit records the LAST
     // collider that did so. Its normal is the SURFACE normal at the resolved

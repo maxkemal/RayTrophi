@@ -1,13 +1,86 @@
 # Sıradaki derleme kontrolleri
 
-> **Durum:** CANLI — 2026-12-07: üstte **motor borç partisi adım 5 + 6 — DERLENDİ, canlı PASS** (elle: madde 4, kartlar, Studio paneli) — TAM derleme. Altında 2026-12-02 Player sıvı splat görünümü (madde 4 açık) ve 2026-12-01 kamera eşleme + beden vekili tur 2.
+> **Durum:** CANLI — 2026-12-08: üstte **birinci şahıs F1+F2 — DERLENDİ, boş sahne kabulü CANLI PASS 11/11 + 3. şahıs regresyonu CANLI PASS (2026-12-08); bekleyen yalnız elle maddeler (gerçek tuş bağlama testi, panel, gamepad)**, altında F0 (aynı derlemeye biner). Daha altta 2026-12-07 motor borç partisi adım 5 + 6 (DERLENDİ, canlı PASS), 2026-12-02 Player sıvı splat ve 2026-12-01 beden vekili tur 2.
+
+## ★ Birinci şahıs F1+F2 — FP görünüm + hareket hissi (Claude, 2026-12-08)
+
+Plan + sapmalar: `docs/dev/FIRST_PERSON_CONTROLLER.md` §9. /Zs PASS (Studio+Player: controller, JoltWorld, InputMap,
+RtApiGame, GameRuntime, GameDesign, PlayerGameSettings, PlayerMain; Studio: GameDesignUI, RtPythonGame).
+`audit_ipc_capabilities` OK, descriptor 860/828. **Bütün yeni hareket varsayılanları eski davranış** (ivme 0 = anlık,
+coyote/tampon 0, `crouch_height` 0 = kapalı) — 3. madde bunun kabulü.
+
+0. **★ TAM derleme + yapı uyarısı.** Yaygın header/struct düzeni değişti: `PlayerInputBindings.h` (enum'a `Jump`, `Crouch`
+   — dizi boyu değişti), `VirtualInputQueue.h` (`crouch`), `JoltWorld.h` (`JoltCharacterStep::allow_air_jump`,
+   `JoltCharacterState::jumped`, `setCharacterCapsule`), `PlayerCharacterController.h`, `InputMap.h`. Artımlı derleme eski
+   .obj bırakırsa **erişim ihlali / bağlama tuşları kayık** görünür — kod hatası sanma, önce temiz derle.
+1. **✔ CANLI PASS 11/11 (2026-12-08, boş sahne).** Ölçülen: iniş 6.05 m/s (√2gh = 6.26; %3 düşük, yere yapışma/ayrık adım),
+   göz 1.650, fov 75.00, eğim 17.19° (0.3 rad) kamera ile birebir, zıplama tepe +1.23 m (v=5 → 1.27), tünelde a=6.5 m'de kalkış
+   reddi, 17.8 m'de kalktı. Aynı derlemede `rt_player_character_movement_ipc.py` FP ayarıyla (karaktersiz) 6/6 PASS.
+   Test dersleri: yerdeki karakterin bildirdiği düşey hız −g·dt ≈ −0.16 m/s (sıfır değil); kuyrukta bekleyen uzun komutun
+   arkasına eklenen `look_delta` geç uygulanır → `replace=True`. Tekrar koşmak için:
+   `python scripts/test/rt_character_controller_fp_ipc.py` → `ALL PASS` (iniş hızı ≈ 6.26 m/s,
+   göz = ayak + 1.65, fov 75, kamera eğimi status ile 0.1° içinde, zıplama, tünelde kalkış reddi). Görmen gereken: her satır PASS.
+   Bozuksa: `fov` FAIL → `camera.vfov` değil `fov` okunuyor (panel/çekirdek ayrışması); `crouch_blocked` FAIL içeride
+   → `SetShape` must-fit sızma payı geniş; iniş hızı ~0 → `character.landed` hızı yere değdikten sonra okunuyor.
+2. **Panel:** Game Design → Player Character & Camera → *View* (Third person / First person). FP'de *First-person camera*
+   bölümü (eye height, crouch eye, FOV, pitch min/max, body visible), 3. şahıs bölümü gizli; *Movement feel*, *Crouch*,
+   *Gamepad* bölümleri. Bağlamalarda **Jump** (Space) ve **Crouch** (C) satırları. Değiştir → Apply → `controller.status` aynı.
+3. **✔ CANLI PASS (2026-12-08, `adventure/input_acceptance/Minik_Dunya.rtp`, kaydedilmedi):** `rt_player_character_movement_ipc.py`
+   3. şahıs 6/6 (yürü 1.35 m, zıpla +0.99 m, duvar kayması, 0.3 m basamak, kenar düşüşü), `rt_game_virtual_input_ipc.py
+   --exercise-disposable` 5/5. `rt_game_input_bindings_ipc.py --exercise-disposable` (elle, gerçek tuş) **ARALIKLI FAIL — AÇIK:**
+   4 koşudan 2'si "old W binding moved the character" ile kaldı. Uzanma-animasyonu yarışı tahmini YANLIŞ çıktı (kamera durma
+   beklemesi eklendikten sonra da kaldı). Editör WASD uçuşu değil (`studioPlayerOwnsCamera()` Playtest boyunca true). Test
+   artık FAIL'de karakter ayağı / kamera göz / hedef hareketini ayrı yazıyor: ayak hareket ettiyse W karakteri sürüyor (bağlama
+   hatası), yalnız kamera hareket ettiyse rig/çarpışma. Teşhisli sürümle 3/3 PASS, hata yakalanamadı (toplam 7 koşu, 2 FAIL). ★ Bu partiden önce de aralıklı mıydı bilinmiyor; kalırsa çıktıdaki "W diagnostics" satırlarına bak.
+   **★ Davranış aynı (asıl regresyon).** Minik Dünya / atölye 3. şahıs: yürü-koş-zıpla F0'daki gibi; `rt_player_character_movement_ipc.py`,
+   `rt_game_input_bindings_ipc.py`, `rt_game_virtual_input_ipc.py` PASS. ★ Sessiz makul sonuç: zıplama artık **Jump eylemi**
+   (eskiden kodda sabit Space). Space'i başka eyleme bağlamış eski profilde varsayılan Space düşer → zıplama "çalışmıyor"
+   gibi görünür ama hata yok; o profilde Jump'a tuş ata.
+4. **FP elle (Studio Playtest + Player):** View=First person, karakter boş bırakılabilir. Fare tuşsuz bakar (göreli fare),
+   yukarı/aşağı ±89°. Karakter seçiliyse gövde gizli (★ gölgesi de gider — F3'e kadar bilinen). C ile çömel, alçak tavan
+   altında bırakınca kalkmamalı. `ground_accel` 40 / `air_control` .3 / `coyote_time_s` .1 ver: kenardan düşerken kısa
+   süre zıplanabilmeli. Gamepad: sol çubuk yürü, sağ çubuk bak, A zıpla, B çömel, L3 koş.
+5. **Playtest Stop:** kamera FOV'u Playtest öncesine dönmeli (`StudioPlayerState` vfov/fov). Dönmüyorsa ★ sessiz: sahne 75°'de kalır.
+6. **Olaylar:** kural/ses tarafında `character.jumped`, `character.landed` (value = düşüş hızı), `character.crouched`
+   (1/0), `character.footstep` (`footstep_stride` > 0 iken). Hiç gelmiyorsa `Game::postEvent` tüketicisi kare döngüsünde değil.
+
+## ★ Birinci şahıs F0 — `PlayerCharacterController` + RTP `character_controller` (Claude, 2026-12-08)
+
+Plan: `docs/dev/FIRST_PERSON_CONTROLLER.md`. **Davranış değişmemeli** — bu parti yalnız ad, şema ve panel.
+`PlayerThirdPersonController.*` → `Core/PlayerCharacterController.*` (git mv); kamera durumu `ThirdPersonRigState`'e ayrıldı;
+config `third_person{distance,height,shoulder,smoothing}` alt nesnesi; JSON okuyucuları tip denetimli (yanlış tip artık abort değil,
+okunur hata). IPC alanları: `controller.status.third_person_controller` → `character_controller`, `game.playtest.third_person_ready`
+→ `character_ready`, `game.player_camera.third_person_enabled` → `character_controller_enabled`, Player viewer status
+`third_person` → `character_controller`, `observe.checks` `from_source third_person_spawn` → `character_spawn`.
+`audit_ipc_capabilities.py` OK, `audit_player_includes.py` 772/772, **/Zs PASS** (Studio+Player, 13 dosya). Yerel Minik Dünya
+projeleri (7 RTP + 1 `.controller.json`, `local_assets/minik_dunya/adventure/*`) göçürüldü, yanlarında `.bak`.
+
+0. **★ TAM derleme, Studio + Player.** Dosya adı değişti (vcxproj×2, Player filters, `player_sources.cmake` güncel). Header
+   `Core/PlayerCharacterController.h` yeni ad; eski `PlayerThirdPersonController.obj` artığı linkte çift tanım verirse
+   `x64/Release/**/PlayerThirdPersonController.obj` silinmeli. Link hatası "unresolved thirdPersonController" = bir TU eski
+   header'ı kullanıyor (grep sıfır dönmeli).
+1. **Göç önce.** `python scripts/dev/migrate_character_controller.py <proje klasörü>` (kuru koşu) → listeyi gör, sonra `--write`
+   (yanına `.bak`). Göçmemiş proje açılınca SceneLog: `game_design.third_person_controller was renamed to character_controller`
+   ve karakter **yok** — ★ sessiz makul sonuç: sahne açılır, kamera serbest kalır, hata yalnız logda. Karakter yoksa önce logu oku.
+2. **Studio paneli** (Game Design → Player Character & Camera): "Enable player character"; yeni katlanır bölümler
+   *Third-person camera* (Distance/Height/Shoulder/Smoothing), *Look* (Invert Y, sensitivity), *Movement & collision*
+   (kapsül, zıplama, çekim, eğim, basamak, yere yapışma), *Reach animation* (reach > 0 iken). Değiştir → Apply →
+   `controller.status` aynı değeri döner, proje kaydedip açınca kalır. Bozuksa: alan JSON'a yazılmıyor ya da aralık farklı.
+3. **Davranış aynı (asıl kabul).** Minik Dünya ve atölye (göçten sonra): Studio Playtest + Player'da yürü/koş/zıpla, kamera
+   omuzdan aynı mesafede, duvara yaklaşınca kamera içeri girer. `rt_minik_dunya_player_ipc.py`,
+   `rt_player_character_movement_ipc.py`, `rt_game_input_bindings_ipc.py`, `rt_game_virtual_input_ipc.py` PASS.
+   Kamera farklıysa: `third_person` alt nesnesi okunmuyor (varsayılan 4 m / 1.6 m'ye düştü) — ★ sessiz, sahne yine "çalışır".
+4. **Eski düz alan reddi.** `game.session controller.configure {"camera_distance": 3, ...}` → hata
+   `camera_distance moved to third_person...`; `{"enabled": "yes"}` → `enabled must be a boolean` (uygulama ÇÖKMEMELİ).
+5. Playtest eject/possess, `game.playtest status.character_ready`, `observe.checks reachable_from_spawn` (`from_source: character_spawn`).
 
 ## ★ Motor borç partisi — adım 5: Core'daki balon/gizli-nesne sızıntıları modül kancalarına (Claude, 2026-12-06)
 
 **Sonuç (2026-12-07, kullanıcı TAM derlemesi, Studio 00:10 / Player 00:03 exe):**
 - ✔ 1 `game.modules` Studio + Player: `paint` 5 yeni kanca, `operator_prefix hidden`, `goal.reached` kayıtlı, `coverage.threshold` yok.
 - ✔ 2 `rt_hidden_game_objects_ipc.py --player` PASS; `status.hidden_objects.count == game.hidden.status.count`; bilinmeyen `game.nope.x` → "Unknown operator operation".
-- ✔ 3 `rt_player_operator_ipc.py` PASS. (a) balon fikstürü (autostart true): `game.start/reset` demo yanıtı; (b) balonsuz `E:t_kssets_test.rtp`:
+- ✔ 3 `rt_player_operator_ipc.py` PASS. (a) balon fikstürü (autostart true): `game.start/reset` demo yanıtı; (b) balonsuz `E:
+t_kssets_test.rtp`:
   `{"mode":"scene_viewer","ok":true}`. Not: Minik Dünya da hazır balon demosu taşıyor → orada da demo sahiplenir (eskisiyle aynı).
   autostart=false yolu (`--check-manual-demo`) koşulmadı: o ayarlı bir sahne yok.
 - ✔ 5 `agent.get_state_summary` → `runtime.simulation.module_publishes = 489`, `wet_paint_publishes` yok.

@@ -2376,7 +2376,7 @@
     <ClCompile Include="source\src\Core\PlayerGameSettings.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Core\PlayerThirdPersonController.cpp" />
+    <ClCompile Include="source\src\Core\PlayerCharacterController.cpp" />
     <ClCompile Include="source\src\Core\RuntimeFrameStep.cpp" />
     <ClCompile Include="source\src\UI\PlayerOperatorGameUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>

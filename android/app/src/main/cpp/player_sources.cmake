@@ -501,7 +501,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Core/PlayerGameSettings.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/PlayerMain.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/PlayerOperator.cpp"
-    "${RT_PROJECT_DIR}/source/src/Core/PlayerThirdPersonController.cpp"
+    "${RT_PROJECT_DIR}/source/src/Core/PlayerCharacterController.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/ProjectManager.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/ProjectRigidConstraints.cpp"
     "${RT_PROJECT_DIR}/source/src/Core/ProjectTimelineReset.cpp"

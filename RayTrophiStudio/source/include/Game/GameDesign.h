@@ -10,7 +10,7 @@ namespace Game {
 
 // The game setup a project carries (project key "game_design"). The document
 // is an object of top-level sections:
-//   - generic, owned here: third_person_controller, interaction_targets,
+//   - generic, owned here: character_controller, interaction_targets,
 //     audio_cues, game_session;
 //   - module sections, owned by the module that registered design_* hooks
 //     (Game/GameModule.h), e.g. the paint module's wet_paint, balloon_demo,
@@ -36,8 +36,8 @@ bool gameDesignPending();
 // Empty: nothing applied, or no problem in the generic sections.
 std::string gameDesignStatus();
 
-const nlohmann::json &authoredThirdPersonController();
-bool setAuthoredThirdPersonController(SceneData &scene, const nlohmann::json &config,
+const nlohmann::json &authoredCharacterController();
+bool setAuthoredCharacterController(SceneData &scene, const nlohmann::json &config,
                                       std::string &error);
 const std::string &authoredPlayerCameraMode();
 bool setAuthoredPlayerCameraMode(const std::string &mode, std::string &error);

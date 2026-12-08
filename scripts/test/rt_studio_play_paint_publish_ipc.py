@@ -34,7 +34,7 @@ def main():
             started_here = playing["active"]
             assert started_here, "Could not start Studio Play"
             if args.third_person:
-                assert playing["third_person_ready"], playing
+                assert playing["character_ready"], playing
                 assert ipc.call("camera.get")["position"] != editor_camera["position"]
         before = ipc.call("paint.wet_status")
         ids = [balloon["id"] for balloon in demo()["balloons"] if balloon["inflated"]]
@@ -58,7 +58,7 @@ def main():
         if args.third_person:
             stopped = play("stop")
             started_here = False
-            assert not stopped["active"] and not stopped["third_person_ready"], stopped
+            assert not stopped["active"] and not stopped["character_ready"], stopped
             assert stopped["mode"] == idle["mode"], stopped
             restored = ipc.call("camera.get")
             for key in ("position", "target", "up"):

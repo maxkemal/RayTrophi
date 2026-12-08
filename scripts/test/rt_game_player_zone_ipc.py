@@ -47,7 +47,7 @@ def main():
         if not args.player and not ipc.call("game.playtest", operation="status")["active"]:
             playtest = ipc.call("game.playtest", operation="start")
             started_here = playtest["active"]
-            assert started_here and playtest["third_person_ready"], playtest
+            assert started_here and playtest["character_ready"], playtest
 
         baseline = wait_for("running authored game session", playing)
         assert baseline["config"]["zones"] == saved_zones, baseline

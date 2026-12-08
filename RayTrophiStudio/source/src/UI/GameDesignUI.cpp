@@ -7,7 +7,7 @@
 #include "Api/RtApiPaintWet.h"
 #include "Audio/AudioService.h"
 #include "Audio/AudioSynthesis.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 #include "UI/AudioSourceLabel.h"
 #include "UI/AuthoringKit.h"
 #include "UI/ModuleInspectorUI.h"
@@ -397,7 +397,8 @@ void drawPlayerInputBindings(AppRuntime::PlayerInputBindings &bindings) {
   }
 
   constexpr std::array labels{"Move forward", "Move back", "Move left",
-                              "Move right",   "Sprint",    "Interact"};
+                              "Move right",   "Sprint",    "Interact",
+                              "Jump",         "Crouch"};
   static_assert(labels.size() ==
                 static_cast<size_t>(AppRuntime::PlayerInputAction::Count));
   for (size_t action = 0; action < labels.size(); ++action) {
@@ -494,18 +495,18 @@ void drawPlayerController(const std::string &selected_object) {
       rtapi::gameSessionCommand("controller.status", json::object(), status);
 
   static json previous;
-  static AppRuntime::PlayerThirdPersonConfig draft;
+  static AppRuntime::CharacterControllerConfig draft;
   const auto &project = context->active_model_path;
   static std::string previous_project;
-  if (result.ok && status.contains("third_person_controller")) {
-    const auto &saved = status.at("third_person_controller");
+  if (result.ok && status.contains("character_controller")) {
+    const auto &saved = status.at("character_controller");
     if (previous != saved || previous_project != project) {
       previous = saved;
       previous_project = project;
       draft = {};
       if (!saved.is_null()) {
         try {
-          draft = AppRuntime::parseThirdPersonConfig(saved);
+          draft = AppRuntime::parseCharacterControllerConfig(saved);
         } catch (const std::exception &error) {
           last_error = error.what();
         }
@@ -520,7 +521,7 @@ void drawPlayerController(const std::string &selected_object) {
       draft.enabled ? tokens.success : ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
   opts.default_open = draft.enabled;
   opts.tooltip =
-      "Third-person player character, camera, colliders, and input bindings";
+      "Player character, camera rig, colliders, and input bindings";
   if (!UI::Authoring::beginCard("player_controller",
                                 "Player Character & Camera", opts)) {
     return;
@@ -534,8 +535,17 @@ void drawPlayerController(const std::string &selected_object) {
   }
 
   UI::Authoring::checkboxRow(
-      "enable_tp", "Enable third-person", &draft.enabled,
-      {.tooltip = "Enable third-person player control in Playtest and Player"});
+      "enable_tp", "Enable player character", &draft.enabled,
+      {.tooltip = "Enable character control in Playtest and Player"});
+
+  int view = static_cast<int>(draft.view);
+  if (UI::Authoring::segmentedRow(
+          "view", "View", &view, AppRuntime::characterViewNames.data(),
+          static_cast<int>(AppRuntime::characterViewNames.size()),
+          {.tooltip = "third_person: orbit/shoulder camera around a character. "
+                      "first_person: eye camera; the character is optional"})) {
+    draft.view = static_cast<AppRuntime::CharacterView>(view);
+  }
 
   std::vector<std::string> animated_models;
   for (const auto &model : context->scene.importedModelContexts) {
@@ -561,10 +571,10 @@ void drawPlayerController(const std::string &selected_object) {
     for (const auto &clip : actor->animator->getAllClips()) {
       clip_names.push_back(clip.name);
     }
-    for (size_t i = 0; i < AppRuntime::thirdPersonClipSlots.size(); ++i) {
+    for (size_t i = 0; i < AppRuntime::characterClipSlots.size(); ++i) {
       auto &selected = draft.animation_clips[i];
-      UI::Authoring::referencePickerRow(AppRuntime::thirdPersonClipSlots[i],
-                                        AppRuntime::thirdPersonClipSlots[i],
+      UI::Authoring::referencePickerRow(AppRuntime::characterClipSlots[i],
+                                        AppRuntime::characterClipSlots[i],
                                         selected, clip_names, "Automatic");
     }
     UI::Authoring::endAdvanced();
@@ -606,28 +616,177 @@ void drawPlayerController(const std::string &selected_object) {
     }
   }
 
+  // Every field controller.configure accepts is editable here (CLAUDE.md §1, reverse
+  // direction). Ranges match parseCharacterControllerConfig.
   UI::Authoring::floatRow("walk_speed", "Walk speed", &draft.move_speed, 0.05f,
                           0.0f, 50.0f, "%.2f", {.unit = "m/s"});
   UI::Authoring::floatRow("run_speed", "Run speed", &draft.run_speed, 0.05f,
-                          0.0f, 50.0f, "%.2f", {.unit = "m/s"});
-  UI::Authoring::floatRow("cam_dist", "Camera distance", &draft.camera_distance,
-                          0.05f, 0.5f, 30.0f, "%.2f", {.unit = "m"});
-  UI::Authoring::floatRow("cam_height", "Camera height", &draft.camera_height,
-                          0.05f, 0.0f, 10.0f, "%.2f", {.unit = "m"});
-  UI::Authoring::checkboxRow("free_look", "Free mouse look",
-                             &draft.mouse_look_without_button);
+                          draft.move_speed, 50.0f, "%.2f", {.unit = "m/s"});
+  UI::Authoring::floatRow("spawn_yaw", "Spawn yaw", &draft.spawn_yaw, 1.0f,
+                          -360.0f, 360.0f, "%.0f", {.unit = "deg"});
   UI::Authoring::checkboxRow("cam_rel_move", "Camera-relative move",
                              &draft.camera_relative_movement);
   UI::Authoring::floatRow("reach_dist", "Interaction reach",
                           &draft.reach_distance, 0.05f, 0.0f, 10.0f, "%.2f",
                           {.unit = "m"});
 
+  if (draft.view == AppRuntime::CharacterView::FirstPerson &&
+      UI::Authoring::beginAdvanced("fp_camera", "First-person camera")) {
+    auto &fp = draft.first_person;
+    UI::Authoring::floatRow("fp_eye", "Eye height", &fp.eye_height, 0.01f, 0.1f,
+                            draft.capsule_height + 0.5f, "%.2f", {.unit = "m"});
+    UI::Authoring::floatRow("fp_crouch_eye", "Crouched eye height",
+                            &fp.crouch_eye_height, 0.01f, 0.1f, fp.eye_height,
+                            "%.2f", {.unit = "m"});
+    UI::Authoring::floatRow("fp_fov", "Field of view", &fp.fov_deg, 0.5f, 0.0f,
+                            150.0f, "%.1f",
+                            {.tooltip = "Vertical. 0 keeps the scene camera FOV; "
+                                        "otherwise 10..150",
+                             .unit = "deg"});
+    UI::Authoring::floatRow("fp_pitch_min", "Pitch down limit", &fp.pitch_min_deg,
+                            0.5f, -89.0f, 0.0f, "%.0f", {.unit = "deg"});
+    UI::Authoring::floatRow("fp_pitch_max", "Pitch up limit", &fp.pitch_max_deg,
+                            0.5f, 0.0f, 89.0f, "%.0f", {.unit = "deg"});
+    UI::Authoring::checkboxRow(
+        "fp_body", "Show body", &fp.body_visible,
+        {.tooltip = "Off hides the character meshes during play (shadow too, "
+                    "until the camera/shadow visibility flag lands)"});
+    UI::Authoring::endAdvanced();
+  }
+
+  if (draft.view == AppRuntime::CharacterView::ThirdPerson &&
+      UI::Authoring::beginAdvanced("tp_camera", "Third-person camera")) {
+    UI::Authoring::floatRow("cam_dist", "Distance", &draft.third_person.distance,
+                            0.05f, 0.5f, 30.0f, "%.2f", {.unit = "m"});
+    UI::Authoring::floatRow("cam_height", "Height", &draft.third_person.height,
+                            0.05f, 0.0f, 10.0f, "%.2f", {.unit = "m"});
+    UI::Authoring::floatRow("cam_shoulder", "Shoulder offset",
+                            &draft.third_person.shoulder, 0.01f, -5.0f, 5.0f,
+                            "%.2f", {.unit = "m"});
+    UI::Authoring::floatRow("cam_smoothing", "Smoothing",
+                            &draft.third_person.smoothing, 0.1f, 0.0f, 40.0f,
+                            "%.1f", {.unit = "1/s"});
+    UI::Authoring::endAdvanced();
+  }
+
+  if (UI::Authoring::beginAdvanced("look", "Look")) {
+    UI::Authoring::checkboxRow("free_look", "Free mouse look",
+                               &draft.mouse_look_without_button);
+    UI::Authoring::checkboxRow("invert_y", "Invert mouse Y",
+                               &draft.invert_mouse_y);
+    UI::Authoring::floatRow("mouse_sens", "Mouse sensitivity",
+                            &draft.mouse_sensitivity, 0.0001f, 0.0005f, 0.025f,
+                            "%.4f", {.unit = "rad/count"});
+    UI::Authoring::endAdvanced();
+  }
+
+  if (UI::Authoring::beginAdvanced("motor", "Movement & collision")) {
+    UI::Authoring::floatRow("capsule_r", "Capsule radius",
+                            &draft.capsule_radius, 0.01f, 0.1f, 1.0f, "%.2f",
+                            {.unit = "m"});
+    UI::Authoring::floatRow("capsule_h", "Capsule height",
+                            &draft.capsule_height, 0.01f,
+                            2.0f * draft.capsule_radius, 4.0f, "%.2f",
+                            {.unit = "m"});
+    UI::Authoring::floatRow("jump_speed", "Jump speed", &draft.jump_speed,
+                            0.05f, 0.0f, 20.0f, "%.2f", {.unit = "m/s"});
+    UI::Authoring::floatRow("gravity", "Gravity", &draft.gravity, 0.05f, 0.0f,
+                            100.0f, "%.2f", {.unit = "m/s^2"});
+    UI::Authoring::floatRow("max_slope", "Max walkable slope",
+                            &draft.max_slope_deg, 0.5f, 1.0f, 89.0f, "%.1f",
+                            {.unit = "deg"});
+    UI::Authoring::floatRow("step_height", "Step height", &draft.step_height,
+                            0.01f, 0.0f, 2.0f, "%.2f", {.unit = "m"});
+    UI::Authoring::floatRow("ground_snap", "Ground snap", &draft.ground_snap,
+                            0.01f, 0.05f, 10.0f, "%.2f", {.unit = "m"});
+    UI::Authoring::endAdvanced();
+  }
+
+  if (UI::Authoring::beginAdvanced("feel", "Movement feel")) {
+    UI::Authoring::floatRow(
+        "ground_accel", "Ground acceleration", &draft.ground_accel, 0.5f, 0.0f,
+        500.0f, "%.1f",
+        {.tooltip = "0 = instant (legacy). FPS-like: 40..80", .unit = "m/s^2"});
+    UI::Authoring::floatRow(
+        "ground_decel", "Ground deceleration", &draft.ground_decel, 0.5f, 0.0f,
+        500.0f, "%.1f",
+        {.tooltip = "Used with no input; 0 = same as acceleration",
+         .unit = "m/s^2"});
+    UI::Authoring::floatRow(
+        "air_control", "Air control", &draft.air_control, 0.01f, 0.0f, 1.0f,
+        "%.2f",
+        {.tooltip = "Fraction of ground acceleration available in the air "
+                    "(only with acceleration > 0)"});
+    UI::Authoring::floatRow(
+        "coyote", "Coyote time", &draft.coyote_time_s, 0.005f, 0.0f, 0.5f,
+        "%.3f",
+        {.tooltip = "Jump still allowed this long after leaving a ledge",
+         .unit = "s"});
+    UI::Authoring::floatRow(
+        "jump_buffer", "Jump buffer", &draft.jump_buffer_s, 0.005f, 0.0f, 0.5f,
+        "%.3f",
+        {.tooltip = "A jump pressed this long before landing still fires",
+         .unit = "s"});
+    UI::Authoring::floatRow(
+        "footstep", "Footstep stride", &draft.footstep_stride, 0.05f, 0.0f,
+        10.0f, "%.2f",
+        {.tooltip = "Distance between character.footstep events; 0 = none",
+         .unit = "m"});
+    UI::Authoring::endAdvanced();
+  }
+
+  if (UI::Authoring::beginAdvanced("crouch", "Crouch")) {
+    UI::Authoring::floatRow(
+        "crouch_h", "Crouched capsule height", &draft.crouch_height, 0.01f, 0.0f,
+        draft.capsule_height, "%.2f",
+        {.tooltip = "0 disables crouching; otherwise at least 2 x capsule radius",
+         .unit = "m"});
+    UI::Authoring::floatRow("crouch_speed", "Crouch speed", &draft.crouch_speed,
+                            0.05f, 0.0f, 50.0f, "%.2f", {.unit = "m/s"});
+    UI::Authoring::checkboxRow("crouch_toggle", "Toggle (not hold)",
+                               &draft.crouch_toggle);
+    UI::Authoring::floatRow("crouch_blend", "Eye blend time",
+                            &draft.crouch_transition_s, 0.01f, 0.0f, 2.0f,
+                            "%.2f", {.unit = "s"});
+    UI::Authoring::endAdvanced();
+  }
+
+  if (UI::Authoring::beginAdvanced("gamepad", "Gamepad")) {
+    auto &pad = draft.gamepad;
+    UI::Authoring::checkboxRow(
+        "pad_on", "Enabled", &pad.enabled,
+        {.tooltip = "Left stick move, right stick look, A jump, B crouch, "
+                    "L3 sprint"});
+    UI::Authoring::floatRow("pad_dead", "Deadzone", &pad.deadzone, 0.01f, 0.0f,
+                            0.9f, "%.2f");
+    UI::Authoring::floatRow("pad_speed", "Look speed", &pad.look_speed_deg, 1.0f,
+                            10.0f, 1080.0f, "%.0f", {.unit = "deg/s"});
+    UI::Authoring::floatRow("pad_curve", "Response exponent",
+                            &pad.response_exponent, 0.05f, 1.0f, 4.0f, "%.2f");
+    UI::Authoring::checkboxRow("pad_invert", "Invert Y", &pad.invert_y);
+    UI::Authoring::endAdvanced();
+  }
+
+  if (draft.reach_distance > 0.0f &&
+      UI::Authoring::beginAdvanced("reach", "Reach animation")) {
+    UI::Authoring::floatRow("reach_jump", "Reach jump height",
+                            &draft.reach_jump_height, 0.01f, 0.0f, 1.0f, "%.2f",
+                            {.unit = "m"});
+    UI::Authoring::floatRow("reach_dur", "Reach duration",
+                            &draft.reach_duration, 0.01f, 0.1f, 2.0f, "%.2f",
+                            {.unit = "s"});
+    UI::Authoring::floatRow("reach_contact", "Contact fraction",
+                            &draft.reach_contact_fraction, 0.01f, 0.05f, 0.95f,
+                            "%.2f");
+    UI::Authoring::endAdvanced();
+  }
+
   drawPlayerInputBindings(draft.input_bindings);
 
   if (ImGui::Button("Apply player settings")) {
     json output;
     report(rtapi::gameSessionCommand("controller.configure",
-                                     AppRuntime::thirdPersonConfigJson(draft),
+                                     AppRuntime::characterControllerConfigJson(draft),
                                      output));
   }
 

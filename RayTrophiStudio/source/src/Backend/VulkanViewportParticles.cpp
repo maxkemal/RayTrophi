@@ -11,6 +11,7 @@
 // set at all, and drew colours the CPU had already lerped.
 
 #include "Backend/VulkanViewportBackend.h"
+#include "Core/RuntimePerfToggles.h"
 #include "ParticleBillboardCompaction.h"
 #include "PerfProfile.h"
 #include "globals.h"
@@ -386,8 +387,12 @@ void VulkanViewportBackend::ensureParticleBillboardPipelines(const std::string& 
             iv.fluidSphereProxyPipelineLayout =
                 createFluidSpherePipelineLayout(vkDevice, sets);
         } else {
-            SCENE_LOG_WARN("[Particles] maxPushConstantsSize < FluidSpherePushConstants; "
-                           "using CPU sphere fallback.");
+            static bool s_warnedFluidSpherePushConst = false;
+            if (!s_warnedFluidSpherePushConst) {
+                s_warnedFluidSpherePushConst = true;
+                SCENE_LOG_WARN("[Particles] maxPushConstantsSize < FluidSpherePushConstants; "
+                               "using CPU sphere fallback.");
+            }
         }
     }
     if (iv.fluidSphereProxyPipeline == VK_NULL_HANDLE &&
@@ -544,6 +549,9 @@ void VulkanViewportBackend::ensureParticleBillboardPipelines(const std::string& 
 }
 
 bool VulkanViewportBackend::recordParticleBillboardCompaction(VkCommandBuffer cmd) {
+    if (!AppRuntime::PerfToggles::particleBillboards()) {
+        return false;
+    }
     auto& iv = m_interactiveViewport;
     if (iv.particleCompactPipeline == VK_NULL_HANDLE ||
         iv.particleCompactAddPipeline == VK_NULL_HANDLE ||
@@ -615,6 +623,10 @@ uint32_t VulkanViewportBackend::recordParticleBillboards(VkCommandBuffer cmd,
                                                      const float viewGL[16],
                                                      bool usingFrameRing,
                                                      ParticleBillboardFrameBuffer* rtVertices) {
+    if (!AppRuntime::PerfToggles::particleBillboards()) {
+        m_sphereImpostorsDrawn = 0;
+        return 0;
+    }
     auto& iv = m_interactiveViewport;
     uint32_t billboardDraws = 0;
     m_sphereImpostorsDrawn = 0;

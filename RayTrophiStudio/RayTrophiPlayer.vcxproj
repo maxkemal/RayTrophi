@@ -1742,7 +1742,7 @@
     <ClCompile Include="source\src\Core\PlayerOperator.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
-    <ClCompile Include="source\src\Core\PlayerThirdPersonController.cpp" />
+    <ClCompile Include="source\src\Core\PlayerCharacterController.cpp" />
     <ClCompile Include="source\src\Core\ProjectManager.cpp" />
     <ClCompile Include="source\src\Core\ProjectRigidConstraints.cpp" />
     <ClCompile Include="source\src\Core\ProjectTimelineReset.cpp" />

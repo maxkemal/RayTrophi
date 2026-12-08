@@ -23,4 +23,13 @@ bool isMappedKeyTap(const SDL_Event &event);
 // Returns true for claimed touches so the camera/controller need not reuse them.
 bool routeMappedInput(const SDL_Event &event, bool blocked);
 
+// Raw state of the first open game controller, for engine controllers that read sticks
+// directly (character move/look). Axes are -1..1, SDL orientation (+y = down); no deadzone.
+struct GamepadSnapshot {
+    bool connected = false;
+    float left_x = 0.0f, left_y = 0.0f, right_x = 0.0f, right_y = 0.0f;
+    bool a = false, b = false, left_stick = false;
+};
+GamepadSnapshot primaryGamepad();
+
 } // namespace Game

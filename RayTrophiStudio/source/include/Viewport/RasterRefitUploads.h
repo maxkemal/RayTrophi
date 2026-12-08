@@ -44,6 +44,13 @@ public:
                 device_.uploadBuffer(buffer, data, size, offset);
                 return;
             }
+            // Write-after-read execution barrier: ensures in-flight frame-ring
+            // draws on the shared queue finish reading these buffers before
+            // vkCmdUpdateBuffer overwrites them, avoiding a CPU drain wait.
+            vkCmdPipelineBarrier(commands_,
+                                 VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                 VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                 0, 0, nullptr, 0, nullptr, 0, nullptr);
         }
         if (written_.contains(buffer.buffer)) {
             // A second instance can share this destination with an earlier node.
@@ -77,7 +84,7 @@ private:
         }
         RTPERF_FRAME_SCOPE("raster.solid.soa_refit.submit_uploads");
         barrier(VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_ACCESS_MEMORY_READ_BIT);
-        device_.endSingleTimeCommands(commands_);
+        device_.endSingleTimeCommandsAsync(commands_);
         commands_ = VK_NULL_HANDLE;
         bytes_ = 0;
         written_.clear();

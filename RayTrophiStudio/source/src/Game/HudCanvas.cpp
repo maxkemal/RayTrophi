@@ -1,5 +1,5 @@
 #include "Game/HudCanvas.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
 #include "Game/GameEvents.h"
@@ -862,7 +862,7 @@ void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
                             w.text_wrap);
             }
         } else if (w.type == "interaction_prompt") {
-            const auto &target = AppRuntime::thirdPersonController().interactionTarget();
+            const auto &target = AppRuntime::characterController().interactionTarget();
             if (!target) {
                 continue;
             }

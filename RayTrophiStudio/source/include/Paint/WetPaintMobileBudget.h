@@ -17,13 +17,21 @@ struct WetPaintMobileBudget {
     static constexpr double kDesktopStampIntervalSeconds = 1.0 / 120.0;
     static constexpr double kDesktopMaxStepDtSeconds = 2.5 / 60.0;
 
-    static constexpr double kLowPowerStepSeconds = 1.0 / 15.0;
-    static constexpr double kLowPowerHeavyStepSeconds = 1.0 / 10.0;
-    static constexpr double kLowPowerStampIntervalSeconds = 1.0 / 30.0;
-    static constexpr uint32_t kLowPowerHeavyActiveTileThreshold = 256u;
-    static constexpr double kLowPowerMaxStepDtSeconds = 6.0 / 60.0;
+    static constexpr double kLowPowerStepSeconds = 1.0 / 12.0;
+    static constexpr double kLowPowerHeavyStepSeconds = 1.0 / 8.0;
+    // Stamp every particle simulation step so GPU collision events are never
+    // overwritten before MODE_STAMP_LIST consumes them (indirect tile compaction
+    // keeps stamp cost tiny, while wet-paint TICK/RESOLVE stay at 12/8 Hz).
+#ifdef __ANDROID__
+    static constexpr double kLowPowerStampIntervalSeconds = 1.0 / 60.0;
     static constexpr uint32_t kLowPowerMaxEventsPerTick = 512u;
-    static constexpr double kLowPowerMinCoverageIntervalSeconds = 1.0;
+#else
+    static constexpr double kLowPowerStampIntervalSeconds = kDesktopStampIntervalSeconds;
+    static constexpr uint32_t kLowPowerMaxEventsPerTick = 4096u;
+#endif
+    static constexpr uint32_t kLowPowerHeavyActiveTileThreshold = 128u;
+    static constexpr double kLowPowerMaxStepDtSeconds = 8.0 / 60.0;
+    static constexpr double kLowPowerMinCoverageIntervalSeconds = 2.5;
 
 #ifdef __ANDROID__
     static constexpr double kStepSeconds = kLowPowerStepSeconds;

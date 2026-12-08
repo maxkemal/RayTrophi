@@ -13,6 +13,7 @@ struct VirtualInputCommand {
     float look_dx = 0.0f;
     float look_dy = 0.0f;
     bool sprint = false;
+    bool crouch = false;      // held for duration_s
     bool interact = false;
     float duration_s = 0.0f;
 };
@@ -23,6 +24,7 @@ struct VirtualInputSample {
     float look_dx = 0.0f;
     float look_dy = 0.0f;
     bool sprint = false;
+    bool crouch = false;
     bool interact = false;
     bool active = false;
 };
@@ -45,6 +47,7 @@ public:
         cmd.look_dx = sanitizeRadians(raw.look_dx);
         cmd.look_dy = sanitizeRadians(raw.look_dy);
         cmd.sprint = raw.sprint;
+        cmd.crouch = raw.crouch;
         cmd.interact = raw.interact;
         cmd.duration_s = sanitizeDuration(raw.duration_s);
         queue_.push_back(cmd);
@@ -95,6 +98,7 @@ public:
         out.move_x = current_.move_x;
         out.move_y = current_.move_y;
         out.sprint = current_.sprint;
+        out.crouch = current_.crouch;
         out.interact = current_.interact && !interact_fired_;
         interact_fired_ = true;
 

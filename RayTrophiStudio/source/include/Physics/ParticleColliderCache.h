@@ -290,11 +290,24 @@ inline void resolveSDFCollisionCached(const ParticleColliderDesc& collider,
     resolve_vel(collider, world_normal, velocity);
 }
 
+struct ColliderRefreshEntry {
+    uint64_t sig = 0u;
+    std::chrono::steady_clock::time_point last_refresh{};
+    uint64_t last_resolved_hash = 0u;
+    bool has_resolved_hash = false;
+    bool was_static = false;
+    uint64_t generation = 0u;
+};
+
+// Defined in ParticleSimulation.cpp so all translation units share one thread_local memo.
+ColliderRefreshEntry& colliderRefreshMemoEntry(const void* system_key);
+uint64_t nextColliderRefreshGeneration();
+
 // Throttles redundant resolved-collider OBB rebuilds at uncapped high FPS
 // (e.g. 900+ FPS on PC, where static colliders were otherwise resolved 24,000+
 // times/sec). Refreshes immediately whenever the collider list, enabled flags,
-// SDF grid pointers, or particle radius change, and at least every ~8.3 ms
-// (120 Hz) for moving/animated objects.
+// SDF grid pointers, or particle radius change, and uses adaptive backoff:
+// 60 Hz (16 ms) while colliders are moving, 4 Hz (250 ms) once static.
 inline bool shouldSkipColliderRefresh(const void* system_key,
                                       const std::vector<ParticleColliderDesc>& colliders,
                                       float particle_radius,
@@ -318,20 +331,33 @@ inline bool shouldSkipColliderRefresh(const void* system_key,
         mix(static_cast<uint64_t>(c.source_name.size()));
     }
 
-    struct Entry {
-        uint64_t sig = 0u;
-        std::chrono::steady_clock::time_point last_refresh{};
-    };
-    static thread_local std::unordered_map<const void*, Entry> memo;
+    auto& entry = colliderRefreshMemoEntry(system_key);
     const auto now = std::chrono::steady_clock::now();
-    auto& entry = memo[system_key];
-    constexpr auto kMinInterval = std::chrono::microseconds(8333); // 120 Hz
-    if (entry.sig == sig && (now - entry.last_refresh) < kMinInterval) {
+    constexpr auto kStaticInterval = std::chrono::milliseconds(250); // 4 Hz
+    constexpr auto kDynamicInterval = std::chrono::milliseconds(16); // 60 Hz
+    const auto interval = entry.was_static
+        ? std::chrono::duration_cast<std::chrono::steady_clock::duration>(kStaticInterval)
+        : std::chrono::duration_cast<std::chrono::steady_clock::duration>(kDynamicInterval);
+    if (entry.sig == sig && (now - entry.last_refresh) < interval) {
         return true;
     }
     entry.sig = sig;
     entry.last_refresh = now;
     return false;
+}
+
+inline void noteColliderRefreshResult(const void* system_key, uint64_t resolved_hash) {
+    auto& entry = colliderRefreshMemoEntry(system_key);
+    entry.was_static = (entry.has_resolved_hash && entry.last_resolved_hash == resolved_hash);
+    entry.last_resolved_hash = resolved_hash;
+    entry.has_resolved_hash = true;
+    if (!entry.was_static || entry.generation == 0u) {
+        entry.generation = nextColliderRefreshGeneration();
+    }
+}
+
+inline uint64_t colliderRefreshGeneration(const void* system_key) {
+    return colliderRefreshMemoEntry(system_key).generation;
 }
 
 } // namespace RayTrophiSim

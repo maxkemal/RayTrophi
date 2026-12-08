@@ -148,7 +148,7 @@ def main():
             return s if not s["active"] else None
 
         ready_state = wait_for(
-            "third-person controller ready",
+            "character controller ready",
             poll_ready,
             timeout=args.timeout,
         )

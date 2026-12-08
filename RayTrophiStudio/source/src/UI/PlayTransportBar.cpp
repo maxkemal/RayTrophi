@@ -3,7 +3,7 @@
 #include "Api/RtApi.h"
 #include "Api/RtApiGame.h"
 #include "Api/RtApiPresentationTier.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 #include "Game/GameRuntime.h"
 #include "globals.h"
 #include "imgui.h"
@@ -204,7 +204,7 @@ void draw() {
         }
         ImGui::EndDisabled();
 
-        if (AppRuntime::thirdPersonController().ready()) {
+        if (AppRuntime::characterController().ready()) {
             const ImVec4* ejectTint = state.ejected ? &colors.accent : nullptr;
             transportButton(state.ejected ? "Possess###playtest_eject" : "Eject###playtest_eject",
                             state.ejected ? "possess" : "eject", ejectTint, lastError);

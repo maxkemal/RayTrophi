@@ -51,6 +51,13 @@ const uint MODE_CHANNELS = 7u;
 const uint MODE_SEED_HEIGHT = 8u;
 const uint MODE_COMPACT_CHANNELS = 9u;
 const uint MODE_CHANNELS_LIST = 10u;
+const uint MODE_RESET_LIST = 11u;
+const uint MODE_PREPARE_STAMP = 12u;
+const uint MODE_COMPACT_STAMP = 13u;
+const uint MODE_STAMP_LIST = 14u;
+const uint MODE_COMPACT_ACTIVE = 15u;
+const uint MODE_TICK_LIST = 16u;
+const uint MODE_RESOLVE_LIST = 17u;
 const uint COMPACT_CHANNELS = 4u; // pc._p1 bit 2
 
 const uint SOURCE_DABS = 0u;
@@ -369,6 +376,8 @@ shared uint s_pic[4];
 // launches one workgroup per tile of all surfaces (8 x 1024^2 -> 32768 groups),
 // and each of the 256 threads re-read 9 (tick/resolve) or 25 (channels) flags.
 shared uint s_gate;
+shared int s_ibmin[3];
+shared int s_ibmax[3];
 // Per-batch source cache for STAMP: constant event/dab fields and precomputed
 // finger capsules are loaded once per workgroup instead of per texel.
 shared vec4 s_pos_r[STAMP_BATCH];       // p.xyz, bound radius r
@@ -1282,9 +1291,166 @@ void resetTile(uint tile_index) {
     }
 }
 
+uint stampBoundsBase() { return 4u * pc.tile_count + 3u; }
+bool stampBoundsAvailable() { return uint(tile_flags.length()) >= 4u * pc.tile_count + 11u; }
+
+int floatToOrderedInt(float f) {
+    int i = floatBitsToInt(f);
+    return (i >= 0) ? i : (i ^ 0x7FFFFFFF);
+}
+
+float orderedIntToFloat(int i) {
+    return intBitsToFloat((i >= 0) ? i : (i ^ 0x7FFFFFFF));
+}
+
+void prepareStamp() {
+    uint lid = gl_LocalInvocationIndex;
+    if (lid == 0u) {
+        resetChannelList();
+        s_flag = 0u;
+    }
+    if (lid < 3u) {
+        s_ibmin[lid] = 0x7FFFFFFF;
+        s_ibmax[lid] = int(0x80000000u);
+    }
+    barrier();
+
+    uint count = pc.source_count;
+    const bool splat = pc.source_kind == SOURCE_EVENTS;
+    if (splat) {
+        if (pc.splat_radius <= 0.0 || pc.splat_amount <= 0.0) {
+            count = 0u;
+        } else {
+            count = min(min(counter[0], pc.event_capacity), pc.max_events);
+        }
+    }
+    if (count == 0u) {
+        if (lid == 0u && stampBoundsAvailable()) {
+            tile_flags[stampBoundsBase() + 6u] = 0u;
+        }
+        return;
+    }
+
+    vec3 localMin = vec3(1.0e30);
+    vec3 localMax = vec3(-1.0e30);
+    bool localAny = false;
+    for (uint idx = lid; idx < count; idx += 256u) {
+        vec3 p; float r;
+        if (sourceCullAt(idx, p, r)) {
+            localMin = min(localMin, p - vec3(r));
+            localMax = max(localMax, p + vec3(r));
+            localAny = true;
+        }
+    }
+    if (localAny) {
+        atomicMin(s_ibmin[0], floatToOrderedInt(localMin.x));
+        atomicMin(s_ibmin[1], floatToOrderedInt(localMin.y));
+        atomicMin(s_ibmin[2], floatToOrderedInt(localMin.z));
+        atomicMax(s_ibmax[0], floatToOrderedInt(localMax.x));
+        atomicMax(s_ibmax[1], floatToOrderedInt(localMax.y));
+        atomicMax(s_ibmax[2], floatToOrderedInt(localMax.z));
+        atomicOr(s_flag, 1u);
+    }
+    barrier();
+    if (lid == 0u && stampBoundsAvailable()) {
+        uint base = stampBoundsBase();
+        if (s_flag != 0u) {
+            tile_flags[base + 0u] = floatBitsToUint(orderedIntToFloat(s_ibmin[0]));
+            tile_flags[base + 1u] = floatBitsToUint(orderedIntToFloat(s_ibmin[1]));
+            tile_flags[base + 2u] = floatBitsToUint(orderedIntToFloat(s_ibmin[2]));
+            tile_flags[base + 3u] = floatBitsToUint(orderedIntToFloat(s_ibmax[0]));
+            tile_flags[base + 4u] = floatBitsToUint(orderedIntToFloat(s_ibmax[1]));
+            tile_flags[base + 5u] = floatBitsToUint(orderedIntToFloat(s_ibmax[2]));
+            tile_flags[base + 6u] = count;
+        } else {
+            tile_flags[base + 6u] = 0u;
+        }
+    }
+}
+
+void compactStampTiles() {
+    if (!stampBoundsAvailable()) return;
+    uint base = stampBoundsBase();
+    if (tile_flags[base + 6u] == 0u) return;
+
+    uint lane = gl_LocalInvocationIndex;
+    uint tile_index = gl_GlobalInvocationID.x;
+    if (lane == 0u) s_channel_count = 0u;
+    barrier();
+
+    vec3 bmin = vec3(uintBitsToFloat(tile_flags[base + 0u]),
+                     uintBitsToFloat(tile_flags[base + 1u]),
+                     uintBitsToFloat(tile_flags[base + 2u]));
+    vec3 bmax = vec3(uintBitsToFloat(tile_flags[base + 3u]),
+                     uintBitsToFloat(tile_flags[base + 4u]),
+                     uintBitsToFloat(tile_flags[base + 5u]));
+
+    bool overlap = false;
+    if (tile_index < pc.tile_count) {
+        Tile t = tiles[tile_index];
+        if (t.valid_texels != 0u) {
+            overlap = all(lessThanEqual(t.bmin.xyz, bmax)) &&
+                      all(greaterThanEqual(t.bmax.xyz, bmin));
+        }
+    }
+
+    uint local_slot = 0u;
+    if (overlap) local_slot = atomicAdd(s_channel_count, 1u);
+    barrier();
+    if (lane == 0u && s_channel_count != 0u) {
+        s_channel_base = atomicAdd(tile_flags[channelDispatchBase()], s_channel_count);
+    }
+    barrier();
+    if (overlap) {
+        tile_flags[channelListBase() + s_channel_base + local_slot] = tile_index;
+    }
+}
+
+void compactActiveTiles() {
+    uint lane = gl_LocalInvocationIndex;
+    uint tile_index = gl_GlobalInvocationID.x;
+    if (lane == 0u) s_channel_count = 0u;
+    barrier();
+
+    bool active_tile = false;
+    if (tile_index < pc.tile_count) {
+        Tile t = tiles[tile_index];
+        if (t.valid_texels != 0u) {
+            active_tile = dilatedActive(t, surfaces[t.surface]);
+        }
+    }
+
+    uint local_slot = 0u;
+    if (active_tile) local_slot = atomicAdd(s_channel_count, 1u);
+    barrier();
+    if (lane == 0u && s_channel_count != 0u) {
+        s_channel_base = atomicAdd(tile_flags[channelDispatchBase()], s_channel_count);
+    }
+    barrier();
+    if (active_tile) {
+        tile_flags[channelListBase() + s_channel_base + local_slot] = tile_index;
+    }
+}
+
 void main() {
     uint wg = gl_WorkGroupID.x;
     const uint mode = (RT_PAINT_MODE == 0xFFFFFFFFu) ? pc.mode : RT_PAINT_MODE;
+    if (mode == MODE_RESET_LIST) {
+        if (gl_GlobalInvocationID.x == 0u) resetChannelList();
+        return;
+    }
+    if (mode == MODE_PREPARE_STAMP) {
+        prepareStamp();
+        return;
+    }
+    if (mode == MODE_COMPACT_STAMP) {
+        compactStampTiles();
+        return;
+    }
+    if (mode == MODE_COMPACT_ACTIVE) {
+        compactActiveTiles();
+        return;
+    }
     if (mode == MODE_COMPACT_CHANNELS) {
         compactChannelTiles();
         return;
@@ -1306,12 +1472,24 @@ void main() {
     }
     if (wg >= pc.tile_count) return;
     if (mode == MODE_STAMP) stampTile(wg);
+    else if (mode == MODE_STAMP_LIST) {
+        uint tile_index = tile_flags[channelListBase() + wg];
+        if (tile_index < pc.tile_count) stampTile(tile_index);
+    }
     else if (mode == MODE_TICK) tickTile(wg);
+    else if (mode == MODE_TICK_LIST) {
+        uint tile_index = tile_flags[channelListBase() + wg];
+        if (tile_index < pc.tile_count) tickTile(tile_index);
+    }
     else if (mode == MODE_RESOLVE) {
         if ((pc._p1 & COMPACT_CHANNELS) != 0u && gl_GlobalInvocationID.x == 0u) {
             resetChannelList();
         }
         resolveTile(wg);
+    }
+    else if (mode == MODE_RESOLVE_LIST) {
+        uint tile_index = tile_flags[channelListBase() + wg];
+        if (tile_index < pc.tile_count) resolveTile(tile_index);
     }
     else if (mode == MODE_COVERAGE) coverageTile(wg);
     else if (mode == MODE_CHANNELS || mode == MODE_CHANNELS_LIST) {

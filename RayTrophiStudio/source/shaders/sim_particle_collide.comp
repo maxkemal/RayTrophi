@@ -118,48 +118,44 @@ void resolveAABB(vec3 mn_in, vec3 mx_in, float thickness, float restitution, flo
     reflectVelocity(restitution, friction, n, v);
 }
 
-float sdfAt(uint c, int x, int y, int z) {
-    GpuCollider g = colliders[c];
-    int ix = clamp(x, 0, g.sdf_nx - 1);
-    int iy = clamp(y, 0, g.sdf_ny - 1);
-    int iz = clamp(z, 0, g.sdf_nz - 1);
-    return sdf[g.sdf_offset + uint(iz * (g.sdf_nx * g.sdf_ny) + iy * g.sdf_nx + ix)];
+float sdfAt(uint sdf_offset, int nx, int ny, int nz, int x, int y, int z) {
+    int ix = clamp(x, 0, nx - 1);
+    int iy = clamp(y, 0, ny - 1);
+    int iz = clamp(z, 0, nz - 1);
+    return sdf[sdf_offset + uint(iz * (nx * ny) + iy * nx + ix)];
 }
 
 // Trilinear cooked distance at a LOCAL position, scaled to local units
-// (resolveSDFCollision's interpSDF).
-float sdfLocal(uint c, vec3 lp) {
-    GpuCollider g = colliders[c];
-    vec3 origin = vec3(g.sdf_origin[0], g.sdf_origin[1], g.sdf_origin[2]);
-    vec3 ext = vec3(g.sdf_extents[0], g.sdf_extents[1], g.sdf_extents[2]);
+// (resolveSDFCollision's interpSDF). Uses pre-loaded collider fields in registers
+// instead of reloading the 208-byte GpuCollider struct 56x per hit.
+float sdfLocal(uint sdf_offset, int nx, int ny, int nz, vec3 origin, vec3 ext, float ext_scale, vec3 lp) {
     vec3 s = lp - origin;
     vec3 t = vec3(ext.x > 1e-6 ? s.x / ext.x : 0.0,
                   ext.y > 1e-6 ? s.y / ext.y : 0.0,
                   ext.z > 1e-6 ? s.z / ext.z : 0.0);
     t = clamp(t, 0.0, 1.0);
-    float fx = t.x * float(g.sdf_nx - 1);
-    float fy = t.y * float(g.sdf_ny - 1);
-    float fz = t.z * float(g.sdf_nz - 1);
-    int ix = clamp(int(floor(fx)), 0, g.sdf_nx - 1);
-    int iy = clamp(int(floor(fy)), 0, g.sdf_ny - 1);
-    int iz = clamp(int(floor(fz)), 0, g.sdf_nz - 1);
-    int ix1 = clamp(ix + 1, 0, g.sdf_nx - 1);
-    int iy1 = clamp(iy + 1, 0, g.sdf_ny - 1);
-    int iz1 = clamp(iz + 1, 0, g.sdf_nz - 1);
+    float fx = t.x * float(nx - 1);
+    float fy = t.y * float(ny - 1);
+    float fz = t.z * float(nz - 1);
+    int ix = clamp(int(floor(fx)), 0, nx - 1);
+    int iy = clamp(int(floor(fy)), 0, ny - 1);
+    int iz = clamp(int(floor(fz)), 0, nz - 1);
+    int ix1 = clamp(ix + 1, 0, nx - 1);
+    int iy1 = clamp(iy + 1, 0, ny - 1);
+    int iz1 = clamp(iz + 1, 0, nz - 1);
     float dx = fx - float(ix), dy = fy - float(iy), dz = fz - float(iz);
-    float v00 = mix(sdfAt(c, ix, iy, iz),   sdfAt(c, ix1, iy, iz),   dx);
-    float v10 = mix(sdfAt(c, ix, iy1, iz),  sdfAt(c, ix1, iy1, iz),  dx);
-    float v01 = mix(sdfAt(c, ix, iy, iz1),  sdfAt(c, ix1, iy, iz1),  dx);
-    float v11 = mix(sdfAt(c, ix, iy1, iz1), sdfAt(c, ix1, iy1, iz1), dx);
+    float v00 = mix(sdfAt(sdf_offset, nx, ny, nz, ix, iy, iz),   sdfAt(sdf_offset, nx, ny, nz, ix1, iy, iz),   dx);
+    float v10 = mix(sdfAt(sdf_offset, nx, ny, nz, ix, iy1, iz),  sdfAt(sdf_offset, nx, ny, nz, ix1, iy1, iz),  dx);
+    float v01 = mix(sdfAt(sdf_offset, nx, ny, nz, ix, iy, iz1),  sdfAt(sdf_offset, nx, ny, nz, ix1, iy, iz1),  dx);
+    float v11 = mix(sdfAt(sdf_offset, nx, ny, nz, ix, iy1, iz1), sdfAt(sdf_offset, nx, ny, nz, ix1, iy1, iz1), dx);
     float v0 = mix(v00, v10, dy);
     float v1 = mix(v01, v11, dy);
-    return mix(v0, v1, dz) * g.sdf_extents[3];
+    return mix(v0, v1, dz) * ext_scale;
 }
 
 // resolveSDFCollision. Note: like the CPU reference, the particle radius is in
 // `thickness` (refreshResolvedColliders) AND added again here.
-void resolveSDF(uint c, inout vec3 p, inout vec3 v) {
-    GpuCollider g = colliders[c];
+void resolveSDF(GpuCollider g, inout vec3 p, inout vec3 v) {
     vec3 lp = xformPoint(g.w2l, p);
     float avg_scale = g.sdf_origin[3];
     float world_thick = max(0.0, g.thickness) + pc.particle_radius;
@@ -170,14 +166,22 @@ void resolveSDF(uint c, inout vec3 p, inout vec3 v) {
     if (s.x < -local_thick || s.x > ext.x + local_thick ||
         s.y < -local_thick || s.y > ext.y + local_thick ||
         s.z < -local_thick || s.z > ext.z + local_thick) return;
-    float dist_local = sdfLocal(c, lp);
+    uint sdf_offset = g.sdf_offset;
+    int nx = g.sdf_nx;
+    int ny = g.sdf_ny;
+    int nz = g.sdf_nz;
+    float ext_scale = g.sdf_extents[3];
+    float dist_local = sdfLocal(sdf_offset, nx, ny, nz, origin, ext, ext_scale, lp);
     if (dist_local > local_thick) return;
-    vec3 step = vec3(ext.x / max(1.0, float(g.sdf_nx - 1)),
-                     ext.y / max(1.0, float(g.sdf_ny - 1)),
-                     ext.z / max(1.0, float(g.sdf_nz - 1)));
-    vec3 ln = vec3(sdfLocal(c, lp + vec3(step.x, 0.0, 0.0)) - sdfLocal(c, lp - vec3(step.x, 0.0, 0.0)),
-                   sdfLocal(c, lp + vec3(0.0, step.y, 0.0)) - sdfLocal(c, lp - vec3(0.0, step.y, 0.0)),
-                   sdfLocal(c, lp + vec3(0.0, 0.0, step.z)) - sdfLocal(c, lp - vec3(0.0, 0.0, step.z)));
+    vec3 step = vec3(ext.x / max(1.0, float(nx - 1)),
+                     ext.y / max(1.0, float(ny - 1)),
+                     ext.z / max(1.0, float(nz - 1)));
+    vec3 ln = vec3(sdfLocal(sdf_offset, nx, ny, nz, origin, ext, ext_scale, lp + vec3(step.x, 0.0, 0.0)) -
+                   sdfLocal(sdf_offset, nx, ny, nz, origin, ext, ext_scale, lp - vec3(step.x, 0.0, 0.0)),
+                   sdfLocal(sdf_offset, nx, ny, nz, origin, ext, ext_scale, lp + vec3(0.0, step.y, 0.0)) -
+                   sdfLocal(sdf_offset, nx, ny, nz, origin, ext, ext_scale, lp - vec3(0.0, step.y, 0.0)),
+                   sdfLocal(sdf_offset, nx, ny, nz, origin, ext, ext_scale, lp + vec3(0.0, 0.0, step.z)) -
+                   sdfLocal(sdf_offset, nx, ny, nz, origin, ext, ext_scale, lp - vec3(0.0, 0.0, step.z)));
     float ln_len = length(ln);
     ln = ln_len > 1e-6 ? ln / ln_len : vec3(0.0, 1.0, 0.0);
     vec3 wn = xformVector(g.l2w, ln);
@@ -239,7 +243,7 @@ void resolveOne(uint c, vec3 prev, inout vec3 p, inout vec3 v) {
             v = xformVector(g.l2w, lv);
         }
     } else if (g.type == 5u) {     // cooked mesh SDF
-        resolveSDF(c, p, v);
+        resolveSDF(g, p, v);
     }
 }
 
@@ -272,22 +276,25 @@ void main() {
             hit_normal = len > 1e-12 ? n / len : vec3(0.0, 1.0, 0.0);
         }
     }
-    for (uint c = 0u; c < pc.collider_count; ++c) {
-        vec3 p0 = p, v0 = v;
-        resolveOne(c, prev, p, v);
-        vec3 dp = p - p0, dv = v - v0;
-        if (dot(dp, dp) > 0.0 || dot(dv, dv) > 0.0) {
-            vec3 n = dot(dp, dp) > 1e-20 ? dp : dv;
-            float len = length(n);
-            hit = true; hit_collider = colliders[c].source_index;
-            hit_normal = len > 1e-12 ? n / len : vec3(0.0, 1.0, 0.0);
+    const bool dies = pc.response == 1u;
+    if (!hit || !dies) {
+        for (uint c = 0u; c < pc.collider_count; ++c) {
+            vec3 p0 = p, v0 = v;
+            resolveOne(c, prev, p, v);
+            vec3 dp = p - p0, dv = v - v0;
+            if (dot(dp, dp) > 0.0 || dot(dv, dv) > 0.0) {
+                vec3 n = dot(dp, dp) > 1e-20 ? dp : dv;
+                float len = length(n);
+                hit = true; hit_collider = colliders[c].source_index;
+                hit_normal = len > 1e-12 ? n / len : vec3(0.0, 1.0, 0.0);
+                if (dies) break;
+            }
         }
     }
     if (!hit) return;
 
     px[id] = p.x; py[id] = p.y; pz[id] = p.z;
     vx[id] = v.x; vy[id] = v.y; vz[id] = v.z;
-    bool dies = pc.response == 1u;
     if (pc.record_events != 0u) {
         uint slot = atomicAdd(counter[0], 1u);
         if (slot < pc.event_capacity) {

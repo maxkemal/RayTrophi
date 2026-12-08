@@ -22,6 +22,8 @@ enum class RuntimeQualityTier : int {
 RuntimeQualityTier detectDefaultQualityTier();
 RuntimeQualityTier currentQualityTier();
 void setQualityTier(RuntimeQualityTier tier);
+void setLowPowerGpuDetected(bool low_power);
+bool isLowPowerGpuDetected();
 const char *qualityTierName(RuntimeQualityTier tier);
 bool parseQualityTier(std::string_view name, RuntimeQualityTier &out);
 nlohmann::json qualityTierProfileJson(RuntimeQualityTier tier);
@@ -45,7 +47,7 @@ struct FrameStepResult {
 };
 
 // Shared canonical runtime frame step (Studio Playtest & PC/Android Player):
-// PlayerThirdPersonController -> Animation -> SimulationClock (Jolt + Game::tickRuntime
+// PlayerCharacterController -> Animation -> SimulationClock (Jolt + Game::tickRuntime
 // + Blackboard/Components/RulesV2/SimBridge/HudCanvas) -> FoliageWindSystem.
 FrameStepResult stepRuntimeFrame(SceneData &scene, Renderer &renderer, const FrameStepInput &input);
 

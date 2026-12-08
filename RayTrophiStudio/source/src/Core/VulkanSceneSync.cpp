@@ -190,7 +190,7 @@ bool refitRasterDeformedNodes(Backend::IViewportBackend& backend, SceneData& sce
                               const std::vector<std::string>& nodes) {
     auto *vulkan = dynamic_cast<Backend::VulkanViewportBackend *>(&backend);
     std::optional<Backend::RasterRefitUploads> uploads;
-    if (vulkan && vulkan->getVulkanDevice() && nodes.size() > 1) {
+    if (vulkan && vulkan->getVulkanDevice() && !nodes.empty()) {
         uploads.emplace(*vulkan->getVulkanDevice());
     }
     for (const auto& node : nodes) {

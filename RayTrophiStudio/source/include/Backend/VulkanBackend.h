@@ -2320,7 +2320,8 @@ public:
     // done on this backend (other VkDevice, format) - use the host path.
     int copyDeviceBufferToTexture(const Texture* texture, void* vkDevice, void* vkBuffer,
                                   uint64_t bufferOffset, uint32_t bufferRowTexels,
-                                  int32_t x, int32_t y, uint32_t w, uint32_t h);
+                                  int32_t x, int32_t y, uint32_t w, uint32_t h,
+                                  bool regenerateMips = true);
     // Copies between begin/end go into ONE command buffer, submitted without
     // waiting: barriers order it after the compute work queued before it and
     // before the frames queued after it (single queue). Before 2026-11-18 every

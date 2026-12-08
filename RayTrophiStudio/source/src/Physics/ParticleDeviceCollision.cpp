@@ -18,6 +18,8 @@
 // counter on the device, kept until a consumer takes them (readCollisionEvents).
 
 #include "ParticleSimulation.h"
+#include "Core/RuntimePerfToggles.h"
+#include "Physics/ParticleColliderCache.h"
 #include "globals.h"
 
 #include <algorithm>
@@ -192,137 +194,189 @@ bool ParticleSimulationSystem::deviceCollisionStageNeeded() const {
 // ── The stage ───────────────────────────────────────────────────────────────
 
 bool ParticleSimulationSystem::stepDeviceCollisions(SimulationComputeContext& compute, float dt) {
+    if (!AppRuntime::PerfToggles::particleCollision()) {
+        stats_.collision_stage_on_device = false;
+        return true;
+    }
     const float particle_radius = std::max(0.0f, physics_settings_.particle_radius);
     refreshResolvedColliders(particle_radius);
+    const uint64_t gen = colliderRefreshGeneration(this);
 
-    thread_local std::vector<ParticleGpuCollider> packed;
-    packed.clear();
-    packed.reserve(resolved_colliders_.size());
-    uint64_t sdf_signature = 1469598103934665603ull;
-    std::size_t sdf_floats = 0;
-    const auto mix = [&](uint64_t v) { sdf_signature = (sdf_signature ^ v) * 1099511628211ull; };
-    for (const ResolvedCollider& rc : resolved_colliders_) {
-        const ParticleColliderDesc& d = rc.desc;
-        ParticleGpuCollider g;
-        g.source_index = rc.source_index;
-        g.restitution = std::clamp(d.restitution, 0.0f, 1.0f);
-        g.friction = std::clamp(d.friction, 0.0f, 1.0f);
-        g.thickness = d.thickness;
-        switch (d.source_mode) {
-            case ParticleColliderSourceMode::PlaneY:
-                g.type = kGpuColliderPlaneY;
-                g.plane_y = d.plane_y;
-                break;
-            case ParticleColliderSourceMode::Sphere:
-                g.type = kGpuColliderSphere;
-                g.a[0] = d.sphere_center.x; g.a[1] = d.sphere_center.y; g.a[2] = d.sphere_center.z;
-                g.radius = d.sphere_radius;
-                break;
-            case ParticleColliderSourceMode::Capsule:
-                g.type = kGpuColliderCapsule;
-                g.a[0] = d.capsule_start.x; g.a[1] = d.capsule_start.y; g.a[2] = d.capsule_start.z;
-                g.b[0] = d.capsule_end.x; g.b[1] = d.capsule_end.y; g.b[2] = d.capsule_end.z;
-                g.radius = d.capsule_radius;
-                break;
-            case ParticleColliderSourceMode::ObjectAABB: {
-                g.type = kGpuColliderAABB;
-                const Vec3 mn = Vec3::min(d.bounds_min, d.bounds_max);
-                const Vec3 mx = Vec3::max(d.bounds_min, d.bounds_max);
-                g.a[0] = mn.x; g.a[1] = mn.y; g.a[2] = mn.z;
-                g.b[0] = mx.x; g.b[1] = mx.y; g.b[2] = mx.z;
-                break;
-            }
-            case ParticleColliderSourceMode::ObjectOBB: {
-                if (!rc.has_obb) continue;
-                g.type = kGpuColliderOBB;
-                const Vec3 mn = Vec3::min(rc.obb.local_bounds_min, rc.obb.local_bounds_max);
-                const Vec3 mx = Vec3::max(rc.obb.local_bounds_min, rc.obb.local_bounds_max);
-                g.a[0] = mn.x; g.a[1] = mn.y; g.a[2] = mn.z;
-                g.b[0] = mx.x; g.b[1] = mx.y; g.b[2] = mx.z;
-                packRows(rc.obb.local_to_world, g.local_to_world);
-                packRows(rc.obb.local_to_world.inverse(), g.world_to_local);
-                break;
-            }
-            case ParticleColliderSourceMode::ObjectMeshSDF: {
-                if (!rc.has_obb || !sdfCooked(d)) continue;
-                g.type = kGpuColliderSDF;
-                packRows(rc.obb.local_to_world, g.local_to_world);
-                packRows(rc.obb.local_to_world.inverse(), g.world_to_local);
-                // Same derived quantities as resolveSDFCollision.
-                const Vec3 cooked = d.sdf_mesh_size;
-                const Vec3 current = rc.obb.local_bounds_max - rc.obb.local_bounds_min;
-                Vec3 scale(cooked.x > 1e-6f ? current.x / cooked.x : 1.0f,
-                           cooked.y > 1e-6f ? current.y / cooked.y : 1.0f,
-                           cooked.z > 1e-6f ? current.z / cooked.z : 1.0f);
-                scale.x = std::max(1e-4f, scale.x);
-                scale.y = std::max(1e-4f, scale.y);
-                scale.z = std::max(1e-4f, scale.z);
-                const Matrix4x4& m = rc.obb.local_to_world;
-                const float sx = Vec3(m.m[0][0], m.m[1][0], m.m[2][0]).length();
-                const float sy = Vec3(m.m[0][1], m.m[1][1], m.m[2][1]).length();
-                const float sz = Vec3(m.m[0][2], m.m[1][2], m.m[2][2]).length();
-                float avg_scale = (sx + sy + sz) / 3.0f;
-                if (avg_scale <= 1e-6f) avg_scale = 1.0f;
-                const Vec3 origin = d.sdf_origin * scale;
-                const Vec3 extents = d.sdf_extents * scale;
-                g.sdf_origin_scaled[0] = origin.x; g.sdf_origin_scaled[1] = origin.y;
-                g.sdf_origin_scaled[2] = origin.z; g.sdf_origin_scaled[3] = avg_scale;
-                g.sdf_extents_scaled[0] = extents.x; g.sdf_extents_scaled[1] = extents.y;
-                g.sdf_extents_scaled[2] = extents.z;
-                g.sdf_extents_scaled[3] = (scale.x + scale.y + scale.z) / 3.0f;
-                g.sdf_nx = d.sdf_nx; g.sdf_ny = d.sdf_ny; g.sdf_nz = d.sdf_nz;
-                g.sdf_offset = static_cast<uint32_t>(sdf_floats);
-                sdf_floats += d.sdf_grid_data->size();
-                mix(reinterpret_cast<uint64_t>(d.sdf_grid_data.get()));
-                mix(d.sdf_grid_data->size());
-                break;
-            }
-            default:
-                continue;  // ineligible modes never reach the device stage
-        }
-        packed.push_back(g);
-    }
-    mix(sdf_floats);
+    struct CachedDeviceColliders {
+        uint64_t gen = 0u;
+        const void* compute_ptr = nullptr;
+        uint64_t colliders_buf_id = 0u;
+        uint64_t sdf_buf_id = 0u;
+        uint32_t collider_count = 0u;
+        std::size_t sdf_floats = 0u;
+    };
+    static thread_local std::unordered_map<const void*, CachedDeviceColliders> device_cache;
 
-    const ComputeBufferUsage upload_usage = ComputeBufferUsage::Storage |
-                                            ComputeBufferUsage::Upload |
-                                            ComputeBufferUsage::ReadOnly;
-    const uint64_t prev_collider_id = resident_buffers_.colliders.id;
-    if (!ensureBuffer(compute, resident_buffers_.colliders, resident_buffers_.collider_capacity,
-                      roundUpPow2(std::max<std::size_t>(packed.size(), 1), 8),
-                      sizeof(ParticleGpuCollider), "ParticleGpuColliders", upload_usage)) {
-        return false;
-    }
-    if (!packed.empty()) {
-        const std::size_t packed_bytes = packed.size() * sizeof(ParticleGpuCollider);
-        const uint64_t packed_hash = hashPackedColliders(packed);
-        if (colliderUploadNeeded(resident_buffers_.colliders.id, prev_collider_id,
-                                 packed_bytes, packed_hash) &&
-            !compute.uploadBuffer(resident_buffers_.colliders, packed.data(), packed_bytes)) {
-            return false;
+    uint32_t collider_count = 0u;
+    std::size_t sdf_floats = 0u;
+    bool cache_hit = false;
+    const auto cache_it = device_cache.find(this);
+    if (cache_it != device_cache.end()) {
+        const CachedDeviceColliders& cached = cache_it->second;
+        const bool colliders_ok = resident_buffers_.colliders.valid() &&
+            resident_buffers_.colliders.backend == compute.backendType() &&
+            resident_buffers_.colliders.id == cached.colliders_buf_id;
+        const bool sdf_ok = cached.sdf_floats == 0u ||
+            (resident_buffers_.collider_sdf.valid() &&
+             resident_buffers_.collider_sdf.backend == compute.backendType() &&
+             resident_buffers_.collider_sdf.id == cached.sdf_buf_id);
+        if (gen != 0u && cached.gen == gen && cached.compute_ptr == &compute &&
+            colliders_ok && sdf_ok) {
+            collider_count = cached.collider_count;
+            sdf_floats = cached.sdf_floats;
+            cache_hit = true;
         }
     }
-    // Cooked grids move only when a collider is re-cooked: upload on change.
-    if (sdf_floats > 0 && sdf_signature != resident_buffers_.sdf_signature) {
-        if (!ensureBuffer(compute, resident_buffers_.collider_sdf, resident_buffers_.sdf_capacity,
-                          roundUpPow2(sdf_floats, 1024), sizeof(float), "ParticleColliderSdf",
-                          upload_usage)) {
-            return false;
-        }
-        std::vector<float> concatenated;
-        concatenated.reserve(sdf_floats);
+
+    if (!cache_hit) {
+        thread_local std::vector<ParticleGpuCollider> packed;
+        packed.clear();
+        packed.reserve(resolved_colliders_.size());
+        uint64_t sdf_signature = 1469598103934665603ull;
+        const auto mix = [&](uint64_t v) { sdf_signature = (sdf_signature ^ v) * 1099511628211ull; };
         for (const ResolvedCollider& rc : resolved_colliders_) {
-            if (rc.desc.source_mode == ParticleColliderSourceMode::ObjectMeshSDF && rc.has_obb &&
-                sdfCooked(rc.desc)) {
-                concatenated.insert(concatenated.end(), rc.desc.sdf_grid_data->begin(),
-                                    rc.desc.sdf_grid_data->end());
+            const ParticleColliderDesc& d = rc.desc;
+            ParticleGpuCollider g;
+            g.source_index = rc.source_index;
+            g.restitution = std::clamp(d.restitution, 0.0f, 1.0f);
+            g.friction = std::clamp(d.friction, 0.0f, 1.0f);
+            g.thickness = d.thickness;
+            switch (d.source_mode) {
+                case ParticleColliderSourceMode::PlaneY:
+                    g.type = kGpuColliderPlaneY;
+                    g.plane_y = d.plane_y;
+                    break;
+                case ParticleColliderSourceMode::Sphere:
+                    g.type = kGpuColliderSphere;
+                    g.a[0] = d.sphere_center.x; g.a[1] = d.sphere_center.y; g.a[2] = d.sphere_center.z;
+                    g.radius = d.sphere_radius;
+                    break;
+                case ParticleColliderSourceMode::Capsule:
+                    g.type = kGpuColliderCapsule;
+                    g.a[0] = d.capsule_start.x; g.a[1] = d.capsule_start.y; g.a[2] = d.capsule_start.z;
+                    g.b[0] = d.capsule_end.x; g.b[1] = d.capsule_end.y; g.b[2] = d.capsule_end.z;
+                    g.radius = d.capsule_radius;
+                    break;
+                case ParticleColliderSourceMode::ObjectAABB: {
+                    g.type = kGpuColliderAABB;
+                    const Vec3 mn = Vec3::min(d.bounds_min, d.bounds_max);
+                    const Vec3 mx = Vec3::max(d.bounds_min, d.bounds_max);
+                    g.a[0] = mn.x; g.a[1] = mn.y; g.a[2] = mn.z;
+                    g.b[0] = mx.x; g.b[1] = mx.y; g.b[2] = mx.z;
+                    break;
+                }
+                case ParticleColliderSourceMode::ObjectOBB: {
+                    if (!rc.has_obb) continue;
+                    g.type = kGpuColliderOBB;
+                    const Vec3 mn = Vec3::min(rc.obb.local_bounds_min, rc.obb.local_bounds_max);
+                    const Vec3 mx = Vec3::max(rc.obb.local_bounds_min, rc.obb.local_bounds_max);
+                    g.a[0] = mn.x; g.a[1] = mn.y; g.a[2] = mn.z;
+                    g.b[0] = mx.x; g.b[1] = mx.y; g.b[2] = mx.z;
+                    packRows(rc.obb.local_to_world, g.local_to_world);
+                    packRows(rc.obb.local_to_world.inverse(), g.world_to_local);
+                    break;
+                }
+                case ParticleColliderSourceMode::ObjectMeshSDF: {
+                    if (!rc.has_obb || !sdfCooked(d)) continue;
+                    g.type = kGpuColliderSDF;
+                    packRows(rc.obb.local_to_world, g.local_to_world);
+                    packRows(rc.obb.local_to_world.inverse(), g.world_to_local);
+                    // Same derived quantities as resolveSDFCollision.
+                    const Vec3 cooked = d.sdf_mesh_size;
+                    const Vec3 current = rc.obb.local_bounds_max - rc.obb.local_bounds_min;
+                    Vec3 scale(cooked.x > 1e-6f ? current.x / cooked.x : 1.0f,
+                               cooked.y > 1e-6f ? current.y / cooked.y : 1.0f,
+                               cooked.z > 1e-6f ? current.z / cooked.z : 1.0f);
+                    scale.x = std::max(1e-4f, scale.x);
+                    scale.y = std::max(1e-4f, scale.y);
+                    scale.z = std::max(1e-4f, scale.z);
+                    const Matrix4x4& m = rc.obb.local_to_world;
+                    const float sx = Vec3(m.m[0][0], m.m[1][0], m.m[2][0]).length();
+                    const float sy = Vec3(m.m[0][1], m.m[1][1], m.m[2][1]).length();
+                    const float sz = Vec3(m.m[0][2], m.m[1][2], m.m[2][2]).length();
+                    float avg_scale = (sx + sy + sz) / 3.0f;
+                    if (avg_scale <= 1e-6f) avg_scale = 1.0f;
+                    const Vec3 origin = d.sdf_origin * scale;
+                    const Vec3 extents = d.sdf_extents * scale;
+                    g.sdf_origin_scaled[0] = origin.x; g.sdf_origin_scaled[1] = origin.y;
+                    g.sdf_origin_scaled[2] = origin.z; g.sdf_origin_scaled[3] = avg_scale;
+                    g.sdf_extents_scaled[0] = extents.x; g.sdf_extents_scaled[1] = extents.y;
+                    g.sdf_extents_scaled[2] = extents.z;
+                    g.sdf_extents_scaled[3] = (scale.x + scale.y + scale.z) / 3.0f;
+                    g.sdf_nx = d.sdf_nx; g.sdf_ny = d.sdf_ny; g.sdf_nz = d.sdf_nz;
+                    g.sdf_offset = static_cast<uint32_t>(sdf_floats);
+                    sdf_floats += d.sdf_grid_data->size();
+                    mix(reinterpret_cast<uint64_t>(d.sdf_grid_data.get()));
+                    mix(d.sdf_grid_data->size());
+                    break;
+                }
+                default:
+                    continue;  // ineligible modes never reach the device stage
             }
+            packed.push_back(g);
         }
-        if (!compute.uploadBuffer(resident_buffers_.collider_sdf, concatenated.data(),
-                                  concatenated.size() * sizeof(float))) {
+        mix(sdf_floats);
+
+        const ComputeBufferUsage upload_usage = ComputeBufferUsage::Storage |
+                                                ComputeBufferUsage::Upload |
+                                                ComputeBufferUsage::ReadOnly;
+        const uint64_t prev_collider_id = resident_buffers_.colliders.id;
+        if (!ensureBuffer(compute, resident_buffers_.colliders, resident_buffers_.collider_capacity,
+                          roundUpPow2(std::max<std::size_t>(packed.size(), 1), 8),
+                          sizeof(ParticleGpuCollider), "ParticleGpuColliders", upload_usage)) {
             return false;
         }
-        resident_buffers_.sdf_signature = sdf_signature;
+        if (!packed.empty()) {
+            const std::size_t packed_bytes = packed.size() * sizeof(ParticleGpuCollider);
+            const uint64_t packed_hash = hashPackedColliders(packed);
+            if (colliderUploadNeeded(resident_buffers_.colliders.id, prev_collider_id,
+                                     packed_bytes, packed_hash) &&
+                !compute.uploadBuffer(resident_buffers_.colliders, packed.data(), packed_bytes)) {
+                return false;
+            }
+        }
+        // Cooked grids move only when a collider is re-cooked: upload on change.
+        if (sdf_floats > 0 &&
+            (sdf_signature != resident_buffers_.sdf_signature ||
+             !resident_buffers_.collider_sdf.valid() ||
+             resident_buffers_.collider_sdf.backend != compute.backendType())) {
+            if (!ensureBuffer(compute, resident_buffers_.collider_sdf, resident_buffers_.sdf_capacity,
+                              roundUpPow2(sdf_floats, 1024), sizeof(float), "ParticleColliderSdf",
+                              upload_usage)) {
+                return false;
+            }
+            std::vector<float> concatenated;
+            concatenated.reserve(sdf_floats);
+            for (const ResolvedCollider& rc : resolved_colliders_) {
+                if (rc.desc.source_mode == ParticleColliderSourceMode::ObjectMeshSDF && rc.has_obb &&
+                    sdfCooked(rc.desc)) {
+                    concatenated.insert(concatenated.end(), rc.desc.sdf_grid_data->begin(),
+                                        rc.desc.sdf_grid_data->end());
+                }
+            }
+            if (!compute.uploadBuffer(resident_buffers_.collider_sdf, concatenated.data(),
+                                      concatenated.size() * sizeof(float))) {
+                return false;
+            }
+            resident_buffers_.sdf_signature = sdf_signature;
+        }
+
+        collider_count = static_cast<uint32_t>(packed.size());
+        if (device_cache.size() > 256u && device_cache.find(this) == device_cache.end()) {
+            device_cache.clear();
+        }
+        CachedDeviceColliders& entry = device_cache[this];
+        entry.gen = gen;
+        entry.compute_ptr = &compute;
+        entry.colliders_buf_id = resident_buffers_.colliders.id;
+        entry.sdf_buf_id = sdf_floats > 0u ? resident_buffers_.collider_sdf.id : 0u;
+        entry.collider_count = collider_count;
+        entry.sdf_floats = sdf_floats;
     }
 
     const bool record = physics_settings_.record_collision_events;
@@ -352,7 +406,7 @@ bool ParticleSimulationSystem::stepDeviceCollisions(SimulationComputeContext& co
     ParticleCollideGpuConstants constants;
     constants.particle_count = static_cast<int>(
         std::min<std::size_t>(buffers_.alive.size(), std::numeric_limits<int>::max()));
-    constants.collider_count = static_cast<uint32_t>(packed.size());
+    constants.collider_count = collider_count;
     constants.dt = dt;
     constants.particle_radius = particle_radius;
     constants.response = static_cast<uint32_t>(physics_settings_.collision_response);

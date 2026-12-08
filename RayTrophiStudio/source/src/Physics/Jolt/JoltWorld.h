@@ -183,7 +183,8 @@ struct JoltCharacterDesc {
 
 struct JoltCharacterStep {
     Vec3 desired_velocity = Vec3(0.0f);   // world-space, perpendicular to `up`
-    bool jump = false;                    // honoured only while standing on walkable ground
+    bool jump = false;                    // honoured while standing on walkable ground
+    bool allow_air_jump = false;          // also honour `jump` off the ground (coyote time)
     float jump_speed = 0.0f;              // m/s along `up`
     Vec3 gravity = Vec3(0.0f, -9.81f, 0.0f);
     Vec3 up = Vec3(0.0f, 1.0f, 0.0f);
@@ -199,6 +200,7 @@ struct JoltCharacterState {
     Vec3 ground_normal = Vec3(0.0f, 1.0f, 0.0f);
     Vec3 ground_velocity = Vec3(0.0f);
     JoltBodyHandle ground_body = kInvalidBody;
+    bool jumped = false;                  // this step applied jump_speed
 };
 
 struct JoltColliderGeometry {
@@ -373,6 +375,11 @@ public:
     bool stepCharacter(JoltCharacterHandle handle, float dt, const JoltCharacterStep& step,
                        JoltCharacterState& out);
     // Teleport (spawn / reset): moves the character, zeroes its velocity, refreshes contacts.
+    // Swaps the capsule (feet stay the shape origin). must_fit=true refuses the swap when
+    // the new capsule would overlap geometry (standing up under a ceiling) and returns
+    // false; must_fit=false always succeeds (shrinking).
+    bool setCharacterCapsule(JoltCharacterHandle handle, float radius, float height,
+                             bool must_fit);
     bool setCharacterFeet(JoltCharacterHandle handle, const Vec3& feet);
 
 private:

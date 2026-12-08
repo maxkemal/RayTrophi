@@ -12,6 +12,7 @@
 #include "Api/RtApi.h"
 #include "Camera.h"
 #include <cmath>
+#include <cstdint>
 #include <stdexcept>
 
 namespace audio {
@@ -58,22 +59,44 @@ nlohmann::json localPosition(UIContext&, const nlohmann::json& emitter,
 
 void syncScene(UIContext& ctx) {
     syncDomainAudioTelemetry(ctx);
-    const auto data = ctx.scene.audio->snapshot();
+    struct SyncCache {
+        const AudioService* service = nullptr;
+        std::uint64_t gen = 0;
+        bool has_parented = false;
+    };
+    static SyncCache cache;
+    AudioService* service = ctx.scene.audio.get();
+    if (!service) {
+        return;
+    }
+    const std::uint64_t gen = service->generation();
+    if (service == cache.service && gen == cache.gen && !cache.has_parented &&
+        ctx.selection.selected.type != SelectableType::AudioSource) {
+        return;
+    }
+    const auto data = service->snapshot();
     bool selectionExists = false;
+    bool hasParented = false;
     for (const auto& emitter : data.at("emitters")) {
+        if (!emitter.value("parent", std::string()).empty()) {
+            hasParented = true;
+        }
         selectionExists = selectionExists || emitter.at("id") == ctx.selection.selected.audio_source_id;
         try {
             const auto pose = worldPose(ctx, emitter);
-            ctx.scene.audio->resolvedPose(emitter.at("id"), pose.at("position"),
-                                          pose.at("direction"), true);
+            service->resolvedPose(emitter.at("id"), pose.at("position"),
+                                  pose.at("direction"), true);
         } catch (const std::exception&) {
-            ctx.scene.audio->resolvedPose(emitter.at("id"), emitter.at("position"),
-                                          emitter.at("direction"), false);
+            service->resolvedPose(emitter.at("id"), emitter.at("position"),
+                                  emitter.at("direction"), false);
         }
     }
     if (ctx.selection.selected.type == SelectableType::AudioSource && !selectionExists) {
         ctx.selection.clearSelection();
     }
+    cache.service = service;
+    cache.gen = gen;
+    cache.has_parented = hasParented;
 }
 
 namespace {

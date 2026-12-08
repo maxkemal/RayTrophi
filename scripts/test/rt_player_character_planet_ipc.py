@@ -1,6 +1,6 @@
 """Live check of the CharacterVirtual movement path on a RADIAL (planet) controller.
 
-Needs a project with an enabled third-person controller that has `world_center`
+Needs a project with an enabled character controller that has `world_center`
 (e.g. local_assets/minik_dunya/adventure/*_acceptance/Minik_Dunya.rtp) open in the
 Player (default) or in a running Studio Playtest (--studio). The original controller
 config is restored at the end. Checks:
@@ -31,10 +31,10 @@ def main() -> int:
     ipc = rt_ipc.RtIpc() if args.studio else rt_ipc.RtIpc(PLAYER_PIPE_NAME)
 
     status = ipc.call("game.session", operation="controller.status")
-    original = status.get("third_person_controller") or {}
+    original = status.get("character_controller") or {}
     center = original.get("world_center")
     if not original.get("enabled") or center is None:
-        print("SKIP: open a project whose third-person controller is radial (world_center)")
+        print("SKIP: open a project whose character controller is radial (world_center)")
         return 0
 
     def st():

@@ -7,6 +7,7 @@
 #include "Viewport/RasterMaterialVisibility.h"
 #include "Viewport/MaterialPreviewVolumeShadow.h"
 #include "Viewport/RayFusionSphereImpostor.h"
+#include "Core/RuntimeFrameStep.h"
 #include "AreaLight.h"
 #include "SpotLight.h"
 #include "globals.h"
@@ -26,13 +27,6 @@ bool playerProbeFieldEnabled();
 namespace Backend {
 namespace {
 
-#ifdef __ANDROID__
-// 2048x2048 D32_SFLOAT = 16 MB (vs 64 MB at 4096): fits 64x 256px or 16x 512px
-// tiles while slashing unified RAM and improving Mali L2 cache hit rate.
-constexpr uint32_t kAtlasSize = 2048u;
-#else
-constexpr uint32_t kAtlasSize = 4096u;
-#endif
 constexpr uint32_t kMaxLights = static_cast<uint32_t>(::kMaterialPreviewMaxSceneLights);
 constexpr uint32_t kShadowRecordCount = kMaxLights + 1u;
 constexpr uint32_t kMaxFaces = 6u;
@@ -259,6 +253,7 @@ public:
     std::array<unsigned char, 144> lastGlobals{};
     bool globalsValid = false;
     std::vector<ShadowView> views;
+    uint32_t atlasSize = 4096u;
     uint32_t frameTileSize = 512u;
     uint32_t frameTilesPerRow = 8u;
     uint32_t frameTileCapacity = 64u;
@@ -274,6 +269,13 @@ public:
     // What each atlas tile currently holds (0 = nothing drawn); see the cache
     // gate in recordMaterialPreviewShadowPass.
     std::vector<uint64_t> tileSignatures;
+    uint64_t cachedMaterialsHash = 0;
+    bool cachedMaterialsHashValid = false;
+    size_t cachedMaterialsCount = 0;
+    uint32_t cachedBoundMatCount = 0;
+    uint32_t cachedTexArrayLen = 0;
+    VkDescriptorSet cachedDescSet = VK_NULL_HANDLE;
+    uint64_t cachedAccumulationEpoch = 0;
 };
 
 bool VulkanBackendAdapter::ensureMaterialPreviewShadowResources(const std::string& shaderDir) {
@@ -307,9 +309,23 @@ bool VulkanBackendAdapter::ensureMaterialPreviewShadowResources(const std::strin
 
     destroyMaterialPreviewShadowResources();
     auto state = std::make_shared<MaterialPreviewShadowResources>();
+    uint32_t resolvedAtlasSize = 4096u;
+#ifdef __ANDROID__
+    // 2048x2048 D32_SFLOAT = 16 MB (vs 64 MB at 4096): fits 64x 256px or 16x 512px
+    // tiles while slashing unified RAM and improving Mali L2 cache hit rate.
+    resolvedAtlasSize = 2048u;
+#else
+    VkPhysicalDeviceProperties gpuProps{};
+    vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(), &gpuProps);
+    if (gpuProps.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ||
+        AppRuntime::currentQualityTier() == AppRuntime::RuntimeQualityTier::MobileLowPower) {
+        resolvedAtlasSize = 2048u;
+    }
+#endif
+    state->atlasSize = resolvedAtlasSize;
     VkDevice device = m_device->getDevice();
     state->atlas = m_device->createImage2D(
-        kAtlasSize, kAtlasSize, VK_FORMAT_D32_SFLOAT,
+        state->atlasSize, state->atlasSize, VK_FORMAT_D32_SFLOAT,
         VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
         VK_IMAGE_ASPECT_DEPTH_BIT);
     if (!state->atlas.image) return false;
@@ -376,8 +392,8 @@ bool VulkanBackendAdapter::ensureMaterialPreviewShadowResources(const std::strin
     fbci.renderPass = state->renderPass;
     fbci.attachmentCount = 1;
     fbci.pAttachments = &state->atlas.view;
-    fbci.width = kAtlasSize;
-    fbci.height = kAtlasSize;
+    fbci.width = state->atlasSize;
+    fbci.height = state->atlasSize;
     fbci.layers = 1;
     if (vkCreateFramebuffer(device, &fbci, nullptr, &state->framebuffer) != VK_SUCCESS) {
         m_materialPreviewShadows = state;
@@ -633,7 +649,7 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
     uint32_t gpuLightIndex = 0;
     state->frameTileSize = static_cast<uint32_t>(rasterShadowTileSize(
         ::render_settings.raster_viewport_quality_preset));
-    state->frameTilesPerRow = kAtlasSize / state->frameTileSize;
+    state->frameTilesPerRow = state->atlasSize / state->frameTileSize;
     state->frameTileCapacity = state->frameTilesPerRow * state->frameTilesPerRow;
     state->frameLightBudget = static_cast<uint32_t>(rasterShadowLightBudget(
         ::render_settings.raster_viewport_quality_preset));
@@ -738,7 +754,7 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
         const uint32_t tile = nextTile++;
         matrixToGL(matrix, record.viewProj[face]);
         const float scale = static_cast<float>(state->frameTileSize) /
-                            static_cast<float>(kAtlasSize);
+                            static_cast<float>(state->atlasSize);
         record.atlasRect[face][0] =
             static_cast<float>(tile % state->frameTilesPerRow) * scale;
         record.atlasRect[face][1] =
@@ -791,22 +807,27 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
         Vec3 lo(1e18f, 1e18f, 1e18f), hi(-1e18f, -1e18f, -1e18f);
         bool valid = false;
         uint64_t instHash = 1469598103934665603ull;
+        uint64_t visibleCount = 0;
         for (const auto& instance : m_rasterInstances) {
+            if (instance.mask == 0u) continue;
+            ++visibleCount;
             instHash = shadowHashMix(instHash, instance.meshKey.data(), instance.meshKey.size());
             instHash = shadowHashMix(instHash, &instance.transform, sizeof(instance.transform));
             instHash = shadowHashMix(instHash, uint64_t(instance.mask));
-            if (instance.mask == 0 || !instance.worldBBox.is_valid()) continue;
+            if (!instance.worldBBox.is_valid()) continue;
             const AABB& box = instance.worldBBox;
             lo.x = std::min(lo.x, box.min.x); hi.x = std::max(hi.x, box.max.x);
             lo.y = std::min(lo.y, box.min.y); hi.y = std::max(hi.y, box.max.y);
             lo.z = std::min(lo.z, box.min.z); hi.z = std::max(hi.z, box.max.z);
             valid = true;
         }
+        instHash = shadowHashMix(instHash, visibleCount);
         m_rasterSceneBoundsMin = lo;
         m_rasterSceneBoundsMax = hi;
         m_rasterSceneBoundsValid = valid;
         m_rasterInstancesShadowHash = instHash;
         m_rasterShadowCacheDirty = false;
+        state->cachedMaterialsHashValid = false;
     }
     Vec3 sceneLo = m_rasterSceneBoundsMin;
     Vec3 sceneHi = m_rasterSceneBoundsMax;
@@ -872,7 +893,7 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
         record.meta[3] = gpuLightIndex;
         record.params[0] = 0.0015f;
         record.params[1] = 0.01f;
-        record.params[2] = 1.0f / static_cast<float>(kAtlasSize);
+        record.params[2] = 1.0f / static_cast<float>(state->atlasSize);
         record.params[3] = type == LightType::Area ? 1.75f : 1.0f;
 
         if (type == LightType::Directional) {
@@ -1299,13 +1320,18 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             }
             signature = shadowHashMix(signature, mesh.matIdsHash);
         }
+        const bool wasShadowCacheDirty = m_rasterShadowCacheDirty;
         if (m_rasterShadowCacheDirty) {
             uint64_t instHash = 1469598103934665603ull;
+            uint64_t visibleCount = 0;
             for (const auto& instance : m_rasterInstances) {
+                if (instance.mask == 0u) continue;
+                ++visibleCount;
                 instHash = shadowHashMix(instHash, instance.meshKey.data(), instance.meshKey.size());
                 instHash = shadowHashMix(instHash, &instance.transform, sizeof(instance.transform));
                 instHash = shadowHashMix(instHash, uint64_t(instance.mask));
             }
+            instHash = shadowHashMix(instHash, visibleCount);
             m_rasterInstancesShadowHash = instHash;
             m_rasterShadowCacheDirty = false;
         }
@@ -1316,8 +1342,26 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             signature = shadowHashMix(signature, static_cast<uint64_t>(m_rayFusionSpheres->sphereCount()));
         }
         // Opacity (scalar and textured) decides what the alpha pipeline discards.
-        signature = shadowHashMix(signature, m_cachedGpuMaterials.data(),
-                                  m_cachedGpuMaterials.size() * sizeof(m_cachedGpuMaterials[0]));
+        if (!state->cachedMaterialsHashValid ||
+            wasShadowCacheDirty ||
+            m_interactiveViewport.dirty ||
+            state->cachedAccumulationEpoch != m_accumulationEpoch ||
+            state->cachedMaterialsCount != m_cachedGpuMaterials.size() ||
+            state->cachedBoundMatCount != m_interactiveViewport.materialPreviewBoundMaterialCount ||
+            state->cachedTexArrayLen != m_interactiveViewport.materialPreviewTextureArrayLen ||
+            state->cachedDescSet != m_interactiveViewport.materialPreviewDescSet) {
+            state->cachedMaterialsHash = shadowHashMix(
+                1469598103934665603ull,
+                m_cachedGpuMaterials.data(),
+                m_cachedGpuMaterials.size() * sizeof(m_cachedGpuMaterials[0]));
+            state->cachedMaterialsHashValid = true;
+            state->cachedAccumulationEpoch = m_accumulationEpoch;
+            state->cachedMaterialsCount = m_cachedGpuMaterials.size();
+            state->cachedBoundMatCount = m_interactiveViewport.materialPreviewBoundMaterialCount;
+            state->cachedTexArrayLen = m_interactiveViewport.materialPreviewTextureArrayLen;
+            state->cachedDescSet = m_interactiveViewport.materialPreviewDescSet;
+        }
+        signature = shadowHashMix(signature, state->cachedMaterialsHash);
         signature = shadowHashMix(signature, m_interactiveViewport.materialPreviewBoundMaterialCount);
         signature = shadowHashMix(signature, m_interactiveViewport.materialPreviewTextureArrayLen);
         signature = shadowHashMix(signature,
@@ -1428,10 +1472,10 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         const ShadowView& shadowView = *dirtyView;
         const uint32_t tileX = shadowView.tile % state->frameTilesPerRow;
         const uint32_t tileY = shadowView.tile / state->frameTilesPerRow;
-        const uint32_t areaX = (std::min)(tileX * state->frameTileSize, kAtlasSize);
-        const uint32_t areaY = (std::min)(tileY * state->frameTileSize, kAtlasSize);
-        const uint32_t areaW = (std::min)(state->frameTileSize, kAtlasSize - areaX);
-        const uint32_t areaH = (std::min)(state->frameTileSize, kAtlasSize - areaY);
+        const uint32_t areaX = (std::min)(tileX * state->frameTileSize, state->atlasSize);
+        const uint32_t areaY = (std::min)(tileY * state->frameTileSize, state->atlasSize);
+        const uint32_t areaW = (std::min)(state->frameTileSize, state->atlasSize - areaX);
+        const uint32_t areaH = (std::min)(state->frameTileSize, state->atlasSize - areaY);
         if (areaW == 0u || areaH == 0u) continue;
 
         VkRenderPassBeginInfo begin{};

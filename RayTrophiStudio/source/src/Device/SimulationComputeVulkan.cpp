@@ -1989,7 +1989,7 @@ private:
     if (auto pwIt = m_kernelSpecs.find("paint_wet");
         pwIt != m_kernelSpecs.end()) {
       const KernelSpec baseSpec = pwIt->second;
-      for (uint32_t mode = 0u; mode <= 10u; ++mode) {
+      for (uint32_t mode = 0u; mode <= 17u; ++mode) {
         m_kernelSpecs["paint_wet." + std::to_string(mode)] = {
             baseSpec.spv_path, baseSpec.buffer_count,
             baseSpec.push_constant_size, false, mode};
@@ -2006,7 +2006,11 @@ private:
         "paint_wet.1",          "paint_wet.2",
         "paint_wet.3",          "paint_wet.6",
         "paint_wet.7",          "paint_wet.9",
-        "paint_wet.10",         "sim_collider_bvh_query",
+        "paint_wet.10",         "paint_wet.11",
+        "paint_wet.12",         "paint_wet.13",
+        "paint_wet.14",         "paint_wet.15",
+        "paint_wet.16",         "paint_wet.17",
+        "sim_collider_bvh_query",
     };
     size_t prewarmed = 0;
     for (const char *name : kPrewarmKernels) {

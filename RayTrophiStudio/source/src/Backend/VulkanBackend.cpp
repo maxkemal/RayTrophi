@@ -6,6 +6,8 @@
 #include "Backend/VulkanMaterialTextureStorage.h"
 #include "Backend/WetPaintTexturePolicy.h"
 #include "Paint/WetPaintMobileBudget.h"
+#include "Core/RuntimeFrameStep.h"
+#include "Core/RuntimePerfToggles.h"
 #include "Backend/TextureMipRegion.h"
 #include "Backend/VulkanFsrLoader.h"
 #include "PostProcess/Exposure.h"
@@ -1562,6 +1564,34 @@ bool VulkanDevice::selectPhysicalDevice(bool preferHardwareRT) {
 
     VkPhysicalDeviceProperties props;
     vkGetPhysicalDeviceProperties(m_physicalDevice, &props);
+    bool lowPowerGpu = (props.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
+    if (!lowPowerGpu) {
+        std::string devLower(props.deviceName);
+        std::transform(devLower.begin(), devLower.end(), devLower.begin(),
+                       [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        static constexpr const char* kLowPowerSubstrings[] = {
+            "radeon r5", "radeon(tm) r5", "radeon (tm) r5", "r5 graphics", "r5 m",
+            "r5 2", "r5 3", "r4 graphics", "r3 graphics", "r2 graphics",
+            "r7 240", "r7 250", "gt 710", "gt 730", "uhd graphics", "hd graphics",
+            "vega 3", "vega 6", "vega 8"
+        };
+        for (const char* needle : kLowPowerSubstrings) {
+            if (devLower.find(needle) != std::string::npos) {
+                lowPowerGpu = true;
+                break;
+            }
+        }
+    }
+    AppRuntime::setLowPowerGpuDetected(lowPowerGpu);
+    Paint::WetPaintMobileBudget::setLowPowerGpu(lowPowerGpu);
+#ifdef __ANDROID__
+    AppRuntime::PerfToggles::setSurfacePaintPbrChannels(false);
+#else
+    AppRuntime::PerfToggles::setSurfacePaintPbrChannels(true);
+#endif
+    SCENE_LOG_INFO("[VulkanDevice] Selected GPU: " + std::string(props.deviceName) +
+                   " | deviceType=" + std::to_string(static_cast<int>(props.deviceType)) +
+                   " | lowPowerGpu=" + std::string(lowPowerGpu ? "true" : "false"));
 #ifdef RT_PLAYER
     Backend::logRayFusionDeviceLimits(m_physicalDevice, props.limits);
 #ifdef __ANDROID__
@@ -1569,8 +1599,6 @@ bool VulkanDevice::selectPhysicalDevice(bool preferHardwareRT) {
     Backend::clearRayFusionDeviceRejections();
 #endif
     Backend::notePlayerVulkanSelection(props);
-    Paint::WetPaintMobileBudget::setLowPowerGpu(
-        props.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU);
 #endif
     VK_INFO() << "[VulkanDevice] Selected: " << props.deviceName << std::endl;
     return true;
@@ -15273,7 +15301,8 @@ bool VulkanBackendAdapter::updateTexture2DRegion(int64_t textureID, const void* 
 int VulkanBackendAdapter::copyDeviceBufferToTexture(const Texture* texture, void* vkDevice,
                                                     void* vkBuffer, uint64_t bufferOffset,
                                                     uint32_t bufferRowTexels,
-                                                    int32_t x, int32_t y, uint32_t w, uint32_t h) {
+                                                    int32_t x, int32_t y, uint32_t w, uint32_t h,
+                                                    bool regenerateMips) {
     if (!m_device || !m_device->isInitialized() || !texture || !vkBuffer || w == 0 || h == 0) return 0;
     // A buffer of another VkDevice cannot be named in this device's commands.
     if (vkDevice != static_cast<void*>(m_device->getDevice())) return -1;
@@ -15303,16 +15332,22 @@ int VulkanBackendAdapter::copyDeviceBufferToTexture(const Texture* texture, void
         // it, so no fence wait is needed - only visibility for the transfer.
         // ALL_COMMANDS also covers the mip chain's blits: their own barrier
         // waits for fragment + ray tracing reads of the upper mips only.
+        const VkPipelineStageFlags shaderReadStages = m_device->hasHardwareRT()
+            ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
+            : (VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
         VkMemoryBarrier toTransfer{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
         toTransfer.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
         toTransfer.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
-        vkCmdPipelineBarrier(m_textureCopyCmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+        vkCmdPipelineBarrier(m_textureCopyCmd, shaderReadStages,
                              VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &toTransfer, 0, nullptr, 0, nullptr);
     }
     VkCommandBuffer cmd = m_textureCopyCmd;
+    const VkPipelineStageFlags shaderStages = m_device->hasHardwareRT()
+        ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
+        : (VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
     // Frames queued earlier may still sample this image. Before 2026-11-18 a
-    // waitIdle covered that; the barrier's first scope (ALL_COMMANDS, every
-    // earlier submission on the single queue) does the same on the GPU. Its
+    // waitIdle covered that; the barrier's first scope (every earlier
+    // submission on the single queue) does the same on the GPU. Its
     // second scope must name TRANSFER: transitionImageLayout(..., GENERAL)
     // waits for COMPUTE only, and the copy below could have raced it.
     VkImageMemoryBarrier toGeneral{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
@@ -15324,7 +15359,7 @@ int VulkanBackendAdapter::copyDeviceBufferToTexture(const Texture* texture, void
     toGeneral.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     toGeneral.image = img.image;
     toGeneral.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, img.arrayLayer, 1};
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+    vkCmdPipelineBarrier(cmd, shaderStages, VK_PIPELINE_STAGE_TRANSFER_BIT,
                          0, 0, nullptr, 0, nullptr, 1, &toGeneral);
     VkBufferImageCopy region{};
     region.bufferOffset = bufferOffset + (static_cast<uint64_t>(y) * bufferRowTexels + static_cast<uint64_t>(x)) * 4ull;
@@ -15337,7 +15372,7 @@ int VulkanBackendAdapter::copyDeviceBufferToTexture(const Texture* texture, void
     region.imageExtent = { w, h, 1 };
     vkCmdCopyBufferToImage(cmd, static_cast<VkBuffer>(vkBuffer), img.image,
                            VK_IMAGE_LAYOUT_GENERAL, 1, &region);
-    if (img.mipLevels > 1) {
+    if (img.mipLevels > 1 && regenerateMips) {
         // Same reason as updateTexture2DRegion: upper mips would keep the old
         // fill. Only the copied rectangle's footprint in each level.
         Backend::regenerateMipChainRegion(cmd, img, x, y,
@@ -15350,7 +15385,7 @@ int VulkanBackendAdapter::copyDeviceBufferToTexture(const Texture* texture, void
         toRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         toRead.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         toRead.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, shaderStages,
                              0, 0, nullptr, 0, nullptr, 1, &toRead);
     }
     if (own_batch) endDeviceTextureCopies();

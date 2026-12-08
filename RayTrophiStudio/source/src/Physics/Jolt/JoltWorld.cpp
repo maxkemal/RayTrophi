@@ -1,6 +1,7 @@
 #include "JoltWorld.h"
 #include "PerfProfile.h"
 
+#include <cfloat>
 #include <Jolt/Jolt.h>
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Core/Factory.h>
@@ -1509,6 +1510,19 @@ bool JoltWorld::capsuleCast(const Vec3& center, const Vec3& up, float radius, fl
 }
 
 // ---- Kinematic character ---------------------------------------------------
+namespace {
+// The capsule centre sits half the height above the shape origin, so the character
+// position (shape origin) IS the feet point.
+JPH::ShapeRefC makeCharacterCapsule(float radius, float height) {
+    const float half_cylinder = (std::max)(1.0e-3f, 0.5f * height - radius);
+    JPH::RotatedTranslatedShapeSettings shape_settings(
+        JPH::Vec3(0.0f, 0.5f * height, 0.0f), JPH::Quat::sIdentity(),
+        new JPH::CapsuleShape(half_cylinder, radius));
+    const JPH::ShapeSettings::ShapeResult result = shape_settings.Create();
+    return result.HasError() ? JPH::ShapeRefC() : result.Get();
+}
+} // namespace
+
 JoltCharacterHandle JoltWorld::createCharacter(const JoltCharacterDesc& desc) {
     if (!impl_->initialized || !std::isfinite(desc.radius) || desc.radius <= 0.0f ||
         !std::isfinite(desc.height) || desc.height < 2.0f * desc.radius ||
@@ -1516,14 +1530,8 @@ JoltCharacterHandle JoltWorld::createCharacter(const JoltCharacterDesc& desc) {
         !std::isfinite(desc.feet.length_squared())) {
         return kInvalidCharacter;
     }
-    const float half_cylinder = (std::max)(1.0e-3f, 0.5f * desc.height - desc.radius);
-    // The capsule centre sits half the height above the shape origin, so the character
-    // position (shape origin) IS the feet point.
-    JPH::RotatedTranslatedShapeSettings shape_settings(
-        JPH::Vec3(0.0f, 0.5f * desc.height, 0.0f), JPH::Quat::sIdentity(),
-        new JPH::CapsuleShape(half_cylinder, desc.radius));
-    const JPH::ShapeSettings::ShapeResult shape_result = shape_settings.Create();
-    if (shape_result.HasError()) return kInvalidCharacter;
+    const JPH::ShapeRefC capsule = makeCharacterCapsule(desc.radius, desc.height);
+    if (!capsule) return kInvalidCharacter;
 
     const JPH::Vec3 up = toJolt(desc.up).Normalized();
     JPH::Ref<JPH::CharacterVirtualSettings> settings = new JPH::CharacterVirtualSettings();
@@ -1531,7 +1539,7 @@ JoltCharacterHandle JoltWorld::createCharacter(const JoltCharacterDesc& desc) {
     settings->mMaxSlopeAngle = JPH::DegreesToRadians(desc.max_slope_deg);
     settings->mMass = desc.mass;
     settings->mMaxStrength = desc.max_strength;
-    settings->mShape = shape_result.Get();
+    settings->mShape = capsule;
     settings->mEnhancedInternalEdgeRemoval = true;
     // Contacts within the lowest `radius` of the capsule count as supporting ground.
     settings->mSupportingVolume = JPH::Plane(up, -desc.radius);
@@ -1577,11 +1585,17 @@ bool JoltWorld::stepCharacter(JoltCharacterHandle handle, float dt, const JoltCh
     const JPH::Vec3 ground_velocity = ch->GetGroundVelocity();
     const bool grounded = ch->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround;
     JPH::Vec3 velocity;
+    bool jumped = false;
     if (grounded && (current_vertical - up * ground_velocity.Dot(up)).Dot(up) < 0.1f) {
         velocity = ground_velocity;
         if (step.jump && step.jump_speed > 0.0f) {
             velocity += up * step.jump_speed;
+            jumped = true;
         }
+    } else if (step.jump && step.allow_air_jump && step.jump_speed > 0.0f) {
+        // Coyote jump: the caller decided the character only just left the ground.
+        velocity = up * step.jump_speed;
+        jumped = true;
     } else {
         velocity = current_vertical;
     }
@@ -1608,7 +1622,25 @@ bool JoltWorld::stepCharacter(JoltCharacterHandle handle, float dt, const JoltCh
     out.ground_normal = touching ? toRT(ch->GetGroundNormal()) : toRT(up);
     out.ground_velocity = touching ? toRT(ch->GetGroundVelocity()) : Vec3(0.0f);
     out.ground_body = touching ? ch->GetGroundBodyID().GetIndexAndSequenceNumber() : kInvalidBody;
+    out.jumped = jumped;
     return true;
+}
+
+bool JoltWorld::setCharacterCapsule(JoltCharacterHandle handle, float radius, float height,
+                                    bool must_fit) {
+    JPH::CharacterVirtual* ch = impl_->initialized ? impl_->character(handle) : nullptr;
+    if (!ch || !std::isfinite(radius) || radius <= 0.0f || !std::isfinite(height) ||
+        height < 2.0f * radius) {
+        return false;
+    }
+    const JPH::ShapeRefC capsule = makeCharacterCapsule(radius, height);
+    if (!capsule) return false;
+    // FLT_MAX skips the overlap test; otherwise accept only the usual contact slop.
+    const float max_penetration = must_fit
+        ? 1.5f * impl_->physics_system->GetPhysicsSettings().mPenetrationSlop : FLT_MAX;
+    const IgnoreSensorObjectLayerFilter ignore_sensors;
+    return ch->SetShape(capsule, max_penetration, JPH::BroadPhaseLayerFilter(), ignore_sensors,
+                        JPH::BodyFilter(), JPH::ShapeFilter(), *impl_->temp_allocator);
 }
 
 bool JoltWorld::setCharacterFeet(JoltCharacterHandle handle, const Vec3& feet) {

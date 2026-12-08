@@ -247,7 +247,7 @@ void registerGameBindings(py::module_ &module) {
             return toPython(output);
         },
         py::arg("config") = py::dict(),
-        "Inject virtual player input (move, look_delta, action, sprint, interact, "
+        "Inject virtual player input (move, look_delta, action, sprint, crouch, interact, "
         "duration_s, replace, clear) without requiring OS window focus.");
     game.def(
         "blackboard",

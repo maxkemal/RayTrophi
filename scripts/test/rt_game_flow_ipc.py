@@ -5,7 +5,7 @@
   scene.load            Studio: deferred_in_studio; Player: real load only with --scene
 
 Run against an open Studio (default) or Player (--player). Use an EMPTY scene in
-Studio: the walk step needs a configured third-person controller and the test
+Studio: the walk step needs a configured character controller and the test
 starts and stops a playtest. Progress writes only the throw-away slot below.
 """
 
@@ -43,7 +43,7 @@ def check_trace(ipc, player):
             feet = inj.get("position")
             ipc.call("game.input_inject", move=[1.0, 0.0], duration_s=1.0)
         else:
-            print("SKIP walk: third-person controller not ready (%s)" % (inj,))
+            print("SKIP walk: character controller not ready (%s)" % (inj,))
         time.sleep(1.4)
         first = ipc.call("game.trace", op="read", since=0)
         assert first["count"] > 0, "trace recorded no frames: %s" % first

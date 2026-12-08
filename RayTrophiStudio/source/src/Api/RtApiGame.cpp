@@ -3,7 +3,7 @@
 #include "Api/RtApiPackageProcess.h"
 #include "Audio/AudioService.h"
 #include "Camera.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 #include "Core/RuntimeFrameStep.h"
 #include "Core/RuntimeProjectHost.h"
 #include "Game/GameBlackboard.h"
@@ -174,7 +174,7 @@ Result gameSessionCommand(const std::string &operation, const nlohmann::json &co
                 return Result::fail("start Studio Playtest before interacting");
             }
 #endif
-            if (!AppRuntime::thirdPersonController().requestInteraction()) {
+            if (!AppRuntime::characterController().requestInteraction()) {
                 return Result::fail("the player interaction action is unavailable");
             }
             output = {{"queued", true}};
@@ -186,7 +186,7 @@ Result gameSessionCommand(const std::string &operation, const nlohmann::json &co
             }
             std::string error;
             if (operation == "controller.configure" &&
-                !Game::setAuthoredThirdPersonController(g_ctx->scene, config, error)) {
+                !Game::setAuthoredCharacterController(g_ctx->scene, config, error)) {
                 return Result::fail(error);
             }
 #ifndef RT_PLAYER
@@ -194,14 +194,14 @@ Result gameSessionCommand(const std::string &operation, const nlohmann::json &co
                 ProjectManager::getInstance().markModified();
             }
 #endif
-            output = {{"third_person_controller", Game::authoredThirdPersonController()}};
+            output = {{"character_controller", Game::authoredCharacterController()}};
             if (operation == "controller.configure") {
                 // The authored document only reaches the live controller when it is
                 // (re)prepared. Without this the Player answered OK and kept the
                 // old movement until the next project open (which re-reads the file
                 // and drops the change) - a configure that silently did nothing.
 #ifdef RT_PLAYER
-                if (AppRuntime::thirdPersonController().ready()) {
+                if (AppRuntime::characterController().ready()) {
                     Game::loadPlayerController(g_ctx->active_model_path);
                     if (!Game::preparePlayerController(g_ctx->scene)) {
                         return Result::fail("controller config stored, but the live player could "
@@ -236,7 +236,7 @@ Result gameSessionCommand(const std::string &operation, const nlohmann::json &co
                     return Result::fail(error);
                 }
             }
-            const auto& controller = AppRuntime::thirdPersonController();
+            const auto& controller = AppRuntime::characterController();
             const auto& selected = controller.interactionTarget();
             nlohmann::json selection;
             if (selected) {
@@ -315,7 +315,7 @@ Result gamePlayerCamera(const std::string &operation, const nlohmann::json &conf
     }
     output = {{"mode", Game::authoredPlayerCameraMode()},
               {"resolved_mode", Game::resolvedPlayerCameraMode()},
-              {"third_person_enabled", AppRuntime::thirdPersonController().config().enabled}};
+              {"character_controller_enabled", AppRuntime::characterController().config().enabled}};
     return Result::success();
 }
 
@@ -347,7 +347,7 @@ nlohmann::json playtestStatus() {
             {"background", p.active && p.paused && !p.step_pending ? "sleeps" :
                 (p.active || !g_sim_timeline_mode ? "steps" : "sleeps")},
             {"session_configured", Game::session().configured()},
-            {"third_person_ready", AppRuntime::thirdPersonController().ready()},
+            {"character_ready", AppRuntime::characterController().ready()},
             {"snapshot", Game::playtestSnapshot().status()},
             {"modules", modules}};
 }
@@ -391,8 +391,8 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
             }
             p.step_pending = true;
         } else {
-            if (!AppRuntime::thirdPersonController().ready()) {
-                return Result::fail("Playtest has no third-person camera to hand off");
+            if (!AppRuntime::characterController().ready()) {
+                return Result::fail("Playtest has no character camera to hand off");
             }
             p.ejected = operation == "eject";
             if (p.ejected) {
@@ -431,7 +431,7 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
         Game::hudCanvas().resetMenu();
         p.previous_timeline_mode = g_sim_timeline_mode;
 #ifndef RT_PLAYER
-        if (AppRuntime::thirdPersonController().ready() && g_viewport_backend &&
+        if (AppRuntime::characterController().ready() && g_viewport_backend &&
             g_ctx->scene_ui_ptr && g_ctx->scene_ui_ptr->viewport_settings.shading_mode == 2) {
             g_ctx->scene_ui_ptr->viewport_settings.shading_mode = 1;
             p.restore_rendered_shading = true;
@@ -695,7 +695,13 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
     if (!config.is_object()) {
         return Result::fail("game.input_inject requires a JSON object");
     }
-    auto &controller = AppRuntime::thirdPersonController();
+    auto &controller = AppRuntime::characterController();
+    // Type-check every flag first: a json type_error aborts this build.
+    for (const char *key : {"status_only", "clear", "replace", "sprint", "crouch", "interact"}) {
+        if (config.contains(key) && !config.at(key).is_boolean()) {
+            return Result::fail(std::string(key) + " must be a boolean");
+        }
+    }
     const bool status_only = config.empty() || config.value("status_only", false);
     if (status_only) {
         output = controller.virtualInputStatus();
@@ -713,7 +719,7 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
     }
 #endif
     if (!controller.ready()) {
-        return Result::fail("third-person player controller is not ready");
+        return Result::fail("character controller is not ready");
     }
 
     const bool clear = config.value("clear", false);
@@ -724,7 +730,8 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
     const bool has_command =
         config.contains("move") || config.contains("look_delta") ||
         config.contains("action") || config.contains("sprint") ||
-        config.contains("interact") || config.contains("duration_s");
+        config.contains("crouch") || config.contains("interact") ||
+        config.contains("duration_s");
     if (!has_command) {
         output = controller.virtualInputStatus();
         return Result::success();
@@ -766,6 +773,11 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
             cmd.sprint = true;
         } else if (action == "interact") {
             cmd.interact = true;
+        } else if (action == "crouch") {
+            if (controller.config().crouch_height <= 0.f) {
+                return Result::fail("crouch needs crouch_height > 0 in the controller profile");
+            }
+            cmd.crouch = true;
         } else if (action == "jump") {
             // One-shot, not a held command: consumed by the next character step
             if (!controller.requestJump()) {
@@ -782,6 +794,9 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
             return Result::fail("sprint must be a boolean");
         }
         cmd.sprint = config.at("sprint").get<bool>();
+    }
+    if (config.contains("crouch")) {
+        cmd.crouch = config.at("crouch").get<bool>();
     }
     if (config.contains("interact")) {
         if (!config.at("interact").is_boolean()) {
@@ -1169,8 +1184,8 @@ Result gameSurfaceQuery(const nlohmann::json &config, nlohmann::json &output) {
                config["z"].is_number()) {
         x = config["x"].get<float>();
         z = config["z"].get<float>();
-    } else if (AppRuntime::thirdPersonController().ready()) {
-        const Vec3 p = AppRuntime::thirdPersonController().position();
+    } else if (AppRuntime::characterController().ready()) {
+        const Vec3 p = AppRuntime::characterController().position();
         x = p.x;
         z = p.z;
     } else if (g_ctx->scene.camera) {

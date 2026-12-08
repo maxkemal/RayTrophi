@@ -424,7 +424,7 @@ public:
 
     void setGravity(const Vec3& g);
 
-    // Expose the single authoritative JoltWorld so PlayerThirdPersonController,
+    // Expose the single authoritative JoltWorld so PlayerCharacterController,
     // terrain heightfields, and trigger sensors share one physics world instead
     // of spinning up isolated worlds.
     bool ensureSharedWorld();

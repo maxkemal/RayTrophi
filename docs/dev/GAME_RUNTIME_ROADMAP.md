@@ -22,7 +22,7 @@ Minik Dünya bu akışın kabul sahnesidir.
   `game.session` oturum yazarlığı, üçüncü şahıs profili ve etkileşim hedefleri için
   mevcut giriş noktasıdır. `game.playtest` Studio'da oturumu başlatır ve durdurur.
 - `Game/GameDesign.cpp` RTP'nin `game_design` bloğunu mevcut açma ve kaydetme
-  yolunda işler. Genel bölümler (`third_person_controller`, `interaction_targets`,
+  yolunda işler. Genel bölümler (`character_controller` (2026-12-08 öncesi adı `third_person_controller`), `interaction_targets`,
   `audio_cues`, `game_session`) orada; boya/balon bölümleri Paint modülünün
   `Paint/PaintDesign.cpp`'sinde, `design_*` kancalarıyla (2026-11-29 bölünmesi —
   `GAME_MODULE_BOUNDARY.md`). Çekirdek hiçbir oyunu adıyla bilmez; oyunlar
@@ -344,7 +344,7 @@ Canlı kabulde bölge dışında başlayıp test betiğinin komutlarıyla giriş
 
 Girdi sahnesi, bölge sahnesinin kopyasıdır. Studio'da Game Design → Player character
 and camera → Input bindings altında ayarlar yapılır. Apply player settings ile
-uygulanıp RTP'ye kaydedilir. Şeması `game_design.third_person_controller.input_bindings`.
+uygulanıp RTP'ye kaydedilir. Şeması `game_design.character_controller.input_bindings`.
 Kabul sahnesi `forward: ["J"]`, `interact: ["L"]`, `interact_mouse: "middle"`
 ve `look_mouse: "right"` ayarlarını kullanır. Diğer anahtarlar varsayılanı alır.
 

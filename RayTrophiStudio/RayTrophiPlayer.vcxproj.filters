@@ -1415,7 +1415,7 @@
     <ClCompile Include="source\src\Core\PlayerOperator.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Core\PlayerThirdPersonController.cpp">
+    <ClCompile Include="source\src\Core\PlayerCharacterController.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\ProjectManager.cpp">

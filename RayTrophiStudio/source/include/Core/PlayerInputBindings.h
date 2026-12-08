@@ -13,10 +13,11 @@
 
 namespace AppRuntime {
 
-enum class PlayerInputAction { Forward, Back, Left, Right, Sprint, Interact, Count };
+enum class PlayerInputAction { Forward, Back, Left, Right, Sprint, Interact, Jump, Crouch, Count };
 
 inline constexpr std::array<const char*, static_cast<size_t>(PlayerInputAction::Count)>
-    playerInputActionNames{"forward", "back", "left", "right", "sprint", "interact"};
+    playerInputActionNames{"forward", "back", "left", "right", "sprint", "interact", "jump",
+                           "crouch"};
 
 struct PlayerInputBindings {
     std::array<std::vector<SDL_Scancode>, playerInputActionNames.size()> keys{{
@@ -26,6 +27,8 @@ struct PlayerInputBindings {
         {SDL_SCANCODE_D},
         {SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT},
         {SDL_SCANCODE_E},
+        {SDL_SCANCODE_SPACE},
+        {SDL_SCANCODE_C},
     }};
     Uint8 interact_mouse_button = SDL_BUTTON_LEFT;
     Uint8 look_mouse_button = SDL_BUTTON_RIGHT;
@@ -59,6 +62,7 @@ inline PlayerInputBindings parsePlayerInputBindings(const nlohmann::json& value)
         throw std::invalid_argument("input_bindings must be an object");
     }
     PlayerInputBindings bindings;
+    std::array<bool, playerInputActionNames.size()> explicit_action{};
     for (auto field = value.begin(); field != value.end(); ++field) {
         const auto& name = field.key();
         if (name == "interact_mouse" || name == "look_mouse") {
@@ -85,6 +89,7 @@ inline PlayerInputBindings parsePlayerInputBindings(const nlohmann::json& value)
             throw std::invalid_argument("player input action requires an array of key names: " +
                                         name);
         }
+        explicit_action[found - playerInputActionNames.begin()] = true;
         auto& keys = bindings.keys[found - playerInputActionNames.begin()];
         keys.clear();
         for (const auto& entry : *field) {
@@ -109,6 +114,25 @@ inline PlayerInputBindings parsePlayerInputBindings(const nlohmann::json& value)
     if (bindings.interact_mouse_button != 0 &&
         bindings.interact_mouse_button == bindings.look_mouse_button) {
         throw std::invalid_argument("interact_mouse and look_mouse cannot share a mouse button");
+    }
+
+    // A profile saved before an action existed (jump/crouch, 2026-12-08) keeps its
+    // explicit keys; the new action's default yields any key the profile already uses.
+    std::array<bool, SDL_NUM_SCANCODES> explicit_used{};
+    for (size_t i = 0; i < bindings.keys.size(); ++i) {
+        if (explicit_action[i]) {
+            for (const auto code : bindings.keys[i]) {
+                explicit_used[code] = true;
+            }
+        }
+    }
+    for (size_t i = 0; i < bindings.keys.size(); ++i) {
+        if (!explicit_action[i]) {
+            auto& keys = bindings.keys[i];
+            keys.erase(std::remove_if(keys.begin(), keys.end(),
+                                      [&](SDL_Scancode code) { return explicit_used[code]; }),
+                       keys.end());
+        }
     }
 
     std::array<bool, SDL_NUM_SCANCODES> used{};

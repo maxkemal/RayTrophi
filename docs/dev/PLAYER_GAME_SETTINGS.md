@@ -170,3 +170,21 @@ unchanged target size and the instant option. `tests/balloon_birth_animation_tes
 covers curve bounds/endpoints, positive scales, damping and invalid inputs; it is
 provided for user-run C++ testing and was not compiled by Codex. Visually inspect
 normal/gold balloons, click picking while tiny, repeated respawns and the birth slider.
+
+## 2026-12-08 — Live paint amount, burst speed and lifetimes (zero-rebuild)
+
+Four balloon/particle tuning controls live under **Game settings → Balloons & Physics**
+(`PlayerOperatorGameUI.cpp`, `PaintPlayerSettings.cpp` — note `PaintPlayerSettings.cpp` is
+part of the local-only `.gitignore`'d paint module):
+
+| Control | Key | Range / default | Delivery |
+|---|---|---|---|
+| Paint amount | `particles_per_balloon` | `300..max_particles_per_balloon` (desktop discrete/iGPU slider `2400`, iGPU startup `1200`, Android `1200` / startup `700`) | Live `paint.wet_demo` `paint_amount` (`< 1 ms`, no demo/raster rebuild) |
+| Burst speed / intensity | `burst_speed` | `0.40..2.00x`, default `1.00x` (`Calm 0.85x`, `Balanced 1.00x`, `Lively 1.20x`) | Live `paint.wet_demo` `burst_tuning` (`< 1 ms`, no rebuild) |
+| Paint drop lifetime | `drop_lifetime` | `1.0..6.0 s`, default `3.0 s` (hits still die immediately on surface contact) | Live `paint.wet_demo` `burst_tuning` (`< 1 ms`, no rebuild) |
+| Confetti lifetime | `confetti_lifetime` | `1.5..10.0 s`, default `4.5 s` | Live `paint.wet_demo` `burst_tuning` (`< 1 ms`, no rebuild) |
+
+None of these four fields trigger `rebuild_demo = true`; changing them never destroys/recreates
+raster geometry or texture pages and avoids `waitIdle/vkDeviceWaitIdle` resets. All four persist
+in the per-scene `player_game_settings.json` profile when **Save** is clicked and work identically
+through UI, scripting (`rt.player.operator`), and external IPC (`game.settings.apply` / `save`).

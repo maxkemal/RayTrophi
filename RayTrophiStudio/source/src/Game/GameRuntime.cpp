@@ -11,7 +11,7 @@
 #include "Game/HudCanvas.h"
 #include "Game/InteractionTargetScorer.h"
 #include "Camera.h"
-#include "Core/PlayerThirdPersonController.h"
+#include "Core/PlayerCharacterController.h"
 #include "Game/GameDesign.h"
 #include "Game/InputMap.h"
 #include "Transform.h"
@@ -259,6 +259,7 @@ struct InteractionQuery {
 struct StudioPlayerState {
     std::weak_ptr<Camera> camera;
     Vec3 eye, target, up;
+    float vfov = 45.0f, fov = 45.0f;   // first-person play overrides the FOV
     std::string character;
     rtapi::AnimPlaybackInfo animation;
     bool has_animation = false;
@@ -362,7 +363,7 @@ void resetRuntime() {
     previous_session.reset();
     resetDoors();
 #ifndef RT_PLAYER
-    AppRuntime::thirdPersonController().reset();
+    AppRuntime::characterController().reset();
     // Project replacement may run on the loading thread. Release SDL capture
     // on the next Studio frame, leaving no references into the old scene.
     const bool captured = studio_player.relative_mouse;
@@ -388,8 +389,8 @@ void resetRuntime() {
 }
 
 void loadPlayerController(const std::string& project_path) {
-    const auto& authored = Game::authoredThirdPersonController();
-    auto& controller = AppRuntime::thirdPersonController();
+    const auto& authored = Game::authoredCharacterController();
+    auto& controller = AppRuntime::characterController();
     // A queued scene.load may carry a spawn position for the player (one shot).
     const auto with_spawn_override = [](nlohmann::json config) {
         float position[3];
@@ -399,7 +400,7 @@ void loadPlayerController(const std::string& project_path) {
         return config;
     };
     if (!authored.is_null()) {
-        controller.configure(AppRuntime::parseThirdPersonConfig(with_spawn_override(authored)));
+        controller.configure(AppRuntime::parseCharacterControllerConfig(with_spawn_override(authored)));
         return;
     }
     if (!project_path.empty()) {
@@ -408,7 +409,7 @@ void loadPlayerController(const std::string& project_path) {
         sidecar += ".controller.json";
         if (std::filesystem::exists(sidecar)) {
             std::ifstream stream(sidecar);
-            controller.configure(AppRuntime::parseThirdPersonConfig(
+            controller.configure(AppRuntime::parseCharacterControllerConfig(
                 with_spawn_override(nlohmann::json::parse(stream))));
             return;
         }
@@ -417,12 +418,12 @@ void loadPlayerController(const std::string& project_path) {
 }
 
 bool preparePlayerController(SceneData& scene) {
-    return scene.camera && AppRuntime::thirdPersonController().prepare(scene, *scene.camera);
+    return scene.camera && AppRuntime::characterController().prepare(scene, *scene.camera);
 }
 
-AppRuntime::PlayerThirdPersonChanges tickPlayerController(SceneData& scene, float dt) {
-    return scene.camera ? AppRuntime::thirdPersonController().tick(dt, *scene.camera)
-                        : AppRuntime::PlayerThirdPersonChanges{};
+AppRuntime::CharacterControllerChanges tickPlayerController(SceneData& scene, float dt) {
+    return scene.camera ? AppRuntime::characterController().tick(dt, *scene.camera)
+                        : AppRuntime::CharacterControllerChanges{};
 }
 
 InteractionTarget pickInteractionTarget(SceneData& scene, const JoltWorld& collision,
@@ -499,7 +500,7 @@ bool activateDoor(SceneData& scene, const InteractionTarget& target) {
 } // namespace detail
 
 void drawPlayerInteractionHint(const Camera& camera) {
-    const auto& target = AppRuntime::thirdPersonController().interactionTarget();
+    const auto& target = AppRuntime::characterController().interactionTarget();
     if (!target || !ImGui::GetCurrentContext()) {
         return;
     }
@@ -541,7 +542,7 @@ bool consumeStudioPlaytestStep() {
 
 void releaseStudioPlaytestInput(bool clear_virtual) {
     releaseStudioMouse();
-    auto& controller = AppRuntime::thirdPersonController();
+    auto& controller = AppRuntime::characterController();
     controller.clearInput();
     controller.setSuspended(true);
     if (clear_virtual) {
@@ -552,7 +553,7 @@ void releaseStudioPlaytestInput(bool clear_virtual) {
 bool prepareStudioPlayer(SceneData& scene, const std::string& project_path, std::string& error) {
     try {
         loadPlayerController(project_path);
-        const auto& config = AppRuntime::thirdPersonController().config();
+        const auto& config = AppRuntime::characterController().config();
         if (!config.enabled) {
             return true;
         }
@@ -564,6 +565,8 @@ bool prepareStudioPlayer(SceneData& scene, const std::string& project_path, std:
         studio_player.eye = scene.camera->lookfrom;
         studio_player.target = scene.camera->lookat;
         studio_player.up = scene.camera->vup;
+        studio_player.vfov = scene.camera->vfov;
+        studio_player.fov = scene.camera->fov;
         studio_player.character = config.character;
         studio_player.has_animation = rtapi::getAnimPlayback(
             config.character, 0, studio_player.animation).ok;
@@ -579,7 +582,7 @@ bool prepareStudioPlayer(SceneData& scene, const std::string& project_path, std:
             g_camera_dirty = true;
             return true;
         }
-        error = "Playtest third-person setup: missing actor, clips or collision meshes";
+        error = "Playtest character controller setup: missing actor, clips or collision meshes";
     } catch (const std::exception& exception) {
         error = exception.what();
     }
@@ -591,17 +594,19 @@ void stopStudioPlayer(SceneData& scene) {
     releaseStudioMouse();
     releasePhysicsEventTap();
     g_gpu_refit_pending |= resetDoors();
-    AppRuntime::thirdPersonController().configure({});
+    AppRuntime::characterController().configure({});
     if (auto camera = studio_player.camera.lock()) {
         camera->lookfrom = studio_player.eye;
         camera->lookat = studio_player.target;
         camera->vup = studio_player.up;
+        camera->vfov = studio_player.vfov;
+        camera->fov = studio_player.fov;
         camera->update_camera_vectors();
         camera->markDirty();
         g_camera_dirty = true;
         g_gpu_refit_pending = true;
     }
-    if (studio_player.animation_replaced) {
+    if (studio_player.animation_replaced && !studio_player.character.empty()) {
         if (studio_player.has_animation &&
             (studio_player.animation.playing || studio_player.animation.paused) &&
             !studio_player.animation.clip.empty()) {
@@ -633,7 +638,7 @@ void stopStudioPlayer(SceneData& scene) {
 }
 
 bool routeStudioPlaytestInput(const SDL_Event& event, bool blocked) {
-    auto& controller = AppRuntime::thirdPersonController();
+    auto& controller = AppRuntime::characterController();
     if (!playtestActive()) {
         return false;
     }
@@ -732,7 +737,7 @@ bool routeStudioPlaytestInput(const SDL_Event& event, bool blocked) {
 }
 
 bool tickStudioPlayer(SceneData& scene, float dt, bool blocked) {
-    auto& controller = AppRuntime::thirdPersonController();
+    auto& controller = AppRuntime::characterController();
     if (!playtestActive()) {
         releaseStudioMouse();
         return false;
@@ -789,7 +794,7 @@ bool tickStudioPlayer(SceneData& scene, float dt, bool blocked) {
     controller.setSuspended(false);
     if (blocked) {
         releaseStudioMouse();
-    } else if (controller.config().mouse_look_without_button && !studio_player.relative_mouse) {
+    } else if (controller.wantsRelativeMouse() && !studio_player.relative_mouse) {
         studio_player.relative_mouse = SDL_SetRelativeMouseMode(SDL_TRUE) == 0;
     }
     studio_player.elapsed += std::clamp(dt, 0.0f, 0.25f);
@@ -800,16 +805,16 @@ bool tickStudioPlayer(SceneData& scene, float dt, bool blocked) {
 }
 
 bool studioPlayerOwnsCamera() {
-    return playtestActive() && !playtest().ejected && AppRuntime::thirdPersonController().ready();
+    return playtestActive() && !playtest().ejected && AppRuntime::characterController().ready();
 }
 
 bool studioPlayerOwnsInteraction() {
-    const auto& controller = AppRuntime::thirdPersonController();
+    const auto& controller = AppRuntime::characterController();
     return studioPlayerOwnsCamera() && controller.config().reach_distance > 0.0f;
 }
 
 float studioPlayerAnimationTime(float timeline_time) {
-    if (!playtestActive() || !AppRuntime::thirdPersonController().ready()) {
+    if (!playtestActive() || !AppRuntime::characterController().ready()) {
         return timeline_time;
     }
     if (!studio_player.animation_started) {
@@ -929,14 +934,14 @@ void tickRuntime(SceneData &scene, double dt) {
             if (!Game::trace().active()) {
                 return;
             }
-            const auto &tpc = AppRuntime::thirdPersonController();
+            const auto &tpc = AppRuntime::characterController();
             const Vec3 *feet = tpc.ready() ? &tpc.position() : nullptr;
             const bool virtual_active = tpc.ready() && tpc.hasVirtualInput();
             Game::trace().endFrame(runtime_clock_s, dt, feet, virtual_active);
         }
     } trace_scope{clamped_dt};
 
-    const auto &controller = AppRuntime::thirdPersonController();
+    const auto &controller = AppRuntime::characterController();
     const Vec3 *player_feet = controller.ready() ? &controller.position() : nullptr;
 
     std::vector<Event> v2_emitted;

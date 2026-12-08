@@ -68,17 +68,17 @@ def main():
 
         project = Path(ipc.call("project.path"))
         saved = json.loads(project.read_text(encoding="utf-8-sig"))
-        saved_bindings = saved["game_design"]["third_person_controller"]["input_bindings"]
+        saved_bindings = saved["game_design"]["character_controller"]["input_bindings"]
         assert saved_bindings["forward"] == ["J"] and saved_bindings["interact"] == ["L"]
         assert saved_bindings["interact_mouse"] == "middle", saved_bindings
-        profile = game("controller.status")["third_person_controller"]
+        profile = game("controller.status")["character_controller"]
         for action, binding in saved_bindings.items():
             assert profile["input_bindings"][action] == binding, (action, binding)
 
         if not args.player and not ipc.call("game.playtest", operation="status")["active"]:
             playtest = ipc.call("game.playtest", operation="start")
             started_here = playtest["active"]
-            assert started_here and playtest["third_person_ready"], playtest
+            assert started_here and playtest["character_ready"], playtest
 
         status = game("interaction.status")
         assert status["ready"] and len(status["targets"]) == 1, status
@@ -106,9 +106,36 @@ def main():
         def camera_target():
             return ipc.call("camera.get")["target"]
 
-        origin = camera_target()
+        # The door opens mid-reach: the reach animation (and the camera following it) keeps
+        # moving for up to reach_duration after the door matrix first changes. Measuring W
+        # from a moving origin failed intermittently, so wait for the camera to rest first.
+        def camera_at_rest():
+            a = camera_target()
+            time.sleep(.25)
+            b = camera_target()
+            return b if math.dist(a, b) < .01 else None
+
+        def snapshot():
+            cam = ipc.call("camera.get")
+            s = ipc.call("game.input_inject", status_only=True)
+            return {"target": cam["target"], "eye": cam["position"], "feet": s["position"],
+                    "yaw": s.get("yaw_deg"), "on_ground": s.get("on_ground"),
+                    "velocity": s.get("velocity"), "suspended": s.get("suspended")}
+
+        origin = wait_for("camera at rest after the door reach", camera_at_rest)
+        w_before = snapshot()
         press(0x11, .55)  # W
-        assert math.dist(origin, camera_target()) < .08, "The old W binding moved the character"
+        w_after = snapshot()
+        if math.dist(origin, w_after["target"]) >= .08:
+            # Tell apart "W drove the character" (feet moved) from "only the camera moved"
+            # (rig/collision/editor navigation): the assert alone cannot.
+            print("W diagnostics:", file=sys.stderr)
+            for key in ("target", "eye", "feet"):
+                print(f"  {key}: moved {math.dist(w_before[key], w_after[key]):.3f} m "
+                      f"{w_before[key]} -> {w_after[key]}", file=sys.stderr)
+            for key in ("yaw", "on_ground", "velocity", "suspended"):
+                print(f"  {key}: {w_before[key]} -> {w_after[key]}", file=sys.stderr)
+        assert math.dist(origin, w_after["target"]) < .08, "The old W binding moved the character"
         press(0x24, .55)  # J
         wait_for("character moved with J", lambda: math.dist(origin, camera_target()) > .15)
         tested = "middle click opened; left click was inactive" if args.pointer else "L opened; E was inactive"

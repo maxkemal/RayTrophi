@@ -414,3 +414,55 @@ Greaseball kaydının orijinal WAV'ı edinilirse önceki 29. saniye ötüşü
 Sahne ses kimlikleri AudioService'in sayacından alınır. Kurucu,
 `audio_asset_<sayı>` ve `audio_source_<sayı>` biçimlerini kullanır ve
 dağıtım ayarındaki kuş sesi referansını da günceller.
+
+## 2026-12-08 — iGPU optimizasyonu, fiziksel patlama dağılımı ve canlı ayarlar
+
+> **Git / yerel modül sınırı:** Balon Boyama Odası C++ modülü (`.gitignore`:
+> `include/Paint/Balloon*.h`, `src/Paint/Balloon*.cpp`, `src/Paint/PaintPlayerSettings.cpp` vb.)
+> **GitHub'da değildir**, yalnızca yerel çalışma ağacında bulunur. Aşağıdaki motor/shader/UI
+> iyileştirmeleri ise ortak GitHub deposundadır ve `LocalBalloonModule.h` koşuluyla modülsüz
+> derlemeyi kırmaz.
+
+### Canlı doğrulanan performans kazanımları (2026-12-08)
+- **RTX 3060:** 750 Hz CPU/GPU kaçakları temizlendi (`820 → 910 max FPS`, `380 → 480 min FPS`).
+- **AMD A10 + Radeon R5 iGPU:** Patlama anındaki `4–5 FPS` düşüşü giderildi; **yüzey normal
+  haritaları (`surface_normal_maps`) açıkken bile FPS düşüşü olmadan** akıcı çalışır.
+- **Ortak motor / shader (GitHub'da):**
+  - `shaders/paint_wet.comp` (`MODE_RESET_LIST=11`..`MODE_RESOLVE_LIST=17`): `STAMP`/`TICK`/`RESOLVE`
+    için 3B AABB damga kırpmalı indirect karo sıkıştırması; iGPU bütçesi (`12/8 Hz` `TICK/RESOLVE`,
+    masaüstü iGPU'da her parçacık adımında damgalama + `4096` olay / Android `60 Hz` + `512` olay,
+    `512px` tavan, `2.5 s` kapsam, masaüstü iGPU `12 s` / Android `4.5 s` ıslak ömür); kademeli
+    mipmap üretimi ve erken çıkışta `step_clock` düzeltmesi.
+  - `shaders/sim_particle_collide.comp`: SDF çarpışmasında `GpuCollider` yazmaç önbelleklemesi
+    (`65 → 1` yükleme) + `Die` modunda erken çıkış.
+  - `VulkanBackend.cpp` / `RuntimeFrameStep.cpp` / `VulkanViewportBackend.cpp`: düşük güçlü GPU
+    tespiti (cihaz türü + `Radeon R5` vb. ad listesi); masaüstü IMR iGPU'larda `depth_prepass`
+    açık kalır (yalnız mobil TBDR GPU'larda atlanır).
+  - `ParticleColliderCache` backoff (`250 ms` statik / `16 ms` dinamik), `AudioAuthoring` 60 Hz
+    süzgeci, gölge hash optimizasyonu, `FluidSpherePushConstants` tek seferlik uyarı.
+- **Yerel balon modülü (`.gitignore`, GitHub dışı):**
+  - `BalloonPaintDemo.cpp`: `pushBalloonTransform` kare başına tek toplu senkronizasyon,
+    `tickBalloonEffects` / `soft_body` 60/30 Hz, `prepare()` içinde `waitForCompletion()`.
+  - `BalloonParkBirds/Butterflies/Life/GiftBox.cpp`: 60/30 Hz dönüşüm süzgeci ve değişmeyen poz
+    atlama.
+  - `BalloonEffects.cpp`: `BalloonConfetti` GPU (`Auto`), `kEnableBalloonSparkles = false`,
+    iGPU'da `BalloonDropGhosts` 56-tap CPU `ObjectMeshSDF` yerine zemin+OBB kullanır.
+  - `BalloonPlayerDefaults.h`: `effectiveMaxParticlesPerBalloon()` masaüstü iGPU açılış `1200`
+    (Android `700`), `effectiveMaxParticlesPerBalloonSlider()` sürgü tavanı tüm masaüstü GPU'larda
+    `2400` (Android `1200`).
+
+### Fiziksel patlama dağılımı (`Paint::balloonBurstPattern`, yerel modül)
+- Yönlendirilmemiş patlamalarda yırtılma yönü (`weightedTear`) ağırlıklı olarak yana ve aşağı
+  bakar; yukarı fırlama (`v.y > 0`) damla şeritlerinde `0.24×`, ince spreyde `0.30×`, yoğun boya
+  öbeklerinde `0.10×` ile sönümlenir (duvara/tavana doğru ezilme hariç).
+- Yoğun boya öbeklerinin payı (`2–4` öbek, `%4–8`) artırıldı; yoğun öbeklere ve yırtılma tarafındaki
+  kümelere ek aşağı yerçekimi momentumu verilerek gerçek sıvı boya gibi hızla yüzeye düşmesi
+  sağlandı.
+
+### Sıfır-yeniden-kurulumlu canlı komutlar (`paint.wet_demo`)
+- **`paint_amount`:** `{"particles_per_balloon": 300..2400}` — demoyu/rasterı/TexturePages'i
+  yeniden kurmadan `< 1 ms` içinde canlı günceller (yalnız kapasite yetersizse `waitForCompletion` +
+  `reserve` yapar; `waitIdle/vkDeviceWaitIdle` çökmesi kapalıdır).
+- **`burst_tuning`:** `{"burst_speed": 0.4..2.0, "drop_lifetime": 1.0..6.0, "confetti_lifetime": 1.5..10.0}`
+  — patlama hız çarpanını (varsayılan `1.0`), havadaki damla ömrünü (varsayılan `3.0 s`) ve
+  konfeti ömrünü (varsayılan `4.5 s`) `< 1 ms` içinde canlı günceller.

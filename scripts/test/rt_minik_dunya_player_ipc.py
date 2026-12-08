@@ -36,15 +36,15 @@ def main():
         if args.authored_controller:
             assert not path.with_suffix(".rtp.controller.json").exists(), path
             expected = json.loads(path.read_text(encoding="utf-8-sig"))[
-                "game_design"]["third_person_controller"]
+                "game_design"]["character_controller"]
             profile = player.call("game.session", operation="controller.status")
-            assert profile["third_person_controller"] == expected, profile
+            assert profile["character_controller"] == expected, profile
         state = until(lambda: (
             state if (state := player.call("agent.get_state_summary")["runtime"])["scene_ready"]
             else None
         ))
         if not args.scene_only:
-            assert state["third_person"]["enabled"] and state["third_person"]["ready"], state
+            assert state["character_controller"]["enabled"] and state["character_controller"]["ready"], state
             until(lambda: player.call("agent.get_state_summary")["runtime"]
                   ["animation_skin_sync_calls"] > state["animation_skin_sync_calls"])
 
