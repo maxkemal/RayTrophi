@@ -1,0 +1,489 @@
+--- a/RayTrophiStudio/source/shaders/sim_matter_p2g_fused.glsl
++++ b/RayTrophiStudio/source/shaders/sim_matter_p2g_fused.glsl
+@@ -80,7 +80,15 @@
+ const int kBlock = 4;
+ const int kTile = 9;
+ const int kTileNodes = kTile * kTile * kTile;
+-shared float tile[3 * 3 * kTileNodes];   // [field: momentum, weight, stress][component][node]
++#ifdef P2G_SPLIT_MOMENTUM
++// One extra XYZ momentum tile. Alternate 32-lane groups write to different
++// replicas; weight and the separate FLIP stress field use the primary tile.
++const int kMomentumReplicaOffset = 3 * 3 * kTileNodes;
++#define P2G_TILE_VALUES (kMomentumReplicaOffset + 3 * kTileNodes)
++#else
++#define P2G_TILE_VALUES (3 * 3 * kTileNodes)
++#endif
++shared float tile[P2G_TILE_VALUES];  // [field: momentum, weight, stress, replica][axis][node]
+ ivec3 g_tile_lo;
+ #endif
+ 
+@@ -224,7 +232,15 @@
+     if (field == 2 && (pc.flags & 1u) == 0u) field = 0;  // stress into the momentum (addStress)
+     ivec3 l = ivec3(x, y, z) - g_tile_lo;
+     if (all(greaterThanEqual(l, ivec3(0))) && all(lessThan(l, ivec3(kTile)))) {
++#ifdef P2G_SPLIT_MOMENTUM
++        int slot = (field * 3 + c) * kTileNodes + l.x + kTile * (l.y + kTile * l.z);
++        if (field == 0 && (gl_LocalInvocationID.x & 32u) != 0u) {
++            slot += kMomentumReplicaOffset;
++        }
++        atomicAdd(tile[slot], v);
++#else
+         atomicAdd(tile[(field * 3 + c) * kTileNodes + l.x + kTile * (l.y + kTile * l.z)], v);
++#endif
+         return;
+     }
+     int f = faceIndex(c, x, y, z);
+@@ -298,7 +314,7 @@
+     ivec3 bc = ivec3(int(b) % pc.bx, (int(b) / pc.bx) % pc.by, int(b) / (pc.bx * pc.by));
+     g_tile_lo = bc * kBlock - ivec3(2);
+     uint t = gl_LocalInvocationID.x;
+-    for (uint i = t; i < uint(3 * 3 * kTileNodes); i += 256u) tile[i] = 0.0;
++    for (uint i = t; i < uint(P2G_TILE_VALUES); i += 256u) tile[i] = 0.0;
+     barrier();
+     // Linear walk. A strided permutation (k = m * P mod n) was measured 9 %
+     // SLOWER (1M snow 1011 -> 1101 ms, 2026-11-11): it scatters the global
+@@ -307,6 +323,11 @@
+     barrier();
+     for (uint i = t; i < uint(3 * 3 * kTileNodes); i += 256u) {
+         float value = tile[i];
++#ifdef P2G_SPLIT_MOMENTUM
++        if (i < uint(3 * kTileNodes)) {
++            value += tile[kMomentumReplicaOffset + int(i)];
++        }
++#endif
+         if (value == 0.0) continue;
+         int slot = int(i) / kTileNodes;
+         int field = slot / 3, c = slot % 3;
+--- a/RayTrophiStudio/source/shaders/compile_sim_shaders.bat
++++ b/RayTrophiStudio/source/shaders/compile_sim_shaders.bat
+@@ -57,7 +57,7 @@
+ for %%k in (
+     sim_sparse_grid_map_clear sim_sparse_grid_map_seed sim_sparse_grid_retire sim_sparse_grid_remap
+     sim_sparse_mac_clear sim_sparse_mac_mark sim_sparse_mac_indirect sim_sparse_mac_reset sim_sparse_mac_normalize sim_sparse_mac_publish sim_sparse_mac_capture sim_sparse_mac_gather sim_sparse_mac_p2g sim_sparse_mac_matter_p2g sim_sparse_mac_g2p sim_sparse_mac_matter_g2p sim_sparse_mac_zero_faces sim_sparse_mac_matter_zero_faces sim_sparse_mac_matter_liquid_wall sim_sparse_mac_divergence sim_sparse_mac_divergence_var sim_sparse_mac_divergence_porous sim_sparse_mac_subtract_gradient sim_sparse_mac_subtract_gradient_var sim_sparse_mac_capture_compact sim_sparse_mac_solid_weights sim_sparse_mac_advect sim_sparse_mac_matter_advect sim_sparse_mac_viscosity_capture sim_sparse_mac_viscosity_sweep sim_sparse_mac_viscosity_pcg
+-    sim_matter_p2g sim_matter_g2p sim_matter_stress_update sim_matter_stress_p2g sim_matter_settle sim_matter_advect sim_matter_occupancy sim_matter_liquid_drag sim_sparse_mac_matter_liquid_drag sim_matter_copy sim_matter_clear sim_matter_mpm_pressure_reaction sim_matter_mpm_porosity sim_matter_p2g_fused sim_matter_p2g_fused_clustered sim_matter_p2g_block sim_matter_p2g_block_sort sim_matter_p2g_clustered sim_matter_stress_p2g_clustered sim_sparse_mac_matter_mpm_porosity sim_matter_zero_faces sim_matter_liquid_wall sim_matter_mpm_boundary sim_collider_bvh_query sim_matter_mpm_particle_contact sim_matter_pores
++    sim_matter_p2g sim_matter_g2p sim_matter_stress_update sim_matter_stress_p2g sim_matter_settle sim_matter_advect sim_matter_occupancy sim_matter_liquid_drag sim_sparse_mac_matter_liquid_drag sim_matter_copy sim_matter_clear sim_matter_mpm_pressure_reaction sim_matter_mpm_porosity sim_matter_p2g_fused sim_matter_p2g_fused_clustered sim_matter_p2g_block sim_matter_p2g_block_split_momentum sim_matter_p2g_block_sort sim_matter_p2g_clustered sim_matter_stress_p2g_clustered sim_sparse_mac_matter_mpm_porosity sim_matter_zero_faces sim_matter_liquid_wall sim_matter_mpm_boundary sim_collider_bvh_query sim_matter_mpm_particle_contact sim_matter_pores
+ ) do (
+     glslc "%SHADER_DIR%%%k.comp" -o "%SHADER_DIR%%%k.spv" --target-env=vulkan1.2
+     if errorlevel 1 exit /b 1
+--- a/RayTrophiStudio/source/src/Physics/Fluid/FluidGpuP2G.inl
++++ b/RayTrophiStudio/source/src/Physics/Fluid/FluidGpuP2G.inl
+@@ -71,6 +71,20 @@
+     // RT_P2G_BLOCK_OFF in the environment forces the plain scatter: the A arm
+     // of a parity run on the same device (the fallback must stay correct anyway).
+     static bool s_block_refused = std::getenv("RT_P2G_BLOCK_OFF") != nullptr;
++    static const bool split_momentum = [] {
++        const char* value = std::getenv("RT_P2G_SPLIT_MOMENTUM");
++        return value && value[0] == '1' && value[1] == '\0';
++    }();
++    // Preserve existing timing keys for callers outside a phase breakdown run.
++    static const bool split_phase_timing = [] {
++        const char* value = std::getenv("RT_P2G_PHASE_TIMING");
++        return value && value[0] == '1' && value[1] == '\0';
++    }();
++    static constexpr const char* phase_labels[] = {
++        "sim_matter_p2g_fused.clear",
++        "sim_matter_p2g_fused.scatter",
++        "sim_matter_p2g_fused.normalize",
++    };
+     const auto block_scatter = [&]() -> int {  // 1 done, 0 refused, -1 failed
+         if (s_block_refused) return 0;
+         constexpr int kBlock = 4;
+@@ -129,7 +143,6 @@
+         block_bindings[19] = s_meta;
+         block_bindings[20] = s_items;
+         ComputeDispatch block_command;
+-        block_command.kernel = "sim_matter_p2g_block";
+         block_command.buffers = block_bindings;
+         block_command.buffer_count = 21;
+         block_command.constants = &block;
+@@ -137,6 +150,13 @@
+         constexpr uint32_t kMaxGroups = 65535;
+         block_command.groups.groups_x = static_cast<uint32_t>(std::min<uint64_t>(blocks, kMaxGroups));
+         block_command.groups.groups_y = static_cast<uint32_t>((blocks + kMaxGroups - 1) / kMaxGroups);
++        if (split_momentum) {
++            block_command.kernel = "sim_matter_p2g_block_split_momentum";
++            if (compute.dispatch(block_command)) {
++                return 1;
++            }
++        }
++        block_command.kernel = "sim_matter_p2g_block";
+         if (!compute.dispatch(block_command)) {
+             // The kernel refuses before recording anything when the device
+             // lacks shared float atomics: the sort's output is just unused.
+@@ -154,6 +174,7 @@
+         }
+         command.groups = FluidGpuDispatch::groups256(
+             pass == 1 ? static_cast<uint32_t>(particle_count) : faces);
++        command.timing_label = split_phase_timing ? phase_labels[pass] : nullptr;
+         if (!compute.dispatch(command)) return false;
+     }
+     return true;
+--- a/RayTrophiStudio/source/src/Device/SimulationComputeVulkan.cpp
++++ b/RayTrophiStudio/source/src/Device/SimulationComputeVulkan.cpp
+@@ -1115,6 +1115,7 @@
+   bool m_clustered_p2g = false; // P2G kernels loaded in the clustered variant
+   bool m_has_shared_float_atomics = false; // gates sim_matter_p2g_block
+   bool m_has_shader_float64 = false;
++  uint32_t m_maxComputeSharedMemorySize = 0;
+ 
+   // Persistent staging + copy command buffer (see stagingReserve /
+   // submitCopyImmediate). Direction-split: the upload staging prefers
+@@ -1267,6 +1268,7 @@
+     m_descLayouts[0] = VK_NULL_HANDLE;
+     VkPhysicalDeviceProperties properties{};
+     vkGetPhysicalDeviceProperties(m_physDevice, &properties);
++    m_maxComputeSharedMemorySize = properties.limits.maxComputeSharedMemorySize;
+ #ifdef RT_PLAYER
+     m_maxSpirvVersion =
+         properties.apiVersion >= VK_API_VERSION_1_3 ? 0x00010600u : 0x00010500u;
+@@ -1314,10 +1316,19 @@
+                               VK_ERROR_FEATURE_NOT_PRESENT);
+       return false;
+     }
+-    if (kernelName == "sim_matter_p2g_block" && !m_has_shared_float_atomics) {
++    const bool splitMomentum = kernelName == "sim_matter_p2g_block_split_momentum";
++    if (!m_has_shared_float_atomics &&
++        (kernelName == "sim_matter_p2g_block" || splitMomentum)) {
+       traceSimulationPipeline(
+           "module.shared_float_atomic_add_not_supported_on_this_GPU",
+           kernelName, spvPath, spv, VK_ERROR_FEATURE_NOT_PRESENT);
++      return false;
++    }
++    // Keep in sync with sim_matter_p2g_fused.glsl: four XYZ tiles of 9^3 floats.
++    constexpr uint32_t kSplitMomentumSharedBytes = 4 * 3 * 9 * 9 * 9 * sizeof(float);
++    if (splitMomentum && m_maxComputeSharedMemorySize < kSplitMomentumSharedBytes) {
++      traceSimulationPipeline("module.shared_memory_limit", kernelName, spvPath,
++                              spv, VK_ERROR_FEATURE_NOT_PRESENT);
+       return false;
+     }
+ #ifdef RT_PLAYER
+@@ -1673,6 +1684,8 @@
+         // Shared-memory block P2G + its per-substep block sort (S5,
+         // 2026-11-11).
+         {"sim_matter_p2g_block", "sim_matter_p2g_block.spv", 21, 64},
++        {"sim_matter_p2g_block_split_momentum",
++         "sim_matter_p2g_block_split_momentum.spv", 21, 64},
+         {"sim_matter_p2g_block_sort", "sim_matter_p2g_block_sort.spv", 5, 64},
+         {"sim_matter_mpm_porosity", "sim_matter_mpm_porosity.spv", 14, 32},
+         {"sim_sparse_mac_matter_mpm_porosity",
+--- a/RayTrophiStudio/compile_shaders.ps1
++++ b/RayTrophiStudio/compile_shaders.ps1
+@@ -167,6 +167,7 @@
+                 'sim_particle_ballistic.comp', 'sim_particle_spawn.comp',
+                 'sim_particle_collide.comp', 'sim_particle_force_integrate.comp',
+                 'sim_collider_bvh_query.comp', 'paint_wet.comp',
++                'sim_matter_p2g_block_split_momentum.comp',
+                 'material_preview_ibl.comp', 'material_preview_volume_shadow.comp',
+                 'raster_cull.comp', 'raster_taa.comp', 'raster_fsr_inputs.comp',
+                 'reflection_trace.comp',
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/sim_matter_p2g_block_split_momentum.comp
+@@ -0,0 +1,5 @@
++#version 450
++#extension GL_GOOGLE_include_directive : require
++#define P2G_BLOCK
++#define P2G_SPLIT_MOMENTUM
++#include "sim_matter_p2g_fused.glsl"
+--- /dev/null
++++ b/scripts/test/rt_compare_p2g_accumulators.py
+@@ -0,0 +1,300 @@
++"""Compare baseline P2G accumulation with split-momentum accumulation.
++
++Run from a separate terminal while Studio is paused, using the same disposable
++empty scene for each capture.  Baseline uses ``RT_P2G_SPLIT_MOMENTUM`` unset
++(or ``0``); the candidate uses ``RT_P2G_SPLIT_MOMENTUM=1``.  Keep
++``RT_P2G_BLOCK_OFF`` unset for both processes and set
++``RT_P2G_PHASE_TIMING=1`` in both processes so clear/normalize labels are
++emitted.  Capture baseline first, then compare:
++
++    python scripts/test/rt_compare_p2g_accumulators.py --variant baseline \\
++        --report baseline.json
++    python scripts/test/rt_compare_p2g_accumulators.py --variant split \\
++        --baseline baseline.json --report split.json
++
++The shared scale fixture measures structured Snow at 100k and 1M particles by
++default.  This helper does not launch Studio or alter process environment
++variables.
++"""
++
++import argparse
++import json
++import math
++import statistics
++import tempfile
++import time
++from pathlib import Path
++
++from rt_ipc import RtIpc
++
++
++VOXEL_SIZE = 0.025
++PARTICLES_PER_CELL = 8
++HEIGHT = 0.30
++DEFAULT_DT = 1.0 / 2400.0
++DEFAULT_COUNTS = (100_000, 1_000_000)
++
++FUSED_CLEAR = "sim_matter_p2g_fused.clear"
++BLOCK_SORT = "sim_matter_p2g_block_sort"
++BASELINE_BLOCK = "sim_matter_p2g_block"
++SPLIT_BLOCK = "sim_matter_p2g_block_split_momentum"
++FUSED_NORMALIZE = "sim_matter_p2g_fused.normalize"
++STAGES = (FUSED_CLEAR, BLOCK_SORT, BASELINE_BLOCK, SPLIT_BLOCK, FUSED_NORMALIZE)
++ROUTES = {"baseline": BASELINE_BLOCK, "split": SPLIT_BLOCK}
++
++
++def checked(call, method, **params):
++    result = call(method, **params)
++    if isinstance(result, dict) and (result.get("ok") is False or "__error" in result):
++        raise RuntimeError(f"{method} failed: {result}")
++    return result
++
++
++def snapshot(call, domain):
++    digest = checked(call, "fluid.state_digest", domain=domain)
++    inventory = checked(call, "fluid.matter_models", domain=domain,
++                        include_transfer=False)
++    rows = inventory.get("models", [])
++    mass = math.fsum(float(row["mass_kg"]) for row in rows)
++    momentum = [math.fsum(float(row["momentum_kg_m_s"][axis]) for row in rows)
++                for axis in range(3)]
++    particles = sum(int(row["particles"]) for row in rows)
++    if particles <= 0 or not math.isfinite(mass) or mass <= 0:
++        raise ValueError("Snow sample has invalid mass or particle count")
++    if not all(math.isfinite(value) for value in momentum):
++        raise ValueError("Snow sample has nonfinite momentum")
++    return {
++        "position_hash": digest.get("position_hash"),
++        "velocity_hash": digest.get("velocity_hash"),
++        "particles": particles,
++        "mass_kg": mass,
++        "momentum_kg_m_s_xyz": momentum,
++    }
++
++
++def timing_rows(timing):
++    return {
++        row["kernel"]: {"ms": float(row["ms"]), "calls": int(row["calls"])}
++        for row in timing.get("kernels", []) if row.get("kernel") in STAGES
++    }
++
++
++def fixture_geometry(count):
++    side = math.sqrt(count / PARTICLES_PER_CELL * VOXEL_SIZE ** 3 / HEIGHT)
++    half = side / 2.0
++    pad = 2.0 * VOXEL_SIZE
++    return ([-half - pad, 0.0, -half - pad],
++            [half + pad, HEIGHT + 0.15, half + pad], half)
++
++
++def measure_scene(call, count, frames, warmup, variant, dt):
++    domain_min, domain_max, half = fixture_geometry(count)
++    domain = f"T_P2G_SPLIT_AB_{count}"
++    route = ROUTES[variant]
++    phases = {"clear": FUSED_CLEAR, "sort": BLOCK_SORT,
++              "accumulate": route, "normalize": FUSED_NORMALIZE}
++    checked(call, "fluid.create_domain", name=domain, type="matter",
++            domain_min=domain_min, domain_max=domain_max,
++            voxel_size=VOXEL_SIZE)
++    try:
++        checked(call, "fluid.set_param", domain=domain, enabled=True,
++                visible=False, backend="vulkan", boundary="closed",
++                default_substance="Snow", thermal_liquid_enabled=False,
++                max_particles=math.ceil(count * 1.25))
++        checked(call, "gas.set_settings", domain=domain,
++                enforce_resource_budget=False)
++        checked(call, "fluid.settle", domain=domain, on_seed=False, request=False)
++        checked(call, "fluid.set_seed_source_settings", domain=domain,
++                settings={"particles_per_cell": PARTICLES_PER_CELL,
++                          "settle": False})
++        checked(call, "fluid.add_seed_source", domain=domain, settings={
++            "name": "StructuredSnow", "enabled": True, "substance": "Snow",
++            "bounds_min": [-half, 0.0, -half],
++            "bounds_max": [half, HEIGHT, half],
++            "velocity": [0.37, -0.11, 0.23],
++        })
++        checked(call, "fluid.apply_seed_sources", domain=domain)
++        checked(call, "timeline.set_frame", frame=0)
++        initial = snapshot(call, domain)
++        if abs(initial["particles"] - count) > 0.05 * count:
++            raise ValueError(f"Seed count {initial['particles']} is outside 5% of {count}")
++
++        checked(call, "perf.set_gpu_kernel_timing", enabled=False)
++        for _ in range(warmup):
++            checked(call, "fluid.step", dt=dt)
++        checked(call, "perf.set_gpu_kernel_timing", enabled=True)
++        checked(call, "perf.gpu_kernel_timings", reset=True)
++        samples = []
++        for step_index in range(frames):
++            started = time.perf_counter()
++            checked(call, "fluid.step", dt=dt)
++            ipc_step_ms = 1000.0 * (time.perf_counter() - started)
++            stats = checked(call, "fluid.step_stats", domain=domain)
++            rows = timing_rows(checked(call, "perf.gpu_kernel_timings", reset=True))
++            if route not in rows:
++                raise ValueError(f"Expected {route} timing at step {step_index}: {rows}")
++            required = (FUSED_CLEAR, BLOCK_SORT, FUSED_NORMALIZE)
++            missing = [name for name in required if name not in rows]
++            if missing:
++                raise ValueError(f"Missing P2G phases at step {step_index}: {missing}")
++            opposite = SPLIT_BLOCK if variant == "baseline" else BASELINE_BLOCK
++            if opposite in rows:
++                raise ValueError(f"Mixed P2G routes at step {step_index}: {rows}")
++            substeps = rows[route]["calls"]
++            if (substeps <= 0 or rows[BLOCK_SORT]["calls"] != 4 * substeps
++                    or rows[FUSED_CLEAR]["calls"] != substeps
++                    or rows[FUSED_NORMALIZE]["calls"] != substeps):
++                raise ValueError(f"Incomplete P2G dispatch sequence at step {step_index}: {rows}")
++            if any(not math.isfinite(row["ms"]) or row["ms"] < 0 for row in rows.values()):
++                raise ValueError("Invalid GPU timestamp")
++            stage_total_ms = math.fsum(row["ms"] for row in rows.values())
++            if stage_total_ms <= 0:
++                raise ValueError("P2G timestamps are missing")
++            samples.append({
++                "step": step_index + 1,
++                "ipc_step_ms": ipc_step_ms,
++                "step_total_ms": stats.get("total_ms"),
++                "p2g_stage_total_ms": stage_total_ms,
++                "p2g_substeps": substeps,
++                "p2g_stages": rows,
++            })
++        return {
++            "target_particles": count,
++            "initial": initial,
++            "final": snapshot(call, domain),
++            "steps": len(samples),
++            "samples": samples,
++            "median_step_total_ms": statistics.median(
++                row["step_total_ms"] for row in samples
++                if isinstance(row["step_total_ms"], (int, float))),
++            "median_p2g_stage_total_ms": statistics.median(
++                row["p2g_stage_total_ms"] for row in samples),
++            "median_p2g_phase_ms": {
++                phase: statistics.median(row["p2g_stages"][label]["ms"] for row in samples)
++                for phase, label in phases.items()
++            },
++        }
++    finally:
++        try:
++            checked(call, "perf.set_gpu_kernel_timing", enabled=False)
++        finally:
++            checked(call, "fluid.remove_domain", domain=domain)
++
++
++def compare(baseline, candidate, mass_rtol, momentum_rtol, momentum_atol):
++    if baseline["variant"] != "baseline" or candidate["variant"] != "split":
++        raise ValueError("Compare one baseline capture with one split capture")
++    for field in ("schema", "dt", "counts", "frames", "warmup"):
++        if baseline[field] != candidate[field]:
++            raise ValueError(f"Incomparable reports differ in {field}")
++    if len(baseline["scenes"]) != len(candidate["scenes"]):
++        raise ValueError("Reports have different numbers of samples")
++    comparisons = []
++    for left, right in zip(baseline["scenes"], candidate["scenes"]):
++        if left["target_particles"] != right["target_particles"]:
++            raise ValueError("Reports have different fixture counts")
++        count = left["target_particles"]
++        initial_same = left["initial"] == right["initial"]
++        steps_same = left["steps"] == right["steps"]
++        substeps_same = ([row["p2g_substeps"] for row in left["samples"]] ==
++                         [row["p2g_substeps"] for row in right["samples"]])
++        a, b = left["final"], right["final"]
++        mass_delta = b["mass_kg"] - a["mass_kg"]
++        momentum_delta = [candidate_value - baseline_value
++                          for baseline_value, candidate_value in zip(
++                              a["momentum_kg_m_s_xyz"], b["momentum_kg_m_s_xyz"])]
++        mass_ok = abs(mass_delta) <= mass_rtol * a["mass_kg"]
++        momentum_ok = all(
++            abs(delta) <= momentum_atol + momentum_rtol * abs(reference)
++            for delta, reference in zip(momentum_delta,
++                                        a["momentum_kg_m_s_xyz"]))
++        particles_same = a["particles"] == b["particles"]
++        comparisons.append({
++            "target_particles": count,
++            "baseline_median_p2g_phase_ms": left["median_p2g_phase_ms"],
++            "split_median_p2g_phase_ms": right["median_p2g_phase_ms"],
++            "baseline_median_p2g_stage_total_ms": left["median_p2g_stage_total_ms"],
++            "split_median_p2g_stage_total_ms": right["median_p2g_stage_total_ms"],
++            "split_over_baseline": right["median_p2g_stage_total_ms"] /
++            left["median_p2g_stage_total_ms"],
++            "mass_delta_kg": mass_delta,
++            "momentum_delta_kg_m_s_xyz": momentum_delta,
++            "same_initial_state": initial_same,
++            "same_particle_count": particles_same,
++            "same_steps": steps_same,
++            "same_p2g_substeps_per_frame": substeps_same,
++            "mass_ok": mass_ok,
++            "momentum_ok": momentum_ok,
++            "pass": (initial_same and particles_same and steps_same and
++                     substeps_same and mass_ok and momentum_ok),
++        })
++    return comparisons
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--variant", required=True, choices=ROUTES)
++    parser.add_argument("--counts", nargs="+", type=int, default=list(DEFAULT_COUNTS))
++    parser.add_argument("--frames", type=int, default=4)
++    parser.add_argument("--warmup", type=int, default=1)
++    parser.add_argument("--dt", type=float, default=DEFAULT_DT)
++    parser.add_argument("--report", type=Path)
++    parser.add_argument("--baseline", type=Path)
++    parser.add_argument("--mass-rtol", type=float, default=5e-5)
++    parser.add_argument("--momentum-rtol", type=float, default=5e-4)
++    parser.add_argument("--momentum-atol", type=float, default=1e-6)
++    args = parser.parse_args()
++    if args.baseline and args.variant != "split":
++        parser.error("--baseline is only valid for the split capture")
++    if args.frames < 1 or args.warmup < 0 or any(count <= 0 for count in args.counts):
++        parser.error("positive counts and frames, nonnegative warmup required")
++    if not math.isfinite(args.dt) or args.dt <= 0:
++        parser.error("dt must be finite and positive")
++    for tolerance in (args.mass_rtol, args.momentum_rtol, args.momentum_atol):
++        if not math.isfinite(tolerance) or tolerance < 0:
++            parser.error("finite and nonnegative tolerances required")
++    report_path = args.report or Path(tempfile.gettempdir()) / f"rt-p2g-{args.variant}.json"
++    if args.baseline and report_path.resolve() == args.baseline.resolve():
++        parser.error("use distinct report files")
++    baseline = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
++    report = {
++        "schema": "rt-p2g-split-momentum-ab/v1",
++        "variant": args.variant,
++        "dt": args.dt,
++        "counts": args.counts,
++        "frames": args.frames,
++        "warmup": args.warmup,
++        "timing_stages": list(STAGES),
++        "scenes": [],
++    }
++    client = RtIpc()
++    try:
++        call = client.call
++        if checked(call, "sim.control_state")["playing"]:
++            raise ValueError("Pause Studio first")
++        if checked(call, "fluid.list_domains")["domains"]:
++            raise ValueError("Use a disposable empty scene")
++        for count in args.counts:
++            row = measure_scene(call, count, args.frames, args.warmup,
++                                args.variant, args.dt)
++            report["scenes"].append(row)
++            print(f"{count}: {row['median_p2g_stage_total_ms']:.3f} ms median P2G",
++                  flush=True)
++        if baseline:
++            report["comparisons"] = compare(
++                baseline, report, args.mass_rtol, args.momentum_rtol,
++                args.momentum_atol)
++            print(json.dumps(report["comparisons"], indent=2), flush=True)
++            if not all(row["pass"] for row in report["comparisons"]):
++                raise ValueError("P2G split-momentum parity failed")
++    except Exception as error:
++        report["error"] = str(error)
++        raise
++    finally:
++        client.close()
++        report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
++        print(f"Saved {report_path}", flush=True)
++
++
++if __name__ == "__main__":
++    main()

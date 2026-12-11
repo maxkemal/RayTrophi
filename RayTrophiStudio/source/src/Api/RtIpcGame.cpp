@@ -5,6 +5,10 @@
 #include "Api/RtApiBlueprint.h"
 #include "Api/RtApiSceneAuthoring.h"
 #include "Api/RtApiGame.h"
+#include "Api/RtApiGameCombat.h"
+#include "Api/RtApiGameEffects.h"
+#include "Api/RtApiGameHazards.h"
+#include "Api/RtApiGamePools.h"
 #include "Api/RtApiLinkedPrefab.h"
 #include "Api/RtApiInputMap.h"
 #include "Api/RtApiGameFlow.h"
@@ -273,6 +277,20 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         });
         return true;
     }
+    if (method == "game.camera_shake") {
+        const auto operation = params.contains("operation") && params.at("operation").is_string()
+            ? params.at("operation").get<std::string>()
+            : std::string("status");
+        const auto config = params.contains("config") && params.at("config").is_object()
+            ? params.at("config")
+            : json::object();
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameCameraShake(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
     if (method == "game.identity") {
         const auto operation = params.value("operation", std::string("status"));
         const auto config = params.value("config", json::object());
@@ -310,6 +328,46 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         output = enqueue([operation, config](UIContext &) {
             json result;
             const auto status = rtapi::gameBlackboardCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.effects") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameEffectsCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.pools") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gamePoolsCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.combat") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameCombatCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.hazards") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameHazardsCommand(operation, config, result);
             return status.ok ? result : json{{"__error", status.error}};
         });
         return true;
@@ -508,7 +566,7 @@ bool dispatchGameIpc(const std::string &method, const json &params,
     }
     if (method == "hud.menu" || method == "hud.apply_template" ||
         method == "hud.configure" || method == "hud.set_widget" ||
-        method == "hud.remove_widget" || method == "hud.clear") {
+        method == "hud.remove_widget" || method == "hud.clear" || method == "hud.animate") {
         const std::string op = method.substr(4);
         output = enqueue([op, params](UIContext &) {
             json result;

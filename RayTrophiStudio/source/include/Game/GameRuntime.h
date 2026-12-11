@@ -38,6 +38,7 @@ InteractionTarget pickInteractionTarget(SceneData& scene,
     const RayTrophiSim::JoltIntegration::JoltWorld& collision, const Vec3& player,
     const Vec3& view_origin, const Vec3& view_direction, float reach);
 bool activateInteractionTarget(SceneData& scene, const InteractionTarget& target);
+nlohmann::json doorStatusJson();
 void drawPlayerInteractionHint(const Camera& camera);
 
 // Studio play test (2026-11-18): Studio runs the room the way the Player does -

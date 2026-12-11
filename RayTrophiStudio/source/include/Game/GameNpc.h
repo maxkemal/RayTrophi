@@ -31,6 +31,9 @@ struct NpcAgentComponent {
     std::string on_spot_event = "npc.spotted";
     std::string on_lose_event = "npc.lost_target";
     std::string on_reach_event = "npc.reached";
+    // Optional weapon (null = unarmed). Normalized by Game::normalizeNpcWeaponJson; the
+    // combat module (GameCombat.h) fires it. Authored.
+    nlohmann::json weapon;
 
     // Runtime-only state (not saved to authored JSON)
     std::string state = "idle";
@@ -58,6 +61,9 @@ void tickNpcAgents(SceneData& scene,
                    std::vector<Event>& emitted);
 
 nlohmann::json npcStatusJson(std::string_view entity_filter = {});
+// World feet position (mesh foot centre) and yaw (rad, forward = (sin, 0, cos)) of an
+// entity's mesh. False when the entity has no mesh transform.
+bool npcWorldPose(SceneData& scene, const std::string& entity_id, Vec3& feet, float& yaw);
 bool setNpcGoal(const std::string& entity_id, const Vec3& goal, std::string& error);
 bool clearNpcGoal(const std::string& entity_id, std::string& error);
 bool setNpcState(const std::string& entity_id, const std::string& state, std::string& error);

@@ -87,6 +87,8 @@ nlohmann::json simRuntimeConfig(const nlohmann::json& patch) {
                        key == "pressure_check_interval" ||
                        key == "max_live_substeps" ||
                        key == "gpu_resident" ||
+                       key == "budget_enforce" ||
+                       key == "max_active_gas_domains" ||
                        key == "reset_to_tier_defaults") {
                 if (key == "reset_to_tier_defaults") {
                     if (!value.is_boolean()) {

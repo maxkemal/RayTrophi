@@ -3,8 +3,8 @@
   python scripts/test/rt_body_proxy_ipc.py --plan            # offline: packet schema only
   python scripts/test/rt_body_proxy_ipc.py --run [--player]  # live, disposable scene
 
-Live needs a prepared mesh balloon demo (paint.wet_demo) in a DISPOSABLE scene: it
-reconfigures the demo (body_controls on, no bob/drift/autostart) and restores it after.
+Live needs a prepared mesh balloon demo (paint.wet_demo) in a DISPOSABLE scene. It
+uses a fresh, still three-balloon layout for each case and restores the authored config.
 Checks, in the note's order (independent and quick first):
   1 input.body_proxies shape: 10 capsules, end points on the joints, radii scale with height
   2 standing still 10 s with tracking noise beside a balloon: balloon moves < 2 cm  (*)
@@ -94,13 +94,20 @@ def live(player):
         for _ in range(int(seconds * HZ)):
             send(joints)
 
+    def move_at_speed(distance, speed, pose):
+        start = time.monotonic()
+        while True:
+            travelled = min(distance, (time.monotonic() - start) * speed)
+            send(pose(travelled))
+            if travelled == distance:
+                break
+
     def balloon(state, ident):
         return next(b for b in state["balloons"] if b["id"] == ident)
 
     def fresh_target():
         ipc.call("input.clear_body_poses")
-        time.sleep(0.6)
-        demo("reset_balloons")
+        demo("configure", config)
         time.sleep(0.3)
         row = next(b for b in demo()["balloons"] if b["inflated"])
         return row["id"], row["position"], 0.4 * row["size"]
@@ -117,13 +124,18 @@ def live(player):
     original = dict(before["config"])
     original.pop("surfaces", None)
     original.pop("resolution", None)
+    lo, hi = before["spawn_min"], before["spawn_max"]
+    centre = [(a + b) * 0.5 for a, b in zip(lo, hi)]
+    assert hi[0] - lo[0] >= 2.8 and hi[2] - lo[2] >= 3.0, "Use an open mesh test room"
+    x, y, z = centre
+    config = dict(original, body_controls=True, autostart=False, birth_seconds=0,
+                  balloons=3, size_min=1.0, size_max=1.0, wind_strength=0,
+                  spawn_positions=[centre, [x - 1.0, y, z - 1.45], [x + 1.0, y, z - 1.45]],
+                  respawn_seconds=30, float_amplitude=0, drift_speed=0,
+                  room_goal=0, idle_reset_seconds=0, interaction_mode="pop",
+                  hand_contact="auto", body_pop_speed=1.2, body_pop_bones="hands",
+                  jolt_drop_cycle=False)
     try:
-        demo("configure", dict(original, body_controls=True, autostart=False, birth_seconds=0,
-                               respawn_seconds=30, float_amplitude=0, drift_speed=0,
-                               room_goal=0, idle_reset_seconds=0, interaction_mode="pop",
-                               hand_contact="auto", body_pop_speed=1.2,
-                               body_pop_bones="hands", jolt_drop_cycle=False))
-
         # 1 proxy shape
         ident, centre, radius = fresh_target()
         far = [centre[0] - 3.0, centre[1] - 0.9, centre[2]]
@@ -141,7 +153,8 @@ def live(player):
         # 2 standing still with noise beside a balloon
         ident, centre, radius = fresh_target()
         torso_r = next(b for b in person["bones"] if b["bone"] == "torso")["radius"]
-        foot = [centre[0] - (radius + torso_r + 0.04), centre[1] - 0.85, centre[2]]
+        # Keep the limbs clear as well as the torso before injecting tracking noise.
+        foot = [centre[0] - (radius + torso_r + 0.12), centre[1] - 0.85, centre[2]]
         rng = random.Random(7)
         hold(person_joints(foot), 1.0)
         start = balloon(demo(), ident)["position"]
@@ -156,17 +169,19 @@ def live(player):
         ident, centre, radius = fresh_target()
         start_x = centre[0] - 1.2
         hold(person_joints([start_x, centre[1] - 0.85, centre[2]]), 1.0)
-        start = balloon(demo(), ident)["position"]
-        pushes = demo()["body_proxy"]["pushes"]
-        for frame in range(int(1.75 * HZ)):
-            send(person_joints([start_x + 0.8 * frame / HZ, centre[1] - 0.85, centre[2]]))
+        before_walk = demo()
+        start = balloon(before_walk, ident)["position"]
+        pushes = before_walk["body_proxy"]["pushes"]
+        move_at_speed(1.4, 0.8, lambda moved: person_joints(
+            [start_x + moved, centre[1] - 0.85, centre[2]]))
         state = demo()
         row = balloon(state, ident)
         check("3 walking pushes, does not pop",
               row["inflated"] and math.dist(row["position"], start) > 0.3 and
               state["body_proxy"]["pushes"] > pushes,
               {"displacement_m": math.dist(row["position"], start),
-               "inflated": row["inflated"], "pushes": state["body_proxy"]["pushes"]})
+               "inflated": row["inflated"], "pushes": state["body_proxy"]["pushes"] - pushes,
+               "contacts": state["body_proxy"]["physics"]["contacts"]})
 
         # 4 forearm swipe: fast pops, slow does not
         def swipe(speed):
@@ -176,16 +191,20 @@ def live(player):
                 return person_joints(foot, right_elbow=[centre[0] - 0.5, centre[1], z],
                                      right_wrist=[centre[0], centre[1], z])
             hold(arm(centre[2] - 0.9), 1.0)
-            steps = int(1.8 / speed * HZ)
-            for frame in range(steps + 1):
-                send(arm(centre[2] - 0.9 + 1.8 * frame / steps))
+            move_at_speed(1.8, speed, lambda moved: arm(centre[2] - 0.9 + moved))
             hold(arm(centre[2] + 0.9), 0.3)
             state = demo()
-            return balloon(state, ident)["inflated"], state["body_proxy"]
-        fast_inflated, fast = swipe(2.5)
-        slow_inflated, slow = swipe(0.6)
-        check("4 fast swipe pops, slow does not", not fast_inflated and slow_inflated,
+            return balloon(state, ident)["inflated"], state["body_proxy"], state["body_interaction"]
+        fast_inflated, fast, fast_gestures = swipe(2.5)
+        slow_inflated, slow, slow_gestures = swipe(0.6)
+        check("4 fast swipe pops through physics, slow does not",
+              not fast_inflated and slow_inflated and fast["pops"] == 1 and slow["pops"] == 0
+              and fast_gestures["taps"] == slow_gestures["taps"] == 0
+              and slow["physics"]["contacts"] > 0,
               {"fast_popped": not fast_inflated, "slow_popped": not slow_inflated,
+               "fast_physics_pops": fast["pops"], "slow_physics_pops": slow["pops"],
+               "fast_taps": fast_gestures["taps"], "slow_taps": slow_gestures["taps"],
+               "slow_contacts": slow["physics"]["contacts"],
                "last_pop_speed": fast["last_pop_speed"], "last_pop_bone": fast["last_pop_bone"]})
 
         # 5 tracking jump is capped

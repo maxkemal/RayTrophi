@@ -89,7 +89,7 @@ void main() {
         vec3 origin=p+n*bias;
         rayQueryEXT query;
         vec3 radiance=vec3(0);
-        rayQueryInitializeEXT(query,rfScene,gl_RayFlagsNoOpaqueEXT,0xFFu,origin,0.001,direction,pc.params.z);
+        rayQueryInitializeEXT(query,rfScene,gl_RayFlagsNoOpaqueEXT,0xFEu /* camera mask */,origin,0.001,direction,pc.params.z);
         while (rayQueryProceedEXT(query)) {
             uint candType = rayQueryGetIntersectionTypeEXT(query, false);
             if (candType == gl_RayQueryCandidateIntersectionTriangleEXT) {

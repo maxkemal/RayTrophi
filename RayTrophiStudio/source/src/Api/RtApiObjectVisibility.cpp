@@ -22,6 +22,8 @@
 */
 
 #include "RtApiInternal.h"
+#include "Api/RtApiRayVisibility.h"
+#include "Backend/ObjectRayVisibility.h"
 #include "scene_ui.h"
 
 #include <memory>
@@ -195,6 +197,80 @@ Result getObjectVisibility(const std::string& name, ObjectVisibility& out) {
         out.render_rt_instances = c.rt_instances;
         out.render_rt_visible = c.rt_visible;
     }
+    return Result::success();
+}
+
+static Result applyObjectRayVisibility(const std::string& name, bool camera, bool shadow,
+                                       bool mark_modified) {
+    if (!g_ctx) return notBound();
+    if (name.empty()) return Result::fail("object name must not be empty");
+    UIContext& ctx = *g_ctx;
+
+    int entries = 0;
+    bool visible = true;
+    forEachEntry(ctx.scene, name, [&](Hittable& h) {
+        ++entries;
+        visible = visible && h.visible;
+    });
+    if (entries == 0) return Result::fail("object not found: " + name);
+    visible = visible && !ctx.scene.isEditorPendingDeleteObjectName(name);
+
+    if (!RayVisibility::set(name, {camera, shadow})) return Result::success();
+
+    // The Vulkan backends recompute the instance mask from RayVisibility when
+    // told the object's (unchanged) visibility; a hidden object stays mask 0 and
+    // picks the flags up when it is shown. OptiX and CPU ignore the flags.
+    if (visible) {
+        Backend::IViewportBackend* viewport = viewportBackend(ctx);
+        Backend::IBackend* render = renderBackend(ctx);
+        const auto publish = [&](Backend::IBackend* backend) {
+            if (!backend) {
+                return;
+            }
+            auto* vulkan = dynamic_cast<Backend::VulkanBackendAdapter*>(backend);
+            if (!mark_modified && vulkan) {
+                vulkan->setRuntimeVisibilityByNodeName(name, true);
+                g_gpu_refit_pending = true;
+            } else {
+                backend->setVisibilityByNodeName(name, true);
+            }
+        };
+        publish(viewport);
+        if (render != static_cast<Backend::IBackend*>(viewport)) {
+            publish(render);
+        }
+    }
+
+    if (mark_modified) {
+        ProjectManager::getInstance().markModified();
+    }
+    ctx.renderer.resetCPUAccumulation();
+    if (ctx.backend_ptr) ctx.backend_ptr->resetAccumulation();
+    return Result::success();
+}
+
+Result setObjectRayVisibility(const std::string& name, bool camera, bool shadow) {
+    return applyObjectRayVisibility(name, camera, shadow, true);
+}
+
+Result setRuntimeObjectRayVisibility(const std::string& name, bool camera, bool shadow) {
+    return applyObjectRayVisibility(name, camera, shadow, false);
+}
+
+Result getObjectRayVisibility(const std::string& name, ObjectRayVisibility& out) {
+    if (!g_ctx) return notBound();
+    UIContext& ctx = *g_ctx;
+    out = {};
+    int entries = 0;
+    forEachEntry(ctx.scene, name, [&](Hittable& h) {
+        ++entries;
+        out.visible = out.visible && h.visible;
+    });
+    if (entries == 0) return Result::fail("object not found: " + name);
+    const RayVisibility::Flags f = RayVisibility::get(name);
+    out.camera = f.camera;
+    out.shadow = f.shadow;
+    out.mask = RayVisibility::maskFor(f);
     return Result::success();
 }
 

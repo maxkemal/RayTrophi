@@ -221,7 +221,7 @@ void main() {
 
         atomicAdd(rfRays, 1u);
         rayQueryEXT query;
-        rayQueryInitializeEXT(query, rfScene, gl_RayFlagsNoOpaqueEXT, 0xFFu,
+        rayQueryInitializeEXT(query, rfScene, gl_RayFlagsNoOpaqueEXT, 0xFEu /* camera mask: skips shadow-only */,
                               origin, tmin, direction, pc.params.z);
         while (rayQueryProceedEXT(query)) {
             uint candType = rayQueryGetIntersectionTypeEXT(query, false);

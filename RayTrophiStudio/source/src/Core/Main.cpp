@@ -6943,6 +6943,8 @@ int main(int argc, char* argv[]) try {
         const bool pending_scene_refresh =
             scene_load_active ||
             g_viewport_raster_rebuild_pending ||
+            (g_solid_viewport_active && g_viewport_raster_scatter_update_pending) ||
+            (!g_solid_viewport_active && g_vulkan_scatter_refresh_pending) ||
             (!g_solid_viewport_active && g_vulkan_rebuild_pending) ||
             (!g_solid_viewport_active && g_vulkan_geometry_append_pending) ||
             (!g_solid_viewport_active && g_optix_rebuild_pending) ||
@@ -7446,7 +7448,8 @@ int main(int argc, char* argv[]) try {
             g_optix_rebuild_pending = false; // Redirected
         }
 
-        if (g_viewport_raster_scatter_update_pending && active_vulkan_raster_backend && g_hasVulkan && !skip_backend_for_anim) {
+        if (g_viewport_raster_scatter_update_pending && active_vulkan_raster_backend &&
+            interactive_viewport_active && g_hasVulkan && !skip_backend_for_anim) {
             if (auto* vkBackend = dynamic_cast<Backend::VulkanBackendAdapter*>(rasterViewportBackend)) {
                 const bool refreshed = vkBackend->refreshRasterScatterInstances();
                 g_viewport_raster_scatter_update_pending = false;
@@ -7478,6 +7481,7 @@ int main(int argc, char* argv[]) try {
                 // toggles to a different backend which re-triggers uploadHairToGPU.
                 ray_renderer.uploadHairToGPU();
                 g_viewport_raster_rebuild_pending = false;
+                g_viewport_raster_scatter_update_pending = false;
                 start_render = true;
                 g_camera_dirty = true;
             }

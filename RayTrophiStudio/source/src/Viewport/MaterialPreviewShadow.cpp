@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -525,8 +526,11 @@ bool VulkanBackendAdapter::ensureMaterialPreviewShadowResources(const std::strin
         ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
         VkPipelineDepthStencilStateCreateInfo ds{};
         ds.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-        ds.depthTestEnable = VK_FALSE;
+        // Draw sky after opaque geometry at far depth (z = 1.0 in material_preview_sky_vert.vert)
+        // so hardware Early-Z skips pixels already covered by opaque surfaces.
+        ds.depthTestEnable = VK_TRUE;
         ds.depthWriteEnable = VK_FALSE;
+        ds.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         VkPipelineColorBlendAttachmentState attachmentBlend{};
         attachmentBlend.colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
             VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
@@ -773,21 +777,41 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
             up = Vec3(0.0f, 0.0f, 1.0f);
         const Vec3 side = Vec3::cross(forward, up).normalize();
         const Vec3 cameraUp = Vec3::cross(side, forward).normalize();
-        static constexpr float radiusFactors[3] = {0.18f, 0.45f, 1.0f};
-        static constexpr float minimumRadii[3] = {4.0f, 8.0f, 10.0f};
+        const Vec3 camForward = safeDirection(
+            m_camera.lookAt - m_camera.origin, Vec3(0.0f, 0.0f, -1.0f));
+        static constexpr float radiusFactors[3] = {0.20f, 0.48f, 1.35f};
+        static constexpr float minimumRadii[3] = {5.0f, 12.0f, 30.0f};
+        static constexpr float centerPullFactors[3] = {0.90f, 0.85f, 0.70f};
         for (uint32_t cascade = 0; cascade < cascadeCount; ++cascade) {
             // If atlas pressure leaves fewer cascades, preserve the far
             // coverage first: 1 -> far, 2 -> middle+far, 3 -> near+middle+far.
             const uint32_t profile = cascade + (3u - cascadeCount);
-            const float radius = std::max(
+            float radius = std::max(
                 cascadeRadius * radiusFactors[profile], minimumRadii[profile]);
+            if (profile == 0u) {
+                // Keep the near cascade tight so foreground objects always get
+                // high texel density even when the camera looks far ahead.
+                radius = std::min(radius, 12.0f);
+            }
+            // Anchor near/mid cascades forward from the camera origin (clamped to
+            // lookAt on small orbit scenes) so foreground geometry stays inside
+            // cascade 0 while distant hills/trees fall into the wider far cascade.
+            Vec3 viewCenter = cascadeCenter;
+            if (!m_camera.orthographic) {
+                const float maxForward = (profile == 2u)
+                    ? (cameraDistance * 1.5f)
+                    : cameraDistance;
+                const float forwardDist = std::min(
+                    maxForward, radius * centerPullFactors[profile]);
+                viewCenter = m_camera.origin + camForward * forwardDist;
+            }
             const float worldTexel = (radius * 2.0f) /
                                      static_cast<float>(state->frameTileSize);
-            const float centerX = Vec3::dot(side, cascadeCenter);
-            const float centerY = Vec3::dot(cameraUp, cascadeCenter);
+            const float centerX = Vec3::dot(side, viewCenter);
+            const float centerY = Vec3::dot(cameraUp, viewCenter);
             const float snappedX = std::floor(centerX / worldTexel) * worldTexel;
             const float snappedY = std::floor(centerY / worldTexel) * worldTexel;
-            const Vec3 snappedCenter = cascadeCenter +
+            const Vec3 snappedCenter = viewCenter +
                 side * (snappedX - centerX) + cameraUp * (snappedY - centerY);
             const Vec3 eye = snappedCenter + toLight * radius * 2.0f;
             const Matrix4x4 view = makeView(eye, snappedCenter, up);
@@ -1110,7 +1134,9 @@ void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
                         ((m_cloudShadowBound && m_cloudRtRendering &&
                           m_cloudBoundPreviewSet == m_interactiveViewport.materialPreviewDescSet) ? 64u : 0u) |
                         // The buffer carries the body capsule shadow block (BodyCapsuleShadows.h).
-                        128u;
+                        128u |
+                        // Existing scenes retain the diffuse 2D sky fallback.
+                        (m_cachedClouds.raster_dome_enabled ? 0u : 256u);
         globals.shadowedCount = state ? state->shadowedLights : 0u;
         globals.worldMode = static_cast<uint32_t>(m_cachedWorld.mode);
 
@@ -1196,6 +1222,11 @@ void VulkanBackendAdapter::recordMaterialPreviewSkyPass(
     // Cloud layer (binding 25) written this frame by recordCloudRasterPass.
     push.materialMeta[0] = (m_cloudRasterWritten &&
         m_cloudBoundPreviewSet == m_interactiveViewport.materialPreviewDescSet) ? 1u : 0u;
+    // Elapsed seconds for lightweight stylized sky-dome cloud drift (lightDir1.x).
+    static const auto kSkyClockStart = std::chrono::steady_clock::now();
+    const float skyElapsed = std::chrono::duration<float>(
+        std::chrono::steady_clock::now() - kSkyClockStart).count();
+    push.lightDir1[0] = std::fmod(skyElapsed, 86400.0f);
     vkCmdPushConstants(cmd, m_interactiveViewport.materialPreviewPipelineLayout,
                        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(push), &push);

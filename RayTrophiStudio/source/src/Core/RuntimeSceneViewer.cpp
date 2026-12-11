@@ -48,6 +48,7 @@
 #include <algorithm>
 #include <chrono>
 #include <unordered_map>
+#include <unordered_set>
 
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 extern bool g_camera_dirty;
@@ -88,15 +89,58 @@ rtapi::Result validateProjectSlice(const std::string& path) {
     // VDB / gas volumes publish through the shared volume table service
     // (AppRuntime::publishVolumes); fracture still needs editor finalization.
     // Water surfaces (baked flat geometry + shared material rendering) and hair
-    // grooms (shared hairLinePipeline) now load in Player. Only fracture_recipes
-    // still requires editor finalization before Player load.
-    for (const char* key : {"fracture_recipes"}) {
-        const auto found = metadata.find(key);
-        if (found != metadata.end() && !found->is_null() && !found->empty()) {
-            return rtapi::Result::fail(std::string("unsupported_in_player_scene: ") + key);
-        }
-    }
+    // grooms (shared hairLinePipeline) now load in Player. Pre-cut fracture groups
+    // also load: the shards are ordinary flat meshes restored from the geometry
+    // sidecar and the rigid bodies carry the group membership. Only the cutter
+    // (Studio) is absent; the recipe's authoring data (sites, seed) is ignored here
+    // and reconcileFractureShards() drops bodies whose shard did not come back.
     return rtapi::Result::success();
+}
+
+// Player side of a saved fracture: no cutting, only a consistency pass. Shards come
+// back from the project's geometry sidecar; a recipe whose shards are absent (a
+// project saved with geometry off) cannot be re-cut here, and the rigid bodies bound
+// to those missing shards would still count as group members (dragging the group
+// centre toward the origin), so they are dropped.
+void reconcileFractureShards(SceneData& scene) {
+    if (scene.fracture_recipes.empty()) {
+        return;
+    }
+    int intact_recipes = 0;
+    int missing_recipes = 0;
+    std::size_t dropped_bodies = 0;
+    for (const auto& entry : scene.fracture_recipes) {
+        std::unordered_set<std::string> alive;
+        for (const auto& shard : entry.second.shard_nodes) {
+            if (scene.getFlatNodeMesh(shard)) {
+                alive.insert(shard);
+            }
+        }
+        if (alive.empty()) {
+            ++missing_recipes;
+            SCENE_LOG_WARN("[Player] Fracture '" + entry.first +
+                           "': none of its saved shards are in the scene (the cutter is "
+                           "Studio-only); the object stays whole.");
+        } else {
+            ++intact_recipes;
+        }
+        const std::string prefix = entry.first + "__shard_";
+        auto& bodies = scene.rigid_bodies;
+        const std::size_t before = bodies.size();
+        bodies.erase(std::remove_if(bodies.begin(), bodies.end(),
+                                    [&](const RayTrophiSim::RigidBodyObject& rb) {
+                                        return rb.source_name.rfind(prefix, 0) == 0 &&
+                                               alive.count(rb.source_name) == 0;
+                                    }),
+                     bodies.end());
+        dropped_bodies += before - bodies.size();
+    }
+    if (dropped_bodies > 0 && scene.rigid_body_system) {
+        scene.rigid_body_system->setBodies(&scene.rigid_bodies);
+    }
+    SCENE_LOG_INFO("[Player] Fracture groups: " + std::to_string(intact_recipes) +
+                   " loaded pre-cut, " + std::to_string(missing_recipes) + " without shards, " +
+                   std::to_string(dropped_bodies) + " orphan bodies dropped.");
 }
 
 std::shared_ptr<TriangleMesh> flatMesh(const std::shared_ptr<Hittable>& object) {
@@ -466,6 +510,7 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
         raster_rebuilds_ = 0;
         raster_refit_nodes_ = 0;
         raster_refit_total_ms_ = 0.0;
+        raster_transform_batches_ = 0;
         direct_rt_geometry_rebuilds_ = 0;
         direct_rt_blas_refit_nodes_ = 0;
         direct_rt_transform_batches_ = 0;
@@ -497,6 +542,7 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
                 })) {
             error_ = "project open failed: " + path;
         } else {
+            reconcileFractureShards(context_.scene);
             load.checkpoint(72, "game_setup");
             // The project's own game design wins; a module-owned sidecar is
             // the older self-contained form, read only when there is none.
@@ -782,6 +828,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     } else if (g_gpu_refit_pending) {
         backend_->syncRasterInstanceTransforms(scene.world.objects);
         g_gpu_refit_pending = false;
+        ++raster_transform_batches_;
         changed = true;
     }
     // Run after generic deform/instance servicing: that path reads P_orig and
@@ -1202,6 +1249,7 @@ std::uint64_t RuntimeSceneViewer::aliveParticles() const {
 
 nlohmann::json RuntimeSceneViewer::simulationStatus() const {
     const SimulationClockStats& clock = simulationClock().stats();
+    const auto* rbs = context_.scene.rigid_body_system.get();
     return {
         {"runtime_present", scene_ready_ && context_.scene.anySimulationRuntimeEnabled()},
         {"rigid_bodies", context_.scene.rigid_bodies.size()},
@@ -1214,9 +1262,13 @@ nlohmann::json RuntimeSceneViewer::simulationStatus() const {
         {"live_mode", clock.last_live_mode}, {"render_updates", clock.render_updates},
         {"raster_refits", raster_refits_}, {"raster_rebuilds", raster_rebuilds_},
         {"raster_refit_nodes", raster_refit_nodes_}, {"raster_refit_total_ms", raster_refit_total_ms_},
+        {"raster_transform_batches", raster_transform_batches_},
         {"direct_rt_geometry_rebuilds", direct_rt_geometry_rebuilds_},
         {"direct_rt_blas_refit_nodes", direct_rt_blas_refit_nodes_},
         {"direct_rt_transform_batches", direct_rt_transform_batches_},
+        {"rigid_writeback_bake_calls", rbs ? rbs->writebackBakeCalls() : 0},
+        {"rigid_writeback_transform_calls", rbs ? rbs->writebackTransformCalls() : 0},
+        {"rigid_writeback_skipped_sleeping", rbs ? rbs->writebackSkippedSleeping() : 0},
         {"clouds_enabled", context_.renderer.world.getClouds().anyEnabled()},
         {"cloud_time_s", cloud_time_s_}, {"cloud_pushes", cloud_pushes_},
         {"world_syncs", world_syncs_},

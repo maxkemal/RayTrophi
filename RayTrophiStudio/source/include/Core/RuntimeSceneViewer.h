@@ -83,6 +83,7 @@ private:
     std::uint64_t raster_rebuilds_ = 0;
     std::uint64_t raster_refit_nodes_ = 0;
     double raster_refit_total_ms_ = 0.0;
+    std::uint64_t raster_transform_batches_ = 0;
     std::uint64_t direct_rt_geometry_rebuilds_ = 0;
     std::uint64_t direct_rt_blas_refit_nodes_ = 0;
     std::uint64_t direct_rt_transform_batches_ = 0;

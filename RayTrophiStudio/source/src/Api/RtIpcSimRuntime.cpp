@@ -21,6 +21,9 @@ bool dispatchSimRuntimeIpc(const std::string& method, const json& params,
         if (params.contains("sleep_delay_s")) request["sleep_delay_s"] = params["sleep_delay_s"];
         if (params.contains("dormant_after_s")) request["dormant_after_s"] = params["dormant_after_s"];
         if (params.contains("priority")) request["priority"] = params["priority"];
+        if (params.contains("budget_exempt")) request["budget_exempt"] = params["budget_exempt"];
+        if (params.contains("max_lifetime_s")) request["max_lifetime_s"] = params["max_lifetime_s"];
+        if (params.contains("release_on_expire")) request["release_on_expire"] = params["release_on_expire"];
         result = enqueue([request](UIContext&) {
             json out;
             std::string error;

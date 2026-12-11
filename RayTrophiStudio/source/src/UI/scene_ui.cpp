@@ -3986,7 +3986,10 @@ void SceneUI::draw(UIContext& ctx)
     // Terrain Sculpting
     handleTerrainBrush(ctx);
     handleTerrainFoliageBrush(ctx);  // Foliage painting brush
-    if (auto* vkViewport = dynamic_cast<Backend::VulkanBackendAdapter*>(g_viewport_backend.get())) {
+    Backend::IViewportBackend* rasterVp = g_viewport_backend
+        ? g_viewport_backend.get()
+        : dynamic_cast<Backend::IViewportBackend*>(g_backend.get());
+    if (auto* vkViewport = dynamic_cast<Backend::VulkanBackendAdapter*>(rasterVp)) {
         const bool foliageStrokeActive = ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
             (scatter_brush.enabled || foliage_brush.enabled);
         vkViewport->setRasterScatterPaintActive(foliageStrokeActive);

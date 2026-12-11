@@ -51,6 +51,7 @@ private:
         std::string name;
         float intensity = 0.0f;
         Vec3 color{0.0f};
+        Vec3 position{0.0f};
         bool visible = true;
         bool cast_shadows = true;
     };

@@ -235,7 +235,7 @@ bool rfThinHit(uint instance, uint triangle, vec2 bary) {
 bool rfClear(vec3 p, vec3 d, float distance) {
     if (distance <= 0.001) return false;
     rayQueryEXT shadow;
-    rayQueryInitializeEXT(shadow, rfScene, gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsNoOpaqueEXT, 0xFFu,
+    rayQueryInitializeEXT(shadow, rfScene, gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsNoOpaqueEXT, 0x05u /* shadow mask */,
         p, 0.001, d, distance);
     while (rayQueryProceedEXT(shadow)) {
         if (rayQueryGetIntersectionTypeEXT(shadow, false) ==

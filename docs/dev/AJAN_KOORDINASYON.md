@@ -35,6 +35,83 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 2. Arayüz değişiklikleri (diğer ajanı ilgilendirebilir)
 
+- 2026-12-11 Codex — `BodyProxyContact` katı itme başlangıcını ayrı `push_started` alanıyla verir. Ham `is_new` bildirimi korunur. `paint.wet_demo` mevcut `interaction_mode=carry` ile jestleri etkinleştirir; `pop` modunda beden patlatması fizik temasına bağlıdır. `body_proxy.pushes` ilk uygun katı itme bildirimini sayar.
+
+- 2026-12-11 Codex — `character.fire.position` atışın çıkış konumunu bildirir. Temas konumunu `character.hit.position` verir. Genel ses üreticisine `pulse_transient` reçetesi eklendi ve mevcut sentez/oyun sesi yüzeylerinden erişilir.
+
+- 2026-12-11 Codex — Merkez nişangâhta yazılmamış ofset `(0,0)`, açık ofset korunur. `game.combat fire_now` raporundaki `occluded_by` oyuncu kontrolcüsünün statik collider adlarını da döndürür. NPC adımında NavGrid yükseklik sınırı uygulanır. Karakter, iterken yüksek dinamik cismin yan temasından hız devralmaz ve merdiven desteği yüksek dinamik yan temasta çalışmaz. RTP alanları, veri yerleşimi ve shader ABI değişmedi.
+
+- 2026-12-10 Codex — Ortak fizik bağımlılığı Jolt 5.7.0 (`cf16769bb0ede9c45d57d06068ff0689e9702f5c`). Studio/CMake, Windows Player ve Android Player aynı 130 Jolt kaynağını kullanıyor. Debug hedefleri `JPH_DEBUG` tanımlıyor, isteğe bağlı Jolt compute derleme dışında. [Jolt] açılış izi sürümü yazıyor. RTP, IPC ve shader ABI değişmedi.
+
+- 2026-12-10 Antigravity — **TAM derleme (Görünürlük senkronu + Yumuşak kapı + HUD vignette/gradient + `camera.lens_weather` + Genel Aim DoF):**
+  - `VulkanViewportBackend.cpp`: `RasterTriGroup::visible` eklendi; görünmez `TriangleMesh` örnekleri `ri.mask = 0` ile tutulur ve `syncRasterInstanceTransforms` görünürlük değişimini `ri.mask` + `localDirty` üzerinden anında yansıtır (`ss_chip_*` ve `ss_keycard`/`ss_medkit` gizlenince kaybolur).
+  - `GameDesign.cpp` / `GameRuntime.cpp`: `interaction_targets` kapıları isteğe bağlı `"open_duration_s"` (varsayılan `0.45`, `[0, 30]`) alır; `tickDoors(dt)` smoothstep `open_progress` (`0..1`) ile kapı açılış/kapanışını yumuşatır (`doorStatusJson` `open_progress` ve `open_duration_s` döner).
+  - `HudCanvas.h` / `HudCanvas.cpp` / `HudAnimation.cpp`: `progress_bar` için `low_fill_color` / `mid_fill_color` renk geçişi; widget'larda `fullscreen: true`, `style.fill: "vignette"` (`drawHudVignette`), ve `anim.on_change.flash_opacity: true` (saydamlık bazlı ekran flaşı). `HudCanvas.cpp` 1997 satır (≤2000 korundu).
+  - `GameModule.cpp` / `RtPlayerIpcPolicy.h`: çekirdek kural aksiyonu `"camera.lens_weather"` (`game.core`, `atmosphere::patchLensWeather` + kamera dirty bayrakları) ve Player politikasında `camera.get_lens_weather`/`set_lens_weather`/`reset_lens_weather`/`sample_lens_weather` izni.
+  - `Core/AimDof.{h,cpp}` + `PlayerCharacterController.{h,cpp}`: `character_controller.aim.dof` (`enabled`, `aperture`, `focus_mode: raycast|fixed`, `focus_dist`, `min_focus_dist`, `max_focus_dist`, `focus_smooth_s`). Nişan durumunda kamera DoF'u Jolt raycast/sabit odakla açar, bırakınca taban DoF ayarını geri yükler; `game.input_inject` durumu `aim.dof_active` ve `aim.focus_dist` döner. Shader/GPU ABI değişmedi.
+
+- 2026-12-10 Antigravity — **TAM derleme (R ucuz yol + O8 çatışma/kapı/tehlike + havuz Playtest düzeltmesi tek derlemede):**
+  - `RigidBodySystem.h` / `RigidBodyObject`: `RigidRenderWriteback::Bake|Transform` (`render_writeback` RTP + `physics.get_body`/`add_body`/`set_param`), `setRigidTransformWriter`, uyuyan/değişmeyen gövdelerde writeback atlama (`isBodyActive`), `writebackBakeCalls()`/`TransformCalls()`/`SkippedSleeping()`. `RtApi::getObjectWorldTransform` `Transform` modunda çift çarpımı önler.
+  - `RuntimeSceneViewer.h` / `ViewportStatusInfo`: `raster_transform_batches` + `viewport.status.mesh_updates` (Player + Studio ortak sayaçları). `GameModule.cpp` `entity.move` eski-konum/Jolt/ayna `P` düzeltmesi.
+  - `PlayerCharacterController.h`: salt-okunur `currentCapsuleHeight()` ve `collisionWorld()`.
+  - `game.combat` (`GameCombat.*`, `RtApiGameCombat.*`): NPC silahları (`aim_time_s`, `spread_deg`, `cooldown_s`, `range`, `ray_count`, `cost`), oyuncu kapsülü + Jolt dünya oklüzyonu, `entity.respawn` aksiyonu, IPC `game.combat` / Python `rt.game.combat` (Player izinli). `RtApiGame.cpp` hasar saati `Game::runtimeClockSeconds()` ile hizalandı.
+  - `game.hazards` (`GameHazards.*`, `RtApiGameHazards.*`) + kural/anahtarlı kapılar (`GameDoors.h`, `GameRuntime.*`, `GameDesign.cpp`): `interaction_targets` kapı alanları (`locked`, `initially_open`, `key_resource`, `key_amount`, `consume_key`), `door.open`/`close`/`toggle`/`lock`/`unlock` aksiyonları, `door.locked`/`unlocked` olayları, `game_design.hazards` + `hazard.*` aksiyon/olayları, IPC `game.hazards` / Python `rt.game.hazards` (Player izinli). Shader/GPU ABI değişmedi.
+
+- 2026-12-10 gece geç Claude — **TAM derleme:** `SimulationGridDomainDesc` (+`budget_exempt`, `max_lifetime_s`, `release_on_expire`; `ParticleSimulation.h`), `CharacterControllerConfig` (+`collider_mode`, `collider_exclude`, `colliders_object_form`), `HudWidget` (+icon/icon_counter alanları, `anim`). `character_controller.colliders` artık dizi YA DA `{mode, include, exclude}`. `game.input_inject look_delta` |değer|>4π REDDEDİLİR (radyan). Yeni IPC `game.pools`, `hud.animate`; Player politikası `physics.break_fracture_group/get_fracture_group/apply_fracture_impulse` + `game.pools` + `hud.animate`. Player artık `fracture_recipes` içeren projeyi reddetmiyor. Shader/GPU ABI değişmedi.
+
+- 2026-12-10 Claude — `HudWidget` yeni alanlar (fill, fill_end, accent_*, text_effect_*), `text` widget'ı varsayılan gölgeli; `ViewModelConfig::clearance` (P2). İkisi de yaygın başlık → tam derleme.
+- 2026-12-10 Claude — **FPS genelleştirme (derleme bekliyor, TAM önerilir):** `FireMagazine.h` SİLİNDİ, `FireConfig::ammunition` → `FireConfig::cost {entity, resource, amount}`; `fire.ammunition` JSON'u artık HATA. Cephane = `components.<varlık>.resources.<ad>` (`EntityRecord::resources`), kural aksiyonları `resource.add/set/transfer`, IPC `game.components resource_*`. HUD: `player:*` bağları KALDIRILDI → `entity:<id>.<kaynak>`; `HudWidget` yeni alanlar (`parent`, `style`, `text_valign`, tip `panel`); `text` widget'ı varsayılan SAYDAM; `visible_expr` `&& || !` ve sayı karşılaştırması alır; runtime + editör tek `drawHudWidget`. Kontrolcü durumu `fire.ammunition` yerine `fire.cost` + `fire.blocked`. Shader/GPU ABI değişmedi. Ayrıntı `FIRST_PERSON_CONTROLLER.md` §11.
+
+- 2026-12-10 Codex — `FireConfig` ve `PlayerCharacterController` ortak C++ düzenine şarjör durumu eklendi. RTP ve IPC/Python `controller.configure` isteğe bağlı `fire.ammunition` alır. `game.input_inject` durumunda `fire.ammunition` bulunur. Şarjör boyutu 0 olan eski profiller sınırsız kalır.
+
+- 2026-12-10 /root/hudinspect — HUD JSON gains optional `crosshair_style` (`classic`, `gap`, `hit`); HUD text, visibility expressions, and progress bindings resolve `entity:<id>.health`, `entity:<id>.health_max`, `player:ammo`, `player:reserve`, `player:magazine`, `player:reloading`, `player:needs_reload`, `player:empty`, and `player:exhausted`. No shader or GPU ABI change.
+
+- 2026-12-10 Codex — FPS köşe ve efekt: `PlayerInputAction::Count` 11→13, sanal girdi `lean` ve `FirstPersonViewConfig`/view-model alanları değişti. IPC/Python `game.input_inject` imzalı `lean`, durum `lean` ve `view_model.flash`. Geçici maske güncellemesi RT'yi kare başına tek refit yoluna bırakır. Shader bağlama ve push constant düzeni aynı.
+
+- 2026-12-10 Codex impact — `game.core` Rules v2 action `sim.emit_burst` now accepts
+  `position:"$position"` and `direction:"$normal"` references, resolved from the triggering
+  event at execution time; numeric 3-vectors remain backward compatible. `sim.emit_burst` and
+  `light.set` also accept bounded `normal_offset` only with `position:"$position"`; it uses the
+  triggering event normal. `light.set` now writes the canonical Light position. No ABI/shader change.
+
+- 2026-12-09 Codex — Çift momentum denemesi arşivlendi. Registry satırı, paylaşımlı bellek kapısı, deney seçimi ve faz tanısı aktif koddan çıkarıldı. 9³ shader çıktıları bayt düzeyinde aynı. Sort 5 bağlama / 64 B ve 4 dispatch korunuyor.
+
+- 2026-12-09 Codex — Sıkı MAC P2G rafa kaldırıldı. Compact shader, registry satırı ve çalışma zamanı seçimi kaldırıldı. Ölçümler ve yeniden uygulanabilir yama arşivde.
+
+- 2026-12-09 Codex — Cooperative matrix P2G rafa kaldırıldı. `SimulationComputeVulkan.cpp` deneysel satırı ve context bayrağı çıkarıldı, blok sort 64 B ilk pad düzenine döndü. Etkilenen dört shader Vulkan 1.2/1.1 derlendi ve dağıtıldı. Deney yaması ve ölçümler arşivde.
+
+- 2026-12-09 Codex — `world.atmosphere.clouds.raster_dome_enabled` ve `world.get_clouds/set_clouds` aynı 2B gök ayarını alıyor. Preview SceneGlobals bayrağı 256 bu katmanı kapatıyor. Shader descriptor ve push constant düzeni aynı.
+
+- 2026-12-09 Codex — Ağaçlı parkta `paint.wet_demo status` hediye kutusundan çıkan balonları `spawn_stage=gift` olarak döndürüyor.
+
+- 2026-12-09 Codex — `balloon_demo.tree_spawn.canopy` isteğe bağlı iki onlu dal konumu dizisi alıyor. Python ve IPC `paint.wet_demo status` bu iki ağaçtaki hazır sayıları `tree_canopy_ready` ile döndürüyor.
+
+- 2026-12-09 Codex — Paint modülü `balloon_demo.tree_spawn` ayarını, IPC/Python `paint.wet_demo status` ise yuva başına `spawn_tree`, `spawn_stage`, `poppable` alanlarını destekliyor. Ağaç modu dalda ve inişte pop hedeflerini kapatıyor.
+
+- 2026-12-09 Codex — Paint modülü RTP bölümüne isteğe bağlı `balloon_clouds.nodes` ve `paint.wet_demo` komutuna `clouds` işlemi eklendi. Shader ve ortak struct düzeni aynı.
+
+- 2026-12-09 Claude — **F6 view-model (YAZILDI derlenmedi):** `Core/PlayerCharacterController.h` başlığı değişti
+  (`ViewModelConfig`, `FirstPersonViewConfig::view_model`, yeni özel üyeler) → geniş artımlı derleme. Kontrolcü artık
+  `first_person.view_model.object` nesnesinin `Transform::current`'ını her bakış değişiminde yazar ve ışın görünürlüğünü
+  geçici kamera-yalnız yapar (Stop'ta geri yükler). Shader/backend/IPC alan anlamı değişmedi; yeni config + durum alanı.
+- 2026-12-08 Claude — **★★ Nesne başına ışın görünürlüğü (birinci şahıs F3, YAZILDI derlenmedi) — SHADER ANLAMI değişti.**
+  (1) **Raster örnek matrisi:** `model[7]` (col1.w) = kameradan gizli, `model[11]` (col2.w) = gölge düşürmez bayrağı
+  (`Backend/ObjectRayVisibility.h` `packRasterFlags`). Örnek tamponuna matris yazan HER yeni yol bunu çağırmalı; örnek
+  matrisini okuyan HER vertex shader col1.w/col2.w'yi sıfırlamalı (6 shader güncel: material_preview, _shadow, _shadow_opaque,
+  object_pick, selection_mask, solid). Derinlik ön geçişi artık `material_preview_depth_prepass.spv` (aynı kaynak, `-DRT_DEPTH_PREPASS`).
+  (2) **TLAS maskesi:** kamera/sekme/yansıma ışınları `RT_MASK_CAMERA = 0xFE` (raygen, RayFusion probe/yansıma/GI);
+  RayFusion gölge ışınları `0x05`. Nesne maskesi: ikisi 0xFF, yalnız gölge 0x01, yalnız kamera 0xF0. Yeni bir "katı"
+  örneğe 0xFF dışında maske verirken bu tabloya bak; yalnız 0x01 biti olan bir örnek kameradan GÖRÜNMEZ.
+  (3) IPC `scene.set_ray_visibility` / `scene.get_ray_visibility`; proje anahtarı `object_ray_visibility`.
+- 2026-12-08 gece Claude — **F5 (YAZILDI derlenmedi):** `PlayerInputAction` yeni üyeler Fire/Aim/Reload (`Count` 11) —
+  diziyi `Count`'a göre boyutlayan kod (GameDesignUI etiketleri) güncellendi. Yeni olay türleri `character.fire/hit/aim/
+  reload` + eksik kalan `character.jumped/landed/crouched/footstep` artık `game.core`'da kayıtlı. Kontrolcü
+  çarpıştırıcıları nesne başına AYRI Jolt gövdesi (önceden tek birleşik gövde) — `owned_colliders` sayısı artık nesne sayısı.
+- 2026-12-08 Claude — **F4 kamera hissi (CANLI PASS):** yeni çekirdek kural aksiyonu `camera.shake`
+  (game.core), IPC `game.camera_shake` (Player izinli), yalnız başlık `include/Game/CameraShake.h`. Kontrolcü kamerayı
+  artık `writeCameraWithEffects` ile yazar; kamerayı kontrolcü dışından her kare yazan bir yol eklersen sarsıntı orada
+  görünmez (bilinçli: tek kamera sahibi).
+
 - 2026-12-08 Claude — **★ Birinci şahıs F1+F2 (DERLENDİ, boş sahne kabulü CANLI PASS) — yapı düzeni değişti.**
   `PlayerInputAction` enum'una `Jump`, `Crouch` eklendi (eylem dizisi boyu değişti; zıplama artık sabit Space değil eylem).
   `VirtualInputCommand/Sample::crouch`. `JoltWorld.h`: `JoltCharacterStep::allow_air_jump`, `JoltCharacterState::jumped`,
@@ -61,8 +138,8 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
     - `shaders/material_preview_frag.frag` (`material_preview_frag.spv`, `material_preview_covered.spv`, `material_preview_sphere_frag.spv`): `RT_SPEC_RAYFUSION_GI == false` iken `outRfNormal`/`outRfSpecular` atlanır.
   - **750 Hz Kaçak Temizliği & Async Refit:** `src/Paint/{BalloonPaintDemo,BalloonParkBirds,BalloonParkButterflies,BalloonParkLife,BalloonGiftBox,BalloonEffects}.cpp`, `include/Paint/{BalloonEffects.h,BalloonPlayerDefaults.h}`, `include/Viewport/RasterRefitUploads.h`, `src/Core/VulkanSceneSync.cpp`, `src/Backend/{VulkanViewportBackend,VulkanViewportParticles}.cpp`, `include/Physics/ParticleColliderCache.h`, `src/Physics/{ParticleSimulation,ParticleDeviceCollision}.cpp`, `src/Scene/{AudioAuthoring,AudioThunderBridge}.cpp`, `src/Viewport/MaterialPreviewShadow.cpp`:
     - `pushBalloonTransform` tüm modlarda `g_gpu_refit_pending = true` ile kare başına tek toplu senkronizasyona alındı; kuş (`Perched` durağan faz dahil), kelebek, çiçek, hediye kutusu, `soft_body` ve `tickBalloonEffects` `60/30 Hz` süzgecine alındı; tek-çiçek refitleri `RasterRefitUploads` async hattına geçti (`drain=0`).
-    - `BalloonConfetti` GPU (`Auto`), `BalloonSparkles` geri açılabilir `kEnableBalloonSparkles = false` anahtarıyla kapatıldı; iGPU'da CPU `BalloonDropGhosts` 56-tap `ObjectMeshSDF` yerine zemin+`OBB` kullanır; damlacık ve konfeti süreleri/yoğunluğu Player `particles_per_balloon` sürgüsüne bağlandı (masaüstü iGPU açılış varsayılanı `1200`, sürgü üst sınırı `2000`; Android `700`/`1200`). `particles_per_balloon` değişimi artık tüm demoyu/rasterı/TexturePages'i yeniden kurmak yerine canlı `paint_amount` komutuyla `< 1 ms` içinde güncellenir (`waitIdle/vkDeviceWaitIdle` çökmesi tamamen giderildi).
-    - `ParticleColliderCache` uyarlanabilir backoff (`250 ms` statik / `16 ms` dinamik) + `ParticleDeviceCollision` per-system GPU paketleme önbelleği; `AudioService::snapshot()` 1500/sn JSON derin kopyası kaldırıldı ve `audio::tickRuntime` `60 Hz` süzgecine alındı; bulutsuz sahnede `pushCloudState` tek sefer; gölge hash'i `mask==0` gizli instance'ları ve değişmeyen materyalleri atlar; `FluidSpherePushConstants` uyarısı tek sefer loglanır; boya miktarı değişiminde `read_invalid` GPU çökmesi `waitForCompletion()` + parçacık tampon imzası ile kapatıldı.
+    - `BalloonConfetti` GPU (`Auto`), `BalloonSparkles` geri açılabilir `kEnableBalloonSparkles = false` anahtarıyla kapatıldı; iGPU'da CPU `BalloonDropGhosts` 56-tap `ObjectMeshSDF` yerine zemin+`OBB` kullanır; damlacık ve konfeti süreleri/yoğunluğu Player `particles_per_balloon` sürgüsüne bağlandı (masaüstü iGPU açılış varsayılanı `1200`, sürgü üst sınırı `2400`; Android `700`/`1200`). `particles_per_balloon`, `balloons` (Jolt kapalı veya küçültürken) ve zamanlama/sıfırlama alanları artık tüm demoyu/rasterı/TexturePages'i yeniden kurmak yerine canlı `paint_amount` / `live_settings` komutlarıyla `< 1 ms` içinde güncellenir; `prepare()` ısınması iGPU'da `256` damla ile sınırlanıp sistem başına senkronize edilir (`waitIdle/vkDeviceWaitIdle` TDR çökmesi tamamen giderildi).
+    - `ParticleColliderCache` uyarlanabilir backoff (`250 ms` statik / `16 ms` dinamik) + `ParticleDeviceCollision` per-system GPU paketleme önbelleği; `AudioService::snapshot()` 1500/sn JSON derin kopyası kaldırıldı ve `audio::tickRuntime` `60 Hz` süzgecine alındı; bulutsuz sahnede `pushCloudState` tek sefer; gölge hash'i `mask==0` gizli instance'ları ve değişmeyen materyalleri atlar; `FluidSpherePushConstants` uyarısı tek sefer loglanır; boya miktarı/balon sayısı/sahne sınırları yeniden kurulumunda `waitIdle/vkDeviceWaitIdle` (`address[1] read_invalid` image fault) çökmesinin gerçek kökü (`VulkanBackend.cpp` `purgeUploadedTextureCacheLocked` sonrası `VulkanTextureCompaction.cpp`'nin binding-2 `envMapStudioID`/`envMapOutdoorID` ölü view'larını taşırken `materialPreviewDescSetTextureGeneration`'ı taze damgalayıp bayat-set korumasını susturması) kapatıldı.
   - **Sekmeli Player Kontrol UI & `surface_normal_maps` & Canlı Patlama Fiziği/Ömür Kontrolleri:** `include/Core/RuntimePerfToggles.h`, `src/Core/{PlayerMain,PlayerOperator}.cpp`, `src/UI/{PlayerOperatorWidgets.h,PlayerOperatorSettingsUI.cpp,PlayerOperatorGameUI.cpp}`, `include/Paint/BalloonEffects.h`, `src/Paint/{BalloonEffects,BalloonPaintDemo,PaintPlayerSettings}.cpp`, `assets/i18n/{en,tr}.json`: geçici `F7/F8/F10/F12` test kısayolları kaldırıldı; Kontrol paneline canlı `Yüzey normal haritaları` (`surface_normal_maps`, PC/masaüstü iGPU'da varsayılan açık, Android'de kapalı; `reveal_picture` ve `reveal_opacity` her zaman açık) eklendi; Ekran & Grafik (`Grafik & Performans`, `Ekran & Çözünürlük`, `Renk & Işıklar` + 4'lü `Performans/Dengeli/Kalite/Özel` kartları) ve Oyun Ayarları (`Profil & Mod`, `Balonlar & Fizik`, `Boya & Yüzey`, `Vücut Kontrolü`, `Oda & Sıfırlama` + sabit Uygula/Kaydet/İptal çubuğu) üst sekmelerle düzenlendi. `Balonlar & Fizik` sekmesine sıfır-yeniden-kurulumlu canlı `burst_speed` (`0.40..2.00x`, varsayılan `1.00x`), `drop_lifetime` (`1.0..6.0 s`, varsayılan `3.0 s`) ve `confetti_lifetime` (`1.5..10.0 s`, varsayılan `4.5 s`) sürgüleri + `paint.wet_demo` `burst_tuning` canlı komutu eklendi; `balloonBurstPattern` içinde yukarı fırlama sönümlendi (`0.10–0.30×`) ve yoğun boya öbekleri / yırtılma bölgesi aşağı yerçekimi ivmesiyle hızla düşecek şekilde fiziksel olarak güncellendi (`audit_player_includes.py` `772/772` temiz).
 
 - 2026-12-07 Antigravity — **RayFusion Analitik Küre Impostor (`depth_greater` Early-Z + Specialization) + Prosedürel AABB Küre BLAS + Genel Gölge CPU Önbellekleme + Solid Play Splat Düzeltmesi (DERLENDİ & CANLI DOĞRULANDI — PASS):**
@@ -881,6 +958,58 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 - 2026-11-29 Claude — Kural eylem/olay türleri artık `Game::registry()` (Game/GameModule.h) üzerinden gelir; `game.modules` IPC ile listelenir. Oyuna özgü yeni eylem/olay = kendi modülünde kaydet (Paint/PaintGameModule.cpp), GameRules.cpp/GameRuntime.cpp içine ASLA.
 
 ## 3. Derleme bekleyen işler
+
+- 2026-12-11 Codex — **Windows Player x64 Release 09:36:49, Jolt 5.7.0 balon kabulü PASS.** Oval/Workshop beden vekili 6/6, taşıma, hareket ve düşüş/sekme geçti. Workshop ön bariyeri üç duvarlı geçici test düzeninde ayrıca geçti. Oyunun kaydedilmiş yedi boya yüzeyli düzeni ön düzlem üretmiyor. Eski ikilide yürüyüşte `contacts=2`, `pushes=0`; yavaş kolda `taps=1`, `physics.pops=0` gözlendi. Yeni ikili iki yolu ayrıştırdı. Ayrıntılar `NEXT_BUILD_CHECKS.md` başında.
+
+- 2026-12-11 Codex — **Windows Player 00:36:21, Jolt 5.7.0 balon kabulü kısmi.** Oval sahnede hareket, düşüş/sekme, tut-bırakla patlama, 3,47 saniyede geri gelme ve beden hareketiyle oynanış geçti. Park hareketi geçti. Sıkı beden vekili kabulü oval #3/#4/#6, Workshop #2/#3/#4/#6 başarısız. `rt_balloon_jolt_motion_ipc.py` açık Jolt seçeneğini beden kontrolünden bağımsız sınar. Sonuçlar `NEXT_BUILD_CHECKS.md` başında.
+
+- 2026-12-11 Codex — **Windows Player x64 Release 00:36:21, Son Sinyal tam canlı kabul PASS.** `JoltWorld.cpp`, `AudioSynthesis.cpp`, `PlayerCharacterController.cpp` Android arm64 NDK kaynak kontrolünü de geçti. `check_live.py --player` güncel mermi kitini içeren beş çarpışma dışı nesneyi isimleriyle doğruluyor. Sandık 2,10 m itildi, ayak zirvesi 0,02 m (sınır 0,15 m); ayrı anahtar/sağlık rotaları, nöbetçi hasarı, yeniden doğma erzakları, açık kapı/anahtar korunması ve ses oynatma sayaçları geçti. Kullanıcı ses kalitesini daha sonra ele alacak.
+
+- 2026-12-11 Codex — **Windows Player x64 Release DERLENDİ, Son Sinyal tam kabul FAIL.** `HudCanvas.cpp`, `JoltWorld.cpp`, `GameNavigation.*`, `GameNpc.cpp`, `GameCombat.cpp`, `PlayerCharacterController.h`. Mevcut ikilide dik sandık itilirken döndü ve ayak yüksekliği 0,95 m oldu; nöbetçi eski ikilide navigasyon yüzeyine 3,39 m sıçrayarak çatının üzerinden ateşledi. Güncel test `python -B RayTrophiStudio/assets/scenes/son_sinyal/check_live.py --player`.
+  - 00:16 Player, giriş yönü temizlenerek tam koşu: HUD merkezi, tünel/siper/isabet ve cephane kontrolleri geçti; sandık yan isabette 0,042 m hareket etti. Sandık yürüyüşü 0,447 m (tekrar 0,424 m) ayak zirvesiyle 0,15 m sınırını aştı. Bu eşiğin tanı koşusunda raporlanıp devam edilmesiyle nöbetçi 3 isabet ve yeniden doğma 1 doğrulandı; kapı aşamasına anahtar önceden alınmış hâlde ulaşıldı. Taze kapı koşusunda anahtarsız kilit, anahtar alma, yumuşak açılma ve tehlike hasarı geçti; sağlık kiti beklemesi zaman aşımına girdi. Player başlangıç pozuna bırakıldı, üretim kodu ve kabul betiği değiştirilmedi.
+
+- 2026-12-10 Codex — **Studio + Windows Player x64 Release TAM derleme (Jolt 5.7.0)**: Android arm64 CMake yapılandırması, 130 Jolt kaynağı ve 9 entegrasyon dosyası NDK derlemesi ve bağımsız Jolt ELF bağlantısı PASS. `AimDof.h` ortak `json.hpp` ile düzeltilerek Android derlemesi açıldı. APK/cihaz kabulü bekliyor. Windows kabulü: açılışta `[Jolt] Physics version 5.7.0`; Son Sinyal `check_live.py` (Studio ve Player); oval oyuncaklı Gizli Resimler sahnesinde balon patlatma, geriye geliş ve Jolt açıkken beden teması. 5.5.0 boşta `sim.jolt.solve` adım ortalamaları: Son Sinyal 0,0026 ms (78 adım), `hidden_pictures_oval_toys.rtp` 0,0471 ms (120 adım; 5 balon ve 5 yumuşak kabuk).
+  - Windows tam derleme alındı (Studio 23:38, Player 23:41). Son Sinyal Player kullanıcı tarafından oynandı. Harici IPC açık anahtarlı kapıyı, tetik bölgesinde 31 hasar adımını, 24 parça etkinleştirmesini ve sıfır mesh bake çağrısını doğruladı. 5.7.0 boşta Jolt ortalaması 0,0029 ms (78 adım).
+  - Son Sinyal başlangıçtan tam Player kabulü: FAIL, HUD nişangâhı ve isabet işareti iki çözünürlükte +16/+16 px. Geçici tanı koşusunda eski cephane çubuğu beklentisi ikon sayacına, ters pitch kalibrasyon işareti ve üst yüzü vuran sandık hedefi güncel koşula uyarlandı. Yan yüz isabeti sandığı çevirdi; yürüyüşte sandık 1,97 m itildi, ancak oyuncu ayağı 0,48–0,52 m yükseldi (sınır 0,15 m). Nöbetçi `fire_now` isabet etmedi. Bağımsız koşuda doğrudan ölümcül hasar ile yeniden doğma, anahtarlı yumuşak kapı, tehlike hasarı ve sağlık kiti geçti. Aynı kaynakla 5.5.0 A/B yapılmadı; Jolt sürümüne atıf yok.
+
+- 2026-12-10 Antigravity — **Studio + Player x64 Release TAM derleme (Görünürlük senkronu + Yumuşak kapı + HUD vignette/gradient + `camera.lens_weather` + Genel Aim DoF + Son Sinyal güncellemesi):**
+  `HudCanvas.h` ve `PlayerCharacterController.h` değişti → TAM derleme gerekir. Yeni dosyalar: `Core/AimDof.{h,cpp}` (`RayTrophiStudio`, `RayTrophiPlayer` vcxproj + Android cmake güncel). `audit_ipc_capabilities.py`, `gen_ipc_descriptors.py --check` ve `audit_player_includes.py` (786/786 temiz) PASS. Kontrol sırası `NEXT_BUILD_CHECKS.md` en üstünde.
+
+- 2026-12-10 Antigravity — **Studio + Player x64 Release TAM derleme (R ucuz yol + O8 + GamePools liveSession/rebakeWorldMirror düzeltmesi tek derlemede):**
+  `RigidBodySystem.h`, `RuntimeSceneViewer.h`, `PlayerCharacterController.h`, `RtApi.h`, `scene_data.h` değişti → artımlı değil TAM derleme gerekir. Yeni dosyalar: `GameCombat.cpp`, `RtApiGameCombat.{h,cpp}`, `GameHazards.{h,cpp}`, `RtApiGameHazards.{h,cpp}` (`RayTrophiStudio`, `RayTrophiPlayer` vcxproj + `player_sources.cmake` + descriptor + audit `785/785` temiz). Canlı kontrol sırası `NEXT_BUILD_CHECKS.md` en üstünde.
+
+- 2026-12-10 gece geç Claude — **Oyun katmanı partisi (Studio + Player, TAM — ParticleSimulation.h, PlayerCharacterController.h, HudCanvas.h).** O3 kırma, O4 havuz, collider all_static, HUD ikon/animasyon, O7 sim bütçesi; 4 yeni .cpp Player+Android listelerinde. /Zs PASS, audit OK. Culling + FPS genelleştirme partileri CANLI (kullanıcı), satırları kaldırıldı. Sıra `NEXT_BUILD_CHECKS.md` en üst.
+
+
+
+- 2026-12-09 Codex — Çift momentum Studio A/B kaydı kapandı. Yalnız deneysel C++ build’i alındıysa 9³ kaynak durumuna dönmek için ARTIMLI Studio rebuild gerekir.
+
+- 2026-12-09 Codex — Sıkı MAC karo Studio A/B kaydı kapandı. Referans ve aday shader kaynakları arşivde.
+
+- 2026-12-09 Codex — ARTIMLI Studio (önceki deney build’i alındıysa): cooperative P2G devreden çıkarıldı. Kapama sonrası mevcut blok P2G yolu. Deneyin Studio A/B kaydı kapandı.
+
+- 2026-12-09 Codex — **Studio + Player x64 ARTIMLI**. Düşük güçteki CPU çiçek temas örnekleri yapılandırılmış zeminin SDF'sini koruyor. Balon Bahçesi'nde tek zemin collider'ı geri geliyor; Gizli Resimler'in temas listesi aynı. Radeon R5 canlı testi bekliyor.
+
+- 2026-12-09 Codex — **Studio + Player x64 ARTIMLI**. Ağaçlı parkta her taç ve başlangıç balonları mevcut sekiz rengin tamamını kullanıyor. IPC park testi başlangıç paletini denetliyor.
+
+- 2026-12-09 Codex — **Studio + Player x64 ARTIMLI**. 2B gök bulutlarını sahneye özel kapatma. `material_preview_sky.spv` doğrulandı, kaynak ve runtime shader klasörlerinde. Son park kopyasında 3B bulutlar %25 yavaşlatıldı.
+
+- 2026-12-09 Codex — **Studio + Player x64 ARTIMLI**. Ağaçlı parkın hediye kutusundan mevcut yuvalarla en fazla beş altın balon çıkıyor. Canlı kabul `scripts/test/rt_park_tree_balloons_ipc.py`.
+
+- 2026-12-09 Codex — **Studio + Player x64 ARTIMLI**. Balon demosu hazırlanmamışken Player durum okuması varsayılan hacmi kullanıyor. Studio kaydı GPU hazırlığı bekleyen ya da başarısız olan balon ayarını koruyor. Son düzenlenmiş parkın onarılmış kopyası `local_assets/hayal_dunyasi/park-agac-balonlari-kurtarilan/park.rtp`.
+
+- 2026-12-09 Codex — **Studio + Player x64 ARTIMLI**. İki ağacın paylaştığı sekiz park yuvası ve yapraklarda onar sallanan balon. Kaynak Android listesine de eklendi. Sahne ve canlı test adımları `docs/dev/BALLOON_TREE_SPAWN.md`.
+
+- 2026-12-09 Codex — **Studio + Player x64 ARTIMLI**. Senkron UV atlas sınırı 25.000 ve balon patlamasıyla bulut esnemesi. `BalloonCloudPulse.cpp` Studio, Player ve Android listelerine kaydedildi. Canlı kabul adımları `docs/dev/BALLOON_CLOUDS.md`.
+
+- 2026-12-09 Antigravity — **RayTrophiStudio x64 Release ARTIMLI** (yalnız 5 `.cpp` dosyası, başlık/shader/ABI değişikliği yok; `RayTrophiPlayer` için ek çalışma zamanı maliyeti sıfır):
+  RayFusion modunda scatter fırça ile eklenen objelerin render modu değişmeden görünmemesi düzeltildi:
+  `VulkanBackend.cpp` (`refreshRasterScatterInstances()` içinde `refreshRasterInstanceLayout()` + `markRasterShadowCacheDirty()`), `VulkanBackend_Raster.cpp` (`writeRasterInstanceTransformsToGlobal()` boş mesh `instanceCount = 0`), `scene_ui_scatter.cpp` (tek-backend Vulkan RT oturumunda `g_backend` raster viewport fallback), `scene_ui.cpp` (`setRasterScatterPaintActive`), `Main.cpp` (`pending_scene_refresh` uyandırması ve `interactive_viewport_active` kapısı).
+
+- 2026-12-08 gece Claude — **Studio + Player** birinci şahıs F5 (ateş/nişan/şarjör olayı). F3+F4 DERLENDİ ve CANLI PASS.
+  ★ Başlık değişiklikleri (geniş artımlı derleme): `Core/PlayerInputBindings.h` (`PlayerInputAction::Count` 8→11),
+  `Core/VirtualInputQueue.h`, `Core/PlayerCharacterController.h`, `Game/InputMap.h` (`GamepadSnapshot` yeni alanlar).
+  + GameModule.cpp'de `character.*` olay türlerinin kaydı (F2'den beri eksikti). Kontrol listesi `NEXT_BUILD_CHECKS.md` en üst.
 
 - 2026-12-06 Antigravity — **RayTrophiStudio + RayTrophiPlayer x64 Release ARTIMLI** (`scene_data.h`, `SceneSelection.h`, `RtApi.h` ve shader ABI'sine dokunulmadı; hızlı artımlı derleme):
   - Akıllı Outliner + Batch Rename + Göz/Kilit/Solo + `\uXXXX` glTF decode + hiyerarşi kaçak temizliği (`SceneOutlinerState.{h,cpp}`, `OutlinerSmartView.{h,cpp}`, `SceneObjectRename.{h,cpp}`, `ObjectRenamePopup.{h,cpp}`, `GltfDirectReader.cpp`, `scene_ui_hierarchy.cpp`, `OutlinerPanel.cpp`, `scene_ui_selection.cpp`, `RtIpc.cpp`, `RtPython.cpp`, `RtIpcMethodDescriptors.cpp`).

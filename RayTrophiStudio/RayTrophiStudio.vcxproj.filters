@@ -38,7 +38,19 @@
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtPythonBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtApiGame.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameEffects.cpp" />
+    <ClCompile Include="source\src\Game\GameEffects.cpp" />
+    <ClCompile Include="source\src\Game\GameCombat.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameCombat.cpp" />
+    <ClCompile Include="source\src\Game\GameHazards.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameHazards.cpp" />
+    <ClCompile Include="source\src\Game\GamePools.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGamePools.cpp" />
+    <ClCompile Include="source\src\Game\HudImages.cpp" />
+    <ClCompile Include="source\src\Game\HudAnimation.cpp" />
+    <ClCompile Include="source\src\UI\HudCanvasEditorIconAnim.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
+    <ClCompile Include="source\src\Core\AimDof.cpp" />
     <ClCompile Include="source\src\Api\RtPythonGame.cpp" />
     <None Include="source\src\Physics\Fluid\APICFluidStep.inl" />
     <None Include="source\shaders\acoustic_diffuse.glsl" />
@@ -3220,6 +3232,9 @@
     <ClCompile Include="external\JoltPhysics\Jolt\AABBTree\AABBTreeBuilder.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Compute\ComputeSystem.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\Color.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
@@ -3274,31 +3289,7 @@
     <ClCompile Include="external\JoltPhysics\Jolt\Math\Vec3.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStream.cpp">
-      <Filter>Kaynak Dosyalar</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamBinaryIn.cpp">
-      <Filter>Kaynak Dosyalar</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamBinaryOut.cpp">
-      <Filter>Kaynak Dosyalar</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamIn.cpp">
-      <Filter>Kaynak Dosyalar</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamOut.cpp">
-      <Filter>Kaynak Dosyalar</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamTextIn.cpp">
-      <Filter>Kaynak Dosyalar</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamTextOut.cpp">
-      <Filter>Kaynak Dosyalar</Filter>
-    </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\SerializableObject.cpp">
-      <Filter>Kaynak Dosyalar</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\TypeDeclarations.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Body\Body.cpp">
@@ -3509,6 +3500,18 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\DeterminismLog.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\Hair.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\HairSettings.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\HairShaders.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\RegisterHair.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\IslandBuilder.cpp">

@@ -210,7 +210,11 @@ void SimBridge::tick(SceneData &scene, double dt, double current_time_s, const V
 }
 
 bool SimBridge::applyPhysicsImpulse(SceneData &scene, const std::string &entity,
-                                    const Vec3 &impulse, std::string &error) {
+                                    const Vec3 &impulse, std::string &error,
+                                    const Vec3 *at_point, bool require_body) {
+    if (!require_body && entity.empty()) {
+        return true;
+    }
     if (!scene.rigid_body_system) {
         error = "rigid_body_system_unavailable";
         return false;
@@ -224,9 +228,16 @@ bool SimBridge::applyPhysicsImpulse(SceneData &scene, const std::string &entity,
         if (rb.source_name == entity && rb.created && rb.handle != 0xffffffffu) {
             // A real impulse (kg*m/s): heavy bodies move less. Until 2026-11-30 this
             // added the value straight to the velocity (a mass-independent push).
-            world->addImpulse(rb.handle, impulse);
+            if (at_point) {
+                world->addImpulseAtPoint(rb.handle, impulse, *at_point);
+            } else {
+                world->addImpulse(rb.handle, impulse);
+            }
             return true;
         }
+    }
+    if (!require_body) {
+        return true;
     }
     error = "rigid_body_not_found: " + entity;
     return false;
@@ -266,6 +277,12 @@ bool SimBridge::setLightParams(SceneData &scene, const nlohmann::json &action, s
     if (action.contains("color") && action["color"].is_array() && action["color"].size() == 3) {
         target->color = Vec3(action["color"][0].get<float>(), action["color"][1].get<float>(),
                              action["color"][2].get<float>());
+    }
+    if (action.contains("position") && action["position"].is_array() &&
+        action["position"].size() == 3) {
+        target->position = Vec3(action["position"][0].get<float>(),
+                                action["position"][1].get<float>(),
+                                action["position"][2].get<float>());
     }
     g_lights_dirty = true;
     return true;

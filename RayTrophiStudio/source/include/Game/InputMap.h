@@ -28,7 +28,8 @@ bool routeMappedInput(const SDL_Event &event, bool blocked);
 struct GamepadSnapshot {
     bool connected = false;
     float left_x = 0.0f, left_y = 0.0f, right_x = 0.0f, right_y = 0.0f;
-    bool a = false, b = false, left_stick = false;
+    bool a = false, b = false, x = false, left_stick = false;
+    float left_trigger = 0.0f, right_trigger = 0.0f;   // 0..1
 };
 GamepadSnapshot primaryGamepad();
 

@@ -55,6 +55,7 @@
 #include <pybind11/stl.h>
 
 #include "Api/RtApi.h"
+#include "Api/RtApiRayVisibility.h"
 #include "Core/SceneObjectRename.h"
 #include "Core/SceneOutlinerState.h"
 #include "Fluid/FluidFoam.h"
@@ -412,6 +413,21 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["render_rt_instances"] = v.render_rt_instances;
         d["render_rt_visible"] = v.render_rt_visible;
         d["render_is_viewport"] = v.render_is_viewport;
+        return d;
+    }, py::arg("name"));
+    // Camera / shadow flags; same core call as scene.set_ray_visibility over IPC.
+    scene.def("set_ray_visibility", [](const std::string& name, bool camera, bool shadow) {
+        requireResult(rtapi::setObjectRayVisibility(name, camera, shadow));
+    }, py::arg("name"), py::arg("camera") = true, py::arg("shadow") = true);
+    scene.def("get_ray_visibility", [](const std::string& name) -> py::dict {
+        rtapi::ObjectRayVisibility v;
+        requireResult(rtapi::getObjectRayVisibility(name, v));
+        py::dict d;
+        d["name"] = name;
+        d["camera"] = v.camera;
+        d["shadow"] = v.shadow;
+        d["mask"] = v.mask;
+        d["visible"] = v.visible;
         return d;
     }, py::arg("name"));
     scene.def("delete", [](const std::string& name) { requireResult(rtapi::deleteObject(name)); });
@@ -1325,6 +1341,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         py::dict d;
         d["object_name"] = info.object_name;
         d["kind"] = info.kind;
+        d["render_writeback"] = info.render_writeback;
         d["motion_type"] = info.motion_type;
         d["shape"] = info.shape;
         d["enabled"] = info.enabled;
@@ -1341,12 +1358,15 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     }, py::arg("object_name"));
 
     physics.def("add_body", [](const std::string& object_name, const std::string& kind, const std::string& motion_type,
-                               const std::string& shape, float mass) -> py::dict {
+                               const std::string& shape, float mass,
+                               const std::string& render_writeback) -> py::dict {
         rtapi::PhysicsBodyInfo info;
-        requireResult(rtapi::addPhysicsBody(object_name, kind, motion_type, shape, mass, info));
+        requireResult(rtapi::addPhysicsBody(object_name, kind, motion_type, shape, mass, info,
+                                            render_writeback));
         py::dict d;
         d["object_name"] = info.object_name;
         d["kind"] = info.kind;
+        d["render_writeback"] = info.render_writeback;
         d["motion_type"] = info.motion_type;
         d["shape"] = info.shape;
         d["enabled"] = info.enabled;
@@ -1358,7 +1378,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["gravity_scale"] = info.gravity_scale;
         return d;
     }, py::arg("object_name"), py::arg("kind") = "rigid", py::arg("motion_type") = "dynamic",
-       py::arg("shape") = "box", py::arg("mass") = 1.0f);
+       py::arg("shape") = "box", py::arg("mass") = 1.0f, py::arg("render_writeback") = "bake");
 
     physics.def("remove_body", [](const std::string& object_name) {
         requireResult(rtapi::removePhysicsBody(object_name));
@@ -1404,9 +1424,12 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         float sdamp_val = 0.0f; const float* p_sdamp = nullptr;
         if (kwargs.contains("soft_damping")) { sdamp_val = py::cast<float>(kwargs["soft_damping"]); p_sdamp = &sdamp_val; }
 
+        std::string wb_val; const std::string* p_wb = nullptr;
+        if (kwargs.contains("render_writeback")) { wb_val = py::cast<std::string>(kwargs["render_writeback"]); p_wb = &wb_val; }
+
         requireResult(rtapi::updatePhysicsBody(object_name, p_kind, p_motion, p_shape, p_enabled,
                                                  p_mass, p_fric, p_rest, p_ldamp, p_adamp,
-                                                 p_gscale, p_sstiff, p_spress, p_sdamp));
+                                                 p_gscale, p_sstiff, p_spress, p_sdamp, p_wb));
     }, py::arg("object_name"));
 
     physics.def("reset", []() {
@@ -7209,6 +7232,20 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["capture_enabled"] = s.capture_enabled;
         d["frame_available"] = s.frame_available;
         d["shading"] = s.shading;
+        py::dict mu;
+        mu["available"] = s.mesh_updates.available;
+        mu["raster_refits"] = s.mesh_updates.raster_refits;
+        mu["raster_rebuilds"] = s.mesh_updates.raster_rebuilds;
+        mu["raster_refit_nodes"] = s.mesh_updates.raster_refit_nodes;
+        mu["raster_refit_total_ms"] = s.mesh_updates.raster_refit_total_ms;
+        mu["raster_transform_batches"] = s.mesh_updates.raster_transform_batches;
+        mu["direct_rt_geometry_rebuilds"] = s.mesh_updates.direct_rt_geometry_rebuilds;
+        mu["direct_rt_blas_refit_nodes"] = s.mesh_updates.direct_rt_blas_refit_nodes;
+        mu["direct_rt_transform_batches"] = s.mesh_updates.direct_rt_transform_batches;
+        mu["rigid_writeback_bake_calls"] = s.mesh_updates.rigid_writeback_bake_calls;
+        mu["rigid_writeback_transform_calls"] = s.mesh_updates.rigid_writeback_transform_calls;
+        mu["rigid_writeback_skipped_sleeping"] = s.mesh_updates.rigid_writeback_skipped_sleeping;
+        d["mesh_updates"] = mu;
         return d;
     }, "Viewport state. Check 'rendering_active' and 'samples' before trusting "
        "any counter: an idle viewport reports zeros that look exactly like a "

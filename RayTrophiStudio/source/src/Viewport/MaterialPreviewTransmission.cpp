@@ -206,6 +206,7 @@ bool VulkanBackendAdapter::ensureMaterialPreviewTransmissionResources(uint32_t w
 }
 
 bool VulkanBackendAdapter::materialPreviewMeshNeedsTransmission(const RasterMeshBuffer& mesh) const {
+    if (mesh.isScatterProxy && mesh.matIdBuffer.buffer == VK_NULL_HANDLE) return false;
     return rasterMeshMayTransmit(mesh.materialUsage, mesh.cpuMatIds, mesh.vertexCount,
         m_cachedGpuMaterials, m_interactiveViewport.materialPreviewBoundMaterialCount,
         m_rasterMaterialPrograms, m_interactiveViewport.materialPreviewUsesExternalMaterials);

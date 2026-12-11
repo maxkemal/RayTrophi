@@ -12,6 +12,11 @@ Result gameModules(nlohmann::json &output);
 Result setGameModuleEnabled(const std::string &module, bool enabled, nlohmann::json &output);
 Result gamePlayerCamera(const std::string &operation, const nlohmann::json &config,
                         nlohmann::json &output);
+// Engine camera shake (Game/CameraShake.h): status | trigger | clear. trigger config:
+// amplitude_m, angle_deg, duration_s, frequency_hz (defaults as the camera.shake action).
+// Applied by the camera owner (character controller) on the next rendered frame.
+Result gameCameraShake(const std::string &operation, const nlohmann::json &config,
+                       nlohmann::json &output);
 // Studio play test: start | stop | status | pause | resume | step | eject | possess.
 // start: live simulation clock, the balloon demo started when its design says
 // autostart (as a Player project load does), particles as billboards only,

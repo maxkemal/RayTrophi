@@ -186,6 +186,9 @@ void applyCore(SceneData &scene, const json &patch, const json &current) {
     if (patch.contains("character_controller")) {
         auto value = current["character_controller"];
         value.merge_patch(patch["character_controller"]);
+        if (value == current["character_controller"]) {
+            return;
+        }
         require(scene.camera != nullptr, "No active camera");
         auto &controller = AppRuntime::characterController();
         const auto old = controller.config();
@@ -221,7 +224,7 @@ json allValues(SceneData &scene) {
     return result;
 }
 
-json applySettingsPatch(SceneData &scene, const json &patch) {
+json applySettingsPatch(SceneData &scene, const json &patch, bool ignore_unknown = false) {
     require(patch.is_object(), "Game settings must be an object");
     // Route every key to the section that owns it (its current values list it).
     struct Section {
@@ -243,7 +246,13 @@ json applySettingsPatch(SceneData &scene, const json &patch) {
         const auto owner = std::find_if(sections.begin(), sections.end(), [&](const Section &s) {
             return s.current.contains(field.key());
         });
-        require(owner != sections.end(), "unknown game setting: " + field.key());
+        if (owner == sections.end()) {
+            if (ignore_unknown) {
+                SCENE_LOG_WARN("Ignoring unknown saved game setting: " + field.key());
+                continue;
+            }
+            require(false, "unknown game setting: " + field.key());
+        }
         owner->patch[field.key()] = field.value();
     }
     // Validate everything before anything changes.
@@ -374,7 +383,8 @@ void tickPlayerGameSettings(UIContext &context) {
         }
         session.attempted_profile = true;
         if (profiles["games"].contains(session.project)) {
-            applySettingsPatch(context.scene, profileAsPatch(profiles["games"][session.project]));
+            applySettingsPatch(context.scene, profileAsPatch(profiles["games"][session.project]),
+                               true);
         }
     } catch (const std::exception &error) {
         session.error = error.what();

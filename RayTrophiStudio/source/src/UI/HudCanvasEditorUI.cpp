@@ -11,6 +11,7 @@
 #include "Game/HudCanvas.h"
 #include "UI/AuthoringKit.h"
 #include "UI/Canvas2D.h"
+#include "UI/HudCanvasEditorIconAnim.h"
 #include "UIContext.h"
 #include "imgui.h"
 #include "json.hpp"
@@ -107,6 +108,11 @@ void defaultColorFloat4(const char *key, float out[4]) {
         out[1] = 1.0f;
         out[2] = 1.0f;
         out[3] = 90.0f / 255.0f;
+    } else if (k == "empty_tint") {
+        out[0] = 1.0f;
+        out[1] = 1.0f;
+        out[2] = 1.0f;
+        out[3] = 70.0f / 255.0f;
     } else if (k == "fill_color") {
         out[0] = 82.0f / 255.0f;
         out[1] = 196.0f / 255.0f;
@@ -122,6 +128,13 @@ void defaultColorFloat4(const char *key, float out[4]) {
 
 void readWidgetColorFloat4(const json &widget, const char *key, float out[4]) {
     defaultColorFloat4(key, out);
+    // Core: a text widget without an explicit bg/border is transparent (matches HudCanvas).
+    const std::string widget_type = widget.value("type", std::string("text"));
+    if ((widget_type == "text" || widget_type == "icon" || widget_type == "icon_counter") &&
+        !widget.contains(key) &&
+        (std::string_view(key) == "bg_color" || std::string_view(key) == "border_color")) {
+        out[3] = 0.0f;
+    }
     const auto it = widget.find(key);
     if (it == widget.end() || !it->is_array() || (it->size() != 3 && it->size() != 4)) {
         return;
@@ -329,15 +342,16 @@ void bindingField(State &s, const char *id, const char *label, std::string &valu
     ImGui::PopID();
 }
 
-bool colorRow(State &s, const char *id, const char *label, const char *key,
-              const char *tooltip = nullptr) {
+// Colour row editing obj[key] (the widget draft, or a nested object such as style.accent).
+bool colorRowIn(State &s, nlohmann::json &obj, const char *id, const char *label,
+                const char *key, const char *tooltip = nullptr) {
     const UI::Authoring::ThemeTokens t = UI::Authoring::tokens();
     const ImGuiStyle &style = ImGui::GetStyle();
     const float avail = (std::max)(1.0f, ImGui::GetContentRegionAvail().x);
     const bool stacked = UI::Authoring::isStackedLayout(avail);
 
     float col[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    readWidgetColorFloat4(s.draft, key, col);
+    readWidgetColorFloat4(obj, key, col);
 
     ImGui::PushID(id);
     if (stacked) {
@@ -367,11 +381,16 @@ bool colorRow(State &s, const char *id, const char *label, const char *key,
         ImGui::SetTooltip("%s", tooltip);
     }
     if (changed) {
-        s.draft[key] = {col[0], col[1], col[2], col[3]};
+        obj[key] = {col[0], col[1], col[2], col[3]};
         s.dirty = true;
     }
     ImGui::PopID();
     return changed;
+}
+
+bool colorRow(State &s, const char *id, const char *label, const char *key,
+              const char *tooltip = nullptr) {
+    return colorRowIn(s, s.draft, id, label, key, tooltip);
 }
 
 int resizeTextBuffer(ImGuiInputTextCallbackData *data) {
@@ -457,14 +476,29 @@ bool isOverCanvasToolbar(const UI::Canvas2D::View &view,
     return contains(mouse, tbMin, tbMax);
 }
 
-ImU32 widgetColor(const json &widget, const char *key) {
-    float rgba[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    readWidgetColorFloat4(widget, key, rgba);
-    return IM_COL32(
-        static_cast<int>(std::lround(rgba[0] * 255.0f)),
-        static_cast<int>(std::lround(rgba[1] * 255.0f)),
-        static_cast<int>(std::lround(rgba[2] * 255.0f)),
-        static_cast<int>(std::lround(rgba[3] * 255.0f)));
+// Editor-side animation state of the selected widget ("Preview animation"). The runtime HUD
+// keeps its own per-widget states; this one only drives the preview of the draft.
+struct PreviewAnimation {
+    Game::HudAnimState state;
+    std::string id;
+};
+
+PreviewAnimation &previewAnimation() {
+    static PreviewAnimation value;
+    return value;
+}
+
+HudCanvasEditorUI::IconAnimRows iconAnimRows(State &s) {
+    HudCanvasEditorUI::IconAnimRows rows;
+    rows.color = [&s](json &obj, const char *id, const char *label, const char *key) {
+        return colorRowIn(s, obj, id, label, key);
+    };
+    rows.binding = [&s](const char *id, const char *label, const char *key) {
+        std::string &target = std::string_view(key) == "max_var" ? s.max_var : s.value_var;
+        bindingField(s, id, label, target, key,
+                     std::string_view(key) == "max_var" ? "optional variable" : "entity:player.ammo");
+    };
+    return rows;
 }
 
 void drawPreviewItem(ImDrawList &draw, const PreviewItem &item, const json &resolved,
@@ -496,37 +530,54 @@ void drawPreviewItem(ImDrawList &draw, const PreviewItem &item, const json &reso
         return;
     }
 
-    if (type == "crosshair") {
-        const ImVec2 center((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f);
-        const float arm = (std::min)(p1.x - p0.x, p1.y - p0.y) * 0.4f;
-        const ImU32 color = widgetColor(widget, "color");
-        draw.AddLine({center.x - arm, center.y}, {center.x + arm, center.y}, color, 2.0f * scale);
-        draw.AddLine({center.x, center.y - arm}, {center.x, center.y + arm}, color, 2.0f * scale);
-    } else {
-        const auto color = [&](const char *key) {
-            const ImU32 base = widgetColor(widget, key);
-            const auto alpha = static_cast<ImU32>((base >> IM_COL32_A_SHIFT) * opacity);
-            return (base & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
-        };
-        draw.AddRectFilled(p0, p1, color("bg_color"), 6.0f * scale);
-        const float fraction = resolved.value("fraction", 0.0f);
-        if (fraction > 0.001f) {
-            draw.AddRectFilled(p0, {p0.x + fraction * (p1.x - p0.x), p1.y},
-                               color("fill_color"), 6.0f * scale);
-        }
-        draw.AddRect(p0, p1, color("border_color"), 6.0f * scale);
+    // One drawing path shared with the runtime HUD (Game::drawHudWidget).
+    Game::HudWidget parsed;
+    std::string parseError;
+    if (Game::HudCanvas::parseWidgetJson(widget, parsed, parseError)) {
         std::string label = resolved.value("text", std::string());
         if (label.empty() && type == "toast") {
             label = "Message preview";
         }
-        const float font_scale = scale * widget.value("font_scale", 1.0f) * message_scale;
-        const float pad = (type == "text" || type == "progress_bar" ? 10.0f : 12.0f) *
-                          scale * message_scale;
-        const float top = (type == "progress_bar" ? 6.0f : 8.0f) * scale * message_scale;
-        Game::drawHudText(draw, {p0.x + pad, p0.y + top}, {p1.x - pad, p1.y},
-                          color("color"), label, font_scale,
-                          widget.value("text_align", std::string("left")),
-                          widget.value("text_wrap", false));
+        Game::HudWidgetDraw options;
+        options.scale = scale * message_scale;
+        options.opacity = opacity;
+        options.text = &label;
+        options.fraction = resolved.value("fraction", 0.0f);
+        options.slots = resolved.value("slots", 0);
+        options.filled = resolved.value("filled", 0);
+        bool skip = false;
+        if (item.selected && type != "toast") {
+            PreviewAnimation &anim = previewAnimation();
+            if (anim.id != parsed.id) {
+                anim.state.reset();
+                anim.id = parsed.id;
+            }
+            const bool has_value = resolved.contains("value");
+            const Game::HudAnimPose pose = anim.state.evaluate(
+                parsed, ImGui::GetTime(), true, has_value, resolved.value("value", 0.0),
+                resolved.value("max", 100.0));
+            if (pose.draw) {
+                const ImVec2 center((p0.x + p1.x) * 0.5f + pose.dx * scale,
+                                    (p0.y + p1.y) * 0.5f + pose.dy * scale);
+                const float half_w = (p1.x - p0.x) * 0.5f * pose.scale;
+                const float half_h = (p1.y - p0.y) * 0.5f * pose.scale;
+                p0 = {center.x - half_w, center.y - half_h};
+                p1 = {center.x + half_w, center.y + half_h};
+                options.scale *= pose.scale;
+                options.opacity *= pose.opacity;
+                options.flash = pose.flash;
+                options.flash_mix = pose.flash_mix;
+            } else {
+                skip = true; // exit finished: only the selection box remains
+            }
+        }
+        if (!skip) {
+            Game::drawHudWidget(draw, parsed, p0, p1, options);
+        }
+    } else {
+        draw.AddRect(p0, p1, withAlphaU32(tokens.error, 0.9f), 3.0f);
+        draw.AddText(ImVec2(p0.x + 4.0f, p0.y + 3.0f), withAlphaU32(tokens.error, 0.9f),
+                     parseError.c_str());
     }
 
     if (item.selected) {
@@ -661,7 +712,24 @@ void drawPreview(State &s, const json &widgets, const json &preview, float targe
         float ax = 0.0f;
         float ay = 0.0f;
         Game::hudAnchorNormalized(s.draft.value("anchor", std::string("top_left")), ax, ay);
-        const ImVec2 anchorWorld(ax * width, ay * height);
+        // With a parent, the anchor point lies on the parent's rect (resolved by core preview()).
+        ImVec2 anchorOrigin(0.0f, 0.0f);
+        ImVec2 anchorSize(width, height);
+        if (const std::string parentId = s.draft.value("parent", std::string());
+            !parentId.empty()) {
+            for (const auto &entry : preview) {
+                if (entry.value("id", std::string()) == parentId && entry.contains("rect") &&
+                    entry["rect"].is_array() && entry["rect"].size() == 4) {
+                    anchorOrigin = ImVec2(entry["rect"][0].get<float>(),
+                                          entry["rect"][1].get<float>());
+                    anchorSize = ImVec2(entry["rect"][2].get<float>(),
+                                        entry["rect"][3].get<float>());
+                    break;
+                }
+            }
+        }
+        const ImVec2 anchorWorld(anchorOrigin.x + ax * anchorSize.x,
+                                 anchorOrigin.y + ay * anchorSize.y);
         const ImVec2 pivotWorld(
             selected.world_min.x + ax * (selected.world_max.x - selected.world_min.x),
             selected.world_min.y + ay * (selected.world_max.y - selected.world_min.y));
@@ -784,7 +852,8 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
     if (UI::Authoring::beginCard("hud_layout", "Layout & Identity",
                                  {.badge = type.c_str(), .default_open = true})) {
         constexpr const char *types[] = {
-            "text", "progress_bar", "interaction_prompt", "crosshair", "toast", "button",
+            "text", "panel", "progress_bar", "interaction_prompt", "crosshair", "toast", "button",
+            "icon", "icon_counter",
         };
         constexpr const char *anchors[] = {
             "top_left", "top_center", "top_right", "middle_left", "center",
@@ -807,6 +876,44 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
                 s.draft["event_target"] = s.event_target;
             }
             s.dirty = true;
+        }
+
+        // Parent: anchor/offset become relative to the parent's rect (same menu page only).
+        {
+            std::vector<std::string> parentIds{"(screen)"};
+            const std::string thisPage = s.draft.value("menu_page", std::string());
+            for (const auto &item : widgets) {
+                const std::string id = item.value("id", std::string());
+                if (id.empty() || id == s.selected_id ||
+                    item.value("menu_page", std::string()) != thisPage) {
+                    continue;
+                }
+                parentIds.push_back(id);
+            }
+            const std::string currentParent = s.draft.value("parent", std::string());
+            int parentIdx = 0;
+            for (std::size_t i = 1; i < parentIds.size(); ++i) {
+                if (parentIds[i] == currentParent) {
+                    parentIdx = static_cast<int>(i);
+                    break;
+                }
+            }
+            std::vector<const char *> parentLabels;
+            for (const auto &id : parentIds) {
+                parentLabels.push_back(id.c_str());
+            }
+            if (UI::Authoring::comboRow("widget_parent", "Parent", &parentIdx,
+                                        parentLabels.data(),
+                                        static_cast<int>(parentLabels.size()),
+                                        {.tooltip = "Anchor and offset are relative to the "
+                                                    "parent's rectangle; safe area is ignored."})) {
+                if (parentIdx == 0) {
+                    s.draft.erase("parent");
+                } else {
+                    s.draft["parent"] = parentIds[static_cast<std::size_t>(parentIdx)];
+                }
+                s.dirty = true;
+            }
         }
 
         const std::string anchor = s.draft.value("anchor", std::string("top_left"));
@@ -893,6 +1000,163 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
         }
 
         if (type != "crosshair") {
+            // Box style: written as a "style" object only when different from defaults.
+            float padding[2] = {10.0f, 6.0f};
+            float radius = 6.0f;
+            float borderWidth = 1.0f;
+            if (const auto st = s.draft.find("style"); st != s.draft.end() && st->is_object()) {
+                if (const auto pad = st->find("padding");
+                    pad != st->end() && pad->is_array() && pad->size() == 2 &&
+                    (*pad)[0].is_number() && (*pad)[1].is_number()) {
+                    padding[0] = (*pad)[0].get<float>();
+                    padding[1] = (*pad)[1].get<float>();
+                }
+                radius = st->value("radius", radius);
+                borderWidth = st->value("border_width", borderWidth);
+            }
+            bool styleChanged = false;
+            styleChanged |= UI::Authoring::floatRow("style_pad_x", "Padding X", &padding[0], 0.5f,
+                                                    0.0f, 256.0f, "%.1f", {.unit = "px"});
+            styleChanged |= UI::Authoring::floatRow("style_pad_y", "Padding Y", &padding[1], 0.5f,
+                                                    0.0f, 256.0f, "%.1f", {.unit = "px"});
+            styleChanged |= UI::Authoring::floatRow("style_radius", "Corner radius", &radius, 0.5f,
+                                                    0.0f, 128.0f, "%.1f", {.unit = "px"});
+            styleChanged |= UI::Authoring::floatRow("style_border", "Border width", &borderWidth,
+                                                    0.1f, 0.0f, 32.0f, "%.1f", {.unit = "px"});
+            // Edits merge into the existing style object so the box rows never wipe the
+            // fill / accent / text_effect entries (and vice versa).
+            nlohmann::json style = s.draft.contains("style") && s.draft["style"].is_object()
+                                       ? s.draft["style"] : nlohmann::json::object();
+            if (styleChanged) {
+                const bool isDefault = padding[0] == 10.0f && padding[1] == 6.0f &&
+                                       radius == 6.0f && borderWidth == 1.0f;
+                if (isDefault) {
+                    style.erase("padding");
+                    style.erase("radius");
+                    style.erase("border_width");
+                } else {
+                    style["padding"] = {padding[0], padding[1]};
+                    style["radius"] = radius;
+                    style["border_width"] = borderWidth;
+                }
+            }
+
+            constexpr const char *fills[] = {"solid", "fade_right", "fade_left", "fade_up",
+                                             "fade_down"};
+            constexpr const char *fillLabels[] = {"Solid", "Fade right", "Fade left", "Fade up",
+                                                  "Fade down"};
+            int fillIdx = findChoiceIndex(fills, style.value("fill", std::string("solid")), 0);
+            if (UI::Authoring::segmentedRow("style_fill", "Backdrop fill", &fillIdx, fillLabels,
+                                            IM_ARRAYSIZE(fillLabels))) {
+                if (fillIdx == 0) {
+                    style.erase("fill");
+                    style.erase("fill_end");
+                } else {
+                    style["fill"] = fills[fillIdx];
+                }
+                styleChanged = true;
+            }
+            if (style.contains("fill")) {
+                styleChanged |= colorRowIn(s, style, "style_fill_end", "Fade end colour",
+                                           "fill_end",
+                                           "Colour the backdrop fades to (default: the "
+                                           "background colour, fully transparent)");
+            }
+
+            constexpr const char *sides[] = {"", "left", "right", "top", "bottom"};
+            constexpr const char *sideLabels[] = {"None", "Left", "Right", "Top", "Bottom"};
+            nlohmann::json accent = style.contains("accent") && style["accent"].is_object()
+                                        ? style["accent"] : nlohmann::json::object();
+            int sideIdx = findChoiceIndex(sides, accent.value("side", std::string()), 0);
+            bool accentChanged = UI::Authoring::segmentedRow(
+                "style_accent", "Accent bar", &sideIdx, sideLabels, IM_ARRAYSIZE(sideLabels));
+            if (sideIdx != 0) {
+                float accentWidth = accent.value("width", 3.0f);
+                accentChanged |= UI::Authoring::floatRow("style_accent_w", "Accent width",
+                                                         &accentWidth, 0.1f, 0.5f, 64.0f,
+                                                         "%.1f", {.unit = "px"});
+                accent["side"] = sides[sideIdx];
+                accent["width"] = accentWidth;
+                if (!accent.contains("color")) {
+                    accent["color"] = {1.0f, 1.0f, 1.0f, 1.0f};
+                }
+                accentChanged |= colorRowIn(s, accent, "style_accent_c", "Accent colour",
+                                            "color");
+            }
+            if (accentChanged) {
+                if (sideIdx == 0) {
+                    style.erase("accent");
+                } else {
+                    style["accent"] = accent;
+                }
+                styleChanged = true;
+            }
+
+            if (type != "panel") {
+                constexpr const char *effects[] = {"none", "shadow", "outline"};
+                constexpr const char *effectLabels[] = {"None", "Shadow", "Outline"};
+                const char *defaultEffect = type == "text" ? "shadow" : "none";
+                nlohmann::json effect =
+                    style.contains("text_effect") && style["text_effect"].is_object()
+                        ? style["text_effect"] : nlohmann::json::object();
+                int effectIdx = findChoiceIndex(
+                    effects, effect.value("mode", std::string(defaultEffect)),
+                    type == "text" ? 1 : 0);
+                bool effectChanged = UI::Authoring::segmentedRow(
+                    "style_text_fx", "Text effect", &effectIdx, effectLabels,
+                    IM_ARRAYSIZE(effectLabels));
+                if (effectIdx != 0) {
+                    float offset = effect.value("offset", 1.5f);
+                    effectChanged |= UI::Authoring::floatRow("style_text_fx_o", "Effect offset",
+                                                             &offset, 0.05f, 0.1f, 16.0f,
+                                                             "%.2f", {.unit = "px"});
+                    effect["offset"] = offset;
+                    if (!effect.contains("color")) {
+                        effect["color"] = {0.0f, 0.0f, 0.0f, 170.0f / 255.0f};
+                    }
+                    effectChanged |= colorRowIn(s, effect, "style_text_fx_c", "Effect colour",
+                                                "color");
+                }
+                if (effectChanged) {
+                    effect["mode"] = effects[effectIdx];
+                    if (!effect.contains("color")) {
+                        effect["color"] = {0.0f, 0.0f, 0.0f, 170.0f / 255.0f};
+                    }
+                    if (!effect.contains("offset")) {
+                        effect["offset"] = 1.5f;
+                    }
+                    style["text_effect"] = effect;
+                    styleChanged = true;
+                }
+            }
+
+            if (styleChanged) {
+                if (style.empty()) {
+                    s.draft.erase("style");
+                } else {
+                    s.draft["style"] = std::move(style);
+                }
+                s.dirty = true;
+            }
+        }
+
+        if (type != "crosshair" && type != "panel") {
+            constexpr const char *valigns[] = {"top", "middle", "bottom"};
+            constexpr const char *valignLabels[] = {"Top", "Middle", "Bottom"};
+            int valignIdx = findChoiceIndex(valigns,
+                s.draft.value("text_valign", std::string("middle")), 1);
+            if (UI::Authoring::segmentedRow("text_valign", "Text vertical align", &valignIdx,
+                                            valignLabels, IM_ARRAYSIZE(valignLabels))) {
+                if (valignIdx == 1) {
+                    s.draft.erase("text_valign");
+                } else {
+                    s.draft["text_valign"] = valigns[valignIdx];
+                }
+                s.dirty = true;
+            }
+        }
+
+        if (type != "crosshair" && type != "panel") {
             constexpr const char *alignments[] = {"left", "center", "right"};
             constexpr const char *alignLabels[] = {"Left", "Center", "Right"};
             const std::string align = s.draft.value("text_align", std::string("left"));
@@ -910,8 +1174,21 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
             }
         }
 
-        colorRow(s, "color", type == "crosshair" ? "Crosshair color" : "Text / Foreground",
-                 "color", "Primary foreground or text color");
+        if (type != "panel") {
+            colorRow(s, "color", type == "crosshair" ? "Crosshair color" : "Text / Foreground",
+                     "color", "Primary foreground or text color");
+        }
+        if (type == "crosshair") {
+            constexpr const char *styles[] = {"classic", "gap", "hit"};
+            constexpr const char *labels[] = {"Classic", "Gapped arms", "Hit marker"};
+            int styleIdx = findChoiceIndex(styles,
+                s.draft.value("crosshair_style", std::string("classic")), 0);
+            if (UI::Authoring::comboRow("crosshair_style", "Crosshair style", &styleIdx,
+                                        labels, IM_ARRAYSIZE(labels))) {
+                s.draft["crosshair_style"] = styles[styleIdx];
+                s.dirty = true;
+            }
+        }
         if (type != "crosshair") {
             colorRow(s, "bg_color", "Background", "bg_color", "Widget panel fill color");
             colorRow(s, "border_color", "Border", "border_color", "Widget outline color");
@@ -928,7 +1205,7 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
         UI::Authoring::endCard();
     }
 
-    if (type != "crosshair" && type != "toast") {
+    if (type != "crosshair" && type != "toast" && type != "panel") {
         if (UI::Authoring::beginCard("hud_text", "Text & Bindings", {.default_open = true})) {
             textField(s);
             UI::Authoring::endCard();
@@ -938,7 +1215,7 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
     if (type == "progress_bar") {
         if (UI::Authoring::beginCard("hud_progress", "Progress Binding",
                                      {.default_open = true})) {
-            bindingField(s, "value_var", "Value", s.value_var, "value_var", "player.health");
+            bindingField(s, "value_var", "Value", s.value_var, "value_var", "entity:player.health");
             bindingField(s, "max_var", "Maximum", s.max_var, "max_var", "optional variable");
             float maxValue = static_cast<float>(s.draft.value("max_value", 100.0));
             if (UI::Authoring::floatRow("max_value", "Max value", &maxValue, 1.0f, 0.001f,
@@ -947,6 +1224,30 @@ void drawInspector(State &s, const json &widgets, const json &preview) {
                 s.dirty = true;
             }
             UI::Authoring::endCard();
+        }
+    }
+
+    if (type == "icon" || type == "icon_counter") {
+        const HudCanvasEditorUI::IconAnimRows rows = iconAnimRows(s);
+        if (HudCanvasEditorUI::drawIconCard(s.draft, type, rows)) {
+            s.dirty = true;
+        }
+        if (type == "icon_counter" && HudCanvasEditorUI::drawCounterCard(s.draft, rows)) {
+            s.dirty = true;
+        }
+    }
+    if (type != "toast") {
+        std::string preview_kind;
+        if (HudCanvasEditorUI::drawAnimationCard(s.draft, type, iconAnimRows(s), preview_kind)) {
+            s.dirty = true;
+        }
+        if (!preview_kind.empty()) {
+            PreviewAnimation &anim = previewAnimation();
+            if (anim.id != s.selected_id) {
+                anim.state.reset();
+                anim.id = s.selected_id;
+            }
+            anim.state.trigger(preview_kind, 0.0);
         }
     }
 
@@ -1138,7 +1439,7 @@ void drawTopBar(State &s, const json &widgets, const UI::Authoring::ThemeTokens 
                           {"type", "progress_bar"},
                           {"anchor", "top_left"},
                           {"size", {220.0f, 24.0f}},
-                          {"value_var", "player.health"},
+                          {"value_var", "entity:player.health"},
                           {"max_value", 100.0}};
         if (applyWidget(s, widget)) {
             loadSelectionById(s, id);

@@ -461,6 +461,8 @@ uint32_t requiredCapabilities(const std::string& method) {
     // changes what renders and marks the project modified.
     if (method == "scene.get_visible") return Read;
     if (method == "scene.set_visible") return SceneWrite;
+    if (method == "scene.get_ray_visibility") return Read;
+    if (method == "scene.set_ray_visibility") return SceneWrite;
     // scene.export_estimate writes NOTHING - not the scene, not a file. It only
     // reports what an export WOULD cost, so it must not demand FilesWrite the
     // way scene.export_gltf does, and must not fall through to SceneWrite.

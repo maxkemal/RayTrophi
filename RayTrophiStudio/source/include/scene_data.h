@@ -840,6 +840,8 @@ struct SceneData {
     // kind==Rigid guards and the soft frame/disk caches never see rigid nodes. Only
     // tris + rest_local_pos/nrm are populated (rigid needs no welding/Jolt seed).
     std::unordered_map<std::string, SoftWeldCache> rigid_bake_cache_;
+    // Rest-pose world transform cache for RIGID bodies using render_writeback == Transform.
+    std::unordered_map<std::string, Matrix4x4> rigid_transform_rest_cache_;
     // Phase 6c: weld topology for MELTING objects. Separate map for the same
     // reason rigid_bake_cache_ is separate — a melting object is not a soft body
     // and must never be seen as one by the soft freeze/reset/frame-cache paths.
@@ -1440,6 +1442,10 @@ struct SceneData {
             rigid_body_system->setRigidMeshBaker(
                 [this](const std::string& node, const Matrix4x4& world_delta) {
                     applyRigidBakedTransform(node, world_delta);
+                });
+            rigid_body_system->setRigidTransformWriter(
+                [this](const std::string& node, const Matrix4x4& world_delta) {
+                    applyRigidTransformDelta(node, world_delta);
                 });
 
             // ── Soft-body geometry I/O ────────────────────────────────────────
@@ -6104,6 +6110,49 @@ struct SceneData {
     // backend (moving the transform corrupted them from frame 0), while PRESERVING
     // the mesh's authored per-corner normals (no welding/smoothing — a flat cube
     // stays flat). D == identity restores the rest pose.
+    // Cheap rigid render write-back: apply the world-space rigid delta D directly onto
+    // the flat mesh's Transform handle (leaving P_orig untouched so neither raster vertices
+    // nor BLAS need refitting). Identity delta restores the cached rest transform.
+    void applyRigidTransformDelta(const std::string& node, const Matrix4x4& D) {
+        if (node.empty()) return;
+        TriangleMesh* mesh = getFlatNodeMesh(node);
+        if (!mesh || !mesh->transform) return;
+
+        auto isIdentity = [](const Matrix4x4& m) {
+            for (int r = 0; r < 4; ++r) {
+                for (int c = 0; c < 4; ++c) {
+                    const float target = (r == c) ? 1.0f : 0.0f;
+                    if (std::fabs(m.m[r][c] - target) > 1e-6f) return false;
+                }
+            }
+            return true;
+        };
+
+        auto it = rigid_transform_rest_cache_.find(node);
+        if (isIdentity(D)) {
+            if (it == rigid_transform_rest_cache_.end()) {
+                return;
+            }
+            const Matrix4x4 desired_final = it->second;
+            rigid_transform_rest_cache_.erase(it);
+            mesh->transform->setCurrent(desired_final * mesh->transform->base.inverse());
+            g_gpu_refit_pending = true;
+            return;
+        }
+        if (it == rigid_transform_rest_cache_.end()) {
+            it = rigid_transform_rest_cache_.emplace(node, mesh->transform->getFinal()).first;
+        }
+        const Matrix4x4 desired_final = D * it->second;
+        mesh->transform->setCurrent(desired_final * mesh->transform->base.inverse());
+        g_gpu_refit_pending = true;
+    }
+
+    void clearRigidTransformRestCache(const std::string& node) {
+        if (!node.empty()) {
+            rigid_transform_rest_cache_.erase(node);
+        }
+    }
+
     void applyRigidBakedTransform(const std::string& node, const Matrix4x4& D) {
         auto it = rigid_bake_cache_.find(node);
         if (it == rigid_bake_cache_.end()) {
@@ -6263,16 +6312,17 @@ struct SceneData {
     void restoreBodyMeshToRest(const std::string& node, RayTrophiSim::BodyKind current_kind) {
         if (node.empty()) return;
         if (current_kind == RayTrophiSim::BodyKind::Rigid) {
-            // Rigid body: identity delta restores the rest mesh via the bake cache.
+            // Rigid body: identity delta restores the rest mesh via the active writeback cache.
+            applyRigidTransformDelta(node, Matrix4x4::identity());
             applyRigidBakedTransform(node, Matrix4x4::identity());
         } else {
             // Soft / Cloth: restore from the weld cache's saved rest_local_pos.
             restoreSoftRestMesh(node);
         }
-        // Drop both caches so the new kind (or a fresh add) rebuilds from the
-        // now-clean rest mesh, not from stale deformed geometry.
+        // Drop caches so the new kind (or a fresh add) rebuilds from rest geometry.
         soft_weld_cache_.erase(node);
         rigid_bake_cache_.erase(node);
+        rigid_transform_rest_cache_.erase(node);
         melt_weld_cache_.erase(node);
         melt_displaced_.erase(node);
         melt_sdf_refresh_stamp_.erase(node);
@@ -6286,6 +6336,7 @@ struct SceneData {
     void forgetBodyMeshCaches(const std::string& node) {
         soft_weld_cache_.erase(node);
         rigid_bake_cache_.erase(node);
+        rigid_transform_rest_cache_.erase(node);
         melt_weld_cache_.erase(node);
         melt_displaced_.erase(node);
         melt_sdf_refresh_stamp_.erase(node);
@@ -10714,6 +10765,7 @@ public:
         last_sim_pose_applied_.clear();
         soft_weld_cache_.clear();
         rigid_bake_cache_.clear();
+        rigid_transform_rest_cache_.clear();
         melt_weld_cache_.clear();
         melt_displaced_.clear();
         melt_sdf_refresh_stamp_.clear();
@@ -10811,6 +10863,7 @@ public:
         base_mesh_cache.clear();
         soft_weld_cache_.clear();   // holds shared_ptr<Triangle> into the old scene
         rigid_bake_cache_.clear();  // ditto (rigid render-bake rest cache)
+        rigid_transform_rest_cache_.clear();
         melt_weld_cache_.clear();   // ditto (Phase 6c melt slump rest cache)
         melt_displaced_.clear();
         melt_sdf_refresh_stamp_.clear();

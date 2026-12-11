@@ -34,12 +34,30 @@ layout(push_constant) uniform MaterialPreviewPushConstants {
     uvec4 materialMeta;
 } pc;
 
+// Shadow atlas: drop instances that cast no shadow. Depth prepass variant
+// (material_preview_depth_prepass.spv, -DRT_DEPTH_PREPASS=1): drop instances hidden
+// from the camera, exactly like material_preview.vert.
+#ifdef RT_DEPTH_PREPASS
+#define RT_HIDE_FLAG inModelCol1.w
+#else
+#define RT_HIDE_FLAG inModelCol2.w
+#endif
+
 void main() {
     vec4 modelCol0 = inModelCol0;
     modelCol0.w = 0.0;
-    mat4 model = mat4(modelCol0, inModelCol1, inModelCol2, inModelCol3);
+    // col1.w / col2.w carry per-instance ray-visibility flags
+    // (Backend/ObjectRayVisibility.h packRasterFlags); zero them for the matrix.
+    vec4 modelCol1 = inModelCol1;
+    modelCol1.w = 0.0;
+    vec4 modelCol2 = inModelCol2;
+    modelCol2.w = 0.0;
+    mat4 model = mat4(modelCol0, modelCol1, modelCol2, inModelCol3);
     vec4 worldPos = model * vec4(inPosition, 1.0);
     gl_Position = pc.viewProj * worldPos;
+    if (RT_HIDE_FLAG > 0.5) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // outside the clip volume: dropped
+    }
     vMaterialID = inMaterialID;
     vTexCoord = vec2(inTexCoord.x, 1.0 - inTexCoord.y);
 }

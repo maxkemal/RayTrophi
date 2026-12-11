@@ -6,7 +6,10 @@
 
 #include "Api/RtApi.h"
 #include "Api/RtApiGame.h"
+#include "Game/GameDesign.h"
+#include "Game/GameEffects.h"
 #include "Game/GameModule.h"
+#include "Game/GamePools.h"
 #include "Game/GameRuntime.h"
 #include "UI/AuthoringKit.h"
 #include "UI/Canvas2D.h"
@@ -198,6 +201,9 @@ Json defaultActionJson(const std::string& type) {
     if (type == "hud.toast") {
         return {{"type", type}, {"text", "Event triggered"}, {"duration_s", 2.5}};
     }
+    if (type == "hud.animate") {
+        return {{"type", type}, {"widget", ""}, {"anim", "pulse"}};
+    }
     if (type == "audio.cue") {
         return {{"type", type}, {"id", "door_open"}};
     }
@@ -228,6 +234,15 @@ Json defaultActionJson(const std::string& type) {
     if (type == "entity.damage" || type == "entity.heal") {
         return {{"type", type}, {"entity", "$target"}, {"amount", 10.0}};
     }
+    if (type == "resource.add") {
+        return {{"type", type}, {"entity", "$target"}, {"resource", "energy"}, {"delta", -1.0}};
+    }
+    if (type == "resource.set") {
+        return {{"type", type}, {"entity", "$target"}, {"resource", "energy"}, {"value", 0.0}};
+    }
+    if (type == "resource.transfer") {
+        return {{"type", type}, {"entity", "$target"}, {"from", "energy"}, {"to", "ammo"}};
+    }
     if (type == "entity.tag_add" || type == "entity.tag_remove") {
         return {{"type", type}, {"entity", "$target"}, {"tag", "active"}};
     }
@@ -239,6 +254,15 @@ Json defaultActionJson(const std::string& type) {
     }
     if (type == "physics.impulse") {
         return {{"type", type}, {"entity", "$target"}, {"impulse", {0.0, 5.0, 0.0}}};
+    }
+    if (type == "physics.break") {
+        return {{"type", type}, {"entity", "$target"}, {"position", "$position"}, {"speed", 6.0}};
+    }
+    if (type == "entity.activate") {
+        return {{"type", type}, {"pool", ""}, {"position", "$position"}};
+    }
+    if (type == "entity.release") {
+        return {{"type", type}, {"entity", "$target"}};
     }
     if (type == "physics.set_constraint_motor") {
         return {
@@ -256,6 +280,12 @@ Json defaultActionJson(const std::string& type) {
     }
     if (type == "light.set") {
         return {{"type", type}, {"index", 0}, {"intensity", 1.0}};
+    }
+    if (type == "effect.play") {
+        return {{"type", type}, {"preset", ""}};
+    }
+    if (type == "light.pulse") {
+        return {{"type", type}, {"lights", ""}, {"intensity", 5.0}, {"duration_s", 0.3}};
     }
     if (type == "audio.signal") {
         return {{"type", type}, {"key", "signal"}, {"value", 1.0}};
@@ -369,6 +399,26 @@ std::string formatActionSummary(const Json& action) {
         const std::string amt = action.contains("amount") ? action["amount"].dump() : "0";
         return ent + " (" + amt + ")";
     }
+    if (type == "resource.add") {
+        const std::string delta = action.contains("delta") ? action["delta"].dump() : "0";
+        return action.value("entity", std::string{}) + "." +
+               action.value("resource", std::string{}) + " += " + delta;
+    }
+    if (type == "resource.set") {
+        std::string rhs;
+        if (action.contains("value")) {
+            rhs += "= " + action["value"].dump();
+        }
+        if (action.contains("max")) {
+            rhs += std::string(rhs.empty() ? "" : ", ") + "max " + action["max"].dump();
+        }
+        return action.value("entity", std::string{}) + "." +
+               action.value("resource", std::string{}) + " " + rhs;
+    }
+    if (type == "resource.transfer") {
+        return action.value("entity", std::string{}) + ": " +
+               action.value("from", std::string{}) + " -> " + action.value("to", std::string{});
+    }
     if (type == "entity.spawn") {
         return "prefab: " + action.value("prefab", std::string{});
     }
@@ -377,6 +427,17 @@ std::string formatActionSummary(const Json& action) {
     }
     if (type == "physics.impulse") {
         return action.value("entity", std::string{});
+    }
+    if (type == "physics.break") {
+        return action.contains("group") ? action.value("group", std::string{})
+                                        : action.value("entity", std::string{});
+    }
+    if (type == "entity.activate") {
+        return "pool: " + action.value("pool", std::string{});
+    }
+    if (type == "entity.release") {
+        return action.contains("pool") ? "pool: " + action.value("pool", std::string{})
+                                       : action.value("entity", std::string{});
     }
     if (type == "physics.set_constraint_motor") {
         return action.value("constraint", std::string{}) + " (" +
@@ -390,6 +451,16 @@ std::string formatActionSummary(const Json& action) {
     }
     if (type == "game.state") {
         return "state -> " + action.value("state", std::string{});
+    }
+    if (type == "effect.play") {
+        return "preset: " + action.value("preset", std::string{});
+    }
+    if (type == "hud.animate") {
+        return action.value("anim", std::string{}) + ": " + action.value("widget", std::string{});
+    }
+    if (type == "light.pulse") {
+        return "lights: " + (action.contains("lights") ? action["lights"].dump() : std::string{}) +
+               " x" + (action.contains("intensity") ? action["intensity"].dump() : std::string("?"));
     }
     return std::string{};
 }
@@ -1772,6 +1843,62 @@ void drawTypedActionFields(Json& action,
         return;
     }
 
+    if (type == "resource.add" || type == "resource.set" || type == "resource.transfer") {
+        editEntityKey("res_target", "Entity", "entity", "Mesh name or $target / $other");
+        // Text field helper: empty string removes the key.
+        auto editText = [&](const char* id, const char* label, const char* key, const char* hint) {
+            std::string s = action.value(key, std::string{});
+            if (UI::Authoring::textRow(id, label, s, hint)) {
+                action[key] = s;
+                pendingCommit = true;
+            }
+        };
+        // Optional number helper: checkbox toggles presence, omitted from JSON when unset.
+        auto editOptionalNumber = [&](const char* id, const char* label, const char* key,
+                                      float defaultValue, float minV, float maxV) {
+            bool has = action.contains(key) && action[key].is_number();
+            std::string chkId = std::string(id) + "_use";
+            if (UI::Authoring::checkboxRow(chkId.c_str(), label, &has)) {
+                if (has) {
+                    action[key] = static_cast<double>(defaultValue);
+                } else {
+                    action.erase(key);
+                }
+                commitNow = true;
+            }
+            if (has) {
+                float v = action.value(key, defaultValue);
+                if (UI::Authoring::floatRow(id, "  Value", &v, 0.5f, minV, maxV, "%.2f")) {
+                    action[key] = static_cast<double>(v);
+                    pendingCommit = true;
+                }
+            }
+        };
+        if (type == "resource.transfer") {
+            editText("res_from", "From", "from", "Source resource (e.g. reserve)");
+            editText("res_to", "To", "to", "Destination resource (e.g. ammo)");
+            editOptionalNumber("res_amount", "Amount", "amount", 1.0f, 0.0f, 1e9f);
+            editOptionalNumber("res_duration", "Duration (s)", "duration_s", 1.0f, 0.0f, 3600.0f);
+            return;
+        }
+        editText("res_name", "Resource", "resource", "Resource name (e.g. ammo)");
+        if (type == "resource.add") {
+            float delta = action.value("delta", 0.0f);
+            if (UI::Authoring::floatRow("res_delta", "Delta", &delta, 0.5f, -1e9f, 1e9f, "%.2f")) {
+                action["delta"] = static_cast<double>(delta);
+                pendingCommit = true;
+            }
+        } else {
+            editOptionalNumber("res_value", "Value", "value", 0.0f, 0.0f, 1e9f);
+            editOptionalNumber("res_max", "Max", "max", 100.0f, 0.0f, 1e9f);
+            if (!action.contains("value") && !action.contains("max")) {
+                ImGui::TextColored(UI::Authoring::tokens().error,
+                                   "Set at least one of Value or Max.");
+            }
+        }
+        return;
+    }
+
     if (type == "entity.spawn") {
         std::string prefab = action.value("prefab", std::string{});
         if (UI::Authoring::textRow("spawn_prefab", "Prefab", prefab, "Prefab name")) {
@@ -1824,22 +1951,78 @@ void drawTypedActionFields(Json& action,
 
     if (type == "physics.impulse") {
         editEntityKey("imp_target", "Entity", "entity", "Rigid-body mesh or $target / $other");
-        float imp[3] = {0.0f, 0.0f, 0.0f};
-        if (action.contains("impulse") && action["impulse"].is_array() &&
-            action["impulse"].size() >= 3) {
-            for (int k = 0; k < 3; ++k) {
-                if (action["impulse"][k].is_number()) {
-                    imp[k] = action["impulse"][k].get<float>();
+        // Mode: a fixed vector, or a magnitude along a direction (event normal or fixed).
+        constexpr const char* modes[] = {"Vector", "Along normal", "Into surface", "Along direction"};
+        const auto dir = action.find("direction");
+        int mode = !action.contains("magnitude") ? 0
+                   : (dir != action.end() && dir->is_string())
+                       ? (dir->get<std::string>() == "$normal" ? 1 : 2)
+                       : 3;
+        if (UI::Authoring::segmentedRow("imp_mode", "Impulse", &mode, modes, IM_ARRAYSIZE(modes))) {
+            if (mode == 0) {
+                action.erase("magnitude");
+                action.erase("direction");
+                if (!action.contains("impulse")) {
+                    action["impulse"] = Json::array({0.0, 5.0, 0.0});
+                }
+            } else {
+                action.erase("impulse");
+                if (!action.contains("magnitude")) {
+                    action["magnitude"] = 5.0;
+                }
+                action["direction"] = mode == 1 ? Json("$normal")
+                                      : mode == 2 ? Json("-$normal")
+                                                  : Json::array({0.0, 1.0, 0.0});
+            }
+            commitNow = true;
+        }
+        const auto vec3Key = [&](const char* id, const char* label, const char* key) {
+            float v[3] = {0.0f, 0.0f, 0.0f};
+            if (action.contains(key) && action[key].is_array() && action[key].size() >= 3) {
+                for (int k = 0; k < 3; ++k) {
+                    if (action[key][k].is_number()) {
+                        v[k] = action[key][k].get<float>();
+                    }
                 }
             }
+            if (UI::Authoring::vec3Row(id, label, v, 0.1f, "%.2f")) {
+                action[key] = Json::array({static_cast<double>(v[0]), static_cast<double>(v[1]),
+                                           static_cast<double>(v[2])});
+                pendingCommit = true;
+            }
+        };
+        if (mode == 0) {
+            vec3Key("imp_vec", "Impulse (kg*m/s)", "impulse");
+        } else {
+            float magnitude = action.value("magnitude", 5.0f);
+            if (UI::Authoring::floatRow("imp_mag", "Magnitude", &magnitude, 0.1f, -1e5f, 1e5f,
+                                        "%.2f", {.unit = "kg*m/s"})) {
+                action["magnitude"] = magnitude;
+                pendingCommit = true;
+            }
+            if (mode == 3) {
+                vec3Key("imp_dir", "Direction", "direction");
+            }
         }
-        if (UI::Authoring::vec3Row("imp_vec", "Impulse", imp, 0.1f, "%.2f")) {
-            action["impulse"] = Json::array({
-                static_cast<double>(imp[0]),
-                static_cast<double>(imp[1]),
-                static_cast<double>(imp[2])
-            });
-            pendingCommit = true;
+        bool atHit = action.contains("at");
+        if (UI::Authoring::checkboxRow("imp_at", "At event position", &atHit,
+                                       UI::Authoring::FieldMeta{"Apply at $position (adds spin)"})) {
+            if (atHit) {
+                action["at"] = "$position";
+            } else {
+                action.erase("at");
+            }
+            commitNow = true;
+        }
+        bool optional = !action.value("require_body", true);
+        if (UI::Authoring::checkboxRow("imp_optional", "Skip non-bodies", &optional,
+                                       UI::Authoring::FieldMeta{"Entities without a dynamic body are skipped instead of failing the rule"})) {
+            if (optional) {
+                action["require_body"] = false;
+            } else {
+                action.erase("require_body");
+            }
+            commitNow = true;
         }
         return;
     }
@@ -1871,6 +2054,410 @@ void drawTypedActionFields(Json& action,
                 action["target"] = static_cast<double>(target);
                 pendingCommit = true;
             }
+        }
+        return;
+    }
+
+    // Optional position: "$position" toggle or a fixed [x,y,z]. Shared by effect.play and
+    // light.pulse (both omit the key to mean "the triggering event's position / the light's own").
+    auto editOptionalPosition = [&](const char* idPrefix, bool allowFixed) {
+        const bool hasKey = action.contains("position");
+        const bool isEvent = hasKey && action["position"].is_string() &&
+                             action["position"].get<std::string>() == "$position";
+        bool useEvent = isEvent;
+        const std::string evId = std::string(idPrefix) + "_evpos";
+        if (UI::Authoring::checkboxRow(evId.c_str(), "At event position", &useEvent,
+                                       UI::Authoring::FieldMeta{"Use $position of the triggering event"})) {
+            if (useEvent) {
+                action["position"] = "$position";
+            } else {
+                action.erase("position");
+            }
+            commitNow = true;
+        }
+        if (allowFixed && !useEvent) {
+            bool fixed = hasKey && action["position"].is_array();
+            const std::string fxId = std::string(idPrefix) + "_fixpos";
+            if (UI::Authoring::checkboxRow(fxId.c_str(), "Fixed position", &fixed)) {
+                if (fixed) {
+                    action["position"] = Json::array({0.0, 0.0, 0.0});
+                } else {
+                    action.erase("position");
+                }
+                commitNow = true;
+            }
+            if (fixed) {
+                float pos[3] = {0.0f, 0.0f, 0.0f};
+                if (action["position"].is_array() && action["position"].size() >= 3) {
+                    for (int k = 0; k < 3; ++k) {
+                        if (action["position"][k].is_number()) {
+                            pos[k] = action["position"][k].get<float>();
+                        }
+                    }
+                }
+                const std::string vId = std::string(idPrefix) + "_pos";
+                if (UI::Authoring::vec3Row(vId.c_str(), "Position", pos, 0.05f, "%.2f",
+                                           UI::Authoring::FieldMeta{nullptr, "m"})) {
+                    action["position"] = Json::array({static_cast<double>(pos[0]),
+                                                      static_cast<double>(pos[1]),
+                                                      static_cast<double>(pos[2])});
+                    pendingCommit = true;
+                }
+            }
+        }
+    };
+
+    if (type == "hud.animate") {
+        std::string widget = action.value("widget", std::string{});
+        std::vector<std::string> ids;
+        for (const auto& item : Game::authoredHud()) {
+            if (item.is_object() && item.value("id", std::string{}).size()) {
+                ids.push_back(item["id"].get<std::string>());
+            }
+        }
+        if (UI::Authoring::referencePickerRow("hud_anim_pick", "Widget", widget, ids, "Select widget",
+                                              UI::Authoring::FieldMeta{"Widget from the HUD canvas"})) {
+            action["widget"] = widget;
+            commitNow = true;
+        }
+        std::string typed = widget;
+        if (UI::Authoring::textRow("hud_anim_text", "Widget id", typed, "or type an id",
+                                   UI::Authoring::FieldMeta{"Free text; the widget may be authored later"})) {
+            action["widget"] = typed;
+            pendingCommit = true;
+        }
+        if (!widget.empty() && std::find(ids.begin(), ids.end(), widget) == ids.end()) {
+            ImGui::TextColored(UI::Authoring::tokens().error, "No HUD widget with this id is authored.");
+        }
+        static const char* kinds[] = {"pulse", "flash", "blink", "enter", "exit"};
+        const std::string current = action.value("anim", std::string("pulse"));
+        int kindIdx = 0;
+        for (int i = 0; i < 5; ++i) {
+            if (current == kinds[i]) {
+                kindIdx = i;
+            }
+        }
+        if (UI::Authoring::comboRow("hud_anim_kind", "Animation", &kindIdx, kinds, 5,
+                                    UI::Authoring::FieldMeta{"Uses the widget's authored anim block; "
+                                                             "an exit keeps it hidden until enter"})) {
+            action["anim"] = kinds[kindIdx];
+            commitNow = true;
+        }
+        float duration = action.value("duration_s", 0.0f);
+        if (UI::Authoring::floatRow("hud_anim_dur", "Duration", &duration, 0.05f, 0.0f, 60.0f, "%.2f",
+                                    UI::Authoring::FieldMeta{"0 = the authored / default duration", "s"})) {
+            if (duration < 0.05f) {
+                action.erase("duration_s");
+            } else {
+                action["duration_s"] = static_cast<double>(duration);
+            }
+            pendingCommit = true;
+        }
+        return;
+    }
+
+    if (type == "effect.play") {
+        std::string preset = action.value("preset", std::string{});
+        const Json& presets = Game::authoredEffects();
+        std::vector<std::string> names;
+        if (presets.is_object()) {
+            for (auto it = presets.begin(); it != presets.end(); ++it) {
+                names.push_back(it.key());
+            }
+        }
+        if (UI::Authoring::referencePickerRow("fx_preset_pick", "Preset", preset, names, "Select preset",
+                                              UI::Authoring::FieldMeta{"Preset from Game Design -> Effects"})) {
+            action["preset"] = preset;
+            commitNow = true;
+        }
+        std::string typed = preset;
+        if (UI::Authoring::textRow("fx_preset_text", "Preset name", typed, "or type a name",
+                                   UI::Authoring::FieldMeta{"Free text; the preset may be authored later"})) {
+            action["preset"] = typed;
+            pendingCommit = true;
+        }
+        if (!preset.empty() && std::find(names.begin(), names.end(), preset) == names.end()) {
+            ImGui::TextColored(UI::Authoring::tokens().error, "No preset with this name is authored.");
+        }
+        editOptionalPosition("fx", true);
+        return;
+    }
+
+    if (type == "physics.break") {
+        editEntityKey("brk_target", "Entity", "entity",
+                      "Any shard of a pre-cut fracture group (e.g. $target of a hit) or the group name");
+        editOptionalPosition("brk", true);
+        const bool useImpulse = action.contains("impulse");
+        int force = useImpulse ? 1 : 0;
+        constexpr const char* forceModes[] = {"Speed", "Impulse"};
+        if (UI::Authoring::segmentedRow("brk_force", "Blast by", &force, forceModes,
+                                        IM_ARRAYSIZE(forceModes))) {
+            if (force == 1) {
+                action.erase("speed");
+                action["impulse"] = 60.0;
+            } else {
+                action.erase("impulse");
+                action["speed"] = 6.0;
+            }
+            commitNow = true;
+        }
+        if (force == 1) {
+            float impulse = action.value("impulse", 60.0f);
+            if (UI::Authoring::floatRow("brk_impulse", "Impulse", &impulse, 1.0f, 0.0f, 1e6f, "%.1f",
+                                        UI::Authoring::FieldMeta{"Shard launch speed = impulse / group mass",
+                                                                 "N*s"})) {
+                action["impulse"] = static_cast<double>(impulse);
+                pendingCommit = true;
+            }
+        } else {
+            float speed = action.value("speed", 6.0f);
+            if (UI::Authoring::floatRow("brk_speed", "Speed", &speed, 0.1f, 0.0f, 1e4f, "%.2f",
+                                        UI::Authoring::FieldMeta{"Outward launch speed of the shards", "m/s"})) {
+                action["speed"] = static_cast<double>(speed);
+                pendingCommit = true;
+            }
+        }
+        bool optional = !action.value("require_group", true);
+        if (UI::Authoring::checkboxRow("brk_optional", "Skip non-fractured", &optional,
+                                       UI::Authoring::FieldMeta{"Entities that are not fracture members are skipped instead of failing the rule"})) {
+            if (optional) {
+                action["require_group"] = false;
+            } else {
+                action.erase("require_group");
+            }
+            commitNow = true;
+        }
+        return;
+    }
+
+    if (type == "entity.activate") {
+        std::string pool = action.value("pool", std::string{});
+        std::vector<std::string> poolNames;
+        const Json poolState = Game::poolsStatus();
+        if (poolState.contains("pools") && poolState["pools"].is_object()) {
+            for (auto it = poolState["pools"].begin(); it != poolState["pools"].end(); ++it) {
+                poolNames.push_back(it.key());
+            }
+        }
+        if (UI::Authoring::referencePickerRow("act_pool_pick", "Pool", pool, poolNames, "Select pool",
+                                              UI::Authoring::FieldMeta{"Objects tagged pool:<name>"})) {
+            action["pool"] = pool;
+            commitNow = true;
+        }
+        std::string typedPool = pool;
+        if (UI::Authoring::textRow("act_pool_text", "Pool name", typedPool, "or type a name",
+                                   UI::Authoring::FieldMeta{"Free text; tag objects pool:<name> in Components"})) {
+            action["pool"] = typedPool;
+            pendingCommit = true;
+        }
+        if (!pool.empty() && std::find(poolNames.begin(), poolNames.end(), pool) == poolNames.end()) {
+            ImGui::TextColored(UI::Authoring::tokens().error, "No object is tagged pool:%s.", pool.c_str());
+        }
+        if (!action.contains("position")) {
+            action["position"] = "$position";
+            commitNow = true;
+        }
+        editOptionalPosition("act", true);
+        if (!action.contains("position")) {
+            action["position"] = Json::array({0.0, 0.0, 0.0});
+            commitNow = true;
+        }
+        bool align = action.value("align", false);
+        if (UI::Authoring::checkboxRow("act_align", "Align to surface", &align,
+                                       UI::Authoring::FieldMeta{"Rotate the object so its +Y axis follows the event normal"})) {
+            if (align) {
+                action["align"] = true;
+            } else {
+                action.erase("align");
+            }
+            commitNow = true;
+        }
+        // Launch: none, a fixed impulse vector, or a magnitude along a direction.
+        constexpr const char* launchModes[] = {"None", "Vector", "Along normal", "Into surface",
+                                               "Along direction"};
+        const auto dir = action.find("direction");
+        int launch = action.contains("impulse") ? 1
+                     : !action.contains("magnitude") ? 0
+                     : (dir != action.end() && dir->is_string())
+                         ? (dir->get<std::string>() == "$normal" ? 2 : 3)
+                         : 4;
+        if (UI::Authoring::segmentedRow("act_launch", "Launch", &launch, launchModes,
+                                        IM_ARRAYSIZE(launchModes))) {
+            action.erase("impulse");
+            action.erase("magnitude");
+            action.erase("direction");
+            if (launch == 1) {
+                action["impulse"] = Json::array({0.0, 5.0, 0.0});
+            } else if (launch >= 2) {
+                action["magnitude"] = 5.0;
+                action["direction"] = launch == 2 ? Json("$normal")
+                                      : launch == 3 ? Json("-$normal")
+                                                    : Json::array({0.0, 1.0, 0.0});
+            }
+            commitNow = true;
+        }
+        const auto vec3Key = [&](const char* id, const char* label, const char* key) {
+            float v[3] = {0.0f, 0.0f, 0.0f};
+            if (action.contains(key) && action[key].is_array() && action[key].size() >= 3) {
+                for (int k = 0; k < 3; ++k) {
+                    if (action[key][k].is_number()) {
+                        v[k] = action[key][k].get<float>();
+                    }
+                }
+            }
+            if (UI::Authoring::vec3Row(id, label, v, 0.1f, "%.2f")) {
+                action[key] = Json::array({static_cast<double>(v[0]), static_cast<double>(v[1]),
+                                           static_cast<double>(v[2])});
+                pendingCommit = true;
+            }
+        };
+        if (launch == 1) {
+            vec3Key("act_imp", "Impulse (kg*m/s)", "impulse");
+        } else if (launch >= 2) {
+            float magnitude = action.value("magnitude", 5.0f);
+            if (UI::Authoring::floatRow("act_mag", "Magnitude", &magnitude, 0.1f, -1e5f, 1e5f, "%.2f",
+                                        {.unit = "kg*m/s"})) {
+                action["magnitude"] = magnitude;
+                pendingCommit = true;
+            }
+            if (launch == 4) {
+                vec3Key("act_dir", "Direction", "direction");
+            }
+        }
+        float lifetime = action.value("lifetime_s", 0.0f);
+        if (UI::Authoring::floatRow("act_life", "Lifetime", &lifetime, 0.1f, 0.0f, 3600.0f, "%.2f",
+                                    UI::Authoring::FieldMeta{"0 = stays until released; otherwise it "
+                                                             "returns to the pool after this time",
+                                                             "s"})) {
+            if (lifetime < 0.01f) {
+                action.erase("lifetime_s");
+            } else {
+                action["lifetime_s"] = static_cast<double>(lifetime);
+            }
+            pendingCommit = true;
+        }
+        return;
+    }
+
+    if (type == "entity.release") {
+        const bool byPool = action.contains("pool");
+        int target = byPool ? 1 : 0;
+        constexpr const char* targetModes[] = {"Entity", "Pool"};
+        if (UI::Authoring::segmentedRow("rel_mode", "Release", &target, targetModes,
+                                        IM_ARRAYSIZE(targetModes))) {
+            if (target == 1) {
+                action.erase("entity");
+                action["pool"] = "";
+            } else {
+                action.erase("pool");
+                action["entity"] = "$target";
+            }
+            commitNow = true;
+        }
+        if (target == 1) {
+            std::string pool = action.value("pool", std::string{});
+            if (UI::Authoring::textRow("rel_pool", "Pool name", pool, "Releases every active member")) {
+                action["pool"] = pool;
+                pendingCommit = true;
+            }
+        } else {
+            editEntityKey("rel_entity", "Entity", "entity",
+                          "Pooled object or $target / $other (non-pool entities are ignored)");
+        }
+        return;
+    }
+
+    if (type == "light.pulse") {
+        std::string lights;
+        if (action.contains("lights")) {
+            const Json& v = action["lights"];
+            if (v.is_string()) {
+                lights = v.get<std::string>();
+            } else if (v.is_array()) {
+                for (const auto& e : v) {
+                    if (e.is_string()) {
+                        lights += (lights.empty() ? "" : ", ") + e.get<std::string>();
+                    }
+                }
+            }
+        }
+        if (UI::Authoring::textRow("lp_lights", "Lights", lights, "light name, or a, b, c",
+                                   UI::Authoring::FieldMeta{"One light or a comma-separated pool; "
+                                                            "a busy pool reuses the oldest pulse"})) {
+            std::vector<std::string> parts;
+            std::string cur;
+            for (char c : lights + ",") {
+                if (c == ',') {
+                    const auto b = cur.find_first_not_of(" \t");
+                    const auto e = cur.find_last_not_of(" \t");
+                    if (b != std::string::npos) {
+                        parts.push_back(cur.substr(b, e - b + 1));
+                    }
+                    cur.clear();
+                } else {
+                    cur += c;
+                }
+            }
+            if (parts.size() == 1) {
+                action["lights"] = parts[0];
+            } else {
+                action["lights"] = parts;
+            }
+            pendingCommit = true;
+        }
+        float intensity = action.value("intensity", 5.0f);
+        if (UI::Authoring::floatRow("lp_intensity", "Intensity", &intensity, 0.1f, 0.0f, 1e6f, "%.2f")) {
+            action["intensity"] = static_cast<double>(intensity);
+            pendingCommit = true;
+        }
+        float duration = action.value("duration_s", 0.3f);
+        if (UI::Authoring::floatRow("lp_duration", "Duration", &duration, 0.02f, 0.01f, 60.0f, "%.2f",
+                                    UI::Authoring::FieldMeta{"Fade-out time back to resting intensity", "s"})) {
+            action["duration_s"] = static_cast<double>(duration);
+            pendingCommit = true;
+        }
+        float falloff = action.value("falloff", 1.0f);
+        if (UI::Authoring::floatRow("lp_falloff", "Falloff", &falloff, 0.05f, 0.0f, 16.0f, "%.2f",
+                                    UI::Authoring::FieldMeta{"Fade curve exponent"})) {
+            action["falloff"] = static_cast<double>(falloff);
+            pendingCommit = true;
+        }
+        bool hasColor = action.contains("color") && action["color"].is_array();
+        if (UI::Authoring::checkboxRow("lp_color_use", "Override color", &hasColor)) {
+            if (hasColor) {
+                action["color"] = Json::array({1.0, 1.0, 1.0});
+            } else {
+                action.erase("color");
+            }
+            commitNow = true;
+        }
+        if (hasColor) {
+            float col[3] = {1.0f, 1.0f, 1.0f};
+            if (action["color"].size() >= 3) {
+                for (int k = 0; k < 3; ++k) {
+                    if (action["color"][k].is_number()) {
+                        col[k] = action["color"][k].get<float>();
+                    }
+                }
+            }
+            if (ImGui::ColorEdit3("Color##lp_color", col)) {
+                action["color"] = Json::array({static_cast<double>(col[0]),
+                                               static_cast<double>(col[1]),
+                                               static_cast<double>(col[2])});
+                pendingCommit = true;
+            }
+        }
+        editOptionalPosition("lp", true);
+        float normalOffset = action.value("normal_offset", 0.0f);
+        if (UI::Authoring::floatRow("lp_normal_offset", "Normal offset", &normalOffset, 0.01f, -10.0f, 10.0f,
+                                    "%.2f",
+                                    UI::Authoring::FieldMeta{"Push the light along the event normal", "m"})) {
+            if (normalOffset == 0.0f) {
+                action.erase("normal_offset");
+            } else {
+                action["normal_offset"] = static_cast<double>(normalOffset);
+            }
+            pendingCommit = true;
         }
         return;
     }

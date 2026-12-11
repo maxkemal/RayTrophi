@@ -190,7 +190,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;JPH_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
     </ClCompile>
     <Link>
@@ -245,7 +245,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE;RAYTROPHI_ENABLE_OZZ=1$(RayTrophiXatlasDefine);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;JPH_DEBUG;_CONSOLE;RAYTROPHI_ENABLE_OZZ=1$(RayTrophiXatlasDefine);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>Default</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -275,7 +275,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;JPH_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
@@ -1068,6 +1068,12 @@
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
     </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Compute\ComputeSystem.cpp">
+      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
+      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\Color.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
@@ -1176,55 +1182,7 @@
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
     </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStream.cpp">
-      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
-      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <TreatWarningAsError>false</TreatWarningAsError>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamBinaryIn.cpp">
-      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
-      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <TreatWarningAsError>false</TreatWarningAsError>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamBinaryOut.cpp">
-      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
-      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <TreatWarningAsError>false</TreatWarningAsError>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamIn.cpp">
-      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
-      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <TreatWarningAsError>false</TreatWarningAsError>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamOut.cpp">
-      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
-      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <TreatWarningAsError>false</TreatWarningAsError>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamTextIn.cpp">
-      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
-      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <TreatWarningAsError>false</TreatWarningAsError>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamTextOut.cpp">
-      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
-      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <TreatWarningAsError>false</TreatWarningAsError>
-    </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\SerializableObject.cpp">
-      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
-      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
-      <WarningLevel>TurnOffAllWarnings</WarningLevel>
-      <TreatWarningAsError>false</TreatWarningAsError>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\TypeDeclarations.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
@@ -1645,6 +1603,30 @@
       <TreatWarningAsError>false</TreatWarningAsError>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\DeterminismLog.cpp">
+      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
+      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\Hair.cpp">
+      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
+      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\HairSettings.cpp">
+      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
+      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\HairShaders.cpp">
+      <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
+      <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\RegisterHair.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
@@ -2360,6 +2342,20 @@
     <ClInclude Include="source\include\Api\RtApiInputMap.h" />
     <ClCompile Include="source\src\Game\GameDesignEditCommand.cpp" />
     <ClCompile Include="source\src\Game\GameCoreActionsWorld.cpp" />
+    <ClCompile Include="source\src\Game\GameEffects.cpp" />
+    <ClCompile Include="source\src\Game\GameCombat.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameCombat.cpp" />
+    <ClCompile Include="source\src\Game\GameHazards.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameHazards.cpp" />
+    <ClInclude Include="source\include\Game\GameCombat.h" />
+    <ClInclude Include="source\include\Api\RtApiGameCombat.h" />
+    <ClInclude Include="source\include\Game\GameHazards.h" />
+    <ClInclude Include="source\include\Api\RtApiGameHazards.h" />
+    <ClCompile Include="source\src\Game\GamePools.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGamePools.cpp" />
+    <ClCompile Include="source\src\Game\HudImages.cpp" />
+    <ClCompile Include="source\src\Game\HudAnimation.cpp" />
+    <ClCompile Include="source\src\UI\HudCanvasEditorIconAnim.cpp" />
     <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Game\GameSession.cpp" />
     <ClCompile Include="source\src\Game\GameRuntime.cpp" />
@@ -2376,6 +2372,8 @@
     <ClCompile Include="source\src\Core\PlayerGameSettings.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
+    <ClCompile Include="source\src\Core\AimDof.cpp" />
+    <ClInclude Include="source\include\Core\AimDof.h" />
     <ClCompile Include="source\src\Core\PlayerCharacterController.cpp" />
     <ClCompile Include="source\src\Core\RuntimeFrameStep.cpp" />
     <ClCompile Include="source\src\UI\PlayerOperatorGameUI.cpp">
@@ -2416,6 +2414,7 @@
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtApiGame.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameEffects.cpp" />
     <ClCompile Include="source\src\Api\RtApiHud.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameFlow.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
@@ -2426,6 +2425,9 @@
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonEffects.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonEffects.cpp')" />
+    <ClCompile Include="source\src\Paint\BalloonCloudPulse.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonCloudPulse.cpp')" />
+    <ClCompile Include="source\src\Paint\BalloonTreeSpawn.cpp" />
+    <ClCompile Include="source\src\Paint\BalloonTreeCanopy.cpp" />
     <ClCompile Include="source\src\Paint\BalloonPaintDemo.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonPaintDemo.cpp')" />
     <ClCompile Include="source\src\Paint\BalloonGiftBox.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonGiftBox.cpp')" />
     <ClCompile Include="source\src\Paint\BalloonParkBirds.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonParkBirds.cpp')" />

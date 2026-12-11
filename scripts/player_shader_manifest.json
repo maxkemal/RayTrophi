@@ -27,6 +27,7 @@
       "material_preview_covered.spv",
       "material_preview_ibl.spv",
       "material_preview_shadow.spv",
+      "material_preview_depth_prepass.spv",
       "material_preview_shadow_frag.spv",
       "material_preview_shadow_opaque.spv",
       "raster_cull.spv",

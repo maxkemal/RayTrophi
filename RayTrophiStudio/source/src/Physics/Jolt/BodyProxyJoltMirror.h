@@ -10,7 +10,7 @@
 //    every end point is speed-capped (a tracking jump must not fling what it touches);
 //  - a bone whose joints lose confidence is removed, not frozen;
 //  - a bone that (re)appears inside a dynamic body starts as a sensor and turns solid
-//    once it no longer overlaps one (or after a timeout), so nothing is flung out;
+//    once it no longer overlaps one, so nothing is flung out;
 //  - "sensor bones" never push; their contacts are still reported (with closing speed).
 // Kinematic-vs-kinematic and kinematic-vs-static pairs do not collide in Jolt, so people
 // do not push each other and a held (kinematic) object is not knocked away.
@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <map>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace RayTrophiSim {
@@ -35,6 +36,7 @@ struct BodyProxyContact {
     float closing_speed = 0.0f; // m/s, > 0 = approaching
     bool is_new = false;
     bool sensor = false;        // the proxy bone was a sensor (did not push)
+    bool push_started = false;  // first qualifying solid contact in this episode
 };
 
 class BodyProxyJoltMirror {
@@ -68,9 +70,7 @@ class BodyProxyJoltMirror {
         JoltBodyHandle handle = kInvalidBody;
         float radius = 0.0f;
         float half_height = 0.0f; // 0 => sphere
-        bool sensor = false;
         bool settling = false;
-        float settle_time = 0.0f;
         Vec3 a = Vec3(0.0f), b = Vec3(0.0f); // where the body is (capped toward the rig)
     };
     struct Person {
@@ -81,7 +81,6 @@ class BodyProxyJoltMirror {
     struct Owner {
         int person = -1;
         Input::BodyBone bone = Input::BodyBone::Torso;
-        bool sensor = false;
     };
 
     void removeBone(Bone &bone);
@@ -92,6 +91,8 @@ class BodyProxyJoltMirror {
     std::uint32_t sensor_bones_ = 0;
     std::map<int, Person> persons_;
     std::unordered_map<JoltBodyHandle, Owner> owners_;
+    std::unordered_set<std::uint64_t> previous_push_pairs_;
+    std::unordered_set<std::uint64_t> current_push_pairs_;
     mutable std::vector<JoltBodyHandle> overlap_scratch_;
 };
 

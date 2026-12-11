@@ -13,11 +13,16 @@
 
 namespace AppRuntime {
 
-enum class PlayerInputAction { Forward, Back, Left, Right, Sprint, Interact, Jump, Crouch, Count };
+// Fire/Aim/Reload (F5, 2026-12-08) are generic: the controller casts the fire ray and
+// posts character.fire/hit/aim/reload; what a hit does is a rule (CLAUDE.md §9).
+enum class PlayerInputAction {
+    Forward, Back, Left, Right, Sprint, Interact, Jump, Crouch, Fire, Aim, Reload,
+    LeanLeft, LeanRight, Count
+};
 
 inline constexpr std::array<const char*, static_cast<size_t>(PlayerInputAction::Count)>
     playerInputActionNames{"forward", "back", "left", "right", "sprint", "interact", "jump",
-                           "crouch"};
+                           "crouch", "fire", "aim", "reload", "lean_left", "lean_right"};
 
 struct PlayerInputBindings {
     std::array<std::vector<SDL_Scancode>, playerInputActionNames.size()> keys{{
@@ -29,9 +34,18 @@ struct PlayerInputBindings {
         {SDL_SCANCODE_E},
         {SDL_SCANCODE_SPACE},
         {SDL_SCANCODE_C},
+        {},
+        {},
+        {SDL_SCANCODE_R},
+        {},
+        {},
     }};
     Uint8 interact_mouse_button = SDL_BUTTON_LEFT;
     Uint8 look_mouse_button = SDL_BUTTON_RIGHT;
+    // 0 = none. Fire/aim may share the look button: third person gives it to the orbit
+    // drag, first person (cursor locked) has no look button.
+    Uint8 fire_mouse_button = 0;
+    Uint8 aim_mouse_button = 0;
 };
 
 inline constexpr std::array<const char*, 4> playerInteractionMouseNames{
@@ -65,7 +79,8 @@ inline PlayerInputBindings parsePlayerInputBindings(const nlohmann::json& value)
     std::array<bool, playerInputActionNames.size()> explicit_action{};
     for (auto field = value.begin(); field != value.end(); ++field) {
         const auto& name = field.key();
-        if (name == "interact_mouse" || name == "look_mouse") {
+        if (name == "interact_mouse" || name == "look_mouse" || name == "fire_mouse" ||
+            name == "aim_mouse") {
             if (!field->is_string()) {
                 throw std::invalid_argument(name + " must be left, right, middle or none");
             }
@@ -75,8 +90,10 @@ inline PlayerInputBindings parsePlayerInputBindings(const nlohmann::json& value)
             if (found == playerInteractionMouseNames.end()) {
                 throw std::invalid_argument(name + " must be left, right, middle or none");
             }
-            auto& button_binding = name == "interact_mouse"
-                ? bindings.interact_mouse_button : bindings.look_mouse_button;
+            auto& button_binding = name == "interact_mouse" ? bindings.interact_mouse_button
+                : name == "look_mouse"                    ? bindings.look_mouse_button
+                : name == "fire_mouse"                    ? bindings.fire_mouse_button
+                                                          : bindings.aim_mouse_button;
             button_binding = static_cast<Uint8>(found - playerInteractionMouseNames.begin());
             continue;
         }
@@ -115,8 +132,18 @@ inline PlayerInputBindings parsePlayerInputBindings(const nlohmann::json& value)
         bindings.interact_mouse_button == bindings.look_mouse_button) {
         throw std::invalid_argument("interact_mouse and look_mouse cannot share a mouse button");
     }
+    const Uint8 action_buttons[3] = {bindings.interact_mouse_button, bindings.fire_mouse_button,
+                                     bindings.aim_mouse_button};
+    for (int a = 0; a < 3; ++a) {
+        for (int b = a + 1; b < 3; ++b) {
+            if (action_buttons[a] != 0 && action_buttons[a] == action_buttons[b]) {
+                throw std::invalid_argument(
+                    "interact_mouse, fire_mouse and aim_mouse need different mouse buttons");
+            }
+        }
+    }
 
-    // A profile saved before an action existed (jump/crouch, 2026-12-08) keeps its
+    // A profile saved before an action existed (jump/crouch, fire/aim/reload 2026-12-08) keeps its
     // explicit keys; the new action's default yields any key the profile already uses.
     std::array<bool, SDL_NUM_SCANCODES> explicit_used{};
     for (size_t i = 0; i < bindings.keys.size(); ++i) {
@@ -159,6 +186,8 @@ inline nlohmann::json playerInputBindingsJson(const PlayerInputBindings& binding
     }
     value["interact_mouse"] = playerInteractionMouseNames.at(bindings.interact_mouse_button);
     value["look_mouse"] = playerInteractionMouseNames.at(bindings.look_mouse_button);
+    value["fire_mouse"] = playerInteractionMouseNames.at(bindings.fire_mouse_button);
+    value["aim_mouse"] = playerInteractionMouseNames.at(bindings.aim_mouse_button);
     return value;
 }
 

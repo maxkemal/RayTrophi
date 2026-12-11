@@ -284,11 +284,18 @@ bool applyImpulse(const json &cfg, json &out, std::string &error) {
         error = "impulse components must be within +-1e5";
         return false;
     }
+    Vec3 at(0.0f);
+    bool has_at = false;
+    if (!vec3Field(cfg, "at", at, has_at, error, false))  // optional world point (spin)
+        return false;
     Live live;
     if (!acquire(true, live, error)) return false;
     // Same code path as the Rules v2 `physics.impulse` action.
-    if (!Game::SimBridge::applyPhysicsImpulse(g_ctx->scene, object, impulse, error)) return false;
+    if (!Game::SimBridge::applyPhysicsImpulse(g_ctx->scene, object, impulse, error,
+                                              has_at ? &at : nullptr))
+        return false;
     out = json{{"object", object}, {"impulse", vec3Json(impulse)}};
+    if (has_at) out["at"] = vec3Json(at);
     return true;
 }
 

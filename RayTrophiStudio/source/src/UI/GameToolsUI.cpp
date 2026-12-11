@@ -271,6 +271,37 @@ void drawViewMenu() {
     }
 }
 
+void drawGameplayAuthoringLinks() {
+    ImGui::SeparatorText("Gameplay Authoring");
+
+    const auto launch = [](const char *label, EditorTab tab, bool &panel) {
+        if (!ImGui::Button(label, ImVec2(-1.0f, 0.0f))) {
+            return;
+        }
+        if (workspace_active) {
+            if (tab == EditorTab::Inspector) {
+                context_action_card = false;
+            }
+            requested_tab = tab;
+        } else {
+            panel = true;
+        }
+    };
+
+    launch("HUD Canvas", EditorTab::Hud, showHud);
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Author HUD widgets, bindings, safe-area layout, and crosshair.");
+    }
+    launch("Gameplay Rules", EditorTab::Rules, showRules);
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Author event-driven gameplay rules and actions.");
+    }
+    launch("Entity Components", EditorTab::Inspector, showInspector);
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Author health, interaction, trigger, mover, and NPC components.");
+    }
+}
+
 void drawViewportDebug(const UIContext& context) {
     const auto settings = rtapi::gameDebugOverlaySettings();
     PlaytestDebugOverlay::draw(context, settings.colliders, settings.triggers, settings.domains,

@@ -398,6 +398,10 @@ struct SimulationGridDomainDesc {
     float sleep_delay_s = 3.0f;    // seconds beyond sleep_radius_m before Asleep
     float dormant_after_s = 0.0f;  // Asleep this long -> Dormant (0 = never)
     int runtime_priority = 0;      // higher keeps its slot under max_active_domains
+    // Live budget enforcement (SimDomainScheduler, O7). Serialized with the policy.
+    bool budget_exempt = false;    // never slept by sim_budget_ms / max_active_gas_domains
+    float max_lifetime_s = 0.0f;   // seconds Active before the result freezes (0 = unlimited)
+    bool release_on_expire = false;// expired domain also gives its GPU buffers back
     // Gas/Liquid are lane presets; legacy enum values are accepted only on load.
     SimulationDomainType type = SimulationDomainType::Matter;
     bool gas_lane_enabled = true;

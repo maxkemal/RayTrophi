@@ -3080,6 +3080,40 @@ static const MethodDescriptor desc_game_build_package = {
 };
 static const MethodRegistration reg_game_build_package(desc_game_build_package);
 
+static const MethodParam params_game_camera_shake[] = {
+    {"config", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_camera_shake = {
+    "game.camera_shake", "game",
+    "Trigger, read or clear the engine camera shake",
+    "operation status|trigger|clear, config for trigger: amplitude_m 0..2 (0.04), angle_deg 0..30 (1.2), duration_s (0,10] (0.35), frequency_hz (0,60] (16); unknown fields fail. Same state as the camera.shake rule action. Up to 8 shakes sum, each decays (1-t/d)^2. Applied ONLY by the character controller's camera write (both views) - with no controller running a trigger is stored and decays when the controller next renders. The interaction ray never shakes. Returns active, running[], triggered_total, last_offset {right,up,forward,yaw,pitch,roll}, controller_running.",
+    "write", "SceneWrite", false, "any",
+    "game|camera|shake|feel|effect|first person",
+    "game.input_inject|game.session",
+    nullptr, nullptr, "game.input_inject", nullptr,
+    params_game_camera_shake, 2,
+    true
+};
+static const MethodRegistration reg_game_camera_shake(desc_game_camera_shake);
+
+static const MethodParam params_game_combat[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_combat = {
+    "game.combat", "game",
+    "NPC weapons, player damage/death, and entity respawn (game.combat)",
+    "operation status|fire_now|reset with config. status -> {session_active, clock_s, total_shots, total_hits, total_respawns, weapons [{npc, target, role, state, aim_elapsed_s, aim_time_s, cooldown_remaining_s, cooldown_s, shots, hits, last_hit, last_fire_time_s}], dead, respawns}. fire_now {npc} fires one spread raycast shot immediately and returns {..., shot}. reset {seed?} resets counters/timers/RNG. Rule action: entity.respawn {entity, at?, health?, delay_s?}; events: npc.fired, npc.hit, entity.damaged, entity.died, entity.respawned.",
+    "write", "SceneWrite", false, "any",
+    "game|combat",
+    "game.npc|game.components|game.rules_v2|game.hazards",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_combat, 2,
+    true
+};
+static const MethodRegistration reg_game_combat(desc_game_combat);
+
 static const MethodParam params_game_components[] = {
     {"config", "object", false, "", nullptr, nullptr, nullptr, false},
     {"operation", "string", false, "", "status", nullptr, "string", false},
@@ -3087,7 +3121,7 @@ static const MethodParam params_game_components[] = {
 static const MethodDescriptor desc_game_components = {
     "game.components", "game",
     "Inspect runtime components or edit the authored entity component document",
-    "authored.status returns {entities}. authored.patch accepts config.entities as an object keyed by entity name and updates the RTP authoring document as well as the live registry. Null removes an entry. Authored changes require Studio with Playtest stopped. Existing operations such as status and set operate on the live registry.",
+    "authored.status returns {entities}. authored.patch accepts config.entities as an object keyed by entity name and updates the RTP authoring document as well as the live registry. Null removes an entry. Authored changes require Studio with Playtest stopped. Existing operations such as status and set operate on the live registry. Resources: authored components accept resources.<name> {current, max, regen_per_s}. Live operations resource_add {entity, resource, delta}, resource_set {entity, resource, value?, max?} and resource_transfer {entity, from, to, amount?, duration_s?} (moves up to amount, default all available, from one resource to another, optionally over duration_s) each return the entity snapshot plus events [{type,target,other,value}]. Events: resource.depleted, resource.filled, resource.transfer_started, resource.transfer_done, resource.transfer_refused (target = entity, other = resource).",
     "write", "SceneWrite", false, "any",
     "game|components",
     nullptr,
@@ -3129,6 +3163,40 @@ static const MethodDescriptor desc_game_delete_progress = {
 };
 static const MethodRegistration reg_game_delete_progress(desc_game_delete_progress);
 
+static const MethodParam params_game_effects[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_effects = {
+    "game.effects", "game",
+    "Effect presets: named reusable rule-action lists and pooled self-fading light pulses",
+    "Operations: status -> {presets, active_pulses [{light, remaining_s, peak, rest}], played, authored}; configure {effects: {<name>: {actions: [...], description?}}} replaces game_design.effects (Studio, Playtest stopped; every action is validated by its own rule-action validator; effect.play inside a preset is refused; <=64 presets, <=32 actions each); play {preset, position?[x,y,z], normal?[x,y,z], target?} runs a preset now as if an event fired there ($position/$normal/$target in the preset resolve from it); stop ends running light pulses and restores resting intensities. Rule actions: effect.play {preset, position? ([x,y,z] or \"$position\"), normal? ([x,y,z] or \"$normal\")} runs a preset with the triggering event (overrides replace its position/normal); light.pulse {lights: name or [pool <=16], intensity, duration_s 0.01..30, falloff 0.1..8 (default 2), color?, position? ($position or [x,y,z]), normal_offset? (needs $position)} takes a free light from the pool (else reuses the oldest pulse), sets it to intensity and fades it back to its resting intensity.",
+    "write", "SceneWrite", false, "any",
+    "game|effects",
+    "game.rules_v2|game.session|game.components",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_effects, 2,
+    true
+};
+static const MethodRegistration reg_game_effects(desc_game_effects);
+
+static const MethodParam params_game_hazards[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_hazards = {
+    "game.hazards", "game",
+    "Authored hazard zones emitting enter/tick/exit events and periodic damage (game.hazards)",
+    "operation status|set_enabled|reset with config. status -> {count, session_active, zones [{id, shape, object, center, half_extents, radius, damage_per_second, tick_interval_s, enabled, affects, tag_filter, occupants, occupant_count, ticks_applied, damage_dealt}]}. set_enabled {id, enabled} toggles a zone at runtime. reset restores authored enabled states and clears timers. Rule actions: hazard.enable|disable|toggle {id|zone}; events: hazard.enter, hazard.exit, hazard.tick.",
+    "write", "SceneWrite", false, "any",
+    "game|hazards",
+    "game.combat|game.components|game.rules_v2",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_hazards, 2,
+    true
+};
+static const MethodRegistration reg_game_hazards(desc_game_hazards);
+
 static const MethodParam params_game_identity[] = {
     {"config", "object", false, "", nullptr, nullptr, nullptr, false},
     {"operation", "string", false, "", "status", nullptr, "string", false},
@@ -3151,8 +3219,8 @@ static const MethodParam params_game_input_inject[] = {
 };
 static const MethodDescriptor desc_game_input_inject = {
     "game.input_inject", "game",
-    "Inject virtual player character input (move, look, action, sprint, crouch, interact) for scripted playtests",
-    "Empty config or status_only=true only returns the virtual input queue status. Otherwise requires the character controller to be ready, no final render job running, and (Studio only) an active game.playtest. Fields: move [x,y] numbers, look_delta [dx,dy] numbers, action string forward|back|left|right|sprint|crouch|interact|jump (sets the matching axis or flag; jump is one-shot, needs jump_speed > 0 and stays queued for jump_buffer_s; crouch needs crouch_height > 0), sprint bool, crouch bool (held for duration_s), interact bool, duration_s number (how long the command holds), clear bool (drop queued input first), replace bool (replace instead of append). Fails when the queue is full. Returns the virtual input status: position (feet), yaw/pitch (rad) and yaw_deg/pitch_deg, on_ground, on_steep, ground_normal, velocity, view, has_character, body_hidden_meshes, eye_height and eye [x,y,z] (first_person, null otherwise), crouched, crouch_blocked (stand-up refused under a ceiling), capsule_height, last_landing_speed (m/s), jump_pending, gamepad_connected, relative_mouse. Booleans of the wrong type are rejected, not coerced.",
+    "Inject virtual player character input (move, look, action, sprint, crouch, interact, fire, aim, reload, lean) for scripted playtests",
+    "Empty config or status_only=true only returns the virtual input queue status. Otherwise requires the character controller to be ready, no final render job running, and (Studio only) an active game.playtest. Fields: move [x,y] numbers, look_delta [dx,dy] radians (|value| <= 4*pi, larger is rejected: the queue clamp would wrap two full turns to no turn), action string forward|back|left|right|sprint|crouch|interact|fire|aim|reload|jump (sets the matching axis or flag; jump is one-shot, needs jump_speed > 0 and stays queued for jump_buffer_s; crouch needs crouch_height > 0), sprint bool, crouch bool (held for duration_s), interact bool, fire bool (held for duration_s, at least one shot; needs fire.range > 0), aim bool (held), reload bool (one-shot), lean number [-1,1] (held, negative left, nonzero requires first-person lean.distance_m > 0), duration_s number (how long the command holds), clear bool (drop queued input first), replace bool (replace instead of append). Fails when the queue is full. Returns the virtual input status: position (feet), yaw/pitch (rad) and yaw_deg/pitch_deg, on_ground, on_steep, ground_normal, velocity, view, has_character, body_hidden_meshes, body_shadow_only_meshes, view_model{object,active,pieces,camera_only,near_m,fov_ratio,depth_scale,clearance{obstruction,target,hit_distance_m (-1 = no hit),fire_refused},flash{object,ready,active,remaining_s,pulses}}, eye_height and eye [x,y,z] (first_person, null otherwise), crouched, crouch_blocked (stand-up refused under a ceiling), capsule_height, lean {requested,offset_m,blocked}, last_landing_speed (m/s), camera_effects {active, offset (world m added to the eye), steady_eye (pose after collision-limited lean and before bob/shake; fire and interaction use it), bob_weight, land_dip_running, shake}, jump_pending, gamepad_connected, relative_mouse, fire {enabled, held, pending, cooldown_remaining, shots, blocked (shots refused because the fire.cost resource could not pay), cost {entity,resource,amount}, last {hit, object, origin, direction, point, normal, distance} | null}, aim {held, blend, fov_deg, base_fov_deg}. Booleans of the wrong type are rejected, not coerced.",
     "write", "SceneWrite", false, "any",
     "game|input|inject|playtest|player|controller|move|look",
     nullptr,
@@ -3304,6 +3372,23 @@ static const MethodDescriptor desc_game_playtest = {
 };
 static const MethodRegistration reg_game_playtest(desc_game_playtest);
 
+static const MethodParam params_game_pools[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_pools = {
+    "game.pools", "game",
+    "Entity pools (objects tagged pool:<name>) and fracture group status: activate/release pre-placed hidden entities instead of spawning",
+    "operation status|refresh|activate|release|release_all with config. status -> {initialized, session_active, pools {<name>: {members, active, free, recycled, activations, missing, active_members}}, last {pool, member, recycled}, fracture_groups [{group, shard_count, broken_count, intact_count, broken}]}; outside a session status only discovers pools from tags. activate {pool, position [x,y,z], normal?, align? (+Y follows normal), impulse [x,y,z] or magnitude+direction, lifetime_s?} takes a free member or recycles the oldest active one; rigid members are re-created at the new pose and launched with impulse/mass. release {entity|pool}. activate/release need a running Playtest or the Player; playtest stop restores members. Rule actions: entity.activate (same config, position/normal may be $position/$normal), entity.release {entity ($target ok)|pool}; events entity.activated / entity.released (target=object, other=pool). physics.break {entity|group, position? ($position or [x,y,z], default intact-shard centroid), speed (m/s, default 6) or impulse (N*s), require_group (default true)} breaks a pre-cut fracture group and posts fracture.broken; the Player now loads pre-cut groups (recipes are Studio-only data and are ignored there) and allows physics.break_fracture_group / get_fracture_group / apply_fracture_impulse.",
+    "write", "SceneWrite", false, "any",
+    "game|pools",
+    "game.rules_v2|game.components|physics.break_fracture_group|game.effects",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_pools, 2,
+    true
+};
+static const MethodRegistration reg_game_pools(desc_game_pools);
+
 static const MethodParam params_game_post_event[] = {
     {"event", "object", true, "", nullptr, nullptr, nullptr, false},
 };
@@ -3420,7 +3505,7 @@ static const MethodParam params_game_session[] = {
 static const MethodDescriptor desc_game_session = {
     "game.session", "game",
     "Control game sessions and edit project module Inspector settings",
-    "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), goal null or {metric: module metric name <=64, at_least: finite number} (null: duration only; reaching it posts goal.reached target=metric and ends play), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only. module_inspector.status takes an empty config and lists enabled Inspector modules with id, label, typed fields, available, values and message. Studio module_inspector.configure takes {module,values} and atomically applies a validated patch of module-defined fields, with undo/redo and persistence through the module's existing RTP sections. Player supports status only for Inspector operations. Player profile: operation controller.status returns {character_controller} (RTP game_design.character_controller, renamed from third_person_controller 2026-12-08); controller.configure takes the same object: enabled, view third_person|first_person, character (optional for first_person), spawn, colliders, move_speed, run_speed, third_person{distance,height,shoulder,smoothing}, first_person{eye_height,crouch_eye_height,fov_deg (0 keeps camera),pitch_min_deg,pitch_max_deg,body hidden|visible}, gamepad{enabled,deadzone,look_speed_deg,response_exponent,invert_y}, input_bindings (actions forward|back|left|right|sprint|interact|jump|crouch), mouse_*, reach_*, capsule_radius/height, jump_speed, gravity, max_slope_deg, step_height, ground_snap, ground_accel/ground_decel (0 = instant), air_control, coyote_time_s, jump_buffer_s, crouch_height (0 = off), crouch_speed, crouch_toggle, crouch_transition_s, footstep_stride, world_center. Events: character.jumped, character.landed (value = fall speed m/s), character.crouched (value 1/0), character.footstep (value = speed). Flat camera_distance/height/shoulder/smoothing are rejected.",
+    "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), goal null or {metric: module metric name <=64, at_least: finite number} (null: duration only; reaching it posts goal.reached target=metric and ends play), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play, resource.add {entity,resource,delta}, resource.set {entity,resource,value?,max?}, resource.transfer {entity,from,to,amount?,duration_s?} (entity accepts $target; same semantics as game.components resource_*), sim.emit_burst and light.set accept position \"$position\", direction \"$normal\" and normal_offset (m along the event normal), camera.shake {amplitude_m, angle_deg, duration_s, frequency_hz, value_scale (>0: scale by event.value*value_scale, clamped 0..4)}. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only. module_inspector.status takes an empty config and lists enabled Inspector modules with id, label, typed fields, available, values and message. Studio module_inspector.configure takes {module,values} and atomically applies a validated patch of module-defined fields, with undo/redo and persistence through the module's existing RTP sections. Player supports status only for Inspector operations. Player profile: operation controller.status returns {character_controller} (RTP game_design.character_controller, renamed from third_person_controller 2026-12-08); controller.configure takes the same object: enabled, view third_person|first_person, character (optional for first_person), spawn, colliders, move_speed, run_speed, third_person{distance,height,shoulder,smoothing}, first_person{eye_height,crouch_eye_height,fov_deg (0 keeps camera),pitch_min_deg,pitch_max_deg,body hidden|visible|shadow_only (shadow_only: camera-blind, shadow kept; scene.set_ray_visibility), head_bob{amplitude m (0 off),sway m,cycle_length m}, land_dip{per_speed m per m/s (0 off),max m,recover_s}, view_model{object scene object name (\"\" = off),offset [x,y,z] camera space m each +-2 (x right, y up, z back),rotation_deg [x,y,z] each +-360,fov_deg (0 = camera FOV, else 10..150),depth_scale 0.01..1 (default 0.05; pulls the item toward the eye),clearance{length_m 0..2 (0 = off; true-scale probe reach from the steady eye),radius_m 0.005..0.3,raise_deg 0..80 (muzzle-up tilt),retract_m 0..2 (0 = 60% of length_m),response_s 0..1,fire_block 0..1.01 (obstruction >= this refuses fire with character.fire_blocked other=clearance; >1 = never)},flash_object scene object shown during a shot (\"\" = none),flash_duration_s},lean{distance_m (0 = lean off),transition_s,roll_deg,clearance_m}}, gamepad{enabled,deadzone,look_speed_deg,response_exponent,invert_y}, fire{range m 0..1000 (0 = fire off),cooldown_s 0..10 (0.15),automatic bool (false),cost{entity (empty = shooter),resource (empty = free fire),amount (default 1)}} (fire.ammunition was removed and is now an error; a shot the resource cannot pay posts character.fire_blocked target=shooter other=resource; reload input posts character.reload, and reloading is a rule: character.reload -> resource.transfer), aim{fov_deg 0 or 5..150 (0 = no zoom),transition_s 0..2 (0.12),look_scale 0.05..2 (1)}, input_bindings (actions forward|back|left|right|sprint|interact|jump|crouch|fire|aim|reload; fire_mouse/aim_mouse none|left|middle|right, default none; reload default key R; gamepad RT fire, LT aim, X reload), mouse_*, reach_*, capsule_radius/height, jump_speed, gravity, max_slope_deg, step_height (a prop this tall is climbed, not pushed), mass_kg (70), push_strength_n (100; max force for shoving dynamic bodies, 0 = none), colliders (array of mesh names = include list, or {mode: list|all_static, include, exclude}; all_static makes every visible mesh without a rigid body a static collider except exclude, the view-model and the character body, include still forces names in, authored doors must be in exclude; unlisted meshes in list mode have NO physics), ground_snap, ground_accel/ground_decel (0 = instant), air_control, coyote_time_s, jump_buffer_s, crouch_height (0 = off), crouch_speed, crouch_toggle, crouch_transition_s, footstep_stride, world_center. Events: character.jumped, character.landed (value = fall speed m/s), character.crouched (value 1/0), character.footstep (value = speed). Fire ray from the steady eye vs. Jolt colliders (controller colliders, one body per object, plus scene rigid bodies): character.fire (target = shooter, other = hit object, value 1 hit / 0 miss), character.hit (target = hit object name, other = shooter, value = distance, position/normal = hit), character.aim (value 1/0), character.reload. Flat camera_distance/height/shoulder/smoothing are rejected.",
     "write", "SceneWrite", false, "any",
     "game|session",
     "game.rules|game.post_event|input.set_body_poses|paint.wet_coverage",
@@ -4244,6 +4329,19 @@ static const MethodDescriptor desc_hair_update = {
 };
 static const MethodRegistration reg_hair_update(desc_hair_update);
 
+static const MethodDescriptor desc_hud_animate = {
+    "hud.animate", "hud",
+    "Run a runtime animation (pulse, flash, blink, enter, exit) on one HUD widget",
+    "params widget (id), anim pulse|flash|blink|enter|exit, optional duration_s (0.05..60, default = authored/default). Uses the widget's authored anim block, else defaults. Does not edit the authored HUD (no undo entry, project not marked modified). An exit keeps the widget hidden until a manual enter or the next visibility edge (reported as held_hidden in hud.status animations). Also the rule action hud.animate {widget, anim, duration_s}. Blocked while a final render job is active.",
+    "write", "SceneWrite", false, "any",
+    "hud|animate|animation|widget|game|feedback",
+    "hud.status|hud.set_widget|game.rules_v2",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_hud_animate(desc_hud_animate);
+
 static const MethodDescriptor desc_hud_apply_template = {
     "hud.apply_template", "hud",
     "Append the editable player menu template as one undoable Studio operation",
@@ -4330,7 +4428,7 @@ static const MethodParam params_hud_status[] = {
 static const MethodDescriptor desc_hud_status = {
     "hud.status", "hud",
     "Read HUD widgets and optionally resolve live bindings and layout",
-    "Returns the authored widgets and transient menu {page,gameplay_hud}. With canvas_size, preview returns each widget's id, rect [x,y,width,height], visibility, safe-area containment, resolved text and progress fraction where applicable. The safe_rect [x,y,width,height] uses at least 5 percent per edge. safe_insets [left,top,right,bottom] simulates additional device margins in logical pixels. menu_page gameplay|main|pause|settings selects the preview without changing the runtime page. A draft widget is validated without modifying authored state. message_time_s samples toast transitions from 0 to 3 seconds.",
+    "Returns the authored widgets and transient menu {page,gameplay_hud}. With canvas_size, preview returns each widget's id, rect [x,y,width,height], visibility, safe-area containment, resolved text and progress fraction where applicable. The safe_rect [x,y,width,height] uses at least 5 percent per edge. safe_insets [left,top,right,bottom] simulates additional device margins in logical pixels. menu_page gameplay|main|pause|settings selects the preview without changing the runtime page. A draft widget is validated without modifying authored state. message_time_s samples toast transitions from 0 to 3 seconds. HUD bindings include entity:<id>.health and .health_max, and any resource: entity:<id>.<resource>, <resource>_max (or <resource>.max), <resource>.transferring, .full, .empty, .start, .transfer_remaining_s, plus entity:<id>.dead. The player:ammo/reserve/magazine/reloading/needs_reload/exhausted bindings were removed; use entity bindings. Crosshair styles are classic, gap and hit. Widget type panel is a transparent-by-default container: field parent (widget id) nests a widget, style {padding [x,y], radius, border_width, fill solid|fade_right|fade_left|fade_up|fade_down + fill_end colour (default bg_color at alpha 0), accent {side left|right|top|bottom, width px, color}, text_effect {mode none|shadow|outline, color, offset px}}; text widgets are transparent by default with a shadow text_effect and text_valign top|middle|bottom (default middle) positions text vertically. visible_expr supports &&, ||, !, parentheses and comparisons == != < <= > >= against numbers ('.' decimal), e.g. \"entity:player.ammo > 0 && !entity:player.ammo.transferring\". Widget types icon and icon_counter draw project-relative images (png/jpg/jpeg/tga/bmp, no '..'): fields icon, empty_icon (counter), uv [u0,v0,u1,v1] or cell [col,row] + grid [cols,rows], tint, empty_tint, keep_aspect, and for icon_counter value_var/max_var/max_value (max 64 slots), direction right|left|up|down, wrap, spacing, slot_size [w,h]. Any non-toast widget may carry anim {on_change {kind pulse|flash, scale, color, duration_s}, below {threshold | threshold_ratio, kind blink, rate_hz, color}, enter/exit {kind fade|slide, from [dx,dy], duration_s}} driven by value_var and visibility edges. The status reports animations (per widget with an animation in flight, plus held_hidden) and missing_images [{widget, field, path, reason not_found|decode_failed|not_set}]; a missing image draws nothing and is otherwise silent.",
     "read", "Read", false, "any",
     "hud|status",
     nullptr,
@@ -7453,6 +7551,7 @@ static const MethodParam params_physics_add_body[] = {
     {"motion_type", "string", false, "dynamic, kinematic or static", "dynamic", nullptr, "string", false},
     {"mass", "float", false, "Mass in kilograms", "1.0", nullptr, "number", false},
     {"shape", "string", false, "Collision shape, e.g. box, sphere, mesh", "box", nullptr, "string", false},
+    {"render_writeback", "string", false, "", "bake", nullptr, "string", false},
 };
 static const MethodDescriptor desc_physics_add_body = {
     "physics.add_body", "physics",
@@ -7462,7 +7561,7 @@ static const MethodDescriptor desc_physics_add_body = {
     "physics|add|body|simulation|rigid|collision|gravity|mass",
     "physics.set_gravity|physics.get_body|physics.step",
     nullptr, nullptr, nullptr, nullptr,
-    params_physics_add_body, 5,
+    params_physics_add_body, 6,
     true
 };
 static const MethodRegistration reg_physics_add_body(desc_physics_add_body);
@@ -7515,16 +7614,17 @@ static const MethodRegistration reg_physics_apply_fracture_impulse(desc_physics_
 static const MethodParam params_physics_apply_impulse[] = {
     {"object", "string", true, "Rigid body scene node name", nullptr, nullptr, nullptr, false},
     {"impulse", "array", true, "Velocity delta [x,y,z]", nullptr, nullptr, nullptr, false},
+    {"at", "any", false, "", nullptr, nullptr, nullptr, false},
 };
 static const MethodDescriptor desc_physics_apply_impulse = {
     "physics.apply_impulse", "physics",
     "Apply an impulse (kg*m/s) to a rigid body (same path as the physics.impulse rule action)",
-    "Impulse [x,y,z] in kg*m/s; the velocity change is impulse / mass (Jolt AddImpulse), so heavy bodies move less. The Rules v2 physics.impulse action uses the same path. Components within +-1e5. Needs a running physics world (playtest or simulation); errors with 'physics world not running' otherwise.",
+    "Impulse [x,y,z] in kg*m/s; the velocity change is impulse / mass (Jolt AddImpulse), so heavy bodies move less. Optional at [x,y,z] (world) applies it at that point (AddImpulseAtPoint: off-centre adds spin). Rule action form: physics.impulse {entity, impulse [x,y,z] | magnitude + direction ([x,y,z], \"$normal\" or \"-$normal\" = into the hit surface), at? (\"$position\" or [x,y,z]), require_body? (false = entities without a dynamic body are skipped, so one hit rule serves walls and props)}. The Rules v2 physics.impulse action uses the same path. Components within +-1e5. Needs a running physics world (playtest or simulation); errors with 'physics world not running' otherwise.",
     "write", "SceneWrite", false, "any",
     "physics|apply|impulse|push|velocity",
     "physics.set_velocity",
     nullptr, nullptr, nullptr, nullptr,
-    params_physics_apply_impulse, 2,
+    params_physics_apply_impulse, 3,
     true
 };
 static const MethodRegistration reg_physics_apply_impulse(desc_physics_apply_impulse);
@@ -11439,6 +11539,22 @@ static const MethodDescriptor desc_scene_get_fbx_reader = {
 };
 static const MethodRegistration reg_scene_get_fbx_reader(desc_scene_get_fbx_reader);
 
+static const MethodParam params_scene_get_ray_visibility[] = {
+    {"name", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_scene_get_ray_visibility = {
+    "scene.get_ray_visibility", "scene",
+    "Read an object's camera and shadow visibility flags",
+    "Returns camera, shadow, the instance mask the Vulkan paths use while the object is visible (255 both, 1 shadow only, 240 camera only, 0 neither) and the outliner eye state.",
+    "read", "Read", false, "any",
+    "scene|get|ray|visibility|shadow|camera",
+    "scene.set_ray_visibility|scene.get_visible",
+    nullptr, nullptr, nullptr, nullptr,
+    params_scene_get_ray_visibility, 1,
+    true
+};
+static const MethodRegistration reg_scene_get_ray_visibility(desc_scene_get_ray_visibility);
+
 static const MethodParam params_scene_get_transform[] = {
     {"name", "string", true, "", nullptr, nullptr, "string", false},
 };
@@ -11704,6 +11820,24 @@ static const MethodDescriptor desc_scene_set_locked = {
     true
 };
 static const MethodRegistration reg_scene_set_locked(desc_scene_set_locked);
+
+static const MethodParam params_scene_set_ray_visibility[] = {
+    {"camera", "bool", true, "", nullptr, nullptr, "bool", false},
+    {"name", "string", true, "", nullptr, nullptr, "string", false},
+    {"shadow", "bool", true, "", nullptr, nullptr, "bool", false},
+};
+static const MethodDescriptor desc_scene_set_ray_visibility = {
+    "scene.set_ray_visibility", "scene",
+    "Set whether the camera sees an object and whether it casts shadows",
+    "camera=false, shadow=true is 'shadow only' (a first-person body); camera=true, shadow=false drops its shadow. Independent of scene.set_visible: a hidden object stays hidden and picks the flags up when shown. Encoded in the instance mask (Backend/ObjectRayVisibility.h): Vulkan RT, raster and RayFusion honour it; OptiX and the CPU renderer render the object normally. Saved in the project (object_ray_visibility). Marks the project modified.",
+    "write", "SceneWrite", false, "any",
+    "scene|set|ray|visibility|shadow|camera|shadow only|first person|holdout",
+    "scene.get_ray_visibility|scene.set_visible",
+    nullptr, nullptr, "scene.get_ray_visibility", nullptr,
+    params_scene_set_ray_visibility, 3,
+    true
+};
+static const MethodRegistration reg_scene_set_ray_visibility(desc_scene_set_ray_visibility);
 
 static const MethodParam params_scene_set_transform[] = {
     {"name", "string", true, "Object name", nullptr, nullptr, "string", false},
@@ -11993,10 +12127,13 @@ static const MethodDescriptor desc_sim_domain_commit_outcome = {
 static const MethodRegistration reg_sim_domain_commit_outcome(desc_sim_domain_commit_outcome);
 
 static const MethodParam params_sim_domain_policy[] = {
+    {"budget_exempt", "any", false, "", nullptr, nullptr, nullptr, false},
     {"domain", "any", false, "", nullptr, nullptr, nullptr, false},
     {"dormant_after_s", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"max_lifetime_s", "any", false, "", nullptr, nullptr, nullptr, false},
     {"policy", "any", false, "", nullptr, nullptr, nullptr, false},
     {"priority", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"release_on_expire", "any", false, "", nullptr, nullptr, nullptr, false},
     {"sleep_delay_s", "any", false, "", nullptr, nullptr, nullptr, false},
     {"sleep_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
     {"wake_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
@@ -12004,12 +12141,12 @@ static const MethodParam params_sim_domain_policy[] = {
 static const MethodDescriptor desc_sim_domain_policy = {
     "sim.domain_policy", "sim",
     "Get or set one domain's authored runtime policy (always_active|proximity|manual, wake/sleep radius, delays, priority)",
-    "No policy fields = get. sleep_radius_m must exceed wake_radius_m (hysteresis). always_active reproduces the pre-scheduler behaviour (default). Proximity domains that start far away begin asleep. manual domains start asleep and only wake by sim.domain_wake or an overlapping bounded force field (msf.ignite pulses count). dormant_after_s > 0 releases the domain's GPU grid buffers after that long asleep (particles stay on the host; waking pays a one-time upload).",
+    "No policy fields = get. sleep_radius_m must exceed wake_radius_m (hysteresis). always_active reproduces the pre-scheduler behaviour (default). Proximity domains that start far away begin asleep. manual domains start asleep and only wake by sim.domain_wake or an overlapping bounded force field (msf.ignite pulses count). dormant_after_s > 0 releases the domain's GPU grid buffers after that long asleep (particles stay on the host; waking pays a one-time upload). budget_exempt (never slept by the budget or gas cap), max_lifetime_s (0 = unlimited; after that many Active seconds the domain freezes asleep keeping its last state, an explicit sim.domain_wake restarts the clock), release_on_expire (the expired domain goes dormant and releases GPU buffers). These round-trip in the RTP runtime_policy.",
     "write", "SceneWrite", false, "any",
     "sim|domain|policy|scheduler",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_sim_domain_policy, 7,
+    params_sim_domain_policy, 10,
     true
 };
 static const MethodRegistration reg_sim_domain_policy(desc_sim_domain_policy);
@@ -12114,8 +12251,8 @@ static const MethodRegistration reg_sim_probe(desc_sim_probe);
 
 static const MethodDescriptor desc_sim_runtime_config = {
     "sim.runtime_config", "sim",
-    "Get/set the live-sim rate policy (fixed step rate, steps per tick cap, render interpolation), domain scheduler limits (max_active_domains, sim_budget_ms), and live CG pressure check interval; reports step/drop/alpha status",
-    "No params = read. sim_hz: 0 = automatic (60, or 30 on the mobile_low_power quality tier) or 1..1000. max_steps_per_tick: 1..16; surplus real time beyond the cap is DROPPED (slow motion, counted in dropped_seconds_total). interpolate: draw domain splat particles at lerp(previous step, current step, alpha) between steps (foam, gas and volume grids stay at the step rate). Applies to live free-run only (timeline bake/scrub is frame-locked). A tick that banks less than one step runs no solver work. Returns {scheduler, config, status}: status = steps_last_tick, steps_total, idle_ticks, dropped_seconds_total/last_tick, accumulator_seconds, alpha, interpolated_domains. SNEAKY: interpolation hides a sim that runs below real time (steps_total grows slower than wall time, or dropped_seconds_total grows) because motion still looks smooth - read dropped_seconds_total, not the picture. DOMAIN SCHEDULER LIMITS (G1a), same method: max_active_domains (0 = unlimited) and sim_budget_ms (0 = unlimited) override the quality-tier defaults (MobileLowPower 1 domain/8 ms, DesktopBalanced 2/12, DesktopHigh 4/20) until the tier changes or reset_to_tier_defaults is sent; reply field 'scheduler' carries them. max_active_domains is enforced (priority, then distance); AlwaysActive, interaction-held and explicitly woken domains are never slept by it - when they alone exceed it sim.runtime_status global.over_limit is true. sim_budget_ms is REPORT-ONLY in v1 (over_budget). pressure_check_interval (0 = auto [default 8], or 1..64 iterations between GPU CG residual readbacks). max_live_substeps (-1 = auto by tier in live runtime [MobileLowPower 8, DesktopBalanced 16, DesktopHigh 24] / uncapped in Studio editor, 0 = uncapped, 1..256 = cap with CFL-stable modulus scaling). gpu_resident (bool, auto true in live runtime, false in Studio editor): keeps closed-boundary particle state exclusively on GPU VRAM (0 B/frame particle transfer).",
+    "Get/set the live-sim rate policy (fixed step rate, steps per tick cap, render interpolation), domain scheduler limits (max_active_domains, sim_budget_ms, budget_enforce, max_active_gas_domains), and live CG pressure check interval; reports step/drop/alpha status",
+    "No params = read. sim_hz: 0 = automatic (60, or 30 on the mobile_low_power quality tier) or 1..1000. max_steps_per_tick: 1..16; surplus real time beyond the cap is DROPPED (slow motion, counted in dropped_seconds_total). interpolate: draw domain splat particles at lerp(previous step, current step, alpha) between steps (foam, gas and volume grids stay at the step rate). Applies to live free-run only (timeline bake/scrub is frame-locked). A tick that banks less than one step runs no solver work. Returns {scheduler, config, status}: status = steps_last_tick, steps_total, idle_ticks, dropped_seconds_total/last_tick, accumulator_seconds, alpha, interpolated_domains. SNEAKY: interpolation hides a sim that runs below real time (steps_total grows slower than wall time, or dropped_seconds_total grows) because motion still looks smooth - read dropped_seconds_total, not the picture. DOMAIN SCHEDULER LIMITS (G1a), same method: max_active_domains (0 = unlimited) and sim_budget_ms (0 = unlimited) override the quality-tier defaults (MobileLowPower 1 domain/8 ms, DesktopBalanced 2/12, DesktopHigh 4/20) until the tier changes or reset_to_tier_defaults is sent; reply field 'scheduler' carries them. max_active_domains is enforced (priority, then distance); AlwaysActive, interaction-held and explicitly woken domains are never slept by it - when they alone exceed it sim.runtime_status global.over_limit is true. sim_budget_ms is REPORT-ONLY in v1 (over_budget). pressure_check_interval (0 = auto [default 8], or 1..64 iterations between GPU CG residual readbacks). max_live_substeps (-1 = auto by tier in live runtime [MobileLowPower 8, DesktopBalanced 16, DesktopHigh 24] / uncapped in Studio editor, 0 = uncapped, 1..256 = cap with CFL-stable modulus scaling). gpu_resident (bool, auto true in live runtime, false in Studio editor): keeps closed-boundary particle state exclusively on GPU VRAM (0 B/frame particle transfer). sim_budget_ms is ENFORCED while a game runs (Player/Playtest) when budget_enforce is true (default) and sim_budget_ms > 0: if the measured sim step cost (CPU wall time of simulation.timeline + compute_submit, mean of a 24-sample window, >=8 samples) exceeds it, one more domain sleeps (lowest priority, then farthest from focus); one wakes when the mean stays below 60% for a hold (120 samples, doubling on flap). budget_exempt domains and explicit wakes are never slept; at least one domain stays awake. max_active_gas_domains (0 = unlimited) caps simultaneously stepping gas domains, applied before the budget. Global fields are process-level, not saved in the RTP. reset_to_tier_defaults resets both.",
     "write", "SceneWrite", false, "any",
     "sim|runtime|config|simulation|live|timestep|interpolation|performance|scheduler|budget|write",
     "sim.set_mode|sim.get_mode|sim.control_state|sim.runtime_status",
@@ -12128,7 +12265,7 @@ static const MethodRegistration reg_sim_runtime_config(desc_sim_runtime_config);
 static const MethodDescriptor desc_sim_runtime_status = {
     "sim.runtime_status", "sim",
     "Per-domain scheduler state (active/asleep/dormant, wake reason, distance to focus, steps) plus global limits and over-limit/over-budget flags",
-    "READ 'state' AND 'steps' TOGETHER: a domain reported asleep whose steps still climb is a scheduler that is not reaching the step loop; a domain reported asleep whose GPU time (perf.gpu_kernel_timings) does not drop is one still being touched by another consumer. over_budget is REPORT-ONLY in v1 (host wall time of the last simulation.timeline section vs sim_budget_ms); last_sim_ms is null when unmeasured, never 0. Outside a live runtime (Studio editor/timeline) every domain reads active and global.live is false - the scheduler does not act there. distance_to_focus is measured from the domain AABB to the nearest focus point (active camera plus registered focus providers such as the player capsule).",
+    "READ 'state' AND 'steps' TOGETHER: a domain reported asleep whose steps still climb is a scheduler that is not reaching the step loop; a domain reported asleep whose GPU time (perf.gpu_kernel_timings) does not drop is one still being touched by another consumer. over_budget compares the host wall time of the last simulation.timeline section with sim_budget_ms; enforcement (sim.runtime_config budget_enforce) reports global enforced, over_budget_frames, window_ms (null until measured), budget_sleep_level, slept_by_budget / expired / gas_capped (domain names), and per domain sleep_reason (none|settled|budget|lifetime|gas_cap; settled = any natural sleep), lifetime_active_s, expired; wake_reason gains sim_budget|gas_cap|lifetime_expired; last_sim_ms is null when unmeasured, never 0. Outside a live runtime (Studio editor/timeline) every domain reads active and global.live is false - the scheduler does not act there. distance_to_focus is measured from the domain AABB to the nearest focus point (active camera plus registered focus providers such as the player capsule).",
     "read", "Read", false, "any",
     "sim|runtime|status|scheduler|domain|game",
     nullptr,

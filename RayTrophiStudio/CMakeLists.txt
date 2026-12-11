@@ -150,8 +150,21 @@ set(MINIZ_SOURCES
     "external/miniz.c"
 )
 
-# Jolt Physics (v5.5.0, MIT) - compiled in-project for matching flags/runtime/SIMD
-file(GLOB_RECURSE SOURCES_JOLT "external/JoltPhysics/Jolt/*.cpp")
+# Use the Studio project source list, which also feeds the Windows and Android Players.
+# Jolt's optional compute backends require separate dependencies and shader generation.
+set(JOLT_STUDIO_PROJECT "${CMAKE_CURRENT_SOURCE_DIR}/RayTrophiStudio.vcxproj")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${JOLT_STUDIO_PROJECT}")
+file(STRINGS "${JOLT_STUDIO_PROJECT}" JOLT_PROJECT_ENTRIES
+    REGEX [=[<ClCompile Include="external\\JoltPhysics\\Jolt\\[^"]+[.]cpp"]=])
+set(SOURCES_JOLT)
+foreach(JOLT_ENTRY IN LISTS JOLT_PROJECT_ENTRIES)
+    string(REGEX REPLACE [=[^.*Include="([^"]+)".*$]=] "\\1" JOLT_SOURCE "${JOLT_ENTRY}")
+    string(REPLACE "\\" "/" JOLT_SOURCE "${JOLT_SOURCE}")
+    list(APPEND SOURCES_JOLT "${JOLT_SOURCE}")
+endforeach()
+if(NOT SOURCES_JOLT)
+    message(FATAL_ERROR "No Jolt sources found in ${JOLT_STUDIO_PROJECT}")
+endif()
 
 # Host-callable CUDA files (compiled to .obj)
 set(CUDA_SOURCES_OBJ
@@ -285,6 +298,7 @@ set(PTX_OUTPUTS
     "${PTX_OUTPUT_foliage}"
 )
 add_executable(${PROJECT_NAME} ${ALL_SOURCES} ${PTX_OUTPUTS})
+target_compile_definitions(${PROJECT_NAME} PRIVATE $<$<CONFIG:Debug>:JPH_DEBUG>)
 set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "RayTrophiStudio")
 
 if(RAYTROPHI_ENABLE_OZZ)

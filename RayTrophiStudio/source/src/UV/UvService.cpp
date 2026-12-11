@@ -221,7 +221,7 @@ nlohmann::json request(const std::string& operation, const nlohmann::json& param
                 {"edge_endpoint_transform", true}, {"corner_remap", true}, {"set_corners", true},
                 {"attribute_updates", true},
                 {"seam_authoring", false}, {"texture_preservation", false},
-                {"async_atlas", false}, {"atlas_triangle_limit", 20000}};
+                {"async_atlas", false}, {"atlas_triangle_limit", kSynchronousAtlasTriangleLimit}};
         }
         if (!rtapi::g_ctx) {
             return failure("uv_not_bound");
@@ -388,8 +388,9 @@ nlohmann::json request(const std::string& operation, const nlohmann::json& param
                 return failure(error);
             }
         } else {
-            if (layout.indices.size() / 3 > 20000) {
-                return failure("uv_async_required: synchronous atlas limited to 20000 triangles");
+            if (layout.indices.size() / 3 > kSynchronousAtlasTriangleLimit) {
+                return failure("uv_async_required: synchronous atlas limited to " +
+                    std::to_string(kSynchronousAtlasTriangleLimit) + " triangles");
             }
             const int resolution = params.value("resolution", 2048);
             const int padding = params.value("padding", 8);

@@ -1,10 +1,14 @@
 #include "Core/PlayerCharacterController.h"
 
 #include "Api/RtApi.h"
+#include "Api/RtApiRayVisibility.h"
 #include "AnimationController.h"
 #include "Camera.h"
+#include "Game/CameraShake.h"
+#include "Game/GameComponents.h"
 #include "Game/GameEvents.h"
 #include "Game/InputMap.h"
+#include "RigidBodySystem.h"
 #include "TerrainManager.h"
 #include "Transform.h"
 #include "TriangleMesh.h"
@@ -13,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -174,10 +179,66 @@ FirstPersonViewConfig parseFirstPersonView(const json& value, float capsule_heig
     v.pitch_max_deg = scalar(value, "pitch_max_deg", v.pitch_max_deg, 0.f, 89.f);
     if (value.contains("body")) {
         const std::string body = text(value, "body");
-        if (body != "hidden" && body != "visible") {
-            invalid("first_person.body must be hidden or visible");
+        const auto it = std::find(firstPersonBodyNames.begin(), firstPersonBodyNames.end(), body);
+        if (it == firstPersonBodyNames.end()) {
+            invalid("first_person.body must be hidden, visible or shadow_only");
         }
-        v.body_visible = body == "visible";
+        v.body = static_cast<FirstPersonBody>(it - firstPersonBodyNames.begin());
+    }
+    if (const json& bob = section(value, "head_bob"); !bob.is_null()) {
+        v.head_bob.amplitude = scalar(bob, "amplitude", v.head_bob.amplitude, 0.f, .3f);
+        v.head_bob.sway = scalar(bob, "sway", v.head_bob.sway, 0.f, .3f);
+        v.head_bob.cycle_length = scalar(bob, "cycle_length", v.head_bob.cycle_length, .2f, 10.f);
+    }
+    if (const json& dip = section(value, "land_dip"); !dip.is_null()) {
+        v.land_dip.per_speed = scalar(dip, "per_speed", v.land_dip.per_speed, 0.f, .2f);
+        v.land_dip.max = scalar(dip, "max", v.land_dip.max, 0.f, 1.f);
+        v.land_dip.recover_s = scalar(dip, "recover_s", v.land_dip.recover_s, .05f, 3.f);
+    }
+    if (const json& lean = section(value, "lean"); !lean.is_null()) {
+        v.lean.distance_m = scalar(lean, "distance_m", v.lean.distance_m, 0.f, 1.f);
+        v.lean.transition_s = scalar(lean, "transition_s", v.lean.transition_s, 0.f, 1.f);
+        v.lean.roll_deg = scalar(lean, "roll_deg", v.lean.roll_deg, 0.f, 25.f);
+        v.lean.clearance_m = scalar(lean, "clearance_m", v.lean.clearance_m, .03f, .3f);
+    }
+    if (const json& vm = section(value, "view_model"); !vm.is_null()) {
+        ViewModelConfig& m = v.view_model;
+        m.object = text(vm, "object");
+        if (vm.contains("offset")) {
+            m.offset = vector(vm.at("offset"), "view_model.offset");
+            if (std::abs(m.offset.x) > 2.f || std::abs(m.offset.y) > 2.f ||
+                std::abs(m.offset.z) > 2.f) {
+                invalid("view_model.offset must stay within 2 m of the eye");
+            }
+        }
+        if (vm.contains("rotation_deg")) {
+            m.rotation_deg = vector(vm.at("rotation_deg"), "view_model.rotation_deg");
+            if (std::abs(m.rotation_deg.x) > 360.f || std::abs(m.rotation_deg.y) > 360.f ||
+                std::abs(m.rotation_deg.z) > 360.f) {
+                invalid("view_model.rotation_deg must be within -360..360");
+            }
+        }
+        m.fov_deg = scalar(vm, "fov_deg", m.fov_deg, 0.f, 150.f);
+        if (m.fov_deg > 0.f && m.fov_deg < 10.f) {
+            invalid("view_model.fov_deg must be 0 (camera FOV) or 10..150");
+        }
+        m.depth_scale = scalar(vm, "depth_scale", m.depth_scale, .01f, 1.f);
+        m.flash_object = text(vm, "flash_object");
+        m.flash_duration_s = scalar(vm, "flash_duration_s", m.flash_duration_s, .02f, .3f);
+        if (const json& cl = section(vm, "clearance"); !cl.is_null()) {
+            auto& c = m.clearance;
+            c.length_m = scalar(cl, "length_m", c.length_m, 0.f, 2.f);
+            c.radius_m = scalar(cl, "radius_m", c.radius_m, .005f, .3f);
+            c.raise_deg = scalar(cl, "raise_deg", c.raise_deg, 0.f, 80.f);
+            c.retract_m = scalar(cl, "retract_m", c.retract_m, 0.f, 2.f);
+            c.response_s = scalar(cl, "response_s", c.response_s, 0.f, 1.f);
+            c.fire_block = scalar(cl, "fire_block", c.fire_block, 0.f, 1.01f);
+        }
+        if (!m.flash_object.empty() &&
+            (m.object.empty() || m.flash_object.rfind(m.object + "_", 0) != 0 ||
+             m.flash_object.size() == m.object.size() + 1)) {
+            invalid("view_model.flash_object must name a part prefixed by view_model.object + '_'");
+        }
     }
     return v;
 }
@@ -275,6 +336,8 @@ CharacterControllerConfig parseCharacterControllerConfig(const json& value) {
     c.gravity = scalar(value, "gravity", c.gravity, 0.f, 100.f);
     c.max_slope_deg = scalar(value, "max_slope_deg", c.max_slope_deg, 1.f, 89.f);
     c.step_height = scalar(value, "step_height", c.step_height, 0.f, 2.f);
+    c.mass_kg = scalar(value, "mass_kg", c.mass_kg, 1.f, 1000.f);
+    c.push_strength_n = scalar(value, "push_strength_n", c.push_strength_n, 0.f, 20000.f);
     c.first_person = parseFirstPersonView(section(value, "first_person"), c.capsule_height);
     c.gamepad = parseGamepad(section(value, "gamepad"));
     c.ground_accel = scalar(value, "ground_accel", c.ground_accel, 0.f, 500.f);
@@ -290,7 +353,55 @@ CharacterControllerConfig parseCharacterControllerConfig(const json& value) {
     c.crouch_toggle = flag(value, "crouch_toggle", c.crouch_toggle);
     c.crouch_transition_s = scalar(value, "crouch_transition_s", c.crouch_transition_s, 0.f, 2.f);
     c.footstep_stride = scalar(value, "footstep_stride", c.footstep_stride, 0.f, 10.f);
-    c.colliders = names(value, "colliders");
+    if (const json& fire = section(value, "fire"); !fire.is_null()) {
+        c.fire.range = scalar(fire, "range", c.fire.range, 0.f, 1000.f);
+        c.fire.cooldown_s = scalar(fire, "cooldown_s", c.fire.cooldown_s, 0.f, 10.f);
+        c.fire.automatic = flag(fire, "automatic", c.fire.automatic);
+        if (fire.contains("ammunition")) {
+            invalid("fire.ammunition was removed: author resources under components.<entity>."
+                    "resources and spend them with fire.cost {entity, resource, amount}");
+        }
+        if (const json& cost = section(fire, "cost"); !cost.is_null()) {
+            c.fire.cost.entity = text(cost, "entity");
+            c.fire.cost.resource = text(cost, "resource");
+            c.fire.cost.amount = scalar(cost, "amount", c.fire.cost.amount, 0.f, 1.0e6f);
+        }
+    }
+    if (const json& aim = section(value, "aim"); !aim.is_null()) {
+        c.aim.fov_deg = scalar(aim, "fov_deg", c.aim.fov_deg, 0.f, 150.f);
+        if (c.aim.fov_deg > 0.f && c.aim.fov_deg < 5.f) {
+            invalid("aim.fov_deg must be 0 (no zoom) or 5..150");
+        }
+        c.aim.transition_s = scalar(aim, "transition_s", c.aim.transition_s, 0.f, 2.f);
+        c.aim.look_scale = scalar(aim, "look_scale", c.aim.look_scale, .05f, 2.f);
+        if (const auto dof_it = aim.find("dof"); dof_it != aim.end()) {
+            std::string dof_err;
+            if (!parseAimDofConfig(*dof_it, c.aim.dof, &dof_err)) {
+                invalid(dof_err);
+            }
+        }
+    }
+    if (value.contains("colliders") && value.at("colliders").is_object()) {
+        const json& set = value.at("colliders");
+        for (auto entry = set.begin(); entry != set.end(); ++entry) {
+            if (entry.key() != "mode" && entry.key() != "include" && entry.key() != "exclude") {
+                invalid("unknown colliders key: " + entry.key() + " (mode, include, exclude)");
+            }
+        }
+        if (set.contains("mode")) {
+            const std::string mode = text(set, "mode");
+            const auto found = std::find(colliderModeNames.begin(), colliderModeNames.end(), mode);
+            if (found == colliderModeNames.end()) {
+                invalid("colliders.mode must be list or all_static");
+            }
+            c.collider_mode = static_cast<ColliderMode>(found - colliderModeNames.begin());
+        }
+        c.colliders = names(set, "include");
+        c.collider_exclude = names(set, "exclude");
+        c.colliders_object_form = true;
+    } else {
+        c.colliders = names(value, "colliders");
+    }
     if (value.contains("spawn") && !value.at("spawn").is_null()) {
         c.spawn = vector(value.at("spawn"), "spawn");
         c.has_spawn = true;
@@ -299,14 +410,27 @@ CharacterControllerConfig parseCharacterControllerConfig(const json& value) {
         c.world_center = vector(value.at("world_center"), "world_center");
         c.radial = true;
     }
-    if (c.enabled && (!c.has_spawn || c.colliders.empty())) {
-        invalid("enabled controller requires spawn and colliders");
+    if (c.enabled && (!c.has_spawn ||
+                      (c.colliders.empty() && c.collider_mode == ColliderMode::List))) {
+        invalid("enabled controller requires spawn and colliders (or colliders.mode all_static)");
     }
     if (c.enabled && c.character.empty() && c.view != CharacterView::FirstPerson) {
         invalid("third_person view requires a character (first_person may run without one)");
     }
     if (c.radial && (c.spawn - c.world_center).length_squared() < kSmall) {
         invalid("spawn cannot equal world_center");
+    }
+    const std::string& held = c.first_person.view_model.object;
+    if (!held.empty()) {
+        const std::string prefix = held + "_";
+        for (const auto& collider : c.colliders) {
+            if (collider == held || collider.rfind(prefix, 0) == 0) {
+                invalid("a view-model part cannot also be a collider (it moves with the eye)");
+            }
+        }
+        if (!c.character.empty() && held.compare(0, c.character.size() + 1, c.character + "_") == 0) {
+            invalid("view_model.object cannot be part of the character");
+        }
     }
     return c;
 }
@@ -333,7 +457,36 @@ json characterControllerConfigJson(const CharacterControllerConfig& c) {
                               {"fov_deg", c.first_person.fov_deg},
                               {"pitch_min_deg", c.first_person.pitch_min_deg},
                               {"pitch_max_deg", c.first_person.pitch_max_deg},
-                              {"body", c.first_person.body_visible ? "visible" : "hidden"}}},
+                              {"body", firstPersonBodyNames[static_cast<size_t>(c.first_person.body)]},
+                              {"head_bob", {{"amplitude", c.first_person.head_bob.amplitude},
+                                            {"sway", c.first_person.head_bob.sway},
+                                            {"cycle_length", c.first_person.head_bob.cycle_length}}},
+                              {"land_dip", {{"per_speed", c.first_person.land_dip.per_speed},
+                                            {"max", c.first_person.land_dip.max},
+                                            {"recover_s", c.first_person.land_dip.recover_s}}},
+                              {"lean", {{"distance_m", c.first_person.lean.distance_m},
+                                        {"transition_s", c.first_person.lean.transition_s},
+                                        {"roll_deg", c.first_person.lean.roll_deg},
+                                        {"clearance_m", c.first_person.lean.clearance_m}}},
+                              {"view_model", {
+                                  {"object", c.first_person.view_model.object},
+                                  {"offset", {c.first_person.view_model.offset.x,
+                                              c.first_person.view_model.offset.y,
+                                              c.first_person.view_model.offset.z}},
+                                  {"rotation_deg", {c.first_person.view_model.rotation_deg.x,
+                                                    c.first_person.view_model.rotation_deg.y,
+                                                    c.first_person.view_model.rotation_deg.z}},
+                                  {"fov_deg", c.first_person.view_model.fov_deg},
+                                  {"flash_object", c.first_person.view_model.flash_object},
+                                  {"flash_duration_s", c.first_person.view_model.flash_duration_s},
+                                  {"depth_scale", c.first_person.view_model.depth_scale},
+                                  {"clearance", {
+                                      {"length_m", c.first_person.view_model.clearance.length_m},
+                                      {"radius_m", c.first_person.view_model.clearance.radius_m},
+                                      {"raise_deg", c.first_person.view_model.clearance.raise_deg},
+                                      {"retract_m", c.first_person.view_model.clearance.retract_m},
+                                      {"response_s", c.first_person.view_model.clearance.response_s},
+                                      {"fire_block", c.first_person.view_model.clearance.fire_block}}}}}}},
             {"gamepad", {{"enabled", c.gamepad.enabled}, {"deadzone", c.gamepad.deadzone},
                          {"look_speed_deg", c.gamepad.look_speed_deg},
                          {"response_exponent", c.gamepad.response_exponent},
@@ -344,6 +497,14 @@ json characterControllerConfigJson(const CharacterControllerConfig& c) {
             {"crouch_speed", c.crouch_speed}, {"crouch_toggle", c.crouch_toggle},
             {"crouch_transition_s", c.crouch_transition_s},
             {"footstep_stride", c.footstep_stride},
+            {"fire", {{"range", c.fire.range}, {"cooldown_s", c.fire.cooldown_s},
+                      {"automatic", c.fire.automatic},
+                      {"cost", {{"entity", c.fire.cost.entity},
+                                {"resource", c.fire.cost.resource},
+                                {"amount", c.fire.cost.amount}}}}},
+            {"aim", {{"fov_deg", c.aim.fov_deg}, {"transition_s", c.aim.transition_s},
+                     {"look_scale", c.aim.look_scale},
+                     {"dof", aimDofConfigJson(c.aim.dof)}}},
             {"spawn_yaw", c.spawn_yaw},
             {"mouse_look_without_button", c.mouse_look_without_button},
             {"camera_relative_movement", c.camera_relative_movement},
@@ -355,7 +516,13 @@ json characterControllerConfigJson(const CharacterControllerConfig& c) {
             {"ground_snap", c.ground_snap},
             {"jump_speed", c.jump_speed}, {"gravity", c.gravity},
             {"max_slope_deg", c.max_slope_deg}, {"step_height", c.step_height},
-            {"colliders", c.colliders},
+            {"mass_kg", c.mass_kg}, {"push_strength_n", c.push_strength_n},
+            {"colliders", (c.colliders_object_form || c.collider_mode != ColliderMode::List ||
+                           !c.collider_exclude.empty())
+                              ? json{{"mode", colliderModeNames[static_cast<size_t>(c.collider_mode)]},
+                                     {"include", c.colliders},
+                                     {"exclude", c.collider_exclude}}
+                              : json(c.colliders)},
             {"spawn", c.has_spawn ? json{c.spawn.x, c.spawn.y, c.spawn.z} : json(nullptr)},
             {"world_center", c.radial ? json{c.world_center.x, c.world_center.y, c.world_center.z}
                                      : json(nullptr)}};
@@ -373,14 +540,18 @@ void PlayerCharacterController::clearInput() {
     look_dragging_ = move_touch_ = look_touch_ = false;
     interact_pending_ = false;
     crouch_toggled_ = false;
+    fire_pending_ = fire_mouse_down_ = aim_mouse_down_ = false;
     pad_ = {};
     touch_x_ = touch_y_ = 0.f;
+    virtual_lean_ = 0.f;
 }
 
 void PlayerCharacterController::setSuspended(bool suspended) {
     if (suspended && !suspended_) {
         clearInput();
         interaction_target_ = {};
+        view_model_flash_remaining_ = 0.f;
+        updateViewModelFlash();
     }
     suspended_ = suspended;
 }
@@ -403,6 +574,26 @@ void PlayerCharacterController::reset() {
         (void)rtapi::setObjectVisible(name, true);   // gone after a project swap: harmless
     }
     hidden_meshes_.clear();
+    for (const auto& saved : shadow_only_meshes_) {
+        (void)rtapi::setObjectRayVisibility(saved.name, saved.camera, saved.shadow);
+    }
+    shadow_only_meshes_.clear();
+    for (const auto& piece : view_model_pieces_) {
+        piece.transform->setCurrent(piece.initial_current);
+    }
+    view_model_pieces_.clear();
+    for (const auto& saved : view_model_rays_) {
+        (void)rtapi::setRuntimeObjectRayVisibility(saved.name, saved.camera, saved.shadow);
+    }
+    view_model_rays_.clear();
+    view_model_flash_ready_ = view_model_flash_active_ = false;
+    view_model_flash_remaining_ = 0.f;
+    view_model_flash_pulses_ = 0;
+    view_model_near_ = 0.f;
+    view_model_fov_ratio_ = 1.f;
+    clearance_obstruction_ = clearance_target_ = 0.f;
+    clearance_hit_distance_ = -1.f;
+    clearance_fire_refused_ = 0;
     transforms_.clear();
     initial_transforms_.clear();
     if (JoltWorld* world = activeCollisionWorld(); world && world->isInitialized()) {
@@ -412,11 +603,27 @@ void PlayerCharacterController::reset() {
         }
     }
     owned_collider_bodies_.clear();
+    owned_collider_names_.clear();
+    ghost_mesh_count_ = 0;
+    ghost_mesh_sample_.clear();
     character_handle_ = kInvalidCharacter;
     character_on_ground_ = character_on_steep_ = jump_pending_ = false;
     jump_timer_ = time_since_ground_ = last_landing_speed_ = stride_accum_ = 0.f;
     jumped_since_ground_ = crouched_ = crouch_blocked_ = false;
     eye_height_ = 0.f;
+    lean_requested_ = lean_offset_m_ = 0.f;
+    lean_blocked_ = false;
+    bob_phase_ = previous_bob_phase_ = bob_weight_ = land_dip_depth_ = 0.f;
+    land_dip_time_ = -1.f;
+    camera_effects_active_ = false;
+    effect_offset_ = Vec3(0.0f);
+    Game::CameraShake::clear();
+    fire_cooldown_ = aim_blend_ = base_fov_ = current_fov_ = 0.f;
+    aim_dof_.reset();
+    fire_blocked_ = 0;
+    shots_ = 0;
+    last_fire_ = {};
+    aiming_ = virtual_fire_ = virtual_aim_ = false;
     character_velocity_ = horizontal_velocity_ = Vec3(0.0f);
     ground_normal_ = Vec3(0, 1, 0);
     shared_physics_system_.reset();
@@ -502,6 +709,38 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
         active_world = fallback_world_.get();
     }
 
+    // Which scene meshes become static colliders (list = include only; all_static = every
+    // visible mesh without a rigid body and outside the view-model; exclude always wins).
+    std::unordered_set<std::string> rigid_sources;
+    for (const auto& body : scene.rigid_bodies) {
+        if (body.enabled && !body.source_name.empty()) {
+            rigid_sources.insert(body.source_name);
+        }
+    }
+    const bool all_static = config_.collider_mode == ColliderMode::AllStatic;
+    const ViewModelConfig& held = config_.first_person.view_model;
+    const std::string held_prefix = held.object + "_";
+    const auto listed = [](const std::vector<std::string>& list, const std::string& name) {
+        return std::find(list.begin(), list.end(), name) != list.end();
+    };
+    const auto in_view_model = [&](const std::string& name) {
+        return !held.object.empty() &&
+               (name == held.object || name.compare(0, held_prefix.size(), held_prefix) == 0 ||
+                (!held.flash_object.empty() && name == held.flash_object));
+    };
+    const auto collides = [&](const std::string& name, bool visible) {
+        if (listed(config_.collider_exclude, name)) {
+            return false;
+        }
+        if (listed(config_.colliders, name)) {
+            return true;
+        }
+        return all_static && visible && !in_view_model(name) && rigid_sources.count(name) == 0;
+    };
+    ghost_mesh_count_ = 0;
+    ghost_mesh_sample_.clear();
+    std::unordered_set<std::string> ghost_seen;
+
     // Bind any authored terrain collider via Jolt HeightFieldShape directly
     // from TerrainObject::heightmap (zero triangle-soup duplication).
     std::unordered_set<std::string> terrain_heightfield_names;
@@ -510,8 +749,7 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
             t.heightmap.width < 2 || t.heightmap.height < 2) {
             continue;
         }
-        if (std::find(config_.colliders.begin(), config_.colliders.end(), t.name) ==
-            config_.colliders.end()) {
+        if (!collides(t.name, true)) {
             continue;
         }
         const int src_w = t.heightmap.width;
@@ -569,14 +807,13 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
         const JoltBodyHandle hf_handle = active_world->createBody(hf_desc);
         if (hf_handle != kInvalidBody) {
             owned_collider_bodies_.push_back(hf_handle);
+            owned_collider_names_.emplace_back(hf_handle, t.name);
             terrain_heightfield_names.insert(t.name);
         }
     }
 
-    JoltBodyDesc desc;
-    desc.shape = JoltShapeType::Mesh;
-    desc.motion_type = JoltMotionType::Static;
-    desc.dynamic = false;
+    // One static mesh body per collider object (F5): a ray hit then names the object.
+    std::vector<std::pair<std::string, JoltBodyDesc>> collider_descs;
     const std::string prefix = character_ + "_";
     std::vector<std::string> body_meshes;
     for (const auto& object : scene.world.objects) {
@@ -599,15 +836,34 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
         if (terrain_heightfield_names.count(mesh->nodeName) != 0) {
             continue;
         }
-        if (std::find(config_.colliders.begin(), config_.colliders.end(), mesh->nodeName) ==
-            config_.colliders.end()) {
-            continue;
-        }
         const auto* points = mesh->geometry->get_positions_orig();
         const auto count = mesh->geometry->get_positions_orig_count();
+        if (!collides(mesh->nodeName, mesh->visible)) {
+            // A visible, physical-looking mesh nothing collides with: a ghost.
+            if (mesh->visible && points && count > 0 && !in_view_model(mesh->nodeName) &&
+                rigid_sources.count(mesh->nodeName) == 0 &&
+                ghost_seen.insert(mesh->nodeName).second) {
+                ++ghost_mesh_count_;
+                if (ghost_mesh_sample_.size() < 8) {
+                    ghost_mesh_sample_.push_back(mesh->nodeName);
+                }
+            }
+            continue;
+        }
         if (!points || count == 0) {
             continue;
         }
+        auto slot = std::find_if(collider_descs.begin(), collider_descs.end(),
+                                 [&](const auto& entry) { return entry.first == mesh->nodeName; });
+        if (slot == collider_descs.end()) {
+            JoltBodyDesc fresh;
+            fresh.shape = JoltShapeType::Mesh;
+            fresh.motion_type = JoltMotionType::Static;
+            fresh.dynamic = false;
+            collider_descs.emplace_back(mesh->nodeName, std::move(fresh));
+            slot = collider_descs.end() - 1;
+        }
+        JoltBodyDesc& desc = slot->second;
         const auto base = static_cast<uint32_t>(desc.mesh_vertices.size());
         const auto& world = mesh->transform->getFinal();
         for (size_t i = 0; i < count; ++i) {
@@ -622,18 +878,21 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
             }
         }
     }
-    if ((!character_.empty() && transforms_.empty()) ||
-        (desc.mesh_indices.empty() && owned_collider_bodies_.empty())) {
-        reset();
-        return false;
-    }
-    if (!desc.mesh_indices.empty()) {
+    for (auto& [name, desc] : collider_descs) {
+        if (desc.mesh_indices.empty()) {
+            continue;
+        }
         const JoltBodyHandle mesh_handle = active_world->createBody(desc);
         if (mesh_handle == kInvalidBody) {
             reset();
             return false;
         }
         owned_collider_bodies_.push_back(mesh_handle);
+        owned_collider_names_.emplace_back(mesh_handle, name);
+    }
+    if ((!character_.empty() && transforms_.empty()) || owned_collider_bodies_.empty()) {
+        reset();
+        return false;
     }
     active_world->optimizeBroadPhase();
     spawn_ = feet_ = previous_feet_ = config_.spawn;
@@ -642,6 +901,8 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
     character.radius = config_.capsule_radius;
     character.height = config_.capsule_height;
     character.max_slope_deg = config_.max_slope_deg;
+    character.mass = config_.mass_kg;
+    character.max_strength = config_.push_strength_n;
     character.feet = feet_;
     character.up = up;
     character_handle_ = active_world->createCharacter(character);
@@ -669,21 +930,211 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
         if (config_.first_person.fov_deg > 0.f) {
             camera.vfov = camera.fov = config_.first_person.fov_deg;   // hosts restore it
         }
-        if (!config_.first_person.body_visible) {
-            // Hidden from every ray, shadows included, until a per-object
-            // camera/shadow visibility flag exists (FIRST_PERSON_CONTROLLER.md F3).
-            for (const auto& name : body_meshes) {
+        if (config_.first_person.body == FirstPersonBody::Hidden) {
+            for (const auto& name : body_meshes) {   // hidden from every ray, shadows too
                 if (rtapi::setObjectVisible(name, false).ok) {
                     hidden_meshes_.push_back(name);
                 }
             }
+        } else if (config_.first_person.body == FirstPersonBody::ShadowOnly) {
+            for (const auto& name : body_meshes) {   // camera blind to it, shadow kept
+                rtapi::ObjectRayVisibility previous;
+                if (!rtapi::getObjectRayVisibility(name, previous).ok) {
+                    continue;
+                }
+                if (rtapi::setObjectRayVisibility(name, false, true).ok) {
+                    shadow_only_meshes_.push_back({name, previous.camera, previous.shadow});
+                }
+            }
+        }
+        prepareViewModel(scene);   // a missing object is reported in status, not fatal
+    }
+    base_fov_ = current_fov_ = camera.vfov;
+    aim_dof_.capture(camera);
+    updateCamera(camera, 0.f);
+    // The view-model is NOT placed here: Studio Playtest captures its Stop snapshot
+    // right after prepare(), and a held pose in that snapshot is what Stop would
+    // "restore" (the item then stays shrunk at the eye, and the next prepare reads it
+    // as authored). The first tick places it, before the first frame is drawn.
+    return true;
+}
+
+// View-model (F6). Collects the object's meshes (exact node name, or "<object>_..." parts),
+// keeps their layout about the first part's origin, and precomputes the camera-relative
+// matrix so a frame costs one multiply per part. Ray visibility goes camera-only (no shadow).
+bool PlayerCharacterController::prepareViewModel(const SceneData& scene) {
+    const ViewModelConfig& vm = config_.first_person.view_model;
+    if (vm.object.empty()) {
+        return false;
+    }
+    const std::string prefix = vm.object + "_";
+    std::vector<std::shared_ptr<TriangleMesh>> meshes;
+    for (const auto& object : scene.world.objects) {
+        const auto mesh = std::dynamic_pointer_cast<TriangleMesh>(object);
+        if (mesh && mesh->transform &&
+            (mesh->nodeName == vm.object || mesh->nodeName.compare(0, prefix.size(), prefix) == 0)) {
+            meshes.push_back(mesh);
         }
     }
-    updateCamera(camera, 0.f);
+    auto anchor = std::find_if(meshes.begin(), meshes.end(), [&](const auto& mesh) {
+        return mesh->nodeName == vm.object;
+    });
+    if (anchor == meshes.end()) {
+        anchor = std::find_if(meshes.begin(), meshes.end(), [&](const auto& mesh) {
+            return mesh->nodeName != vm.flash_object;
+        });
+    }
+    if (anchor == meshes.end()) {
+        return false;
+    }
+    const Matrix4x4 first = (*anchor)->transform->getFinal();
+    const Vec3 pivot(first.m[0][3], first.m[1][3], first.m[2][3]);
+    const Matrix4x4 placement = Matrix4x4::translation(vm.offset) *
+        Matrix4x4::rotationZ(vm.rotation_deg.z * kDegrees) *
+        Matrix4x4::rotationY(vm.rotation_deg.y * kDegrees) *
+        Matrix4x4::rotationX(vm.rotation_deg.x * kDegrees);
+    float nearest_z = -std::numeric_limits<float>::max();   // camera space, -z is ahead
+    std::vector<std::string> nodes;
+    for (const auto& mesh : meshes) {
+        const auto& handle = mesh->transform;
+        const Matrix4x4 local = Matrix4x4::translation(Vec3(0.f) - pivot) * handle->getFinal();
+        if (mesh->geometry) {
+            const auto* points = mesh->geometry->get_positions_orig();
+            const auto count = mesh->geometry->get_positions_orig_count();
+            const Matrix4x4 to_camera = placement * local;
+            for (size_t i = 0; points && i < count; ++i) {
+                nearest_z = (std::max)(nearest_z, to_camera.transform_point(points[i]).z);
+            }
+        }
+        if (std::find(nodes.begin(), nodes.end(), mesh->nodeName) == nodes.end()) {
+            nodes.push_back(mesh->nodeName);
+        }
+        const auto piece = std::find_if(view_model_pieces_.begin(), view_model_pieces_.end(),
+                                        [&](const ViewModelPiece& p) {
+                                            return p.transform == handle;
+                                        });
+        const bool flash = mesh->nodeName == vm.flash_object;
+        if (piece == view_model_pieces_.end()) {
+            // final = current * base, so current = wanted_final * base^-1.
+            view_model_pieces_.push_back(
+                {handle, handle->current, placement * local * handle->base.inverse(),
+                 flash});
+        } else {
+            piece->flash_only &= flash;
+        }
+    }
+    view_model_near_ = nearest_z > -std::numeric_limits<float>::max()
+        ? -nearest_z * vm.depth_scale : 0.f;
+    for (const auto& name : nodes) {   // held item: seen by the camera, casts no shadow
+        rtapi::ObjectRayVisibility previous;
+        if (!rtapi::getObjectRayVisibility(name, previous).ok) {
+            continue;
+        }
+        const bool flash = name == vm.flash_object;
+        if (rtapi::setRuntimeObjectRayVisibility(name, !flash, false).ok) {
+            view_model_rays_.push_back({name, previous.camera, previous.shadow});
+            view_model_flash_ready_ |= flash && previous.visible;
+        }
+    }
+    return true;
+}
+
+// Places the view-model for the camera pose just written (with bob/shake: it is held).
+// Camera space -> world: C = [u v w eye]; K scales x/y by tan(cam/2)/tan(vm/2) (its own FOV)
+// and everything by depth_scale toward the eye (same image, nearer than any wall).
+bool PlayerCharacterController::updateViewModel(const Camera& camera) {
+    if (view_model_pieces_.empty()) {
+        return false;
+    }
+    const ViewModelConfig& vm = config_.first_person.view_model;
+    float ratio = 1.f;
+    if (vm.fov_deg > 0.f && camera.vfov > 0.f) {
+        ratio = std::tan(.5f * camera.vfov * kDegrees) / std::tan(.5f * vm.fov_deg * kDegrees);
+    }
+    view_model_fov_ratio_ = ratio;
+    auto to_world = Matrix4x4::identity();
+    for (int axis = 0; axis < 3; ++axis) {
+        to_world.m[axis][0] = camera.u[axis];
+        to_world.m[axis][1] = camera.v[axis];
+        to_world.m[axis][2] = camera.w[axis];
+        to_world.m[axis][3] = camera.lookfrom[axis];
+    }
+    const float s = vm.depth_scale;
+    const Matrix4x4 eye_space = to_world * Matrix4x4::scaling(s * ratio, s * ratio, s);
+    // Clearance (P2): pull back and tilt the muzzle up about the grip pivot (vm.offset), in true-
+    // scale camera space before K. Camera -z is forward, +y up, +z toward the eye, and
+    // rotationX(+a) sends (0,0,-L) to (0, L sin a, ...), so a positive angle raises the muzzle.
+    const auto& cl = vm.clearance;
+    Matrix4x4 clearance_map = Matrix4x4::identity();
+    const bool clearing = cl.length_m > 0.f && clearance_obstruction_ > 1e-4f;
+    if (clearing) {
+        const float retract = cl.retract_m > 0.f ? cl.retract_m : cl.length_m * .6f;
+        clearance_map =
+            Matrix4x4::translation(vm.offset + Vec3(0.f, 0.f, retract * clearance_obstruction_)) *
+            Matrix4x4::rotationX(cl.raise_deg * kDegrees * clearance_obstruction_) *
+            Matrix4x4::translation(Vec3(0.f) - vm.offset);
+    }
+    bool moved = false;
+    for (const auto& piece : view_model_pieces_) {
+        if (piece.flash_only && view_model_flash_remaining_ <= 0.f) {
+            continue;
+        }
+        const Matrix4x4 current = clearing ? eye_space * clearance_map * piece.camera_relative
+                                           : eye_space * piece.camera_relative;
+        if (!same(piece.transform->current, current)) {
+            piece.transform->setCurrent(current);
+            moved = true;
+        }
+    }
+    return moved;
+}
+
+// Probes the view for a wall from the steady eye (the same pose the fire ray uses) and smooths
+// the 0..1 obstruction that updateViewModel() and updateFire() consume. First person only.
+void PlayerCharacterController::updateClearance(float dt) {
+    const auto& cl = config_.first_person.view_model.clearance;
+    float target = 0.f;
+    float hit_distance = -1.f;
+    if (cl.length_m > 0.f && firstPerson() && !view_model_pieces_.empty()) {
+        Vec3 direction = steady_target_ - steady_eye_;
+        JoltWorld* world = activeCollisionWorld();
+        if (world && direction.length_squared() > kSmall) {
+            RaycastHit hit;
+            if (world->sphereCast(steady_eye_, cl.radius_m, direction.normalize(), cl.length_m, hit)) {
+                hit_distance = hit.distance;
+                target = std::clamp((cl.length_m - hit.distance) / cl.length_m, 0.f, 1.f);
+            }
+        }
+    }
+    clearance_hit_distance_ = hit_distance;
+    if (std::abs(target - clearance_target_) >= .02f || target == 0.f || target == 1.f) {
+        clearance_target_ = target;   // hysteresis: ignore sub-2% jitter, but always reach the ends
+    }
+    if (cl.response_s > 0.f && dt > 0.f) {
+        clearance_obstruction_ +=
+            (clearance_target_ - clearance_obstruction_) * (1.f - std::exp(-dt / cl.response_s));
+    } else {
+        clearance_obstruction_ = clearance_target_;
+    }
+}
+
+bool PlayerCharacterController::updateViewModelFlash() {
+    const bool show = view_model_flash_ready_ && view_model_flash_remaining_ > 0.f;
+    if (show == view_model_flash_active_) {
+        return false;
+    }
+    const auto& name = config_.first_person.view_model.flash_object;
+    if (!rtapi::setRuntimeObjectRayVisibility(name, show, false).ok) {
+        return false;
+    }
+    view_model_flash_active_ = show;
     return true;
 }
 
 void PlayerCharacterController::look(float dx, float dy) {
+    const float scale = 1.f + (config_.aim.look_scale - 1.f) * aim_blend_;
+    dx *= scale;
+    dy *= scale;
     yaw_ = std::remainder(yaw_ + dx, 6.2831853f);
     const float pitch_delta = config_.invert_mouse_y ? dy : -dy;
     if (firstPerson()) {
@@ -699,6 +1150,22 @@ bool PlayerCharacterController::requestInteraction() {
         return false;
     }
     interact_pending_ = true;
+    return true;
+}
+
+bool PlayerCharacterController::requestFire() {
+    if (!prepared_ || suspended_ || config_.fire.range <= 0.f) {
+        return false;
+    }
+    fire_pending_ = true;
+    return true;
+}
+
+bool PlayerCharacterController::requestReload() {
+    if (!prepared_ || suspended_) {
+        return false;
+    }
+    post("character.reload", 1.f);
     return true;
 }
 
@@ -722,6 +1189,7 @@ bool PlayerCharacterController::injectVirtualInput(
 void PlayerCharacterController::clearVirtualInput() {
     virtual_input_.clear();
     virtual_sprint_ = virtual_crouch_ = false;
+    virtual_lean_ = 0.f;
 }
 
 nlohmann::json PlayerCharacterController::virtualInputStatus() const {
@@ -734,7 +1202,14 @@ nlohmann::json PlayerCharacterController::virtualInputStatus() const {
         {"suspended", suspended_},
         {"shared_physics_world", using_shared},
         {"owned_colliders", owned_collider_bodies_.size()},
+        {"colliders", {{"mode", colliderModeNames[static_cast<size_t>(config_.collider_mode)]},
+                       {"count", owned_collider_names_.size()},
+                       {"visible_without_collider", ghost_mesh_count_},
+                       {"sample", ghost_mesh_sample_}}},
         {"position", {feet_.x, feet_.y, feet_.z}},
+        {"ticks", ticks_},
+        {"virtual_looks_applied", virtual_looks_applied_},
+        {"virtual_look_total_dx", virtual_look_total_dx_},
         {"yaw", yaw_},
         {"pitch", pitch_},
         {"yaw_deg", yaw_ / kDegrees},
@@ -746,6 +1221,7 @@ nlohmann::json PlayerCharacterController::virtualInputStatus() const {
         {"view", characterViewNames[static_cast<size_t>(config_.view)]},
         {"has_character", !character_.empty()},
         {"body_hidden_meshes", hidden_meshes_.size()},
+        {"body_shadow_only_meshes", shadow_only_meshes_.size()},
         {"eye_height", firstPerson() ? eye_height_ : 0.f},
         {"eye", firstPerson() ? json{feet_.x + upAt(feet_).x * eye_height_,
                                      feet_.y + upAt(feet_).y * eye_height_,
@@ -754,8 +1230,55 @@ nlohmann::json PlayerCharacterController::virtualInputStatus() const {
         {"crouched", crouched_},
         {"crouch_blocked", crouch_blocked_},
         {"capsule_height", crouched_ ? config_.crouch_height : config_.capsule_height},
+        {"lean", {{"requested", lean_requested_}, {"offset_m", lean_offset_m_},
+                  {"blocked", lean_blocked_}}},
         {"last_landing_speed", last_landing_speed_},
+        {"camera_effects", {{"active", camera_effects_active_},
+                            {"offset", {effect_offset_.x, effect_offset_.y, effect_offset_.z}},
+                            {"steady_eye", {steady_eye_.x, steady_eye_.y, steady_eye_.z}},
+                            {"bob_weight", bob_weight_},
+                            {"land_dip_running", land_dip_time_ >= 0.f},
+                            {"shake", Game::CameraShake::status()}}},
         {"jump_pending", jump_pending_},
+        {"fire", {{"enabled", config_.fire.range > 0.f},
+                  {"held", fireHeld()},
+                  {"pending", fire_pending_},
+                  {"cooldown_remaining", fire_cooldown_},
+                  {"cost", config_.fire.cost.resource.empty() ? json(nullptr) : json{
+                      {"entity", fireCostEntity()},
+                      {"resource", config_.fire.cost.resource},
+                      {"amount", config_.fire.cost.amount}}},
+                  {"blocked", fire_blocked_},
+                  {"shots", shots_},
+                  {"last", shots_ == 0 ? json(nullptr) : json{
+                      {"hit", last_fire_.hit},
+                      {"object", last_fire_.object},
+                      {"origin", {last_fire_.origin.x, last_fire_.origin.y, last_fire_.origin.z}},
+                      {"direction", {last_fire_.direction.x, last_fire_.direction.y,
+                                     last_fire_.direction.z}},
+                      {"point", {last_fire_.point.x, last_fire_.point.y, last_fire_.point.z}},
+                      {"normal", {last_fire_.normal.x, last_fire_.normal.y, last_fire_.normal.z}},
+                      {"distance", last_fire_.distance}}}}},
+        {"aim", {{"held", aiming_}, {"blend", aim_blend_}, {"fov_deg", current_fov_},
+                 {"base_fov_deg", base_fov_}, {"dof_active", aim_dof_.active()},
+                 {"focus_dist", aim_dof_.focusDist()}}},
+        {"view_model", {{"object", config_.first_person.view_model.object},
+                        {"active", !view_model_pieces_.empty()},
+                        {"pieces", view_model_pieces_.size()},
+                        {"camera_only", view_model_rays_.size() -
+                            static_cast<size_t>(view_model_flash_ready_ && !view_model_flash_active_)},
+                        {"near_m", view_model_near_},
+                        {"fov_ratio", view_model_fov_ratio_},
+                        {"flash", {{"object", config_.first_person.view_model.flash_object},
+                                   {"ready", view_model_flash_ready_},
+                                   {"active", view_model_flash_active_},
+                                   {"remaining_s", view_model_flash_remaining_},
+                                   {"pulses", view_model_flash_pulses_}}},
+                        {"depth_scale", config_.first_person.view_model.depth_scale},
+                        {"clearance", {{"obstruction", clearance_obstruction_},
+                                       {"target", clearance_target_},
+                                       {"hit_distance_m", clearance_hit_distance_},
+                                       {"fire_refused", clearance_fire_refused_}}}}},
         {"gamepad_connected", pad_.connected},
         {"relative_mouse", SDL_GetRelativeMouseMode() == SDL_TRUE}
     };
@@ -811,6 +1334,18 @@ bool PlayerCharacterController::handleEvent(const SDL_Event& event, bool ui_capt
                 if (down && !event.key.repeat) {
                     requestJump();
                 }
+            } else if (i == static_cast<size_t>(PlayerInputAction::Fire)) {
+                if (config_.fire.range <= 0.f) {
+                    return false;
+                }
+                keys_down_[static_cast<size_t>(key)] = down;   // held, for automatic fire
+                if (down && !event.key.repeat) {
+                    requestFire();
+                }
+            } else if (i == static_cast<size_t>(PlayerInputAction::Reload)) {
+                if (down && !event.key.repeat) {
+                    requestReload();
+                }
             } else if (i == static_cast<size_t>(PlayerInputAction::Crouch)) {
                 if (config_.crouch_height <= 0.f) {
                     return false;
@@ -841,6 +1376,18 @@ bool PlayerCharacterController::handleEvent(const SDL_Event& event, bool ui_capt
             if (down) {
                 requestInteraction();
             }
+            return true;
+        }
+        if (bindings.fire_mouse_button != 0 && event.button.button == bindings.fire_mouse_button &&
+            config_.fire.range > 0.f) {
+            fire_mouse_down_ = down;
+            if (down) {
+                requestFire();
+            }
+            return true;
+        }
+        if (bindings.aim_mouse_button != 0 && event.button.button == bindings.aim_mouse_button) {
+            aim_mouse_down_ = down;
             return true;
         }
     }
@@ -914,6 +1461,166 @@ void PlayerCharacterController::post(const char* type, float value) const {
     event.normal[2] = ground_normal_.z;
     event.value = value;
     Game::postEvent(std::move(event));
+}
+
+std::string PlayerCharacterController::playerName() const {
+    return character_.empty() ? std::string("player") : character_;
+}
+
+std::string PlayerCharacterController::fireCostEntity() const {
+    return config_.fire.cost.entity.empty() ? playerName() : config_.fire.cost.entity;
+}
+
+void PlayerCharacterController::postAt(const char* type, const std::string& target,
+                                       const std::string& other, const Vec3& position,
+                                       const Vec3& normal, float value) const {
+    Game::Event event;
+    event.type = type;
+    event.target = target;
+    event.other = other;
+    event.position[0] = position.x;
+    event.position[1] = position.y;
+    event.position[2] = position.z;
+    event.normal[0] = normal.x;
+    event.normal[1] = normal.y;
+    event.normal[2] = normal.z;
+    event.value = value;
+    Game::postEvent(std::move(event));
+}
+
+// Controller colliders first (one body per object), then scene rigid bodies.
+std::string PlayerCharacterController::bodyName(uint32_t body) const {
+    for (const auto& [handle, name] : owned_collider_names_) {
+        if (handle == body) {
+            return name;
+        }
+    }
+    if (!fallback_world_) {
+        if (const auto rbs = shared_physics_system_.lock()) {
+            return rbs->sourceNameForHandle(body);
+        }
+    }
+    return {};
+}
+
+bool PlayerCharacterController::fireHeld() const {
+    return virtual_fire_ || fire_mouse_down_ || pad_.fire_down ||
+           actionDown(PlayerInputAction::Fire);
+}
+
+bool PlayerCharacterController::aimHeld() const {
+    return virtual_aim_ || aim_mouse_down_ || pad_.aim_down || actionDown(PlayerInputAction::Aim);
+}
+
+void PlayerCharacterController::updateAim(float dt) {
+    const bool held = aimHeld();
+    if (held != aiming_) {
+        aiming_ = held;
+        post("character.aim", held ? 1.f : 0.f);
+    }
+    const float wanted = held ? 1.f : 0.f;
+    const float rate = config_.aim.transition_s > 0.f ? dt / config_.aim.transition_s : 1.f;
+    aim_blend_ += std::clamp(wanted - aim_blend_, -rate, rate);
+}
+
+// Blends the camera FOV toward aim.fov_deg. With aim.fov_deg 0 the FOV is never touched.
+bool PlayerCharacterController::applyAimFov(Camera& camera) {
+    if (config_.aim.fov_deg <= 0.f || base_fov_ <= 0.f) {
+        return false;
+    }
+    const float t = aim_blend_ * aim_blend_ * (3.f - 2.f * aim_blend_);
+    const float fov = base_fov_ + (config_.aim.fov_deg - base_fov_) * t;
+    if (std::abs(fov - current_fov_) < 1e-4f && std::abs(camera.vfov - fov) < 1e-4f) {
+        return false;
+    }
+    camera.vfov = camera.fov = current_fov_ = fov;
+    camera.update_camera_vectors();
+    camera.markDirty();
+    return true;
+}
+
+void PlayerCharacterController::updateFire(float dt) {
+    fire_cooldown_ = (std::max)(0.f, fire_cooldown_ - dt);
+    if (config_.fire.range <= 0.f) {
+        fire_pending_ = false;
+        return;
+    }
+    const bool pressed = fire_pending_;
+    const bool want = pressed || (config_.fire.automatic && fireHeld());
+    if (!want || fire_cooldown_ > 0.f) {
+        return;
+    }
+    fire_pending_ = false;
+    // Tool jammed into a wall: refuse before cost, cooldown or ray. The event reuses
+    // character.fire_blocked with other = "clearance" (cost refusals carry the resource name).
+    if (config_.first_person.view_model.clearance.length_m > 0.f &&
+        clearance_obstruction_ >= config_.first_person.view_model.clearance.fire_block) {
+        ++clearance_fire_refused_;
+        if (pressed) {
+            postAt("character.fire_blocked", playerName(), "clearance", steady_eye_,
+                   Vec3(0.f, 1.f, 0.f), clearance_obstruction_);
+        }
+        return;
+    }
+    fire_cooldown_ = config_.fire.cooldown_s;
+    if (!config_.fire.cost.resource.empty()) {
+        std::vector<Game::Event> emitted;
+        std::string error;
+        const bool paid = Game::components().resourceConsume(
+            fireCostEntity(), config_.fire.cost.resource, config_.fire.cost.amount, emitted,
+            error);
+        for (auto& event : emitted) {
+            Game::postEvent(std::move(event));
+        }
+        if (!paid) {
+            ++fire_blocked_;
+            // One event per press; a held automatic trigger does not repeat it.
+            if (pressed) {
+                postAt("character.fire_blocked", playerName(), config_.fire.cost.resource,
+                       steady_eye_, Vec3(0.f, 1.f, 0.f), 0.f);
+            }
+            return;
+        }
+    }
+    fireShot();
+}
+
+// The ray uses the steady pose of the camera just written: bob, dip and shake never aim it.
+void PlayerCharacterController::fireShot() {
+    Vec3 direction = steady_target_ - steady_eye_;
+    if (direction.length_squared() < kSmall) {
+        return;
+    }
+    direction = direction.normalize();
+    FireRecord record;
+    record.origin = steady_eye_;
+    record.direction = direction;
+    record.point = steady_eye_ + direction * config_.fire.range;
+    record.distance = config_.fire.range;
+    RaycastHit hit;
+    if (JoltWorld* world = activeCollisionWorld();
+        world && world->raycast(steady_eye_, direction, config_.fire.range, hit)) {
+        record.hit = true;
+        record.object = bodyName(hit.body);
+        record.point = hit.point;
+        record.normal = hit.normal;
+        record.distance = hit.distance;
+    }
+    last_fire_ = record;
+    ++shots_;
+    if (view_model_flash_ready_) {
+        view_model_flash_remaining_ = config_.first_person.view_model.flash_duration_s;
+        ++view_model_flash_pulses_;
+    }
+    const std::string player = playerName();
+    // Launch sounds originate at the shooter. character.hit keeps the impact position.
+    postAt("character.fire", player, record.object, record.origin, record.normal,
+           record.hit ? 1.f : 0.f);
+    if (record.hit) {
+        // character.hit: target = the object hit (rule: entity.damage {entity:"$target"}).
+        postAt("character.hit", record.object, player, record.point, record.normal,
+               record.distance);
+    }
 }
 
 // Runs inside the fixed step, before the motor. Shrinking always succeeds; standing up
@@ -1025,6 +1732,11 @@ bool PlayerCharacterController::stepCharacter(const Vec3& input, float dt) {
         if (!was_on_ground) {
             last_landing_speed_ = fall_speed;
             post("character.landed", fall_speed);
+            const LandDipConfig& dip = config_.first_person.land_dip;
+            if (firstPerson() && dip.per_speed > 0.f) {
+                land_dip_depth_ = (std::min)(dip.max, dip.per_speed * fall_speed);
+                land_dip_time_ = 0.f;
+            }
         }
     } else {
         time_since_ground_ += dt;
@@ -1037,6 +1749,16 @@ bool PlayerCharacterController::stepCharacter(const Vec3& input, float dt) {
     const Vec3 lateral = delta - next_up * Vec3::dot(delta, next_up);
     const bool moving = commanded > 0.f &&
         lateral.length() / dt > (std::max)(0.1f, 0.25f * commanded);
+    previous_bob_phase_ = bob_phase_;
+    if (character_on_ground_ && config_.first_person.head_bob.cycle_length > 0.f) {
+        constexpr float kTau = 6.28318530718f;
+        bob_phase_ = std::fmod(bob_phase_ + kTau * lateral.length() /
+                                                config_.first_person.head_bob.cycle_length,
+                               2.f * kTau);
+        if (bob_phase_ < previous_bob_phase_) {
+            previous_bob_phase_ -= 2.f * kTau;   // keep the render lerp monotonic
+        }
+    }
     if (config_.footstep_stride > 0.f && character_on_ground_) {
         stride_accum_ += lateral.length();
         if (stride_accum_ >= config_.footstep_stride) {
@@ -1071,9 +1793,13 @@ bool PlayerCharacterController::updateReach(Camera& camera, float dt) {
     const Vec3 head = feet_ + up * (firstPerson() ? eye_height_
                                                   : config_.capsule_height * .82f);
     if (config_.reach_distance > 0.f && !reaching_) {
+        // With camera effects on, aim from the steady pose: the reach ray must not bob or shake.
         const auto ray = camera.get_viewport_ray(.5f, .5f);
+        const Vec3 aim = steady_target_ - steady_eye_;
+        const bool steady = camera_effects_active_ && aim.length_squared() > kSmall;
         interaction_target_ = Game::pickInteractionTarget(
-            *scene_, *world, head, ray.origin, ray.direction, config_.reach_distance);
+            *scene_, *world, head, steady ? steady_eye_ : ray.origin,
+            steady ? aim.normalize() : ray.direction, config_.reach_distance);
     }
     if (interact_pending_) {
         interact_pending_ = false;
@@ -1131,6 +1857,76 @@ bool PlayerCharacterController::writeCamera(Camera& camera, const Vec3& eye, con
     return true;
 }
 
+// Camera effects (F4) on top of the steady pose. With every effect off and no shake
+// running this is exactly writeCamera(eye, target, up): the pose stays bit-identical to F1.
+bool PlayerCharacterController::writeCameraWithEffects(Camera& camera, const Vec3& eye,
+                                                       const Vec3& target, const Vec3& up,
+                                                       float dt) {
+    steady_eye_ = eye;
+    steady_target_ = target;
+    const float frame_dt = std::isfinite(dt) ? (std::max)(dt, 0.f) : 0.f;
+    const Game::CameraShake::Offset shake = Game::CameraShake::sample(frame_dt);
+
+    Vec3 offset(0.0f);   // world space
+    bool active = shake.active;
+    if (firstPerson()) {
+        const HeadBobConfig& bob = config_.first_person.head_bob;
+        if (bob.amplitude > 0.f || bob.sway > 0.f) {
+            const float speed = horizontal_velocity_.length();
+            const float wanted = character_on_ground_ && config_.move_speed > 0.f
+                ? std::clamp(speed / config_.move_speed, 0.f, 1.f)
+                : 0.f;
+            bob_weight_ += (wanted - bob_weight_) * (std::min)(1.f, 8.f * frame_dt);
+            if (bob_weight_ > 1e-4f) {
+                const float alpha = std::clamp(accumulator_ / kStep, 0.f, 1.f);
+                const float phase = previous_bob_phase_ + (bob_phase_ - previous_bob_phase_) * alpha;
+                const Vec3 view = target - eye;
+                Vec3 right = Vec3::cross(view, up);
+                right = right.length_squared() > kSmall ? right.normalize() : Vec3(0.0f);
+                offset = offset + up * (bob.amplitude * bob_weight_ * std::sin(2.f * phase)) +
+                         right * (bob.sway * bob_weight_ * std::sin(phase));
+                active = true;
+            }
+        }
+        const LandDipConfig& dip = config_.first_person.land_dip;
+        if (land_dip_time_ >= 0.f) {
+            land_dip_time_ += frame_dt;
+            const float x = land_dip_time_ / (std::max)(dip.recover_s, 1e-3f);
+            if (x >= 1.f) {
+                land_dip_time_ = -1.f;
+            } else {
+                // Quick drop, slow return: sin over a time warped toward the start.
+                constexpr float kPi = 3.14159265f;
+                const float warped = std::sqrt(x);
+                offset = offset - up * (land_dip_depth_ * std::sin(kPi * warped));
+                active = true;
+            }
+        }
+    }
+    camera_effects_active_ = active;
+    effect_offset_ = offset;
+    if (!active) {
+        return writeCamera(camera, eye, target, up);
+    }
+
+    Vec3 forward = target - eye;
+    const float distance = forward.length();
+    forward = distance > kSmall ? forward / distance : Vec3(0, 0, -1);
+    Vec3 right = Vec3::cross(forward, up);
+    right = right.length_squared() > kSmall ? right.normalize() : Vec3(1, 0, 0);
+    const Vec3 camera_up = Vec3::cross(right, forward);
+    offset = offset + right * shake.right + camera_up * shake.up + forward * shake.forward;
+    effect_offset_ = offset;
+    const Vec3 shaken = (forward + right * std::tan(shake.yaw) +
+                         camera_up * std::tan(shake.pitch)).normalize();
+    const Vec3 rolled_up = shake.roll != 0.f
+        ? (camera_up * std::cos(shake.roll) + right * std::sin(shake.roll))
+        : up;
+    const Vec3 moved_eye = eye + offset;
+    return writeCamera(camera, moved_eye, moved_eye + shaken * (std::max)(distance, 1e-3f),
+                       rolled_up);
+}
+
 // Rig dispatch; the motor is shared by both rigs.
 bool PlayerCharacterController::updateCamera(Camera& camera, float dt) {
     return firstPerson() ? updateFirstPersonCamera(camera, dt)
@@ -1153,8 +1949,40 @@ bool PlayerCharacterController::updateFirstPersonCamera(Camera& camera, float dt
     const Vec3 up = upAt(feet);
     const Vec3 heading = viewHeading(up);
     const Vec3 forward = heading * std::cos(pitch_) + up * std::sin(pitch_);
-    const Vec3 eye = feet + up * eye_height_;
-    return writeCamera(camera, eye, eye + forward, up);
+    Vec3 eye = feet + up * eye_height_;
+    Vec3 rolled_up = up;
+    if (view.lean.distance_m > 0.f) {
+        const Vec3 right = Vec3::cross(heading, up).normalize();
+        updateFirstPersonLean(right, eye, dt);
+        if (lean_offset_m_ != 0.f && view.lean.roll_deg > 0.f) {
+            const float roll = view.lean.roll_deg * kDegrees * lean_offset_m_ / view.lean.distance_m;
+            rolled_up = Vec3::cross(right, forward) * std::cos(roll) + right * std::sin(roll);
+        }
+    }
+    return writeCameraWithEffects(camera, eye, eye + forward, rolled_up, dt);
+}
+
+void PlayerCharacterController::updateFirstPersonLean(const Vec3& right, Vec3& eye, float dt) {
+    const auto& settings = config_.first_person.lean;
+    const float keyboard = static_cast<float>(actionDown(PlayerInputAction::LeanRight)) -
+                           static_cast<float>(actionDown(PlayerInputAction::LeanLeft));
+    lean_requested_ = std::clamp(keyboard + virtual_lean_, -1.f, 1.f);
+    const float desired = lean_requested_ * settings.distance_m;
+    const float step = settings.transition_s > 0.f && dt > 0.f
+        ? settings.distance_m * dt / settings.transition_s : settings.distance_m;
+    const float proposed = lean_offset_m_ + std::clamp(desired - lean_offset_m_, -step, step);
+    const float distance = std::abs(proposed);
+    const float side = proposed < 0.f ? -1.f : 1.f;
+    float allowed = distance;
+    if (JoltWorld* world = activeCollisionWorld(); world && distance > 1e-5f) {
+        RaycastHit hit;
+        if (world->sphereCast(eye, settings.clearance_m, right * side, distance, hit)) {
+            allowed = (std::max)(0.f, hit.distance - .002f);
+        }
+    }
+    lean_blocked_ = allowed < distance;
+    lean_offset_m_ = side * allowed;
+    eye = eye + right * lean_offset_m_;
 }
 
 bool PlayerCharacterController::updateThirdPersonCamera(Camera& camera, float dt) {
@@ -1182,10 +2010,11 @@ bool PlayerCharacterController::updateThirdPersonCamera(Camera& camera, float dt
     }
     rig.eye = eye;
     rig.initialized = true;
-    return writeCamera(camera, eye, rig.target, up);
+    return writeCameraWithEffects(camera, eye, rig.target, up, dt);
 }
 
-// Left stick move, right stick look (deg/s * dt), A jump, B crouch, L3 sprint. Reads the
+// Left stick move, right stick look (deg/s * dt), A jump, B crouch, L3 sprint, RT fire,
+// LT aim, X reload. Reads the
 // first controller InputMap opened; InputMap bindings on the same pad still fire.
 void PlayerCharacterController::pollGamepad(float dt) {
     const GamepadState previous = pad_;
@@ -1210,6 +2039,15 @@ void PlayerCharacterController::pollGamepad(float dt) {
     }
     pad_.jump_down = snap.a;
     pad_.sprint_down = snap.left_stick;
+    pad_.fire_down = snap.right_trigger > .5f;
+    pad_.aim_down = snap.left_trigger > .5f;
+    pad_.reload_button = snap.x;
+    if (pad_.fire_down && !previous.fire_down) {
+        requestFire();
+    }
+    if (snap.x && !previous.reload_button) {
+        requestReload();
+    }
     if (snap.a && !previous.jump_down) {
         requestJump();
     }
@@ -1230,13 +2068,32 @@ CharacterControllerChanges PlayerCharacterController::tick(float dt, Camera& cam
     if (!prepared_) {
         return {};
     }
+    // A dead character (health component) takes no input until a respawn heals it.
+    if (const auto dead = Game::components().readValue(playerName(), "dead");
+        dead && *dead > 0.5) {
+        fire_pending_ = interact_pending_ = jump_pending_ = false;
+        return {};
+    }
+    ++ticks_;
     const VirtualInputSample virtual_sample = virtual_input_.sample(dt);
     virtual_sprint_ = virtual_sample.active && virtual_sample.sprint;
     virtual_crouch_ = virtual_sample.active && virtual_sample.crouch;
+    virtual_lean_ = virtual_sample.lean;
+    virtual_fire_ = virtual_sample.active && virtual_sample.fire;
+    virtual_aim_ = virtual_sample.active && virtual_sample.aim;
     pollGamepad(dt);
+    if (virtual_sample.active && virtual_sample.fire_pressed) {
+        requestFire();
+    }
+    if (virtual_sample.active && virtual_sample.reload) {
+        requestReload();
+    }
+    updateAim(dt);
     if (virtual_sample.active &&
         (std::abs(virtual_sample.look_dx) > 1e-7f || std::abs(virtual_sample.look_dy) > 1e-7f)) {
         look(virtual_sample.look_dx, virtual_sample.look_dy);
+        ++virtual_looks_applied_;
+        virtual_look_total_dx_ += virtual_sample.look_dx;
     }
     if (virtual_sample.active && virtual_sample.interact) {
         requestInteraction();
@@ -1285,7 +2142,39 @@ CharacterControllerChanges PlayerCharacterController::tick(float dt, Camera& cam
             moved = true;
         }
     }
-    return {moved, updateCamera(camera, dt), hint_changed};
+    const bool fov_changed = applyAimFov(camera);
+    const bool pose_changed = updateCamera(camera, dt);
+    const bool dof_changed = aim_dof_.update(config_.aim.dof, aim_blend_, dt, steady_eye_,
+                                             steady_target_, activeCollisionWorld(), camera);
+    const bool camera_changed = pose_changed || fov_changed || dof_changed;
+    view_model_flash_remaining_ = (std::max)(0.f, view_model_flash_remaining_ - dt);
+    updateClearance(dt);
+    updateFire(dt);  // the steady eye already contains the resolved lean
+    const bool held_moved = updateViewModel(camera);
+    const bool flash_changed = updateViewModelFlash();
+    return {moved || held_moved || flash_changed, camera_changed, hint_changed};
+}
+
+bool PlayerCharacterController::teleport(const Vec3& feet) {
+    JoltWorld* world = activeCollisionWorld();
+    if (!prepared_ || !world || character_handle_ == kInvalidCharacter) {
+        return false;
+    }
+    if (crouched_) {   // a respawn always stands up (shrinking back is always allowed)
+        (void)world->setCharacterCapsule(character_handle_, config_.capsule_radius,
+                                         config_.capsule_height, false);
+        crouched_ = crouch_blocked_ = false;
+        post("character.crouched", 0.f);
+    }
+    if (!world->setCharacterFeet(character_handle_, feet)) {
+        return false;
+    }
+    feet_ = previous_feet_ = feet;
+    character_velocity_ = horizontal_velocity_ = Vec3(0.0f);
+    character_on_ground_ = jump_pending_ = fire_pending_ = false;
+    last_landing_speed_ = 0.f;
+    accumulator_ = 0.f;
+    return true;
 }
 
 PlayerCharacterController& characterController() {

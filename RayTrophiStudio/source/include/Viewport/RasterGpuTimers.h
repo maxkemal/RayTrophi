@@ -50,12 +50,12 @@ enum class RasterStage : std::uint32_t {
     // thickness prepass too and reported 38 ms for an atlas that drew NOTHING.
     ShadowAtlas,
     TransmissionPrep,  // screen-space thickness prepass for refraction
-    Sky,
     DepthPrepass,
     RtShadow,          // ray-query screen visibility dispatch
     ScreenGiTrace,
     ScreenGiFilter,
     MainPass,
+    Sky,               // Early-Z sky pass after opaque main pass (before volumes/post)
     VolumeSdf,         // volume raymarch + fluid SDF surface
     // ★★★ Spekuler yansima AYRI olculur, ve bu bir tercih degil sart: kapisi
     //   G-buffer agirligina bagli oldugu icin maliyeti SAHNEYE gore degisir --

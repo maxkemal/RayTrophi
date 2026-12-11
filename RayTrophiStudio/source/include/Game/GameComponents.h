@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -82,8 +83,26 @@ struct HealthComponent {
     bool dead = false;
 };
 
+// Generic named quantity on an entity (ammo, fuel, mana, coins, keys...). The engine knows no
+// resource names: designers author them under components.<entity>.resources.<name>, rules
+// change them (resource.add / resource.set / resource.transfer), the HUD reads them as
+// entity:<id>.<name>, and a controller cost spends them (fire.cost). Health stays its own
+// component because damage has invulnerability and death semantics.
+struct ResourceValue {
+    float start = 0.0f;        // authored value; what a reset restores and what is saved
+    float current = 0.0f;      // runtime
+    float max = 0.0f;          // 0 = unbounded
+    float regen_per_s = 0.0f;  // may be negative (drain); clamped to [0, max]
+    // Runtime timed transfer INTO this resource (e.g. a reload). While it runs the resource
+    // is locked: consume() refuses it, and a second transfer into it is refused.
+    std::string transfer_from;
+    float transfer_remaining_s = 0.0f;
+    float transfer_amount = -1.0f; // < 0 = fill up to max
+};
+
 struct EntityRecord {
     std::string entity_id;
+    std::map<std::string, ResourceValue, std::less<>> resources;
     InteractableComponent interactable;
     TriggerVolumeComponent trigger_volume;
     MoverComponent mover;
@@ -117,6 +136,26 @@ public:
     bool applyDamage(const std::string &entity_id, float amount, double current_time_s,
                      std::vector<Event> &emitted, std::string &error);
     bool heal(const std::string &entity_id, float amount, std::string &error);
+
+    // Resources. All return false with error set when the entity/resource is missing or the
+    // amount is invalid; consume() also returns false (error empty) when there is not enough
+    // or the resource is locked by a running transfer.
+    bool resourceAdd(const std::string &entity_id, std::string_view resource, float delta,
+                     std::vector<Event> &emitted, std::string &error);
+    bool resourceSet(const std::string &entity_id, std::string_view resource,
+                     const float *value, const float *max, std::vector<Event> &emitted,
+                     std::string &error);
+    bool resourceConsume(const std::string &entity_id, std::string_view resource, float amount,
+                         std::vector<Event> &emitted, std::string &error);
+    // Moves from -> to after duration_s (0 = now). amount < 0 fills `to` up to its max.
+    // Refused (false, error set) when `to` is full, `from` is empty or a transfer into `to`
+    // already runs; those refusals post resource.transfer_refused instead of failing a rule.
+    bool resourceTransfer(const std::string &entity_id, std::string_view from,
+                          std::string_view to, float amount, float duration_s,
+                          std::vector<Event> &emitted, std::string &error);
+    // Reads a scalar field for bindings: "<resource>", "<resource>_max", "<resource>.max",
+    // "<resource>.transferring", "<resource>.full", "health", "health_max", "dead".
+    std::optional<double> readValue(std::string_view entity_id, std::string_view field) const;
 
     void tick(SceneData &scene, double dt, double current_time_s, const Vec3 *player_feet,
               std::vector<Event> &emitted);

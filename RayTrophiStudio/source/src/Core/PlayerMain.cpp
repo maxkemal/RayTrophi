@@ -1328,8 +1328,12 @@ int main(int argc, char *argv[]) {
     const auto &profile = controller.config();
     const bool left_is_look =
         profile.input_bindings.look_mouse_button == SDL_BUTTON_LEFT;
+    const bool left_is_fire =
+        profile.input_bindings.fire_mouse_button == SDL_BUTTON_LEFT &&
+        profile.fire.range > 0.0f;
     const bool want_relative = focused && ready && controller.ready() &&
                                (!player_left_pointer_down || left_is_look ||
+                                left_is_fire ||
                                 profile.reach_distance > 0.f) &&
                                !character_mouse_suppressed &&
                                controller.wantsRelativeMouse();

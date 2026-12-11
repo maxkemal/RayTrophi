@@ -55,11 +55,21 @@ Backend::IBackend* getScatterRenderBackend(UIContext& ctx) {
     return nullptr;
 }
 
+Backend::IViewportBackend* getScatterRasterViewportBackend(UIContext& ctx) {
+    if (g_viewport_backend) {
+        return g_viewport_backend.get();
+    }
+    if (auto* vp = dynamic_cast<Backend::IViewportBackend*>(g_backend.get())) {
+        return vp;
+    }
+    return dynamic_cast<Backend::IViewportBackend*>(ctx.backend_ptr);
+}
+
 bool scatterRenderBackendIsVulkan(UIContext& ctx) {
-    // Solid/Matcap is owned by the Vulkan viewport even when the dormant
-    // Rendered backend is CPU or OptiX.
+    // Solid/Matcap/RayFusion is owned by the Vulkan viewport even when the dormant
+    // Rendered backend is CPU or OptiX, or shared with g_backend in single-backend Vulkan RT.
     if (g_solid_viewport_active &&
-        dynamic_cast<Backend::VulkanBackendAdapter*>(g_viewport_backend.get()) != nullptr) {
+        dynamic_cast<Backend::VulkanBackendAdapter*>(getScatterRasterViewportBackend(ctx)) != nullptr) {
         return true;
     }
     if (Backend::IBackend* renderBackend = getScatterRenderBackend(ctx)) {
@@ -68,7 +78,7 @@ bool scatterRenderBackendIsVulkan(UIContext& ctx) {
         // compatibility preparation.
         return dynamic_cast<Backend::VulkanBackendAdapter*>(renderBackend) != nullptr;
     }
-    if (dynamic_cast<Backend::VulkanBackendAdapter*>(g_viewport_backend.get()) != nullptr) {
+    if (dynamic_cast<Backend::VulkanBackendAdapter*>(getScatterRasterViewportBackend(ctx)) != nullptr) {
         return true;
     }
     return dynamic_cast<Backend::VulkanBackendAdapter*>(ctx.backend_ptr) != nullptr;
@@ -105,10 +115,12 @@ void rebuildScatterSceneMutation(UIContext& ctx, bool additive_only = false) {
         g_optix_rebuild_pending = true;
     }
 
-    if (g_viewport_backend) {
+    if (Backend::IViewportBackend* rasterViewport = getScatterRasterViewportBackend(ctx)) {
         if (is_vulkan) g_viewport_raster_scatter_update_pending = true;
         else g_viewport_raster_rebuild_pending = true;
-        g_viewport_backend->resetAccumulation();
+        if (static_cast<Backend::IBackend*>(rasterViewport) != renderBackend) {
+            rasterViewport->resetAccumulation();
+        }
     }
     // Increment geometry generation so raster viewport rebuilds mesh list
     g_geometry_dirty = true;

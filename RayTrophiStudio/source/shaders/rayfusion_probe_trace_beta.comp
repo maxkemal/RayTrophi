@@ -123,7 +123,7 @@ void main() {
         // yaprak karti kati bir levha gibi hem gorunurlugu hem sicramayi
         // keserdi ve belirti "ic mekan fazla karanlik" olurdu.
         rayQueryEXT query;
-        rayQueryInitializeEXT(query, rfScene, gl_RayFlagsNoOpaqueEXT, 0xFFu,
+        rayQueryInitializeEXT(query, rfScene, gl_RayFlagsNoOpaqueEXT, 0xFEu /* camera mask: skips shadow-only */,
                               origin, tmin, direction, tmax);
         while (rayQueryProceedEXT(query)) {
             if (rayQueryGetIntersectionTypeEXT(query, false) ==

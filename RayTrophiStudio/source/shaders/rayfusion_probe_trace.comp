@@ -115,7 +115,7 @@ void main() {
         const vec3 direction = rfSphereDirection(lane, rayCount);
 
         rayQueryEXT query;
-        rayQueryInitializeEXT(query, rfScene, gl_RayFlagsOpaqueEXT, 0xFFu,
+        rayQueryInitializeEXT(query, rfScene, gl_RayFlagsOpaqueEXT, 0xFEu /* camera mask: skips shadow-only */,
                               origin, tmin, direction, tmax);
         while (rayQueryProceedEXT(query)) {
             if (rayQueryGetIntersectionTypeEXT(query, false) == gl_RayQueryCandidateIntersectionAABBEXT) {

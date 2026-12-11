@@ -128,7 +128,7 @@ void main(){
         // Force non-opaque even for opaque BLAS/instances: inspect cutouts.
         rayQueryInitializeEXT(query, rfScene,
             gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsNoOpaqueEXT,
-            0xFFu, origin, tmin, direction, rayMax);
+            0x05u /* RT_MASK_DIRECT_SHADOW: skips no-shadow objects */, origin, tmin, direction, rayMax);
         while (rayQueryProceedEXT(query)) {
             uint candType = rayQueryGetIntersectionTypeEXT(query, false);
             if (candType == gl_RayQueryCandidateIntersectionTriangleEXT) {

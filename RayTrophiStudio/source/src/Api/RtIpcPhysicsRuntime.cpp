@@ -49,6 +49,7 @@ bool dispatchPhysicsRuntimeIpc(const std::string &method, const json &params,
     if (method == "physics.apply_impulse") {
         (void)params.contains("object");
         (void)params.contains("impulse");
+        (void)params.contains("at");
         return run("apply_impulse");
     }
     if (method == "physics.set_velocity") {

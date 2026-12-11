@@ -59,6 +59,11 @@ enum class BodyKind : uint8_t {
     Cloth = 2
 };
 
+enum class RigidRenderWriteback : uint8_t {
+    Bake = 0,
+    Transform = 1
+};
+
 // A world-space pin region for soft bodies / cloth. Every REST vertex inside the
 // sphere is pinned (held at its rest world position) when the body is created.
 // Authored with a gizmo; multiple regions can pin several edges/corners at once.
@@ -129,6 +134,7 @@ struct RigidBodyObject {
     std::string collider_name;        // authored collider descriptor used for Jolt shape/material
     bool enabled = true;
     BodyKind kind = BodyKind::Rigid;  // Rigid (Jolt rigid) vs SoftBody / Cloth (deformable)
+    RigidRenderWriteback render_writeback = RigidRenderWriteback::Bake;
     bool dynamic = true;              // false => static collision geometry
     RigidBodyMotionType motion_type = RigidBodyMotionType::Dynamic;
     // Fallback values for legacy bodies or when no authored collider exists.
@@ -367,6 +373,17 @@ public:
     // delta == identity restores the rest mesh (used on reset).
     using RigidMeshBaker = std::function<void(const std::string& node, const Matrix4x4& world_delta)>;
     void setRigidMeshBaker(RigidMeshBaker b) { rigid_baker_ = std::move(b); }
+    using RigidTransformWriter = std::function<void(const std::string& node, const Matrix4x4& world_delta)>;
+    void setRigidTransformWriter(RigidTransformWriter w) { rigid_transform_writer_ = std::move(w); }
+
+    std::uint64_t writebackBakeCalls() const { return writeback_bake_calls_; }
+    std::uint64_t writebackTransformCalls() const { return writeback_transform_calls_; }
+    std::uint64_t writebackSkippedSleeping() const { return writeback_skipped_sleeping_; }
+    void resetWritebackStats() {
+        writeback_bake_calls_ = 0;
+        writeback_transform_calls_ = 0;
+        writeback_skipped_sleeping_ = 0;
+    }
 
     // ---- soft-body geometry I/O (kind != Rigid) -----------------------------
     // resolver(): build the welded REST mesh for a soft body — world-space rest
@@ -500,12 +517,17 @@ private:
     PivotGetter pivot_getter_;
     PivotSetter pivot_setter_;
     RigidMeshBaker rigid_baker_;
+    RigidTransformWriter rigid_transform_writer_;
     SoftMeshResolver soft_resolver_;
     SoftMeshWriter soft_writer_;
     SoftMeshResetToRest soft_reset_;
     SoftResumeProvider soft_resume_;
     FluidSampler fluid_sampler_;
     FluidCouplingPrepare fluid_prepare_;
+
+    std::uint64_t writeback_bake_calls_ = 0;
+    std::uint64_t writeback_transform_calls_ = 0;
+    std::uint64_t writeback_skipped_sleeping_ = 0;
 
     bool contact_events_enabled_ = false;
     std::uint64_t event_serial_ = 0;

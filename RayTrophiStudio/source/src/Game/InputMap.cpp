@@ -482,7 +482,10 @@ GamepadSnapshot primaryGamepad() {
     out.right_y = axis(SDL_CONTROLLER_AXIS_RIGHTY);
     out.a = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A) != 0;
     out.b = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B) != 0;
+    out.x = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_X) != 0;
     out.left_stick = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSTICK) != 0;
+    out.left_trigger = std::clamp(axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT), 0.0f, 1.0f);
+    out.right_trigger = std::clamp(axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT), 0.0f, 1.0f);
     return out;
 }
 

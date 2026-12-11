@@ -150,6 +150,7 @@ Result applyCloudPreset(const std::string& name) {
     // A look preset keeps the quality settings, like the panel.
     preset.quality = g_ctx->renderer.world.getClouds().quality;
     preset.material = g_ctx->renderer.world.getClouds().material;
+    preset.raster_dome_enabled = g_ctx->renderer.world.getClouds().raster_dome_enabled;
     return commit(preset);
 }
 

@@ -101,7 +101,8 @@ struct Descriptors {
             }
             entries[i] = MethodDescriptor{names[i], "uv", summaries[i],
                 "Initial slice: set 0, indexed islands, no seam/pin or texture rebake. "
-                "Atlas is synchronous up to 20000 triangles. Corner remaps preserve all vertex "
+                "Atlas runs synchronously within the triangle limit from uv.capabilities. "
+                "Corner remaps preserve all vertex "
                 "attributes; face order is fixed. Optional vertices selects UV vertex IDs "
                 "instead of islands for transform/normalize/flip/swap; edges use endpoint IDs.",
                 edit || i == 8 ? "write" : "read", edit || i == 8 ? "SceneWrite" : "Read",

@@ -1,6 +1,467 @@
 # Sıradaki derleme kontrolleri
 
-> **Durum:** CANLI — 2026-12-08: üstte **birinci şahıs F1+F2 — DERLENDİ, boş sahne kabulü CANLI PASS 11/11 + 3. şahıs regresyonu CANLI PASS (2026-12-08); bekleyen yalnız elle maddeler (gerçek tuş bağlama testi, panel, gamepad)**, altında F0 (aynı derlemeye biner). Daha altta 2026-12-07 motor borç partisi adım 5 + 6 (DERLENDİ, canlı PASS), 2026-12-02 Player sıvı splat ve 2026-12-01 beden vekili tur 2.
+## Jolt 5.7.0 balon kabulü — Windows Player, 2026-12-11
+
+**Windows Player x64 Release 09:36:49 — Oval oyuncaklı Gizli Resimler ve Workshop PASS.**
+
+- `rt_body_proxy_ipc.py --player --run` iki sahnede de 6/6 geçti. Yürüyüşte ovalde 2,48 m, Workshop'ta 2,30 m hareket ve 1/2 fiziksel itme kaydedildi. Hızlı kol iki sahnede de bir fizik patlatması üretti. Yavaş kol 2/3 fizik teması üretti ve balonlar şişik kaldı. Yeniden belirmede yer değiştirme iki sahnede de 0,00 m. Kabul eşikleri değişmedi.
+- `rt_balloon_body_ipc.py --run --exercise-disposable` ve `rt_balloon_motion_ipc.py` iki sahnede geçti. İki elle taşıma/bırakma, tek elle dokunma, takip kaybı ve oda sınırları doğrulandı. Önceki oval oynanış koşusunda patlatılan balon 3,47 saniyede geri geldi. Park'ta sekiz Jolt gövdesiyle hareket ve oda teması doğrulandı.
+- `rt_balloon_jolt_motion_ipc.py --exercise-disposable` iki sahnede geçti. Ovalde 25 oda teması ve 0,556 ms tepe fizik adımı, Workshop'ta 13 oda teması ve 0,382 ms ölçüldü. Workshop'un yedi boya yüzeyiyle açılan düzeni ön düzlem üretmiyor. `--expect-front-barrier` özgün zemin ve üç duvar boya yüzeyi bırakılarak, sahne kaydedilmeden çalıştırıldı ve geçti. Ardından Workshop diskten geri açıldı.
+
+> **Durum:** DERLEME BEKLİYOR — 2026-12-10: **Görünürlük senkronu (`ri.mask`) + Yumuşak kapı + HUD sağlık gradyanı/kan sıçraması + `camera.lens_weather` + Genel Aim DoF + Medkit** TAM derlemede (`audit_ipc`, `gen_ipc_descriptors --check`, `audit_player_includes` 786/786 PASS).
+
+## ★ Genel motor özellikleri ve Son Sinyal takip düzeltmeleri (2026-12-10)
+
+⚠ **TAM derleme** (Studio + Player x64 Release): `HudCanvas.h` ve `PlayerCharacterController.h` değişti. Shader YOK.
+Yeni dosyalar: `Core/AimDof.{h,cpp}` (`RayTrophiStudio` + `RayTrophiPlayer` vcxproj + Android `player_sources.cmake` güncel).
+
+Kontrol sırası:
+1. **Derleme hatası yok mu** (Studio + Player x64 Release).
+2. **Son Sinyal canlı kabul (Studio + Player):**
+   - Studio'da `RayTrophiStudio/assets/scenes/son_sinyal/Son_Sinyal.rtp` aç (Playtest kapalı) → `python RayTrophiStudio/assets/scenes/son_sinyal/check_live.py`
+   - Playerda `Son_Sinyal.rtp` aç → `python RayTrophiStudio/assets/scenes/son_sinyal/check_live.py --player`
+   - Doğrulananlar:
+     - `ss_chip_*` parçaları 3 s sonra, `ss_keycard` ve `ss_medkit` alındığı anda görünürlükten tamamen kalkmalı (`TriangleMesh::visible` -> `RasterInstance::mask`).
+     - `ss_medkit` yeşil haçlı sağlık çantası olarak ayrışmalı; alınınca `+35` can verip kaybolmalı.
+     - `ss_door` kilit açılınca/tetiklenince `0.45 s` smoothstep ile yumuşak dönerek açılıp kapanmalı (`open_progress`).
+     - Can azaldıkça `ss_health_bar` yeşilden sarıya ve kırmızıya dönmeli; her `entity.damaged` olayında tam ekran kırmızı vignette + kan sıçraması (`assets/ui/damage_splatter.png`) kısa flash yapmalı.
+     - Sağ tık nişan (ADS) alındığında `character_controller.aim.dof` raycast odakla kamera DoF'unu açmalı, bırakılınca temiz kapanmalı (`aim.dof_active`).
+     - `camera.lens_weather` kural aksiyonu (`game.core`) ve Player `camera.*_lens_weather` IPC izinleri çalışmalı.
+
+> **Durum:** DERLEME BEKLİYOR — 2026-12-10: **R ucuz yol + O8 (çatışma, kural/anahtarlı kapı, tehlike bölgesi) + `GamePools` Player düzeltmesi** tek TAM derlemede birleştirildi (`audit_ipc`, `gen_ipc_descriptors --check`, `audit_player_includes` 785/785 PASS).
+
+## ★ R (ucuz yol) + O8 (NPC silahı, ölüm/yeniden doğma, anahtarlı kapı, tehlike bölgesi) + Havuz düzeltmesi (2026-12-10)
+
+⚠ **TAM derleme** (Studio + Player x64 Release): `RigidBodySystem.h`, `RuntimeSceneViewer.h`, `PlayerCharacterController.h`, `RtApi.h`, `scene_data.h` değişti. Shader YOK.
+Yeni dosyalar: `Game/GameCombat.cpp`, `Api/RtApiGameCombat.{h,cpp}`, `Game/GameHazards.{h,cpp}`, `Api/RtApiGameHazards.{h,cpp}` (`RayTrophiStudio` + `RayTrophiPlayer` + Android cmake güncel).
+
+Kontrol sırası:
+1. **Derleme hatası yok mu** (Studio + Player x64 Release).
+2. **Son Sinyal canlı kabul (Studio + Player):**
+   - Studio'da `RayTrophiStudio/assets/scenes/son_sinyal/Son_Sinyal.rtp` aç (Playtest kapalı) → `python RayTrophiStudio/assets/scenes/son_sinyal/check_live.py`
+   - Player'da `Son_Sinyal.rtp` aç → `python RayTrophiStudio/assets/scenes/son_sinyal/check_live.py --player`
+   - Doğrulananlar:
+     - Oyuncu dururken `viewport.status.mesh_updates.raster_refit_nodes` artmamalı (`0` delta; uyuyan gövdeler atlanır).
+     - `ss_crate` ve `ss_chip_0..5` `render_writeback: "transform"` kullanır (`rigid_writeback_transform_calls > 0`, `rigid_writeback_bake_calls == 0`).
+     - `ss_chip_*` parçaları vurulan yüzeyden fırlayıp yerde durmalı, gölgesiyle birlikte 3 s sonra kaybolmalı (`GamePools` `liveSession` + `rebakeWorldMirror`).
+     - `ss_sentry` (`game.combat`) nişan alıp ateş etmeli; ölüm (`entity.died`) → `1.5 s` sonra `entity.respawn` oyuncuyu tam canla `(0, 0, 2.4)` başlangıcına döndürmeli.
+     - `ss_door` anahtarsız kilitli kalmalı; `ss_keycard` alınınca (`keycard == 1`) kapı açılmalı (`locked: false, open: true`).
+     - `ss_hazard_arc` (`arc_leak`) üzerine basınca `game.hazards` periyodik hasar uygulamalı.
+
+> **Durum:** CANLI — 2026-12-10 gece geç: **büyük oyun katmanı partisi YAZILDI, /Zs PASS, derlenmedi — TAM derleme.** O3 kural ile kırma, O4 varlık havuzu, collider `all_static`, HUD ikon/sayaç/animasyon, O7 sim bütçesi uygulama. Önceki parti (culling + backstop) kullanıcı CANLI doğruladı.
+
+## ★ Oyun katmanı partisi: kırma, havuz, collider modu, HUD ikon/animasyon, sim bütçesi (Claude + 4 alt ajan, 2026-12-10)
+
+⚠ **TAM derleme** (yaygın başlıklar): `ParticleSimulation.h` (`SimulationGridDomainDesc` 3 alan),
+`Core/PlayerCharacterController.h`, `Game/HudCanvas.h`. Artımlı derlemede eski .obj erişim ihlali verir —
+kod hatası sanma, tam derle. Shader YOK. Yeni .cpp: `Game/GamePools.cpp`, `Api/RtApiGamePools.cpp`,
+`Game/HudImages.cpp`, `Game/HudAnimation.cpp` (Studio+Player+Android), `UI/HudCanvasEditorIconAnim.cpp`
+(yalnız Studio). Descriptor üretildi, audit OK.
+
+**`look_delta` "hatası" çözüldü — Player hatası DEĞİLDİ:** ölçüm betiğim değeri piksel sanıp ±300 yolluyordu;
+kuyruk ±4π'ye kırpıyor = tam iki tur → yaw yerinde. Artık |değer| > 4π açık hatayla reddediliyor
+("look_delta is in radians"). Teşhis sayaçları status'ta: `ticks`, `virtual_looks_applied`, `virtual_look_total_dx`.
+
+**Canlı sonuç 1 (kullanıcı, Player derlendi 2026-12-10):** mermi ikonları ve azalma ✔, kıvılcım ✔; isabet parçaları YOK. Ölçüldü: `game.pools status` → `initialized:false, session_active:false, activations:0`, collider kapsamı ✔ (`visible_without_collider:1`). Kök: havuz `Game::playtestActive()`a bakıyordu, Player bu bayrağı hiç açmaz (bütçe zamanlayıcısı `#ifdef RT_PLAYER` ile doğru yapıyordu). `GamePools.cpp` `liveSession()` ile düzeltildi, /Zs PASS — **artımlı, tek .cpp**. Kırılan şey görmemen DOĞRU: Son Sinyal'de kırılabilir grup yok (madde 7 boş sahnede).
+
+**Canlı sonuç 2 (kullanıcı + ölçüm, Player):** parçalar çıkıyor ama bazen yerinde kalıyor, bazen zeminde kayboluyor ve gölgesi kalıyor, bazen gölge duvarda kalıp parça hemen kayboluyor. Ölçüldü: etkinleştirilen parça hiçbir şeye çarpmadan düşüyor (3 m'den bırakıldı → 3,75 s'de y=-34,7). Sandık aynı zemine düzgün düşüyor (statik dünya sağlam). Kök: düz mesh'in iki köşe kopyası var — yerel `P_orig` (raster, dönüşümle çizilir) ve dünya aynası `P`. Havuz dönüşümü değiştirip `P`'yi yenilemiyordu → yüzey önbelleği ve Jolt gövdesi ESKİ yerde (park yeri ya da önceki düşüşün sonu) kuruluyor, gölge de oradan. Düzeltme: `setTransform` sonrası kimlik bake ile `P` = T_yeni × yerel dinlenme (`GamePools.cpp` `rebakeWorldMirror`, etkinleştirme + geri yükleme). /Zs PASS — **artımlı, tek .cpp**. Beklenen: parça vurulan yüzeyden fırlar, yere düşüp DURUR, gölgesi kendisiyle birlikte; 3 s sonra parça ve gölge birlikte kaybolur.
+
+Sıra (bağımsız ve hızlı önce):
+1. **Derleme hatası yok mu** (Studio + Player). Yeni .cpp'ler projede (Player vcxproj + Android cmake üretildi).
+2. **Son Sinyal açılıyor mu (Player):** sahne yeniden üretildi (`all_static` collider, 6 parça `ss_chip_*`
+   `pool:chip` etiketli, `assets/ui/round.png`). Oyun başında 6 küçük çelik parça GÖRÜNMEMELİ (havuz gizler).
+   ★ Sinsi: parçalar spawn önünde (x≈1,1–1,6, z=-3,2) yerde duruyorsa havuz başlamamıştır.
+3. **HUD ikon sayacı:** sağ altta ince çubuk yerine 8 mermi ikonu (mavi), ateşte biri sönük olmalı ve sayaç
+   kısa bir nabız atmalı; 3 ve altında kırmızı yanıp sönme; şarjör boşalınca bir flaş (`hud.animate` kuralı).
+   İkon yoksa `hud.status.missing_images` dolu olur — yol/paketleme sorunudur. ★ Player Windows Vulkan ImGui
+   doku yolu (`PlayerSwapchainPresenter::createUiTexture`) canlı denenmedi: Studio'da görünüp Player'da
+   görünmüyorsa oradadır.
+4. **İsabet parçaları:** her isabette yüzeyden 2 küçük parça normal yönünde fırlamalı, ~3 s sonra kaybolmalı;
+   7. isabetten sonra en eskiler geri dönüştürülür (`game.pools status` → `recycled`). Parça yüzeyin içinde
+   doğup fırlarsa/titrerse not et (konum tam yüzeyde; normal ofseti yok).
+5. **Collider kapsamı:** `game.input_inject status_only` → `colliders {mode:"all_static", visible_without_collider:1,
+   sample:["ss_duct_trim"]}`. Sandık backstop/hedef ayağında durmalı (artık liste değil mod sayesinde).
+   Game Design kartında mod seçici + istisna listesi + "N visible meshes without collider" satırı.
+6. **`check_live.py`** (Son Sinyal) → PASS (yeni: collider kapsamı, parça havuzu, HUD ikon kontrolü;
+   `aim_at` işareti düzeltildi).
+7. **O3 kırma (Studio, BOŞ sahne):** küp → fracture → kırılabilir grup; kural `character.hit →
+   physics.break {entity:"$target", position:"$position", require_group:false}`; vur → parçalar dağılmalı,
+   `fracture.broken` olayı; Playtest Stop → küp bütün. Sonra projeyi kaydet, Player'da aç: ARTIK REDDEDİLMEMELİ;
+   `game.pools status` → `fracture_groups` listesi, `physics.break_fracture_group` çalışmalı.
+   ★ Sinsi: Player'da parça yoksa (geometri kaydedilmemiş proje) obje bütün kalır, yalnız logda uyarı.
+8. **O7 sim bütçesi (BOŞ sahne, Playtest):** 3 gaz domain'i farklı uzaklıkta; `sim.runtime_config
+   {sim_budget_ms:0.05}` → `sim.runtime_status.global.enforced:true`, `slept_by_budget`'ta EN UZAK,
+   `sleep_reason:"budget"`; asla hepsi uyumaz. `budget_exempt` → uyanır ve bir daha uyumaz. `sim_budget_ms:1000`
+   → ~120 adım sonra uyanma. `max_lifetime_s:2` → `expired`, `sim.domain_wake` geri getirir.
+   `max_active_gas_domains:1, sim_budget_ms:0` → yalnız en yakın gaz aktif. RTP kaydet/aç → domain alanları kalır.
+   ★ Sinsi: `release_on_expire` donmuş gazı görüntüden silebilir (GPU tamponu bırakılır) — gözle bak.
+   Sim panelinde "Live Sim Budget (Game)" başlığı.
+9. **Kapı kuralı:** `all_static` modunda yazılmış kapı `exclude`'da değilse tasarım kaydı hata verir
+   ("door must be in colliders.exclude…") — kasıtlı.
+
+## ✔ Dinamik nesne kayboluyor (culling) + sandık backstop'a giriyor — CANLI (kullanıcı 2026-12-10: "kutu doğru görünüyor duvardan içeri girmiyor")
+
+
+Artımlı derleme: yalnız `Backend/VulkanViewportBackend.cpp`. Başlık/shader YOK.
+
+**Kaybolma — kök neden:** tek görünürlük testi GPU `raster_cull.comp` (örnek başına dünya küresi). Küre
+`ri.worldBBox`'tan, o da yapım anındaki `m_rasterMeshBBoxes`'tan gelir. Katı cisim pozu dönüşüme DEĞİL
+köşelere pişirir (`applyRigidBakedTransform`; `RtApi.cpp:946` notu) → refit yolu (`refitRasterMeshSoA` /
+`updateRasterMeshFromTriangles`) yalnız köşe yüklüyordu, küre yazılan yerde kalıyordu. Kamera yakın ve yana
+bakınca eski küre kesik piramidin dışına düşer → çizim atlanır. Statikler hiç refit olmaz; dönüşümle taşınanlar
+`syncRasterInstanceTransformsImpl` ile zaten tazelenir. Düzeltme: refit sonrası yerel AABB yeniden hesaplanır,
+yalnız o meshin örneklerinin sınır/matris yuvaları güncellenir (maliyet = taşınan meshin köşe sayısı).
+Yan kazanç: RayFusion TLAS dünya ızgarası sınırı da aynı bayat kutuyu okuyordu.
+
+**Backstop'a girme — sahne hatası:** `ss_station_trim` (backstop, hedef ayağı, yan paneller) collider
+listesinde yoktu → fizikte yoktu; sandık backstop'un 8 cm içindeydi (ölçüldü). Listeye eklendi, `.rtp`
+yeniden üretildi. `ss_duct_trim` bilerek dışarıda (göz hizasındaki amber plaka ilk test atışının yolunda).
+
+Sıra:
+1. **Derleme hatası yok mu** (Studio + Player).
+2. **★ Kaybolma gözle:** Player'da Son Sinyal'i yeniden aç, sandığı it/devir, kamerayı dibine sok ve yana
+   süpür. Her açıda görünmeli. Hâlâ kayboluyorsa: düzeltme bu yoldan geçmiyor (sandık başka yoldan taşınıyor) —
+   log'la birlikte söyle. ★ Sinsi: Studio'da sorun hiç görülmeyebilir (farklı senkron yolu); test Player'da.
+3. **Backstop:** sandığı arka duvara it → backstop panelinin önünde durmalı, içine girmemeli.
+   Hedef ayağına ve yan panellere de çarpmalı. Karakter de artık bunlara çarpar (önceden içinden geçiyordu).
+4. **Son Sinyal canlı:** `check_live.py` → PASS (collider listesi değişti; yan panel/ayak test yoluna
+   girerse "timed out moving" çıkar — o zaman yol değil liste sorunudur).
+5. **Sculpt regresyonu (kısa):** Studio'da bir mesh'e sculpt fırçası → görüntü/performans eskisi gibi
+   (ipuçlu refit sınırı yalnız büyütür; tam tarama yok).
+
+## ★ Oyuncunun sandığı itmesi — karakter kütlesi + itme gücü (Claude, 2026-12-10 gece geç)
+
+⚠ **TAM derleme:** `Core/PlayerCharacterController.h` (`ControllerConfig` iki yeni alan). Shader YOK.
+
+Ölçüm (Player, canlı, 2026-12-10): oyuncu 3 s sandığa yürüdü → sandık yalnız **0,14 m** kaydı ve oyuncunun
+ayakları **0,33 m'ye çıktı** (sandığa TIRMANDI). Sebep iki: Jolt itme gücü (100 N) ve karakter kütlesi (70 kg)
+kodda sabitti; `step_height` varsayılanı 0,4 m = sandığın boyu, yani sandık "basamak" sayılıyordu.
+Yeni: `character_controller.mass_kg` (70), `push_strength_n` (100; 0 = itemez). Panel: Game Design →
+"Character mass", "Push strength". Son Sinyal: step_height 0,3, push 400 N, mass 80.
+
+Sıra:
+1. **Derleme hatası yok mu** (Studio + Player).
+2. **★ Son Sinyal canlı:** `check_live.py` → `PASS … crate shot and player push`. Yeni adım: oyuncu sandığa
+   yürür (hareket girdisi dünya yönüne çevrilir), sandık ≥0,15 m kaymalı, ayak yüksekliği ≤0,15 m kalmalı.
+   Bozuksa: "climbed the crate" = step_height okunmadı (eski .rtp); "moved only" = push_strength_n Jolt'a
+   gitmedi (bayat .obj) ya da 400 N az; "never reached" = yön eşlemesi yanlış.
+3. ★ **Bilinen risk — testteki `aim_at`:** canlı deneyde Player'da `game.input_inject look_delta` **yaw'ı hiç
+   değiştirmedi** (0,1677 → 0,1677). Ölçülen ileri yön (sin yaw, 0, −cos yaw) yani yaw>0 → +x; `aim_at`
+   yorumu "yaw>0 → −x" diyor (alt ajan tahmini). Sandık atışı adımı `aim_at` hatasıyla düşerse motor
+   değil test; önce `look_delta`'nın Player'da neden yaw değiştirmediğine bak (Studio'da da dene).
+   ★ Sinsi: Studio'da çalışıp Player'da çalışmıyorsa sanal bakış girdisi Player girdi yolunda tüketilmiyor.
+4. **Gözle:** sandığa yürü → önünde kaymalı, üstüne çıkılmamalı; 0,3 m'lik basamaklar hâlâ çıkılabilmeli.
+
+## ★ O2 — isabet noktasında itme (Claude, 2026-12-10 gece)
+
+Artımlı derleme yeter: tek başlık `Game/GameSimBridge.h` (yalnız fonksiyon imzası, varsayılan argümanlı). Shader YOK.
+`physics.impulse` kural aksiyonu: `impulse [x,y,z]` YA DA `magnitude` + `direction` ([x,y,z] | `"$normal"` |
+`"-$normal"` = yüzeyin içine), `at: "$position"|[x,y,z]` (o noktada uygular → dönme), `require_body:false`
+(gövdesiz hedef sessizce atlanır — tek isabet kuralı duvar + sandık). IPC `physics.apply_impulse` +`at`.
+Düğüm editöründe alanları var. Son Sinyal: `ss_crate` (0,4 m, 8 kg, x=-1,5 z=-8,4, şeridin solunda), preset
+`surface_impact`'a `physics.impulse {magnitude 6, -$normal, at $position, require_body false}` eklendi.
+
+Sıra:
+1. **Derleme hatası yok mu** (Studio + Player).
+2. **★ Son Sinyal canlı:** yeniden üretilen `.rtp`'yi aç → `check_live.py` → `PASS … and crate push`.
+   Yeni adım sandığa nişan alıp vurur, sandık ≥2 cm kaymalı ya da devrilmeli.
+   Bozuksa, test mesajına göre:
+   - "not simulated" = katı cisim Playtest'te yüklenmedi (`rigid_bodies` okunmuyor / Playtest başlangıcı
+     gövde kurmuyor) — itme kodu değil;
+   - `aim_at` hata (yaw/pitch/hedef yazar) = testin nişan işaret varsayımı yanlış (alt ajan tahmini),
+     motor değil — gözle sandığa ateş edip bak;
+   - vuruldu ama hareket yok + `actions_failed` artmadı = itme atlandı: `$target` sandığın adı değil
+     (isabet olayı mesh parça adını veriyor olabilir) → `require_body:false` sessizce yuttu.
+     ★ **Sinsi durum bu:** her şey PASS gibi görünür ama hiçbir şey itilmez. `physics.apply_impulse
+     {object:"ss_crate", impulse:[0,0,-6]}` elle → sandık hareket ediyorsa sorun ad eşlemesinde.
+3. **Duvar isabetleri:** mevcut `check_impact` `actions_failed` değişmedi der → `require_body:false` çalışıyor.
+4. **Gözle:** sandığa üstten vur → devrilmeli; yana vur → dönerek kaymalı; karakter sandığın içinden geçmemeli
+   (sandık controller collider listesinde DEĞİL, paylaşılan dünyadan engellemesi bekleniyor — okunarak, test edilmedi).
+5. **P2 (önceki parti, gözle bekliyor):** duvara yaklaşınca silah geri çekilip namlu kalkıyor mu.
+
+## ★ HUD oyun stili + P2 elde tutulan aletin engele çarpması (Claude, 2026-12-10 akşam)
+
+⚠ **YAYGIN STRUCT DÜZENİ DEĞİŞTİ — TAM/temiz derleme:** `Game/HudCanvas.h` (`HudWidget`: fill, fill_end,
+accent_*, text_effect_*), `Core/PlayerCharacterController.h` (`ViewModelConfig::clearance` + çalışma üyeleri).
+Artımlı derlemede tuhaf erişim ihlali = bayat .obj. Shader YOK.
+
+Ne değişti:
+- **HUD:** siyah zeminin kökü motor değil sahneydi (mesajlara elle %88 koyu `bg_color` verilmişti), ama yazar
+  buna mecburdu: kutusuz metni okunur kılacak araç yoktu. Yeni `style.fill` (fade_right/left/up/down, sona doğru
+  saydamlaşan zemin), `style.accent` (kenar şeridi), `style.text_effect` (shadow/outline). `text` widget'ı
+  varsayılan **gölgeli** saydam. Studio HUD editörü yeni alanları düzenler (ve artık padding değişince diğer
+  stil alanlarını silmez — eski editör bütün `style`'ı üzerine yazıyordu).
+- **Son Sinyal HUD'u:** mesajlar (`[R] DOLDUR`, `DOLDURULUYOR`, `CEPHANE YOK`) kutusuz + konturlu; İSABET kutusuz +
+  alt şerit; CAN/CEPHANE plakaları çerçevesiz, ekran ortasına doğru saydamlaşan koyu ton + renkli kenar şeridi.
+- **P2:** `first_person.view_model.clearance {length_m, radius_m, raise_deg, retract_m, response_s, fire_block}`.
+  Sabit gözden bakış yönünde küre süpürme → `obstruction` 0..1 → alet tutamak etrafında geri çekilir + namlu kalkar.
+  `obstruction ≥ fire_block` → atış reddedilir, `character.fire_blocked {other:"clearance"}`. Durum:
+  `view_model.clearance {obstruction, target, hit_distance_m, fire_refused}`. Panel: Game Design → View-model
+  altında "Clearance" satırları. Son Sinyal'de açık: 0,7 m, fire_block 0,9.
+
+Sıra:
+1. **Derleme hatası yok mu** (Studio + Player).
+2. **★ HUD gözle (asıl istek):** Son Sinyal'i aç (yeniden üretildi), Playtest. Mesajlarda siyah kutu OLMAMALI;
+   metin aydınlık zeminde de okunmalı (kontur). Plakalar köşede koyu başlayıp ortaya doğru kaybolmalı, kenarda
+   renkli şerit. Bozuksa: kutular hâlâ siyah = eski .rtp açık (yeniden aç) ya da bayat HudCanvas.obj;
+   metin okunmuyor = text_effect çizilmiyor (`hud.status` widget'ında `style.text_effect` var mı bak).
+   ★ Sinsi: degrade köşeleri köşeli (ImGui yuvarlak çok renkli dikdörtgen çizmiyor) — beklenen, bug değil.
+3. **HUD editörü:** bir widget'ta padding değiştir → Fill/Accent/Text effect değerleri KALMALI.
+4. **★ P2 gözle:** Playtest'te duvara yürü. ~0,7 m kala silah geri çekilip namlu kalkmalı, uzaklaşınca yumuşak
+   dönmeli; tam dayanınca ateş etmemeli (flaş yok). `Invoke-RtIpc game.input_inject @{ status_only = $true }`
+   → `view_model.clearance.obstruction` duvarda ~1, açıkta 0.
+   ★ **Sinsi:** açık alanda da obstruction sürekli ~1 ise süpürme oyuncunun KENDİ kapsülüne ya da silah
+   collider'ına çarpıyor (başlangıç içeride → mesafe 0). Belirtisi: hiç ateş edilemez ve test "held tool must
+   be clear in the open lane" der. Çözüm süpürmeden kendi gövdesini dışlamak.
+   Titreme (köşede ileri-geri) = histerezis 0,02 yetmiyor.
+5. **Son Sinyal canlı:** `check_live.py` → PASS (yeni: açık alanda tıkanma ~0, hiçbir test atışı reddedilmedi);
+   sonra `--player`.
+
+## ★ O1 — efekt hazır ayarı + ışık darbesi (Claude, 2026-12-10)
+
+Yalnız .cpp + yeni dosyalar; **struct düzeni değişmedi**, artımlı derleme yeter. Shader YOK.
+Yeni: `Game/GameEffects.{h,cpp}` (modül `game.effects`, zorunlu/her projede açık), `Api/RtApiGameEffects.{h,cpp}`
+(IPC/Python `game.effects`: status / configure / play / stop). Kural aksiyonları `effect.play {preset}` ve
+`light.pulse {lights, intensity, duration_s, falloff, …}`. `GameModule.cpp`: modül kaydı + olay listesine
+`character.fire_blocked` ve `resource.*` olayları (önceki partide eksikti → bu olaylara bağlanan kurallar
+"rules_v2_unknown_event_type" ile reddediliyordu). Studio/Player vcxproj + Android listesi üreticilerle güncellendi.
+
+Sıra:
+1. **Derleme hatası yok mu** (Studio + Player). `registerEffectsGameModule` bağlama hatası = `GameEffects.cpp` projede yok.
+2. **Modül görünüyor mu:** `Invoke-RtIpc game.modules` → listede `game.effects` (optional=false, enabled).
+   Yoksa: `registry()` içindeki kayıt satırı derlenmemiş (bayat GameModule.obj).
+3. **★ Son Sinyal canlı:** `son_sinyal/Son_Sinyal.rtp` yeniden üretildi (preset `surface_impact` = kıvılcım + `light.pulse`
+   + ses; "ışığı söndür" zamanlayıcı kuralı SİLİNDİ). Studio'da aç, Playtest başlatmadan `check_live.py` → PASS.
+   Yeni denetim: her isabette `game.effects status.played` +1, darbe bitince `active_pulses` boş ve ışık 0'a dönmüş.
+   Bozuksa: "surface_impact effect preset missing" = tasarım uygulanırken preset reddedildi → Studio log'unda
+   `effects: invalid_effect_action…` notu (hangi aksiyonun doğrulayıcısı reddetti yazar);
+   "impact effects reset" zaman aşımı + `active_pulses` dolu = `live_tick` çağrılmıyor (Playtest'te modül tick'i).
+   ★ **Sinsi durum:** ışık yanıyor ama hiç sönmüyor ve test zaman aşımına düşmüyorsa — darbenin "dinlenme"
+   parlaklığı yanlış okunmuş (ör. önceki darbe sürerken yeniden kullanılan ışık). `active_pulses[].rest` 0 olmalı.
+4. **Panel:** Game Design → Effects bölümü (alt ajan yazdı): preset listesi, aksiyon JSON düzenleme, Apply hata
+   satırı; Logic Node Graph'ta `effect.play` / `light.pulse` editörleri. Apply'da yanlış bir aksiyon = kırmızı değil,
+   satır içi hata metni, taslak kaybolmamalı.
+5. **Player:** `check_live.py --player` → PASS (Player'da `configure` reddedilir, `play/status/stop` açık).
+
+## ★ FPS genelleştirme — kaynaklar + HUD zemin yapısı (Claude, 2026-12-10)
+
+⚠ **YAYGIN STRUCT DÜZENİ DEĞİŞTİ — TAM/temiz derleme önerilir:** `Game/GameComponents.h` (`EntityRecord::resources`),
+`Game/HudCanvas.h` (`HudWidget` yeni alanlar), `Core/PlayerCharacterController.h` (`FireConfig::cost`, `FireMagazine.h`
+SİLİNDİ). Artımlı derlemede tuhaf erişim ihlali = bayat .obj, kod hatası değil. Shader YOK.
+
+Ne değişti: motor "cephane" bilmiyor. Ammo/reserve = `components.player.resources`, atış bedeli = `fire.cost`,
+doldurma = kural `character.reload → resource.transfer`. HUD'da `player:*` bağları kalktı → `entity:<id>.<kaynak>`.
+`text` widget'ı varsayılan SAYDAM; zemin = `panel` widget'ı, etiketler `parent` ile bağlı. Ayrıntı
+`FIRST_PERSON_CONTROLLER.md` §11.
+
+Sıra:
+1. **Derleme hatası yok mu** (Studio + Player). `FireMagazine` / `ammunition()` diye bir hata = eski referans kaldı.
+2. **IPC denetimi:** `python scripts/audit_ipc_capabilities.py` → OK (ajan çalıştırdı: OK, descriptors current).
+3. **★ Son Sinyal canlı (asıl test):** Studio'da `son_sinyal/Son_Sinyal.rtp` aç (yeniden üretildi), Playtest BAŞLATMADAN
+   `python RayTrophiStudio/assets/scenes/son_sinyal/check_live.py` → `PASS Son Sinyal: ...`. Sonra Player'da `--player`.
+   Yeni denetimler: ateş bedeli `player/ammo`; kaynak sayıları `game.components status`'tan; boş şarjörde
+   `fire.blocked` artmalı; doldurma `ammo.transfer` varken başlar, bitince 8/24; etiketler panelinin içinde kalmalı
+   (640×360 ve 1920×1080).
+   Bozuksa: "unexpected starting ammunition" = kaynaklar yüklenmedi (components parse) ya da Playtest başlangıcı
+   sıfırlamadı; "reload starts" zaman aşımı = `character.reload` kuralı tetiklenmedi (kural `when` olayı) ya da
+   `resource.transfer` reddedildi (`resource.transfer_refused` olayına bak); "left its panel" = parent rect çözümü.
+4. **★ Gözle — HUD zemini (kullanıcının istediği):** Son Sinyal'de alt köşelerde YALNIZ iki plaka zemini görünmeli;
+   CAN / CEPHANE / YEDEK etiketlerinin ve değerlerin arkasında AYRI koyu kutu OLMAMALI. Metinler kutularında dikey
+   ortalı. "[R] DOLDUR" / "DOLDURULUYOR" / "CEPHANE YOK" çipleri kendi bg_color'larıyla kutulu (bilerek).
+   ★ Sinsi olan: etiket arkasında hâlâ kutu varsa ama plaka da görünüyorsa göze "biraz koyu" gelir ve fark edilmez —
+   yakından bak. Kutu var = proje eski `.rtp`'den yüklendi (serileştirilmiş bg_color açıkça yazılı) → sahneyi yeniden üret.
+5. **Studio HUD Canvas editörü:** önizleme runtime ile AYNI görünmeli (artık aynı `drawHudWidget`). Yeni alanlar: tip
+   `panel`, Parent, Style (padding/radius/border), dikey hizalama. Bir paneli sürükle → çocukları birlikte gitmeli.
+   Panel silinirse çocuklar onun üst öğesine bağlanır (kaybolmaz).
+6. **Entity Components → Resources** kartı: kaynak ekle/sil, current/max/regen düzenle, Apply → `game.components
+   authored.status`'ta görünmeli. Gameplay Rules'ta `resource.add/set/transfer` aksiyonları düzenlenebilmeli.
+7. **Eski projeler:** `fire.ammunition` içeren profil artık "fire.ammunition was removed" hatası verir (bilerek, geriye
+   uyum yok). Başka projelerde HUD `text` widget'ları kaydedilmiş `bg_color` taşıdığı için kutularını KORUR; yalnız
+   bg_color yazmadan elle JSON yazılmış etiketler saydamlaşır.
+8. **Bilinen açık (Sonra):** Player'da oturum yeniden başlarken (finale→reset) varlık kaynakları ve can başlangıca
+   dönmüyor — Studio Playtest Stop anlık görüntüyle geri yüklüyor, Player'da bu yok. Girdi aksiyonları hâlâ sabit enum
+   (adlı aksiyon tablosu sonraki parti); namlu flaşı view-model alanı olarak kaldı.
+
+## ★ Canlı sonuç F6 (Claude, 2026-12-09, boş sahne)
+
+- Regresyon: `rt_character_controller_fp_ipc.py`, `rt_character_camera_feel_ipc.py`, `rt_character_fire_aim_ipc.py`
+  **ALL PASS** (view-model kapalıyken yollar değişmedi).
+- `rt_character_view_model_ipc.py` **13 PASS / 2 FAIL**. Ölçülen: collider reddi; active/1 parça/kamera-yalnız; near_m
+  0.0125; konum göz+0.05×ofset (0.0100, 1.6400, −0.0225) ve 90° bakışta aynı karede (0.0225, 1.6400, 0.0100); FOV oranı
+  2.1082; nişan 75→40'ta oran 1.0000; Stop ışın bayraklarını geri yükledi.
+  **FAIL = Stop dönüşümü geri yüklemedi** (2. turda ölçek 0.0005 = iki kez küçültme). ★ Kök: Studio Playtest Start
+  `prepareStudioPlayer` → kontrolcü `prepare()` → SONRA `playtestSnapshot().capture()`. `prepare()` view-model'i
+  hemen yerleştiriyordu → anlık görüntü ELDE pozunu yakaladı; Stop önce `reset()` ile geri koydu, sonra snapshot
+  elde pozuna geri yazdı. Sonraki prepare o pozu "yazılmış" sandı. Düzeltme: yerleştirme `prepare()`'den çıkarıldı,
+  ilk tick yerleştirir (/Zs PASS). ★ Ders: Playtest snapshot'ı prepare SONRASI alınır — prepare'de sahneye yazılan
+  her şey Stop'ta "yazılmış değer" olur.
+- **✔ 2026-12-09 öğlen derlemesi:** `rt_character_view_model_ipc.py` **ALL PASS 15/15** — Stop artık yazılmış pozu (5, 0.5, 5) ölçek (0.1, 0.1, 0.4) geri yüklüyor. Kalan: sonra F6 listesinin 3.
+  maddesi (gözle). Bozuksa: Stop sonrası `scene.get_world_transform vm_gun` hâlâ göz yakınında → snapshot sırası.
+
+## ★ Birinci şahıs F6 — view-model (Claude, 2026-12-09)
+
+⚠ **Başlık değişikliği:** `Core/PlayerCharacterController.h` (`ViewModelConfig`, `FirstPersonViewConfig::view_model`,
+özel üyeler) → onu include eden her TU yeniden derlenir. Tuhaf erişim ihlali = bayat .obj → temiz derleme.
+Shader YOK, backend YOK. Ayrıntı ve tasarım gerekçesi `FIRST_PERSON_CONTROLLER.md` §8f.
+
+Sıra (hepsi BOŞ sahnede, uygulama açık):
+1. **★ Regresyon önce:** `rt_character_controller_fp_ipc.py`, `rt_character_camera_feel_ipc.py`,
+   `rt_character_fire_aim_ipc.py` → ALL PASS. View-model kapalıyken (`object` "") hiçbir yol değişmemeli; bozuksa
+   `prepareViewModel` boş nesnede erken dönmüyor ya da `tick` dönüşünde `actor` her kare true.
+2. **Yeni** `rt_character_view_model_ipc.py` → ALL PASS: collider olan view-model reddi; durum active/1 parça/
+   kamera-yalnız, `near_m` 0.0125; dünya konumu göz + 0.05×ofset, ölçek ×0.05; 90° bakışta AYNI KAREDE takip;
+   `fov_deg 40` → oran 2.108, x/y ölçeği oranla, z değil; nişan zoom'unda oran kamera FOV'unu izler (→1.0);
+   Stop dönüşümü ve ışın bayraklarını geri yükler.
+   ★ **En sinsi:** silah bir kare GERİDE — dönerken "yüzer", hiçbir hata yok. Test 3. madde pozun tik sonrası okunan
+   değerini karşılaştırır ama EKRAN gecikmesini göremez (refit kontrolcü tikinden önce servis edilirse) → madde 4.
+   ★ İkinci sinsi: Stop sonrası bayrak kalıcı → editörde silah gölge düşürmüyor; kimse fark etmez (6. madde yakalar).
+3. **Gözle (Studio Playtest, Solid/Material + RayFusion):** sahneye bir kutu "silah" koy, Game Design → first-person →
+   View-model'de seç (ofset 0.2/−0.22/−0.45, depth 0.05). Görmen gereken: sağ altta sabit duran kutu; hızlı fareyle
+   dönerken TİTREMEZ/geri kalmaz; duvara burnunu dayayınca duvarın İÇİNE girmez; zeminde gölgesi YOK ama güneş
+   gölgesine girince kararır. FOV 40 yapınca daha az perspektif bozulması (daha "teleobjektif") görünür.
+   Bozuksa: titreme = refit bir kare geç (Main.cpp `g_gpu_refit_pending` servisinin tik ile sırası); duvara giriyor =
+   `depth_scale` 1 kalmış ya da panel yazmıyor; kutu ekranda yok = `near_m` < 0.01 (near düzlemi kırpıyor).
+4. **Rendered (Vulkan RT) kısa bakış:** silah görünür ve aynı yerde; maliyet kamera hareketinde tam TLAS güncellemesi
+   (bilinçli). OptiX'te gölge düşürür (bayrakları yok sayar — donduruldu, bilinçli).
+
+## ★ Canlı sonuç F5 (Claude, 2026-12-09, boş sahne, RT shader derlemesi sürerken)
+
+- `rt_character_controller_fp_ipc.py` **ALL PASS** — nesne başına çarpıştırıcı bölünmesi regresyon yapmadı.
+- `rt_character_camera_feel_ipc.py` **ALL PASS** — "landing fired the rule" (triggered 1→2) dahil; `character.*`
+  kayıt düzeltmesi tuttu. Dip −0.242 m.
+- `rt_object_ray_visibility_ipc.py` **ALL PASS** (12/12).
+- `rt_character_fire_aim_ipc.py` **ALL PASS** (ikinci koşu): isabet ADIYLA, mesafe 5.500 m, köken y 1.650, normal +Z;
+  bekleme ikinci atış 0.27 s sonra (cooldown 0.3, IPC yoklama payı); ıska `hit=false object=""`; otomatik 10 atış/1 s
+  @0.1; nişan FOV 75→40→75, bakış oranı 0.50; bob+sarsıntıda köken 1.650; kural hasarı 100→75; reload kuralı ateşlendi.
+  ★ İlk koşu 14 FAIL — **test hatası, motor değil**: (1) `keep_stepping(4.0)` sanal kuyruğa 4 s komut koyuyor,
+  `fire duration_s=0` onun ARKASINA giriyordu (FIFO) → atış ~3.9 s gecikti, test 2 s bekledi; (2) Studio penceresi
+  arka plandayken Playtest kontrolcüsü yalnız sanal kuyruk doluyken tikler (`GameRuntime.cpp` `blocked &&
+  !hasVirtualInput()` → askıya), kuyruk boşalınca bekleme süresi / bekleyen atış / nişan FOV geçişi DONAR (FOV 53'te
+  kaldı). Düzeltme: test eylemleri `replace=True` + ardından nötr tutma (`act()` yardımcısı); nişandaki bakış
+  aim-tutan komutun içinde. ★ Gelecek testler için ders: arka planda her eylemin ardından tutma koy.
+
+## ★ Birinci şahıs F5 — ateş / nişan / şarjör olayı (Claude, 2026-12-08 gece)
+
+⚠ **Başlık değişikliği, geniş artımlı derleme:** `PlayerInputBindings.h` (`PlayerInputAction::Count` 8→11),
+`VirtualInputQueue.h`, `PlayerCharacterController.h`, `Game/InputMap.h` (`GamepadSnapshot` yeni alanlar). Derleme
+sonrası tuhaf erişim ihlali = bayat .obj, kod hatası değil → temiz derleme.
+
+Ne yazıldı: girdi eylemleri `fire/aim/reload` (fare `fire_mouse`/`aim_mouse` varsayılan none, reload R, pad RT/LT/X);
+ayar `fire{range (0=kapalı), cooldown_s, automatic}`, `aim{fov_deg (0=yakınlaştırma yok), transition_s, look_scale}`;
+atış ışını sabit gözden (bob/sarsıntı nişanı oynatmaz) Jolt çarpıştırıcılarına; olaylar `character.fire` (target=atıcı,
+other=isabet), `character.hit` (target=isabet nesnesi, value=mesafe), `character.aim` 1/0, `character.reload`. Hasar
+kuralla: `character.hit → entity.damage {entity:"$target"}`. ★ Kontrolcü çarpıştırıcıları nesne başına ayrı gövde.
+Durum `game.input_inject` → `fire{enabled,held,pending,cooldown_remaining,shots,last{hit,object,origin,direction,point,
+normal,distance}}`, `aim{held,blend,fov_deg,base_fov_deg}`. IPC `game.input_inject` `fire/aim/reload` alanları ve
+`action` adları. Panel: Input Bindings'te 3 eylem + 2 fare satırı, first-person altında fire/aim satırları.
+
+Sıra (hepsi BOŞ sahnede, uygulama açık):
+1. **★ Regresyon önce:** `rt_character_controller_fp_ipc.py` ALL PASS. Çarpıştırıcılar nesne başına bölündü; düşüş,
+   basamak, tünel aynı kalmalı. Bozuksa (ör. tünelde kalkış reddi gelmiyor / zeminden düşüyor): `prepare()`'deki
+   `collider_descs` döngüsü — bir nesnenin mesh'i boş gövde vermiş ya da `owned_collider_bodies_` boş kalmış.
+2. `rt_character_camera_feel_ipc.py` → **ALL PASS** (geçen tur FAIL olan kural maddesi dahil: "landing fired the rule").
+   Bozuksa: olay kaydı geçti ama tetik yok → oturum `start` sonrası `playing`'de değil.
+3. `rt_object_ray_visibility_ipc.py` → ALL PASS (F5 dokunmadı; hızlı güven kontrolü, isteğe bağlı).
+4. **Yeni** `rt_character_fire_aim_ipc.py` → ALL PASS: tek atış hedefi ADIYLA vurur (~5.5 m), bekleme süresi,
+   ıska (`object` ""), otomatik atış sayısı, nişan FOV 75→40→75, nişanda bakış yarı hız, bob+sarsıntı varken
+   atış kökeni göz yüksekliğinde, kural ile hasar (sağlık 100→75), reload kabul.
+   ★ **En sinsi:** `hit=true` ama `object=""` — ışın çarpıyor ama gövdenin adı yok (birleşik gövde geri gelmiş ya da
+   hedef rigid body olup `sourceNameForHandle` boş). Hiçbir kural tetiklenmez, hata da yok.
+   ★ İkinci sinsi: atış kökeni sallanıyor (`last.origin.y` 1.65'ten oynuyor) — nişan bob/sarsıntıyla titrer.
+5. Elle (isteğe bağlı): Game Design → Input Bindings'te Fire/Aim/Reload satırları görünür; `fire_mouse=left` yapınca
+   `interact_mouse=left` ile çakışma hatası verir (interact'ı none yap).
+
+## ★ Canlı sonuç F3 + F4 (Claude, 2026-12-08 gece, boş sahne)
+
+- `rt_object_ray_visibility_ipc.py` **ALL PASS** (material + rendered). Ölçülen merkez bölge (küp ekran ortasında):
+  material both 0.850 / hidden 0.927 / shadow-only 0.683 / camera-only 0.908; rendered 0.892 / 0.937 / 0.670 / 0.942.
+  Test düzeltmeleri: probe alanı `mean_luminance`; "küp çiziliyor" kontrolü tüm kare yerine **merkez 1/5 bölgede**
+  (küp zeminle aynı gri, tüm kare ortalaması 0.0015 kıpırdıyordu); RT pipeline derlenirken kare **siyah** gelir —
+  test artık bekler (ilk koşuda ~1 dk), siyahı ölçüm saymaz.
+- `rt_character_camera_feel_ipc.py` 13 PASS / 2 FAIL: bob ±0.050 m, sway 0.030, steady eye sapma 0.000, dip −0.242 m
+  (beklenen ~−0.25) ve geri döndü, sarsıntı tepe 0.079 m ve söndü. **FAIL = kural maddesi:** `invalid_rule_id_or_event`.
+  ★ Kök: kontrolcü `character.jumped/landed/crouched/footstep` YAYIYOR ve belgelenmiş, ama `game.core`
+  `registerAll` listesinde yoktu → F2'den beri hiçbir kural bu olaylara bağlanamıyordu, hatasız. Düzeltme
+  `src/Game/GameModule.cpp` kayıt listesine 4 ad (/Zs PASS Studio+Player). **Sonraki derlemede:** F4 testi
+  ALL PASS olmalı (son madde "landing fired the rule"). Bozuksa: kural reddi geçti ama tetik yok → oturum
+  `start` ile `playing`'e geçmiyor ya da olay kuyruğunun tüketicisi playtest'te dönmüyor.
+  Test düzeltmesi: `grounded()` yerde doğan karakter için iniş kaydı beklemiyor.
+- `rt_character_controller_fp_ipc.py` **ALL PASS** (F4 sonrası regresyon yok).
+
+## ★ Tek derleme sırası: F3 + F4 (Claude, 2026-12-08)
+
+Önce F3 bölümünün 0–1. maddeleri (derleme + "bayraksız sahnede hiçbir şey değişmedi") — onlar bozuksa F4'ü
+ölçmek anlamsız. Sonra iki boş sahne testi, sıra önemsiz: `rt_object_ray_visibility_ipc.py` (F3) ve
+`rt_character_camera_feel_ipc.py` (F4). En sona F1+F2 regresyonu `rt_character_controller_fp_ipc.py` —
+F4 kamera yazma yolunu değiştirdi, efektler kapalıyken bit-aynı olmalı.
+
+## ★ Birinci şahıs F4 — kamera hissi (Claude, 2026-12-08)
+
+`first_person.head_bob {amplitude, sway, cycle_length}` (faz yerde yürünen MESAFEYLE ilerler, hızla ağırlıklanır,
+durunca söner), `first_person.land_dip {per_speed, max, recover_s}` (iniş hızıyla orantılı göz çöküşü), çekirdek
+kamera sarsıntısı `include/Game/CameraShake.h` (yalnız başlık; en çok 8 sarsıntı toplanır, `(1-t/d)^2` söner).
+Sarsıntıyı üretenler: kural aksiyonu `camera.shake` (game.core, `value_scale` olay değeriyle ölçekler) ve IPC
+`game.camera_shake {operation status|trigger|clear}` (+ Python `rt.game.camera_shake`, Player izinli). Uygulayan
+TEK yer kontrolcünün `writeCameraWithEffects`'i (iki görünüm). Etkileşim ışını efekt varken "sabit" pozdan atılır.
+Durum: `game.input_inject` → `camera_effects {active, offset, steady_eye, bob_weight, land_dip_running, shake}`.
+Panel: Game Design → First-person camera altında 6 satır. /Zs PASS (Studio+Player): PlayerCharacterController,
+GameModule, RtApiGame, RtIpcGame, RtIpc; Studio: RtPythonGame, GameDesignUI. Descriptor 863/831, audit OK.
+
+1. **★ Efektler kapalı = F1 aynısı.** Varsayılanlar 0 (`amplitude`, `sway`, `per_speed`); sarsıntı yokken
+   `writeCamera` aynen çağrılır. `rt_character_controller_fp_ipc.py` ALL PASS olmalı. Bozuksa: kamera bir kare
+   geride / titriyor → `steady_eye_` yolu efekt kapalıyken de devreye giriyor.
+2. **Boş sahne testi** `python scripts/test/rt_character_camera_feel_ipc.py` → `ALL PASS`. Maddeler: kapalıyken
+   kamera == steady_eye; bob yukarı+aşağı+yana; steady_eye göz yüksekliğinde kalır; düşüşte dip < −0.1 m ve geri
+   döner; sarsıntı tetiklenir ve söner; `character.landed → camera.shake` kuralı inişte ateşlenir.
+   ★ Sessiz: bob "çalışıyor" ama `steady_eye` de sallanıyorsa etkileşim hedefi yürürken titrer — testin
+   "steady eye stays at eye height" maddesi tam bunu yakalar. Kural maddesi FAIL ve "rule accepted" PASS ise:
+   oturum başlamadan kurallar koşmuyordur (test `game.session start` çağırıyor) — önce o.
+3. **Gözle (Minik Dünya, Playtest first_person):** panelden Head bob 0.04 / sway 0.02 → yürürken hafif sallanma,
+   durunca söner; Landing dip 0.04 → zıplayıp inişte kısa çöküş. Etkileşim hedefi işareti yürürken TİTREMEMELİ.
+4. **Sınır:** sarsıntıyı yalnız karakter kontrolcüsü uygular; kontrolcü yokken tetik saklanır ve kontrolcünün ilk
+   karesinde başlar (`controller_running` alanı bunu söyler). Serbest editör kamerası sallanmaz — bilinçli.
+
+## ★ Birinci şahıs F3 — nesne başına kamera / gölge görünürlüğü (Claude, 2026-12-08)
+
+Plan: `docs/dev/FIRST_PERSON_CONTROLLER.md` F3. Bayraklar instance MASK baytında (`Backend/ObjectRayVisibility.h`):
+ikisi 0xFF, yalnız gölge 0x01, yalnız kamera 0xF0, gizli 0. Vulkan RT: kamera/sekme ışını `RT_MASK_CAMERA=0xFE`, gölge 0x05.
+Raster: maske → örnek matrisinin `col1.w` (kameradan gizli) / `col2.w` (gölgesiz); ana geçiş, derinlik ön geçişi
+(yeni `material_preview_depth_prepass.spv`), seçim/pick/solid kamera bayrağını, gölge atlası gölge bayrağını okur.
+RayFusion kendi TLAS'ını raster maskesinden kurar → gölge ışını 0x05, probe/yansıma/GI 0xFE. OptiX/CPU bayrakları
+YOK SAYAR (donduruldu). IPC `scene.set_ray_visibility {name,camera,shadow}` / `scene.get_ray_visibility`, Python
+`rt.scene.set_ray_visibility`, outliner sağ tık "Visible to Camera" / "Casts Shadow", proje anahtarı
+`object_ray_visibility`. Kontrolcü `first_person.body: hidden|visible|shadow_only` (alan `body_visible` → `body` enum).
+Shader'lar ajan tarafından derlendi, iki yere kondu: material_preview(+_skinned_motion), material_preview_shadow,
+material_preview_depth_prepass (YENİ), _shadow_opaque, object_pick, selection_mask, solid, rayfusion_rt_shadow,
+rayfusion_probe_trace(+_beta), reflection_trace, screen_gi_trace, raygen (+iki hacim aşaması, -SplitVolumeOnly).
+/Zs PASS (Studio+Player): VulkanBackend_Raster, VulkanViewportBackend, ProjectManager, RtApiObjectVisibility, RtIpc,
+RtIpcSecurity, PlayerCharacterController, SceneObjectRename; Studio: RtPython, scene_ui_hierarchy, GameDesignUI.
+`VulkanBackend.cpp` düz betikte HEP FAIL (betik FSR `ffx_api` include yolunu çözemiyor — ortam); FidelityFX include'u
+eklenmiş yanıt dosyasıyla elle PASS (bu yolla bir namespace hatası yakalandı ve düzeltildi). `audit_ipc_capabilities` OK,
+descriptor 862/830.
+
+0. **★ Derleme (Studio + Player).** Yeni başlıklar `Backend/ObjectRayVisibility.h`, `Api/RtApiRayVisibility.h` (yeni
+   .cpp yok); `PlayerCharacterController.h` alanı `body_visible` → `body` (enum) — artımlı derleme yeterli olmalı ama
+   eski .obj şüphesinde temiz derle. Player paketine yeni `material_preview_depth_prepass.spv` girmeli
+   (`player_shader_manifest.json` güncel); Android vk11 seti APK derlemesinde yeniden üretilir.
+1. **★ Hiçbir şey değişmemeli (bayraksız sahne).** Herhangi bir sahne material + rendered + RayFusion gölgesi açık:
+   görüntü öncekiyle aynı, gölgeler duruyor, seçim çerçevesi/tıklama çalışıyor. Bozuksa ve nesneler YOK/kayık:
+   bir shader col1.w/col2.w'yi sıfırlamadan matris kuruyor (yeni shader listede yok). Derinlik ön geçişi açıkken
+   nesneler titriyor/kayboluyorsa: `material_preview_depth_prepass.spv` eksik ya da eski (ön geçiş ile ana geçiş
+   `invariant` eşleşmesi bozulmuş). ★ Sessiz: RT'de **hiçbir şey** görünmüyorsa raygen maskesi yanlış derlenmiştir.
+2. **Boş sahne kabul testi:** `python scripts/test/rt_object_ray_visibility_ipc.py` → material + rendered için
+   both/hidden/shadow/camera parlaklıkları ve `ALL PASS`. Eşikler (0.002) ilk koşuda kalibre edilecek — FAIL'de
+   dört sayıya bak: `shadow ≈ both` = arka uç bayrağı yok sayıyor (★ en sinsi: get_ray_visibility "yalnız gölge"
+   der, görüntü değişmez); `shadow ≈ hidden` = gölge de gitmiş (maske 0 yazılmış).
+3. **Panel:** outliner'da nesneye sağ tık → "Visible to Camera" kapat: nesne kaybolur, gölgesi kalır (material ve
+   rendered). "Casts Shadow" kapat: nesne durur, gölge gider. Proje kaydet → aç: bayraklar kalır. Bozuksa ve
+   açılışta bayrak kayboluyorsa: yükleme bayrakları ilk yeniden kurmadan SONRA yazıyor (ProjectManager sırası).
+4. **Birinci şahıs gövde:** Minik Dünya'da kontrolcü `view first_person`, karakter "3", Body = `shadow_only` →
+   Playtest: kamera gövdeyi görmez, zeminde gövde gölgesi var; Stop → gövde normal görünür (bayraklar geri yüklenir,
+   `scene.get_ray_visibility` 255). Durumda `body_shadow_only_meshes` > 0.
+5. **Bilinen sınırlar:** OptiX/CPU render'da yalnız-gölge nesne GÖRÜNÜR (bayraklar yok sayılır). Yalnız-gölge nesne
+   AO/SSS probelarına (maske 0x01) hâlâ görünür — temas gölgesi verir, bilinçli. Kayıt ada bağlı: yeniden adlandırma bayrağı
+   taşır (geri al dahil); silme kaydı TUTAR (geri almada bayrak dönsün diye) — aynı adla yeni nesne bayrağı devralır.
 
 ## ★ Birinci şahıs F1+F2 — FP görünüm + hareket hissi (Claude, 2026-12-08)
 

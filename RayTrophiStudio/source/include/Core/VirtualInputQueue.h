@@ -12,9 +12,13 @@ struct VirtualInputCommand {
     float move_y = 0.0f;
     float look_dx = 0.0f;
     float look_dy = 0.0f;
+    float lean = 0.0f;
     bool sprint = false;
     bool crouch = false;      // held for duration_s
     bool interact = false;
+    bool fire = false;        // held for duration_s; at least one shot
+    bool aim = false;         // held for duration_s
+    bool reload = false;      // one-shot
     float duration_s = 0.0f;
 };
 
@@ -23,9 +27,14 @@ struct VirtualInputSample {
     float move_y = 0.0f;
     float look_dx = 0.0f;
     float look_dy = 0.0f;
+    float lean = 0.0f;
     bool sprint = false;
     bool crouch = false;
     bool interact = false;
+    bool fire = false;        // held
+    bool fire_pressed = false;   // first sample of a fire command
+    bool aim = false;
+    bool reload = false;      // first sample only
     bool active = false;
 };
 
@@ -46,9 +55,13 @@ public:
         cmd.move_y = sanitizeAxis(raw.move_y);
         cmd.look_dx = sanitizeRadians(raw.look_dx);
         cmd.look_dy = sanitizeRadians(raw.look_dy);
+        cmd.lean = sanitizeAxis(raw.lean);
         cmd.sprint = raw.sprint;
         cmd.crouch = raw.crouch;
         cmd.interact = raw.interact;
+        cmd.fire = raw.fire;
+        cmd.aim = raw.aim;
+        cmd.reload = raw.reload;
         cmd.duration_s = sanitizeDuration(raw.duration_s);
         queue_.push_back(cmd);
         return true;
@@ -97,10 +110,15 @@ public:
         out.active = true;
         out.move_x = current_.move_x;
         out.move_y = current_.move_y;
+        out.lean = current_.lean;
         out.sprint = current_.sprint;
         out.crouch = current_.crouch;
         out.interact = current_.interact && !interact_fired_;
-        interact_fired_ = true;
+        out.fire = current_.fire;
+        out.fire_pressed = current_.fire && !interact_fired_;
+        out.aim = current_.aim;
+        out.reload = current_.reload && !interact_fired_;
+        interact_fired_ = true;   // edge latch for every one-shot of this command
 
         if (current_.duration_s <= 0.0f) {
             out.look_dx = current_.look_dx;

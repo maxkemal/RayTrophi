@@ -2250,6 +2250,7 @@ public:
     bool updateFlatMeshUVs(const TriangleMesh* mesh) override;
     void updateInstanceMaterialBinding(const std::string& nodeName, int oldMatID, int newMatID) override;
     void setVisibilityByNodeName(const std::string& nodeName, bool visible) override;
+    void setRuntimeVisibilityByNodeName(const std::string& nodeName, bool visible);
     void updateGeometry(const std::vector<std::shared_ptr<Hittable>>& objects) override;
     bool updateTerrainBLASPartial(const std::string& nodeName, const TerrainObject* terrain);
     bool updateMeshBLASPartial(const std::string& nodeName, const std::vector<std::shared_ptr<Triangle>>& triangles);
@@ -2701,6 +2702,7 @@ protected:
                                       const std::vector<std::pair<int, std::shared_ptr<Triangle>>>& meshEntries);
     void buildRasterGeometryImpl(const std::vector<std::shared_ptr<Hittable>>& objects);
     void syncRasterInstanceTransformsImpl(const std::vector<std::shared_ptr<Hittable>>& objects);
+    void setVisibilityByNodeNameImpl(const std::string& nodeName, bool visible, bool defer_rt);
     void syncRasterSkinnedVerticesImpl(const std::vector<std::shared_ptr<Hittable>>& objects,
                                        const std::vector<Matrix4x4>& boneMatrices);
     virtual bool shouldUseInteractiveViewportImpl() const;

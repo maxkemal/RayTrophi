@@ -7,6 +7,7 @@
     <Filter Include="external\JoltPhysics" />
     <Filter Include="external\JoltPhysics\Jolt" />
     <Filter Include="external\JoltPhysics\Jolt\AABBTree" />
+    <Filter Include="external\JoltPhysics\Jolt\Compute" />
     <Filter Include="external\JoltPhysics\Jolt\Core" />
     <Filter Include="external\JoltPhysics\Jolt\Geometry" />
     <Filter Include="external\JoltPhysics\Jolt\Math" />
@@ -18,6 +19,7 @@
     <Filter Include="external\JoltPhysics\Jolt\Physics\Collision\BroadPhase" />
     <Filter Include="external\JoltPhysics\Jolt\Physics\Collision\Shape" />
     <Filter Include="external\JoltPhysics\Jolt\Physics\Constraints" />
+    <Filter Include="external\JoltPhysics\Jolt\Physics\Hair" />
     <Filter Include="external\JoltPhysics\Jolt\Physics\Ragdoll" />
     <Filter Include="external\JoltPhysics\Jolt\Physics\SoftBody" />
     <Filter Include="external\JoltPhysics\Jolt\Physics\Vehicle" />
@@ -98,6 +100,9 @@
     <ClCompile Include="external\JoltPhysics\Jolt\AABBTree\AABBTreeBuilder.cpp">
       <Filter>external\JoltPhysics\Jolt\AABBTree</Filter>
     </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Compute\ComputeSystem.cpp">
+      <Filter>external\JoltPhysics\Jolt\Compute</Filter>
+    </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\Color.cpp">
       <Filter>external\JoltPhysics\Jolt\Core</Filter>
     </ClCompile>
@@ -152,31 +157,7 @@
     <ClCompile Include="external\JoltPhysics\Jolt\Math\Vec3.cpp">
       <Filter>external\JoltPhysics\Jolt\Math</Filter>
     </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStream.cpp">
-      <Filter>external\JoltPhysics\Jolt\ObjectStream</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamBinaryIn.cpp">
-      <Filter>external\JoltPhysics\Jolt\ObjectStream</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamBinaryOut.cpp">
-      <Filter>external\JoltPhysics\Jolt\ObjectStream</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamIn.cpp">
-      <Filter>external\JoltPhysics\Jolt\ObjectStream</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamOut.cpp">
-      <Filter>external\JoltPhysics\Jolt\ObjectStream</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamTextIn.cpp">
-      <Filter>external\JoltPhysics\Jolt\ObjectStream</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\ObjectStreamTextOut.cpp">
-      <Filter>external\JoltPhysics\Jolt\ObjectStream</Filter>
-    </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\SerializableObject.cpp">
-      <Filter>external\JoltPhysics\Jolt\ObjectStream</Filter>
-    </ClCompile>
-    <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\TypeDeclarations.cpp">
       <Filter>external\JoltPhysics\Jolt\ObjectStream</Filter>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Body\Body.cpp">
@@ -388,6 +369,18 @@
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\DeterminismLog.cpp">
       <Filter>external\JoltPhysics\Jolt\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\Hair.cpp">
+      <Filter>external\JoltPhysics\Jolt\Physics\Hair</Filter>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\HairSettings.cpp">
+      <Filter>external\JoltPhysics\Jolt\Physics\Hair</Filter>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\HairShaders.cpp">
+      <Filter>external\JoltPhysics\Jolt\Physics\Hair</Filter>
+    </ClCompile>
+    <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\RegisterHair.cpp">
+      <Filter>external\JoltPhysics\Jolt\Physics\Hair</Filter>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\IslandBuilder.cpp">
       <Filter>external\JoltPhysics\Jolt\Physics</Filter>
@@ -827,7 +820,19 @@
     <ClCompile Include="source\src\Api\RtApiGame.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGameCombat.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGameEffects.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiGameFlow.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGameHazards.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGamePools.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiGasFieldStats.cpp">
@@ -1376,6 +1381,9 @@
     <ClCompile Include="source\src\Blueprint\MapGenerator.cpp">
       <Filter>source\src\Blueprint</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\AimDof.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\AppFrame.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1406,6 +1414,9 @@
     <ClCompile Include="source\src\Core\PlayerCameraMatch.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\PlayerCharacterController.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\PlayerGameSettings.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1413,9 +1424,6 @@
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\PlayerOperator.cpp">
-      <Filter>source\src\Core</Filter>
-    </ClCompile>
-    <ClCompile Include="source\src\Core\PlayerCharacterController.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\ProjectManager.cpp">
@@ -1466,6 +1474,9 @@
     <ClCompile Include="source\src\Game\GameBlackboard.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\GameCombat.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\GameComponents.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
@@ -1481,7 +1492,13 @@
     <ClCompile Include="source\src\Game\GameDomainFocus.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\GameEffects.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\GameFlow.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameHazards.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameIdentity.cpp">
@@ -1494,6 +1511,9 @@
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameNpc.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GamePools.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameRl.cpp">
@@ -1517,7 +1537,13 @@
     <ClCompile Include="source\src\Game\GameSimBridge.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\HudAnimation.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\HudCanvas.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\HudImages.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\InputMap.cpp">
@@ -1670,6 +1696,9 @@
     <ClCompile Include="source\src\Paint\BalloonBodyInteraction.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Paint\BalloonCloudPulse.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonEffects.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
@@ -1692,6 +1721,12 @@
       <Filter>source\src\Paint</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonPlayerInput.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Paint\BalloonTreeCanopy.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Paint\BalloonTreeSpawn.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Paint\HiddenGameObjects.cpp">

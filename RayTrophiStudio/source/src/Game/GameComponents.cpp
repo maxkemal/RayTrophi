@@ -32,6 +32,49 @@ namespace {
 
 constexpr size_t kMaxEntities = 512;
 constexpr size_t kMaxTagsPerEntity = 32;
+constexpr size_t kMaxResourcesPerEntity = 32;
+constexpr float kResourceLimit = 1.0e9f;
+
+bool validResourceName(std::string_view name) {
+    if (name.empty() || name.size() > 48) {
+        return false;
+    }
+    for (const char c : name) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                        (c >= '0' && c <= '9') || c == '_';
+        if (!ok) {
+            return false;
+        }
+    }
+    // Suffix "_max" is the binding for a resource's maximum.
+    return !(name.size() > 4 && name.substr(name.size() - 4) == "_max");
+}
+
+float clampResource(const ResourceValue &r, float value) {
+    value = (std::max)(0.0f, value);
+    return r.max > 0.0f ? (std::min)(value, r.max) : value;
+}
+
+Event resourceEvent(const char *type, const std::string &entity, std::string_view resource,
+                    float value) {
+    Event ev;
+    ev.type = type;
+    ev.target = entity;
+    ev.other = std::string(resource);
+    ev.value = value;
+    return ev;
+}
+
+// Emits depleted/filled when a change crosses an edge.
+void emitResourceEdges(const std::string &entity, std::string_view resource, float before,
+                       const ResourceValue &r, std::vector<Event> &emitted) {
+    if (before > 0.0f && r.current <= 0.0f) {
+        emitted.push_back(resourceEvent("resource.depleted", entity, resource, 0.0f));
+    }
+    if (r.max > 0.0f && before < r.max && r.current >= r.max) {
+        emitted.push_back(resourceEvent("resource.filled", entity, resource, r.current));
+    }
+}
 constexpr size_t kMaxMoverTargets = 64;
 
 bool parseVec3(const nlohmann::json &j, Vec3 &out) {
@@ -386,6 +429,58 @@ bool EntityComponentRegistry::parseEntitySpec(const std::string &entity_id,
                 rec.health.on_death_event = val["on_death_event"].get<std::string>();
             }
             rec.health.dead = rec.health.current <= 0.0f;
+        } else if (key == "resources") {
+            if (!val.is_object() || val.size() > kMaxResourcesPerEntity) {
+                error = "invalid_resources: " + entity_id;
+                return false;
+            }
+            for (auto res = val.begin(); res != val.end(); ++res) {
+                const std::string &name = res.key();
+                if (!validResourceName(name)) {
+                    error = "invalid_resource_name: " + entity_id + "." + name;
+                    return false;
+                }
+                const auto &r = res.value();
+                if (!r.is_object()) {
+                    error = "resource_must_be_object: " + entity_id + "." + name;
+                    return false;
+                }
+                ResourceValue value;
+                const auto number = [&](const char *field, float minimum, float &out) {
+                    const auto found = r.find(field);
+                    if (found == r.end()) {
+                        return true;
+                    }
+                    if (!found->is_number() || !std::isfinite(found->get<double>()) ||
+                        found->get<double>() < minimum ||
+                        std::fabs(found->get<double>()) > kResourceLimit) {
+                        error = std::string("invalid_resource_") + field + ": " + entity_id +
+                                "." + name;
+                        return false;
+                    }
+                    out = found->get<float>();
+                    return true;
+                };
+                for (auto field = r.begin(); field != r.end(); ++field) {
+                    if (field.key() != "current" && field.key() != "max" &&
+                        field.key() != "regen_per_s") {
+                        error = "unknown_resource_field: " + entity_id + "." + name + "." +
+                                field.key();
+                        return false;
+                    }
+                }
+                if (!number("max", 0.0f, value.max) ||
+                    !number("current", 0.0f, value.start) ||
+                    !number("regen_per_s", -kResourceLimit, value.regen_per_s)) {
+                    return false;
+                }
+                if (!r.contains("current")) {
+                    value.start = value.max;
+                }
+                value.start = clampResource(value, value.start);
+                value.current = value.start;
+                rec.resources[name] = std::move(value);
+            }
         } else if (key == "tags") {
             if (!val.is_array() || val.size() > kMaxTagsPerEntity) {
                 error = "invalid_entity_tags: " + entity_id;
@@ -481,6 +576,24 @@ nlohmann::json EntityComponentRegistry::serializeEntity(const EntityRecord &rec,
             j["dead"] = rec.health.dead;
         }
         obj["health"] = std::move(j);
+    }
+    if (!rec.resources.empty()) {
+        nlohmann::json res = nlohmann::json::object();
+        for (const auto &[name, r] : rec.resources) {
+            nlohmann::json j{{"current", include_runtime ? r.current : r.start}, {"max", r.max}};
+            if (r.regen_per_s != 0.0f) {
+                j["regen_per_s"] = r.regen_per_s;
+            }
+            if (include_runtime) {
+                j["start"] = r.start;
+                if (r.transfer_remaining_s > 0.0f) {
+                    j["transfer"] = {{"from", r.transfer_from},
+                                     {"remaining_s", r.transfer_remaining_s}};
+                }
+            }
+            res[name] = std::move(j);
+        }
+        obj["resources"] = std::move(res);
     }
     if (rec.npc_agent.enabled) {
         obj["npc_agent"] = serializeNpcAgentJson(rec.npc_agent, include_runtime);
@@ -680,6 +793,188 @@ bool EntityComponentRegistry::heal(const std::string &entity_id, float amount, s
     return true;
 }
 
+namespace {
+ResourceValue *findResource(EntityComponentRegistry &registry, const std::string &entity_id,
+                            std::string_view resource, std::string &error) {
+    auto *rec = registry.findMutable(entity_id);
+    if (!rec) {
+        error = "unknown_entity: " + entity_id;
+        return nullptr;
+    }
+    const auto it = rec->resources.find(resource);
+    if (it == rec->resources.end()) {
+        error = "entity_has_no_resource: " + entity_id + "." + std::string(resource);
+        return nullptr;
+    }
+    return &it->second;
+}
+} // namespace
+
+bool EntityComponentRegistry::resourceAdd(const std::string &entity_id, std::string_view resource,
+                                          float delta, std::vector<Event> &emitted,
+                                          std::string &error) {
+    if (!std::isfinite(delta) || std::fabs(delta) > kResourceLimit) {
+        error = "invalid_resource_delta";
+        return false;
+    }
+    auto *r = findResource(*this, entity_id, resource, error);
+    if (!r) {
+        return false;
+    }
+    const float before = r->current;
+    r->current = clampResource(*r, r->current + delta);
+    emitResourceEdges(entity_id, resource, before, *r, emitted);
+    return true;
+}
+
+bool EntityComponentRegistry::resourceSet(const std::string &entity_id, std::string_view resource,
+                                          const float *value, const float *max,
+                                          std::vector<Event> &emitted, std::string &error) {
+    const auto bad = [](const float *v) {
+        return v && (!std::isfinite(*v) || *v < 0.0f || *v > kResourceLimit);
+    };
+    if (bad(value) || bad(max) || (!value && !max)) {
+        error = "resource_set_requires_value_or_max";
+        return false;
+    }
+    auto *r = findResource(*this, entity_id, resource, error);
+    if (!r) {
+        return false;
+    }
+    const float before = r->current;
+    if (max) {
+        r->max = *max;
+    }
+    r->current = clampResource(*r, value ? *value : r->current);
+    emitResourceEdges(entity_id, resource, before, *r, emitted);
+    return true;
+}
+
+bool EntityComponentRegistry::resourceConsume(const std::string &entity_id,
+                                              std::string_view resource, float amount,
+                                              std::vector<Event> &emitted, std::string &error) {
+    if (!std::isfinite(amount) || amount < 0.0f || amount > kResourceLimit) {
+        error = "invalid_resource_amount";
+        return false;
+    }
+    auto *r = findResource(*this, entity_id, resource, error);
+    if (!r) {
+        return false;
+    }
+    if (r->transfer_remaining_s > 0.0f || r->current + 1e-6f < amount) {
+        return false;
+    }
+    const float before = r->current;
+    r->current = clampResource(*r, r->current - amount);
+    emitResourceEdges(entity_id, resource, before, *r, emitted);
+    return true;
+}
+
+namespace {
+float transferable(const ResourceValue &from, const ResourceValue &to, float amount) {
+    float room = to.max > 0.0f ? (std::max)(0.0f, to.max - to.current) : from.current;
+    if (amount >= 0.0f) {
+        room = (std::min)(room, amount);
+    }
+    return (std::min)(room, from.current);
+}
+} // namespace
+
+bool EntityComponentRegistry::resourceTransfer(const std::string &entity_id,
+                                               std::string_view from, std::string_view to,
+                                               float amount, float duration_s,
+                                               std::vector<Event> &emitted,
+                                               std::string &error) {
+    if (!std::isfinite(duration_s) || duration_s < 0.0f || duration_s > 600.0f ||
+        !std::isfinite(amount) || amount > kResourceLimit || from == to) {
+        error = "invalid_resource_transfer";
+        return false;
+    }
+    auto *source = findResource(*this, entity_id, from, error);
+    auto *target = source ? findResource(*this, entity_id, to, error) : nullptr;
+    if (!target) {
+        return false;
+    }
+    if (target->transfer_remaining_s > 0.0f ||
+        transferable(*source, *target, amount < 0.0f ? -1.0f : amount) <= 0.0f) {
+        emitted.push_back(resourceEvent("resource.transfer_refused", entity_id, to, 0.0f));
+        return true; // a refusal is game state, not a broken rule
+    }
+    target->transfer_from = std::string(from);
+    target->transfer_amount = amount < 0.0f ? -1.0f : amount;
+    if (duration_s <= 0.0f) {
+        target->transfer_remaining_s = 0.0f;
+        const float moved = transferable(*source, *target, target->transfer_amount);
+        const float source_before = source->current;
+        const float target_before = target->current;
+        source->current = clampResource(*source, source->current - moved);
+        target->current = clampResource(*target, target->current + moved);
+        emitResourceEdges(entity_id, from, source_before, *source, emitted);
+        emitResourceEdges(entity_id, to, target_before, *target, emitted);
+        emitted.push_back(resourceEvent("resource.transfer_done", entity_id, to, moved));
+        target->transfer_from.clear();
+        return true;
+    }
+    target->transfer_remaining_s = duration_s;
+    emitted.push_back(resourceEvent("resource.transfer_started", entity_id, to, duration_s));
+    return true;
+}
+
+std::optional<double> EntityComponentRegistry::readValue(std::string_view entity_id,
+                                                         std::string_view field) const {
+    const auto *rec = find(entity_id);
+    if (!rec) {
+        return std::nullopt;
+    }
+    if (rec->health.enabled) {
+        if (field == "health") {
+            return rec->health.current;
+        }
+        if (field == "health_max" || field == "health.max") {
+            return rec->health.max;
+        }
+        if (field == "dead" || field == "health.dead") {
+            return rec->health.dead ? 1.0 : 0.0;
+        }
+    }
+    std::string_view name = field;
+    std::string_view sub;
+    if (const auto dot = field.find('.'); dot != std::string_view::npos) {
+        name = field.substr(0, dot);
+        sub = field.substr(dot + 1);
+    } else if (field.size() > 4 && field.substr(field.size() - 4) == "_max") {
+        name = field.substr(0, field.size() - 4);
+        sub = "max";
+    }
+    const auto it = rec->resources.find(name);
+    if (it == rec->resources.end()) {
+        return std::nullopt;
+    }
+    const ResourceValue &r = it->second;
+    if (sub.empty() || sub == "current") {
+        return r.current;
+    }
+    if (sub == "max") {
+        return r.max;
+    }
+    if (sub == "start") {
+        return r.start;
+    }
+    if (sub == "transferring") {
+        return r.transfer_remaining_s > 0.0f ? 1.0 : 0.0;
+    }
+    if (sub == "transfer_remaining_s") {
+        return r.transfer_remaining_s;
+    }
+    if (sub == "full") {
+        return r.max > 0.0f && r.current >= r.max ? 1.0 : 0.0;
+    }
+    if (sub == "empty") {
+        return r.current <= 0.0f ? 1.0 : 0.0;
+    }
+    return std::nullopt;
+}
+
 void EntityComponentRegistry::tick(SceneData &scene, double dt, double current_time_s,
                                    const Vec3 *player_feet, std::vector<Event> &emitted) {
     if (entities_.empty() || !std::isfinite(dt) || dt < 0.0) {
@@ -689,6 +984,39 @@ void EntityComponentRegistry::tick(SceneData &scene, double dt, double current_t
 
     for (auto &entry : entities_) {
         auto &rec = entry.second;
+
+        // 0. Resources: regeneration, then timed transfers (a reload completes here).
+        for (auto &[name, r] : rec.resources) {
+            if (r.regen_per_s != 0.0f && r.transfer_remaining_s <= 0.0f) {
+                const float before = r.current;
+                r.current = clampResource(r, r.current + r.regen_per_s * fdt);
+                emitResourceEdges(rec.entity_id.empty() ? entry.first : rec.entity_id, name,
+                                  before, r, emitted);
+            }
+            if (r.transfer_remaining_s > 0.0f) {
+                r.transfer_remaining_s = (std::max)(0.0f, r.transfer_remaining_s - fdt);
+                if (r.transfer_remaining_s <= 0.0f) {
+                    const std::string &id = entry.first;
+                    float moved = 0.0f;
+                    const auto source = rec.resources.find(r.transfer_from);
+                    if (source != rec.resources.end()) {
+                        moved = transferable(source->second, r, r.transfer_amount);
+                        const float source_before = source->second.current;
+                        const float target_before = r.current;
+                        source->second.current =
+                            clampResource(source->second, source->second.current - moved);
+                        r.current = clampResource(r, r.current + moved);
+                        emitResourceEdges(id, r.transfer_from, source_before, source->second,
+                                          emitted);
+                        emitResourceEdges(id, name, target_before, r, emitted);
+                    }
+                    r.transfer_from.clear();
+                    Event done = resourceEvent("resource.transfer_done", id, name, moved);
+                    done.time_s = current_time_s;
+                    emitted.push_back(std::move(done));
+                }
+            }
+        }
 
         // 1. Kinematic Mover on flat TriangleMesh
         if (rec.mover.enabled && rec.mover.active && rec.mover.targets.size() >= 2 &&

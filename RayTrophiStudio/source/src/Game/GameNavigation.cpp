@@ -550,6 +550,22 @@ bool NavigationGrid::sampleHeight(float x, float z, float& out_y) const {
     return true;
 }
 
+bool NavigationGrid::tryMoveAlongSurface(Vec3& position, float next_x, float next_z) const {
+    float next_y = position.y;
+    if (baked_) {
+        if (sampleHeight(next_x, next_z, next_y)) {
+            // The movement step must respect the same height limit as the path search.
+            if (std::abs(next_y - position.y) > config_.max_step_height) {
+                return false;
+            }
+        } else if (isWalkable(position.x, position.z)) {
+            return false;
+        }
+    }
+    position = Vec3(next_x, next_y, next_z);
+    return true;
+}
+
 bool NavigationGrid::isWalkable(float x, float z) const {
     int cx = 0;
     int cz = 0;

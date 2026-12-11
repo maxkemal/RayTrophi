@@ -56,6 +56,16 @@ bool optionalVector(const nlohmann::json &action, const char *key) {
     return !action.contains(key) || jsonVector(action[key], 3, -1e7, 1e7);
 }
 
+bool vectorOrEventReference(const nlohmann::json &action, const char *key,
+                            const char *reference) {
+    if (!action.contains(key)) {
+        return false;
+    }
+    const auto &value = action[key];
+    return jsonVector(value, 3, -1e7, 1e7) ||
+           (value.is_string() && value.get_ref<const std::string &>() == reference);
+}
+
 // "$target" resolves to the event's target, same convention as the other
 // entity actions in game.core.
 std::string resolveEntityName(const ActionContext &context, const std::string &raw) {
@@ -71,6 +81,7 @@ struct RuntimeEntityLedger {
     std::vector<std::string> spawned;          // created by entity.spawn
     struct Hidden { std::string name; bool was_visible; bool had_body; bool body_enabled; };
     std::vector<Hidden> despawned;             // hidden by entity.despawn
+    bool fracture_broken = false;              // physics.break shattered a group
 };
 
 RuntimeEntityLedger &entityLedger() {
@@ -83,6 +94,18 @@ RayTrophiSim::RigidBodyObject *findRigidObject(SceneData &scene, const std::stri
         if (rb.source_name == name) return &rb;
     }
     return nullptr;
+}
+
+// The fracture group `name` belongs to: `name` is a shard (rigid body of a breakable
+// group) or already the group name. Empty when it is neither.
+std::string fractureGroupOf(const SceneData &scene, const std::string &name) {
+    for (const auto &rb : scene.rigid_bodies) {
+        if (rb.getBreakable() && rb.source_name == name) return rb.getFractureGroup();
+    }
+    for (const auto &rb : scene.rigid_bodies) {
+        if (rb.getBreakable() && rb.getFractureGroup() == name) return name;
+    }
+    return {};
 }
 
 } // namespace
@@ -102,7 +125,13 @@ void restoreRuntimeEntities(SceneData &scene) {
             if (auto *rb = findRigidObject(scene, it->name)) rb->enabled = it->body_enabled;
         }
     }
-    if (!ledger.spawned.empty() || !ledger.despawned.empty()) {
+    if (ledger.fracture_broken) {
+        // Shards that flew apart during play: bake the rest pose back, then make every
+        // breakable group intact (static) again - the same pair the timeline rewind uses.
+        if (scene.rigid_body_system) scene.rigid_body_system->resetRuntime(true);
+        scene.resetFractureToIntact();
+    }
+    if (!ledger.spawned.empty() || !ledger.despawned.empty() || ledger.fracture_broken) {
         g_gpu_refit_pending = true;
     }
     ledger = RuntimeEntityLedger{};
@@ -220,6 +249,96 @@ void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actio
              mesh->visible = false;
              g_gpu_refit_pending = true;
              entityLedger().despawned.push_back(std::move(record));
+             return true;
+         }});
+
+    // ---- physics.break ------------------------------------------------------
+    // Shatters a PRE-CUT fracture group (rigid shards made by physics.fracture_object +
+    // physics.make_fracture_group, saved with the project). `entity` may be any shard
+    // (e.g. "$target" of a hit) or the group name; shards fly outward from `position`
+    // (default: the group's centre) at `speed` m/s, or at impulse/mass for `impulse`
+    // (N*s). require_group false skips entities that are not fracture members instead
+    // of failing the rule (a shot hits walls and glass alike).
+    actions.push_back(
+        {"physics.break", kModule,
+         [](nlohmann::json &action, std::string &error) {
+             if (!jsonOnlyKeys(action, {"type", "entity", "group", "position", "speed", "impulse",
+                                        "require_group"},
+                               error)) {
+                 return false;
+             }
+             const bool has_entity = action.contains("entity");
+             const bool has_group = action.contains("group");
+             if (has_entity == has_group ||
+                 !nonEmptyString(action, has_entity ? "entity" : "group")) {
+                 error = "physics_break_requires_entity_or_group";
+                 return false;
+             }
+             if (action.contains("position") &&
+                 !vectorOrEventReference(action, "position", "$position")) {
+                 error = "physics_break_invalid_position";
+                 return false;
+             }
+             if (action.contains("speed") && action.contains("impulse")) {
+                 error = "physics_break_speed_xor_impulse";
+                 return false;
+             }
+             if (!optionalScalar(action, "speed", 0.0, 1e4) ||
+                 !optionalScalar(action, "impulse", 0.0, 1e6)) {
+                 error = "physics_break_invalid_speed_or_impulse";
+                 return false;
+             }
+             if (action.contains("require_group") && !action["require_group"].is_boolean()) {
+                 error = "physics_break_invalid_require_group";
+                 return false;
+             }
+             return true;
+         },
+         [](ActionContext &context, std::string &error) {
+             const auto &a = context.command.action;
+             const Event &event = context.command.event;
+             SceneData &scene = context.scene;
+             const std::string subject = resolveEntityName(
+                 context, a.contains("entity") ? a["entity"].get<std::string>()
+                                               : a["group"].get<std::string>());
+             const std::string group = fractureGroupOf(scene, subject);
+             if (group.empty()) {
+                 if (!a.value("require_group", true)) return true;
+                 error = "fracture_group_not_found: " + subject;
+                 return false;
+             }
+             Vec3 centroid(0.0f);
+             int intact = 0;
+             for (const auto &rb : scene.rigid_bodies) {
+                 if (rb.getBreakable() && !rb.broken && rb.getFractureGroup() == group) {
+                     centroid += scene.nodeWorldCenter(rb.source_name);
+                     ++intact;
+                 }
+             }
+             if (intact == 0) return true; // already broken: breaking again is a no-op
+             centroid = centroid * (1.0f / static_cast<float>(intact));
+             Vec3 point = centroid;
+             if (a.contains("position")) {
+                 point = a["position"].is_string()
+                             ? Vec3(event.position[0], event.position[1], event.position[2])
+                             : toVec3(a["position"]);
+             }
+             float speed = a.value("speed", 6.0f);
+             if (a.contains("impulse")) {
+                 const float mass = scene.fractureGroupMass(group);
+                 speed = a["impulse"].get<float>() / (mass > 0.0f ? mass : 1.0f);
+             }
+             scene.breakFractureGroup(group, point, Vec3(0.0f), speed);
+             entityLedger().fracture_broken = true;
+             Event broken;
+             broken.type = "fracture.broken";
+             broken.target = group;
+             broken.position[0] = point.x;
+             broken.position[1] = point.y;
+             broken.position[2] = point.z;
+             broken.value = speed;
+             broken.time_s = event.time_s;
+             postEvent(std::move(broken));
              return true;
          }});
 
@@ -452,11 +571,12 @@ void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actio
         {"sim.emit_burst", kModule,
          [](nlohmann::json &action, std::string &error) {
              if (!jsonOnlyKeys(action, {"type", "system", "position", "direction", "count",
-                                        "speed", "spread", "lifetime_s", "mass", "size"},
+                                        "speed", "spread", "lifetime_s", "mass", "size",
+                                        "normal_offset"},
                                error)) {
                  return false;
              }
-             if (!action.contains("position") || !jsonVector(action["position"], 3, -1e7, 1e7)) {
+             if (!vectorOrEventReference(action, "position", "$position")) {
                  error = "sim_emit_burst_requires_position";
                  return false;
              }
@@ -464,7 +584,12 @@ void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actio
                  error = "sim_emit_burst_invalid_system";
                  return false;
              }
-             if (!optionalVector(action, "direction") ||
+             if ((action.contains("direction") &&
+                  !vectorOrEventReference(action, "direction", "$normal")) ||
+                 (action.contains("normal_offset") &&
+                  (!jsonScalar(action["normal_offset"], 0.0, 10.0) ||
+                   !action["position"].is_string() ||
+                   action["position"].get_ref<const std::string &>() != "$position")) ||
                  !optionalScalar(action, "count", 1, 512) ||
                  !optionalScalar(action, "speed", 0, 1e4) ||
                  !optionalScalar(action, "spread", 0, 10) ||
@@ -482,12 +607,36 @@ void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actio
              if (a.contains("system")) {
                  system.index_or_name = a["system"].get<std::string>();
              }
-             const Vec3 origin = toVec3(a["position"]);
+             Vec3 origin;
+             if (a["position"].is_string()) {
+                 origin = Vec3(context.command.event.position[0],
+                               context.command.event.position[1],
+                               context.command.event.position[2]);
+                 if (a.contains("normal_offset")) {
+                     const Vec3 normal(context.command.event.normal[0],
+                                       context.command.event.normal[1],
+                                       context.command.event.normal[2]);
+                     const float normal_length = normal.length();
+                     if (!(normal_length > 1e-6f)) {
+                         error = "sim_emit_burst_zero_event_normal";
+                         return false;
+                     }
+                     origin += normal * (a["normal_offset"].get<float>() / normal_length);
+                 }
+             } else {
+                 origin = toVec3(a["position"]);
+             }
              float dx = 0.0f, dy = 1.0f, dz = 0.0f;
              if (a.contains("direction")) {
-                 dx = a["direction"][0].get<float>();
-                 dy = a["direction"][1].get<float>();
-                 dz = a["direction"][2].get<float>();
+                 if (a["direction"].is_string()) {
+                     dx = context.command.event.normal[0];
+                     dy = context.command.event.normal[1];
+                     dz = context.command.event.normal[2];
+                 } else {
+                     dx = a["direction"][0].get<float>();
+                     dy = a["direction"][1].get<float>();
+                     dz = a["direction"][2].get<float>();
+                 }
              }
              const float length = std::sqrt(dx * dx + dy * dy + dz * dz);
              if (!(length > 1e-6f)) {

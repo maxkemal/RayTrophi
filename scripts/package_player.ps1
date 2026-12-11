@@ -74,8 +74,13 @@ if ($publicPackage) {
 } else {
     if (-not $OutDir) { $OutDir = 'dist\RayTrophiPlayer' }
     if (-not $PSBoundParameters.ContainsKey('Scenes')) {
-        $Scenes = @('RayTrophiStudio\assets\scenes\hidden-pictures\hidden_pictures_oval_toys.rtp')
-        if (-not $PSBoundParameters.ContainsKey('SceneNames')) { $SceneNames = @('Gizli Resimler') }
+        $Scenes = @(
+            'RayTrophiStudio\assets\scenes\hidden-pictures\hidden_pictures_oval_toys.rtp',
+            'RayTrophiStudio\assets\scenes\balon-bahcesi\park.rtp'
+        )
+        if (-not $PSBoundParameters.ContainsKey('SceneNames')) {
+            $SceneNames = @('Gizli Resimler', ('Balon Bah{0}esi' -f [char]0x00E7))
+        }
     }
 }
 $out = if ([System.IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $repo $OutDir }

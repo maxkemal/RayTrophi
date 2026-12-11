@@ -172,7 +172,9 @@ bool runSparseMacP2G(SimulationComputeContext& compute,
     }
     const uint64_t signed_tile_cap =
         static_cast<uint64_t>(std::numeric_limits<int32_t>::max()) / 576u;
-    const uint64_t max_tiles_u64 = (std::min)({tiles, particles * 8ull, signed_tile_cap});
+    const uint64_t particle_tile_cap = static_cast<uint64_t>(particles) * uint64_t{8};
+    const uint64_t max_tiles_u64 =
+        (std::min)(tiles, (std::min)(particle_tile_cap, signed_tile_cap));
     const uint64_t max_page_bytes =
         std::max<uint64_t>(max_tiles_u64 * 576u, 1u) * sizeof(float);
     const bool fits_indirect =

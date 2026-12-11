@@ -3,11 +3,14 @@
 
 #include "UV/UvLayout.h"
 #include "json.hpp"
+#include <cstddef>
 #include <memory>
 
 class Texture;
 
 namespace UV {
+
+inline constexpr std::size_t kSynchronousAtlasTriangleLimit = 25000;
 
 struct PreviewTexture {
     std::string label;

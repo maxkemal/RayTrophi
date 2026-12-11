@@ -221,6 +221,9 @@ uint32_t VulkanViewportBackend::materialPreviewSceneFeatureMask() const {
             for (const auto& [key, mesh] : m_rasterMeshes) {
                 (void)key;
                 if (mesh.vertexCount == 0u) continue;
+                // Unshaded scatter proxies render with the solid/matcap fallback,
+                // never through the material-preview shader.
+                if (mesh.isScatterProxy && mesh.matIdBuffer.buffer == VK_NULL_HANDLE) continue;
                 if (mesh.cpuMatIds.size() < mesh.vertexCount) {
                     mask |= kAllMatBits;
                     break;

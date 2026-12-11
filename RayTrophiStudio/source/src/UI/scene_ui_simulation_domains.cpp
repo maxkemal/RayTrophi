@@ -22,6 +22,7 @@
 #include "ui_modern.h"
 
 #include "Api/RtApi.h"
+#include "Physics/SimDomainScheduler.h"
 #include <map>
 #include "Fluid/FluidSplatMaterialAuthoring.h"
 #include "Fluid/FluidFogDensity.h"
@@ -152,6 +153,58 @@ void drawSimulationDomainControls(
         }
         if (selected_domain_index < 0) {
             selected_domain_index = 0;
+        }
+
+        // Live sim budget (game runtime only). Reads/writes the same scheduler
+        // config as sim.runtime_config; UI keeps no state of its own.
+        if (UIWidgets::CollapsingHeader("Live Sim Budget (Game)##LiveSimBudget")) {
+            const nlohmann::json cfg = RayTrophiSim::DomainScheduler::configJson();
+            nlohmann::json patch = nlohmann::json::object();
+            float budget_ms = cfg.value("sim_budget_ms", 0.0f);
+            bool enforce = cfg.value("budget_enforce", true);
+            int max_gas = cfg.value("max_active_gas_domains", 0);
+            ImGui::SetNextItemWidth(DomainUi::itemWidth());
+            if (ImGui::DragFloat("Sim Budget (ms, 0 = off)##LiveSimBudget", &budget_ms, 0.1f, 0.0f, 1000.0f, "%.1f")) {
+                patch["sim_budget_ms"] = static_cast<double>(std::max(budget_ms, 0.0f));
+            }
+            if (ImGui::Checkbox("Enforce Budget##LiveSimBudget", &enforce)) {
+                patch["budget_enforce"] = enforce;
+            }
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("When the measured sim step cost (CPU wall time) exceeds the budget,\n"
+                                  "domains sleep: lowest priority, then farthest from the camera/player.\n"
+                                  "Budget Exempt domains are never slept. Off when the budget is 0.");
+            }
+            ImGui::SetNextItemWidth(DomainUi::itemWidth());
+            if (ImGui::DragInt("Max Active Gas Domains (0 = unlimited)##LiveSimBudget", &max_gas, 0.1f, 0, 64)) {
+                patch["max_active_gas_domains"] = std::max(max_gas, 0);
+            }
+            if (!patch.empty()) {
+                std::string cfg_error;
+                RayTrophiSim::DomainScheduler::applyConfig(patch, cfg_error);
+            }
+            // Read-only: what is slept right now and why (same data as sim.runtime_status).
+            const nlohmann::json status = RayTrophiSim::DomainScheduler::status(scene);
+            const auto& global = status["global"];
+            const auto join = [&](const char* key) {
+                std::string out;
+                for (const auto& id : global.value(key, nlohmann::json::array())) {
+                    if (!out.empty()) out += ", ";
+                    out += id.get<std::string>();
+                }
+                return out.empty() ? std::string("-") : out;
+            };
+            if (global.value("live", false)) {
+                ImGui::TextDisabled("Enforcing: %s   window %.2f ms   over-budget steps %llu",
+                    global.value("enforced", false) ? "yes" : "no",
+                    global["window_ms"].is_number() ? global["window_ms"].get<double>() : 0.0,
+                    static_cast<unsigned long long>(global.value("over_budget_frames", 0ull)));
+                ImGui::TextDisabled("Slept by budget: %s", join("slept_by_budget").c_str());
+                ImGui::TextDisabled("Expired (lifetime): %s", join("expired").c_str());
+                ImGui::TextDisabled("Gas capped: %s", join("gas_capped").c_str());
+            } else {
+                ImGui::TextDisabled("Not enforcing: no game running (Player / Playtest only).");
+            }
         }
 
         ImGui::SeparatorText("Physics Domains");
@@ -765,12 +818,32 @@ void drawSimulationDomainControls(
                         ImGui::DragFloat("Sleep Delay (s)##RuntimePolicy", &domain.sleep_delay_s, 0.1f, 0.0f, 1.0e4f, "%.1f");
                         ImGui::SetNextItemWidth(DomainUi::itemWidth());
                         ImGui::DragFloat("Dormant After (s, 0 = never)##RuntimePolicy", &domain.dormant_after_s, 0.5f, 0.0f, 1.0e5f, "%.1f");
-                        ImGui::SetNextItemWidth(DomainUi::itemWidth());
-                        ImGui::DragInt("Priority##RuntimePolicy", &domain.runtime_priority, 0.1f, -1000, 1000);
                         domain.wake_radius_m = std::max(domain.wake_radius_m, 0.0f);
                         domain.sleep_radius_m = std::max(domain.sleep_radius_m, domain.wake_radius_m + 0.1f);
                         domain.sleep_delay_s = std::max(domain.sleep_delay_s, 0.0f);
                         domain.dormant_after_s = std::max(domain.dormant_after_s, 0.0f);
+                    }
+                    // Priority and the budget fields apply to every policy: the live
+                    // budget (SimDomainScheduler) may sleep an Always Active domain too.
+                    ImGui::SetNextItemWidth(DomainUi::itemWidth());
+                    ImGui::DragInt("Priority##RuntimePolicy", &domain.runtime_priority, 0.1f, -1000, 1000);
+                    if (ImGui::IsItemHovered()) {
+                        ImGui::SetTooltip("Higher keeps its slot under max_active_domains and is the last\n"
+                                          "to be slept when the live sim budget is exceeded.");
+                    }
+                    ImGui::Checkbox("Budget Exempt##RuntimePolicy", &domain.budget_exempt);
+                    if (ImGui::IsItemHovered()) {
+                        ImGui::SetTooltip("Never slept by the live sim budget or the active-gas cap.");
+                    }
+                    ImGui::SetNextItemWidth(DomainUi::itemWidth());
+                    ImGui::DragFloat("Max Lifetime (s, 0 = unlimited)##RuntimePolicy", &domain.max_lifetime_s, 0.5f, 0.0f, 1.0e6f, "%.1f");
+                    if (ImGui::IsItemHovered()) {
+                        ImGui::SetTooltip("After this many seconds of live stepping the domain freezes and keeps\n"
+                                          "showing its last state. Only applies while a game runs.");
+                    }
+                    domain.max_lifetime_s = std::max(domain.max_lifetime_s, 0.0f);
+                    if (domain.max_lifetime_s > 0.0f) {
+                        ImGui::Checkbox("Release GPU Buffers on Expire##RuntimePolicy", &domain.release_on_expire);
                     }
                 }
 

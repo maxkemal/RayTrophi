@@ -3,6 +3,10 @@
 #include "Api/RtApiAndroidRelease.h"
 #include "Api/RtApiAuthoringGraph.h"
 #include "Api/RtApiGame.h"
+#include "Api/RtApiGameCombat.h"
+#include "Api/RtApiGameEffects.h"
+#include "Api/RtApiGameHazards.h"
+#include "Api/RtApiGamePools.h"
 #include "Api/RtApiLinkedPrefab.h"
 #include "Api/RtApiInputMap.h"
 #include "Api/RtApiGameFlow.h"
@@ -240,6 +244,16 @@ void registerGameBindings(py::module_ &module) {
         py::arg("operation") = "status", py::arg("config") = py::dict(),
         "Get or set the project Player camera mode (auto, free, bounded, fixed).");
     game.def(
+        "camera_shake",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameCameraShake(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Engine camera shake: status | trigger {amplitude_m, angle_deg, duration_s, "
+        "frequency_hz} | clear. The character controller applies it.");
+    game.def(
         "input_inject",
         [](const py::dict &config) {
             nlohmann::json output;
@@ -248,7 +262,7 @@ void registerGameBindings(py::module_ &module) {
         },
         py::arg("config") = py::dict(),
         "Inject virtual player input (move, look_delta, action, sprint, crouch, interact, "
-        "duration_s, replace, clear) without requiring OS window focus.");
+        "fire, aim, reload, lean (-1..1), duration_s, replace, clear) without requiring OS focus.");
     game.def(
         "blackboard",
         [](const std::string &operation, const py::dict &config) {
@@ -268,6 +282,45 @@ void registerGameBindings(py::module_ &module) {
         py::arg("operation") = "status", py::arg("config") = py::dict(),
         "Manage entity components. authored.status reads the RTP document; "
         "authored.patch with config.entities updates it in Studio outside Playtest.");
+    game.def(
+        "effects",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameEffectsCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Effect presets: status, configure {effects} (Studio, Playtest stopped), "
+        "play {preset, position?, normal?, target?}, stop (ends light pulses).");
+    game.def(
+        "pools",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gamePoolsCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Entity pools (objects tagged pool:<name>): status (also lists fracture groups), "
+        "refresh, activate {pool, position, normal?, align?, impulse?|magnitude+direction?, "
+        "lifetime_s?} (needs a running Playtest), release {entity|pool}, release_all.");
+    game.def(
+        "combat",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameCombatCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Combat loop (game.combat): status, fire_now {npc}, reset {seed?}.");
+    game.def(
+        "hazards",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameHazardsCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Hazard zones (game.hazards): status, set_enabled {id, enabled}, reset.");
     game.def(
         "input_map",
         [](const std::string &operation, const py::dict &config) {
@@ -504,6 +557,21 @@ void registerGameBindings(py::module_ &module) {
         requireResult(rtapi::hudCommand("clear", nlohmann::json::object(), output));
         return toPython(output);
     });
+    hud.def(
+        "animate",
+        [](const std::string &widget, const std::string &anim, double duration_s) {
+            nlohmann::json output;
+            nlohmann::json cfg{{"widget", widget}, {"anim", anim}};
+            if (duration_s > 0.0) {
+                cfg["duration_s"] = duration_s;
+            }
+            requireResult(rtapi::hudCommand("animate", cfg, output));
+            return toPython(output);
+        },
+        py::arg("widget"), py::arg("anim"), py::arg("duration_s") = 0.0,
+        "Run a runtime animation on a HUD widget: anim is pulse | flash | blink | enter | exit "
+        "(uses the widget's authored `anim` block, else defaults; duration_s 0 = authored). "
+        "Does not edit the authored HUD; an exit keeps the widget hidden until enter.");
     hud.def(
         "toast",
         [](const std::string &text, double duration_s) {

@@ -65,6 +65,7 @@
 #include "RtIpcBodyPose.h"
 #include "RtIpcGame.h"
 #include "Api/RtApiBatchV2.h"
+#include "Api/RtApiRayVisibility.h"
 #include "RtIpcGrainGenerator.h"
 #include "RtIpcSourceSplatGeometry.h"
 #include "RtRayGpuTimingBindings.h"
@@ -1947,6 +1948,26 @@ json dispatchMethod(const std::string& method, const json& params) {
                         {"render_is_viewport", v.render_is_viewport}};
         });
     }
+    // Camera / shadow flags (Backend/ObjectRayVisibility.h). Vulkan RT, raster
+    // and RayFusion honour them; OptiX and CPU render the object normally.
+    if (method == "scene.set_ray_visibility") {
+        std::string name = requireString(params, "name");
+        const bool camera = requireBool(params, "camera");
+        const bool shadow = requireBool(params, "shadow");
+        return enqueueResult([name, camera, shadow](UIContext&) {
+            return rtapi::setObjectRayVisibility(name, camera, shadow);
+        });
+    }
+    if (method == "scene.get_ray_visibility") {
+        std::string name = requireString(params, "name");
+        return enqueueQuery([name](UIContext&) {
+            rtapi::ObjectRayVisibility v;
+            rtapi::Result r = rtapi::getObjectRayVisibility(name, v);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"name", name}, {"camera", v.camera}, {"shadow", v.shadow},
+                        {"mask", v.mask}, {"visible", v.visible}};
+        });
+    }
 
     // ── Transform ───────────────────────────────────────────────────────
     if (method == "scene.get_transform") {
@@ -3392,6 +3413,7 @@ json dispatchMethod(const std::string& method, const json& params) {
             rtapi::Result r = rtapi::getPhysicsBody(obj, info);
             if (!r.ok) return json{{"__error", r.error}};
             return json{{"object_name", info.object_name}, {"kind", info.kind},
+                        {"render_writeback", info.render_writeback},
                         {"motion_type", info.motion_type}, {"shape", info.shape},
                         {"enabled", info.enabled}, {"mass", info.mass},
                         {"friction", info.friction}, {"restitution", info.restitution},
@@ -3405,11 +3427,14 @@ json dispatchMethod(const std::string& method, const json& params) {
         std::string motion_type = optionalString(params, "motion_type", "dynamic");
         std::string shape = optionalString(params, "shape", "box");
         float mass = optionalFloat(params, "mass", 1.0f);
-        return enqueueQuery([obj, kind, motion_type, shape, mass](UIContext&) {
+        std::string render_writeback = optionalString(params, "render_writeback", "bake");
+        return enqueueQuery([obj, kind, motion_type, shape, mass, render_writeback](UIContext&) {
             rtapi::PhysicsBodyInfo info;
-            rtapi::Result r = rtapi::addPhysicsBody(obj, kind, motion_type, shape, mass, info);
+            rtapi::Result r = rtapi::addPhysicsBody(obj, kind, motion_type, shape, mass, info,
+                                                    render_writeback);
             if (!r.ok) return json{{"__error", r.error}};
             return json{{"object_name", info.object_name}, {"kind", info.kind},
+                        {"render_writeback", info.render_writeback},
                         {"motion_type", info.motion_type}, {"shape", info.shape},
                         {"enabled", info.enabled}, {"mass", info.mass}};
         });
@@ -6744,7 +6769,20 @@ json dispatchMethod(const std::string& method, const json& params) {
                 {"rendering_active", s.rendering_active},
                 {"capture_enabled", s.capture_enabled},
                 {"frame_available", s.frame_available},
-                {"shading", s.shading}};
+                {"shading", s.shading},
+                {"mesh_updates", json{
+                    {"available", s.mesh_updates.available},
+                    {"raster_refits", s.mesh_updates.raster_refits},
+                    {"raster_rebuilds", s.mesh_updates.raster_rebuilds},
+                    {"raster_refit_nodes", s.mesh_updates.raster_refit_nodes},
+                    {"raster_refit_total_ms", s.mesh_updates.raster_refit_total_ms},
+                    {"raster_transform_batches", s.mesh_updates.raster_transform_batches},
+                    {"direct_rt_geometry_rebuilds", s.mesh_updates.direct_rt_geometry_rebuilds},
+                    {"direct_rt_blas_refit_nodes", s.mesh_updates.direct_rt_blas_refit_nodes},
+                    {"direct_rt_transform_batches", s.mesh_updates.direct_rt_transform_batches},
+                    {"rigid_writeback_bake_calls", s.mesh_updates.rigid_writeback_bake_calls},
+                    {"rigid_writeback_transform_calls", s.mesh_updates.rigid_writeback_transform_calls},
+                    {"rigid_writeback_skipped_sleeping", s.mesh_updates.rigid_writeback_skipped_sleeping}}}};
         });
     }
     if (method == "viewport.shading") {

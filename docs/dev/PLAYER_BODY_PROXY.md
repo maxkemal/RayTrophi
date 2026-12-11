@@ -2,6 +2,17 @@
 
 > **Durum:** AKTİF — 2026-12-01: V1–V3 derlendi, ilk canlı deneme yapıldı (gölge ve itme çalışıyor); tur 2 düzeltmeleri yazıldı — Python kısmı etkin, C++ DERLENMEDİ. Kontrol listesi `NEXT_BUILD_CHECKS.md` başında.
 
+## Patlatma modu ve katı temas sayacı (2026-12-11)
+
+- Mevcut `interaction_mode` beden etkileşimini de seçer. `carry` modunda tek elle
+  bekleyerek dokunma ve iki elle taşıma kullanılabilir. `pop` modunda hareket
+  algılayıcı devre dışıdır ve ön kol patlatması fizik temas hızına bağlıdır.
+- Ortak `BodyProxyJoltMirror`, bir beden kapsülü ve karşı gövde için hız filtresini
+  geçen ilk katı teması `push_started` olarak işaretler. Ham Jolt temas başlangıcı
+  `is_new` alanında kalır. `body_proxy.pushes`, ardışık uygun temasları bir kez sayar.
+- Örtüşmenin içinde yeniden beliren kapsül, dinamik cisimle örtüşmesi sona erene
+  kadar sensör olarak kalır. Diğer kapsüller örtüşmeden çıkar çıkmaz katılaşabilir.
+
 ## Devir notu (2026-12-01)
 
 - **Kararlar (kullanıcı, 2026-12-01):** beden kontrolü açıkken Jolt **zorunlu**; Jolt varsayılanı
@@ -55,8 +66,8 @@ gövde (boyun→pelvis, omuz/kalça açıklığından yarıçap), üst kol ×2, 
 **Sürme kuralları:** eklemler paket başına süzülür, oda kamera-derinlik ekseni (oyun alanı yaw'ı)
 yanal eksenlerden sert; kapsül uçları her fizik adımında **tavanlı** (`max_speed_m_s`, 4 m/s) hızla
 hedefe yürür ve `MoveKinematic` ile taşınır — ışınlanma yok. Güveni düşen kemik silinir (donmaz).
-(Yeniden) beliren kemik **sensör** olarak doğar; hiçbir dinamik cisimle örtüşmeyince (ya da 1 s
-sonra) katılaşır. Kinematik–kinematik çarpışmaz: çocuklar birbirini, tutulan balon eli itmez.
+(Yeniden) beliren kemik **sensör** olarak doğar ve dinamik cisimle örtüşmesi bittiğinde
+katılaşır. Kinematik–kinematik çarpışmaz: çocuklar birbirini, tutulan balon eli itmez.
 
 **İtme mi patlatma mı:** temas `closing_speed ≥ body_pop_speed` (1,2 m/s) **ve** kemik
 `body_pop_bones` içindeyse patlar; değilse fizik iter (balon kütle 1, yuvaya dönüş kuvveti onu geri

@@ -164,7 +164,9 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
                 'particle_viewport.vert', 'particle_viewport_pull.vert', 'particle_viewport_frag.frag',
                 'particle_viewport_compact.comp',
                 'player_depth_card.vert', 'player_depth_card_frag.frag',
-                'sim_particle_ballistic.comp', 'sim_particle_spawn.comp', 'paint_wet.comp',
+                'sim_particle_ballistic.comp', 'sim_particle_spawn.comp',
+                'sim_particle_collide.comp', 'sim_particle_force_integrate.comp',
+                'sim_collider_bvh_query.comp', 'paint_wet.comp',
                 'material_preview_ibl.comp', 'material_preview_volume_shadow.comp',
                 'raster_cull.comp', 'raster_taa.comp', 'raster_fsr_inputs.comp',
                 'reflection_trace.comp',
@@ -193,6 +195,10 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         Add-Shader $shader.FullName $shader.BaseName $flags
     }
 }
+# Depth prepass: the shadow vertex shader, culling camera-hidden instances instead of
+# shadow-hidden ones (Backend/ObjectRayVisibility.h).
+Add-Shader (Join-Path $shaderRoot 'material_preview_shadow.vert') 'material_preview_depth_prepass' @(
+    '--target-env=vulkan1.2', '-O', '-DRT_DEPTH_PREPASS=1')
 Add-Shader (Join-Path $shaderRoot 'material_preview.vert') 'material_preview_skinned_motion' @(
     '--target-env=vulkan1.2', '-O', '-DRT_SKINNED_MOTION=1')
 Add-Shader (Join-Path $shaderRoot 'material_preview_frag.frag') 'material_preview_sphere_frag' @(

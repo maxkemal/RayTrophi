@@ -23,9 +23,18 @@ layout(push_constant) uniform SolidPushConstants {
 void main() {
     vec4 modelCol0 = inModelCol0;
     modelCol0.w = 0.0;
-    mat4 model = mat4(modelCol0, inModelCol1, inModelCol2, inModelCol3);
+    // col1.w / col2.w carry per-instance ray-visibility flags
+    // (Backend/ObjectRayVisibility.h packRasterFlags); zero them for the matrix.
+    vec4 modelCol1 = inModelCol1;
+    modelCol1.w = 0.0;
+    vec4 modelCol2 = inModelCol2;
+    modelCol2.w = 0.0;
+    mat4 model = mat4(modelCol0, modelCol1, modelCol2, inModelCol3);
     vec4 worldPos4 = model * vec4(inPosition, 1.0);
     gl_Position = pc.viewProj * worldPos4;
+    if (inModelCol1.w > 0.5) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // outside the clip volume: dropped
+    }
     vWorldPos = worldPos4.xyz;
     mat4 modelOrModelView = (pc.useMatcap != 0) ? (pc.view * model) : model;
     mat3 normalMatrix = mat3(modelOrModelView);

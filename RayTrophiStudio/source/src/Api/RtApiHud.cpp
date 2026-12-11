@@ -102,6 +102,35 @@ Result hudCommand(const std::string &operation, const nlohmann::json &config,
             output = hud.snapshot();
             return Result::success();
         }
+        if (operation == "animate") {
+            // Runtime animation only (pulse | flash | blink | enter | exit); never edits the
+            // authored HUD, so no history entry and no project-modified flag.
+            for (auto field = config.begin(); field != config.end(); ++field) {
+                if (field.key() != "widget" && field.key() != "anim" &&
+                    field.key() != "duration_s") {
+                    return Result::fail("hud.animate unknown field: " + field.key());
+                }
+            }
+            if (!config.contains("widget") || !config["widget"].is_string() ||
+                !config.contains("anim") || !config["anim"].is_string()) {
+                return Result::fail("hud.animate requires string widget and anim "
+                                    "(pulse|flash|blink|enter|exit)");
+            }
+            double duration_s = 0.0;
+            if (config.contains("duration_s")) {
+                if (!config["duration_s"].is_number()) {
+                    return Result::fail("hud.animate duration_s must be a number");
+                }
+                duration_s = config["duration_s"].get<double>();
+            }
+            if (!hud.animate(config["widget"].get_ref<const std::string &>(),
+                             config["anim"].get_ref<const std::string &>(), duration_s,
+                             error)) {
+                return Result::fail(error);
+            }
+            output = hud.snapshot();
+            return Result::success();
+        }
         if (operation == "apply_template") {
 #ifdef RT_PLAYER
             return Result::fail("HUD template authoring is available in Studio");

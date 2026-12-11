@@ -6,7 +6,9 @@
 #include "Core/PlayerCharacterController.h"
 #include "Core/RuntimeFrameStep.h"
 #include "Core/RuntimeProjectHost.h"
+#include "Game/CameraShake.h"
 #include "Game/GameBlackboard.h"
+#include "Game/GameCombat.h"
 #include "Game/GameComponents.h"
 #include "Game/GameModule.h"
 #include "Game/GameNavigation.h"
@@ -39,6 +41,7 @@ extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 #include "scene_ui.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #if defined(_WIN32) && !defined(RT_PLAYER)
 #include <Windows.h>
@@ -247,6 +250,7 @@ Result gameSessionCommand(const std::string &operation, const nlohmann::json &co
                 };
             }
             output = {{"targets", Game::authoredInteractionTargets()},
+                      {"doors", Game::doorStatusJson()},
                       {"ready", controller.ready() && controller.config().reach_distance > 0.f},
                       {"selection", selection}};
             return Result::success();
@@ -697,9 +701,22 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
     }
     auto &controller = AppRuntime::characterController();
     // Type-check every flag first: a json type_error aborts this build.
-    for (const char *key : {"status_only", "clear", "replace", "sprint", "crouch", "interact"}) {
+    for (const char *key : {"status_only", "clear", "replace", "sprint", "crouch", "interact",
+                            "fire", "aim", "reload"}) {
         if (config.contains(key) && !config.at(key).is_boolean()) {
             return Result::fail(std::string(key) + " must be a boolean");
+        }
+    }
+    if (config.contains("lean")) {
+        const auto& lean = config.at("lean");
+        if (!lean.is_number() || !std::isfinite(lean.get<double>()) ||
+            lean.get<double>() < -1.0 || lean.get<double>() > 1.0) {
+            return Result::fail("lean must be a finite number in [-1, 1]");
+        }
+        const bool enabled = controller.firstPerson() &&
+                             controller.config().first_person.lean.distance_m > 0.f;
+        if (lean.get<double>() != 0.0 && !enabled) {
+            return Result::fail("lean needs a first-person controller with lean.distance_m > 0");
         }
     }
     const bool status_only = config.empty() || config.value("status_only", false);
@@ -731,7 +748,8 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
         config.contains("move") || config.contains("look_delta") ||
         config.contains("action") || config.contains("sprint") ||
         config.contains("crouch") || config.contains("interact") ||
-        config.contains("duration_s");
+        config.contains("fire") || config.contains("aim") ||
+        config.contains("reload") || config.contains("duration_s") || config.contains("lean");
     if (!has_command) {
         output = controller.virtualInputStatus();
         return Result::success();
@@ -755,6 +773,14 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
         }
         cmd.look_dx = look[0].get<float>();
         cmd.look_dy = look[1].get<float>();
+        // Radians, not pixels or degrees. The queue clamps to +-4*pi, which is exactly two
+        // full turns: a clamped yaw wraps back to ~0 and the look silently does nothing.
+        constexpr float kMaxLook = 12.5663706f;
+        if (!std::isfinite(cmd.look_dx) || !std::isfinite(cmd.look_dy) ||
+            std::abs(cmd.look_dx) > kMaxLook || std::abs(cmd.look_dy) > kMaxLook) {
+            return Result::fail("look_delta is in radians (|value| <= 4*pi); "
+                                "pixels/degrees would wrap to no rotation");
+        }
     }
     if (config.contains("action")) {
         if (!config.at("action").is_string()) {
@@ -778,6 +804,12 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
                 return Result::fail("crouch needs crouch_height > 0 in the controller profile");
             }
             cmd.crouch = true;
+        } else if (action == "fire") {
+            cmd.fire = true;
+        } else if (action == "aim") {
+            cmd.aim = true;
+        } else if (action == "reload") {
+            cmd.reload = true;
         } else if (action == "jump") {
             // One-shot, not a held command: consumed by the next character step
             if (!controller.requestJump()) {
@@ -803,6 +835,18 @@ Result gameInputInject(const nlohmann::json &config, nlohmann::json &output) {
             return Result::fail("interact must be a boolean");
         }
         cmd.interact = config.at("interact").get<bool>();
+    }
+    if (config.contains("fire")) {
+        cmd.fire = config.at("fire").get<bool>();
+    }
+    if (config.contains("aim")) {
+        cmd.aim = config.at("aim").get<bool>();
+    }
+    if (config.contains("reload")) {
+        cmd.reload = config.at("reload").get<bool>();
+    }
+    if (config.contains("lean")) {
+        cmd.lean = config.at("lean").get<float>();
     }
     if (config.contains("duration_s")) {
         if (!config.at("duration_s").is_number()) {
@@ -1055,9 +1099,7 @@ Result gameComponentsCommand(const std::string &operation, const nlohmann::json 
                 return Result::fail("components damage requires entity and numeric amount");
             }
             std::vector<Game::Event> emitted;
-            const double now = std::chrono::duration<double>(
-                                   std::chrono::steady_clock::now().time_since_epoch())
-                                   .count();
+            const double now = Game::runtimeClockSeconds();
             if (!reg.applyDamage(config["entity"].get<std::string>(), config["amount"].get<float>(),
                                  now, emitted, error)) {
                 return Result::fail(error);
@@ -1078,6 +1120,69 @@ Result gameComponentsCommand(const std::string &operation, const nlohmann::json 
                 return Result::fail(error);
             }
             output = reg.snapshot(config["entity"].get_ref<const std::string &>());
+            return Result::success();
+        }
+        // Generic entity resources (Game components): same semantics as the rule actions
+        // resource.add / resource.set / resource.transfer, events posted the same way.
+        if (operation == "resource_add" || operation == "resource_set" ||
+            operation == "resource_transfer") {
+            const auto str = [&](const char *key) {
+                return config.contains(key) && config[key].is_string() &&
+                       !config[key].get_ref<const std::string &>().empty();
+            };
+            const auto num = [&](const char *key) {
+                return config.contains(key) && config[key].is_number() &&
+                       std::isfinite(config[key].get<double>());
+            };
+            if (!str("entity")) {
+                return Result::fail("components " + operation + " requires entity string");
+            }
+            const std::string entity = config["entity"].get<std::string>();
+            std::vector<Game::Event> emitted;
+            bool ok = false;
+            if (operation == "resource_add") {
+                if (!str("resource") || !num("delta")) {
+                    return Result::fail("components resource_add requires resource and numeric delta");
+                }
+                ok = reg.resourceAdd(entity, config["resource"].get<std::string>(),
+                                     config["delta"].get<float>(), emitted, error);
+            } else if (operation == "resource_set") {
+                const bool has_value = config.contains("value");
+                const bool has_max = config.contains("max");
+                if (!str("resource") || (!has_value && !has_max) ||
+                    (has_value && !num("value")) || (has_max && !num("max"))) {
+                    return Result::fail(
+                        "components resource_set requires resource and numeric value and/or max");
+                }
+                const float value = has_value ? config["value"].get<float>() : 0.0f;
+                const float max = has_max ? config["max"].get<float>() : 0.0f;
+                ok = reg.resourceSet(entity, config["resource"].get<std::string>(),
+                                     has_value ? &value : nullptr, has_max ? &max : nullptr,
+                                     emitted, error);
+            } else {
+                if (!str("from") || !str("to") ||
+                    (config.contains("amount") && !num("amount")) ||
+                    (config.contains("duration_s") && !num("duration_s"))) {
+                    return Result::fail(
+                        "components resource_transfer requires from, to and numeric amount/duration_s");
+                }
+                ok = reg.resourceTransfer(
+                    entity, config["from"].get<std::string>(), config["to"].get<std::string>(),
+                    config.contains("amount") ? config["amount"].get<float>() : -1.0f,
+                    config.contains("duration_s") ? config["duration_s"].get<float>() : 0.0f,
+                    emitted, error);
+            }
+            if (!ok) {
+                return Result::fail(error);
+            }
+            nlohmann::json events = nlohmann::json::array();
+            for (auto &ev : emitted) {
+                events.push_back({{"type", ev.type}, {"target", ev.target}, {"other", ev.other},
+                                  {"value", ev.value}});
+                Game::postEvent(std::move(ev));
+            }
+            output = reg.snapshot(entity);
+            output["events"] = std::move(events);
             return Result::success();
         }
         if (operation == "add_tag") {
@@ -1833,5 +1938,47 @@ Result gameBuildPackage(const nlohmann::json &config, nlohmann::json &output) {
     output = job.status;
     return Result::success();
 #endif
+}
+Result gameCameraShake(const std::string &operation, const nlohmann::json &config,
+                       nlohmann::json &output) {
+    if (!config.is_object()) {
+        return Result::fail("config must be an object");
+    }
+    if (operation == "clear") {
+        Game::CameraShake::clear();
+    } else if (operation == "trigger") {
+        Game::CameraShake::Params params;
+        const struct {
+            const char *key;
+            float *field;
+        } fields[] = {{"amplitude_m", &params.amplitude_m},
+                      {"angle_deg", &params.angle_deg},
+                      {"duration_s", &params.duration_s},
+                      {"frequency_hz", &params.frequency_hz}};
+        for (const auto &item : config.items()) {
+            const auto it = std::find_if(std::begin(fields), std::end(fields),
+                                         [&](const auto &f) { return item.key() == f.key; });
+            if (it == std::end(fields)) {
+                return Result::fail("unknown camera shake field: " + item.key());
+            }
+            if (!item.value().is_number()) {
+                return Result::fail(item.key() + " must be a number");
+            }
+            *it->field = item.value().get<float>();
+        }
+        if (!Game::CameraShake::validParams(params)) {
+            return Result::fail("camera shake out of range: amplitude_m 0..2, angle_deg 0..30, "
+                                "duration_s (0,10], frequency_hz (0,60]");
+        }
+        if (!Game::CameraShake::trigger(params)) {
+            return Result::fail("camera shake has zero amplitude and zero angle");
+        }
+    } else if (operation != "status") {
+        return Result::fail("operation must be status, trigger or clear");
+    }
+    output = Game::CameraShake::status();
+    output["applied_by"] = "character_controller";
+    output["controller_running"] = AppRuntime::characterController().ready();
+    return Result::success();
 }
 } // namespace rtapi

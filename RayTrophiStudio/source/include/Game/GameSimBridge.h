@@ -34,8 +34,12 @@ public:
     void tick(SceneData &scene, double dt, double current_time_s, const Vec3 *player_feet,
               std::vector<Event> &emitted);
 
+    // at_point (world) applies the impulse there (adds spin); null = through the centre of
+    // mass. require_body false: an entity without a dynamic body is skipped, not an error
+    // (a shot hits walls and props alike; only bodies react).
     static bool applyPhysicsImpulse(SceneData &scene, const std::string &entity,
-                                    const Vec3 &impulse, std::string &error);
+                                    const Vec3 &impulse, std::string &error,
+                                    const Vec3 *at_point = nullptr, bool require_body = true);
     static bool setLightParams(SceneData &scene, const nlohmann::json &action, std::string &error);
 
     SimBridgeConfig &config() { return config_; }

@@ -43,7 +43,7 @@ diğer ajanın bu dosyalardaki değişiklikleri korunmalıdır.
   milyon yüz için performans kabulü yapılmış değildir.
 - Güncel kaynakta xatlas UV vertex split ihtiyacı attribute koruyan remap ile
   karşılanır. Face/corner sırası değişirse işlem hâlâ reddedilir. Bkz. corner remap notu.
-- Atlas işleri bu dilimde senkrondur ve 20000 üçgen ile sınırlıdır. Bu eşik bir süre
+- Atlas işleri senkrondur ve 25000 üçgen ile sınırlıdır. Bu eşik bir süre
   garantisi değildir; background job/cancel sonraki aşamadır. Tek atlas desteklenir.
 - Texture rebake yoktur. Mesh UV değişimi mevcut texture görünümünü değiştirebilir.
   UI'da ilgili seçenek, API'de `allow_texture_change=True` açıkça gereklidir.

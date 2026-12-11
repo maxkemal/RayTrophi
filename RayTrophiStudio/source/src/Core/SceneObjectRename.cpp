@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include "Backend/ObjectRayVisibility.h"
+
 #include <memory>
 #include <unordered_set>
 #include <utility>
@@ -227,6 +229,12 @@ bool applyObjectRenameRaw(UIContext &ctx, const std::string &old_name,
     }
 
     renameLockedObject(scene, old_name, new_name);
+    // Camera/shadow flags are keyed by name: they follow the object. The
+    // rebuild scheduled below re-derives the instance masks under the new name.
+    if (const RayVisibility::Flags flags = RayVisibility::get(old_name); !flags.isDefault()) {
+        RayVisibility::set(old_name, {});
+        RayVisibility::set(new_name, flags);
+    }
     scene.invalidateSurfaceMeshCache(old_name);
     scene.invalidateSurfaceMeshCache(new_name);
     scene.requestUiMeshCacheRebuild();

@@ -35,6 +35,8 @@
  */
 
 #include "Api/RtApiInternal.h"
+#include "Core/RuntimeProjectHost.h"
+#include "RigidBodySystem.h"
 #include "Renderer.h"
 #include "scene_ui.h"
 #include "Backend/IBackend.h"
@@ -321,6 +323,30 @@ ViewportStatusInfo viewportStatus() {
     out.accumulation_complete = backend->isAccumulationComplete();
     out.ms_per_sample = backend->getMillisecondsPerSample();
     out.rendering_active = g_ctx->render_settings.is_rendering_active;
+    if (const auto* rbs = g_ctx->scene.rigid_body_system.get()) {
+        out.mesh_updates.available = true;
+        out.mesh_updates.rigid_writeback_bake_calls = rbs->writebackBakeCalls();
+        out.mesh_updates.rigid_writeback_transform_calls = rbs->writebackTransformCalls();
+        out.mesh_updates.rigid_writeback_skipped_sleeping = rbs->writebackSkippedSleeping();
+    }
+    const nlohmann::json rt_status = AppRuntime::runtimeStatus(*g_ctx);
+    if (rt_status.is_object() && rt_status.contains("simulation") &&
+        rt_status["simulation"].is_object()) {
+        const auto& sim = rt_status["simulation"];
+        out.mesh_updates.available = true;
+        out.mesh_updates.raster_refits = sim.value("raster_refits", uint64_t{0});
+        out.mesh_updates.raster_rebuilds = sim.value("raster_rebuilds", uint64_t{0});
+        out.mesh_updates.raster_refit_nodes = sim.value("raster_refit_nodes", uint64_t{0});
+        out.mesh_updates.raster_refit_total_ms = sim.value("raster_refit_total_ms", 0.0);
+        out.mesh_updates.raster_transform_batches =
+            sim.value("raster_transform_batches", uint64_t{0});
+        out.mesh_updates.direct_rt_geometry_rebuilds =
+            sim.value("direct_rt_geometry_rebuilds", uint64_t{0});
+        out.mesh_updates.direct_rt_blas_refit_nodes =
+            sim.value("direct_rt_blas_refit_nodes", uint64_t{0});
+        out.mesh_updates.direct_rt_transform_batches =
+            sim.value("direct_rt_transform_batches", uint64_t{0});
+    }
     return out;
 }
 

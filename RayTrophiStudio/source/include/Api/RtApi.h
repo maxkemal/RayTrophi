@@ -1835,6 +1835,21 @@ VolumeSlotsInfo volumeSlots();
 // VALUES only. Driving is a command, counters are a value struct, pixels are a
 // buffer. No handle, no engine object and no core access crosses the boundary.
 // See docs/dev/IPC_SECURITY_PERFORMANCE.md, "Data model boundary".
+struct ViewportMeshUpdateStats {
+    bool available = false;
+    uint64_t raster_refits = 0;
+    uint64_t raster_rebuilds = 0;
+    uint64_t raster_refit_nodes = 0;
+    double raster_refit_total_ms = 0.0;
+    uint64_t raster_transform_batches = 0;
+    uint64_t direct_rt_geometry_rebuilds = 0;
+    uint64_t direct_rt_blas_refit_nodes = 0;
+    uint64_t direct_rt_transform_batches = 0;
+    uint64_t rigid_writeback_bake_calls = 0;
+    uint64_t rigid_writeback_transform_calls = 0;
+    uint64_t rigid_writeback_skipped_sleeping = 0;
+};
+
 struct ViewportStatusInfo {
     bool available = false;      // false = no backend bound yet
     std::string backend;         // "vulkan", "optix", "cpu"
@@ -1854,6 +1869,7 @@ struct ViewportStatusInfo {
     // and one taken in Rendered mode are different measurements of different
     // images; reporting the counters without this field invites comparing them.
     std::string shading;            // "solid" | "material" | "rendered" | "matcap"
+    ViewportMeshUpdateStats mesh_updates;
 };
 ViewportStatusInfo viewportStatus();
 
@@ -3635,6 +3651,7 @@ Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatc
 struct PhysicsBodyInfo {
     std::string object_name;
     std::string kind;        // "rigid", "soft", "cloth"
+    std::string render_writeback = "bake"; // "bake" | "transform"
     std::string motion_type; // "dynamic", "static", "kinematic"
     std::string shape;       // "box", "sphere", "capsule", "mesh"
     bool enabled = true;
@@ -3652,7 +3669,8 @@ struct PhysicsBodyInfo {
 Result getPhysicsBody(const std::string& object_name, PhysicsBodyInfo& out_info);
 Result addPhysicsBody(const std::string& object_name, const std::string& kind,
                       const std::string& motion_type, const std::string& shape,
-                      float mass, PhysicsBodyInfo& out_info);
+                      float mass, PhysicsBodyInfo& out_info,
+                      const std::string& render_writeback = "bake");
 Result removePhysicsBody(const std::string& object_name);
 Result updatePhysicsBody(const std::string& object_name,
                         const std::string* kind = nullptr, const std::string* motion_type = nullptr,
@@ -3660,7 +3678,8 @@ Result updatePhysicsBody(const std::string& object_name,
                         const float* mass = nullptr, const float* friction = nullptr, const float* restitution = nullptr,
                         const float* linear_damping = nullptr, const float* angular_damping = nullptr,
                         const float* gravity_scale = nullptr, const float* soft_stiffness = nullptr,
-                        const float* soft_pressure = nullptr, const float* soft_damping = nullptr);
+                        const float* soft_pressure = nullptr, const float* soft_damping = nullptr,
+                        const std::string* render_writeback = nullptr);
 Result resetPhysicsSimulation();
 // ★★★★ Advances the solver AND the playhead, and claims the timeline for
 // the caller until the user takes it back.

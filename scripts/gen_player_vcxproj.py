@@ -97,6 +97,7 @@ NONE_RE = re.compile(r'<None Include="([^"]+)"')
 
 
 def build_prolog(studio: str) -> str:
+    studio = studio.replace("\r\n", "\n").replace("\n", "\r\n")
     last_def = studio.rfind("</ItemDefinitionGroup>")
     if last_def < 0:
         fail("no ItemDefinitionGroup in the Studio project")

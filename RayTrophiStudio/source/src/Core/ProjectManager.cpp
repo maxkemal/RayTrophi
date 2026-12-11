@@ -94,6 +94,7 @@
 #include "stb_image.h"
 #include "stb_image_write.h"
 #include "Physics/SimDomainScheduler.h"
+#include "Backend/ObjectRayVisibility.h"
 
 // Helper for stbi_write_to_func
 namespace {
@@ -1002,6 +1003,24 @@ static RayTrophiSim::BodyKind bodyKindFromString(const std::string &value) {
 }
 
 static const char *
+rigidRenderWritebackToString(RayTrophiSim::RigidRenderWriteback mode) {
+  switch (mode) {
+  case RayTrophiSim::RigidRenderWriteback::Transform:
+    return "transform";
+  case RayTrophiSim::RigidRenderWriteback::Bake:
+  default:
+    return "bake";
+  }
+}
+
+static RayTrophiSim::RigidRenderWriteback
+rigidRenderWritebackFromString(const std::string &value) {
+  if (value == "transform" || value == "Transform")
+    return RayTrophiSim::RigidRenderWriteback::Transform;
+  return RayTrophiSim::RigidRenderWriteback::Bake;
+}
+
+static const char *
 particlePhysicsModeToString(RayTrophiSim::ParticlePhysicsMode mode) {
   switch (mode) {
   case RayTrophiSim::ParticlePhysicsMode::Granular:
@@ -1351,6 +1370,8 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   // surfaces/demo of the previous project never survive into the next one.
   Game::resetGameDesign();
   Prefab::resetLinkedPrefabs();
+  // Per-object camera/shadow flags are project state, keyed by object name.
+  RayVisibility::clear();
   // 1. Ensure GPU and active backends are completely idle before clearing
   // resources
   extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
@@ -2067,6 +2088,18 @@ bool ProjectManager::saveProjectImpl(
     // probe field on every open even when Studio had it switched off.
     root["rayfusion_probe"] = {
         {"traced", RayFusion::probeProducerTraced().load() != 0}};
+
+    // Per-object ray visibility (camera / shadow flags). Only non-default
+    // objects are stored; the key is absent when nothing is flagged.
+    {
+      const auto flags = RayVisibility::snapshot();
+      if (!flags.empty()) {
+        nlohmann::json vis = nlohmann::json::object();
+        for (const auto &[name, f] : flags)
+          vis[name] = {{"camera", f.camera}, {"shadow", f.shadow}};
+        root["object_ray_visibility"] = std::move(vis);
+      }
+    }
 
     // Game design: paint surfaces + their settings, splat rules, balloon demo.
     {
@@ -2887,6 +2920,23 @@ bool ProjectManager::openProject(
             traced = v;
         }
         RayFusion::probeProducerTraced().store(traced ? 1 : 0);
+      }
+
+      // Per-object ray visibility: set before the first backend rebuild reads
+      // it (RayVisibility::maskForNode at instance creation).
+      RayVisibility::clear();
+      simdjson::dom::object ray_vis_obj;
+      if (!root["object_ray_visibility"].get(ray_vis_obj)) {
+        for (auto field : ray_vis_obj) {
+          simdjson::dom::object entry;
+          if (field.value.get(entry)) continue;
+          RayVisibility::Flags f;
+          bool v = true;
+          if (!entry["camera"].get(v)) f.camera = v;
+          v = true;
+          if (!entry["shadow"].get(v)) f.shadow = v;
+          RayVisibility::set(std::string(field.key), f);
+        }
       }
 
       // Game design: applied by the shared simulation clock on its next
@@ -6481,6 +6531,7 @@ json ProjectManager::serializeRigidBodies(const SceneData &scene) {
     b["collider_name"] = rb.collider_name;
     b["enabled"] = rb.enabled;
     b["kind"] = bodyKindToString(rb.kind);
+    b["render_writeback"] = rigidRenderWritebackToString(rb.render_writeback);
     b["dynamic"] = rb.dynamic;
     b["motion_type"] = rigidBodyMotionTypeToString(rb.motion_type);
     b["shape"] = rigidBodyShapeToString(rb.shape);
@@ -6680,6 +6731,8 @@ void ProjectManager::deserializeRigidBodies(const json &j, SceneData &scene) {
     rb.collider_name = item.value("collider_name", rb.collider_name);
     rb.enabled = item.value("enabled", rb.enabled);
     rb.kind = bodyKindFromString(item.value("kind", std::string("Rigid")));
+    rb.render_writeback = rigidRenderWritebackFromString(
+        item.value("render_writeback", std::string("bake")));
     rb.motion_type = rigidBodyMotionTypeFromString(item.value(
         "motion_type", std::string(rb.dynamic ? "Dynamic" : "Static")));
     rb.dynamic = item.value(

@@ -122,6 +122,7 @@ void PlaytestSnapshot::capture(SceneData &scene) {
             state.name = light->nodeName;
             state.intensity = light->intensity;
             state.color = light->color;
+            state.position = light->position;
             state.visible = light->visible;
             state.cast_shadows = light->cast_shadows;
         }
@@ -232,9 +233,11 @@ void PlaytestSnapshot::restore(SceneData &scene) {
             continue;
         }
         if (target->intensity != state.intensity || !sameVec(target->color, state.color) ||
+            !sameVec(target->position, state.position) ||
             target->visible != state.visible || target->cast_shadows != state.cast_shadows) {
             target->intensity = state.intensity;
             target->color = state.color;
+            target->position = state.position;
             target->visible = state.visible;
             target->cast_shadows = state.cast_shadows;
             lights_changed = true;
@@ -308,6 +311,7 @@ void PlaytestSnapshot::restore(SceneData &scene) {
         report.game_state_skipped_authored_edit = true;
     }
     hudCanvas().clearToasts();
+    hudCanvas().resetAnimations(); // runtime HUD animation state never outlives a playtest
 
     if (refit) {
         g_gpu_refit_pending = true;

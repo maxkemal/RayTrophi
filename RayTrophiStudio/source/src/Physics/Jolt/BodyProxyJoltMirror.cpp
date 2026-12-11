@@ -7,7 +7,6 @@ namespace RayTrophiSim {
 namespace JoltIntegration {
 namespace {
 
-constexpr float kSettleTimeout = 1.0f;     // s; a stuck overlap turns solid anyway
 constexpr float kShapeTolerance = 0.25f;   // relative size change that rebuilds a shape
 
 // Rotation taking +Y to `axis` (capsule long axis), as columns of a rot+trans matrix.
@@ -74,6 +73,8 @@ void BodyProxyJoltMirror::clear() {
     }
     persons_.clear();
     owners_.clear();
+    previous_push_pairs_.clear();
+    current_push_pairs_.clear();
 }
 
 void BodyProxyJoltMirror::createBone(int person, Input::BodyBone id, Bone &bone, bool sensor,
@@ -91,13 +92,11 @@ void BodyProxyJoltMirror::createBone(int person, Input::BodyBone id, Bone &bone,
     desc.restitution = 0.1f;
     desc.sleep_enabled = false;
     bone.handle = world_.createBody(desc);
-    bone.sensor = sensor;
     // Sensors settle too: a sensor forearm born inside a balloon reported a 4 m/s "hit"
     // while chasing its first target and popped it (2026-12-01).
     bone.settling = settling;
-    bone.settle_time = 0.0f;
     if (bone.handle != kInvalidBody) {
-        owners_[bone.handle] = Owner{person, id, sensor};
+        owners_[bone.handle] = Owner{person, id};
         ++created;
     }
 }
@@ -171,8 +170,7 @@ void BodyProxyJoltMirror::sync(const Input::BodyProxyRig &rig, float step) {
             }
             const float current_half = 0.5f * (bone.b - bone.a).length();
             if (bone.settling) {
-                bone.settle_time += step;
-                if (!overlapsDynamic(bone) || bone.settle_time >= kSettleTimeout) {
+                if (!overlapsDynamic(bone)) {
                     bone.half_height = current_half;
                     bone.radius = capsule.radius;
                     createBone(entry.first, id, bone, sensor, false);
@@ -194,6 +192,7 @@ void BodyProxyJoltMirror::sync(const Input::BodyProxyRig &rig, float step) {
 
 void BodyProxyJoltMirror::takeContacts(std::vector<ContactEvent> &events,
                                        std::vector<BodyProxyContact> &out) {
+    current_push_pairs_.clear();
     auto keep = events.begin();
     for (auto it = events.begin(); it != events.end(); ++it) {
         const auto a = owners_.find(it->body_a);
@@ -220,9 +219,17 @@ void BodyProxyJoltMirror::takeContacts(std::vector<ContactEvent> &events,
         contact.normal = proxy_is_a ? it->normal : -it->normal;
         contact.closing_speed = it->closing_speed;
         contact.is_new = it->is_new;
-        contact.sensor = owner.sensor;
+        contact.sensor = it->is_sensor;
+        if (!contact.sensor) {
+            // OnContactAdded can be filtered out before a solid contact qualifies.
+            const JoltBodyHandle proxy = proxy_is_a ? it->body_a : it->body_b;
+            const auto pair = (static_cast<std::uint64_t>(proxy) << 32) | contact.other;
+            contact.push_started = current_push_pairs_.insert(pair).second &&
+                                   !previous_push_pairs_.contains(pair);
+        }
         out.push_back(contact);
     }
+    previous_push_pairs_.swap(current_push_pairs_);
     events.erase(keep, events.end());
 }
 

@@ -26,7 +26,7 @@ static const Vec3 cTaperedCylinderFace[] =
 	Vec3(0.707106769f,	0.0f,	0.707106769f),
 	Vec3(1.0f,			0.0f,	0.0f),
 	Vec3(0.707106769f,	0.0f,	-0.707106769f),
-	Vec3(-0.0f,			0.0f,	-1.0f),
+	Vec3(0.0f,			0.0f,	-1.0f),
 	Vec3(-0.707106769f,	0.0f,	-0.707106769f),
 	Vec3(-1.0f,			0.0f,	0.0f),
 	Vec3(-0.707106769f,	0.0f,	0.707106769f)
@@ -50,11 +50,7 @@ ShapeSettings::ShapeResult TaperedCylinderShapeSettings::Create() const
 		if (mTopRadius == mBottomRadius)
 		{
 			// Convert to regular cylinder
-			CylinderShapeSettings settings;
-			settings.mHalfHeight = mHalfHeight;
-			settings.mRadius = mTopRadius;
-			settings.mMaterial = mMaterial;
-			settings.mConvexRadius = mConvexRadius;
+			CylinderShapeSettings settings(mHalfHeight, mTopRadius, mConvexRadius, mMaterial);
 			shape = new CylinderShape(settings, mCachedResult);
 		}
 		else
@@ -149,7 +145,7 @@ public:
 	virtual Vec3	GetSupport(Vec3Arg inDirection) const override
 	{
 		float x = inDirection.GetX(), y = inDirection.GetY(), z = inDirection.GetZ();
-		float o = sqrt(Square(x) + Square(z));
+		float o = Sqrt(Square(x) + Square(z));
 		if (o > 0.0f)
 		{
 			Vec3 top_support((mTopRadius * x) / o, mTop, (mTopRadius * z) / o);
@@ -263,7 +259,7 @@ void TaperedCylinderShape::GetSupportingFace(const SubShapeID &inSubShapeID, Vec
 		float y_sq = Square(inDirection.GetY());
 		if (xz_sq > 0.00765427f * y_sq)
 		{
-			base_x /= sqrt(xz_sq);
+			base_x /= Sqrt(xz_sq);
 			Vec4 base_z = base_x.Swizzle<SWIZZLE_Z, SWIZZLE_Y, SWIZZLE_X, SWIZZLE_W>() * Vec4(-1, 0, 1, 0);
 			transform = transform * Mat44(base_x, Vec4(0, 1, 0, 0), base_z, Vec4(0, 0, 0, 1));
 		}

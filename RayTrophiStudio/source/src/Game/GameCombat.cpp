@@ -1,0 +1,1095 @@
+#include "Game/GameCombat.h"
+
+#include "Core/PlayerCharacterController.h"
+#include "Game/GameComponents.h"
+#include "Game/GameEvents.h"
+#include "Game/GameModule.h"
+#include "Game/GameNpc.h"
+#include "Game/GameRules.h"
+#include "Game/GameRuntime.h"
+#include "Matrix4x4.h"
+#include "RigidBodySystem.h"
+#include "../Physics/Jolt/JoltWorld.h"
+#include "Transform.h"
+#include "TriangleMesh.h"
+#include "globals.h"
+#include "scene_data.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <map>
+#include <random>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace Game {
+namespace {
+
+constexpr const char *kModule = "game.combat";
+constexpr float kPi = 3.14159265358979323846f;
+constexpr std::mt19937::result_type kDefaultSeed = 0x51A7BEEFu;
+
+// The Player never sets playtest().active: it is always a live game. Studio is live only
+// during a playtest.
+bool liveSession() {
+#ifdef RT_PLAYER
+    return true;
+#else
+    return playtestActive();
+#endif
+}
+
+struct WeaponParams {
+    float damage = 10.0f;
+    float range = 25.0f;
+    float aim_time_s = 0.45f;
+    float cooldown_s = 0.85f;
+    float spread_deg = 3.5f;
+    float muzzle_height = 1.35f;
+    float target_height = 1.1f;
+    int ray_count = 1;
+    bool has_cost = false;
+    std::string cost_resource;
+    float cost_amount = 0.0f;
+};
+
+struct WeaponRuntime {
+    float aim_elapsed_s = 0.0f;
+    float cooldown_remaining_s = 0.0f;
+    std::uint64_t shots = 0;
+    std::uint64_t hits = 0;
+    bool last_hit = false;
+    double last_fire_time_s = -1e9;
+    std::string state = "idle"; // "idle" | "aiming" | "cooldown"
+};
+
+struct PendingRespawn {
+    std::string entity;
+    bool has_at = false;
+    Vec3 at{0.0f};
+    bool has_health = false;
+    float health = 0.0f;
+    float remaining_s = 0.0f;
+};
+
+struct CombatState {
+    std::map<std::string, WeaponRuntime, std::less<>> weapons;
+    std::vector<PendingRespawn> respawns;
+    std::mt19937 rng{kDefaultSeed};
+    std::uint64_t total_shots = 0;
+    std::uint64_t total_hits = 0;
+    std::uint64_t total_respawns = 0;
+};
+
+CombatState &state() {
+    static CombatState value;
+    return value;
+}
+
+WeaponParams readWeaponParams(const nlohmann::json &spec) {
+    WeaponParams p;
+    if (!spec.is_object()) {
+        return p;
+    }
+    p.damage = spec.value("damage", p.damage);
+    p.range = spec.value("range", p.range);
+    p.aim_time_s = spec.value("aim_time_s", p.aim_time_s);
+    p.cooldown_s = spec.value("cooldown_s", p.cooldown_s);
+    p.spread_deg = spec.value("spread_deg", p.spread_deg);
+    p.muzzle_height = spec.value("muzzle_height", p.muzzle_height);
+    p.target_height = spec.value("target_height", p.target_height);
+    p.ray_count = spec.value("ray_count", p.ray_count);
+    const auto cost_it = spec.find("cost");
+    if (cost_it != spec.end() && cost_it->is_object()) {
+        p.has_cost = true;
+        p.cost_resource = cost_it->value("resource", std::string{});
+        p.cost_amount = cost_it->value("amount", 0.0f);
+    }
+    return p;
+}
+
+struct TargetShape {
+    bool valid = false;
+    bool is_capsule = false;
+    Vec3 feet{0.0f};
+    float radius = 0.35f;
+    float height = 1.8f;
+    Vec3 aabb_min{0.0f};
+    Vec3 aabb_max{0.0f};
+    Vec3 aim_point{0.0f};
+};
+
+TargetShape resolveTargetShape(SceneData &scene, const std::string &target_id,
+                               float target_height) {
+    TargetShape out;
+    auto &controller = AppRuntime::characterController();
+    if (target_id == "player" && controller.ready()) {
+        out.valid = true;
+        out.is_capsule = true;
+        out.feet = controller.position();
+        out.radius = (std::max)(0.05f, controller.config().capsule_radius);
+        out.height = (std::max)(out.radius * 2.0f, controller.currentCapsuleHeight());
+        out.aim_point =
+            out.feet + Vec3(0.0f, (std::min)(target_height, out.height * 0.7f), 0.0f);
+        return out;
+    }
+
+    const TriangleMesh *mesh = scene.getFlatNodeMesh(target_id);
+    if (!mesh || !mesh->transform) {
+        return out;
+    }
+
+    const Matrix4x4 world = mesh->transform->getFinal();
+    Vec3 lo(0.0f);
+    Vec3 hi(0.0f);
+    bool has_bounds = false;
+    if (mesh->geometry) {
+        const Vec3 *pts = mesh->geometry->get_positions_orig();
+        const size_t count = mesh->geometry->get_positions_orig_count();
+        if (pts && count > 0) {
+            lo = world.transform_point(pts[0]);
+            hi = lo;
+            for (size_t i = 1; i < count; ++i) {
+                const Vec3 wp = world.transform_point(pts[i]);
+                lo.x = (std::min)(lo.x, wp.x);
+                lo.y = (std::min)(lo.y, wp.y);
+                lo.z = (std::min)(lo.z, wp.z);
+                hi.x = (std::max)(hi.x, wp.x);
+                hi.y = (std::max)(hi.y, wp.y);
+                hi.z = (std::max)(hi.z, wp.z);
+            }
+            has_bounds = true;
+        }
+    }
+    if (!has_bounds) {
+        const Vec3 center = world.transform_point(Vec3(0.0f));
+        lo = center - Vec3(0.35f, 0.0f, 0.35f);
+        hi = center + Vec3(0.35f, 1.8f, 0.35f);
+    }
+
+    out.valid = true;
+    out.is_capsule = false;
+    out.aabb_min = lo;
+    out.aabb_max = hi;
+    out.feet = Vec3((lo.x + hi.x) * 0.5f, lo.y, (lo.z + hi.z) * 0.5f);
+    out.height = (std::max)(0.2f, hi.y - lo.y);
+    out.radius = (std::max)(0.15f, (std::max)(hi.x - lo.x, hi.z - lo.z) * 0.5f);
+    out.aim_point = out.feet + Vec3(0.0f, (std::min)(target_height, out.height * 0.7f), 0.0f);
+    return out;
+}
+
+RayTrophiSim::JoltIntegration::JoltWorld *resolveWorld(SceneData &scene) {
+    if (auto *w = AppRuntime::characterController().collisionWorld()) {
+        return w;
+    }
+    if (scene.rigid_body_system) {
+        return scene.rigid_body_system->sharedWorld();
+    }
+    return nullptr;
+}
+
+std::string bodySourceName(SceneData &scene,
+                           const RayTrophiSim::JoltIntegration::JoltWorld *world,
+                           RayTrophiSim::JoltIntegration::JoltBodyHandle handle) {
+    const auto &controller = AppRuntime::characterController();
+    if (controller.collisionWorld() == world) {
+        return controller.bodyName(handle);
+    }
+    if (!scene.rigid_body_system) {
+        return {};
+    }
+    return scene.rigid_body_system->sourceNameForHandle(handle);
+}
+
+// Raycast against the Jolt world, stepping past the shooter's own body if the muzzle starts
+// inside or grazes the shooter's collider.
+bool worldRaycastIgnoringSelf(SceneData &scene,
+                              const RayTrophiSim::JoltIntegration::JoltWorld *world,
+                              const std::string &self_id,
+                              const Vec3 &origin,
+                              const Vec3 &dir,
+                              float max_dist,
+                              float &out_dist,
+                              Vec3 &out_point,
+                              std::string &out_name) {
+    if (!world || !world->isInitialized() || max_dist <= 0.0f) {
+        return false;
+    }
+    float offset = 0.0f;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        const float remaining = max_dist - offset;
+        if (remaining <= 1e-4f) {
+            return false;
+        }
+        RayTrophiSim::JoltIntegration::RaycastHit hit;
+        if (!world->raycast(origin + dir * offset, dir, remaining, hit)) {
+            return false;
+        }
+        const std::string hit_name = bodySourceName(scene, world, hit.body);
+        const float total_dist = offset + hit.distance;
+        if (hit_name == self_id && !self_id.empty()) {
+            offset = total_dist + 0.05f;
+            continue;
+        }
+        out_dist = total_dist;
+        out_point = hit.point;
+        out_name = hit_name;
+        return true;
+    }
+    return false;
+}
+
+bool hasClearLineOfSight(SceneData &scene,
+                         const RayTrophiSim::JoltIntegration::JoltWorld *world,
+                         const std::string &npc_id,
+                         const std::string &target_id,
+                         const Vec3 &muzzle,
+                         const Vec3 &target_aim,
+                         float dist_to_target) {
+    if (!world || !world->isInitialized() || dist_to_target <= 0.15f) {
+        return true;
+    }
+    const Vec3 dir = (target_aim - muzzle) * (1.0f / dist_to_target);
+    float hit_dist = 0.0f;
+    Vec3 hit_point(0.0f);
+    std::string hit_name;
+    if (!worldRaycastIgnoringSelf(scene, world, npc_id, muzzle, dir, dist_to_target,
+                                  hit_dist, hit_point, hit_name)) {
+        return true;
+    }
+    if (hit_dist < dist_to_target - 0.15f && hit_name != npc_id && hit_name != target_id) {
+        return false;
+    }
+    return true;
+}
+
+float pointSegmentDistanceSq(const Vec3 &p, const Vec3 &a, const Vec3 &b) {
+    const Vec3 ab = b - a;
+    const float len_sq = ab.length_squared();
+    if (len_sq <= 1e-10f) {
+        return (p - a).length_squared();
+    }
+    const float t = std::clamp(Vec3::dot(p - a, ab) / len_sq, 0.0f, 1.0f);
+    const Vec3 proj = a + ab * t;
+    return (p - proj).length_squared();
+}
+
+bool intersectRaySphere(const Vec3 &origin, const Vec3 &dir, float max_dist,
+                        const Vec3 &center, float radius, float &out_t) {
+    const Vec3 oc = origin - center;
+    const float b = Vec3::dot(oc, dir);
+    const float c = oc.length_squared() - radius * radius;
+    const float disc = b * b - c;
+    if (disc < 0.0f) {
+        return false;
+    }
+    const float t = -b - std::sqrt(disc);
+    if (t < 0.0f || t > max_dist) {
+        return false;
+    }
+    out_t = t;
+    return true;
+}
+
+bool intersectRayCapsule(const Vec3 &origin, const Vec3 &dir, float max_dist,
+                         const Vec3 &feet, float radius, float height, float &out_t) {
+    const float r = (std::max)(0.01f, radius);
+    const float h = (std::max)(r * 2.0f, height);
+    const Vec3 a = feet + Vec3(0.0f, r, 0.0f);
+    const Vec3 b = feet + Vec3(0.0f, h - r, 0.0f);
+    if (pointSegmentDistanceSq(origin, a, b) <= r * r) {
+        out_t = 0.0f;
+        return true;
+    }
+
+    bool found = false;
+    float best_t = max_dist;
+
+    const Vec3 ab = b - a;
+    const float seg_len = ab.length();
+    if (seg_len > 1e-6f) {
+        const Vec3 v = ab * (1.0f / seg_len);
+        const Vec3 d_perp = dir - v * Vec3::dot(dir, v);
+        const Vec3 m = origin - a;
+        const Vec3 m_perp = m - v * Vec3::dot(m, v);
+        const float qa = d_perp.length_squared();
+        const float qb = Vec3::dot(m_perp, d_perp);
+        const float qc = m_perp.length_squared() - r * r;
+        const float disc = qb * qb - qa * qc;
+        if (qa > 1e-10f && disc >= 0.0f) {
+            const float t_cyl = (-qb - std::sqrt(disc)) / qa;
+            if (t_cyl >= 0.0f && t_cyl <= best_t) {
+                const float proj = Vec3::dot((origin + dir * t_cyl) - a, v);
+                if (proj >= 0.0f && proj <= seg_len) {
+                    best_t = t_cyl;
+                    found = true;
+                }
+            }
+        }
+    }
+
+    float t_sph = 0.0f;
+    if (intersectRaySphere(origin, dir, best_t, a, r, t_sph)) {
+        best_t = t_sph;
+        found = true;
+    }
+    if (intersectRaySphere(origin, dir, best_t, b, r, t_sph)) {
+        best_t = t_sph;
+        found = true;
+    }
+
+    if (found) {
+        out_t = best_t;
+    }
+    return found;
+}
+
+bool intersectRayAabb(const Vec3 &origin, const Vec3 &dir, float max_dist,
+                      const Vec3 &bmin, const Vec3 &bmax, float &out_t) {
+    float tmin = 0.0f;
+    float tmax = max_dist;
+    for (int axis = 0; axis < 3; ++axis) {
+        if (std::fabs(dir[axis]) < 1e-8f) {
+            if (origin[axis] < bmin[axis] || origin[axis] > bmax[axis]) {
+                return false;
+            }
+        } else {
+            const float inv = 1.0f / dir[axis];
+            float t0 = (bmin[axis] - origin[axis]) * inv;
+            float t1 = (bmax[axis] - origin[axis]) * inv;
+            if (t0 > t1) {
+                std::swap(t0, t1);
+            }
+            tmin = (std::max)(tmin, t0);
+            tmax = (std::min)(tmax, t1);
+            if (tmin > tmax) {
+                return false;
+            }
+        }
+    }
+    if (tmin > max_dist) {
+        return false;
+    }
+    out_t = tmin;
+    return true;
+}
+
+Vec3 sampleConeDirection(const Vec3 &aim_dir, float spread_deg, std::mt19937 &rng) {
+    if (spread_deg <= 0.0f) {
+        return aim_dir;
+    }
+    const Vec3 ref =
+        (std::fabs(aim_dir.y) < 0.99f) ? Vec3(0.0f, 1.0f, 0.0f) : Vec3(1.0f, 0.0f, 0.0f);
+    const Vec3 tangent = Vec3::cross(ref, aim_dir).normalize();
+    const Vec3 bitangent = Vec3::cross(aim_dir, tangent).normalize();
+
+    std::uniform_real_distribution<float> dist01(0.0f, 1.0f);
+    const float u1 = dist01(rng);
+    const float u2 = dist01(rng);
+    const float half_rad = spread_deg * (kPi / 180.0f);
+    const float cos_theta = 1.0f - u1 * (1.0f - std::cos(half_rad));
+    const float sin_theta = std::sqrt((std::max)(0.0f, 1.0f - cos_theta * cos_theta));
+    const float phi = 2.0f * kPi * u2;
+
+    const Vec3 offset = tangent * std::cos(phi) + bitangent * std::sin(phi);
+    return (aim_dir * cos_theta + offset * sin_theta).normalize();
+}
+
+void postCombatEvent(const char *type, const std::string &target, const std::string &other,
+                     const Vec3 &pos, float value, double time_s) {
+    Event ev;
+    ev.type = type;
+    ev.target = target;
+    ev.other = other;
+    ev.position[0] = pos.x;
+    ev.position[1] = pos.y;
+    ev.position[2] = pos.z;
+    ev.value = value;
+    ev.time_s = time_s;
+    postEvent(std::move(ev));
+}
+
+bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponParams &wp,
+                    const Vec3 &npc_feet, const std::string &target_id,
+                    const TargetShape &target, bool ignore_range, nlohmann::json &report) {
+    CombatState &s = state();
+    WeaponRuntime &rt = s.weapons[npc_id];
+    const Vec3 muzzle = npc_feet + Vec3(0.0f, wp.muzzle_height, 0.0f);
+    Vec3 aim_delta = target.aim_point - muzzle;
+    const float aim_len = aim_delta.length();
+    const Vec3 aim_dir =
+        aim_len > 1e-6f ? (aim_delta * (1.0f / aim_len)) : Vec3(0.0f, 0.0f, 1.0f);
+    const float cast_range =
+        ignore_range ? (std::max)(wp.range, aim_len + 1.0f) : wp.range;
+
+    const auto *world = resolveWorld(scene);
+    bool any_hit = false;
+    int rays_hit = 0;
+    float best_hit_dist = std::numeric_limits<float>::infinity();
+    Vec3 best_hit_point = target.aim_point;
+    std::string first_occluder;
+
+    for (int i = 0; i < wp.ray_count; ++i) {
+        const Vec3 ray_dir = sampleConeDirection(aim_dir, wp.spread_deg, s.rng);
+        float world_dist = 0.0f;
+        Vec3 world_point(0.0f);
+        std::string world_name;
+        const bool world_hit = worldRaycastIgnoringSelf(
+            scene, world, npc_id, muzzle, ray_dir, cast_range, world_dist, world_point,
+            world_name);
+
+        bool ray_hits_target = false;
+        float hit_dist = cast_range;
+        Vec3 hit_point = muzzle + ray_dir * cast_range;
+
+        if (target.is_capsule) {
+            float cap_t = 0.0f;
+            if (intersectRayCapsule(muzzle, ray_dir, cast_range, target.feet, target.radius,
+                                    target.height, cap_t) &&
+                (!world_hit || world_name == target_id || cap_t <= world_dist + 0.05f)) {
+                ray_hits_target = true;
+                hit_dist = cap_t;
+                hit_point = muzzle + ray_dir * cap_t;
+            } else if (world_hit && first_occluder.empty()) {
+                first_occluder = world_name;
+            }
+        } else {
+            if (world_hit && world_name == target_id && world_dist <= cast_range) {
+                ray_hits_target = true;
+                hit_dist = world_dist;
+                hit_point = world_point;
+            } else {
+                float box_t = 0.0f;
+                if (intersectRayAabb(muzzle, ray_dir, cast_range, target.aabb_min, target.aabb_max,
+                                     box_t) &&
+                    (!world_hit || box_t <= world_dist + 0.05f)) {
+                    ray_hits_target = true;
+                    hit_dist = box_t;
+                    hit_point = muzzle + ray_dir * box_t;
+                } else if (world_hit && first_occluder.empty()) {
+                    first_occluder = world_name;
+                }
+            }
+        }
+
+        if (ray_hits_target) {
+            any_hit = true;
+            ++rays_hit;
+            if (hit_dist < best_hit_dist) {
+                best_hit_dist = hit_dist;
+                best_hit_point = hit_point;
+            }
+        }
+    }
+
+    const double now = runtimeClockSeconds();
+    ++rt.shots;
+    ++s.total_shots;
+    if (any_hit) {
+        ++rt.hits;
+        ++s.total_hits;
+    }
+    rt.last_hit = any_hit;
+    rt.last_fire_time_s = now;
+    rt.cooldown_remaining_s = wp.cooldown_s;
+    rt.aim_elapsed_s = 0.0f;
+    rt.state = "cooldown";
+
+    postCombatEvent("npc.fired", npc_id, target_id, muzzle, any_hit ? 1.0f : 0.0f, now);
+
+    if (any_hit) {
+        postCombatEvent("npc.hit", target_id, npc_id, best_hit_point, wp.damage, now);
+        std::vector<Event> emitted;
+        std::string dmg_error;
+        if (components().applyDamage(target_id, wp.damage, now, emitted, dmg_error)) {
+            for (auto &ev : emitted) {
+                if (ev.other.empty()) {
+                    ev.other = npc_id;
+                }
+                ev.position[0] = best_hit_point.x;
+                ev.position[1] = best_hit_point.y;
+                ev.position[2] = best_hit_point.z;
+                postEvent(std::move(ev));
+            }
+        }
+    }
+
+    report = nlohmann::json{
+        {"npc", npc_id},
+        {"target", target_id},
+        {"muzzle", {muzzle.x, muzzle.y, muzzle.z}},
+        {"aim_point", {target.aim_point.x, target.aim_point.y, target.aim_point.z}},
+        {"rays", wp.ray_count},
+        {"rays_hit", rays_hit},
+        {"hit", any_hit},
+        {"damage", any_hit ? wp.damage : 0.0f},
+        {"hit_point", {best_hit_point.x, best_hit_point.y, best_hit_point.z}},
+        {"hit_distance", any_hit ? best_hit_dist : -1.0f},
+        {"occluded_by", first_occluder}};
+    return true;
+}
+
+RayTrophiSim::RigidBodyObject *findRigidBody(SceneData &scene, const std::string &name) {
+    for (auto &rb : scene.rigid_bodies) {
+        if (rb.source_name == name) {
+            return &rb;
+        }
+    }
+    return nullptr;
+}
+
+bool executeRespawn(SceneData &scene, const PendingRespawn &req, std::string &error) {
+    EntityRecord *rec = components().findMutable(req.entity);
+    auto &controller = AppRuntime::characterController();
+    const bool is_player = (req.entity == "player");
+    TriangleMesh *mesh = scene.getFlatNodeMesh(req.entity);
+
+    if (!rec && !(is_player && controller.ready()) && !mesh) {
+        error = "entity_not_found: " + req.entity;
+        return false;
+    }
+
+    const double now = runtimeClockSeconds();
+    float restored_health = 0.0f;
+    if (rec && rec->health.enabled) {
+        rec->health.dead = false;
+        restored_health = req.has_health
+                              ? (std::min)(req.health, rec->health.max)
+                              : rec->health.max;
+        rec->health.current = (std::max)(0.0f, restored_health);
+        rec->health.invulnerable_until_s =
+            now + static_cast<double>(rec->health.invulnerable_s);
+    }
+
+    if (const auto wit = state().weapons.find(req.entity); wit != state().weapons.end()) {
+        wit->second.aim_elapsed_s = 0.0f;
+        wit->second.cooldown_remaining_s = 0.0f;
+        wit->second.state = "idle";
+    }
+
+    Vec3 respawn_pos(0.0f);
+    if (is_player && controller.ready()) {
+        if (req.has_at) {
+            controller.teleport(req.at);
+            respawn_pos = req.at;
+        } else if (controller.config().has_spawn) {
+            controller.teleport(controller.config().spawn);
+            respawn_pos = controller.config().spawn;
+        } else {
+            respawn_pos = controller.position();
+        }
+    } else if (mesh && mesh->transform) {
+        if (req.has_at) {
+            if (auto *rb = findRigidBody(scene, req.entity)) {
+                const bool baked =
+                    rb->has_written &&
+                    rb->kind == RayTrophiSim::BodyKind::Rigid &&
+                    rb->render_writeback == RayTrophiSim::RigidRenderWriteback::Bake;
+                if (scene.rigid_body_system) {
+                    scene.rigid_body_system->destroyBodyForNode(req.entity);
+                }
+                if (baked) {
+                    scene.applyRigidBakedTransform(req.entity, Matrix4x4::identity());
+                }
+                scene.clearRigidTransformRestCache(req.entity);
+                rb->has_written = false;
+                rb->last_rigid_delta = Matrix4x4::identity();
+            }
+            Matrix4x4 desired = mesh->transform->getFinal();
+            desired.m[0][3] = req.at.x;
+            desired.m[1][3] = req.at.y;
+            desired.m[2][3] = req.at.z;
+            mesh->transform->setCurrent(desired * mesh->transform->base.inverse());
+            scene.applyRigidBakedTransform(req.entity, Matrix4x4::identity());
+            g_gpu_refit_pending = true;
+            respawn_pos = req.at;
+        } else {
+            const Matrix4x4 &m = mesh->transform->getFinal();
+            respawn_pos = Vec3(m.m[0][3], m.m[1][3], m.m[2][3]);
+        }
+    } else if (req.has_at) {
+        respawn_pos = req.at;
+    }
+
+    ++state().total_respawns;
+    postCombatEvent("entity.respawned", req.entity, std::string{}, respawn_pos,
+                    restored_health, now);
+    return true;
+}
+
+void tick(SceneData &scene, float dt) {
+    if (!std::isfinite(dt) || dt <= 0.0f || !liveSession()) {
+        return;
+    }
+    const float step = (std::min)(dt, 0.25f);
+    CombatState &s = state();
+
+    // 1. Tick pending respawns.
+    for (std::size_t i = 0; i < s.respawns.size();) {
+        s.respawns[i].remaining_s -= step;
+        if (s.respawns[i].remaining_s <= 0.0f) {
+            PendingRespawn ready = std::move(s.respawns[i]);
+            s.respawns.erase(s.respawns.begin() + static_cast<std::ptrdiff_t>(i));
+            std::string err;
+            (void)executeRespawn(scene, ready, err);
+        } else {
+            ++i;
+        }
+    }
+
+    // 2. Collect NPC entity IDs first so firing can safely mutate health/resources.
+    std::vector<std::string> npc_ids;
+    components().visitNpcAgents([&npc_ids](const EntityRecord &rec) {
+        if (rec.npc_agent.enabled && !rec.npc_agent.weapon.is_null()) {
+            npc_ids.push_back(rec.entity_id);
+        }
+    });
+
+    const auto *world = resolveWorld(scene);
+    for (const std::string &npc_id : npc_ids) {
+        EntityRecord *rec = components().findMutable(npc_id);
+        if (!rec || !rec->npc_agent.enabled || rec->npc_agent.weapon.is_null()) {
+            continue;
+        }
+        WeaponRuntime &rt = s.weapons[npc_id];
+        rt.cooldown_remaining_s = (std::max)(0.0f, rt.cooldown_remaining_s - step);
+
+        if (rec->health.enabled && rec->health.dead) {
+            rt.aim_elapsed_s = 0.0f;
+            rt.state = "idle";
+            continue;
+        }
+
+        const NpcAgentComponent &npc = rec->npc_agent;
+        const bool engages =
+            (npc.role == "guard" || npc.role == "chase" || npc.state == "chase");
+        if (!engages) {
+            rt.aim_elapsed_s = 0.0f;
+            rt.state = rt.cooldown_remaining_s > 0.0f ? "cooldown" : "idle";
+            continue;
+        }
+
+        Vec3 npc_feet(0.0f);
+        float npc_yaw = 0.0f;
+        if (!npcWorldPose(scene, npc_id, npc_feet, npc_yaw)) {
+            rt.aim_elapsed_s = 0.0f;
+            rt.state = rt.cooldown_remaining_s > 0.0f ? "cooldown" : "idle";
+            continue;
+        }
+
+        const std::string target_id =
+            npc.target_entity.empty() ? std::string("player") : npc.target_entity;
+        const EntityRecord *target_rec = components().find(target_id);
+        if (target_rec && target_rec->health.enabled && target_rec->health.dead) {
+            rt.aim_elapsed_s = 0.0f;
+            rt.state = rt.cooldown_remaining_s > 0.0f ? "cooldown" : "idle";
+            continue;
+        }
+
+        const WeaponParams wp = readWeaponParams(npc.weapon);
+        const TargetShape target = resolveTargetShape(scene, target_id, wp.target_height);
+        if (!target.valid) {
+            rt.aim_elapsed_s = 0.0f;
+            rt.state = rt.cooldown_remaining_s > 0.0f ? "cooldown" : "idle";
+            continue;
+        }
+
+        const Vec3 muzzle = npc_feet + Vec3(0.0f, wp.muzzle_height, 0.0f);
+        const float dist_to_target = (target.aim_point - muzzle).length();
+        if (dist_to_target > wp.range ||
+            !hasClearLineOfSight(scene, world, npc_id, target_id, muzzle, target.aim_point,
+                                 dist_to_target)) {
+            rt.aim_elapsed_s = 0.0f;
+            rt.state = rt.cooldown_remaining_s > 0.0f ? "cooldown" : "idle";
+            continue;
+        }
+
+        rt.aim_elapsed_s += step;
+        rt.state = rt.cooldown_remaining_s > 0.0f ? "cooldown" : "aiming";
+        if (rt.aim_elapsed_s < wp.aim_time_s || rt.cooldown_remaining_s > 0.0f) {
+            continue;
+        }
+
+        if (wp.has_cost && !wp.cost_resource.empty()) {
+            std::vector<Event> emitted;
+            std::string cost_err;
+            const bool paid = components().resourceConsume(
+                npc_id, wp.cost_resource, wp.cost_amount, emitted, cost_err);
+            for (auto &ev : emitted) {
+                postEvent(std::move(ev));
+            }
+            if (!paid) {
+                rt.state = "idle";
+                continue;
+            }
+        }
+
+        nlohmann::json shot_report;
+        fireWeaponShot(scene, npc_id, wp, npc_feet, target_id, target, false, shot_report);
+    }
+}
+
+bool validateRespawn(nlohmann::json &action, std::string &error) {
+    if (!jsonOnlyKeys(action, {"type", "entity", "at", "health", "delay_s"}, error)) {
+        return false;
+    }
+    if (!action.contains("entity") || !action["entity"].is_string() ||
+        action["entity"].get_ref<const std::string &>().empty()) {
+        error = "entity_respawn_requires_entity";
+        return false;
+    }
+    if (action.contains("at") && !jsonVector(action["at"], 3, -1e6, 1e6)) {
+        error = "entity_respawn_invalid_at";
+        return false;
+    }
+    if (action.contains("health")) {
+        const auto &h = action["health"];
+        if (!h.is_number() || !std::isfinite(h.get<double>()) || h.get<double>() <= 0.0 ||
+            h.get<double>() > 1e9) {
+            error = "entity_respawn_invalid_health";
+            return false;
+        }
+    }
+    if (action.contains("delay_s") && !jsonScalar(action["delay_s"], 0.0, 3600.0)) {
+        error = "entity_respawn_invalid_delay_s";
+        return false;
+    }
+    return true;
+}
+
+bool executeRespawnAction(ActionContext &context, std::string &error) {
+    const auto &a = context.command.action;
+    std::string entity = a["entity"].get<std::string>();
+    if (entity == "$target") {
+        entity = context.command.event.target;
+    } else if (entity == "$other") {
+        entity = context.command.event.other;
+    }
+    if (entity.empty()) {
+        error = "entity_respawn_requires_entity";
+        return false;
+    }
+
+    PendingRespawn req;
+    req.entity = entity;
+    if (a.contains("at")) {
+        req.has_at = true;
+        req.at = Vec3(a["at"][0].get<float>(), a["at"][1].get<float>(), a["at"][2].get<float>());
+    }
+    if (a.contains("health")) {
+        req.has_health = true;
+        req.health = a["health"].get<float>();
+    }
+    req.remaining_s = a.value("delay_s", 0.0f);
+
+    if (req.remaining_s <= 0.0f) {
+        return executeRespawn(context.scene, req, error);
+    }
+
+    if (!components().find(req.entity) &&
+        !(req.entity == "player" && AppRuntime::characterController().ready()) &&
+        !context.scene.getFlatNodeMesh(req.entity)) {
+        error = "entity_not_found: " + req.entity;
+        return false;
+    }
+
+    auto &respawns = state().respawns;
+    for (auto &existing : respawns) {
+        if (existing.entity == req.entity) {
+            existing = std::move(req);
+            return true;
+        }
+    }
+    respawns.push_back(std::move(req));
+    return true;
+}
+
+} // namespace
+
+bool normalizeNpcWeaponJson(const std::string &entity_id, const nlohmann::json &spec,
+                            nlohmann::json &out, std::string &error) {
+    if (spec.is_null()) {
+        out = nullptr;
+        return true;
+    }
+    if (!spec.is_object()) {
+        error = "npc_weapon_must_be_object: " + entity_id;
+        return false;
+    }
+
+    static constexpr const char *kAllowedKeys[] = {
+        "damage", "range", "aim_time_s", "cooldown_s", "spread_deg",
+        "muzzle_height", "target_height", "ray_count", "cost"};
+    for (const auto &item : spec.items()) {
+        bool known = false;
+        for (const char *allowed : kAllowedKeys) {
+            if (item.key() == allowed) {
+                known = true;
+                break;
+            }
+        }
+        if (!known) {
+            error = "unknown_npc_weapon_field: " + item.key();
+            return false;
+        }
+    }
+
+    auto readScalar = [&](const char *key, double default_val, double min_val, double max_val,
+                          bool open_min, float &dest) {
+        const auto it = spec.find(key);
+        if (it == spec.end()) {
+            dest = static_cast<float>(default_val);
+            return true;
+        }
+        if (!it->is_number()) {
+            error = std::string("invalid_npc_weapon_") + key + ": " + entity_id;
+            return false;
+        }
+        const double v = it->get<double>();
+        const bool min_ok = open_min ? (v > min_val && static_cast<float>(v) > 0.0f)
+                                     : (v >= min_val);
+        if (!std::isfinite(v) || !min_ok || v > max_val) {
+            error = std::string("invalid_npc_weapon_") + key + ": " + entity_id;
+            return false;
+        }
+        dest = static_cast<float>(v);
+        return true;
+    };
+
+    float damage = 10.0f;
+    float range = 25.0f;
+    float aim_time_s = 0.45f;
+    float cooldown_s = 0.85f;
+    float spread_deg = 3.5f;
+    float muzzle_height = 1.35f;
+    float target_height = 1.1f;
+    if (!readScalar("damage", 10.0, 0.0, 1e6, true, damage) ||
+        !readScalar("range", 25.0, 0.0, 1000.0, true, range) ||
+        !readScalar("aim_time_s", 0.45, 0.0, 60.0, false, aim_time_s) ||
+        !readScalar("cooldown_s", 0.85, 0.01, 60.0, false, cooldown_s) ||
+        !readScalar("spread_deg", 3.5, 0.0, 45.0, false, spread_deg) ||
+        !readScalar("muzzle_height", 1.35, 0.0, 10.0, false, muzzle_height) ||
+        !readScalar("target_height", 1.1, 0.0, 10.0, false, target_height)) {
+        return false;
+    }
+
+    int ray_count = 1;
+    if (const auto it = spec.find("ray_count"); it != spec.end()) {
+        if (!it->is_number_integer()) {
+            error = "invalid_npc_weapon_ray_count: " + entity_id;
+            return false;
+        }
+        const std::int64_t count = it->get<std::int64_t>();
+        if (count < 1 || count > 16) {
+            error = "invalid_npc_weapon_ray_count: " + entity_id;
+            return false;
+        }
+        ray_count = static_cast<int>(count);
+    }
+
+    bool has_cost = false;
+    std::string cost_resource;
+    float cost_amount = 0.0f;
+    if (const auto it = spec.find("cost"); it != spec.end() && !it->is_null()) {
+        if (!it->is_object()) {
+            error = "npc_weapon_cost_must_be_object: " + entity_id;
+            return false;
+        }
+        for (const auto &citem : it->items()) {
+            if (citem.key() != "resource" && citem.key() != "amount") {
+                error = "unknown_npc_weapon_cost_field: " + citem.key();
+                return false;
+            }
+        }
+        const auto res_it = it->find("resource");
+        if (res_it == it->end() || !res_it->is_string() ||
+            res_it->get_ref<const std::string &>().empty()) {
+            error = "invalid_npc_weapon_cost_resource: " + entity_id;
+            return false;
+        }
+        const auto amt_it = it->find("amount");
+        if (amt_it == it->end() || !amt_it->is_number() ||
+            !std::isfinite(amt_it->get<double>()) || amt_it->get<double>() <= 0.0 ||
+            amt_it->get<double>() > 1e9) {
+            error = "invalid_npc_weapon_cost_amount: " + entity_id;
+            return false;
+        }
+        has_cost = true;
+        cost_resource = res_it->get<std::string>();
+        cost_amount = amt_it->get<float>();
+    }
+
+    nlohmann::json normalized = nlohmann::json::object();
+    normalized["damage"] = damage;
+    normalized["range"] = range;
+    normalized["aim_time_s"] = aim_time_s;
+    normalized["cooldown_s"] = cooldown_s;
+    normalized["spread_deg"] = spread_deg;
+    normalized["muzzle_height"] = muzzle_height;
+    normalized["target_height"] = target_height;
+    normalized["ray_count"] = ray_count;
+    if (has_cost) {
+        normalized["cost"] = {{"resource", cost_resource}, {"amount", cost_amount}};
+    }
+    out = std::move(normalized);
+    return true;
+}
+
+nlohmann::json combatStatus() {
+    const CombatState &s = state();
+    nlohmann::json weapons = nlohmann::json::array();
+    components().visitNpcAgents([&](const EntityRecord &rec) {
+        if (!rec.npc_agent.enabled || rec.npc_agent.weapon.is_null()) {
+            return;
+        }
+        WeaponRuntime rt;
+        if (const auto it = s.weapons.find(rec.entity_id); it != s.weapons.end()) {
+            rt = it->second;
+        }
+        const WeaponParams wp = readWeaponParams(rec.npc_agent.weapon);
+        const std::string target_id = rec.npc_agent.target_entity.empty()
+                                          ? std::string("player")
+                                          : rec.npc_agent.target_entity;
+        weapons.push_back({{"npc", rec.entity_id},
+                           {"target", target_id},
+                           {"role", rec.npc_agent.role},
+                           {"state", rt.state},
+                           {"aim_elapsed_s", rt.aim_elapsed_s},
+                           {"aim_time_s", wp.aim_time_s},
+                           {"cooldown_remaining_s", rt.cooldown_remaining_s},
+                           {"cooldown_s", wp.cooldown_s},
+                           {"shots", rt.shots},
+                           {"hits", rt.hits},
+                           {"last_hit", rt.last_hit},
+                           {"last_fire_time_s", rt.last_fire_time_s}});
+    });
+
+    nlohmann::json dead = nlohmann::json::array();
+    const nlohmann::json snap = components().snapshot();
+    if (const auto ents = snap.find("entities"); ents != snap.end() && ents->is_object()) {
+        for (auto it = ents->begin(); it != ents->end(); ++it) {
+            if (!it.value().is_object()) {
+                continue;
+            }
+            const auto health = it.value().find("health");
+            if (health != it.value().end() && health->is_object() &&
+                health->value("dead", false)) {
+                dead.push_back(it.key());
+            }
+        }
+    }
+
+    nlohmann::json respawns = nlohmann::json::array();
+    for (const auto &r : s.respawns) {
+        nlohmann::json row = {{"entity", r.entity},
+                              {"remaining_s", r.remaining_s},
+                              {"has_at", r.has_at}};
+        if (r.has_at) {
+            row["at"] = {r.at.x, r.at.y, r.at.z};
+        }
+        if (r.has_health) {
+            row["health"] = r.health;
+        }
+        respawns.push_back(std::move(row));
+    }
+
+    return {{"session_active", liveSession()},
+            {"clock_s", runtimeClockSeconds()},
+            {"total_shots", s.total_shots},
+            {"total_hits", s.total_hits},
+            {"total_respawns", s.total_respawns},
+            {"weapons", std::move(weapons)},
+            {"dead", std::move(dead)},
+            {"respawns", std::move(respawns)}};
+}
+
+bool combatFireNow(SceneData &scene, const std::string &npc, nlohmann::json &report,
+                   std::string &error) {
+    if (!liveSession()) {
+        error = "combat_requires_playtest";
+        return false;
+    }
+    const EntityRecord *rec = components().find(npc);
+    if (!rec || !rec->npc_agent.enabled) {
+        error = "npc_agent_not_found: " + npc;
+        return false;
+    }
+    if (rec->health.enabled && rec->health.dead) {
+        error = "npc_is_dead: " + npc;
+        return false;
+    }
+    if (rec->npc_agent.weapon.is_null()) {
+        error = "npc_has_no_weapon: " + npc;
+        return false;
+    }
+
+    Vec3 npc_feet(0.0f);
+    float npc_yaw = 0.0f;
+    if (!npcWorldPose(scene, npc, npc_feet, npc_yaw)) {
+        error = "npc_pose_not_found: " + npc;
+        return false;
+    }
+
+    const std::string target_id = rec->npc_agent.target_entity.empty()
+                                      ? std::string("player")
+                                      : rec->npc_agent.target_entity;
+    const WeaponParams wp = readWeaponParams(rec->npc_agent.weapon);
+    const TargetShape target = resolveTargetShape(scene, target_id, wp.target_height);
+    if (!target.valid) {
+        error = "combat_target_not_found: " + target_id;
+        return false;
+    }
+
+    return fireWeaponShot(scene, npc, wp, npc_feet, target_id, target, true, report);
+}
+
+void combatReset(const unsigned *seed) {
+    CombatState &s = state();
+    s.weapons.clear();
+    s.respawns.clear();
+    s.total_shots = 0;
+    s.total_hits = 0;
+    s.total_respawns = 0;
+    s.rng.seed(seed ? static_cast<std::mt19937::result_type>(*seed) : kDefaultSeed);
+}
+
+void registerCombatGameModule(ModuleRegistry &registry) {
+    std::string error;
+    for (const char *type : {"npc.fired", "npc.hit", "entity.damaged", "entity.died",
+                             "entity.respawned"}) {
+        if (!registry.hasEventType(type) &&
+            !registry.registerEventType(type, kModule, error)) {
+            SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + error);
+        }
+    }
+
+    ActionSpec respawn_spec;
+    respawn_spec.type = "entity.respawn";
+    respawn_spec.module = kModule;
+    respawn_spec.validate = validateRespawn;
+    respawn_spec.execute = executeRespawnAction;
+    if (!registry.registerAction(std::move(respawn_spec), error)) {
+        SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + error);
+    }
+
+    ModuleHooks hooks;
+    hooks.module = kModule;
+    hooks.display_name = "Combat";
+    hooks.description =
+        "NPC weapon aiming, spread raycasts against Jolt world and targets, and entity respawn.";
+    hooks.optional = false;
+    hooks.live_tick = [](SceneData &scene, float dt) { tick(scene, dt); };
+    hooks.before_project_open = [] { combatReset(); };
+    hooks.design_reset = [](bool) { combatReset(); };
+    hooks.playtest_start = [](SceneData &) { combatReset(); };
+    hooks.playtest_stop = [](SceneData &) { combatReset(); };
+    hooks.playtest_status = [](SceneData &) { return combatStatus(); };
+    if (!registry.registerHooks(std::move(hooks), error)) {
+        SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + error);
+    }
+}
+
+} // namespace Game

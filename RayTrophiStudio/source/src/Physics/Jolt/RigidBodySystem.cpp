@@ -852,18 +852,42 @@ void RigidBodySystem::step(const SimulationContext& ctx) {
         }
     }
 
-    // Write rigid motion back onto each dynamic source object by BAKING the body's
+    // Write rigid motion back onto each dynamic source object: either by baking the
     // world-space rigid delta D = B(t)*inv(B0) into the mesh vertices (rigid_baker_),
-    // NOT by moving the transform handle. Moving an imported/non-TRS object's
-    // transform corrupted it in the renderer (grew / Y-flipped / lost geometry from
-    // frame 0); vertex baking is exactly how soft bodies render imported meshes
-    // correctly. P(t) is still tracked for the user-edit / fluid bookkeeping.
-    if (!rigid_baker_) return;
+    // or by updating the mesh Transform handle (rigid_transform_writer_) for clean TRS
+    // objects. Sleeping/unchanged bodies are skipped so idle scenes trigger zero refits.
+    if (!rigid_baker_ && !rigid_transform_writer_) return;
+    auto sameMatrix = [](const Matrix4x4& a, const Matrix4x4& b) {
+        for (int r = 0; r < 4; ++r) {
+            for (int c = 0; c < 4; ++c) {
+                if (std::fabs(a.m[r][c] - b.m[r][c]) > 1e-6f) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
     for (RigidBodyObject& rb : *bodies_) {
         if (!rb.created || !rb.dynamic || !rb.enabled || rb.kind != BodyKind::Rigid) continue;
+        if (rb.has_written && !world_->isBodyActive(rb.handle)) {
+            ++writeback_skipped_sleeping_;
+            continue;
+        }
         Matrix4x4 Bt = world_->getBodyTransform(rb.handle);
         Matrix4x4 D = Bt * rb.initial_body_xf.inverse();
-        rigid_baker_(rb.source_name, D);
+        if (rb.has_written && sameMatrix(D, rb.last_rigid_delta)) {
+            ++writeback_skipped_sleeping_;
+            continue;
+        }
+        if (rb.render_writeback == RigidRenderWriteback::Transform && rigid_transform_writer_) {
+            rigid_transform_writer_(rb.source_name, D);
+            ++writeback_transform_calls_;
+        } else if (rigid_baker_) {
+            rigid_baker_(rb.source_name, D);
+            ++writeback_bake_calls_;
+        } else {
+            continue;
+        }
         rb.last_written_pivot = D * rb.initial_pivot;  // P(t) for bookkeeping only
         rb.last_rigid_delta = D;                       // the pose-tracking authority
         rb.has_written = true;
@@ -874,12 +898,17 @@ void RigidBodySystem::resetRuntime(bool restore_rest_pose) {
     // Restore each driven object to the pose it had when its body was created
     // (P0) BEFORE dropping the Jolt bodies — otherwise the object stays frozen
     // wherever it fell and the next respawn would seed from that fallen pose.
-    if (restore_rest_pose && bodies_ && rigid_baker_) {
+    if (restore_rest_pose && bodies_ && (rigid_baker_ || rigid_transform_writer_)) {
         for (RigidBodyObject& rb : *bodies_) {
-            // Bake an IDENTITY delta to restore the source mesh to its rest pose
-            // (the baker is keyed off the cached rest verts, so identity == rest).
-            if (rb.rest_captured && rb.dynamic && rb.kind == BodyKind::Rigid)
+            if (!rb.rest_captured || !rb.dynamic || rb.kind != BodyKind::Rigid) continue;
+            if (rb.render_writeback == RigidRenderWriteback::Transform &&
+                rigid_transform_writer_) {
+                rigid_transform_writer_(rb.source_name, Matrix4x4::identity());
+            } else if (rigid_baker_) {
+                // Bake an IDENTITY delta to restore the source mesh to its rest pose
+                // (the baker is keyed off the cached rest verts, so identity == rest).
                 rigid_baker_(rb.source_name, Matrix4x4::identity());
+            }
         }
     }
     // Soft bodies own their geometry, not a pivot — clear any deformation so the
@@ -997,9 +1026,14 @@ bool RigidBodySystem::restoreFrameState(const std::vector<RigidBodyFrameState>& 
         // Bake the cached pose into the mesh (delta = cached body_xf * inv(B0)),
         // matching the live write-back path. Falls back to identity (rest) when the
         // frame predates any motion.
-        if (rigid_baker_ && s->valid) {
+        if ((rigid_baker_ || rigid_transform_writer_) && s->valid) {
             const Matrix4x4 D = s->body_xf * rb.initial_body_xf.inverse();
-            rigid_baker_(rb.source_name, D);
+            if (rb.render_writeback == RigidRenderWriteback::Transform &&
+                rigid_transform_writer_) {
+                rigid_transform_writer_(rb.source_name, D);
+            } else if (rigid_baker_) {
+                rigid_baker_(rb.source_name, D);
+            }
             rb.last_written_pivot = D * rb.initial_pivot;
             rb.last_rigid_delta = D;
             rb.has_written = true;
@@ -1017,6 +1051,7 @@ RigidBodyObject::RigidBodyObject(const RigidBodyObject& other) {
     collider_name = other.collider_name;
     enabled = other.enabled;
     kind = other.kind;
+    render_writeback = other.render_writeback;
     dynamic = other.dynamic;
     motion_type = other.motion_type;
     shape = other.shape;
@@ -1083,6 +1118,7 @@ RigidBodyObject& RigidBodyObject::operator=(const RigidBodyObject& other) {
         collider_name = other.collider_name;
         enabled = other.enabled;
         kind = other.kind;
+        render_writeback = other.render_writeback;
         dynamic = other.dynamic;
         motion_type = other.motion_type;
         shape = other.shape;

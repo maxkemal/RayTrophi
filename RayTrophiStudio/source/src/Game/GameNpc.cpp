@@ -1,5 +1,6 @@
 #include "Game/GameNpc.h"
 
+#include "Game/GameCombat.h"
 #include "Game/GameComponents.h"
 #include "Game/GameNavigation.h"
 #include "Game/GameRl.h"
@@ -190,6 +191,11 @@ bool parseNpcAgentJson(const std::string& entity_id,
     if (spec.contains("on_reach_event") && spec["on_reach_event"].is_string()) {
         npc.on_reach_event = spec["on_reach_event"].get<std::string>();
     }
+    if (spec.contains("weapon") && !spec["weapon"].is_null()) {
+        if (!normalizeNpcWeaponJson(entity_id, spec["weapon"], npc.weapon, error)) {
+            return false;
+        }
+    }
     if (spec.contains("waypoints")) {
         if (!spec["waypoints"].is_array() || spec["waypoints"].size() > kMaxNpcWaypoints) {
             error = "invalid_npc_waypoints: " + entity_id;
@@ -229,6 +235,9 @@ nlohmann::json serializeNpcAgentJson(const NpcAgentComponent& npc, bool include_
     j["on_spot_event"] = npc.on_spot_event;
     j["on_lose_event"] = npc.on_lose_event;
     j["on_reach_event"] = npc.on_reach_event;
+    if (!npc.weapon.is_null()) {
+        j["weapon"] = npc.weapon;
+    }
     if (include_runtime) {
         j["state"] = npc.state;
         j["waypoint_index"] = npc.waypoint_index;
@@ -275,8 +284,8 @@ void tickNpcAgents(SceneData& scene,
     for (auto& kv : entities) {
         auto& rec = kv.second;
         auto& npc = rec.npc_agent;
-        if (!npc.enabled) {
-            continue;
+        if (!npc.enabled || (rec.health.enabled && rec.health.dead)) {
+            continue; // a dead NPC neither perceives nor moves until it is respawned
         }
         auto* mesh = scene.getFlatNodeMesh(rec.entity_id);
         if (!mesh || !mesh->transform) {
@@ -406,14 +415,7 @@ void tickNpcAgents(SceneData& scene,
             const Vec3 pdir(std::sin(yaw), 0.0f, std::cos(yaw));
             const float nx = pos.x + pdir.x * (policy_move * npc.move_speed * fdt);
             const float nz = pos.z + pdir.z * (policy_move * npc.move_speed * fdt);
-            if (!navigation().isBaked() || navigation().isWalkable(nx, nz)) {
-                pos.x = nx;
-                pos.z = nz;
-                float gy = pos.y;
-                if (navigation().sampleHeight(pos.x, pos.z, gy)) {
-                    pos.y = gy;
-                }
-            }
+            navigation().tryMoveAlongSurface(pos, nx, nz);
             setWorldPositionAndYaw(*mesh->transform, local_foot, pos, yaw);
             g_gpu_refit_pending = true;
             continue;
@@ -488,17 +490,7 @@ void tickNpcAgents(SceneData& scene,
             const float step = (std::min)(dist_to_steer, npc.move_speed * fdt);
             const float cand_x = pos.x + dir.x * step;
             const float cand_z = pos.z + dir.z * step;
-            const bool can_move = !navigation().isBaked() ||
-                                  navigation().isWalkable(cand_x, cand_z) ||
-                                  !navigation().isWalkable(pos.x, pos.z);
-            if (can_move) {
-                pos.x = cand_x;
-                pos.z = cand_z;
-                float ground_y = pos.y;
-                if (navigation().sampleHeight(pos.x, pos.z, ground_y)) {
-                    pos.y = ground_y;
-                }
-            } else {
+            if (!navigation().tryMoveAlongSurface(pos, cand_x, cand_z)) {
                 npc.current_path.clear();
                 npc.path_index = 0;
                 npc.next_repath_time_s = 0.0;
@@ -512,6 +504,17 @@ void tickNpcAgents(SceneData& scene,
             g_gpu_refit_pending = true;
         }
     }
+}
+
+bool npcWorldPose(SceneData& scene, const std::string& entity_id, Vec3& feet, float& yaw) {
+    const auto* mesh = scene.getFlatNodeMesh(entity_id);
+    if (!mesh || !mesh->transform) {
+        return false;
+    }
+    const Matrix4x4 final_mat = mesh->transform->getFinal();
+    feet = final_mat.transform_point(computeLocalFootCenter(*mesh));
+    yaw = extractYawRad(final_mat);
+    return true;
 }
 
 nlohmann::json npcStatusJson(std::string_view entity_filter) {

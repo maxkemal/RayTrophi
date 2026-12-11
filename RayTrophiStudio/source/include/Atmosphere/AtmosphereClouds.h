@@ -335,6 +335,7 @@ struct CloudState {
     // re-derives it on every climate or altitude change; the panel shows those
     // four fields read-only. A preset turns it off (an explicit look).
     bool         derive_from_climate = true;
+    bool         raster_dome_enabled = true; // 2D sky fallback when no cloud volume is drawn.
     CloudLayer   layers[kMaxCloudLayers];
     CirrusLayer  cirrus;
     CloudPrecipitation precipitation;

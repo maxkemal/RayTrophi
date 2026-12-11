@@ -15,6 +15,8 @@ using ColorArg = Color;
 class JPH_EXPORT_GCC_BUG_WORKAROUND [[nodiscard]] Color
 {
 public:
+	JPH_OVERRIDE_NEW_DELETE
+
 	/// Constructors
 							Color() = default; ///< Intentionally not initialized for performance reasons
 							Color(const Color &inRHS) = default;
@@ -93,6 +95,6 @@ public:
 	};
 };
 
-static_assert(std::is_trivial<Color>(), "Is supposed to be a trivial type!");
+static_assert(std::is_trivially_default_constructible<Color>() && std::is_trivially_copyable<Color>(), "Is supposed to be a trivial type!");
 
 JPH_NAMESPACE_END

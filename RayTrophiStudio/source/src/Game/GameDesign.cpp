@@ -1,8 +1,8 @@
 #include "Game/GameDesign.h"
-#include "Game/AndroidReleaseProfile.h"
 #include "AnimationController.h"
 #include "Audio/AudioService.h"
 #include "Core/PlayerCharacterController.h"
+#include "Game/AndroidReleaseProfile.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
 #include "Game/GameFlow.h"
@@ -69,13 +69,13 @@ json saveGameDesign(const std::string &project_filepath,
   }
   if (fragments.empty() && enabled_modules.empty() &&
       authored_controller.is_null() && authored_player_camera_mode == "auto" &&
-      authored_interaction_targets.empty() &&
-      authored_audio_cues.empty() && authoredSession().is_null() &&
-      authored_variables.empty() && authored_components.empty() &&
-      authored_rules_v2.empty() && authored_hud.empty() &&
-      authored_gameplay_script.is_null() && authored_windows_build_profile.is_null() &&
-      authored_android_release_profile.is_null() && authoredGameIdentity().is_null() &&
-      input_map.empty()) {
+      authored_interaction_targets.empty() && authored_audio_cues.empty() &&
+      authoredSession().is_null() && authored_variables.empty() &&
+      authored_components.empty() && authored_rules_v2.empty() &&
+      authored_hud.empty() && authored_gameplay_script.is_null() &&
+      authored_windows_build_profile.is_null() &&
+      authored_android_release_profile.is_null() &&
+      authoredGameIdentity().is_null() && input_map.empty()) {
     return nullptr;
   }
   json design = {{"version", 1}};
@@ -165,11 +165,13 @@ void queueGameDesign(const json &design) {
   registry().autoEnableFromDesign(pending_design);
   authored_player_camera_mode = "auto";
   if (design.is_object() && design.contains("third_person_controller")) {
-    // Renamed 2026-12-08 (FIRST_PERSON_CONTROLLER.md F0). No silent fallback: the old
-    // key is ignored and reported so a stale project never runs a half-read controller.
-    SCENE_LOG_ERROR("[GameDesign] game_design.third_person_controller was renamed to "
-                    "character_controller (2026-12-08); run "
-                    "scripts/dev/migrate_character_controller.py on this project");
+    // Renamed 2026-12-08 (FIRST_PERSON_CONTROLLER.md F0). No silent fallback:
+    // the old key is ignored and reported so a stale project never runs a
+    // half-read controller.
+    SCENE_LOG_ERROR(
+        "[GameDesign] game_design.third_person_controller was renamed to "
+        "character_controller (2026-12-08); run "
+        "scripts/dev/migrate_character_controller.py on this project");
   }
   authored_controller = design.is_object()
                             ? design.value("character_controller", json())
@@ -407,10 +409,21 @@ bool setAuthoredInteractionTargets(SceneData &scene, const json &targets,
   }
   json canonical = json::array();
   std::unordered_set<std::string> objects;
+  // colliders is an include array, or {mode, include, exclude}. In all_static
+  // mode a door is a collider unless it is excluded, so the exclude list is
+  // what is checked.
   const auto found = authored_controller.find("colliders");
-  const auto *colliders =
-      found != authored_controller.end() && found->is_array() ? &*found
-                                                              : nullptr;
+  const json *colliders = nullptr;
+  bool colliders_all_static = false;
+  if (found != authored_controller.end() && found->is_array()) {
+    colliders = &*found;
+  } else if (found != authored_controller.end() && found->is_object()) {
+    const auto mode = found->find("mode");
+    colliders_all_static = mode != found->end() && mode->is_string() &&
+                           mode->get<std::string>() == "all_static";
+    const auto list = found->find(colliders_all_static ? "exclude" : "include");
+    colliders = list != found->end() && list->is_array() ? &*list : nullptr;
+  }
   for (const auto &target : targets) {
     if (!target.is_object() || !target.contains("object") ||
         !target.at("object").is_string() || !target.contains("type") ||
@@ -426,7 +439,10 @@ bool setAuthoredInteractionTargets(SceneData &scene, const json &targets,
     }
     for (auto it = target.begin(); it != target.end(); ++it) {
       if (it.key() != "object" && it.key() != "type" &&
-          it.key() != "open_yaw_degrees") {
+          it.key() != "open_yaw_degrees" && it.key() != "open_duration_s" &&
+          it.key() != "locked" && it.key() != "initially_open" &&
+          it.key() != "key_resource" && it.key() != "key_amount" &&
+          it.key() != "consume_key") {
         error = "unknown door setting: " + it.key();
         return false;
       }
@@ -441,9 +457,15 @@ bool setAuthoredInteractionTargets(SceneData &scene, const json &targets,
       error = "duplicate interaction target: " + object;
       return false;
     }
-    if (colliders && std::find(colliders->begin(), colliders->end(), object) !=
-                         colliders->end()) {
-      error = "door cannot be a static player collider: " + object;
+    const bool listed =
+        colliders && std::find(colliders->begin(), colliders->end(), object) !=
+                         colliders->end();
+    if (colliders_all_static ? !listed : listed) {
+      error =
+          (colliders_all_static ? "door must be in colliders.exclude when "
+                                  "colliders.mode is all_static: "
+                                : "door cannot be a static player collider: ") +
+          object;
       return false;
     }
     double yaw = 90.0;
@@ -456,8 +478,75 @@ bool setAuthoredInteractionTargets(SceneData &scene, const json &targets,
               "either direction";
       return false;
     }
-    canonical.push_back(
-        {{"object", object}, {"type", type}, {"open_yaw_degrees", yaw}});
+    bool has_open_duration = false;
+    double open_duration_s = 0.45;
+    if (target.contains("open_duration_s")) {
+      const auto &value = target.at("open_duration_s");
+      if (!value.is_number() || !std::isfinite(value.get<double>()) ||
+          value.get<double>() < 0.0 || value.get<double>() > 30.0) {
+        error = "door open_duration_s must be in [0, 30]";
+        return false;
+      }
+      open_duration_s = value.get<double>();
+      has_open_duration = true;
+    }
+    bool locked = false;
+    if (target.contains("locked")) {
+      if (!target.at("locked").is_boolean()) {
+        error = "door locked must be a boolean";
+        return false;
+      }
+      locked = target.at("locked").get<bool>();
+    }
+    bool initially_open = false;
+    if (target.contains("initially_open")) {
+      if (!target.at("initially_open").is_boolean()) {
+        error = "door initially_open must be a boolean";
+        return false;
+      }
+      initially_open = target.at("initially_open").get<bool>();
+    }
+    std::string key_resource;
+    if (target.contains("key_resource")) {
+      if (!target.at("key_resource").is_string()) {
+        error = "door key_resource must be a string";
+        return false;
+      }
+      key_resource = target.at("key_resource").get<std::string>();
+    }
+    double key_amount = 1.0;
+    if (target.contains("key_amount")) {
+      const auto &value = target.at("key_amount");
+      if (!value.is_number() || !std::isfinite(value.get<double>()) ||
+          value.get<double>() <= 0.0) {
+        error = "door key_amount must be a positive number";
+        return false;
+      }
+      key_amount = value.get<double>();
+    }
+    bool consume_key = false;
+    if (target.contains("consume_key")) {
+      if (!target.at("consume_key").is_boolean()) {
+        error = "door consume_key must be a boolean";
+        return false;
+      }
+      consume_key = target.at("consume_key").get<bool>();
+    }
+    json row = {{"object", object}, {"type", type}, {"open_yaw_degrees", yaw}};
+    if (has_open_duration)
+      row["open_duration_s"] = open_duration_s;
+    if (locked)
+      row["locked"] = true;
+    if (initially_open)
+      row["initially_open"] = true;
+    if (!key_resource.empty()) {
+      row["key_resource"] = key_resource;
+      if (key_amount != 1.0)
+        row["key_amount"] = key_amount;
+      if (consume_key)
+        row["consume_key"] = true;
+    }
+    canonical.push_back(std::move(row));
   }
   authored_interaction_targets = std::move(canonical);
   checked_interaction_geometry =
@@ -467,7 +556,7 @@ bool setAuthoredInteractionTargets(SceneData &scene, const json &targets,
 }
 
 bool setAuthoredCharacterController(SceneData &scene, const json &config,
-                                      std::string &error) {
+                                    std::string &error) {
   try {
     const auto profile = AppRuntime::parseCharacterControllerConfig(config);
     if (profile.enabled && !profile.character.empty()) {
@@ -500,6 +589,27 @@ bool setAuthoredCharacterController(SceneData &scene, const json &config,
       }
     }
     if (profile.enabled) {
+      const auto &flash = profile.first_person.view_model.flash_object;
+      if (profile.view == AppRuntime::CharacterView::FirstPerson &&
+          !flash.empty()) {
+        const auto *mesh = scene.getFlatNodeMesh(flash);
+        if (!mesh || !mesh->transform || !mesh->visible) {
+          throw std::invalid_argument(
+              "discharge object must be a visible flat mesh: " + flash);
+        }
+      }
+      if (profile.collider_mode == AppRuntime::ColliderMode::AllStatic) {
+        for (const auto &target : authored_interaction_targets) {
+          const std::string door = target.at("object").get<std::string>();
+          if (std::find(profile.collider_exclude.begin(),
+                        profile.collider_exclude.end(),
+                        door) == profile.collider_exclude.end()) {
+            throw std::invalid_argument("door must be in colliders.exclude "
+                                        "when colliders.mode is all_static: " +
+                                        door);
+          }
+        }
+      }
       for (const auto &collider : profile.colliders) {
         if (!scene.getFlatNodeMesh(collider)) {
           throw std::invalid_argument("flat collider not found: " + collider);
@@ -551,192 +661,205 @@ bool reconcileGameDesign(SceneData &scene) {
   return targets_changed;
 }
 
-const json &authoredGameplayScript() {
-    return authored_gameplay_script;
-}
+const json &authoredGameplayScript() { return authored_gameplay_script; }
 
 bool setAuthoredGameplayScript(const json &document, std::string &error) {
-    if (document.is_null()) {
-        script().clear();
-        script().setEnabled(true);
-        authored_gameplay_script = nullptr;
-        return true;
-    }
-    if (!document.is_object() || document.size() != 2 ||
-        !document.contains("source") || !document["source"].is_string() ||
-        !document.contains("enabled") || !document["enabled"].is_boolean()) {
-        error = "expected {source: string, enabled: boolean}";
-        return false;
-    }
-    const auto &source = document["source"].get_ref<const std::string &>();
-    if (source.empty()) {
-        script().clear();
-    } else if ((authored_gameplay_script.is_null() ||
-                authored_gameplay_script["source"] != source) &&
-               !script().loadSource(source, error)) {
-        return false;
-    }
-    script().setEnabled(document["enabled"].get<bool>());
-    authored_gameplay_script = document;
+  if (document.is_null()) {
+    script().clear();
+    script().setEnabled(true);
+    authored_gameplay_script = nullptr;
     return true;
+  }
+  if (!document.is_object() || document.size() != 2 ||
+      !document.contains("source") || !document["source"].is_string() ||
+      !document.contains("enabled") || !document["enabled"].is_boolean()) {
+    error = "expected {source: string, enabled: boolean}";
+    return false;
+  }
+  const auto &source = document["source"].get_ref<const std::string &>();
+  if (source.empty()) {
+    script().clear();
+  } else if ((authored_gameplay_script.is_null() ||
+              authored_gameplay_script["source"] != source) &&
+             !script().loadSource(source, error)) {
+    return false;
+  }
+  script().setEnabled(document["enabled"].get<bool>());
+  authored_gameplay_script = document;
+  return true;
 }
 
 const json &authoredWindowsBuildProfile() {
-    return authored_windows_build_profile;
+  return authored_windows_build_profile;
 }
 
 namespace {
 
-bool normalizeBuildScenes(const json &scenes, json &result, std::string &error) {
-    if (!scenes.is_array() || scenes.empty() || scenes.size() > 64) {
-        error = "scenes must contain 1–64 RTP paths, starting with the startup scene";
-        return false;
+bool normalizeBuildScenes(const json &scenes, json &result,
+                          std::string &error) {
+  if (!scenes.is_array() || scenes.empty() || scenes.size() > 64) {
+    error =
+        "scenes must contain 1–64 RTP paths, starting with the startup scene";
+    return false;
+  }
+  result = json::array();
+  std::unordered_set<std::string> unique;
+  for (const auto &entry : scenes) {
+    if (!entry.is_string()) {
+      error = "each scene must be a project-relative .rtp path";
+      return false;
     }
-    result = json::array();
-    std::unordered_set<std::string> unique;
-    for (const auto &entry : scenes) {
-        if (!entry.is_string()) {
-            error = "each scene must be a project-relative .rtp path";
-            return false;
-        }
-        auto path = entry.get<std::string>();
-        std::replace(path.begin(), path.end(), '\\', '/');
-        if (path.empty() || path.size() > 512 || path.front() == '/' ||
-            path.find_first_of(":*?\"<>|\r\n\t") != std::string::npos ||
-            path.find('\0') != std::string::npos) {
-            error = "invalid project-relative scene path: " + path;
-            return false;
-        }
-        const auto file = std::filesystem::path(
-            std::u8string(path.begin(), path.end())).lexically_normal();
-        const auto utf8 = file.generic_u8string();
-        std::string canonical(utf8.begin(), utf8.end());
-        std::string folded = canonical;
-        for (char &c : folded) {
-            if (c >= 'A' && c <= 'Z') {
-                c += 'a' - 'A';
-            }
-        }
-        if (folded.starts_with("../") || !folded.ends_with(".rtp") ||
-            !unique.insert(folded).second) {
-            error = "scene path must be unique and stay inside the project folder: " + path;
-            return false;
-        }
-        result.push_back(std::move(canonical));
+    auto path = entry.get<std::string>();
+    std::replace(path.begin(), path.end(), '\\', '/');
+    if (path.empty() || path.size() > 512 || path.front() == '/' ||
+        path.find_first_of(":*?\"<>|\r\n\t") != std::string::npos ||
+        path.find('\0') != std::string::npos) {
+      error = "invalid project-relative scene path: " + path;
+      return false;
     }
-    return true;
+    const auto file =
+        std::filesystem::path(std::u8string(path.begin(), path.end()))
+            .lexically_normal();
+    const auto utf8 = file.generic_u8string();
+    std::string canonical(utf8.begin(), utf8.end());
+    std::string folded = canonical;
+    for (char &c : folded) {
+      if (c >= 'A' && c <= 'Z') {
+        c += 'a' - 'A';
+      }
+    }
+    if (folded.starts_with("../") || !folded.ends_with(".rtp") ||
+        !unique.insert(folded).second) {
+      error = "scene path must be unique and stay inside the project folder: " +
+              path;
+      return false;
+    }
+    result.push_back(std::move(canonical));
+  }
+  return true;
 }
 
-bool buildText(const json &profile, const char *key, std::size_t max_length, std::string &error) {
-    const auto found = profile.find(key);
-    if (found != profile.end() && found->is_string()) {
-        const auto &value = found->get_ref<const std::string &>();
-        if (!value.empty() && value.size() <= max_length &&
-            std::none_of(value.begin(), value.end(), [](unsigned char c) { return c < 32; })) {
-            return true;
-        }
+bool buildText(const json &profile, const char *key, std::size_t max_length,
+               std::string &error) {
+  const auto found = profile.find(key);
+  if (found != profile.end() && found->is_string()) {
+    const auto &value = found->get_ref<const std::string &>();
+    if (!value.empty() && value.size() <= max_length &&
+        std::none_of(value.begin(), value.end(),
+                     [](unsigned char c) { return c < 32; })) {
+      return true;
     }
-    error = std::string(key) + " must contain 1–" + std::to_string(max_length) +
-            " bytes of printable text";
-    return false;
+  }
+  error = std::string(key) + " must contain 1–" + std::to_string(max_length) +
+          " bytes of printable text";
+  return false;
 }
 
 bool validAndroidId(std::string_view id) {
-    if (id.find('.') == std::string_view::npos) {
-        return false;
+  if (id.find('.') == std::string_view::npos) {
+    return false;
+  }
+  bool first = true;
+  for (const char c : id) {
+    const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    if (first ? !letter
+              : (!letter && c != '.' && c != '_' && (c < '0' || c > '9'))) {
+      return false;
     }
-    bool first = true;
-    for (const char c : id) {
-        const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-        if (first ? !letter : (!letter && c != '.' && c != '_' && (c < '0' || c > '9'))) {
-            return false;
-        }
-        first = c == '.';
-    }
-    return !first;
+    first = c == '.';
+  }
+  return !first;
 }
 
 } // namespace
 
 bool setAuthoredWindowsBuildProfile(const json &profile, std::string &error) {
-    if (profile.is_null()) {
-        authored_windows_build_profile = nullptr;
-        return true;
-    }
-    if (!profile.is_object() || profile.size() != 3 || !profile.contains("scenes")) {
-        error = "expected {title: string, version: string, scenes: array}";
-        return false;
-    }
-    if (!buildText(profile, "title", 128, error) || !buildText(profile, "version", 128, error)) {
-        return false;
-    }
-    json normalized = profile;
-    if (!normalizeBuildScenes(profile["scenes"], normalized["scenes"], error)) {
-        return false;
-    }
-    authored_windows_build_profile = std::move(normalized);
+  if (profile.is_null()) {
+    authored_windows_build_profile = nullptr;
     return true;
+  }
+  if (!profile.is_object() || profile.size() != 3 ||
+      !profile.contains("scenes")) {
+    error = "expected {title: string, version: string, scenes: array}";
+    return false;
+  }
+  if (!buildText(profile, "title", 128, error) ||
+      !buildText(profile, "version", 128, error)) {
+    return false;
+  }
+  json normalized = profile;
+  if (!normalizeBuildScenes(profile["scenes"], normalized["scenes"], error)) {
+    return false;
+  }
+  authored_windows_build_profile = std::move(normalized);
+  return true;
 }
 
 const json &authoredAndroidReleaseProfile() {
-    return authored_android_release_profile;
+  return authored_android_release_profile;
 }
 
-bool validateAndroidReleaseProfile(const json &profile, json &normalized, std::string &error) {
-    if (profile.is_null()) {
-        normalized = nullptr;
-        return true;
-    }
-    if (!profile.is_object() || profile.size() != 10 || !profile.contains("scenes") ||
-        !profile.contains("version_code") || !profile.contains("max_texture")) {
-        error = "expected Android release profile fields only; signing passwords are not stored";
-        return false;
-    }
-    if (!buildText(profile, "title", 128, error) ||
-        !buildText(profile, "application_id", 150, error) ||
-        !buildText(profile, "version_name", 128, error) ||
-        !buildText(profile, "format", 8, error) ||
-        !buildText(profile, "abi", 16, error) ||
-        !buildText(profile, "keystore", 1024, error) ||
-        !buildText(profile, "alias", 128, error)) {
-        return false;
-    }
-    if (!validAndroidId(profile["application_id"].get_ref<const std::string &>())) {
-        error = "application_id requires at least two dot-separated Android identifier segments";
-        return false;
-    }
-    const auto &version = profile["version_code"];
-    if (!version.is_number_integer() || version.get<double>() < 1 ||
-        version.get<double>() > 2100000000) {
-        error = "version_code must be an integer from 1 to 2100000000";
-        return false;
-    }
-    const auto &texture = profile["max_texture"];
-    if (!texture.is_number_integer() || texture.get<double>() < 32 ||
-        texture.get<double>() > 4096) {
-        error = "max_texture must be an integer from 32 to 4096";
-        return false;
-    }
-    const auto &format = profile["format"].get_ref<const std::string &>();
-    if (format != "apk" && format != "aab" && format != "both") {
-        error = "format must be apk, aab or both";
-        return false;
-    }
-    const auto &abi = profile["abi"].get_ref<const std::string &>();
-    if (abi != "arm64" && abi != "x86_64" && abi != "both") {
-        error = "abi must be arm64, x86_64 or both";
-        return false;
-    }
-    json staged = profile;
-    if (!normalizeBuildScenes(profile["scenes"], staged["scenes"], error)) {
-        return false;
-    }
-    normalized = std::move(staged);
+bool validateAndroidReleaseProfile(const json &profile, json &normalized,
+                                   std::string &error) {
+  if (profile.is_null()) {
+    normalized = nullptr;
     return true;
+  }
+  if (!profile.is_object() || profile.size() != 10 ||
+      !profile.contains("scenes") || !profile.contains("version_code") ||
+      !profile.contains("max_texture")) {
+    error = "expected Android release profile fields only; signing passwords "
+            "are not stored";
+    return false;
+  }
+  if (!buildText(profile, "title", 128, error) ||
+      !buildText(profile, "application_id", 150, error) ||
+      !buildText(profile, "version_name", 128, error) ||
+      !buildText(profile, "format", 8, error) ||
+      !buildText(profile, "abi", 16, error) ||
+      !buildText(profile, "keystore", 1024, error) ||
+      !buildText(profile, "alias", 128, error)) {
+    return false;
+  }
+  if (!validAndroidId(
+          profile["application_id"].get_ref<const std::string &>())) {
+    error = "application_id requires at least two dot-separated Android "
+            "identifier segments";
+    return false;
+  }
+  const auto &version = profile["version_code"];
+  if (!version.is_number_integer() || version.get<double>() < 1 ||
+      version.get<double>() > 2100000000) {
+    error = "version_code must be an integer from 1 to 2100000000";
+    return false;
+  }
+  const auto &texture = profile["max_texture"];
+  if (!texture.is_number_integer() || texture.get<double>() < 32 ||
+      texture.get<double>() > 4096) {
+    error = "max_texture must be an integer from 32 to 4096";
+    return false;
+  }
+  const auto &format = profile["format"].get_ref<const std::string &>();
+  if (format != "apk" && format != "aab" && format != "both") {
+    error = "format must be apk, aab or both";
+    return false;
+  }
+  const auto &abi = profile["abi"].get_ref<const std::string &>();
+  if (abi != "arm64" && abi != "x86_64" && abi != "both") {
+    error = "abi must be arm64, x86_64 or both";
+    return false;
+  }
+  json staged = profile;
+  if (!normalizeBuildScenes(profile["scenes"], staged["scenes"], error)) {
+    return false;
+  }
+  normalized = std::move(staged);
+  return true;
 }
 
 bool setAuthoredAndroidReleaseProfile(const json &profile, std::string &error) {
-    return validateAndroidReleaseProfile(profile, authored_android_release_profile, error);
+  return validateAndroidReleaseProfile(profile,
+                                       authored_android_release_profile, error);
 }
 
 void tickGameDesign(SceneData &scene) {
@@ -805,13 +928,15 @@ void tickGameDesign(SceneData &scene) {
   }
   if (design.contains("windows_build_profile")) {
     std::string error;
-    if (!setAuthoredWindowsBuildProfile(design.at("windows_build_profile"), error)) {
+    if (!setAuthoredWindowsBuildProfile(design.at("windows_build_profile"),
+                                        error)) {
       note("windows_build_profile: " + error);
     }
   }
   if (design.contains("android_release_profile")) {
     std::string error;
-    if (!setAuthoredAndroidReleaseProfile(design.at("android_release_profile"), error)) {
+    if (!setAuthoredAndroidReleaseProfile(design.at("android_release_profile"),
+                                          error)) {
       note("android_release_profile: " + error);
     }
   }

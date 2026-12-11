@@ -19,9 +19,19 @@
 //   Dormant - Asleep + the domain's GPU grid buffers released.
 // Sleeping time is never caught up with a big step on wake.
 //
-// v1 limits: max_active_domains is enforced (priority, then distance);
-// sim_budget_ms is only REPORTED (over_budget flag against the host wall time
-// of the last "simulation.timeline" perf section), never enforced.
+// Limits: max_active_domains is enforced (priority, then distance).
+//
+// O7 live budget. sim_budget_ms is ENFORCED while a live runtime runs and
+// budget_enforce is on (default on; sim_budget_ms <= 0 means unlimited = off).
+// Measured cost per sim step = host wall time of the "simulation.timeline" perf
+// section + "simulation.compute_submit" (CPU wall time; GPU kernel timing is NOT
+// read because enabling it makes submits synchronous). A short sliding window of
+// samples decides: mean above budget puts one more domain to sleep (lowest
+// priority, then farthest from the focus, first); mean below 60% of the budget
+// for a hold period wakes one back. budget_exempt domains and explicit wake pins
+// are never slept; at least one domain stays awake. Per-domain max_lifetime_s
+// freezes a domain after that many ACTIVE seconds (optionally releasing its GPU
+// buffers); max_active_gas_domains caps simultaneously stepping gas domains.
 
 #include "json.hpp"
 #include "Vec3.h"
@@ -71,7 +81,9 @@ bool gpuResidentEnabled();
 
 // Runtime config. Fields (all optional on set; the reply is always the full
 // config): max_active_domains (0 = unlimited), sim_budget_ms (0 = unlimited),
-// pressure_check_interval (0 = auto, 1..64 = iterations between checks).
+// pressure_check_interval (0 = auto, 1..64 = iterations between checks),
+// budget_enforce (bool, default true; effective only when sim_budget_ms > 0),
+// max_active_gas_domains (0 = unlimited).
 // G1b extends this same pair of functions (sim_hz, max_steps_per_tick): add
 // the field to configJson() and applyConfig(), nothing else changes.
 nlohmann::json configJson();

@@ -310,6 +310,8 @@ void ensureJoltRegistered() {
         JPH_IF_ENABLE_ASSERTS(JPH::AssertFailed = AssertFailedImpl;)
         JPH::Factory::sInstance = new JPH::Factory();
         JPH::RegisterTypes();
+        TraceImpl("Physics version %d.%d.%d",
+                  JPH_VERSION_MAJOR, JPH_VERSION_MINOR, JPH_VERSION_PATCH);
     }
 }
 
@@ -1521,6 +1523,93 @@ JPH::ShapeRefC makeCharacterCapsule(float radius, float height) {
     const JPH::ShapeSettings::ShapeResult result = shape_settings.Create();
     return result.HasError() ? JPH::ShapeRefC() : result.Get();
 }
+
+class CharacterPushContacts final : public JPH::CharacterContactListener {
+public:
+    CharacterPushContacts(const JPH::BodyLockInterface& bodies,
+                          JPH::Vec3Arg desired_horizontal, float step_height,
+                          const JPH::BodyID& support_body, JPH::Vec3& stair_step_up)
+        : bodies_(bodies), desired_horizontal_(desired_horizontal), step_height_(step_height),
+          support_body_(support_body), stair_step_up_(stair_step_up) {}
+
+    bool blocksStairStep(const JPH::CharacterVirtual& character) const {
+        for (const auto& contact : character.GetActiveContacts()) {
+            if (isPushObstacle(character, contact)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void OnContactAdded(const JPH::CharacterVirtual* character,
+                        const JPH::CharacterContact& contact,
+                        JPH::CharacterContactSettings& settings) override {
+        if (isPushObstacle(*character, contact)) {
+            // A prop can receive a push without its tumbling flank carrying the walker.
+            settings.mCanPushCharacter = false;
+            // ExtendedUpdate solves ordinary contacts before reading this step-up vector.
+            // Veto stair assist even when this prop first touches the character in this step.
+            stair_step_up_ = JPH::Vec3::sZero();
+        }
+    }
+
+    void OnContactPersisted(const JPH::CharacterVirtual* character,
+                            const JPH::CharacterContact& contact,
+                            JPH::CharacterContactSettings& settings) override {
+        OnContactAdded(character, contact, settings);
+    }
+
+    void OnContactSolve(const JPH::CharacterVirtual* character, const JPH::BodyID& body,
+                        const JPH::SubShapeID&, JPH::RVec3Arg, JPH::Vec3Arg normal,
+                        JPH::Vec3Arg, const JPH::PhysicsMaterial*, JPH::Vec3Arg incoming,
+                        JPH::Vec3& solved) override {
+        const JPH::Vec3 up = character->GetUp();
+        const float extra_up = solved.Dot(up) - (std::max)(0.0f, incoming.Dot(up));
+        if (extra_up <= 0.0f || !isPushObstacle(*character, body, normal)) {
+            return;
+        }
+
+        // Sliding on a tilted face can turn forward movement into ascent even with
+        // a stationary contact. Remove that ascent and keep the result outside the face.
+        solved -= up * extra_up;
+        const JPH::Vec3 lateral_normal = normal - up * normal.Dot(up);
+        const float lateral_sq = lateral_normal.LengthSq();
+        const float into_face = solved.Dot(normal);
+        if (into_face < 0.0f && lateral_sq > 1.0e-8f) {
+            solved -= lateral_normal * (into_face / lateral_sq);
+        }
+    }
+
+private:
+    bool isPushObstacle(const JPH::CharacterVirtual& character,
+                        const JPH::CharacterContact& contact) const {
+        return contact.mMotionTypeB == JPH::EMotionType::Dynamic &&
+               !contact.mIsSensorB && !contact.mWasDiscarded &&
+               isPushObstacle(character, contact.mBodyB, contact.mContactNormal);
+    }
+
+    bool isPushObstacle(const JPH::CharacterVirtual& character, const JPH::BodyID& body,
+                        JPH::Vec3Arg normal) const {
+        if (body.IsInvalid() || body == support_body_ ||
+            normal.Dot(desired_horizontal_) >= -1.0e-5f) {
+            return false;
+        }
+        const JPH::BodyLockRead lock(bodies_, body);
+        if (!lock.Succeeded() || !lock.GetBody().IsDynamic()) {
+            return false;
+        }
+        const JPH::Vec3 up = character.GetUp();
+        const auto& bounds = lock.GetBody().GetWorldSpaceBounds();
+        const auto top_delta = JPH::RVec3(bounds.GetSupport(up)) - character.GetPosition();
+        return JPH::Vec3(top_delta).Dot(up) > step_height_ + character.GetCharacterPadding();
+    }
+
+    const JPH::BodyLockInterface& bodies_;
+    JPH::Vec3 desired_horizontal_;
+    float step_height_;
+    JPH::BodyID support_body_;
+    JPH::Vec3& stair_step_up_;
+};
 } // namespace
 
 JoltCharacterHandle JoltWorld::createCharacter(const JoltCharacterDesc& desc) {
@@ -1607,11 +1696,26 @@ bool JoltWorld::stepCharacter(JoltCharacterHandle handle, float dt, const JoltCh
 
     JPH::CharacterVirtual::ExtendedUpdateSettings update_settings;
     update_settings.mStickToFloorStepDown = -up * (std::max)(0.0f, step.stick_to_floor);
-    update_settings.mWalkStairsStepUp = up * (std::max)(0.0f, step.walk_stairs);
+    const float step_height = (std::max)(0.0f, step.walk_stairs);
+    update_settings.mWalkStairsStepUp = up * step_height;
+    CharacterPushContacts push_contacts(impl_->physics_system->GetBodyLockInterface(),
+                                        horizontal, step_height, ch->GetGroundBodyID(),
+                                        update_settings.mWalkStairsStepUp);
+    const bool pushing = grounded && !jumped && horizontal.LengthSq() > 1.0e-8f;
+    const bool use_push_listener = pushing && ch->GetListener() == nullptr;
+    if (pushing && step_height > 0.0f && push_contacts.blocksStairStep(*ch)) {
+        update_settings.mWalkStairsStepUp = JPH::Vec3::sZero();
+    }
+    if (use_push_listener) {
+        ch->SetListener(&push_contacts);
+    }
     const IgnoreSensorObjectLayerFilter ignore_sensors;
     ch->ExtendedUpdate(dt, gravity, update_settings, JPH::BroadPhaseLayerFilter(),
                        ignore_sensors, JPH::BodyFilter(), JPH::ShapeFilter(),
                        *impl_->temp_allocator);
+    if (use_push_listener) {
+        ch->SetListener(nullptr);
+    }
 
     const auto ground = ch->GetGroundState();
     out.feet = toRT(ch->GetPosition());

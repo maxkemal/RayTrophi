@@ -13,6 +13,7 @@
 #include "Vec3.h"
 #include "imgui.h"
 #include "json.hpp"
+#include "scene_data.h"
 
 #include <algorithm>
 #include <array>
@@ -94,6 +95,36 @@ struct HealthDraft {
     std::string on_death_event = "entity.died";
 };
 
+// Mirrors the core resource parser rules (Game/GameComponents.cpp validResourceName).
+constexpr size_t kMaxResourceRows = 32;
+constexpr float kResourceUiLimit = 1.0e9f;
+
+struct ResourceRowDraft {
+    std::string name;
+    float current = 100.0f;
+    float max = 100.0f; // 0 = unbounded
+    float regen_per_s = 0.0f;
+};
+
+struct ResourcesDraft {
+    bool present = false;
+    std::vector<ResourceRowDraft> rows;
+};
+
+bool validResourceNameUi(const std::string& name) {
+    if (name.empty() || name.size() > 48) {
+        return false;
+    }
+    for (const char c : name) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                        (c >= '0' && c <= '9') || c == '_';
+        if (!ok) {
+            return false;
+        }
+    }
+    return !(name.size() > 4 && name.compare(name.size() - 4, 4, "_max") == 0);
+}
+
 struct TagsDraft {
     bool present = false;
     std::vector<std::string> items;
@@ -134,6 +165,8 @@ struct EntityDraft {
     TriggerVolumeDraft trigger_volume;
     MoverDraft mover;
     HealthDraft health;
+    ResourcesDraft resources;
+    bool resources_pinned = false;
     NpcAgentDraft npc_agent;
     TagsDraft tags;
     bool tags_pinned = false;
@@ -360,6 +393,24 @@ void loadDraftFromJson(EntityDraft& d, const Json& c) {
         }
     }
 
+    d.resources.rows.clear();
+    if (d.baseline.contains("resources") && d.baseline["resources"].is_object()) {
+        for (auto it = d.baseline["resources"].begin(); it != d.baseline["resources"].end(); ++it) {
+            if (!it.value().is_object()) {
+                continue;
+            }
+            ResourceRowDraft row;
+            row.name = it.key();
+            row.max = it.value().value("max", 0.0f);
+            row.current = it.value().contains("current")
+                ? it.value().value("current", row.max)
+                : row.max;
+            row.regen_per_s = it.value().value("regen_per_s", 0.0f);
+            d.resources.rows.push_back(std::move(row));
+        }
+    }
+    d.resources.present = !d.resources.rows.empty() || d.resources_pinned;
+
     d.tags.items.clear();
     if (d.baseline.contains("tags") && d.baseline["tags"].is_array()) {
         for (const auto& tag : d.baseline["tags"]) {
@@ -474,6 +525,31 @@ Json buildJsonFromDraft(const EntityDraft& d) {
         obj["health"] = std::move(j);
     }
 
+    if (d.resources.present && !d.resources.rows.empty()) {
+        // Invalid / duplicate rows are never written; the card shows why.
+        Json res = Json::object();
+        for (const auto& row : d.resources.rows) {
+            if (!validResourceNameUi(row.name) || res.contains(row.name)) {
+                continue;
+            }
+            const float mx = std::clamp(row.max, 0.0f, kResourceUiLimit);
+            float cur = std::clamp(row.current, 0.0f, kResourceUiLimit);
+            if (mx > 0.0f) {
+                cur = (std::min)(cur, mx);
+            }
+            Json j = Json::object();
+            j["current"] = cur;
+            j["max"] = mx;
+            if (row.regen_per_s != 0.0f) {
+                j["regen_per_s"] = std::clamp(row.regen_per_s, -kResourceUiLimit, kResourceUiLimit);
+            }
+            res[row.name] = std::move(j);
+        }
+        if (!res.empty()) {
+            obj["resources"] = std::move(res);
+        }
+    }
+
     if (d.npc_agent.present) {
         Json j = Json::object();
         j["enabled"] = true;
@@ -556,6 +632,15 @@ void initDefaultMover(EntityDraft& d, const TriangleMesh* mesh) {
 void initDefaultHealth(EntityDraft& d) {
     d.health = HealthDraft{};
     d.health.present = true;
+}
+
+void initDefaultResources(EntityDraft& d) {
+    d.resources = ResourcesDraft{};
+    d.resources.present = true;
+    d.resources_pinned = true;
+    ResourceRowDraft row;
+    row.name = "energy";
+    d.resources.rows.push_back(std::move(row));
 }
 
 void initDefaultTags(EntityDraft& d) {
@@ -1196,6 +1281,113 @@ void drawHealthCard(EntityDraft& d,
     UI::Authoring::endCard();
 }
 
+void drawResourcesCard(EntityDraft& d, const UI::Authoring::ThemeTokens& t, bool& commitNow) {
+    char badgeBuf[32];
+    std::snprintf(badgeBuf, sizeof(badgeBuf), "%zu", d.resources.rows.size());
+
+    UI::Authoring::CardOptions opts;
+    opts.badge = badgeBuf;
+    opts.badge_color = t.accent;
+    opts.tooltip = "Named numeric pools (ammo, energy, stamina...) driven by rule actions "
+                   "resource.add / resource.set / resource.transfer and HUD bindings.";
+
+    if (!UI::Authoring::beginCard("card_resources", "Resources", opts)) {
+        return;
+    }
+
+    auto trackContinuous = [&](bool changed) {
+        if (changed) {
+            d.pending_drag = true;
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) {
+            commitNow = true;
+        }
+    };
+
+    int removeIdx = -1;
+    for (size_t i = 0; i < d.resources.rows.size(); ++i) {
+        ResourceRowDraft& row = d.resources.rows[i];
+        ImGui::PushID(static_cast<int>(i));
+
+        trackContinuous(UI::Authoring::textRow(
+            "name", "Name", row.name, "resource_name",
+            {"Letters, digits and '_' only; must not end in '_max'."}
+        ));
+
+        const char* problem = nullptr;
+        if (!validResourceNameUi(row.name)) {
+            problem = "Invalid name (use [A-Za-z0-9_], up to 48 chars, not ending in '_max'). Row is not saved.";
+        } else {
+            for (size_t k = 0; k < d.resources.rows.size(); ++k) {
+                if (k != i && d.resources.rows[k].name == row.name) {
+                    problem = "Duplicate resource name. Row is not saved.";
+                    break;
+                }
+            }
+        }
+        if (problem) {
+            ImGui::TextColored(t.error, "%s", problem);
+        }
+
+        trackContinuous(UI::Authoring::floatRow(
+            "current", "Current", &row.current, 1.0f, 0.0f, kResourceUiLimit, "%.1f",
+            {"Starting value (clamped to Max when Max > 0)."}
+        ));
+        trackContinuous(UI::Authoring::floatRow(
+            "max", "Max", &row.max, 1.0f, 0.0f, kResourceUiLimit, "%.1f",
+            {"Upper bound. 0 means unbounded."}
+        ));
+        trackContinuous(UI::Authoring::floatRow(
+            "regen", "Regen", &row.regen_per_s, 0.1f, -kResourceUiLimit, kResourceUiLimit, "%.2f",
+            {"Change per second (negative drains).", "/s"}
+        ));
+
+        if (ImGui::Button("Remove Row##rm_resource_row")) {
+            removeIdx = static_cast<int>(i);
+        }
+        ImGui::Separator();
+        ImGui::PopID();
+    }
+
+    if (removeIdx >= 0) {
+        d.resources.rows.erase(d.resources.rows.begin() + removeIdx);
+        commitNow = true;
+    }
+
+    ImGui::BeginDisabled(d.resources.rows.size() >= kMaxResourceRows);
+    if (ImGui::Button("+ Add Resource##add_resource", ImVec2(-1.0f, t.row_height))) {
+        ResourceRowDraft row;
+        std::string base = "resource";
+        int n = static_cast<int>(d.resources.rows.size()) + 1;
+        std::string candidate = base + std::to_string(n);
+        auto taken = [&](const std::string& s) {
+            for (const auto& r : d.resources.rows) {
+                if (r.name == s) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        while (taken(candidate)) {
+            candidate = base + std::to_string(++n);
+        }
+        row.name = candidate;
+        d.resources.rows.push_back(std::move(row));
+        commitNow = true;
+    }
+    ImGui::EndDisabled();
+
+    ImGui::Spacing();
+    if (drawRemoveComponentButton("rm_resources", t)) {
+        d.resources.rows.clear();
+        d.resources.present = false;
+        d.resources_pinned = false;
+        commitNow = true;
+    }
+
+    UI::Authoring::endCard();
+}
+
 void drawTagsCard(EntityDraft& d, const UI::Authoring::ThemeTokens& t, bool& commitNow) {
     char badgeBuf[32];
     std::snprintf(badgeBuf, sizeof(badgeBuf), "%zu", d.tags.items.size());
@@ -1309,6 +1501,8 @@ void draw() {
     static EntityDraft draft;
     static std::string workspaceError;
     static int workspaceModeIndex = 4;
+    static std::string entityOverride;
+    static std::string pickerProject;
 
     const UI::Authoring::ThemeTokens t = UI::Authoring::tokens();
 
@@ -1342,21 +1536,9 @@ void draw() {
     ImGui::Spacing();
 
     const auto* context = rtapi::boundContext();
-    if (!context || !context->selection.hasSelection() ||
-        !context->selection.selected.mesh_object) {
-        draft.entity.clear();
-        draft.error.clear();
-        draft.pending_drag = false;
-        draft.tags_pinned = false;
-        UI::Authoring::validationBanner(
-            UI::Authoring::Severity::Info,
-            "Select a mesh entity in the scene to inspect and author gameplay components."
-        );
+    if (!context) {
         return;
     }
-
-    const std::string& name = context->selection.selected.name;
-    const TriangleMesh* selectedMesh = context->selection.selected.mesh_object.get();
 
     Json status;
     const auto read = rtapi::gameComponentsCommand("authored.status", Json::object(), status);
@@ -1368,6 +1550,50 @@ void draw() {
     const Json entitiesObj = status.contains("entities") && status["entities"].is_object()
         ? status["entities"]
         : Json::object();
+    if (pickerProject != context->active_model_path || !entitiesObj.contains(entityOverride)) {
+        pickerProject = context->active_model_path;
+        entityOverride.clear();
+    }
+
+    if (!entitiesObj.empty()) {
+        ImGui::TextUnformatted("Gameplay entity");
+        ImGui::SetNextItemWidth(-1.0f);
+        const char* label = entityOverride.empty() ? "Scene selection" : entityOverride.c_str();
+        if (ImGui::BeginCombo("##component_entity", label, ImGuiComboFlags_HeightRegular)) {
+            if (ImGui::Selectable("Scene selection", entityOverride.empty())) {
+                entityOverride.clear();
+            }
+            if (entityOverride.empty()) {
+                ImGui::SetItemDefaultFocus();
+            }
+            for (auto entity = entitiesObj.begin(); entity != entitiesObj.end(); ++entity) {
+                const bool selected = entityOverride == entity.key();
+                if (ImGui::Selectable(entity.key().c_str(), selected)) {
+                    entityOverride = entity.key();
+                }
+                if (selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
+        }
+    }
+
+    const auto& selection = context->selection.selected;
+    const bool hasMesh = context->selection.hasSelection() && selection.mesh_object;
+    const std::string name = entityOverride.empty() && hasMesh ? selection.name : entityOverride;
+    if (name.empty()) {
+        draft.entity.clear();
+        draft.error.clear();
+        draft.pending_drag = false;
+        draft.tags_pinned = false;
+        UI::Authoring::validationBanner(UI::Authoring::Severity::Info,
+            "Choose an authored entity or select a mesh in the scene.");
+        return;
+    }
+    const TriangleMesh* selectedMesh = hasMesh && selection.name == name
+        ? selection.mesh_object.get()
+        : context->scene.getFlatNodeMesh(name);
     const Json components = entitiesObj.value(name, Json::object());
 
     const bool selectionChanged =
@@ -1378,6 +1604,7 @@ void draw() {
         draft.error.clear();
         draft.pending_drag = false;
         draft.tags_pinned = false;
+        draft.resources_pinned = false;
         draft.tags.new_tag.clear();
         loadDraftFromJson(draft, components);
     } else if (!draft.pending_drag && draft.error.empty() && draft.baseline != components) {
@@ -1389,6 +1616,7 @@ void draw() {
         static_cast<size_t>(draft.trigger_volume.present) +
         static_cast<size_t>(draft.mover.present) +
         static_cast<size_t>(draft.health.present) +
+        static_cast<size_t>(draft.resources.present) +
         static_cast<size_t>(draft.npc_agent.present) +
         static_cast<size_t>(draft.tags.present);
 
@@ -1424,6 +1652,7 @@ void draw() {
             draft.error.clear();
             draft.pending_drag = false;
             draft.tags_pinned = false;
+            draft.resources_pinned = false;
             loadDraftFromJson(draft, components);
         }
     }
@@ -1469,6 +1698,9 @@ void draw() {
         if (draft.health.present) {
             drawHealthCard(draft, events, t, commitNow);
         }
+        if (draft.resources.present) {
+            drawResourcesCard(draft, t, commitNow);
+        }
         if (draft.npc_agent.present) {
             drawNpcAgentCard(draft, selectedMesh, events, t, commitNow);
         }
@@ -1482,6 +1714,7 @@ void draw() {
         draft.trigger_volume.present &&
         draft.mover.present &&
         draft.health.present &&
+        draft.resources.present &&
         draft.npc_agent.present &&
         draft.tags.present;
 
@@ -1519,6 +1752,10 @@ void draw() {
         }
         if (!draft.health.present && ImGui::Selectable("Health")) {
             initDefaultHealth(draft);
+            commitNow = true;
+        }
+        if (!draft.resources.present && ImGui::Selectable("Resources")) {
+            initDefaultResources(draft);
             commitNow = true;
         }
         if (!draft.tags.present && ImGui::Selectable("Tags")) {

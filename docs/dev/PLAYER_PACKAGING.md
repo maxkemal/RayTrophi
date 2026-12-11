@@ -170,8 +170,8 @@ Açık ikili başka bir çalışma ağacında derlendiyse `-ReleaseDir` ile o a�
 Kamera düğümü, Python köprüsü ve modeller ayrı yerel dağıtımlarda kalır.
 
 Yerel paket `dist/RayTrophiPlayer/` ve `dist/RayTrophiPlayer.zip` yollarını
-kullanır. `-Local` tek başına Gizli Oyuncaklar sahnesini, sahne seslerini ve
-taşınabilir kamera köprüsünü paketler. Başka bir oyun için `-Local -Scenes`
+kullanır. `-Local` tek başına Gizli Resimler ve Balon Bahçesi sahnelerini,
+sahne seslerini ve taşınabilir kamera köprüsünü paketler. Başka bir oyun için `-Local -Scenes`
 kullanın. Studio'nun oyun paketleme profilleri de yerel yolu kullanır.
 `-NoSceneAudio` ve `-NoPerception` yerel paket için eksiltilmiş çıktılar sağlar.
 

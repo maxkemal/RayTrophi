@@ -138,6 +138,92 @@ vec3 nishitaSky(vec3 d) {
     return sky;
 }
 
+// Integer-domain hash: completely seamless across negative/positive axes.
+float cloudHash21(ivec2 cell) {
+    uvec2 q = uvec2(cell) * uvec2(1597334673u, 3812015801u);
+    uint n = (q.x ^ q.y) * 1597334673u;
+    n ^= n >> 15u;
+    n *= 2246822519u;
+    n ^= n >> 13u;
+    return float(n & 0x00FFFFFFu) * (1.0 / 16777216.0);
+}
+
+float cloudNoise(vec2 p) {
+    vec2 fl = floor(p);
+    ivec2 i = ivec2(fl);
+    vec2 f = p - fl;
+    // Quintic C2 interpolation avoids grid creases at all view angles.
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = cloudHash21(i);
+    float b = cloudHash21(i + ivec2(1, 0));
+    float c = cloudHash21(i + ivec2(0, 1));
+    float d = cloudHash21(i + ivec2(1, 1));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float cloudFbm(vec2 p) {
+    const mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    float v = 0.0;
+    float a = 0.52;
+    for (int i = 0; i < 4; ++i) {
+        v += a * cloudNoise(p);
+        p = rot * p * 2.03 + vec2(19.3, 37.1);
+        a *= 0.49;
+    }
+    return v;
+}
+
+// Lightweight stylized 2D dome clouds for physical sky when volumetric clouds
+// are off. Runs only on Early-Z visible sky pixels (zero extra passes/VRAM).
+vec3 compositeStylizedDomeClouds(vec3 sky, vec3 d) {
+    if (d.y <= 0.01) return sky;
+
+    // Smooth spherical-shell projection (no singularity or harsh cutoff near horizon).
+    float invH = 1.0 / (d.y + sqrt(d.y * d.y + 0.14));
+    vec2 domeUv = d.xz * invH;
+
+    float t = pc.lightDir1.x;
+    vec2 wind = vec2(0.014, 0.006) * t;
+    vec2 p = domeUv * 1.15 + wind + vec2(2.4, -1.7);
+
+    // Gentle domain warp for organic, rounded cumulus silhouettes.
+    vec2 warp = vec2(
+        cloudNoise(p * 0.65 + vec2(3.1, 1.4) + wind * 0.35),
+        cloudNoise(p * 0.65 + vec2(-2.7, 5.2) + wind * 0.35)
+    ) - 0.5;
+    vec2 pw = p + warp * 0.48;
+
+    float macro = cloudFbm(pw);
+    float puffs = cloudNoise(pw * 2.6 + wind * 0.45 + vec2(7.3, -4.1));
+    float field = macro * 0.78 + puffs * 0.22;
+
+    float coverage = 0.50;
+    float density = smoothstep(coverage, coverage + 0.22, field);
+    if (density <= 0.001) return sky;
+
+    // Broad, smooth horizon fade so clouds dissolve cleanly into sky haze.
+    float horizonFade = smoothstep(0.01, 0.28, d.y);
+    float alpha = clamp(density * 0.92 * horizonFade, 0.0, 0.92);
+
+    vec3 sunDir = dot(worldSun.xyz, worldSun.xyz) > 1e-8
+        ? normalize(worldSun.xyz) : vec3(0.0, 1.0, 0.0);
+    // Single directional offset sample gives sunlit fluffy tops & soft shaded bases.
+    vec2 sunStep = normalize(sunDir.xz + vec2(1e-4, 0.0)) * 0.18;
+    float sunSample = cloudFbm(pw + sunStep);
+    float litSlope = clamp((macro - sunSample) * 2.6 + 0.60, 0.0, 1.0);
+
+    float mu = dot(d, sunDir);
+    float silver = pow(max(mu, 0.0), 6.0) * (1.0 - density * 0.55) * 0.32;
+
+    float skyScale = max(worldParams.z * 0.095, 0.25);
+    float sunLift = clamp(sunDir.y * 1.4 + 0.25, 0.15, 1.0);
+    vec3 warmSun = vec3(1.05, 1.01, 0.96) * skyScale * sunLift;
+    vec3 coolShade = mix(sky * 0.84, vec3(0.64, 0.74, 0.88) * skyScale * sunLift, 0.55);
+
+    vec3 cloudColor = mix(coolShade, warmSun, litSlope) + warmSun * silver;
+    return mix(sky, cloudColor, alpha);
+}
+
 void main() {
     float tanHalfFov = max(pc.lightDir0.w, 0.001);
     vec3 viewDir = normalize(vec3(vNdc.x * max(pc.cameraPos.w, 0.001) * tanHalfFov,
@@ -152,6 +238,8 @@ void main() {
         if (pc.materialMeta.x == 1u) {
             vec4 c = texture(cloudLayer, vNdc * 0.5 + 0.5);
             sky = sky * c.a + c.rgb;
+        } else if ((sceneFlags & 256u) == 0u) {
+            sky = compositeStylizedDomeClouds(sky, d);
         }
     }
     else

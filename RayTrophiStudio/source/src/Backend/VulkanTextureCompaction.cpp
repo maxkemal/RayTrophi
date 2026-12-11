@@ -54,9 +54,11 @@ void VulkanBackendAdapter::compactMaterialTexturesLocked() {
     const Backend::MaterialTextureStorage::CompactionReport report =
         m_textureStorage->compact(*m_device, m_uploadedImages, makeSampler,
                                   [this](int64_t id) {
-                                      // The world environment is bound to RT/viewport env
-                                      // slots outside the material table; keep it standalone.
-                                      return id == m_envTexID;
+                                      // World and preview environment maps are bound to
+                                      // standalone env slots outside the material table.
+                                      return id == m_envTexID ||
+                                             id == m_interactiveViewport.envMapStudioID ||
+                                             id == m_interactiveViewport.envMapOutdoorID;
                                   });
 
     SCENE_LOG_INFO("[TexturePages] compaction result=" + std::to_string(report.result) +
@@ -87,11 +89,20 @@ void VulkanBackendAdapter::compactMaterialTexturesLocked() {
                                                   m_interactiveViewport.materialPreviewDescSet,
                                                   1, 29);
     }
+    const uint64_t genBeforeCompaction = m_textureCacheGeneration;
     ++m_textureCacheGeneration;
-    // The preview set was rewritten above against this generation: stamp it so
-    // the stale-set tripwire (renderInteractiveViewportImpl) does not rebuild it
-    // again or report a purge that did not happen.
-    if (previewSetRewritten) {
+    // Only stamp the preview descriptor set as fresh if it was already at
+    // genBeforeCompaction (i.e. no prior texture purge invalidated binding 2
+    // env/matcap views) and its standalone env maps are still live. Otherwise
+    // leave the mismatch intact so renderInteractiveViewportImpl rebuilds the
+    // descriptor set cleanly before drawing.
+    const bool envSlotsAlive =
+        (m_interactiveViewport.envMapStudioID == 0 ||
+         m_uploadedImages.count(m_interactiveViewport.envMapStudioID) > 0) &&
+        (m_interactiveViewport.envMapOutdoorID == 0 ||
+         m_uploadedImages.count(m_interactiveViewport.envMapOutdoorID) > 0);
+    if (previewSetRewritten && envSlotsAlive &&
+        m_interactiveViewport.materialPreviewDescSetTextureGeneration == genBeforeCompaction) {
         m_interactiveViewport.materialPreviewDescSetTextureGeneration = m_textureCacheGeneration;
     }
     m_interactiveViewport.dirty = true;

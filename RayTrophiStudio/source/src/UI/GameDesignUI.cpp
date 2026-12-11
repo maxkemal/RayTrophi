@@ -8,8 +8,16 @@
 #include "Audio/AudioService.h"
 #include "Audio/AudioSynthesis.h"
 #include "Core/PlayerCharacterController.h"
+#include "Game/GameEffects.h"
+#include "Game/GameDesign.h"
+#include "Game/GameEvents.h"
+#include "Game/GamePools.h"
+#include "Game/GameRuntime.h"
+#include "ProjectManager.h"
 #include "UI/AudioSourceLabel.h"
 #include "UI/AuthoringKit.h"
+#include "UI/FirstPersonEffectsUI.h"
+#include "UI/GameToolsUI.h"
 #include "UI/ModuleInspectorUI.h"
 #include "UIContext.h"
 #include "imgui.h"
@@ -398,7 +406,9 @@ void drawPlayerInputBindings(AppRuntime::PlayerInputBindings &bindings) {
 
   constexpr std::array labels{"Move forward", "Move back", "Move left",
                               "Move right",   "Sprint",    "Interact",
-                              "Jump",         "Crouch"};
+                              "Jump",         "Crouch",
+                              "Fire",         "Aim (hold)", "Reload",
+                              "Lean left",    "Lean right"};
   static_assert(labels.size() ==
                 static_cast<size_t>(AppRuntime::PlayerInputAction::Count));
   for (size_t action = 0; action < labels.size(); ++action) {
@@ -477,6 +487,8 @@ void drawPlayerInputBindings(AppRuntime::PlayerInputBindings &bindings) {
   };
   draw_mouse_binding("Mouse interact", bindings.interact_mouse_button);
   draw_mouse_binding("Mouse look (hold)", bindings.look_mouse_button);
+  draw_mouse_binding("Mouse fire", bindings.fire_mouse_button);
+  draw_mouse_binding("Mouse aim (hold)", bindings.aim_mouse_button);
   if (ImGui::Button("Restore default bindings")) {
     bindings = AppRuntime::PlayerInputBindings{};
   }
@@ -597,7 +609,22 @@ void drawPlayerController(const std::string &selected_object) {
     }
   }
 
-  if (ImGui::Button("Add selected floor or collider") &&
+  int collider_mode = static_cast<int>(draft.collider_mode);
+  if (UI::Authoring::segmentedRow(
+          "collider_mode", "Colliders", &collider_mode,
+          AppRuntime::colliderModeNames.data(),
+          static_cast<int>(AppRuntime::colliderModeNames.size()),
+          {.tooltip = "list: only the listed meshes have physics (any other mesh is a "
+                      "ghost). all_static: every visible mesh without a rigid body "
+                      "collides, except the exclude list, the view-model and the "
+                      "character body"})) {
+    draft.collider_mode = static_cast<AppRuntime::ColliderMode>(collider_mode);
+    draft.colliders_object_form = true;
+  }
+  const bool all_static =
+      draft.collider_mode == AppRuntime::ColliderMode::AllStatic;
+  if (ImGui::Button(all_static ? "Always include selected"
+                               : "Add selected floor or collider") &&
       !selected_object.empty() &&
       std::find(draft.colliders.begin(), draft.colliders.end(),
                 selected_object) == draft.colliders.end()) {
@@ -613,6 +640,36 @@ void drawPlayerController(const std::string &selected_object) {
       draft.colliders.erase(draft.colliders.begin() +
                             static_cast<std::ptrdiff_t>(i));
       break;
+    }
+  }
+  if (ImGui::Button("Exclude selected") && !selected_object.empty() &&
+      std::find(draft.collider_exclude.begin(), draft.collider_exclude.end(),
+                selected_object) == draft.collider_exclude.end()) {
+    draft.collider_exclude.push_back(selected_object);
+    draft.colliders_object_form = true;
+  }
+  for (size_t i = 0; i < draft.collider_exclude.size(); ++i) {
+    ImGui::PushID(static_cast<int>(1000 + i));
+    const bool remove = ImGui::SmallButton("Remove");
+    ImGui::SameLine();
+    ImGui::Text("excluded: %s", draft.collider_exclude[i].c_str());
+    ImGui::PopID();
+    if (remove) {
+      draft.collider_exclude.erase(draft.collider_exclude.begin() +
+                                   static_cast<std::ptrdiff_t>(i));
+      break;
+    }
+  }
+  {
+    const auto &live = AppRuntime::characterController();
+    if (live.ready()) {
+      ImGui::TextDisabled("%zu visible meshes without collider",
+                          live.ghostMeshCount());
+      for (const auto &name : live.ghostMeshSample()) {
+        ImGui::BulletText("%s", name.c_str());
+      }
+    } else {
+      ImGui::TextDisabled("Visible meshes without collider: start Playtest to measure");
     }
   }
 
@@ -647,10 +704,91 @@ void drawPlayerController(const std::string &selected_object) {
                             0.5f, -89.0f, 0.0f, "%.0f", {.unit = "deg"});
     UI::Authoring::floatRow("fp_pitch_max", "Pitch up limit", &fp.pitch_max_deg,
                             0.5f, 0.0f, 89.0f, "%.0f", {.unit = "deg"});
-    UI::Authoring::checkboxRow(
-        "fp_body", "Show body", &fp.body_visible,
-        {.tooltip = "Off hides the character meshes during play (shadow too, "
-                    "until the camera/shadow visibility flag lands)"});
+    int body = static_cast<int>(fp.body);
+    if (UI::Authoring::segmentedRow(
+            "fp_body", "Body", &body, AppRuntime::firstPersonBodyNames.data(),
+            static_cast<int>(AppRuntime::firstPersonBodyNames.size()),
+            {.tooltip = "Character meshes during play. hidden: gone, shadow too. "
+                        "visible: drawn. shadow_only: the camera does not see them "
+                        "but they cast shadows (Vulkan; OptiX shows them)"})) {
+      fp.body = static_cast<AppRuntime::FirstPersonBody>(body);
+    }
+    UI::Authoring::floatRow("fp_bob_amp", "Head bob height", &fp.head_bob.amplitude,
+                            0.002f, 0.0f, 0.3f, "%.3f",
+                            {.tooltip = "Vertical bob while walking; 0 with sway 0 = off. "
+                                        "The interaction ray never bobs",
+                             .unit = "m"});
+    UI::Authoring::floatRow("fp_bob_sway", "Head bob sway", &fp.head_bob.sway, 0.002f,
+                            0.0f, 0.3f, "%.3f", {.unit = "m"});
+    UI::Authoring::floatRow("fp_bob_cycle", "Bob cycle length",
+                            &fp.head_bob.cycle_length, 0.05f, 0.2f, 10.0f, "%.2f",
+                            {.tooltip = "Distance walked per full left-right cycle",
+                             .unit = "m"});
+    UI::Authoring::floatRow("fp_dip_k", "Landing dip per speed", &fp.land_dip.per_speed,
+                            0.001f, 0.0f, 0.2f, "%.3f",
+                            {.tooltip = "Eye dip per m/s of landing speed; 0 = off",
+                             .unit = "m per m/s"});
+    UI::Authoring::floatRow("fp_dip_max", "Landing dip max", &fp.land_dip.max, 0.01f,
+                            0.0f, 1.0f, "%.2f", {.unit = "m"});
+    UI::Authoring::floatRow("fp_dip_recover", "Landing dip recover",
+                            &fp.land_dip.recover_s, 0.01f, 0.05f, 3.0f, "%.2f",
+                            {.unit = "s"});
+    // View-model (F6): a scene object held in front of the eye.
+    auto &vm = fp.view_model;
+    UI::Authoring::textRow(
+        "fp_vm_object", "View-model object", vm.object, "Off",
+        {.tooltip = "Scene object name held in front of the eye; empty = off"});
+    float vm_offset[3] = {vm.offset.x, vm.offset.y, vm.offset.z};
+    if (UI::Authoring::vec3Row("fp_vm_offset", "View-model offset", vm_offset,
+                               0.01f, "%.2f",
+                               {.tooltip = "Camera space: x right, y up, z back",
+                                .unit = "m"})) {
+      vm.offset = Vec3(std::clamp(vm_offset[0], -2.0f, 2.0f),
+                       std::clamp(vm_offset[1], -2.0f, 2.0f),
+                       std::clamp(vm_offset[2], -2.0f, 2.0f));
+    }
+    float vm_rot[3] = {vm.rotation_deg.x, vm.rotation_deg.y, vm.rotation_deg.z};
+    if (UI::Authoring::vec3Row("fp_vm_rot", "View-model rotation", vm_rot, 1.0f,
+                               "%.1f", {.unit = "deg"})) {
+      vm.rotation_deg = Vec3(std::clamp(vm_rot[0], -360.0f, 360.0f),
+                             std::clamp(vm_rot[1], -360.0f, 360.0f),
+                             std::clamp(vm_rot[2], -360.0f, 360.0f));
+    }
+    UI::Authoring::floatRow("fp_vm_fov", "View-model FOV", &vm.fov_deg, 0.5f, 0.0f,
+                            150.0f, "%.1f",
+                            {.tooltip = "0 = camera FOV", .unit = "deg"});
+    UI::Authoring::floatRow(
+        "fp_vm_depth", "View-model depth scale", &vm.depth_scale, 0.005f, 0.01f,
+        1.0f, "%.3f",
+        {.tooltip = "Pulls the item toward the eye so it never sinks into walls; "
+                    "1 = true size"});
+    // Held-tool clearance (P2): retract and tilt the item when a wall is ahead.
+    auto &vc = vm.clearance;
+    UI::Authoring::floatRow(
+        "fp_vm_clr_len", "Clearance reach", &vc.length_m, 0.01f, 0.0f, 2.0f, "%.2f",
+        {.tooltip = "True-scale probe length from the eye along the view; the held "
+                    "item retracts and tilts up as a wall enters it. 0 = off",
+         .unit = "m"});
+    UI::Authoring::floatRow(
+        "fp_vm_clr_radius", "Clearance radius", &vc.radius_m, 0.005f, 0.005f, 0.3f,
+        "%.3f", {.tooltip = "Radius of the probe sphere", .unit = "m"});
+    UI::Authoring::floatRow(
+        "fp_vm_clr_raise", "Clearance raise", &vc.raise_deg, 0.5f, 0.0f, 80.0f, "%.1f",
+        {.tooltip = "Muzzle-up tilt at full obstruction", .unit = "deg"});
+    UI::Authoring::floatRow(
+        "fp_vm_clr_retract", "Clearance retract", &vc.retract_m, 0.01f, 0.0f, 2.0f,
+        "%.2f",
+        {.tooltip = "Pull toward the eye at full obstruction; 0 = 60% of the reach",
+         .unit = "m"});
+    UI::Authoring::floatRow(
+        "fp_vm_clr_resp", "Clearance response", &vc.response_s, 0.005f, 0.0f, 1.0f,
+        "%.3f", {.tooltip = "Smoothing time; 0 = snap", .unit = "s"});
+    UI::Authoring::floatRow(
+        "fp_vm_clr_fire", "Clearance fire block", &vc.fire_block, 0.01f, 0.0f, 1.01f,
+        "%.2f",
+        {.tooltip = "Obstruction at or above this refuses firing "
+                    "(character.fire_blocked, other = clearance); above 1 = never"});
+    drawFirstPersonEffects(fp, selected_object);
     UI::Authoring::endAdvanced();
   }
 
@@ -697,6 +835,10 @@ void drawPlayerController(const std::string &selected_object) {
                             {.unit = "deg"});
     UI::Authoring::floatRow("step_height", "Step height", &draft.step_height,
                             0.01f, 0.0f, 2.0f, "%.2f", {.unit = "m"});
+    UI::Authoring::floatRow("char_mass", "Character mass", &draft.mass_kg, 0.5f, 1.0f,
+                            1000.0f, "%.1f", {.unit = "kg"});
+    UI::Authoring::floatRow("push_strength", "Push strength", &draft.push_strength_n, 5.0f,
+                            0.0f, 20000.0f, "%.0f", {.unit = "N"});
     UI::Authoring::floatRow("ground_snap", "Ground snap", &draft.ground_snap,
                             0.01f, 0.05f, 10.0f, "%.2f", {.unit = "m"});
     UI::Authoring::endAdvanced();
@@ -751,6 +893,32 @@ void drawPlayerController(const std::string &selected_object) {
     UI::Authoring::endAdvanced();
   }
 
+  if (UI::Authoring::beginAdvanced("fire_aim", "Fire and aim")) {
+    UI::Authoring::floatRow(
+        "fire_range", "Fire range", &draft.fire.range, 0.5f, 0.0f, 1000.0f, "%.1f",
+        {.tooltip = "m; 0 = fire off. Ray from the steady eye vs. Jolt colliders; "
+                    "posts character.fire / character.hit",
+         .unit = "m"});
+    UI::Authoring::floatRow("fire_cooldown", "Fire cooldown", &draft.fire.cooldown_s,
+                            0.01f, 0.0f, 10.0f, "%.2f", {.unit = "s"});
+    UI::Authoring::checkboxRow("fire_auto", "Automatic (hold to repeat)",
+                               &draft.fire.automatic);
+    drawFireCost(draft.fire.cost);
+    UI::Authoring::floatRow("aim_fov", "Aim FOV", &draft.aim.fov_deg, 0.5f, 0.0f,
+                            150.0f, "%.1f",
+                            {.tooltip = "0 = no zoom; otherwise 5..150",
+                             .unit = "deg"});
+    if (draft.aim.fov_deg > 0.0f && draft.aim.fov_deg < 5.0f) {
+      draft.aim.fov_deg = 5.0f;   // the parser accepts 0 or 5..150
+    }
+    UI::Authoring::floatRow("aim_blend", "Aim transition", &draft.aim.transition_s,
+                            0.01f, 0.0f, 2.0f, "%.2f", {.unit = "s"});
+    UI::Authoring::floatRow("aim_look", "Aim look scale", &draft.aim.look_scale,
+                            0.01f, 0.05f, 2.0f, "%.2f",
+                            {.tooltip = "Look sensitivity multiplier while aiming"});
+    UI::Authoring::endAdvanced();
+  }
+
   if (UI::Authoring::beginAdvanced("gamepad", "Gamepad")) {
     auto &pad = draft.gamepad;
     UI::Authoring::checkboxRow(
@@ -790,6 +958,371 @@ void drawPlayerController(const std::string &selected_object) {
                                      output));
   }
 
+  UI::Authoring::endCard();
+}
+
+// Multi-line text box over a std::string (no imgui_stdlib dependency).
+bool inputMultilineString(const char *id, std::string &text, float height) {
+  std::vector<char> buffer(std::max<size_t>(4096, text.size() + 512), '\0');
+  std::copy(text.begin(), text.end(), buffer.begin());
+  if (ImGui::InputTextMultiline(id, buffer.data(), buffer.size(),
+                                ImVec2(-1.0f, height))) {
+    text.assign(buffer.data());
+    return true;
+  }
+  return false;
+}
+
+// Effect presets (module game.effects). The draft is a UI-side copy of
+// game_design.effects with each action as JSON text; Apply validates it through
+// Game::setAuthoredEffects and only then does the core change.
+struct EffectPresetDraft {
+  std::string name;
+  std::string description;
+  std::vector<std::string> actions; // one JSON object per entry
+};
+
+void drawGameEffects() {
+  auto *context = rtapi::boundContext();
+  if (!context) {
+    return;
+  }
+
+  const json &saved = Game::authoredEffects();
+  static std::string project;
+  static json loaded;
+  static std::vector<EffectPresetDraft> draft;
+  static bool dirty = false;
+  static int selected = 0;
+  static std::string apply_error;
+  static std::string play_error;
+  static std::string new_name;
+
+  if (project != context->active_model_path || loaded != saved) {
+    project = context->active_model_path;
+    loaded = saved;
+    dirty = false;
+    apply_error.clear();
+    draft.clear();
+    if (saved.is_object()) {
+      for (auto it = saved.begin(); it != saved.end(); ++it) {
+        EffectPresetDraft preset;
+        preset.name = it.key();
+        if (it.value().is_object()) {
+          preset.description = it.value().value("description", std::string());
+          const auto found = it.value().find("actions");
+          if (found != it.value().end() && found->is_array()) {
+            for (const auto &action : *found) {
+              preset.actions.push_back(action.dump(2));
+            }
+          }
+        }
+        draft.push_back(std::move(preset));
+      }
+    }
+    selected = std::clamp(selected, 0,
+                          std::max(0, static_cast<int>(draft.size()) - 1));
+  }
+
+  char badge_buf[24] = {};
+  if (!draft.empty()) {
+    std::snprintf(badge_buf, sizeof(badge_buf), "%zu", draft.size());
+  }
+  UI::Authoring::CardOptions opts;
+  opts.badge = draft.empty() ? nullptr : badge_buf;
+  opts.default_open = !draft.empty();
+  opts.tooltip = "Named, reusable action lists played by the effect.play rule "
+                 "action (hit flash, pickup sparkle, door slam)";
+  if (!UI::Authoring::beginCard("game_effects", "Effects", opts)) {
+    return;
+  }
+
+  const bool playtest = Game::playtestActive();
+  if (playtest) {
+    ImGui::TextDisabled("Editing is locked during playtest.");
+  }
+
+  ImGui::BeginDisabled(playtest);
+
+  std::vector<std::string> names;
+  for (const auto &preset : draft) {
+    names.push_back(preset.name);
+  }
+  if (!draft.empty()) {
+    selected = std::clamp(selected, 0, static_cast<int>(draft.size()) - 1);
+    if (ImGui::BeginCombo("Preset", draft[static_cast<size_t>(selected)].name.c_str())) {
+      for (size_t i = 0; i < draft.size(); ++i) {
+        ImGui::PushID(static_cast<int>(i));
+        if (ImGui::Selectable(draft[i].name.c_str(),
+                              static_cast<int>(i) == selected)) {
+          selected = static_cast<int>(i);
+        }
+        ImGui::PopID();
+      }
+      ImGui::EndCombo();
+    }
+  } else {
+    ImGui::TextDisabled("No effect presets.");
+  }
+
+  // Add preset.
+  UI::Authoring::textRow("effect_new_name", "New preset", new_name, "preset name");
+  const bool name_taken =
+      std::find(names.begin(), names.end(), new_name) != names.end();
+  ImGui::BeginDisabled(new_name.empty() || name_taken);
+  if (ImGui::Button("Add preset")) {
+    draft.push_back({new_name, std::string(), {}});
+    selected = static_cast<int>(draft.size()) - 1;
+    new_name.clear();
+    dirty = true;
+  }
+  ImGui::EndDisabled();
+
+  if (!draft.empty()) {
+    auto &preset = draft[static_cast<size_t>(selected)];
+    ImGui::SameLine();
+    const bool rename_blocked =
+        new_name.empty() || name_taken;
+    ImGui::BeginDisabled(rename_blocked);
+    if (ImGui::Button("Rename to new name")) {
+      preset.name = new_name;
+      new_name.clear();
+      dirty = true;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool remove_preset = ImGui::Button("Delete preset");
+
+    ImGui::PushID(static_cast<int>(selected));
+    UI::Authoring::textRow("effect_desc", "Description", preset.description,
+                           "what this effect is for");
+
+    int remove_at = -1;
+    int move_from = -1;
+    int move_to = -1;
+    for (size_t i = 0; i < preset.actions.size(); ++i) {
+      ImGui::PushID(static_cast<int>(i));
+      ImGui::Separator();
+      ImGui::Text("Action %zu", i + 1);
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Up") && i > 0) {
+        move_from = static_cast<int>(i);
+        move_to = static_cast<int>(i) - 1;
+      }
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Down") && i + 1 < preset.actions.size()) {
+        move_from = static_cast<int>(i);
+        move_to = static_cast<int>(i) + 1;
+      }
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Remove")) {
+        remove_at = static_cast<int>(i);
+      }
+      if (inputMultilineString("##action_json", preset.actions[i],
+                               ImGui::GetTextLineHeight() * 6.0f)) {
+        dirty = true;
+      }
+      json parsed = json::parse(preset.actions[i], nullptr, false);
+      if (parsed.is_discarded() || !parsed.is_object()) {
+        UI::Authoring::validationBanner(UI::Authoring::Severity::Warning,
+                                        "Not a valid JSON object yet.");
+      }
+      ImGui::PopID();
+    }
+    if (remove_at >= 0) {
+      preset.actions.erase(preset.actions.begin() + remove_at);
+      dirty = true;
+    }
+    if (move_from >= 0) {
+      std::swap(preset.actions[static_cast<size_t>(move_from)],
+                preset.actions[static_cast<size_t>(move_to)]);
+      dirty = true;
+    }
+    ImGui::Separator();
+    if (ImGui::Button("Add action")) {
+      preset.actions.push_back(
+          "{\n  \"type\": \"light.pulse\",\n  \"lights\": \"\",\n  "
+          "\"intensity\": 5.0,\n  \"duration_s\": 0.3\n}");
+      dirty = true;
+    }
+    ImGui::PopID();
+
+    if (remove_preset) {
+      draft.erase(draft.begin() + selected);
+      selected = std::max(0, selected - 1);
+      dirty = true;
+    }
+  }
+
+  ImGui::BeginDisabled(!dirty);
+  if (ImGui::Button("Apply")) {
+    apply_error.clear();
+    json built = json::object();
+    bool ok = true;
+    for (const auto &preset : draft) {
+      json entry = json::object();
+      if (!preset.description.empty()) {
+        entry["description"] = preset.description;
+      }
+      entry["actions"] = json::array();
+      for (size_t i = 0; i < preset.actions.size(); ++i) {
+        json action = json::parse(preset.actions[i], nullptr, false);
+        if (action.is_discarded()) {
+          apply_error = "preset '" + preset.name + "' action " +
+                        std::to_string(i + 1) + ": invalid JSON";
+          ok = false;
+          break;
+        }
+        entry["actions"].push_back(std::move(action));
+      }
+      if (!ok) {
+        break;
+      }
+      built[preset.name] = std::move(entry);
+    }
+    if (ok) {
+      std::string error;
+      if (Game::setAuthoredEffects(built, error)) {
+        ProjectManager::getInstance().markModified();
+        dirty = false;
+      } else {
+        apply_error = error; // keep the draft so the author can fix it
+      }
+    }
+  }
+  ImGui::EndDisabled();
+  ImGui::EndDisabled(); // playtest lock
+
+  if (!apply_error.empty()) {
+    UI::Authoring::validationBanner(UI::Authoring::Severity::Error,
+                                    apply_error.c_str());
+  }
+
+  // Test play: only meaningful while the playtest runs the rule world.
+  ImGui::SameLine();
+  ImGui::BeginDisabled(!playtest || draft.empty() || dirty);
+  if (ImGui::Button("Play at origin")) {
+    play_error.clear();
+    std::string error;
+    if (!Game::playEffect(context->scene,
+                          draft[static_cast<size_t>(selected)].name,
+                          Game::Event{}, error)) {
+      play_error = error;
+    }
+  }
+  ImGui::EndDisabled();
+  if (!play_error.empty()) {
+    UI::Authoring::validationBanner(UI::Authoring::Severity::Error,
+                                    play_error.c_str());
+  }
+  if (dirty) {
+    ImGui::TextDisabled("Unapplied changes. Apply before playing.");
+  }
+
+  UI::Authoring::endCard();
+}
+
+// Entity pools (module game.pools). Pools are defined by `pool:<name>` entity tags, so the
+// card lists what the tags currently define and tags/untags the selected object through the
+// same authored-components patch the IPC uses (undo + project dirty included).
+void drawGamePools(const std::string &selected_object) {
+  const bool playtest = Game::playtestActive();
+  const json status = Game::poolsStatus();
+  const json pools = status.contains("pools") ? status["pools"] : json::object();
+  char badge_buf[24] = {};
+  if (!pools.empty()) {
+    std::snprintf(badge_buf, sizeof(badge_buf), "%zu", pools.size());
+  }
+  UI::Authoring::CardOptions opts;
+  opts.badge = pools.empty() ? nullptr : badge_buf;
+  opts.default_open = !pools.empty();
+  opts.tooltip = "Pre-placed hidden objects tagged pool:<name>, activated and recycled by "
+                 "the entity.activate / entity.release rule actions";
+  if (!UI::Authoring::beginCard("game_pools", "Pools", opts)) {
+    return;
+  }
+  if (pools.empty()) {
+    ImGui::TextDisabled("No object is tagged pool:<name>.");
+  }
+  for (auto it = pools.begin(); it != pools.end(); ++it) {
+    const json &pool = it.value();
+    if (playtest) {
+      ImGui::Text("%s: %d members, %d active, %d free, %llu recycled", it.key().c_str(),
+                  pool.value("members", 0), pool.value("active", 0), pool.value("free", 0),
+                  static_cast<unsigned long long>(pool.value("recycled", 0ull)));
+    } else {
+      ImGui::Text("%s: %d members", it.key().c_str(), pool.value("members", 0));
+    }
+    if (pool.value("missing", 0) > 0) {
+      ImGui::SameLine();
+      ImGui::TextDisabled("(%d tagged names are not scene objects)", pool.value("missing", 0));
+    }
+  }
+
+  ImGui::BeginDisabled(playtest);
+  static std::string pool_name;
+  UI::Authoring::textRow("pool_new_name", "Pool", pool_name, "pool name");
+  const std::string current_pool =
+      selected_object.empty() ? std::string() : Game::poolOfEntity(selected_object);
+  const bool name_ok =
+      !pool_name.empty() && pool_name.size() <= 64 &&
+      std::all_of(pool_name.begin(), pool_name.end(), [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.';
+      });
+  const auto patchTags = [&](const std::vector<std::string> &tags) {
+    json entity = json::object();
+    const json &authored = Game::authoredComponents();
+    if (const auto found = authored.find(selected_object);
+        found != authored.end() && found->is_object()) {
+      entity = *found;
+    }
+    entity["tags"] = tags;
+    json output;
+    report(rtapi::gameComponentsCommand(
+        "authored.patch", json{{"entities", json{{selected_object, std::move(entity)}}}},
+        output));
+    Game::poolsRefresh();
+  };
+  const auto currentTags = [&]() {
+    std::vector<std::string> tags;
+    const json &authored = Game::authoredComponents();
+    if (const auto found = authored.find(selected_object); found != authored.end()) {
+      const auto list = found->find("tags");
+      if (list != found->end() && list->is_array()) {
+        for (const auto &tag : *list) {
+          if (tag.is_string()) {
+            tags.push_back(tag.get<std::string>());
+          }
+        }
+      }
+    }
+    return tags;
+  };
+  ImGui::BeginDisabled(selected_object.empty() || !name_ok);
+  const std::string tag_label = selected_object.empty() ? std::string("Tag selected object")
+                                                        : "Tag '" + selected_object + "'";
+  if (ImGui::Button(tag_label.c_str())) {
+    auto tags = currentTags();
+    const std::string tag = "pool:" + pool_name;
+    if (std::find(tags.begin(), tags.end(), tag) == tags.end()) {
+      tags.push_back(tag);
+    }
+    patchTags(tags);
+  }
+  ImGui::EndDisabled();
+  if (!current_pool.empty()) {
+    ImGui::SameLine();
+    if (ImGui::Button("Untag")) {
+      auto tags = currentTags();
+      tags.erase(std::remove(tags.begin(), tags.end(), "pool:" + current_pool), tags.end());
+      patchTags(tags);
+    }
+    ImGui::TextDisabled("Selected object is in pool '%s'.", current_pool.c_str());
+  }
+  ImGui::EndDisabled();
+  if (playtest) {
+    ImGui::TextDisabled("Tagging is locked during playtest.");
+  }
   UI::Authoring::endCard();
 }
 
@@ -1969,6 +2502,9 @@ void drawSection(const std::string &selected_object) {
 
   ImGui::Spacing();
 
+  GameToolsUI::drawGameplayAuthoringLinks();
+  ImGui::Spacing();
+
   {
     nlohmann::json cam_info;
     if (rtapi::gamePlayerCamera("status", nlohmann::json::object(), cam_info)
@@ -2018,6 +2554,14 @@ void drawSection(const std::string &selected_object) {
 
   ImGui::PushID("game-session-authoring");
   drawGameSession();
+  ImGui::PopID();
+
+  ImGui::PushID("game-effects-authoring");
+  drawGameEffects();
+  ImGui::PopID();
+
+  ImGui::PushID("game-pools-authoring");
+  drawGamePools(selected_object);
   ImGui::PopID();
 
   ImGui::PushID("game-identity-authoring");

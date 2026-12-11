@@ -43,7 +43,7 @@ void word(std::ofstream& stream, std::uint32_t value, unsigned bytes) {
         stream.put(static_cast<char>((value >> (index * 8)) & 255));
     }
 }
-enum class Voice { Tone, Wind, Metal, Wood, Balloon, Latch, Chime };
+enum class Voice { Tone, Wind, Metal, Wood, Balloon, Latch, Chime, PulseTransient };
 
 struct Preset {
     const char* id;
@@ -63,6 +63,7 @@ constexpr Preset presets[] = {
     {"balloon_pop", "Balloon pop", Voice::Balloon, .18, 185, .045, .045},
     {"door_latch", "Door latch", Voice::Latch, .2, 295, .053, .053},
     {"zone_chime", "Zone chime", Voice::Chime, .36, 495, .095, .095},
+    {"pulse_transient", "Pulse transient", Voice::PulseTransient, .20, 155, .052, .052},
 };
 
 struct Recipe {
@@ -132,6 +133,7 @@ AudioPcm render(const Recipe& recipe, double* rms = nullptr) {
     for (std::uint32_t frame = 0; frame < frames; ++frame) {
         const double time = static_cast<double>(frame) / rate;
         const double noise = nextNoise(random);
+        const double previous_filtered = filtered;
         filtered += alpha * (noise - filtered);
         double value = 0, attack = .003;
         switch (recipe.preset.voice) {
@@ -176,6 +178,19 @@ AudioPcm render(const Recipe& recipe, double* rms = nullptr) {
                 value += .62 * std::sin(2 * pi * base * 1.5 * tail) *
                     std::exp(-tail / recipe.decay) * std::min(1.0, tail / .006);
             }
+            break;
+        }
+        case Voice::PulseTransient: {
+            attack = .0005;
+            const double decay = recipe.decay * timing;
+            const double bend_time = .012 * timing;
+            const double phase = 2 * pi * recipe.frequency * detune *
+                (time + .7 * bend_time * (1 - std::exp(-time / bend_time)));
+            const double crack = (noise - previous_filtered) *
+                (.40 + .45 * recipe.brightness) * std::exp(-time / (decay * .16));
+            const double pressure = body * std::sin(phase) * std::exp(-time / decay);
+            const double surface = .23 * filtered * std::exp(-time / (decay * .46));
+            value = crack + pressure + surface;
             break;
         }
         }

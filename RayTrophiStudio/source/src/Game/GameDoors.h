@@ -15,4 +15,8 @@ void visitDoors(SceneData &scene,
                 const std::function<void(const InteractionCandidate &)> &visit);
 // Toggles the door `target` points at; false for stale or invalid targets.
 bool activateDoor(SceneData &scene, const InteractionTarget &target);
+// Rule-driven door state and lock control (returns false with error if missing).
+bool setDoorState(SceneData &scene, const std::string &object, bool open, std::string &error);
+bool toggleDoorState(SceneData &scene, const std::string &object, std::string &error);
+bool setDoorLocked(SceneData &scene, const std::string &object, bool locked, std::string &error);
 } // namespace Game::detail

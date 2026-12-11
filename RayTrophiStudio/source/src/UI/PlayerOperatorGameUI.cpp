@@ -285,6 +285,17 @@ void gameSettings() {
                   tr("player.game_confetti_lifetime_hint",
                      "How long celebration confetti stays visible."));
 
+            field("balloon_wall_clearance",
+                  tr("player.game_balloon_wall_clearance", "Distance from walls"), 0.0f, 3.0f,
+                  0.90f, "%.2f m",
+                  tr("player.game_balloon_wall_clearance_hint",
+                     "Keeps balloon spawns and drift this far inward from room walls."));
+            field("balloon_camera_clearance",
+                  tr("player.game_balloon_camera_clearance", "Keep balloons away from camera"),
+                  0.0f, 6.0f, 0.0f, "%.2f m",
+                  tr("player.game_balloon_camera_clearance_hint",
+                     "Minimum distance from the camera for balloon spawns and drift (0 = off)."));
+
             if (draft.values.contains("wind_strength")) {
                 ImGui::Spacing();
                 ImGui::Separator();

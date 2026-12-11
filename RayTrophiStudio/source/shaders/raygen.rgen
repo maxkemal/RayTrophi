@@ -997,7 +997,7 @@ void main() {
         // traversal (shadow_anyhit.rahit camera-mode branch) — forcing opaque
         // here would bring back the old transparent-pass re-trace per foliage
         // layer. Opaque BLASes still skip the any-hit via their geometry flag.
-        uint cullMask = 0xFFu;
+        uint cullMask = RT_MASK_CAMERA;  // shadow-only objects stay out of view
         if (useSkipVolumeAABBs) cullMask &= RT_MASK_VOLUME_HANDOFF;
         if (useSkipGasVolumes)  cullMask &= RT_MASK_GAS_HANDOFF;
         payload.volumeTraversalMask = cullMask;

@@ -28,6 +28,7 @@
 #include <thread>
 #include <vector>
 #include <HittableList.h>
+#include "Backend/ObjectRayVisibility.h"
 
 namespace {
     // Raster frustum culling is compiled off: the CPU-side chunk test costs more
@@ -354,6 +355,7 @@ void VulkanBackendAdapter::setRasterVisibleInstances(RasterMeshBuffer& mesh,
             const auto& ri = m_rasterInstances[instanceIndex];
             matrixToGL(ri.transform, gpuInstances[i].model);
             gpuInstances[i].model[3] = ri.objectRandom;
+            RayVisibility::packRasterFlags(ri.mask, gpuInstances[i].model);
         }
     };
     if (visibleInstanceIndices.size() < kParallelMatrixThreshold || numThreads < 2) {
@@ -594,6 +596,7 @@ void VulkanBackendAdapter::uploadRasterInstanceBuffer(RasterMeshBuffer& mesh) {
                 } else {
                     matrixToGL(ri.transform, gpuInstances[i].model);
                     gpuInstances[i].model[3] = ri.objectRandom;
+                    RayVisibility::packRasterFlags(ri.mask, gpuInstances[i].model);
                 }
             }
             // GPU culling sinirlarini YALNIZ bu mesh'in araligi icin gonder.
@@ -680,6 +683,7 @@ void VulkanBackendAdapter::uploadRasterInstanceBuffer(RasterMeshBuffer& mesh) {
             const auto& ri = m_rasterInstances[instanceIndex];
             matrixToGL(ri.transform, gpuInstances[i].model);
             gpuInstances[i].model[3] = ri.objectRandom;
+            RayVisibility::packRasterFlags(ri.mask, gpuInstances[i].model);
         }
     };
     if (visibleInstanceIndices.size() < kParallelMatrixThreshold || numThreads < 2) {
@@ -957,7 +961,7 @@ void VulkanBackendAdapter::buildRasterGeometryImpl(const std::vector<std::shared
                 ri.meshKey = meshKey;
                 ri.nodeName = triNodeName;
                 ri.transform = inst->transform;
-                ri.mask = 0xFF;
+                ri.mask = RayVisibility::maskForNode(ri.nodeName);
                 m_rasterInstances.push_back(ri);
             }
 
@@ -1117,7 +1121,7 @@ void VulkanBackendAdapter::buildRasterGeometryImpl(const std::vector<std::shared
         ri.meshKey = grp.meshKey;
         ri.nodeName = grp.nodeName;
         ri.transform = grp.transform;
-        ri.mask = 0xFF;
+        ri.mask = RayVisibility::maskForNode(ri.nodeName);
         m_rasterInstances.push_back(ri);
     }
 
@@ -2222,7 +2226,11 @@ void VulkanBackendAdapter::writeRasterInstanceTransformsToGlobal() {
     for (auto& meshEntry : m_rasterMeshes) {
         auto& mesh = meshEntry.second; // plain reference: clang rejects capturing a structured binding in OpenMP
         const uint32_t count = static_cast<uint32_t>(mesh.instanceIndices.size());
-        if (count == 0) continue;
+        if (count == 0) {
+            mesh.instanceCount = 0;
+            mesh.visibleInstancesDirty = false;
+            continue;
+        }
 
         // Build contiguous GPU matrix array for this mesh
         std::vector<RasterInstanceGPU> gpuInstances(count);
@@ -2245,6 +2253,7 @@ void VulkanBackendAdapter::writeRasterInstanceTransformsToGlobal() {
                 } else {
                     matrixToGL(ri.transform, gpuInstances[i].model);
                     gpuInstances[i].model[3] = ri.objectRandom;
+                    RayVisibility::packRasterFlags(ri.mask, gpuInstances[i].model);
                 }
             }
         };

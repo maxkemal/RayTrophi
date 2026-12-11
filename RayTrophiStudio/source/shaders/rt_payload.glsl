@@ -180,6 +180,11 @@ const float SHADOW_TMIN = 1e-3;   // Shadow rays: avoid near-field self/adjacent
 // Direct-light shadows see solids and splats. Volume-internal probes retain
 // their narrower masks so particle-rich gas does not cause nested RT work.
 const uint RT_MASK_DIRECT_SHADOW = 0x05u;
+// Camera and bounce rays: everything except an instance whose ONLY bit is 0x01,
+// which is how a "shadow only" object (casts shadows, not seen by the camera) is
+// encoded. Solids are 0xFF, camera-only (no shadow) objects 0xF0; see
+// Backend/ObjectRayVisibility.h. RayFusion uses the same two values as literals.
+const uint RT_MASK_CAMERA = 0xFEu;
 
 // ★ Volume→solid handoff cull mask: clear BOTH volume bits (0x02 gas, 0x08
 // SurfaceSDF), keep everything else — solids AND splats (0x04).

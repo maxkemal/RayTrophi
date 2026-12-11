@@ -38,6 +38,7 @@
 #include "TerrainSemanticMap.h"
 #include "Backend/vulkan_world_data.h"
 #include "VulkanBackend_Internal.h"
+#include "Backend/ObjectRayVisibility.h"
 #include "Core/RenderStateManager.h"
 #include "Stylize/StylizeKernel.h"
 #include "MeshModifiers.h"   // Phase 3d: CCDeviceGeometry release for device-resident meshes
@@ -834,6 +835,28 @@ void unregisterFaultDevice(VkDevice device) {
     std::lock_guard<std::mutex> lock(g_faultDevicesMutex);
     g_faultDevices.erase(std::remove(g_faultDevices.begin(), g_faultDevices.end(), device),
                          g_faultDevices.end());
+}
+} // namespace
+
+namespace {
+// Node name of a TLAS instance source; same casts as setVisibilityByNodeName.
+std::string rtInstanceNodeName(const std::shared_ptr<Hittable>& source) {
+    if (!source) return {};
+    if (auto inst = std::dynamic_pointer_cast<HittableInstance>(source)) return inst->node_name;
+    if (auto tri = std::dynamic_pointer_cast<Triangle>(source)) return tri->getNodeName();
+    if (auto tm = std::dynamic_pointer_cast<TriangleMesh>(source)) return tm->nodeName;
+    return {};
+}
+
+// Rebuilds write 0xFF for every visible solid; objects with camera/shadow flags
+// (RayVisibility) get their mask here, before the TLAS is built from the list.
+void applyRayVisibilityMasks(std::vector<VulkanRT::TLASInstance>& instances,
+                             const std::vector<std::shared_ptr<Hittable>>& sources) {
+    if (!RayVisibility::any()) return;
+    for (size_t i = 0; i < instances.size() && i < sources.size(); ++i) {
+        if (instances[i].mask != RayVisibility::kMaskBoth) continue;  // hidden, splat, volume
+        instances[i].mask = RayVisibility::maskForNode(rtInstanceNodeName(sources[i]));
+    }
 }
 } // namespace
 
@@ -8648,6 +8671,12 @@ void VulkanBackendAdapter::purgeUploadedTextureCacheLocked() {
         // tutmuyor. Tek dogru hareket: dunya senkronunu YENIDEN SILAHLANDIR.
         markWorldDirty();
     }
+    // Built-in preview env maps (binding 2) and matcap also lived in m_uploadedImages
+    // and were destroyed above; clear their IDs so compaction never treats their
+    // descriptor bindings as still valid.
+    m_interactiveViewport.envMapStudioID = 0;
+    m_interactiveViewport.envMapOutdoorID = 0;
+    m_interactiveViewport.matcapImage = {};
 }
 
 void VulkanBackendAdapter::releaseInactiveViewportTextureCache() {
@@ -11389,6 +11418,16 @@ void VulkanBackendAdapter::updateInstanceMaterialBinding(const std::string& node
     }
 }
 void VulkanBackendAdapter::setVisibilityByNodeName(const std::string& nodeName, bool visible) {
+    setVisibilityByNodeNameImpl(nodeName, visible, false);
+}
+
+void VulkanBackendAdapter::setRuntimeVisibilityByNodeName(const std::string& nodeName,
+                                                         bool visible) {
+    setVisibilityByNodeNameImpl(nodeName, visible, true);
+}
+
+void VulkanBackendAdapter::setVisibilityByNodeNameImpl(const std::string& nodeName,
+                                                      bool visible, bool defer_rt) {
     if (!m_device || !m_device->isInitialized()) return;
 
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
@@ -11413,7 +11452,8 @@ void VulkanBackendAdapter::setVisibilityByNodeName(const std::string& nodeName, 
         }
 
         if (matchesNodeNameForInstance(instName, nodeName)) {
-            uint8_t newMask = visible ? 0xFF : 0x00;
+            // Visible objects carry their camera/shadow flags in the mask.
+            uint8_t newMask = visible ? RayVisibility::maskForNode(nodeName) : 0x00;
             if (m_vkInstances[i].mask != newMask) {
                 m_vkInstances[i].mask = newMask;
                 changed = true;
@@ -11423,7 +11463,7 @@ void VulkanBackendAdapter::setVisibilityByNodeName(const std::string& nodeName, 
 
     for (auto& ri : m_rasterInstances) {
         if (matchesNodeNameForInstance(ri.nodeName, nodeName)) {
-            uint8_t newMask = visible ? 0xFF : 0x00;
+            uint8_t newMask = visible ? RayVisibility::maskForNode(nodeName) : 0x00;
             if (ri.mask != newMask) {
                 ri.mask = newMask;
                 dirtyRasterMeshes.insert(ri.meshKey);
@@ -11433,9 +11473,12 @@ void VulkanBackendAdapter::setVisibilityByNodeName(const std::string& nodeName, 
     }
 
     if (changed) {
-        // Visibility edits rebuild/refit TLAS instance data. Serialize them with
-        // any in-flight trace or foam-driven topology rebuild before touching AS.
-        m_device->waitIdle();
+        if (!defer_rt) {
+            // Explicit edits update the live TLAS before returning.
+            m_device->waitIdle();
+        } else if (!dirtyRasterMeshes.empty()) {
+            drainInteractiveViewportInFlight();
+        }
 
         for (const auto& meshKey : dirtyRasterMeshes) {
             auto meshIt = m_rasterMeshes.find(meshKey);
@@ -11443,7 +11486,7 @@ void VulkanBackendAdapter::setVisibilityByNodeName(const std::string& nodeName, 
                 uploadRasterInstanceBuffer(meshIt->second);
             }
         }
-        if (!m_topology_dirty && !m_vkInstances.empty() && m_device->hasTLAS()) {
+        if (!defer_rt && !m_topology_dirty && !m_vkInstances.empty() && m_device->hasTLAS()) {
             // [VULKAN FIX] Update the TLAS with new visibility masks (include hair)
             auto mergedVis = m_vkInstances;
             for (const auto& h : m_hairVkInstances) mergedVis.push_back(h);
@@ -12276,6 +12319,7 @@ void VulkanBackendAdapter::updateGeometry(const std::vector<std::shared_ptr<Hitt
     // triangle batch. Failure leaves the ordinary scene usable.
     appendProceduralSphereCloud(vkInstances, instanceSources);
 
+    VulkanRT::applyRayVisibilityMasks(vkInstances, instanceSources);
     m_vkInstances = vkInstances; // Store for updates
     m_instanceSources = instanceSources;
     m_gpuInstanceCpuMirrorStale=false;
@@ -12730,6 +12774,7 @@ bool VulkanBackendAdapter::tryAppendGeometryIncremental(const std::vector<std::s
 
     if (appended.empty()) return false;
 
+    VulkanRT::applyRayVisibilityMasks(appended, appendedSources);
     m_vkInstances.insert(m_vkInstances.end(), appended.begin(), appended.end());
     m_instanceSources.insert(m_instanceSources.end(), appendedSources.begin(), appendedSources.end());
 
@@ -16527,9 +16572,12 @@ bool VulkanBackendAdapter::refreshRasterScatterInstances() {
         const auto mesh = m_rasterMeshes.find(m_rasterInstances[index].meshKey);
         if (mesh != m_rasterMeshes.end()) mesh->second.instanceIndices.push_back(index);
     }
+    // Relayout global instance buffer offsets, bounds, and GPU-cull bindings
+    // so newly added or removed scatter instances get valid slots and draw counts.
+    refreshRasterInstanceLayout();
+    markRasterShadowCacheDirty();
     uint64_t uploadBytes = 0;
-    for (auto& entry : m_rasterMeshes) {
-        uploadRasterInstanceBuffer(entry.second);
+    for (const auto& entry : m_rasterMeshes) {
         uploadBytes += static_cast<uint64_t>(entry.second.instanceIndices.size()) * 16u * sizeof(float);
     }
 

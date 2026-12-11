@@ -13,6 +13,7 @@
 #include "UI/ObjectRenamePopup.h"
 #include "UI/OutlinerSmartView.h"
 #include "Core/SceneOutlinerState.h"
+#include "Api/RtApiRayVisibility.h"
 #include "renderer.h"
 #include "OptixWrapper.h"
 #include "ColorProcessingParams.h"
@@ -1388,6 +1389,20 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                     if (ImGui::MenuItem("Toggle Visibility", nullptr, all_visible)) {
                         bool new_visible = !all_visible && !ctx.scene.isEditorPendingDeleteObjectName(name);
                         setHierarchyObjectVisibility(name, new_visible);
+                    }
+                    // Ray visibility: same core call as scene.set_ray_visibility.
+                    {
+                        rtapi::ObjectRayVisibility rv;
+                        if (rtapi::getObjectRayVisibility(name, rv).ok) {
+                            if (ImGui::MenuItem("Visible to Camera", nullptr, rv.camera))
+                                rtapi::setObjectRayVisibility(name, !rv.camera, rv.shadow);
+                            if (ImGui::IsItemHovered())
+                                ImGui::SetTooltip("Off: the object still casts shadows, but the "
+                                                  "camera, reflections and bounces do not see it "
+                                                  "(Vulkan).");
+                            if (ImGui::MenuItem("Casts Shadow", nullptr, rv.shadow))
+                                rtapi::setObjectRayVisibility(name, rv.camera, !rv.shadow);
+                        }
                     }
                     if (ImGui::MenuItem(is_locked ? "Unlock Selection" : "Lock Selection", nullptr, is_locked)) {
                         rtapi::setObjectLocked(name, !is_locked);

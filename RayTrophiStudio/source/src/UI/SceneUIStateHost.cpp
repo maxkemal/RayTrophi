@@ -127,13 +127,15 @@ void SceneUI::unfractureMesh(UIContext& /*ctx*/, const std::string& /*node*/) {
 }
 
 void SceneUI::replayFractureRecipes(UIContext& ctx) {
-    // A project that recorded fractures opens UNFRACTURED here. Say so loudly:
-    // a whole mesh where shards were saved is exactly the quiet, plausible
-    // result nobody would report as a bug.
+    // Pre-cut shards come back from the geometry sidecar and are broken at runtime
+    // like any group; RuntimeSceneViewer::reconcileFractureShards() does the Player
+    // load-time consistency pass. Re-cutting from a recipe (geometry saved off) is
+    // Studio-only: say so loudly, a whole mesh where shards were saved is exactly the
+    // quiet, plausible result nobody would report as a bug.
     if (!ctx.scene.fracture_recipes.empty()) {
         SCENE_LOG_WARN("[Player] Project records " + std::to_string(ctx.scene.fracture_recipes.size()) +
-                       " fracture recipe(s); the fracture cutter lives in the Studio editor, so these "
-                       "objects are loaded UNFRACTURED.");
+                       " fracture recipe(s); the cutter lives in the Studio editor, so a recipe "
+                       "whose shards are not in the project geometry is NOT re-cut here.");
     }
 }
 

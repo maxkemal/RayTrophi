@@ -1,0 +1,970 @@
+--- a/RayTrophiStudio/source/include/SimulationComputeVulkanContext.h
++++ b/RayTrophiStudio/source/include/SimulationComputeVulkanContext.h
+@@ -24,6 +24,7 @@
+     // block partials in double; the backend gates that kernel on this flag and
+     // the host falls back to the CPU PCG when it is false.
+     bool     shader_float64_enabled = false;
++    bool     p2g_cooperative_matrix_enabled = false;
+ };
+ 
+ } // namespace RayTrophiSim
+--- a/RayTrophiStudio/source/include/Backend/VulkanBackend.h
++++ b/RayTrophiStudio/source/include/Backend/VulkanBackend.h
+@@ -1738,6 +1738,7 @@
+     // enables neither, and the sim compute backend must keep fluid P2G on the
+     // CPU there rather than invoking undefined float-atomic behaviour.
+     bool m_simAtomicFloatEnabled = false;
++    bool m_simP2GMatrixEnabled = false;
+     bool m_simFloat64Enabled = false;
+     VkCommandPool m_commandPool = VK_NULL_HANDLE;
+     struct AsyncCommandSubmit {
+--- a/RayTrophiStudio/source/src/Device/SimulationComputeVulkan.cpp
++++ b/RayTrophiStudio/source/src/Device/SimulationComputeVulkan.cpp
+@@ -102,10 +102,12 @@
+   VulkanSimulationComputeBackend(VkDevice device, VkPhysicalDevice physDevice,
+                                  VkQueue computeQueue, uint32_t queueFamily,
+                                  bool atomicFloatEnabled,
+-                                 bool shaderFloat64Enabled)
++                                 bool shaderFloat64Enabled,
++                                 bool p2gCooperativeMatrixEnabled)
+       : m_device(device), m_physDevice(physDevice), m_queue(computeQueue),
+         m_queueFamily(queueFamily), m_has_float_atomics(atomicFloatEnabled),
+-        m_has_shader_float64(shaderFloat64Enabled) {
++        m_has_shader_float64(shaderFloat64Enabled),
++        m_has_p2g_matrix(p2gCooperativeMatrixEnabled) {
+     if (!m_device || !m_physDevice || !m_queue)
+       return;
+     if (!initCommandPool())
+@@ -1115,6 +1117,7 @@
+   bool m_clustered_p2g = false; // P2G kernels loaded in the clustered variant
+   bool m_has_shared_float_atomics = false; // gates sim_matter_p2g_block
+   bool m_has_shader_float64 = false;
++  bool m_has_p2g_matrix = false;
+ 
+   // Persistent staging + copy command buffer (see stagingReserve /
+   // submitCopyImmediate). Direction-split: the upload staging prefers
+@@ -1302,6 +1305,9 @@
+   bool createPipeline(const std::string &kernelName, const std::string &spvPath,
+                       uint32_t bufferCount, uint32_t pushConstantSize,
+                       bool lazy = false, uint32_t specConst0 = 0xFFFFFFFFu) {
++    if (kernelName == "sim_matter_p2g_cooperative" && !m_has_p2g_matrix) {
++      return false;
++    }
+     auto spv = loadSPV(spvPath);
+     if (spv.empty()) {
+       traceSimulationPipeline("module.missing_or_unreadable", kernelName,
+@@ -1393,6 +1399,11 @@
+     cpci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+     cpci.stage.module = mod;
+     cpci.stage.pName = "main";
++#if defined(_WIN32) && defined(VK_KHR_cooperative_matrix)
++    if (kernelName == "sim_matter_p2g_cooperative") {
++      cpci.stage.flags = VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT;
++    }
++#endif
+     if (specConst0 != 0xFFFFFFFFu) {
+       cpci.stage.pSpecializationInfo = &specInfo;
+     }
+@@ -1673,6 +1684,7 @@
+         // Shared-memory block P2G + its per-substep block sort (S5,
+         // 2026-11-11).
+         {"sim_matter_p2g_block", "sim_matter_p2g_block.spv", 21, 64},
++        {"sim_matter_p2g_cooperative", "sim_matter_p2g_cooperative.spv", 21, 64},
+         {"sim_matter_p2g_block_sort", "sim_matter_p2g_block_sort.spv", 5, 64},
+         {"sim_matter_mpm_porosity", "sim_matter_mpm_porosity.spv", 14, 32},
+         {"sim_sparse_mac_matter_mpm_porosity",
+@@ -1973,6 +1985,9 @@
+     std::vector<std::string> spvFiles;
+     spvFiles.reserve(std::size(defs));
+     for (const auto &d : defs) {
++      if (std::string_view(d.name) == "sim_matter_p2g_cooperative" && !m_has_p2g_matrix) {
++        continue;
++      }
+       std::string spv = d.spv;
+       if (clustered && (std::string(d.name) == "sim_matter_p2g" ||
+                         std::string(d.name) == "sim_matter_stress_p2g" ||
+@@ -2508,7 +2523,8 @@
+       static_cast<VkDevice>(ctx.device),
+       static_cast<VkPhysicalDevice>(ctx.physical_device),
+       static_cast<VkQueue>(ctx.compute_queue), ctx.queue_family_index,
+-      ctx.shader_atomic_float_enabled, ctx.shader_float64_enabled);
++      ctx.shader_atomic_float_enabled, ctx.shader_float64_enabled,
++      ctx.p2g_cooperative_matrix_enabled);
+   if (!backend->supportsDispatch())
+     return nullptr;
+   return backend;
+--- a/RayTrophiStudio/source/src/Physics/Fluid/FluidGpuP2G.inl
++++ b/RayTrophiStudio/source/src/Physics/Fluid/FluidGpuP2G.inl
+@@ -71,12 +71,19 @@
+     // RT_P2G_BLOCK_OFF in the environment forces the plain scatter: the A arm
+     // of a parity run on the same device (the fallback must stay correct anyway).
+     static bool s_block_refused = std::getenv("RT_P2G_BLOCK_OFF") != nullptr;
+-    const auto block_scatter = [&]() -> int {  // 1 done, 0 refused, -1 failed
+-        if (s_block_refused) return 0;
+-        constexpr int kBlock = 4;
+-        const int bx = (grid.nx + kBlock - 1) / kBlock;
+-        const int by = (grid.ny + kBlock - 1) / kBlock;
+-        const int bz = (grid.nz + kBlock - 1) / kBlock;
++    static bool s_cooperative_refused = [] {
++#if defined(_WIN32) && !defined(RT_PLAYER)
++        const char* value = std::getenv("RT_P2G_COOPERATIVE");
++        return !value || value[0] != '1' || value[1] != '\0';
++#else
++        return true;
++#endif
++    }();
++    const auto block_scatter = [&](bool cooperative) -> int {  // 1 done, 0 refused, -1 failed
++        const int block_size = cooperative ? 1 : 4;
++        const int bx = (grid.nx + block_size - 1) / block_size;
++        const int by = (grid.ny + block_size - 1) / block_size;
++        const int bz = (grid.nz + block_size - 1) / block_size;
+         const uint64_t blocks = uint64_t(bx) * by * bz;
+         if (blocks == 0 || blocks > uint64_t(std::numeric_limits<int32_t>::max() / 4)) return 0;
+         static ComputeBufferHandle s_meta{}, s_items{};
+@@ -99,9 +106,10 @@
+             int nx, ny, nz, particle_count, pass;
+             uint32_t matter_lane;
+             float origin_x, origin_y, origin_z, voxel_size;
+-            int bx, by, bz, pad0, pad1, pad2;
++            int bx, by, bz, cell_sort, pad1, pad2;
+         } sort{grid.nx, grid.ny, grid.nz, static_cast<int>(particle_count), 0, model.lane,
+-               grid.origin.x, grid.origin.y, grid.origin.z, grid.voxel_size, bx, by, bz, 0, 0, 0};
++               grid.origin.x, grid.origin.y, grid.origin.z, grid.voxel_size,
++               bx, by, bz, cooperative ? 1 : 0, 0, 0};
+         static_assert(sizeof(SortConstants) == 64);
+         const ComputeBufferHandle sort_bindings[] = {
+             buffers.fluid_positions, model.indices, model.counters, s_meta, s_items};
+@@ -129,7 +137,7 @@
+         block_bindings[19] = s_meta;
+         block_bindings[20] = s_items;
+         ComputeDispatch block_command;
+-        block_command.kernel = "sim_matter_p2g_block";
++        block_command.kernel = cooperative ? "sim_matter_p2g_cooperative" : "sim_matter_p2g_block";
+         block_command.buffers = block_bindings;
+         block_command.buffer_count = 21;
+         block_command.constants = &block;
+@@ -138,9 +146,13 @@
+         block_command.groups.groups_x = static_cast<uint32_t>(std::min<uint64_t>(blocks, kMaxGroups));
+         block_command.groups.groups_y = static_cast<uint32_t>((blocks + kMaxGroups - 1) / kMaxGroups);
+         if (!compute.dispatch(block_command)) {
+-            // The kernel refuses before recording anything when the device
+-            // lacks shared float atomics: the sort's output is just unused.
+-            s_block_refused = true;
++            // A failed dispatch records no grid writes. A reference block
++            // dispatch must sort again using its own block size.
++            if (cooperative) {
++                s_cooperative_refused = true;
++            } else {
++                s_block_refused = true;
++            }
+             return 0;
+         }
+         return 1;
+@@ -148,9 +160,24 @@
+     for (int pass = 0; pass < 3; ++pass) {
+         constants.pass = pass;
+         if (pass == 1) {
+-            const int block = block_scatter();
+-            if (block < 0) return false;
+-            if (block > 0) continue;
++            if (!s_block_refused && !s_cooperative_refused) {
++                const int cooperative = block_scatter(true);
++                if (cooperative > 0) {
++                    continue;
++                }
++                if (cooperative < 0) {
++                    s_cooperative_refused = true;
++                }
++            }
++            if (!s_block_refused) {
++                const int block = block_scatter(false);
++                if (block < 0) {
++                    return false;
++                }
++                if (block > 0) {
++                    continue;
++                }
++            }
+         }
+         command.groups = FluidGpuDispatch::groups256(
+             pass == 1 ? static_cast<uint32_t>(particle_count) : faces);
+--- a/RayTrophiStudio/source/shaders/compile_sim_shaders.bat
++++ b/RayTrophiStudio/source/shaders/compile_sim_shaders.bat
+@@ -62,6 +62,10 @@
+     glslc "%SHADER_DIR%%%k.comp" -o "%SHADER_DIR%%%k.spv" --target-env=vulkan1.2
+     if errorlevel 1 exit /b 1
+ )
++
++REM Optional Studio P2G prototype. This shader requires SPIR-V 1.5.
++glslc "%SHADER_DIR%sim_matter_p2g_cooperative.comp" -O -o "%SHADER_DIR%sim_matter_p2g_cooperative.spv" --target-env=vulkan1.2
++if errorlevel 1 exit /b 1
+ 
+ glslc "%SHADER_DIR%sim_fluid_clear_float.comp"        -o "%SHADER_DIR%sim_fluid_clear_float.spv"        --target-env=vulkan1.2
+ glslc "%SHADER_DIR%sim_fluid_particle_forces.comp"    -o "%SHADER_DIR%sim_fluid_particle_forces.spv"    --target-env=vulkan1.2
+--- a/RayTrophiStudio/source/shaders/sim_matter_p2g_block_sort.comp
++++ b/RayTrophiStudio/source/shaders/sim_matter_p2g_block_sort.comp
+@@ -24,7 +24,7 @@
+     float origin_x; float origin_y; float origin_z;
+     float voxel_size;
+     int bx; int by; int bz;   // blocks per axis
+-    int pad0; int pad1; int pad2;
++    int cell_sort; int pad1; int pad2;
+ } pc;
+ 
+ layout(set = 0, binding = 0) readonly buffer Positions { float pos_data[]; };
+@@ -42,8 +42,9 @@
+     vec3 p = vec3(pos_data[id * 3], pos_data[id * 3 + 1], pos_data[id * 3 + 2]);
+     if (any(isnan(p)) || any(isinf(p)) || pc.voxel_size <= 1e-6) return 0u;
+     vec3 g = (p - vec3(pc.origin_x, pc.origin_y, pc.origin_z)) / pc.voxel_size;
+-    ivec3 cell = clamp(ivec3(floor(g)), ivec3(0), ivec3(pc.nx, pc.ny, pc.nz) - ivec3(1));
+-    ivec3 b = cell / kBlock;
++    vec3 last = vec3(pc.nx, pc.ny, pc.nz) - vec3(1.0);
++    ivec3 cell = ivec3(clamp(floor(g), vec3(0.0), last));
++    ivec3 b = pc.cell_sort != 0 ? cell : cell / kBlock;
+     return uint(b.x + pc.bx * (b.y + pc.by * b.z));
+ }
+ 
+--- a/RayTrophiStudio/source/shaders/sim_matter_p2g_fused.glsl
++++ b/RayTrophiStudio/source/shaders/sim_matter_p2g_fused.glsl
+@@ -28,7 +28,11 @@
+ #extension GL_KHR_shader_subgroup_clustered : require
+ #endif
+ #include "sim_dispatch.glsl"
++#ifdef P2G_COOPERATIVE
++layout(local_size_x = 32) in;
++#else
+ layout(local_size_x = 256) in;
++#endif
+ 
+ layout(push_constant) uniform PC {
+     int nx; int ny; int nz;
+@@ -39,7 +43,7 @@
+     float voxel_size;
+     float dt;
+     uint matter_lane;
+-#ifdef P2G_BLOCK
++#if defined(P2G_BLOCK) || defined(P2G_COOPERATIVE)
+     int bx; int by; int bz;   // 4^3-cell blocks per axis
+     int block_pad;
+ #endif
+@@ -64,6 +68,10 @@
+ layout(set = 0, binding = 16) readonly buffer MatterRestMass { float matter_rest[]; };
+ layout(set = 0, binding = 17) readonly buffer MatterFraction { float matter_fraction[]; };
+ layout(set = 0, binding = 18) readonly buffer MatterDryVolume { float matter_dry_volume[]; };
++#if defined(P2G_BLOCK) || defined(P2G_COOPERATIVE)
++layout(set = 0, binding = 19) readonly buffer BlockMeta { uint block_meta[]; };
++layout(set = 0, binding = 20) readonly buffer BlockItems { uint block_items[]; };
++#endif
+ #ifdef P2G_BLOCK
+ // Shared-memory block P2G (docs/dev/OLCEK_MILYON_PARCACIK.md S5, Gao et al.
+ // 2018). The clustered path above needs eight lanes on one base node, which
+@@ -75,8 +83,6 @@
+ // Tile = block +-2 nodes per axis (stencil reach + one cell of drift since
+ // the sort); a contribution outside it falls back to the global atomic, so
+ // the result never depends on how far a parcel moved.
+-layout(set = 0, binding = 19) readonly buffer BlockMeta { uint block_meta[]; };
+-layout(set = 0, binding = 20) readonly buffer BlockItems { uint block_items[]; };
+ const int kBlock = 4;
+ const int kTile = 9;
+ const int kTileNodes = kTile * kTile * kTile;
+@@ -129,9 +135,7 @@
+     }
+ }
+ 
+-void scatterPass(uint lane) {
+-    if (lane >= matter_count[pc.matter_lane]) return;
+-    int id = int(matter_index[lane]);
++void scatterParticle(int id, bool stressOnly) {
+     if (id >= pc.particle_count || pc.voxel_size <= 1e-6) return;
+     vec3 p = vec3(pos_data[id * 3], pos_data[id * 3 + 1], pos_data[id * 3 + 2]);
+     if (any(isnan(p))) return;
+@@ -207,9 +211,11 @@
+             if (x < 0 || x > xmax || y < 0 || y > ymax || z < 0 || z > zmax) continue;
+             float w = wx[i] * wy[j] * wz[k];
+             int f = faceIndex(c, x, y, z);
+-            vec3 dxw = vec3(float(x) - g.x, float(y) - g.y, float(z) - g.z) * h;
+-            addMomentum(c, f, w * mass * (vp + dot(C_row, dxw)));
+-            addWeight(c, f, w * mass);
++            if (!stressOnly) {
++                vec3 dxw = (vec3(x, y, z) - g) * h;
++                addMomentum(c, f, w * mass * (vp + dot(C_row, dxw)));
++                addWeight(c, f, w * mass);
++            }
+             if (w >= kMinNodeWeight) {
+                 vec3 grad = vec3(dx[i] * wy[j] * wz[k], wx[i] * dy[j] * wz[k],
+                                  wx[i] * wy[j] * dz[k]) * ih;
+@@ -340,16 +346,25 @@
+     }
+ }
+ 
++#ifdef P2G_COOPERATIVE
++#include "sim_matter_p2g_cooperative.glsl"
++#endif
++
+ void main() {
+-#ifdef P2G_BLOCK
++#ifdef P2G_COOPERATIVE
++    cooperativeScatter();
++#elif defined(P2G_BLOCK)
+     // The block variant runs the scatter only; clear/normalize stay on the
+     // plain fused kernel (same buffers).
+     blockPass();
+-    return;
+-#endif
++#else
+     uint count = pc.pass == 1 ? uint(pc.particle_count) : maxFaces();
+     uint lane = simLane256(count);
+     if (pc.pass == 0) clearPass(lane);
+-    else if (pc.pass == 1) scatterPass(lane);
+-    else normalizePass(lane);
+-}
++    else if (pc.pass == 1) {
++        if (lane < matter_count[pc.matter_lane]) {
++            scatterParticle(int(matter_index[lane]), false);
++        }
++    } else normalizePass(lane);
++#endif
++}
+--- a/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
++++ b/RayTrophiStudio/source/src/Backend/VulkanBackend.cpp
+@@ -10,6 +10,7 @@
+ #include "Core/RuntimePerfToggles.h"
+ #include "Backend/TextureMipRegion.h"
+ #include "Backend/VulkanFsrLoader.h"
++#include "Backend/VulkanP2GCooperativeMatrix.h"
+ #include "PostProcess/Exposure.h"
+ #include "Viewport/AutomaticCutout.h"
+ /*
+@@ -2051,6 +2052,15 @@
+     FsrDeviceFeatures fsrFeatures;
+     fsrFeatures.append(m_physicalDevice, nextLink, vulkanLegacyMode());
+     *nextLink = nullptr;
++    bool enabledP2GMatrix = false;
++#if defined(_WIN32) && defined(VK_KHR_cooperative_matrix)
++    VulkanP2GCooperativeMatrix p2gMatrix;
++    enabledP2GMatrix = canUseAtomicFloat &&
++        p2gMatrix.append(m_instance, m_physicalDevice, deviceProperties,
++                         fsrFeatures.arithmetic.shaderFloat16 == VK_TRUE,
++                         hasExtension(VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME),
++                         nextLink, deviceExtensions);
++#endif
+ 
+     VkDeviceCreateInfo deviceCreateInfo{};
+     deviceCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+@@ -2061,6 +2071,20 @@
+     deviceCreateInfo.ppEnabledExtensionNames = deviceExtensions.data();
+ 
+     VkResult result = vkCreateDevice(m_physicalDevice, &deviceCreateInfo, nullptr, &m_device);
++    if (result != VK_SUCCESS && enabledP2GMatrix) {
++        VK_WARN() << "[VulkanDevice] Retrying without cooperative matrix P2G." << std::endl;
++        enabledP2GMatrix = false;
++        *nextLink = nullptr;
++        deviceExtensions.pop_back();
++        deviceCreateInfo.enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size());
++        deviceCreateInfo.ppEnabledExtensionNames = deviceExtensions.data();
++        result = vkCreateDevice(m_physicalDevice, &deviceCreateInfo, nullptr, &m_device);
++    }
++    if (VulkanP2GCooperativeMatrix::requested()) {
++        VK_INFO() << "[VulkanDevice] Cooperative matrix P2G available: "
++                  << (enabledP2GMatrix ? "yes" : "no") << std::endl;
++    }
++    m_simP2GMatrixEnabled = enabledP2GMatrix;
+     // The fallback create below passes no extensions, so only this one registers.
+     if (result == VK_SUCCESS && canUseDeviceFault) registerFaultDevice(m_device);
+     // Track which features were actually enabled on the created device.
+@@ -7558,6 +7582,7 @@
+     g_vulkan_sim_compute_ctx.queue_family_index = m_computeQueueFamily;
+     g_vulkan_sim_compute_ctx.shader_atomic_float_enabled = m_simAtomicFloatEnabled;
+     g_vulkan_sim_compute_ctx.shader_float64_enabled      = m_simFloat64Enabled;
++    g_vulkan_sim_compute_ctx.p2g_cooperative_matrix_enabled = m_simP2GMatrixEnabled;
+ }
+ 
+ void VulkanDevice::adoptSimComputeContextIfOrphaned() {
+--- a/RayTrophiStudio/compile_shaders.ps1
++++ b/RayTrophiStudio/compile_shaders.ps1
+@@ -167,6 +167,7 @@
+                 'sim_particle_ballistic.comp', 'sim_particle_spawn.comp',
+                 'sim_particle_collide.comp', 'sim_particle_force_integrate.comp',
+                 'sim_collider_bvh_query.comp', 'paint_wet.comp',
++                'sim_matter_p2g_cooperative.comp',
+                 'material_preview_ibl.comp', 'material_preview_volume_shadow.comp',
+                 'raster_cull.comp', 'raster_taa.comp', 'raster_fsr_inputs.comp',
+                 'reflection_trace.comp',
+--- /dev/null
++++ b/RayTrophiStudio/source/include/Backend/VulkanP2GCooperativeMatrix.h
+@@ -0,0 +1,93 @@
++#pragma once
++
++#include <cstdlib>
++#include <cstring>
++#include <vector>
++#include <vulkan/vulkan.h>
++
++namespace VulkanRT {
++
++// Stack storage for the optional P2G device-feature chain. Keep the requested
++// tuple in sync with sim_matter_p2g_cooperative.glsl.
++struct VulkanP2GCooperativeMatrix {
++    static bool requested() {
++#if defined(_WIN32) && !defined(RT_PLAYER)
++        const char* value = std::getenv("RT_P2G_COOPERATIVE");
++        return value && std::strcmp(value, "1") == 0;
++#else
++        return false;
++#endif
++    }
++
++#if defined(_WIN32) && defined(VK_KHR_cooperative_matrix)
++    VkPhysicalDeviceCooperativeMatrixFeaturesKHR matrix{
++        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR};
++    VkPhysicalDeviceVulkanMemoryModelFeatures memory{
++        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_MEMORY_MODEL_FEATURES};
++    VkPhysicalDeviceSubgroupSizeControlFeatures subgroup{
++        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES};
++
++    bool append(VkInstance instance, VkPhysicalDevice physical,
++                const VkPhysicalDeviceProperties& device, bool float16,
++                bool hasExtension, void** tail, std::vector<const char*>& extensions) {
++        if (!requested() || !hasExtension || !float16 || device.apiVersion < VK_API_VERSION_1_3) {
++            return false;
++        }
++
++        VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
++        features.pNext = &matrix;
++        matrix.pNext = &memory;
++        memory.pNext = &subgroup;
++        vkGetPhysicalDeviceFeatures2(physical, &features);
++        if (!matrix.cooperativeMatrix || !memory.vulkanMemoryModel ||
++            !memory.vulkanMemoryModelDeviceScope || !subgroup.computeFullSubgroups) {
++            return false;
++        }
++
++        VkPhysicalDeviceProperties2 properties{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
++        VkPhysicalDeviceCooperativeMatrixPropertiesKHR matrixProperties{
++            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_PROPERTIES_KHR};
++        VkPhysicalDeviceSubgroupProperties subgroupProperties{
++            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
++        properties.pNext = &matrixProperties;
++        matrixProperties.pNext = &subgroupProperties;
++        vkGetPhysicalDeviceProperties2(physical, &properties);
++        if (!(matrixProperties.cooperativeMatrixSupportedStages & VK_SHADER_STAGE_COMPUTE_BIT) ||
++            subgroupProperties.subgroupSize != 32) {
++            return false;
++        }
++
++        const auto query = reinterpret_cast<PFN_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR>(
++            vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR"));
++        uint32_t count = 0;
++        if (!query || query(physical, &count, nullptr) != VK_SUCCESS || count == 0) {
++            return false;
++        }
++        const VkCooperativeMatrixPropertiesKHR rowTemplate{
++            VK_STRUCTURE_TYPE_COOPERATIVE_MATRIX_PROPERTIES_KHR};
++        std::vector<VkCooperativeMatrixPropertiesKHR> rows(count, rowTemplate);
++        if (query(physical, &count, rows.data()) != VK_SUCCESS) {
++            return false;
++        }
++        for (uint32_t i = 0; i < count; ++i) {
++            const auto& row = rows[i];
++            if (row.scope == VK_SCOPE_SUBGROUP_KHR && !row.saturatingAccumulation &&
++                row.MSize == 16 && row.NSize == 8 && row.KSize == 8 &&
++                row.AType == VK_COMPONENT_TYPE_FLOAT16_KHR &&
++                row.BType == VK_COMPONENT_TYPE_FLOAT16_KHR &&
++                row.CType == VK_COMPONENT_TYPE_FLOAT32_KHR &&
++                row.ResultType == VK_COMPONENT_TYPE_FLOAT32_KHR) {
++                matrix.cooperativeMatrixRobustBufferAccess = VK_FALSE;
++                memory.vulkanMemoryModelAvailabilityVisibilityChains = VK_FALSE;
++                subgroup.subgroupSizeControl = VK_FALSE;
++                *tail = &matrix;
++                extensions.push_back(VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME);
++                return true;
++            }
++        }
++        return false;
++    }
++#endif
++};
++
++} // namespace VulkanRT
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/sim_matter_p2g_cooperative.comp
+@@ -0,0 +1,8 @@
++#version 460
++#extension GL_GOOGLE_include_directive : require
++#extension GL_KHR_cooperative_matrix : require
++#extension GL_KHR_memory_scope_semantics : require
++#extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
++#pragma use_vulkan_memory_model
++#define P2G_COOPERATIVE
++#include "sim_matter_p2g_fused.glsl"
+--- /dev/null
++++ b/RayTrophiStudio/source/shaders/sim_matter_p2g_cooperative.glsl
+@@ -0,0 +1,234 @@
++// One full subgroup per cell. Matrix rows are faces and K is the parcel batch.
++// B columns are mass, momentum at the cell anchor, and affine momentum slopes.
++// Evaluate the resulting affine momentum at each face after the multiplication.
++const uint kRows = 16;
++const uint kCols = 8;
++const uint kParcels = 8;
++const float kWeightScale = 256.0;
++const float kResidualScale = 256.0;
++
++shared vec3 parcelGrid[kParcels];
++shared float coefficients[kParcels * kCols];
++shared float coefficientScale[kCols];
++shared float16_t weightHi[kRows * kParcels];
++shared float16_t weightLo[kRows * kParcels];
++shared float16_t coefficientHi[kParcels * kCols];
++shared float16_t coefficientLo[kParcels * kCols];
++shared float outputTile[kRows * kCols];
++shared float residualTile[kRows * kCols];
++shared uint useScalar;
++
++vec3 macOffset(int component) {
++    return vec3(component == 0 ? 0.0 : 0.5,
++                component == 1 ? 0.0 : 0.5,
++                component == 2 ? 0.0 : 0.5);
++}
++
++ivec3 faceOffset(uint index, int component) {
++    ivec3 offset = ivec3(int(index % 4u), int(index / 4u % 3u), int(index / 12u));
++    return (component == 0 ? offset : (component == 1 ? offset.yxz : offset.yzx)) - 1;
++}
++
++float splineWeight(float distance) {
++    float x = abs(distance);
++    if (x < 0.5) {
++        return 0.75 - x * x;
++    }
++    float tail = max(1.5 - x, 0.0);
++    return 0.5 * tail * tail;
++}
++
++void setCoefficients(uint lane, int component, int id, vec3 local, bool present) {
++    float mass = 0.0;
++    float momentum = 0.0;
++    vec3 slope = vec3(0.0);
++    if (present) {
++        mass = matter_rest[id] * matter_fraction[id];
++        int affineRow = 9 * id + component;
++        vec3 affineVelocity = vec3(affine[affineRow], affine[affineRow + 3],
++                                  affine[affineRow + 6]) * pc.voxel_size;
++        momentum = mass * (vel_data[3 * id + component] - dot(affineVelocity, local));
++        slope = mass * affineVelocity;
++    }
++    uint i = lane * kCols;
++    coefficients[i] = mass;
++    coefficients[i + 1u] = momentum;
++    coefficients[i + 2u] = slope.x;
++    coefficients[i + 3u] = slope.y;
++    coefficients[i + 4u] = slope.z;
++    coefficients[i + 5u] = 0.0;
++    coefficients[i + 6u] = 0.0;
++    coefficients[i + 7u] = 0.0;
++}
++
++// Decode the packed FP16 bits to preserve the actual rounding when forming the
++// residual. A conversion to half and straight back can be folded by the driver.
++float roundedHalf(float value) {
++    uint bits = packHalf2x16(vec2(value, 0.0)) & 0xffffu;
++    uint exponent = (bits >> 10u) & 31u;
++    uint fraction = bits & 1023u;
++    uint magnitude = exponent == 0u
++        ? floatBitsToUint(float(fraction) * (1.0 / 16777216.0))
++        : (((exponent + 112u) << 23u) | (fraction << 13u));
++    return uintBitsToFloat(magnitude | ((bits & 0x8000u) << 16u));
++}
++
++void packCoefficients(uint lane) {
++    if (lane < kCols) {
++        float peak = 0.0;
++        for (uint parcel = 0u; parcel < kParcels; ++parcel) {
++            peak = max(peak, abs(coefficients[parcel * kCols + lane]));
++        }
++        coefficientScale[lane] = max(peak, 1.0e-30);
++    }
++    barrier();
++    for (uint i = lane; i < kParcels * kCols; i += 32u) {
++        precise float scaled = coefficients[i] / coefficientScale[i % kCols] * kWeightScale;
++        precise float rounded = roundedHalf(scaled);
++        coefficientHi[i] = float16_t(rounded);
++        precise float error = scaled - rounded;
++        coefficientLo[i] = float16_t(error * kResidualScale);
++    }
++    barrier();
++}
++
++float faceCoefficient(uint i) {
++    return outputTile[i] + residualTile[i] * (1.0 / kResidualScale);
++}
++
++void multiplyFaces(uint lane, vec3 anchor, ivec3 cell, int component, uint faceBase) {
++    const uint rowMajor = gl_CooperativeMatrixLayoutRowMajor;
++    for (uint i = lane; i < kRows * kParcels; i += 32u) {
++        uint face = faceBase + i / kParcels;
++        uint parcel = i % kParcels;
++        float weight = 0.0;
++        if (face < 36u) {
++            vec3 distance = vec3(faceOffset(face, component)) + anchor - parcelGrid[parcel];
++            weight = splineWeight(distance.x) * splineWeight(distance.y) *
++                     splineWeight(distance.z);
++        }
++        precise float scaled = weight * kWeightScale;
++        precise float rounded = roundedHalf(scaled);
++        weightHi[i] = float16_t(rounded);
++        precise float error = scaled - rounded;
++        weightLo[i] = float16_t(error * kResidualScale);
++    }
++    barrier();
++
++    coopmat<float16_t, gl_ScopeSubgroup, kRows, kParcels, gl_MatrixUseA> aHi;
++    coopmat<float16_t, gl_ScopeSubgroup, kRows, kParcels, gl_MatrixUseA> aLo;
++    coopmat<float16_t, gl_ScopeSubgroup, kParcels, kCols, gl_MatrixUseB> bHi;
++    coopmat<float16_t, gl_ScopeSubgroup, kParcels, kCols, gl_MatrixUseB> bLo;
++    coopMatLoad(aHi, weightHi, 0u, kParcels, int(rowMajor));
++    coopMatLoad(aLo, weightLo, 0u, kParcels, int(rowMajor));
++    coopMatLoad(bHi, coefficientHi, 0u, kCols, int(rowMajor));
++    coopMatLoad(bLo, coefficientLo, 0u, kCols, int(rowMajor));
++    coopmat<float, gl_ScopeSubgroup, kRows, kCols, gl_MatrixUseAccumulator> result =
++        coopmat<float, gl_ScopeSubgroup, kRows, kCols, gl_MatrixUseAccumulator>(0.0);
++    // FP16 high plus residual operands. The omitted low*low term is second-order.
++    coopmat<float, gl_ScopeSubgroup, kRows, kCols, gl_MatrixUseAccumulator> residual = result;
++    residual = coopMatMulAdd(aHi, bLo, residual);
++    residual = coopMatMulAdd(aLo, bHi, residual);
++    result = coopMatMulAdd(aHi, bHi, result);
++    coopMatStore(result, outputTile, 0u, kCols, int(rowMajor));
++    coopMatStore(residual, residualTile, 0u, kCols, int(rowMajor));
++    barrier();
++
++    uint face = faceBase + lane;
++    if (lane < kRows && face < 36u) {
++        ivec3 offset = faceOffset(face, component);
++        ivec3 node = cell + offset;
++        ivec3 limits = ivec3(pc.nx, pc.ny, pc.nz);
++        limits[component] += 1;
++        if (all(greaterThanEqual(node, ivec3(0))) && all(lessThan(node, limits))) {
++            uint i = lane * kCols;
++            const float undoScale = 1.0 / (kWeightScale * kWeightScale);
++            float mass = (faceCoefficient(i) * undoScale) * coefficientScale[0];
++            float momentum = (faceCoefficient(i + 1u) * undoScale) * coefficientScale[1];
++            vec3 slope = (vec3(faceCoefficient(i + 2u), faceCoefficient(i + 3u), faceCoefficient(i + 4u)) *
++                          undoScale) * vec3(coefficientScale[2], coefficientScale[3],
++                                            coefficientScale[4]);
++            momentum += dot(slope, vec3(offset));
++            int index = faceIndex(component, node.x, node.y, node.z);
++            if (mass != 0.0) {
++                addWeight(component, index, mass);
++            }
++            if (momentum != 0.0) {
++                addMomentum(component, index, momentum);
++            }
++        }
++    }
++    barrier();
++}
++
++void cooperativeScatter() {
++    uint cellId = gl_WorkGroupID.x + 65535u * gl_WorkGroupID.y;
++    uint count = uint(pc.bx * pc.by * pc.bz);
++    if (cellId >= count) {
++        return;
++    }
++    uint begin = block_meta[count + cellId];
++    uint end = block_meta[count + cellId + 1u];
++    uint lane = gl_LocalInvocationID.x;
++    ivec3 cell = ivec3(int(cellId) % pc.bx, int(cellId) / pc.bx % pc.by,
++                       int(cellId) / (pc.bx * pc.by));
++
++    for (uint first = begin; first < end; first += kParcels) {
++        bool present = lane < kParcels && first + lane < end;
++        int id = present ? int(block_items[first + lane]) : 0;
++        if (lane == 0u) {
++            useScalar = end - first < 4u ? 1u : 0u;
++        }
++        barrier();
++        vec3 gridPos = vec3(cell);
++        if (present) {
++            vec3 pos = vec3(pos_data[id * 3], pos_data[id * 3 + 1], pos_data[id * 3 + 2]);
++            gridPos = (pos - vec3(pc.origin_x, pc.origin_y, pc.origin_z)) *
++                      (1.0 / pc.voxel_size);
++            if (any(isnan(gridPos)) || any(notEqual(floor(gridPos), vec3(cell)))) {
++                atomicOr(useScalar, 1u);
++            }
++        }
++        // Validate all coefficient sets before the first matrix contribution.
++        if (present) {
++            float mass = matter_rest[id] * matter_fraction[id];
++            for (int c = 0; c < 3; ++c) {
++                int row = 9 * id + c;
++                vec3 affineVelocity = vec3(affine[row], affine[row + 3], affine[row + 6]) *
++                                      pc.voxel_size;
++                vec3 local = gridPos - vec3(cell) - macOffset(c);
++                float momentum = mass * (vel_data[3 * id + c] - dot(affineVelocity, local));
++                vec3 slope = mass * affineVelocity;
++                if (isnan(mass) || isinf(mass) || isnan(momentum) || isinf(momentum) ||
++                    any(isnan(slope)) || any(isinf(slope)) ||
++                    max(abs(momentum), max(abs(mass), max(abs(slope.x),
++                        max(abs(slope.y), abs(slope.z))))) > 1.0e30) {
++                    atomicOr(useScalar, 1u);
++                }
++            }
++        }
++        barrier();
++        bool scalar = useScalar != 0u;
++        if (!scalar) {
++            if (lane < kParcels) {
++                parcelGrid[lane] = gridPos - vec3(cell);
++            }
++            for (int c = 0; c < 3; ++c) {
++                vec3 offset = macOffset(c);
++                if (lane < kParcels) {
++                    setCoefficients(lane, c, id, gridPos - vec3(cell) - offset, present);
++                }
++                barrier();
++                packCoefficients(lane);
++                for (uint face = 0u; face < 36u; face += kRows) {
++                    multiplyFaces(lane, offset, cell, c, face);
++                }
++            }
++        }
++        if (present) {
++            // Exactly the reference FP32 stress stencil, including its cutoff.
++            scatterParticle(id, !scalar);
++        }
++        barrier();
++    }
++}
+--- /dev/null
++++ b/scripts/test/rt_compare_p2g_cooperative.py
+@@ -0,0 +1,231 @@
++"""Compare two paused Studio runs of the structured Snow scale fixture.
++
++Start the baseline Studio process with RT_P2G_COOPERATIVE unset. Start the
++candidate Studio process with RT_P2G_COOPERATIVE=1. In a separate terminal,
++capture --variant baseline and then --variant cooperative --baseline <file>.
++Both processes need the same build and a disposable empty scene.
++"""
++
++import argparse
++import json
++import math
++import statistics
++import tempfile
++import time
++from pathlib import Path
++
++from rt_ipc import RtIpc
++
++
++VOXEL = 0.025
++PPC = 8
++HEIGHT = 0.30
++DEFAULT_DT = 1.0 / 2400.0
++DEFAULT_COUNTS = (100_000, 1_000_000)
++KERNELS = {
++    "sim_matter_p2g_fused",
++    "sim_matter_p2g_block_sort",
++    "sim_matter_p2g_block",
++    "sim_matter_p2g_cooperative",
++}
++ROUTES = {"baseline": "sim_matter_p2g_block",
++          "cooperative": "sim_matter_p2g_cooperative"}
++
++
++def snapshot(call, domain):
++    digest = call("fluid.state_digest", domain=domain)
++    models = call("fluid.matter_models", domain=domain, include_transfer=False)
++    rows = models["models"]
++    mass = math.fsum(row["mass_kg"] for row in rows)
++    momentum = [math.fsum(row["momentum_kg_m_s"][axis] for row in rows)
++                for axis in range(3)]
++    particles = sum(row["particles"] for row in rows)
++    if particles <= 0 or not math.isfinite(mass) or mass <= 0:
++        raise ValueError("Snow sample has invalid mass or particle count")
++    if not all(math.isfinite(value) for value in momentum):
++        raise ValueError("Snow sample has nonfinite momentum")
++    return {
++        "position_hash": digest["position_hash"],
++        "velocity_hash": digest["velocity_hash"],
++        "particles": particles,
++        "mass_kg": mass,
++        "momentum_kg_m_s": momentum,
++    }
++
++
++def measure_scene(call, count, frames, warmup, variant, dt):
++    side = math.sqrt(count / PPC * VOXEL ** 3 / HEIGHT)
++    half = side / 2
++    pad = 2 * VOXEL
++    domain = f"T_P2G_AB_{count}"
++    lo = [-half - pad, 0.0, -half - pad]
++    hi = [half + pad, HEIGHT + 0.15, half + pad]
++    call("fluid.create_domain", name=domain, type="matter", domain_min=lo,
++         domain_max=hi, voxel_size=VOXEL)
++    try:
++        call("fluid.set_param", domain=domain, enabled=True, visible=False,
++             backend="vulkan", boundary="closed", default_substance="Snow",
++             thermal_liquid_enabled=False, max_particles=math.ceil(count * 1.25))
++        call("gas.set_settings", domain=domain, enforce_resource_budget=False)
++        call("fluid.settle", domain=domain, on_seed=False, request=False)
++        call("fluid.set_seed_source_settings", domain=domain,
++             settings={"particles_per_cell": PPC, "settle": False})
++        call("fluid.add_seed_source", domain=domain, settings={
++            "name": "StructuredSnow", "enabled": True, "substance": "Snow",
++            "bounds_min": [-half, 0.0, -half], "bounds_max": [half, HEIGHT, half],
++            "velocity": [0.37, -0.11, 0.23],
++        })
++        call("fluid.apply_seed_sources", domain=domain)
++        call("timeline.set_frame", frame=0)
++        initial = snapshot(call, domain)
++        if abs(initial["particles"] - count) > 0.05 * count:
++            raise ValueError(f"Seed count {initial['particles']} is outside 5% of {count}")
++
++        call("perf.set_gpu_kernel_timing", enabled=False)
++        for _ in range(warmup):
++            call("fluid.step", dt=dt)
++        call("perf.set_gpu_kernel_timing", enabled=True)
++        call("perf.gpu_kernel_timings", reset=True)
++        samples = []
++        for _ in range(frames):
++            started = time.perf_counter()
++            call("fluid.step", dt=dt)
++            wall_ms = 1000.0 * (time.perf_counter() - started)
++            timing = call("perf.gpu_kernel_timings", reset=True)
++            rows = {row["kernel"]: {"ms": row["ms"], "calls": row["calls"]}
++                    for row in timing["kernels"] if row["kernel"] in KERNELS}
++            route = ROUTES[variant]
++            other_route = ROUTES["baseline" if variant == "cooperative" else "cooperative"]
++            if (route not in rows or other_route in rows or
++                    "sim_matter_p2g_block_sort" not in rows or
++                    "sim_matter_p2g_fused" not in rows):
++                raise ValueError(f"Expected {route}, sorter and fused passes. Observed {rows}")
++            route_calls = rows[route]["calls"]
++            if (route_calls <= 0 or rows["sim_matter_p2g_block_sort"]["calls"] != 4 * route_calls
++                    or rows["sim_matter_p2g_fused"]["calls"] != 2 * route_calls):
++                raise ValueError(f"Incomplete or mixed P2G dispatch sequence: {rows}")
++            p2g_ms = math.fsum(row["ms"] for row in rows.values())
++            if not math.isfinite(p2g_ms) or p2g_ms <= 0:
++                raise ValueError("P2G timestamps are missing or invalid")
++            samples.append({
++                "ipc_step_ms": wall_ms,
++                "p2g_ms": p2g_ms,
++                "p2g_substeps": route_calls,
++                "p2g_kernels": rows,
++            })
++        return {
++            "target_particles": count,
++            "initial": initial,
++            "final": snapshot(call, domain),
++            "samples": samples,
++            "median_total_p2g_ms": statistics.median(row["p2g_ms"] for row in samples),
++        }
++    finally:
++        try:
++            call("perf.set_gpu_kernel_timing", enabled=False)
++        finally:
++            call("fluid.remove_domain", domain=domain)
++
++
++def compare(baseline, candidate, mass_rtol, momentum_rtol, momentum_atol):
++    if baseline["variant"] != "baseline" or candidate["variant"] != "cooperative":
++        raise ValueError("Comparison requires a baseline and a cooperative report")
++    for field in ("schema", "dt", "counts", "frames", "warmup"):
++        if baseline[field] != candidate[field]:
++            raise ValueError(f"Incomparable reports differ in {field}")
++    if len(baseline["scenes"]) != len(candidate["scenes"]):
++        raise ValueError("Reports have different numbers of measured scenes")
++    comparisons = []
++    for left, right in zip(baseline["scenes"], candidate["scenes"]):
++        count = left["target_particles"]
++        if right["target_particles"] != count or left["initial"] != right["initial"]:
++            raise ValueError(f"{count} scene has a different starting state")
++        substeps_equal = ([sample["p2g_substeps"] for sample in left["samples"]] ==
++                          [sample["p2g_substeps"] for sample in right["samples"]])
++        a, b = left["final"], right["final"]
++        mass_delta = b["mass_kg"] - a["mass_kg"]
++        momentum_delta = [candidate_value - baseline_value for baseline_value, candidate_value
++                          in zip(a["momentum_kg_m_s"], b["momentum_kg_m_s"])]
++        mass_ok = abs(mass_delta) <= mass_rtol * a["mass_kg"]
++        momentum_ok = all(abs(delta) <= momentum_atol + momentum_rtol * abs(reference)
++                          for delta, reference in zip(momentum_delta, a["momentum_kg_m_s"]))
++        particles_equal = a["particles"] == b["particles"]
++        comparisons.append({
++            "target_particles": count,
++            "baseline_median_total_p2g_ms": left["median_total_p2g_ms"],
++            "cooperative_median_total_p2g_ms": right["median_total_p2g_ms"],
++            "cooperative_over_baseline": (right["median_total_p2g_ms"] /
++                                          left["median_total_p2g_ms"]),
++            "mass_delta_kg": mass_delta,
++            "momentum_delta_kg_m_s_xyz": momentum_delta,
++            "same_particle_count": particles_equal,
++            "same_p2g_substeps_per_frame": substeps_equal,
++            "mass_ok": mass_ok,
++            "momentum_ok": momentum_ok,
++            "pass": mass_ok and momentum_ok and particles_equal and substeps_equal,
++        })
++    return comparisons
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--variant", required=True, choices=ROUTES)
++    parser.add_argument("--counts", nargs="+", type=int, default=list(DEFAULT_COUNTS))
++    parser.add_argument("--frames", type=int, default=4)
++    parser.add_argument("--dt", type=float, default=DEFAULT_DT)
++    parser.add_argument("--warmup", type=int, default=1)
++    parser.add_argument("--report", type=Path)
++    parser.add_argument("--baseline", type=Path)
++    parser.add_argument("--mass-rtol", type=float, default=5e-5)
++    parser.add_argument("--momentum-rtol", type=float, default=5e-4)
++    parser.add_argument("--momentum-atol", type=float, default=1e-6)
++    args = parser.parse_args()
++    if args.frames < 1 or args.warmup < 0 or any(count <= 0 for count in args.counts):
++        parser.error("positive counts and frames, nonnegative warmup required")
++    if not math.isfinite(args.dt) or args.dt <= 0:
++        parser.error("dt must be finite and positive")
++    if args.baseline and args.variant != "cooperative":
++        parser.error("--baseline is for the cooperative capture")
++    for tolerance in (args.mass_rtol, args.momentum_rtol, args.momentum_atol):
++        if not math.isfinite(tolerance) or tolerance < 0:
++            parser.error("finite and nonnegative tolerances required")
++    report_path = args.report or Path(tempfile.gettempdir()) / f"rt-p2g-{args.variant}.json"
++    baseline = json.loads(args.baseline.read_text(encoding="utf-8")) if args.baseline else None
++    if args.baseline and report_path.resolve() == args.baseline.resolve():
++        parser.error("use distinct report files")
++    report = {
++        "schema": "rt-p2g-cooperative-ab/v1", "variant": args.variant, "dt": args.dt,
++        "counts": args.counts, "frames": args.frames, "warmup": args.warmup, "scenes": [],
++        "tolerances": {"mass_rtol": args.mass_rtol, "momentum_rtol": args.momentum_rtol,
++                       "momentum_atol": args.momentum_atol},
++    }
++    client = RtIpc()
++    try:
++        if client.call("sim.control_state")["playing"]:
++            raise ValueError("Pause Studio first")
++        if client.call("fluid.list_domains")["domains"]:
++            raise ValueError("Use a disposable empty scene")
++        for count in args.counts:
++            row = measure_scene(client.call, count, args.frames, args.warmup,
++                                args.variant, args.dt)
++            report["scenes"].append(row)
++            print(f"{count}: {row['median_total_p2g_ms']:.3f} ms median total P2G",
++                  flush=True)
++        if baseline:
++            comparisons = compare(baseline, report, args.mass_rtol,
++                                  args.momentum_rtol, args.momentum_atol)
++            report["comparisons"] = comparisons
++            print(json.dumps(comparisons, indent=2), flush=True)
++            if not all(row["pass"] for row in comparisons):
++                raise ValueError("P2G A/B parity failed")
++    except Exception as error:
++        report["error"] = str(error)
++        raise
++    finally:
++        client.close()
++        report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
++        print(f"Saved {report_path}", flush=True)
++
++
++if __name__ == "__main__":
++    main()

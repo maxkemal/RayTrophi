@@ -31,6 +31,7 @@ public:
                   std::vector<Vec3>& out_path,
                   std::string& error) const;
     bool sampleHeight(float x, float z, float& out_y) const;
+    bool tryMoveAlongSurface(Vec3& position, float next_x, float next_z) const;
     bool isWalkable(float x, float z) const;
     bool isBaked() const { return baked_; }
     std::uint64_t revision() const { return revision_; }

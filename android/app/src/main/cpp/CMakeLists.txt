@@ -41,7 +41,7 @@ endforeach()
 
 # --- The Player: SDLActivity loads "libmain.so" and calls SDL_main -----------------------
 add_library(main SHARED ${RT_PLAYER_SOURCES})
-target_compile_definitions(main PRIVATE ${RT_PLAYER_DEFINES})
+target_compile_definitions(main PRIVATE ${RT_PLAYER_DEFINES} $<$<CONFIG:Debug>:JPH_DEBUG>)
 target_include_directories(main PRIVATE ${RT_PLAYER_INCLUDE_DIRS} ${RT_EXTRA_INCLUDES})
 
 string(REPLACE "-" "_" RT_ABI_VAR "${ANDROID_ABI}")

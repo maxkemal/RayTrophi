@@ -1,6 +1,46 @@
 # Birinci şahıs karakter kontrolcüsü — çekirdek yetenek planı
 
-> **Durum:** AKTİF — 2026-12-08: F0 + F1 + F2 DERLENDİ; boş sahne kabulü `scripts/test/rt_character_controller_fp_ipc.py` CANLI PASS 11/11. 3. şahıs regresyonu (Minik Dünya input_acceptance: hareket 6/6, sanal girdi 5/5) CANLI PASS. Bekleyen elle: gerçek tuş bağlama testi, panel, gamepad (`NEXT_BUILD_CHECKS.md`). Sıradaki: F3.
+> **Durum:** AKTİF — 2026-12-09: F0–F2 commit 795053db; F3–F6 DERLENDİ + CANLI PASS (commit yok). F6 view-model 15/15; gözle kontrol (titreme/duvar/gölge) ERTELENDİ — sonraki fazda kaliteli asetli (üretilecek ya da Mixamo vb.) test sahnesiyle; liste `NEXT_BUILD_CHECKS.md` F6 madde 3–4.
+
+**Devir notu (2026-12-09, F6 sonu):** View-model = `first_person.view_model{object,offset,rotation_deg,fov_deg,
+depth_scale}` (`ViewModelConfig`). Shader/backend DEĞİŞMEDİ: nesne her kare kamera uzayında yerleşir, iki doğrusal
+dönüşümle — ayrı FOV = kamera uzayında x/y ölçeği `tan(kam/2)/tan(vm/2)`, duvara gömülmeme = göze doğru düzgün
+küçültme `depth_scale` (aynı görüntü, birkaç cm uzakta). Dünya konumu tek ve tutarlı → raster, RayFusion, Vulkan RT,
+TAA hareket vektörü, RT gölge/yansıma derinlik geri kurulumu hepsi aynı geometriyi görür. `prepareViewModel()` parçaları
+(tam ad ya da `<object>_` önekli mesh'ler) ilk parçanın kökü etrafında düzenini koruyarak toplar, `camera_relative =
+T(offset) R local base⁻¹` önceden hesaplanır; `updateViewModel()` kamera yazıldıktan SONRA (aynı tick; ★ `prepare()`'de DEĞİL — Playtest Stop anlık görüntüsü prepare sonrası alınır) `current = C K
+camera_relative` yazar → `actor` → `g_gpu_refit_pending` (balon/karakter gövdesiyle AYNI hafif yol: raster değişen
+örnek yüklemesi + RayFusion yalnız-TLAS asenkron yeniden kurma; tam TLAS yalnız Rendered modda). Işın görünürlüğü
+kamera-yalnız (gölge düşürmez, alır); `reset()` dönüşümü ve bayrakları geri yükler. Durum `view_model{object,active,
+pieces,camera_only,near_m,fov_ratio,depth_scale}`. Doğrulama: nesne aynı zamanda collider ya da karakter parçası olamaz.
+
+**Devir notu (2026-12-08, F5 sonu):** Girdi eylemleri `fire/aim/reload` (`PlayerInputBindings.h`, fare `fire_mouse`/
+`aim_mouse` varsayılan none, reload varsayılan R; pad RT/LT/X → `GamepadSnapshot` tetik + X). Ayar `fire{range,cooldown_s,
+automatic}` (range 0 = kapalı), `aim{fov_deg,transition_s,look_scale}` (fov 0 = yakınlaştırma yok). Atış `tick()` sonunda,
+kamera yazıldıktan SONRA `updateFire()` → `fireShot()`: ışın `steady_eye_`→`steady_target_` (bob/sarsıntı nişanı oynatmaz),
+`JoltWorld::raycast`, ad `bodyName()` (önce `owned_collider_names_`, sonra `RigidBodySystem::sourceNameForHandle`).
+★ Kontrolcü çarpıştırıcıları artık NESNE BAŞINA ayrı statik gövde (önceden tek birleşik gövdeydi → isabetin adı
+yoktu). Olaylar `postAt()`: `character.fire` (target=atıcı, other=isabet), `character.hit` (target=isabet nesnesi,
+value=mesafe), `character.aim` 1/0, `character.reload`. Hasar çekirdekte DEĞİL: kural `character.hit → entity.damage
+{entity:"$target"}`. Nişan `updateAim()` karışımı → `applyAimFov()` (taban `base_fov_` = hazırlıktaki FOV) ve `look()` ölçeği.
+Durum `fire{...,last{...}}`, `aim{...}`. IPC `game.input_inject` fire/aim/reload.
+
+**Devir notu (2026-12-08, F4 sonu):** Kamera efektleri `writeCameraWithEffects` içinde, sabit pozun ÜSTÜNE:
+bob (faz `stepCharacter`'da yer mesafesiyle, çizimde `accumulator_` ile lerp; ağırlık yatay hız / move_speed),
+iniş çöküşü (`land_dip_time_`, inişte başlar), sarsıntı (`Game::CameraShake::sample`, kare başına bir kez). Hiçbiri
+yoksa düz `writeCamera` — F1 pozu bit-aynı. `steady_eye_/steady_target_` etkileşim ışınını besler (efekt aktifken).
+`reset()` sarsıntıyı da temizler. Sarsıntı çekirdekte, oyun adı yok; kural aksiyonu `camera.shake`, IPC
+`game.camera_shake`.
+
+**Devir notu (2026-12-08, F3 sonu):** Bayraklar YENİ bir alan değil, instance mask baytı: kayıt
+`include/Backend/ObjectRayVisibility.h` (ada bağlı tablo, `maskForNode`, `packRasterFlags`; yalnız başlık, .cpp yok).
+Vulkan RT: yeniden kurmada `VulkanRT::applyRayVisibilityMasks` (updateGeometry + ekleme), anlık değişimde
+`setVisibilityByNodeName` maskeyi tablodan okur. Raster: 4 örnek oluşturma noktası `maskForNode`, 4 yükleme noktası
+`packRasterFlags` → vertex shader'larda col1.w/col2.w. Derinlik ön geçişi ayrı varyant `material_preview_depth_prepass`.
+API `Api/RtApiRayVisibility.h` (`setObjectRayVisibility`/`getObjectRayVisibility`, RtApiObjectVisibility.cpp), IPC
+`scene.set_ray_visibility`/`get_ray_visibility`, Python `rt.scene.*`, outliner sağ tık, proje `object_ray_visibility`,
+yeniden adlandırma taşır. Kontrolcü `FirstPersonBody {Hidden, Visible, ShadowOnly}`; ShadowOnly önceki bayrakları
+`shadow_only_meshes_`'te saklar, `reset()` geri yükler.
 
 **Devir notu (2026-12-08, F1+F2 sonu):** Görünüm `CharacterView {ThirdPerson, FirstPerson}` (`view`), FP ayarları
 `FirstPersonViewConfig` (`first_person{eye_height, crouch_eye_height, fov_deg, pitch_min_deg, pitch_max_deg, body}`), gamepad
@@ -169,7 +209,147 @@ oyun adı yok). Kabul: kapalıyken göz pozu F1 ile bit-aynı; açıkken etkile�
   bağlı tuşu düşürür).
 - `character.footstep` yalnız `value = yatay hız` taşır (yüzey/malzeme yok — F4 ses ipuçlarında).
 
+## 8c. F3 sapmaları (2026-12-08)
+
+- Plan "`scene.set_visible` genişler ya da yeni metot" diyordu → **yeni metot** `scene.set_ray_visibility {name,camera,shadow}`;
+  görünür/gizli anahtarından bağımsız (gizli kazanır).
+- Bayrak ayrı `camera_visible`/`shadow_visible` alanı değil, **mask baytı** (yaygın struct düzeni değişmedi).
+- Kamera ışını maskesi tüm ikincil "görüş" ışınlarını da kapsar (sekme, yansıma, GI, RayFusion probe): yalnız-gölge nesne
+  yansımada da görünmez. AO/SSS/foton probeları (0x01) onu görür — temas gölgesi bilinçli.
+- OptiX ve CPU bayrakları yok sayar (OptiX donduruldu; yalnız-gölge gövde OptiX render'da görünür).
+- `body` varsayılanı `hidden` kaldı (davranış değişmesin); `shadow_only` isteğe bağlı.
+
+## 8d. F4 sapmaları (2026-12-08)
+
+- Bob fazı zamanla değil yürünen MESAFEYLE ilerler (yokuşta/yavaşta adımla eşleşir); `cycle_length` bir sol-sağ çevrimi.
+- `land_dip` varsayılanı kapalı (`per_speed` 0); kabul ölçütü "kapalıyken F1 bit-aynı" bunu gerektiriyor.
+- Sarsıntı iki görünümde de uygulanır (yalnız birinci şahıs değil) ama yalnız kontrolcü kamerasına; editör kamerası
+  sallanmaz. Ayrıca IPC'den doğrudan tetiklenebilir (test edilebilirlik).
+- Kabul "etkileşim ışını sallanmaz" → efekt aktifken ışın `steady_eye_`'den; testte `steady_eye` göz yüksekliğinde.
+
+## 8e. F5 — ateş / nişan / şarjör olayı (2026-12-08, YAZILDI)
+
+Plan dışından §9'dan alındı (kullanıcı kararı 2026-12-08: "isabet API'si + Fire/Aim/Reload", view-model sonra).
+- Mermi, şarjör sayısı, silah durumu çekirdekte YOK — yalnız olay; oyun modülü/kural sayar (CLAUDE.md §9).
+- Işın görsel mesh'e değil **Jolt çarpıştırıcısına** çarpar: hedef ya kontrolcünün `colliders` listesinde ya sahnede
+  rigid body olmalı. Çarpıştırıcısı olmayan görsel nesne vurulamaz (bilinçli: duvar arkası atış yok, tek yol).
+- Bunun için kontrolcü çarpıştırıcıları nesne başına gövdeye bölündü (F0 kabulü "aynı konum ±1 cm" yeniden koşulmalı:
+  F1/F2 regresyonu bunu kapsar).
+- Atış kare başına (sabit adımda değil), kamera yazıldıktan sonra — oyuncunun gördüğü pozdan.
+- Fare: `fire_mouse`/`aim_mouse` `look_mouse` ile aynı tuşu paylaşabilir (üçüncü şahısta bakış sürüklemesi kazanır);
+  interact/fire/aim birbirinden farklı olmalı.
+
+## 8f. F6 — view-model (2026-12-09, YAZILDI)
+
+Kullanıcı kararı 2026-12-09: F6 = view-model (§9'daki tek kalan madde).
+- **Neden shader değil dönüşüm:** derinlik sıkıştırma (vertex'te z ölçeği) önce düşünüldü; raster derinliğini tüketen
+  TAA (tek matrisle yeniden izdüşüm + derinlik geçerlilik testi), RayFusion RT gölgesi ve yansıma (derinlikten dünya
+  konumu), ön derinlik geçişinin bit-aynılığı (LEQUAL) hepsi bozulurdu, ve Vulkan RT'de karşılığı yok. Küçültme hilesi
+  perspektifte görüntüyü DEĞİŞTİRMEZ ama derinliği gerçekten küçültür — tüketicilerin hepsi doğru kalır.
+- **Sınır (bilinçli):** gölgeyi göze ~cm yakın bir noktadan alır → silah bütün olarak gölgede ya da ışıkta (kendi
+  üstüne gölge yok, nokta ışık düşümü göz konumunda). FOV oranı ≠1 iken normaller doğrusal ölçekle hafif eğilir
+  (normalTransform ters-devrik kullanır; oran 1–2 arası görünmez). OptiX/CPU bayrakları yok sayar (gölge düşürür).
+- **Maliyet:** her bakış değişiminde bir yeniden yerleşim (karakter gövdesiyle aynı sınıf): raster sahne yürüyüşü O(N),
+  RayFusion yalnız-TLAS. Rendered modda tam TLAS güncellemesi — o modda kamera hareketi birikimi zaten sıfırlar.
+- `depth_scale × en yakın nokta` raster near (0.01 m) altına düşerse silah kırpılır: durumdaki `near_m` bunu söyler.
+- Panel: Game Design → first-person altında View-model satırları; IPC aynı `controller.configure` yolu.
+
 ## 9. Sonraki planlar (bu notun dışında)
 
-View-model geçişi (ayrı FOV/derinlik aralığı, gölge alır ama düşürmez), oyun katmanına raycast/isabet API'si
-(`entity.damage`'a bağlanır), Input Map'te Fire/Aim/Reload hazır eylem şablonları.
+~~View-model geçişi~~ → F6. ~~isabet API'si~~ ve ~~Fire/Aim/Reload~~ → F5.
+
+## 10. Yana eğilme, alet parlaması ve yüzey isabeti
+
+- Birinci şahıs profili `first_person.lean` altında `distance_m`, `transition_s`,
+  `roll_deg` ve `clearance_m` alır. `distance_m:0` özelliği kapatır. Klavye
+  `input_bindings.lean_left` ve `lean_right` ile tanımlanır. Son Sinyal'de Q ve E
+  basılı tutulur. Jolt, sabit kapsülün gözünden yana küre tarar. İzin verilen ofset
+  steady eye'a uygulanır. Kamera, etkileşim ve atış aynı yana kaymayı kullanır.
+- Studio paneli ve `game.session controller.configure` aynı RTP profilini
+  doğrular. Python `rt.game.input_inject(lean=-1.0, duration_s=0.3)` ve IPC
+  `game.input_inject` aynı tutulan ekseni kullanır. Aralık −1…1. Durumda
+  `lean.{requested,offset_m,blocked}` ve `camera_effects.steady_eye` bulunur.
+- `first_person.view_model.flash_object`, view-model öneki taşıyan ayrı bir
+  görünür flat mesh belirtir. Gerçekleşen her atış `flash_duration_s` penceresini
+  açar. Mesh, view-model ile aynı kamera dönüşümünü kullanır. Çalışma zamanı
+  görünürlüğü değiştiğinde raster aralığı güncellenir. RT maskesi o karenin
+  normal TLAS güncellemesine katılır. `view_model.flash` hazır, etkin, kalan
+  süre ve tetik sayısını bildirir.
+- Son Sinyal, `character.hit` noktasını `sim.emit_burst`, `light.set` ve konumsal
+  ses için kullanır. `position:"$position"` olayın temas noktasıdır.
+  `direction:"$normal"` kıvılcımı yüzeyden dışarı yayar. `normal_offset` başlangıcı
+  yüzeyden metre cinsinden ayırır. Sayısal konum/yön sözleşmesi geçerlidir.
+  Kalibrasyon sayacı yalnız `ss_target` isabetinde artar.
+
+Windows Player ve Studio kabulü için Son Sinyal'i yeniden aç. Tüneli geç, sağdaki siperin
+arkasına geç ve önce düz, sonra Q basılıyken ateş et. Düz atış sipere, eğik atış hedefe
+ulaşmalı. Yan duvarda eğim sınırlanmalı. İki farklı yüzey noktasına ateş ederek ışık ve
+kıvılcım merkezlerini karşılaştır. Fast Raster ve Vulkan RT'de parlamanın aletin ucunda
+kalmasını ve sol tıkta imlecin görünmemesini kontrol et. Studio'da Stop sonrası alet ve
+parlama mesh'i kendi sahne pozuna dönmeli. Ekran genişliği ve UI ölçeğini değiştirip
+First-person camera ve Input Bindings alanlarını da kontrol et.
+
+## 11. Cephane ve Son Sinyal HUD'u
+
+★ 2026-12-10 genelleştirme: motor "cephane" bilmez. Şarjör, kontrolcüden söküldü
+(`FireMagazine.h` silindi, `fire.ammunition` artık hata verir) ve üç genel yapıya dağıldı:
+
+- **Varlık kaynakları** (`components.<varlık>.resources.<ad> {current, max, regen_per_s}`):
+  adı tasarımcı koyar (ammo, yakıt, anahtar…). Kural aksiyonları `resource.add`,
+  `resource.set`, `resource.transfer {from, to, amount?, duration_s?}`; IPC
+  `game.components` `resource_add/resource_set/resource_transfer`. Olaylar:
+  `resource.depleted`, `resource.filled`, `resource.transfer_started/done/refused`
+  (target = varlık, other = kaynak). Süren aktarım hedef kaynağı kilitler.
+- **Atış bedeli** `character_controller.fire.cost {entity, resource, amount}`: ödenemeyen
+  atış ateşlenmez, `character.fire_blocked` olayı gelir ve durumdaki `fire.blocked` sayacı artar.
+- **Doldurma bir kuraldır:** R → `character.reload` → `resource.transfer` (Son Sinyal:
+  reserve → ammo, 0.75 s).
+- **HUD bağı genel:** `entity:<id>.<kaynak>`, `_max`, `.transferring`, `.full`, `.empty`,
+  ayrıca `health`, `health_max`, `dead`. `player:*` bağları kaldırıldı. `visible_expr`
+  artık `&&`, `||`, `!` ve sayı karşılaştırması (`== != < <= > >=`) alır.
+- **HUD zemin yapısı:** zemin artık `panel` widget'ıdır. Etiketler `parent` ile panele
+  bağlanır, konumları panele görelidir ve panel gizlenince onlar da gizlenir. `text`
+  widget'ı varsayılan olarak saydamdır; eskiden her etiket kendi koyu kutusunu çiziyordu
+  ve plakalar boş metin widget'ıyla taklit ediliyordu. Kutu stili `style {padding, radius,
+  border_width}` ve `text_valign` ile ayarlanır. Runtime, Studio editör önizlemesi ve
+  varsayılan toast aynı `drawHudWidget` yolundan çizilir.
+
+- Son Sinyal'de Gameplay Rules hedef isabetinde 150 ms'lik tek işaretçiyi
+  yeniler. Entity Components → Gameplay entity → `player` → Health başlangıç
+  canını tanımlar. Seçici, sahne mesh'i bulunmayan kayıtları da açar.
+  Sahnede oyuncuya hasar veren kaynak yoktur. Testte `game.components` ile
+  geçici hasar uygulanıp geri alınarak can bağı sınanır.
+
+Yeni Studio ve Player derlemesinde sahneyi aç ve `check_live.py` çalıştır.
+Studio Playtest başlamadan çalıştır. Player için `--player` ekle ve testi
+yeni sahne başlangıcında çalıştır. Studio'da panel geçişlerini klavye ve
+fareyle, dar ve geniş dock ile farklı UI ölçeklerinde kontrol et. HUD Canvas
+önizlemesinde bir rengi değiştir, Undo ile geri al, ardından Playtest'te
+peş peşe iki hedef isabeti, boş şarjör ve R ile doldurmayı görsel olarak dene.
+
+## 12. Held-tool clearance (P2)
+
+The held view-model reacts to walls. Each frame a sphere cast runs from the STEADY eye (the pose
+the fire ray uses; bob/shake excluded) along the steady view direction. The obstruction
+`clamp((length_m - hit.distance)/length_m, 0, 1)` is filtered (changes < 0.02 ignored, ends
+always reached) and smoothed exponentially (`response_s`). In `updateViewModel` a true-scale
+camera-space map `T(offset + (0,0,retract*o)) * Rx(raise_deg*o) * T(-offset)` is applied before the
+FOV/depth map; camera -z is forward, so a positive X rotation raises the muzzle. Zero cost at o = 0.
+
+JSON: `first_person.view_model.clearance` `{length_m 0..2 (0 = off), radius_m 0.005..0.3,
+raise_deg 0..80, retract_m 0..2 (0 = 0.6*length_m), response_s 0..1, fire_block 0..1.01 (>1 = never)}`.
+Fire: obstruction >= `fire_block` refuses the shot (no ray, flash, cost or cooldown) and posts
+`character.fire_blocked` with target = player, other = `"clearance"` (cost refusals carry the
+resource name there) on the press edge.
+
+Status `view_model.clearance`: `{obstruction, target, hit_distance_m (-1 = no hit), fire_refused}`.
+Panel: Game Design > first person > View-model "Clearance ..." rows.
+
+Limitation: first person only; third-person hand-bone attachment is future work.
+
+## 13. Pushing props (2026-12-10)
+
+`character_controller.mass_kg` (default 70) and `push_strength_n` (default 100, 0 = cannot shove) feed Jolt
+CharacterVirtual `mMass` / `mMaxStrength`. A prop whose height is <= `step_height` is climbed rather than
+pushed — keep `step_height` below the shortest pushable prop. Measured in the Player before the change:
+walking into an 8 kg, 0.4 m crate for 3 s moved it 0.14 m and lifted the feet to 0.33 m (climbed).

@@ -959,7 +959,9 @@ Result getObjectWorldTransform(const std::string& name, Matrix4x4& out, bool* ou
     // imported meshes.
     if (const RayTrophiSim::RigidBodyObject* rb = findRigidBodyForNode(name)) {
         if (rb->has_written && rb->kind == RayTrophiSim::BodyKind::Rigid) {
-            out = rb->last_rigid_delta * out;
+            if (rb->render_writeback == RayTrophiSim::RigidRenderWriteback::Bake) {
+                out = rb->last_rigid_delta * out;
+            }
             if (out_simulated) *out_simulated = true;
         }
     }
@@ -3678,6 +3680,9 @@ Result getPhysicsBody(const std::string& object_name, rtapi::PhysicsBodyInfo& ou
     out_info.object_name = object_name;
     out_info.kind = (rb->kind == RayTrophiSim::BodyKind::Cloth) ? "cloth" :
                     (rb->kind == RayTrophiSim::BodyKind::SoftBody) ? "soft" : "rigid";
+    out_info.render_writeback =
+        (rb->render_writeback == RayTrophiSim::RigidRenderWriteback::Transform) ? "transform"
+                                                                                : "bake";
     out_info.motion_type = (rb->motion_type == RayTrophiSim::RigidBodyMotionType::Static) ? "static" :
                            (rb->motion_type == RayTrophiSim::RigidBodyMotionType::Kinematic) ? "kinematic" : "dynamic";
     out_info.shape = (rb->shape == RayTrophiSim::RigidBodyShape::Sphere) ? "sphere" :
@@ -3698,7 +3703,8 @@ Result getPhysicsBody(const std::string& object_name, rtapi::PhysicsBodyInfo& ou
 
 Result addPhysicsBody(const std::string& object_name, const std::string& kind_in,
                       const std::string& motion_type_in, const std::string& shape_in,
-                      float mass, rtapi::PhysicsBodyInfo& out_info) {
+                      float mass, rtapi::PhysicsBodyInfo& out_info,
+                      const std::string& render_writeback_in) {
     if (!g_ctx) return notBound();
     if (renderJobActive()) return Result::fail("scene is locked by the final render job");
     if (!objectExists(object_name)) return Result::fail("object not found: " + object_name);
@@ -3739,6 +3745,11 @@ Result addPhysicsBody(const std::string& object_name, const std::string& kind_in
     else if (shape_str == "mesh") rb->shape = RayTrophiSim::RigidBodyShape::Mesh;
     else rb->shape = RayTrophiSim::RigidBodyShape::Box;
 
+    std::string wb_str = render_writeback_in;
+    std::transform(wb_str.begin(), wb_str.end(), wb_str.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+    if (wb_str == "transform") rb->render_writeback = RayTrophiSim::RigidRenderWriteback::Transform;
+    else rb->render_writeback = RayTrophiSim::RigidRenderWriteback::Bake;
+
     if (mass > 0.0f) rb->mass = mass;
 
     g_ctx->scene.captureRigidBodyRestPose(*rb);
@@ -3766,7 +3777,8 @@ Result updatePhysicsBody(const std::string& object_name,
                         const float* mass, const float* friction, const float* restitution,
                         const float* linear_damping, const float* angular_damping,
                         const float* gravity_scale, const float* soft_stiffness,
-                        const float* soft_pressure, const float* soft_damping) {
+                        const float* soft_pressure, const float* soft_damping,
+                        const std::string* render_writeback) {
     if (!g_ctx) return notBound();
     if (renderJobActive()) return Result::fail("scene is locked by the final render job");
     if (!objectExists(object_name)) return Result::fail("object not found: " + object_name);
@@ -3806,6 +3818,13 @@ Result updatePhysicsBody(const std::string& object_name,
     if (soft_stiffness) rb->setSoftStiffness(std::clamp(*soft_stiffness, 0.0f, 1.0f));
     if (soft_pressure) rb->setSoftPressure(std::max(0.0f, *soft_pressure));
     if (soft_damping) rb->setSoftDamping(std::clamp(*soft_damping, 0.0f, 1.0f));
+    if (render_writeback) {
+        std::string wb = *render_writeback;
+        std::transform(wb.begin(), wb.end(), wb.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+        rb->render_writeback = (wb == "transform")
+            ? RayTrophiSim::RigidRenderWriteback::Transform
+            : RayTrophiSim::RigidRenderWriteback::Bake;
+    }
 
     g_ctx->scene.captureRigidBodyRestPose(*rb);
     if (g_ctx->scene.rigid_body_system) {
