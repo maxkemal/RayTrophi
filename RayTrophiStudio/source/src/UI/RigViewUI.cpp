@@ -1,7 +1,9 @@
 #include "UI/RigViewUI.h"
 #include "Animation/RigSelection.h"
 #include "scene_ui.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiRigSelection.h"
+#include "Api/RtApiRig.h"
 #include "imgui.h"
 #include "UI/ClipBindingUI.h"
 namespace RigUI {

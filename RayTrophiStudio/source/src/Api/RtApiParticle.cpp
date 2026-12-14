@@ -42,6 +42,9 @@
 #include "ParticleSystemUsage.h"
 #include "ProjectManager.h"
 #include "TriangleMesh.h"
+#include "Api/RtApiParticle.h"
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 namespace {

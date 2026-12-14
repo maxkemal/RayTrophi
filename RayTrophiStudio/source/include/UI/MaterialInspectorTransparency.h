@@ -4,6 +4,7 @@
 #include "UI/MaterialCoverageUI.h"
 #include "UI/MaterialInspectorControls.h"
 #include "ui_modern.h"
+#include "Api/RtApiMaterial.h"
 
 namespace MaterialInspectorSections {
 

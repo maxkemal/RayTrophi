@@ -1,6 +1,6 @@
 #include "UI/RigWeightMapUI.h"
 #include "UI/ScalarFieldOverlay.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 #include "Api/RtApiRigWeightMap.h"
 #include "Animation/RigWeights.h"
 #include "Animation/RigBindingScope.h"

@@ -2,6 +2,8 @@
 #include "Renderer.h"
 #include "Api/MatterPhaseOutputApi.h"
 #include "ProjectManager.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiCore.h"
 
 namespace rtapi {
 namespace {

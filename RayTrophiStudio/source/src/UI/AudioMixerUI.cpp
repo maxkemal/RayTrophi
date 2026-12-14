@@ -2,7 +2,7 @@
 #include "UI/AudioLiveAnalysisUI.h"
 #include "UI/AudioWorkspaceUI.h"
 #include "UI/AudioPropertyLayout.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiEditor.h"
 #include "Audio/AudioAuthoring.h"
 #include "Audio/AudioService.h"
 #include "scene_ui.h"

@@ -7,6 +7,8 @@
 #include "Backend/IBackend.h"
 #include <algorithm>
 #include <limits>
+#include "Api/RtApiRender.h"
+#include "Api/RtApiCore.h"
 namespace rtapi {
 namespace {
 void wakeProfile(UIContext& ctx){auto& pose=ctx.scene.rigView.pose;pose.preview.clear();pose.hasPreview=false;pose.limitHits.clear();++pose.serial;pose.invalidateEvaluation();ctx.start_render=true;ctx.renderer.resetCPUAccumulation();if(ctx.backend_ptr)ctx.backend_ptr->resetAccumulation();}

@@ -1,6 +1,5 @@
 #include "UI/ModuleInspectorUI.h"
 
-#include "Api/RtApi.h"
 #include "Api/RtApiGame.h"
 #include "MaterialManager.h"
 #include "UI/AuthoringKit.h"

@@ -13,7 +13,7 @@
 #include "Audio/AudioAuthoring.h"
 #include "Audio/AudioService.h"
 #include "UI/AudioScopeControls.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiEditor.h"
 #include "scene_ui.h"
 #include "scene_data.h"
 #include "SceneSelection.h"

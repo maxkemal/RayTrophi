@@ -10,6 +10,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include "Api/RtApiRender.h"
 
 namespace rtapi {
 namespace {

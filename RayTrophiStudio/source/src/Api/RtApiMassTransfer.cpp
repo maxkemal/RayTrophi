@@ -1,6 +1,7 @@
 #include "RtApiInternal.h"
 #include "ParticleSimulation.h"
 #include "Fluid/SubstanceTag.h"
+#include "Api/RtApiFluid.h"
 
 namespace rtapi {
 Result queueMoltenMassTransfer(const std::string& object_key,

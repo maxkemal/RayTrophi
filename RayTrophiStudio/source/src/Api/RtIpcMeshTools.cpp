@@ -9,7 +9,7 @@
 #include "MeshEdit/SplineSerialization.h"
 #include "MeshEdit/ProfileAuthoringService.h"
 #include "Api/RtApiInternal.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
 
 #include <string>
 #include <utility>

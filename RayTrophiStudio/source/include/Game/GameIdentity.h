@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "json.hpp"
 
@@ -16,7 +17,6 @@ std::string progressScenePath(const std::string &sceneId);
 } // namespace Game
 
 namespace rtapi {
-struct Result;
 Result gameIdentityCommand(const std::string &operation, const nlohmann::json &config,
                            nlohmann::json &output);
 } // namespace rtapi

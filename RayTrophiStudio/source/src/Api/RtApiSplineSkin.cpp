@@ -7,6 +7,8 @@
 #include "TriangleMesh.h"
 
 #include <cmath>
+#include "Api/RtApiNodes.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 namespace {

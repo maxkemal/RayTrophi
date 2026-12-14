@@ -140,7 +140,7 @@ else:
 CHAIN_FILES = [
     "include/Backend/VulkanBackend.h",        # RasterGeometryStats (uretici)
     "include/Viewport/RasterFrameTelemetry.h",# viewport telemetri kabi
-    "include/Api/RtApi.h",                    # API kabi
+    "include/Api/RtApiViewport.h",            # API kabi
     "src/Backend/VulkanViewportBackend.cpp",  # uretici yazimi + koprü
     "src/Api/RtApiViewport.cpp",              # API'ye kopya
     "src/Api/RtIpc.cpp",                      # IPC yayini
@@ -171,7 +171,7 @@ for rel in CHAIN_FILES:
 
 # --- 6) bes dokunus --------------------------------------------------------
 touches = {
-    "cekirdek API (RtApi.h)": ("include/Api/RtApi.h", "setRasterDepthPrepass"),
+    "cekirdek API (RtApiViewport.h)": ("include/Api/RtApiViewport.h", "setRasterDepthPrepass"),
     "API govdesi": ("src/Api/RtApiViewport.cpp", "setRasterDepthPrepass"),
     "IPC dispatch": ("src/Api/RtIpc.cpp", "viewport.set_raster_depth_prepass"),
     "Python": ("src/Api/RtPython.cpp", "set_raster_depth_prepass"),

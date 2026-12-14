@@ -4,7 +4,7 @@
 
 #include "UI/HudCanvasEditorUI.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiCore.h"
 #include "Api/RtApiGame.h"
 #include "Api/RtApiHud.h"
 #include "Game/GameModule.h"

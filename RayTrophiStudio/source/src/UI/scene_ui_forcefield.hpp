@@ -26,7 +26,8 @@
 
 #include "scene_ui.h"
 #include "UI/SimulationTransport.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiParticle.h"
+#include "Api/RtApiFluid.h"
 #include "ui_modern.h"
 #include "ForceField.h"
 #include "Backend/IViewportBackend.h"

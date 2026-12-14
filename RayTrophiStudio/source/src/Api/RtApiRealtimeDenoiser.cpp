@@ -1,4 +1,4 @@
-#include "Api/RtApi.h"
+#include "Api/RtApiRender.h"
 #include "RtApiInternal.h"
 #include "scene_ui.h"
 #include "Backend/VulkanBackend.h"
@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <memory>
+#include "Api/RtApiRealtimeDenoiser.h"
 
 extern std::unique_ptr<Backend::IBackend> g_backend;
 

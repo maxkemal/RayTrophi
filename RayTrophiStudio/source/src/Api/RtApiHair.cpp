@@ -8,6 +8,7 @@
 #include "Triangle.h"
 #include "TriangleMesh.h"
 #include <algorithm>
+#include "Api/RtApiMeshTools.h"
 
 namespace rtapi {
 namespace {

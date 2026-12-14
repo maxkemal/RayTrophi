@@ -7,6 +7,7 @@
 #include <functional>
 #include "json.hpp"
 #include <utility>
+#include "Api/RtApiCore.h"
 
 namespace {
 class RigEditCommand final:public SceneCommand {

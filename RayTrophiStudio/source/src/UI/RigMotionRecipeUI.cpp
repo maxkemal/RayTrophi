@@ -1,5 +1,8 @@
 #include "UI/RigMotionRecipeUI.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiRigMotion.h"
+#include "Animation/RigWalkRecipe.h"
+#include "Animation/RigRomTest.h"
 #include "imgui.h"
 #include "scene_ui.h"
 

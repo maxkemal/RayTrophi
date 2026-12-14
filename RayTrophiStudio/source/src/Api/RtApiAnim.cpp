@@ -39,6 +39,7 @@
 #include "AnimationController.h"
 #include "AnimationNodes.h"
 
+#include "Api/RtApiNodes.h"
 namespace rtapi {
 namespace {
 

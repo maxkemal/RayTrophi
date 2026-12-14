@@ -1,5 +1,6 @@
 #pragma once
-#include "Api/RtApi.h"
+#include "Api/RtApiFluid.h"
+#include <string>
 #include <pybind11/pybind11.h>
 
 inline void writeLiquidEmissionPython(pybind11::dict& out,

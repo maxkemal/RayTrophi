@@ -1,6 +1,10 @@
 #include "UI/KinematicColliderAuthoringUI.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "KinematicColliderSource.h"
+#include "Api/RtApiRig.h"
+#include "Api/RtApiKinematicCollider.h"
+#include "Animation/RigView.h"
 #include "imgui.h"
 #include "scene_ui.h"
 

@@ -1,6 +1,7 @@
 #include "RtApiInternal.h"
 
 #include <algorithm>
+#include "Api/RtApiPhysics.h"
 
 namespace rtapi {
 

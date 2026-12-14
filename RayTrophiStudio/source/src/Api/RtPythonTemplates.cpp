@@ -4,7 +4,7 @@
 #include "Template/TemplateLoader.h"
 #include "UI/TemplateHubUI.h"
 #include "ProjectManager.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiCore.h"
 #include "Api/RtApiTemplateBundle.h"
 
 #include <pybind11/stl.h>

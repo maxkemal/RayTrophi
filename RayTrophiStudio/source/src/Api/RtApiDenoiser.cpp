@@ -8,7 +8,8 @@
 *
 * Denoiser settings and per-call cost. See include/Api/RtApiDenoiser.h.
 */
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiDenoiser.h"
 #include "RtApiInternal.h"
 #include "globals.h"
 

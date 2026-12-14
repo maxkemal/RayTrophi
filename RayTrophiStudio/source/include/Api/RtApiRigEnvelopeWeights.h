@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "Animation/RigEnvelopeWeights.h"
 #include "Animation/RigGeodesicWeights.h"
@@ -7,7 +8,6 @@
 #include <string>
 
 namespace rtapi {
-struct Result;
 Result previewRigEnvelopeWeights(const std::string &character,
                                  const RigAuthoring::EnvelopeWeightSettings &settings,
                                  nlohmann::json &output);

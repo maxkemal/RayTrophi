@@ -17,7 +17,7 @@
  * already owns, which is the exact defect this surface exists to expose.
  */
 
-#include "Api/RtApi.h"
+#include "Api/RtApiEditor.h"
 #include "RtApiInternal.h"
 #include "scene_ui.h"
 

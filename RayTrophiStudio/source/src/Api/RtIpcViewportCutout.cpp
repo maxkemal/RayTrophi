@@ -5,6 +5,8 @@
 #include "globals.h"
 #include "Backend/IBackend.h"
 #include <stdexcept>
+#include "Api/RtApiCore.h"
+#include "Api/RtApiRender.h"
 
 namespace rtapi {
 void forEachViewportBackend(const std::function<void(Backend::IBackend&)>& fn);

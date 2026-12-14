@@ -41,6 +41,9 @@
 #include "EmbreeBVH.h"
 #include "PBRMaterialSnapshot.h"
 #include "ProjectManager.h"
+#include "Api/RtApiMaterial.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 namespace {

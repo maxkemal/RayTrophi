@@ -22,7 +22,7 @@
 #include "VDBVolumeManager.h"
 #include "GasVolume.h"  // For gas simulation gizmos
 #include "Api/RtPython.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiRender.h"
 #include "scene_ui_gas.hpp"  // For GasUI::selected_gas_volume
 #include "scene_ui_forcefield.hpp"
 #include "UI/ParticleBillboardBuilder.h"

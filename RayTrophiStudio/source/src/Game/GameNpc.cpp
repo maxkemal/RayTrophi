@@ -2,6 +2,7 @@
 
 #include "Game/GameCombat.h"
 #include "Game/GameComponents.h"
+#include "Api/RtApiAnimation.h"
 #include "Game/GameNavigation.h"
 #include "Game/GameRl.h"
 #include "Matrix4x4.h"
@@ -18,6 +19,8 @@
 namespace Game {
 namespace {
 
+#include <set>
+#include <unordered_set>
 constexpr float kPi = 3.14159265358979323846f;
 constexpr size_t kMaxNpcWaypoints = 64;
 

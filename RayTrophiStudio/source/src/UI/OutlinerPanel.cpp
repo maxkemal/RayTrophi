@@ -1,6 +1,7 @@
 #include "UI/OutlinerPanel.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiCore.h"
+#include "Api/RtApiScene.h"
 #include "Api/RtApiGame.h"
 #include "Core/SceneOutlinerState.h"
 #include "Game/GameComponents.h"

@@ -19,7 +19,7 @@ Her yeni yetenek için gereken **dört** dokunuş:
 
 | Katman | Dosya |
 |---|---|
-| Çekirdek API | `source/include/Api/RtApi.h` + `source/src/Api/RtApi*.cpp` |
+| Çekirdek API | alanın dilimi `source/include/Api/RtApi<Alan>.h` (Scene, Render, Fluid…) + `source/src/Api/RtApi*.cpp` |
 | IPC dispatch | `source/src/Api/RtIpc*.cpp` |
 | Python binding | `source/src/Api/RtPython*.cpp` |
 | Yetki (capability) | `source/src/Api/RtIpcSecurity.cpp` |
@@ -36,6 +36,8 @@ Gerekçe: elle tutulan 300 satırlık katalog denendi ve 299'u boş çıktı —
 Üçü yapılıp biri unutulursa hata almazsın: `authorize()` **fail-closed**
 çalışır, yani metot sessizce reddedilir. `scripts/audit_ipc_capabilities.py`
 bu ikisini karşılaştırır; yeni bir namespace eklediysen çalıştır.
+
+★ **`RtApi.h` YOK (2026-12-14).** Cephe 19 alan dilimine bölündü (`RtApiCore/Scene/Camera/Material/World/Render/Viewport/SimGraph/Editor/Perf/Project/Animation/Nodes/Scatter/Physics/Particle/Fluid/Terrain/MeshTools.h`) + `Api/RtApiResult.h`. Yeni yetenek kendi alanının dilimine, yeni bir alansa kendi `RtApi<Alan>.h`'sine yazılır; yalnız `Result` gereken başlık `RtApiResult.h`'yi içerir. Şemsiye başlığı geri getirmek, PCH'ye (`RtPch.h`) proje başlığı koymak YASAK. Gerekçe: tek `RtApi.h` her özellik eklemesinde 331 .cpp'yi yeniden derletiyordu. Bekçi: `python scripts/rtapi_include_map.py RayTrophiStudio/source --check`. Ayrıntı: `docs/dev/RTAPI_HEADER_SPLIT.md`.
 
 **Tek istisna `rt.ui`, ve istisna bir DELİK DEĞİL — bir sınırdır.** Ayrım
 "UI mi değil mi" değil, **çizim çağrısı mı değer mi**:

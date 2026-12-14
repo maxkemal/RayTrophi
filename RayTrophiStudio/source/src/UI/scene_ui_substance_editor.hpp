@@ -6,7 +6,7 @@
 // rtapi, the same calls IPC and Python make, so the panel cannot hold a value
 // the library does not (CLAUDE.md §1).
 
-#include "Api/RtApi.h"
+#include "Api/RtApiFluid.h"
 #include "UI/TemperatureLabel.h"
 #include "SubstanceLibrary.h"
 #include "imgui.h"

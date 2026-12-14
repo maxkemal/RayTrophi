@@ -26,6 +26,8 @@
 #include "InstanceManager.h"
 #include "ProjectManager.h"
 #include "WaterSystem.h"
+#include "Api/RtApiScatter.h"
+#include "Api/RtApiRender.h"
 
 namespace rtapi {
 

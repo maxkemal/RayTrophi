@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <limits>
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiRender.h"
 
 namespace rtapi {
 

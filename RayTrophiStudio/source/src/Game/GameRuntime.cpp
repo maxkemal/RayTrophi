@@ -21,7 +21,7 @@
 #ifndef RT_PLAYER
 #include "Animation/RigPoseView.h"
 #include "AnimationController.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiAnimation.h"
 #include "Api/RtApiGame.h"
 #endif
 #include "Input/ExternalBodyRig.h"

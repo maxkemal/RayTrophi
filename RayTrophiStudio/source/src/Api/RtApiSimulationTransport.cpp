@@ -7,6 +7,7 @@
 #include "globals.h"
 
 #include <stdexcept>
+#include "Api/RtApiSimGraph.h"
 
 namespace rtapi {
 namespace {

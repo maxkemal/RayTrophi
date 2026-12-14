@@ -12,7 +12,9 @@
 #include "ui_modern.h"
 #include "imgui.h"
 #include "scene_data.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiScatter.h"
+#include "Api/RtApiWorld.h"
 #include "json.hpp"
 #include <algorithm>
 #include <cstdio>

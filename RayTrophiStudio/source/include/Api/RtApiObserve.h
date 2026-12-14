@@ -1,7 +1,8 @@
 #pragma once
 
 #include "AABB.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiCore.h"
 #include "Camera.h"
 #include "RigidBodySystem.h"
 #include "TerrainManager.h"

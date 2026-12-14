@@ -1,6 +1,7 @@
 #include "RtPythonMeshEdit.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiMeshTools.h"
+#include "Api/RtApiScene.h"
 #include "MeshEdit/ProfileSweepService.h"
 #include "MeshEdit/ProfileLoft.h"
 #include "MeshEdit/SplineSerialization.h"

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <optional>
 #include <sstream>
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 namespace {

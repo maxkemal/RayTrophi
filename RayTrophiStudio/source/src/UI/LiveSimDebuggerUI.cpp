@@ -1,6 +1,9 @@
 #include "UI/LiveSimDebuggerUI.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiPerf.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiViewport.h"
 #include "Api/RtApiGame.h"
 #include "Game/GameModule.h"
 #include "UI/AuthoringKit.h"

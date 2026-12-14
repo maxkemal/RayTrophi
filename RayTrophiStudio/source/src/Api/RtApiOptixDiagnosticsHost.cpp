@@ -1,4 +1,5 @@
 #include "RtApiInternal.h"
+#include "Api/RtApiProject.h"
 
 namespace rtapi {
 Result optixAccumStatus(OptixAccumStatus& out) {

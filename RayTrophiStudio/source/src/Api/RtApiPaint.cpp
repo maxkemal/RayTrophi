@@ -11,6 +11,7 @@
 #include <cmath>
 #include <filesystem>
 #include "stb_image_write.h"
+#include "Api/RtApiMeshTools.h"
 
 namespace rtapi {
 namespace {

@@ -10,6 +10,9 @@
 #include <cmath>
 #include <iterator>
 #include <set>
+#include "Api/RtApiRender.h"
+#include "Api/RtApiCore.h"
+#include "Api/RtApiFluid.h"
 
 namespace rtapi {
 namespace {

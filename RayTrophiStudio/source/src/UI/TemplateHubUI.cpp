@@ -1,5 +1,5 @@
 #include "UI/TemplateHubUI.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 #include "Api/RtApiTemplateBundle.h"
 #include "Autosave.h"
 
@@ -20,6 +20,7 @@
 #include <iostream>
 #include <cctype>
 #include <utility>
+#include "Api/RtApiCore.h"
 
 namespace raytrophi::templates {
 using pathutils::pathFromUtf8;

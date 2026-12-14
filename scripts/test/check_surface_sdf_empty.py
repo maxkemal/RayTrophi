@@ -151,7 +151,7 @@ class SdfEmptyChecks(unittest.TestCase):
         for part in ["main", "arbiter"]:
             for kind in ["samples", "queries", "skipped"]:
                 field = f"sdf_{part}_{kind}"
-                for name in ["include/Api/RtApi.h", "src/Api/RtApi.cpp",
+                for name in ["include/Api/RtApiRender.h", "src/Api/RtApi.cpp",
                              "src/Api/RtIpc.cpp", "src/Api/RtPython.cpp"]:
                     self.assertIn(field, read(name))
         record = read("shaders/surface_sdf_instrumentation.glsl")

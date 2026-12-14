@@ -28,6 +28,7 @@
 
 namespace rtapi {
 namespace {
+#include "Api/RtApiScene.h"
 
 struct TerrainEvaluationRecord {
     std::string state = "idle";

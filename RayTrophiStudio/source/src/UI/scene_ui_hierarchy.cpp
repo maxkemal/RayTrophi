@@ -34,7 +34,8 @@
 #include "TerrainManager.h"
 #include "ProjectManager.h"
 #include "Camera.h"
-#include "Api/RtApi.h"  // pivot lock: panel ve script AYNI govdeyi cagirir
+#include "Api/RtApiCamera.h"
+#include "Api/RtApiScene.h"
 #include "scene_ui_animgraph.hpp"
 #include "Backend/IViewportBackend.h"
 #include "UI/HierarchyLiveObjectView.h"

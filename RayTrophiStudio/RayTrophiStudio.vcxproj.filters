@@ -8,6 +8,8 @@
     <ClCompile Include="source\src\Input\PerceptionState.cpp" />
     <ClInclude Include="source\include\Input\PerceptionState.h" />
     <ClCompile Include="source\src\UI\PlayerOperatorMultisensorUI.cpp" />
+    <ClCompile Include="source\src\Core\PlayerAtmosphere.cpp" />
+    <ClCompile Include="source\src\UI\PlayerAtmosphereUI.cpp" />
     <ClCompile Include="source\src\Api\RtApiExternalBody.cpp" />
     <ClCompile Include="source\src\Api\RtApiCharacter.cpp" />
     <ClCompile Include="source\src\Api\RtPythonExternalBody.cpp" />
@@ -25,6 +27,7 @@
     <ClCompile Include="source\src\Game\GameDesignEditCommand.cpp" />
     <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Paint\PaintGameModule.cpp" />
+    <ClCompile Include="source\src\Paint\SurfaceImpactPaint.cpp" />
     <ClCompile Include="source\src\Paint\PaintPlayerInput.cpp" />
     <ClCompile Include="source\src\Paint\PaintPlayerSettings.cpp" />
     <ClCompile Include="source\src\Core\AppGameModules.cpp" />
@@ -38,20 +41,45 @@
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtPythonBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtApiGame.cpp" />
+    <ClCompile Include="source\src\Api\RtApiPhysicalAnimation.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameEffects.cpp" />
     <ClCompile Include="source\src\Game\GameEffects.cpp" />
     <ClCompile Include="source\src\Game\GameCombat.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameCombat.cpp" />
+    <ClCompile Include="source\src\Game\DynamicTextureFrames.cpp" />
+    <ClCompile Include="source\src\Game\DynamicTextures.cpp" />
     <ClCompile Include="source\src\Game\GameHazards.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameDynamicTextures.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameHazards.cpp" />
+    <ClCompile Include="source\src\Game\InputRecorder.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameInputRecord.cpp" />
+    <ClCompile Include="source\src\UI\GameInputRecordUI.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameState.cpp" />
+    <ClCompile Include="source\src\Game\GameStateMachine.cpp" />
+    <ClCompile Include="source\src\Game\GameObjectives.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameObjectives.cpp" />
+    <ClCompile Include="source\src\UI\GameDebugUI.cpp" />
+    <ClCompile Include="source\src\UI\GameDebugOverlay.cpp" />
+    <ClCompile Include="source\src\UI\DynamicTextureUI.cpp" />
+    <ClCompile Include="source\src\UI\GameHazardsUI.cpp" />
+    <ClCompile Include="source\src\Game\GameDebugState.cpp" />
+    <ClInclude Include="source\include\Game\GameDebugState.h" />
+    <ClInclude Include="source\include\UI\GameDebugUI.h" />
+    <ClInclude Include="source\include\UI\GameDebugOverlay.h" />
+    <ClInclude Include="source\include\UI\DynamicTextureUI.h" />
+    <ClInclude Include="source\include\UI\GameHazardsUI.h" />
     <ClCompile Include="source\src\Game\GamePools.cpp" />
     <ClCompile Include="source\src\Api\RtApiGamePools.cpp" />
     <ClCompile Include="source\src\Game\HudImages.cpp" />
     <ClCompile Include="source\src\Game\HudAnimation.cpp" />
     <ClCompile Include="source\src\UI\HudCanvasEditorIconAnim.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcPhysicalAnimation.cpp" />
     <ClCompile Include="source\src\Core\AimDof.cpp" />
+    <ClCompile Include="source\src\Core\ViewModelPresentation.cpp" />
+    <ClInclude Include="source\include\Core\ViewModelPresentation.h" />
     <ClCompile Include="source\src\Api\RtPythonGame.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonPhysicalAnimation.cpp" />
     <None Include="source\src\Physics\Fluid\APICFluidStep.inl" />
     <None Include="source\shaders\acoustic_diffuse.glsl" />
     <Filter Include="Kaynak Dosyalar">
@@ -915,7 +943,67 @@
     <ClInclude Include="source\include\ImGuizmo.h">
       <Filter>Kaynak Dosyalar\header_file</Filter>
     </ClInclude>
-    <ClInclude Include="source\include\Api\RtApi.h">
+    <ClInclude Include="source\include\Api\RtApiCore.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiScene.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiCamera.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiMaterial.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiWorld.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiRender.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiViewport.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiSimGraph.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiEditor.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiPerf.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiProject.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiAnimation.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiNodes.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiScatter.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiPhysics.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiParticle.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiFluid.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiTerrain.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiMeshTools.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\RtPch.h">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiResult.h">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClInclude>
     <ClInclude Include="source\include\Api\RtPython.h">
@@ -1390,13 +1478,34 @@
     <ClInclude Include="source\include\Animation\ClipBinding.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
+    <ClInclude Include="source\include\Animation\BoneAttachment.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Game\GameNpcPerception.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Game\GameNpcTactics.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
     <ClInclude Include="source\include\Api\RtApiClipBinding.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Api\RtApiBoneAttachment.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\UI\ClipBindingUI.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
+    <ClInclude Include="source\include\UI\BoneAttachmentUI.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
     <ClInclude Include="source\src\Api\RtClipBindingBindings.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\src\Api\RtIpcBoneAttachment.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\src\Api\RtPythonBoneAttachment.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\Animation\RigView.h">
@@ -1706,6 +1815,9 @@
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\Atmosphere\LensWeatherState.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Atmosphere\WeatherSurfaceField.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\Atmosphere\LensWeatherService.h">
@@ -2366,6 +2478,12 @@
     <ClCompile Include="source\src\Api\RtApiAtmosphere.cpp">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiScatterLod.cpp">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiScatterShadow.cpp">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiDenoiser.cpp">
       <Filter>Kaynak Dosyalar\Api</Filter>
     </ClCompile>
@@ -2504,6 +2622,9 @@
     <ClInclude Include="source\include\Core\StudioLaunchOptions.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
+    <ClCompile Include="source\src\Core\RtPch.cpp">
+      <Filter>Kaynak Dosyalar\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\StudioLaunchOptions.cpp">
       <Filter>Kaynak Dosyalar\Core</Filter>
     </ClCompile>
@@ -2598,6 +2719,12 @@
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\GameIdentityUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\GameObjectivesUI.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\GameStateUI.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
     <ClInclude Include="source\include\UI\GameIdentityUI.h">
@@ -2861,6 +2988,9 @@
     <ClCompile Include="source\src\Atmosphere\AtmosphereLocalWeather.cpp">
       <Filter>Kaynak Dosyalar\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Atmosphere\WeatherSurfaceField.cpp">
+      <Filter>Kaynak Dosyalar\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Atmosphere\LightningStrike.cpp">
       <Filter>Kaynak Dosyalar\Scene</Filter>
     </ClCompile>
@@ -2928,6 +3058,18 @@
       <Filter>Kaynak Dosyalar\Animation</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RootMotionUnroll.cpp">
+      <Filter>Kaynak Dosyalar\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PhysicalPose.cpp">
+      <Filter>Kaynak Dosyalar\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PhysicalAnimation.cpp">
+      <Filter>Kaynak Dosyalar\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PhysicalBalance.cpp">
+      <Filter>Kaynak Dosyalar\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PhysicalFall.cpp">
       <Filter>Kaynak Dosyalar\Animation</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\AnimationNodes.cpp">
@@ -3009,6 +3151,9 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_Raster.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_ScatterLod.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBufferAddressLedger.cpp">
@@ -3197,6 +3342,36 @@
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RasterGpuCull.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\ScatterLodBuilder.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\RasterHiZPyramid.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\MeshletBuilder.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\MeshletCache.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\MeshletMegaBuffer.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Scene\SpatialChunkIndex.cpp">
+      <Filter>Kaynak Dosyalar\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\ResidencyManager.cpp">
+      <Filter>Kaynak Dosyalar\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiStreaming.cpp">
+      <Filter>Kaynak Dosyalar\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\ScatterLodSimplifier.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\ScatterLodCache.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\MaterialPreviewShadow.cpp">
@@ -4040,6 +4215,27 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\ClipBindingUI.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\BoneAttachment.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameNpcPerception.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameNpcTactics.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiBoneAttachment.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcBoneAttachment.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonBoneAttachment.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\BoneAttachmentUI.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigView.cpp">

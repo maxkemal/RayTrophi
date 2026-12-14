@@ -68,7 +68,7 @@ def main():
     assert 'releaseSparseViscosity(compute, buffers.sparse_viscosity)' in driver
     for field in ("viscosity_sparse_used", "viscosity_sparse_active_tiles",
                   "viscosity_sparse_allocated_tiles", "viscosity_sparse_resident_bytes"):
-        for path in ("include/Fluid/APICFluidSolver.h", "include/Api/RtApi.h",
+        for path in ("include/Fluid/APICFluidSolver.h", "include/Api/RtApiParticle.h",
                      "src/Api/RtApiParticle.cpp", "src/Api/RtIpc.cpp", "src/Api/RtPython.cpp",
                      "include/Fluid/FluidActiveWindow.h", "src/Physics/Fluid/FluidDomainStep.inl"):
             assert field in read(path), (path, field)

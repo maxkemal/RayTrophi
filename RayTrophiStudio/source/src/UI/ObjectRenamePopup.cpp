@@ -1,6 +1,6 @@
 #include "UI/ObjectRenamePopup.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
 #include "Core/SceneObjectRename.h"
 #include "SceneSelection.h"
 #include "UIContext.h"

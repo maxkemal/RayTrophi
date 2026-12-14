@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "Api/RtApiResult.h"
 
 #include "Fluid/SourceSplatGeometry.h"
 #include <memory>
@@ -13,7 +14,6 @@ namespace rtapi {
 struct FluidDomainInfo;
 void finalizeSourceSplatProxyStats(const RayTrophiSim::SimulationGridDomainDesc& domain,
     FluidDomainInfo& info);
-struct Result;
 Result validateSourceSplatGeometry(const RayTrophiSim::Fluid::SourceSplatGeometry& geometry);
 // Shared command factory lets compound authoring operations retain one undo step.
 Result makeSourceSplatGeometryCommand(const std::string& source,

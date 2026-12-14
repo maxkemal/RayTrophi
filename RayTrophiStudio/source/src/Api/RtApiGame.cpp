@@ -29,6 +29,7 @@
 #include "Game/GameIdentity.h"
 #ifndef RT_PLAYER
 #include "../Physics/Jolt/JoltWorld.h"
+#include "Api/RtApiFluid.h"
 #include "ProjectManager.h"
 #include "Template/TemplateUiStateAdapter.h"
 #endif

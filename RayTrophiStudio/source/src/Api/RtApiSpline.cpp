@@ -1,4 +1,5 @@
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiCore.h"
 #include "Api/RtApiInternal.h"
 #include "TerrainNodesV2.h"
 #include "MeshEdit/SplineEditService.h"

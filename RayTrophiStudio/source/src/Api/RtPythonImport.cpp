@@ -1,5 +1,5 @@
 #include "RtImportBindings.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiImport.h"
 #include <pybind11/pybind11.h>
 #include <stdexcept>
 void registerImportPython(pybind11::module_& scene) {

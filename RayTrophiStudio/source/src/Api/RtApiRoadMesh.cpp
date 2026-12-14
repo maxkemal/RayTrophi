@@ -13,7 +13,7 @@
  * modelling problem rather than the sampling problem it is.
  */
 
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
 #include "Api/RtApiInternal.h"
 #include "MeshEdit/ProfileAuthoringService.h"
 #include "NodeSystem/Graph.h"

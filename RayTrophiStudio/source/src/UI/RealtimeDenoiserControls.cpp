@@ -1,4 +1,5 @@
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiRealtimeDenoiser.h"
 #include "imgui.h"
 
 namespace rtapi {

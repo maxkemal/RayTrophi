@@ -1,4 +1,4 @@
-﻿#include "InstanceManager.h"
+#include "InstanceManager.h"
 #include "Triangle.h"
 #include "scene_data.h"
 #include "EmbreeBVH.h"

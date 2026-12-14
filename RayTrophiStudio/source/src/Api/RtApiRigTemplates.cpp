@@ -7,6 +7,7 @@
 #include "Animation/RigAutoLandmarks.h"
 #include "Animation/RigSerialization.h"
 #include <exception>
+#include "Api/RtApiResult.h"
 namespace rtapi {
 Result listRigFitTargets(nlohmann::json& output) {
     output=nullptr;if(!g_ctx)return Result::fail("api_not_bound");if(renderJobActive())return Result::fail("scene_locked");

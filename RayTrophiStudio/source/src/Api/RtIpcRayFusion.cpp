@@ -1,7 +1,7 @@
 #include "RtIpcRayFusion.h"
 #include "RtIpcScreenGi.h"
 #include "RtIpcReflection.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 #include "Api/RtApiRayFusion.h"
 #include "Api/RtApiPresentationTier.h"
 #include "Backend/PreviewBakeCounters.h"

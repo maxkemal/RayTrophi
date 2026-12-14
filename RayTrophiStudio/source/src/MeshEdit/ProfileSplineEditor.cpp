@@ -1,5 +1,5 @@
 #include "MeshEdit/ProfileSplineEditor.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
 
 #include "MeshEdit/SplineObject.h"
 #include "MeshEdit/SplineEditService.h"

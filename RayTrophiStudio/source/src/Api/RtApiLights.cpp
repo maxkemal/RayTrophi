@@ -39,6 +39,9 @@
 #include "ProjectManager.h"
 
 namespace rtapi {
+#include "Api/RtApiScene.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiCore.h"
 namespace {
 
 const char* lightTypeName(LightType t) {

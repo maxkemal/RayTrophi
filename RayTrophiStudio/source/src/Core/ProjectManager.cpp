@@ -95,6 +95,8 @@
 #include "stb_image_write.h"
 #include "Physics/SimDomainScheduler.h"
 #include "Backend/ObjectRayVisibility.h"
+#include "Animation/BoneAttachment.h"
+#include "Api/RtApiResult.h"
 
 // Helper for stbi_write_to_func
 namespace {

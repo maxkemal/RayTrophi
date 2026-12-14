@@ -1,6 +1,6 @@
 #include "RtIpcRealtimeDenoiser.h"
 #include "RtRealtimeDenoiserBindings.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 
 #include <limits>
 #include <stdexcept>

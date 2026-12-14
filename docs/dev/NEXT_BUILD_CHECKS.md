@@ -1,5 +1,793 @@
 # Sıradaki derleme kontrolleri
 
+**14 Aralık · Gölge ve scatter ölçümleri için** [RoadValley gece sonuçları](SON_SINYAL_ROADMAP.md#roadvalley-perf-1214).
+Yakın kar denemesinde ana çizim ve derinlik sabit kalırken post süresi değişti.
+İlk obje karı aç/kapat farkı yaklaşık +0,19 ms GPU. Yeni kontur ve rüzgâr
+sürümü henüz ölçülmedi. Karşılaştırmalarda hava, rüzgâr ve shader sürümünü sabitleyin.
+
+## ★ Spot gölgesi: değişmemiş bitki kümesi statik önbelleğe (2026-12-14, Claude) — artımlı derleme (tek .cpp)
+
+Değişen yalnız `src/Viewport/MaterialPreviewShadow.cpp`: `dynamicIn(caster, view)` — yerel (spot/nokta) yüzde
+iskeletsiz scatter alt kümesi artık statik derinlik tarafında (anahtarı `subset->hash`); iskeletli karakter
+üstüne çizilir. Güneş kaskadları DEĞİŞMEDİ. Ölçüm sahnesi: RoadValley Player 720p, hava `atmosphere.apply`
+{temperature_c −26.4, surface snow, rain_mm_h 48.6, coverage 0.84}, kurallar yüklü (NPC'ler yürüyor).
+
+★ **İLK ÖLÇÜM (21:00 exe, Claude):** atlas GPU 4,56 → **1,59 ms**, kare GPU 24,0 → 20,4 ms, CPU kaydı 3,1 → 2,85 ms;
+spot 6/7/8/11 üçgeni 13–22 bin. Spot 13 hâlâ 1,92 M: statik tampon sabit 32 MiB = 1024² karodan yalnız 8 slot,
+spot 13 karo 9'da → bölme yok. **İkinci düzeltme:** `RasterShadowDepthCache::create(..., atlasSide)` tamponu
+atlasın tamamı kadar (4096² → 64 MiB VRAM, +32 MiB), her karo slotlu. Yeniden derle (tek .cpp) ve tekrar ölç:
+spot 13 de on binlere inmeli, atlas ~1,59 ms'nin altına.
+✔ **İKİNCİ ÖLÇÜM (21:06 exe):** spot 13 1,92 M → 22 bin; atlas GPU **1,22 ms** (ilk 4,56), kare GPU 20,3 ms,
+advance 20,2 ms. Sayı tarafı (madde 1) GEÇTİ. Kalan: madde 2–4 GÖRSEL (NPC'nin spot altında iz bırakmaması) —
+kullanıcı gözü. Atlasın CPU kaydı hâlâ 2,1 ms (imza/hash işi, çizim değil) → sonraki kaldıraç, kaskad tarafıyla birlikte.
+
+1. **Sayılar (hızlı, bağımsız):** `viewport.frame_timings.shadow_lights` — 6,7,8,11,13 numaralı spotlarda
+   `triangles` öncesi 1,2–3,8 M → sonrası yalnız karakter üçgeni (on binler). `shadow_atlas` GPU 4,56 ms →
+   ~1–1,5 ms, CPU 2,38 ms düşmeli. Düşmediyse: `split` kurulmuyor (atlas <4096 ya da `RT_SHADOW_STATIC_DEPTH=0`)
+   veya alt küme hash'i her kare değişiyor (rüzgâr politikası Rigid değil → `scatter.get_wind`
+   `local_shadow_invalidation`).
+2. **Görsel (asıl risk):** NPC spot ışığının altında yürürken eski karakter silueti KALMAMALI (geri yükleme
+   eskiyi siler); bitki gölgeleri yerinde. Yanlışsa: statik geçişte karakter çiziliyor demek.
+3. **★ Sinsi olan:** rüzgârlı bitkinin spot gölgesi zaten donuktu; şimdi de donuk olmalı, ama NPC geçerken bir kare
+   "zıplayıp" donmamalı. Rüzgâr salınımlı gölge ile donuk gölge arasında NPC'ye bağlı titreme görürsen alt küme
+   hash'i ile çizilen alt küme ayrışıyor demektir — kimse bunu bug diye raporlamaz, rüzgârsız sanılır.
+4. **Gerileme:** güneş kaskadı sayaçları (`shadow_dirty_reasons.cascades`) eskisiyle aynı dağılımda.
+
+## ★ RtApi bölme (A0+A1+A2) + STL PCH + LTCG kapatma (2026-12-14, Claude) — TEK TAM DERLEME (Studio + Player)
+
+> `Api/RtApi.h` SİLİNDİ → 19 dilim `Api/RtApi<Alan>.h` + `Api/RtApiResult.h`. ~300 dosyada yalnız `#include`
+> satırları değişti; imza, struct düzeni, davranış DEĞİŞMEDİ (tek istisna: `rtapi::renderJobActive()` satır içi
+> değil, `RtApi.cpp`'de). Proje: x64'te `RtPch.h` PCH (STL), Release|x64'te `/GL`+`/LTCG` kapalı.
+> Player `.vcxproj` + Android cmake üreticiden yenilendi (`--check` PASS). Plan: `docs/dev/RTAPI_HEADER_SPLIT.md`.
+> Bir dilim düzenlemesinde yeniden derlenen .cpp: ortalama ~23 (eskiden her RtApi değişikliğinde 331).
+> ⚠ Derlemeye başlamadan **Build → Clean** (ya da `x64/Release` .obj/.pch silinsin): /GL ile üretilmiş eski
+> .obj'ler LTCG'siz bağlamada karışırsa "C1047/LNK1257 farklı derleyici seçenekleri" hatası çıkar.
+
+0. **Bellek (ilk derlemede yaşandı, 2026-12-14):** 323× `C3859 PCH için sanal bellek oluşturulamadı` +
+   `C1076/C1060`, sistem kodu **1455 "disk belleği dosyası çok küçük"**. Kod hatası DEĞİL: sayfa dosyası 3 GB,
+   Studio + Player aynı anda ~2×16 `cl.exe`, her biri 133 MB PCH eşliyor → commit sınırı aşılıyor. Çözüm:
+   sayfa dosyası "sistem tarafından yönetilen" (ya da ≥16 GB) **veya** iki projeyi sırayla derle
+   (VS → Araçlar → Seçenekler → Projeler ve Çözümler → Derleme ve Çalıştırma → paralel proje derlemesi = 1).
+   Bu hatalar görünürken altındaki gerçek C2065/C2027 hataları da karışır; önce belleği çöz.
+1. ✔ (2026-12-14, sayfa dosyası düzeltildikten sonra) **Studio TAM derlemesi 0 hata.** Bozuksa iki tür beklenir:
+   - `C2065/C2039/C3083 undeclared / not a member` (genelde `rtapi::...`): bir dosya eskiden RtApi.h'den aldığı
+     bir şeyi kaybetti. Çözüm o dosyaya doğru dilimin `#include "Api/RtApi<Alan>.h"`'si. Hata listesini ajana ver.
+   - `C2855/C2859/C1853` PCH tutarsızlığı: dosya bazlı derleyici seçeneği farklı bir dosya PCH kullanıyor.
+     Çözüm o dosyaya `PrecompiledHeader=NotUsing` + `RT_PCH_SKIP`. Listeyi ajana ver.
+2. ✔ **Player TAM derlemesi 0 hata** (aynı anlam; Player'a özgü dosyalar).
+3. ✔ (kullanıcı: "kod üretme/linkleme çok hızlı") **Bağlama süresi:** Release bağlaması eskisinden belirgin kısa olmalı ("Generating code" aşaması YOK).
+   Bozuksa (hâlâ uzun ve "Generating code" yazıyorsa): bir .lib `/GL` ile derlenmiş ya da Clean yapılmadı.
+4. **Artımlı ölçüm:** `include/Api/RtApiTerrain.h`'ye boş satır → 2–3 .cpp derlenmeli. `include/Api/RtApiRender.h`
+   → ~50. `include/Api/RtApiResult.h` → ~310 (beklenen; Result değişmez). Bozuksa (Terrain yüzlerce derletiyorsa):
+   `python scripts/rtapi_include_map.py RayTrophiStudio/source` çıktısını ajana ver.
+5. ◐ (2026-12-14 21:xx, Claude) **KARARSIZ ama pratikte önemsiz.** RoadValley Player 720p, sabahki (11:23, LTCG açık)
+   ölçümle aynı hava (kar, −26,4 °C, 48,6 mm/h) ve kamera, `rt_player_foliage_shadow_ab.py --live`:
+   CPU kayıt 2,2/2,9 → 3,0/3,6 ms; ama arada kod da değişti (görünür üçgen 13,7 M → 6,2 M scatter LOD;
+   oyun kuralları artık yükleniyor → yeni `runtime.clock.game_tick` 4,2 ms; foliage_wind kapsamı yok). Yani fark LTCG'ye
+   ayrıştırılamaz. Kare GPU'ya bağlı (advance ≈ GPU 24 ms), CPU kaydı karenin ~%13'ü → LTCG kaybı FPS'yi değiştirmez.
+   Temiz A/B yalnız aynı kaynaktan iki derlemeyle olur; gerekirse yap.
+   ★ YAN BULGU (LTCG değil, GPU): `shadow_atlas` 1,6 → 4,5 ms; **güneş gölgesi KAPALIYKEN de 3,9 ms** (sabah 0).
+   Güneş üçgeni 4,7 M → 0,9 M düştüğü halde atlas üç katına çıktı → maliyet yerel ışık gölgelerinde
+   **TEŞHİS (aynı akşam, IPC `viewport.frame_timings.shadow_lights`):** ışık etki alanı DEĞİL. 5 spot (6,7,8,11,13)
+   her kare `dirty_faces=1`; `invalidated_by` = animasyonlu karakterler (`swat_guard_outdoor`, `10_Soldier_head`,
+   `5_Object_*`). Sabah kurallar reddedildiği için NPC'ler donuktu → yüzler önbellekteydi. Kirli yüz statik/dinamik
+   böler (statik derinlik geri yüklenir), AMA `MaterialPreviewShadow.cpp` `caster.dynamic = hasSkinning ||
+   isScatterGroup || isScatterProxy || ...` → **bitki örtüsü HER ZAMAN dinamik** sayılır ve her kirli yüzde yeniden
+   çizilir: kare başına 24 143 scatter örneği, 13,6 M üçgen; atlas GPU 4,56 ms + CPU 2,38 ms (CPU kaydı artışının
+   asıl kaynağı da bu, LTCG değil). Önerilen düzeltme: yerel (perspective) yüzde, alt kümesi değişmemiş scatter
+   (`subset->hash`, Rigid politika salınımı zaten yok sayıyor) statik tarafa → `staticKey`'e girer, yalnız iskeletli
+   karakter üstüne çizilir. Dosya panoda `sun_cascade_cost` kilidinde — dokunmadan önce kullanıcıya sor.
+   Eski metin: **★ Sinsi olan — CPU hızı sessizce düşebilir (LTCG kalktı).** Derleme temiz, uygulama "normal" görünür.
+   RoadValley ya da çalışma sahnesinde `rt.perf` / `viewport.frame_telemetry` CPU kare süresini eski exe ile
+   karşılaştır. Beklenen fark birkaç yüzde. %10'u geçerse sıcak yol modüller arası satır içi açmaya
+   dayanıyor demek → ajana söyle; LTCG'yi geri açmak yerine o fonksiyon başlığa taşınır.
+6. ✔ (Player) `agent.discover`, `player.display`, `viewport.frame_timings`, `player.operator atmosphere.*` çalışıyor; render.status/upscale_stats/rig.list_characters Player politikasında YOK (beklenen). Studio smoke ayrıca koşulmadı. **IPC smoke:** `agent.discover`, `rig.list_characters`, `viewport.upscale_stats`, `render.status` eskisiyle aynı
+   cevabı vermeli (bölme davranış değiştirmemeli; değiştiriyorsa bir overload artık görünmüyor).
+
+## ★ TAA rüzgâr izi — "geçmişteki yüzey hâlâ burada mı?" testi (2026-12-14, Claude) — DERLEME YOK, Player'ı yeniden aç
+
+> Yalnız `raster_taa.comp` değişti (`.spv` üç yerde: source, `x64/Release/shaders`, `shaders_vk11`). TAA pipeline'ı
+> açılışta bir kez kurulur → çalışan Player/Studio eski shader'ı tutar.
+> Kök: commit'lenmemiş TAA yeniden yazımındaki "durgun siluet" tutma kuralları (`mixedSky` %94 KIRPILMAMIŞ geçmiş,
+> blend 1/32; `clipHistory` karanlık luminans iadesi) "durgun"u kamera + 1 px komşu hızıyla ölçüyordu. Dalın 1 px'ten
+> fazla ayrıldığı piksel statik gök/sırt gösterir → "durgun" sayılır → dal ~32 kare yerinde kalır.
+> Düzeltme: 3x3 derinlik aralığında geçmişin yüzeyi (ön plan ya da gök) yoksa `still = 0` → olağan kutu kırpması.
+
+1. **Görsel (asıl test):** fırtına rüzgârlı ağaçlar gökyüzü/sırt önünde, kamera sabit. Siluetin dışında noktalı ikinci
+   ağaç kopyası OLMAMALI; `viewport.set_taa false` ile alınan kareye kenar kalınlığı yakın olmalı.
+   Hâlâ varsa: iz 1 px'ten genişse test devreye girmiyor (`zNear`/`priorDepth` kodlaması); yalnız sırt önündeyse 0,75 log2
+   eşiği o mesafe oranı için gevşek.
+2. **Durgun sahnede kenar kalitesi:** rüzgâr kapalı/hafif, kamera sabit → ince iğneler ve gök boşlukları titremeden
+   yakınsamalı. ★ Sinsi olan: gök boşluklarında tek tük piksel yanıp sönmesi — bu, testin alt-piksel iğneyi "gitti"
+   sanmasıdır (3x3'te hiç iğne örneği yok). Görülürse testi 5x5 halkaya genişlet, eşiği değil.
+3. **Kamera dönüşü/yürüme:** zemin ve duvarlarda yeni bulanıklık/titreme olmamalı (aynı yüzey 3x3'te hep var → test
+   tetiklenmez). Bozuksa log-derinlik karşılaştırması half hassasiyetinde yanlış pozitif veriyor.
+
+## ★ Scatter LOD zinciri P0+P1 (2026-12-14, Claude) — TAM derleme (struct düzeni + raster_cull ABI)
+
+> Not: [SCATTER_LOD_SHADOW_POLICY.md](SCATTER_LOD_SHADOW_POLICY.md) §0. Yalnız flat SoA kaynak LOD alır. Shader derlendi
+> (`raster_cull.spv` iki yerde + `shaders_vk11`). Kalibrasyon sahnesi RoadValley (Player), aynı spawn/kamera.
+
+1. **Açılış logu** `[ScatterLod]`: her flat kaynak için tek satır — üçgen/bileşen sayısı, LOD1/LOD2 üçgeni ya da ret
+   gerekçesi (`too_few_triangles`, `too_few_components`, `mostly_one_piece`, `no_saving`). Çim/çalı kaynaklarının
+   çoğu LOD üretmeli. Hepsi `mostly_one_piece` ise weld eşiği/çapa oranı yanlış; hiç satır yoksa flat ön geçiş çağrısı
+   tetiklenmiyor (kaynak facade'den geliyor olabilir — o yol ölü, LOD almaz).
+2. **Yüzey:** `scatter.get_lod {group}` → `mode auto`, `effective_enabled true`, eşikler 160/64/16 (rüzgârsız grupta
+   proxy 0). `scatter.set_lod {group:"*", mode:"off"}` → `changed_groups` = grup sayısı. Hata dönüyorsa dispatch/Player
+   politikası eksik.
+3. **A/B (aynı kamera, 3 s ortalama):** `mode off` ↔ `auto`; `viewport.frame_telemetry`: `auto`'da `lod_instances` > 0,
+   `lod_triangles` > 0 ve `visible_triangles` belirgin düşük (hedef ≤ ~4 M @720p, bugün 13,7 M). `off`'ta lod_* = 0.
+   Değişmiyorsa: imza kontrolü bağlamaları tazelemiyor (P0-1 hâlâ açık) ya da `lodPixelScale` 0 geliyor.
+4. **Preset (P0-1):** `viewport.set_quality` Full ↔ Balanced/Performance → `visible_triangles` ve `proxy_instances`
+   hemen değişmeli (eskiden yalnız sahne yeniden açılınca değişiyordu).
+5. **Gölge (P0-2):** `viewport.frame_timings` shadow_atlas, Balanced/Performance'ta ≈ Full'daki (~1,6 ms), eskisi gibi
+   ~4,7 ms DEĞİL. Görüntüde bitki gölgeleri LOD'a göre seyrelmiyor (kaskadlar sahibi tam ayrıntıyla çizer).
+6. **Panel:** Terrain → Scatter grup → "LOD Chain": mod Custom → eşik sürükleme anında etki eder; "LOD1 Keep" Enter
+   ile → kısa geometri yeniden kurulumu + yeni `[ScatterLod]` satırları. `scatter.get_lod` panel değerini okur.
+7. **Görsel geçiş:** 10 / 25 / 50 / 100 m yürü. Seviye değişimi tek tek bitkilerde titreşim/patlama değil yumuşak
+   dağılmış (bant titremesi) olmalı; rüzgâr LOD seviyelerinde de sallanıyor olmalı.
+8. **★ En sinsi:** uzak çayır **seyrek ama makul** görünüyor. Kimse bug demez. `off` ↔ `auto` aynı kareden iki ekran
+   görüntüsü (scratchpad) al, 25–60 m bandında yeşil kapsamayı karşılaştır; zemin belirgin açılıyorsa `lod2_keep`
+   ya da genişletme çarpanı yetersiz → eşikleri büyütmek değil keep'i artırmak doğru düğme.
+9. **Kaydet/aç:** RTP grup altında `lod` anahtarı; Custom değerler yeniden açılışta korunuyor.
+
+## OBB parçacık collider'ının SINIRLARI da katı yeniden kullanımdan geliyor (2026-12-13, Claude) — `scene_data.h` (düzen DEĞİŞMEDİ, ama geniş başlık)
+
+> Ölçüm (sis+fırtına, dışarıda): `sim.collider.obb_rigid_reuse` 20/tik çalışıyor, ama `pose_or_handle_miss` + `surface_cache_rebuild`
+> hâlâ ~2/tik (~2 ms). Şüpheli tüketici: parçacık collider SINIR çözücüsü ObjectOBB modunda yüzey önbelleğinden kesin mesh sınırı
+> istiyordu → hareketli mesh her tik yeniden kuruluyor ve OBB memo'su siliniyordu. Artık ObjectOBB sınırı = OBB'nin dünya AABB'si.
+
+1. `perf.list` 3 s farkı: `sim.collider.surface_cache_rebuild` ≈ 0/tik, `sim.collider.pose_or_handle_miss` ≈ 0/tik. Hâlâ ~2/tik ise
+   tüketici başka (sınır yerine mesh volume / yüzey örnekleme / SDF) — `RT_PERF_COLLIDER_NODE=<ad>` ile açıp `.selected` sayaçlarına bak.
+2. Kıvılcım/duman hareketli kutulara (sandık, kovan) hâlâ çarpıyor, havada görünmez duvar yok.
+
+## ★ Yerel ışık yüzlerinde scatter ÖRNEK BAŞINA eleniyor + rigid çapa düzeltmesi (2026-12-13, Claude) — `MaterialPreviewShadow.cpp` (+ dar başlık `ShadowDirtyReasons.h`, `RtIpc/RtPython`)
+
+> Ölçüm (çapa düzeltmesinden önce): GPU 60,8 ms, shadow_atlas 49,4 ms; istasyonun 3 nokta ışığı her kare 6 yüz / ~1,1 M üçgen;
+> 3 s'de 945 yüz içerik (rüzgârlı bitki), 525 yüz kamera yüzünden kirli. Çapa düzeltmesiyle derlenen sürümde: DURUNCA düşüyor,
+> HAREKETTE geri geliyor (kamera bağımlılığı) — bu parti onu kapatıyor.
+> Kök 1: "rigid" çapası `ri.transform` çevirmesiydi = T + R·S·t_kaynak → pivot ofseti rüzgârla dönüyordu (rigid = auto gibi).
+> Kök 2: scatter yerel yüzde tek birleşik kutu (bütün çayır) + kameraya göre ayıklanmış listeden çizim.
+> Düzeltme: instance başına sallanma zarfı; yüz başına (etki kutusu ∩ yüz frustum'u) alt küme önbelleği, global tampondan bitişik
+> koşular; boş alt küme = o yüzün caster'ı değil; yerel yüzler kamera listesini kullanmıyor. Güneş kaskadları değişmedi.
+
+1. Güneş kaskadları: directional ışığın triangles/draw_calls ve görüntüsü eskisiyle aynı. Değiştiyse örnek başına kapı kaskada sızmış.
+2. İstasyonun 3 nokta ışığında `shadow_lights[].scatter_instances` küçük (yalnız oda kutusundaki bitkiler, muhtemelen 0),
+   `triangles` ~1,1 M'den çok düşük, draw_calls ~460'tan düşük. ~1,1 M sürüyorsa scatter zarf alamamış → eski yol.
+3. Oyuncu YÜRÜRKEN ve kamera dönerken o ışıklarda `dirty_faces`≈0; `shadow_dirty_reasons.all.camera_dependent` yerel yüzlerde artmıyor.
+4. Rüzgâr eserken `dirty_faces`≈0, `invalidated_by` boş (rigid varsayılan).
+5. `shadow_atlas` GPU 49 ms'nin çok altında, kare 61 ms'den belirgin düşük — durarak VE yürüyerek ölç.
+6. ★ SİNSİ: aydınlık odanın İÇİNDEKİ bitki hâlâ gölge düşürüyor mu? Kaybolursa zarf/etki kutusu testi fazla agresif — sahne "temiz"
+   göründüğü için kimse raporlamaz. Bir bitkiyi taşıyınca gölge takip etmeli; bayat kalırsa `generation`/devralma testi hatalı.
+7. `RT_SHADOW_ATLAS_CACHE=0` ile A/B: görüntü aynı.
+
+## ★ Proje açılışında abort: malzeme `texture` alanı nesne olunca (2026-12-13, Claude) — `MaterialManager.cpp`
+
+> Player 20:21 SIGABRT, yığın `MaterialManager::deserialize → collectTextureRequest` (PDB ile çözüldü). Son_Sinyal_Highlands_RoadValley
+> `.rtp.shared`'de 3 malzemenin 9 doku alanı yol metni yerine doku MANİFESTİ nesnesiyle yazılmıştı (dış araçla sahne düzenlemesi);
+> `get<std::string>()` JSON istisnaları kapalıyken süreci öldürüyor. Sahne onarıldı (yedek `.rtp.shared.texturefix.bak`), motor
+> artık metin olmayan `texture`'ı atlıyor. /Zs PASS.
+
+1. Aynı sahne açılıyor; Basalt / Alpine Snow / Alpine Range Snow malzemeleri dokulu (onarılmış dosya ile).
+2. Yedek dosyayla (bozuk) açılış artık ÇÖKMEZ; o 9 doku boş gelir. ★ Sinsi: çökme yerine dokusuz zemin — kimse raporlamaz.
+
+## ★ Yerel ışık gölgesi + rüzgâr LOD'u (2026-12-13, Claude alt ajanları) — TAM DERLEME (struct düzeni değişti)
+
+> ⚠ Yaygın struct düzeni değişti: `InstanceGroup` (`WindSettings`: +1 bayt politika, +3 float LOD), `RasterInstance` (+1 bayt),
+> `rtapi::ScatterWindInfo/Patch`, `ShadowDirtyReasons` (+`invalidatedBy`), `FoliageWindUpdateStats`. Artımlı derleme eski .obj
+> bırakırsa erişim ihlali kod hatası sanılır → tam rebuild. Yeni başlık `include/Viewport/LocalShadowInvalidation.h` (yalnız başlık).
+>
+> Ölçüm (öncesi, Player, yoğun bitki + fırtına, oda içinde nokta ışıklar): GPU 57 ms, `shadow_atlas` 33 ms; 3 nokta ışık her kare
+> 6 yüz, ~1–1,15 M üçgen; kirleten = rüzgârlı scatter (`ss_hl_wildgrass_*` …); `runtime.step.foliage_wind` 1,8–2,2 ms/tik.
+> KÖK: `MaterialPreviewShadow.cpp` scatter grubu/proxy'yi `cullable=false` sayıyordu → yüz frustum'u ve ışık etki kutusu
+> hiç elemiyordu, dışarıdaki çim odadaki her ışığın her yüzüne giriyordu; rüzgâr her kare dönüşümü yazdığı için içerik hash'i değişiyordu.
+> Düzeltme: (a) scatter için örnek worldBBox birleşimi (+salınım payı), yalnız yerel yüzlerde eleme; imza ve çizim aynı eleme lambdası;
+> (b) `local_shadow_invalidation` auto|rigid|static (rüzgârlı grup varsayılanı rigid); (c) rüzgâr LOD'u mesafe+ekran boyutu
+> (35 m + 10 m bant, ekranın %1'i), frustum YOK; duran uzak bitki yeniden yazılmaz.
+
+Aynı sahne, aynı nokta (odada, bitkiye yakın), oyuncu duruyor, rüzgâr esiyor:
+
+1. `scatter.get_wind {group}` rüzgârlı grupta `local_shadow_invalidation:"rigid"`, `_source:"default"`, ayrıca `lod_distance 35`,
+   `lod_fade 10`, `lod_min_screen_size 0.01`. Rüzgârsız grup "auto". Rüzgârlı grup "auto" diyorsa çözümleme/senkron bağlantısı kopuk.
+2. `perf.list` 3 s farkı: `foliage_wind.plants_skipped` büyük, `plants_animated` küçük (sayılar ms alanında, sayı olarak oku);
+   `runtime.step.foliage_wind` 1,8 ms'nin belirgin altında. `plants_animated` = toplam bitki → kapı çalışmıyor (kamera yok / lod 0).
+3. `viewport.frame_timings` (reset + 3 s): o 3 nokta ışıkta `triangles`/`draw_calls` ~1 M / 400'ün çok altında; `dirty_faces`≈0,
+   `cached_faces`≈6; `shadow_atlas` 33 ms'nin çok altında. Hâlâ kirliyse `shadow_lights[].invalidated_by` hangi mesh anahtarını söylüyor.
+   Hâlâ ~1 M üçgen → scatter sınırına güvenilmedi (geçersiz worldBBox ya da sim havuzu slotu) ya da bitki gerçekten etki kutusunda.
+4. A/B: `scatter.set_wind {group, local_shadow_invalidation:"auto", lod_distance:0, lod_min_screen_size:0}` → eski maliyet geri
+   gelmeli, `invalidated_by` o grubun anahtarlarıyla dolmalı. Sonra `local_shadow_invalidation` alanını sil→varsayılan için
+   paneldeki combo'yu "Default"a çek. Negatif `lod_distance` hata dönmeli.
+5. Görsel: yakın (35 m içi) bitkiler sallanıyor; uzaktakiler 35–45 m bandında yumuşakça duruluyor, sıçrama yok. Yerinde
+   kamerayı döndür → hiçbir şey değişmemeli, sayaçlar sabit (değişirse görüşe bağlı bir terim kalmış).
+6. Güneş: 3 kaskadın üçgen sayıları ve görünüşü eskisiyle aynı (bu partide dokunulmadı).
+7. Lamba altında, etki kutusunun hemen içindeki bitki hâlâ gölge atıyor; kutu kenarında gölge kaybolursa salınım payı/worldBBox dar.
+8. Panel: "Wind LOD (CPU)" üç alanı ve "Local Shadow Invalidation" combo'su `scatter.get_wind` ile iki yönlü eşleşiyor; değişiklik
+   1–2 karede etkili. Kaydet/yeniden aç: "static" ve LOD değerleri kalıcı, source "authored". `inherit_atmosphere` açık kaydedilen
+   proje AÇIK yükleniyor (simdjson okuyucusu bu alanı hiç okumuyordu — düzeltildi).
+9. ★ SİNSİ: salınım ortasında kapının dışında kalan bitki eğik donup kalmamalı — banttan çıkınca `plants_written` 0'a iner ve uzak
+   bitkiler DİK durur. Eğik donmuş çim kimsenin bug diye raporlamayacağı bir sonuçtur.
+
+Bilinen kalanlar: etki hacmi İÇİNDEKİ scatter yerel yüzlerde hâlâ kamera-ayıklamalı sıkıştırmayla çizilir (kamera hareketinde o yüz
+yeniden çizilir); güneşin 2,5 M üçgeni ayrı iş; `local_shadow_invalidation` yalnız scatter gruplarında (sahne nesnelerinde gölge
+bayrağı yapısı yok).
+
+## ★ Hareket eden NPC collider yüzey önbelleği her tik yeniden kuruluyordu (2026-12-13, Claude) — `scene_data.h` (TAM derleme: SceneData üyesi eklendi)
+
+> Ölçüm (Player 15:46, Son Sinyal, iki robot devriyede): `sim.collider.surface_cache_rebuild` 2–5/tik (1–1,9 ms/tik),
+> `sim.collider.obb_resolve` 21–50/tik (0,8–1,8 ms/tik); sim tik 3,3–5,4 ms. Kullanıcı: iki robot vurulup durunca sim 4 ms düştü.
+> Sebep: parçacık collider OBB çözücüsü her çağrıda yüzey önbelleğini ister, robot pozu her tik değiştiği için 35k üçgenlik
+> önbellek baştan kurulur. Düzeltme: REST pozundan kurulmuş (P_orig × final) düz mesh'lerde poz değişimi KATI ise (dönme+öteleme)
+> OBB önbelleği matris farkıyla taşınır; yüzey yeniden kurulmaz. Ölçek değişimi / epoch değişimi / keyframe yeniden pozu eski yoldan.
+> Yeni sayaç `sim.collider.obb_rigid_reuse`. /Zs PASS (GameNpc, RtApiFluid üzerinden, iki yapılandırma).
+
+1. Player Son Sinyal, robotlar devriyedeyken 3 s `perf.list` farkı: `sim.collider.surface_cache_rebuild` ≈ 0/tik (eski 2–5),
+   `sim.collider.obb_rigid_reuse` tikte onlarca, sim tik ~2 ms düşük. Rebuild hâlâ 2/tik ise yeniden kurulumu OBB DIŞINDA bir tüketici
+   (sınırlar / mesh collider üçgenleri / yüzey örnekleme) tetikliyor — `RT_PERF_COLLIDER_NODE=ss_sentry` ile sebep sayaçlarına bak.
+2. Robota ateş: kıvılcım/duman robot gövdesinden sekiyor, robotun ESKİ konumunda havada çarpışma YOK.
+3. ★ SİNSİ: döndürülmüş ve aynı anda ölçeklenen bir nesnede OBB eski yoldan gelir (doğru); yalnız katı hareket kısa yoldan.
+   Collider kutusu dönen robotla birlikte dönmüyorsa matris farkı ters sırada demektir.
+
+## Güneş kaskatları ve bulut süresi • Canlı test tamamlandı • 2026-12-13
+
+**Sonuç:** Statik derinlik önbelleği çizim çağrılarını %64 azalttı ancak bu sahnede
+atlas GPU süresini yaklaşık %15 artırdı. Testten sonra kod ve varsayılanlar değişmedi.
+Önbellek açık, seyrek güncelleme kapalı. Yeni derleme beklenmiyor.
+
+Son Sinyal Exterior, x64 Release Player, 1280×720 Full, aynı sabit kamera ve 4,2 m/s
+rüzgâr. Her koşul 8 saniye. Atlas ve bulut sütunları hareketli GPU ortalamalarının
+medyanı, toplam GPU son 256 karenin ortalaması. Süreler ms cinsinden.
+
+| Koşul | Kare | Atlas | Bulut | Toplam GPU | Gölge çizimi/kare | Üçgen sayacı/kare | Kopya/kare |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Referans | 458 | 0,534 | 1,224 | 5,936 | 249 | 1.860.664 | 0 |
+| Önbellek | 457 | 0,617 | 1,199 | 6,022 | 89 | 164.348 | 12 MiB |
+| Önbellek + seyrek güncelleme | 455 | 0,620 | 1,221 | 6,091 | 89 | 164.348 | 12 MiB |
+
+Yakın/orta/uzak statik çizim sayıları 3/5/152, dinamik sayılar 21/21/47.
+Rüzgâr açıkken her kaskatta kare başına 6 scatter mesh değişti, hiç erteleme olmadı.
+0 m/s testinde scatter değişimi sıfırlandı. Orta kaskat 174 karenin 87'sinde ertelendi.
+Uzak kaskatta erteleme yine sıfırdı. Bunun nedeni henüz doğrulanmadı.
+Kamera dönüşünde 88 kare tam çizim, durunca 115 kare geri yükleme görüldü.
+Full → Performance → Full geçişi ve sayaç tutarlılığı geçti. Sabit görüntülerde
+belirgin bozulma görülmedi. Hareketli görüntüde titreşim kontrolü açık.
+
+### Sonraki çalışma için öncelikler
+
+1. Yalnız uzak kaskatta önbelleği deneyin. 152 statik çizimi önleyip kopyayı
+   12 MiB'den 4 MiB'ye indirme adayı. Kopya ve senkronizasyon maliyetini ölçün.
+2. Rüzgâr açıkken ertelemeyi bozan scatter girdisini ve sabit merkez hesabını inceleyin.
+3. Rüzgâr kapalıyken uzak kaskatta değişen imza bileşenini ayrı sayaçlarla bulun.
+4. Yaklaşık 1,2 ms süren bulut aşamasında tarama, çözümleme ve gölge maliyetini ayırın.
+
+Ortak başlıklarla son derleme **34 dakika** sürdü. Mümkünse değişiklikleri
+odaklı .cpp dosyalarında ve dar kapsamlı özel başlıklarda toplayın.
+
+### Önceki teşhis ve derleme kapsamı
+
+Önceki teşhis tamamlandı. **Son_Sinyal_Exterior.rtp**, 720p Full, sabit kamerada
+466 ve 553 kare boyunca 3/3 kaskatta yalnız `caster_content` değişti. İç mekân
+`Son_Sinyal.rtp` aynı testi üretmiyor. İlk 16 anahtar bütün değişen nesneleri göstermez.
+
+**Tek x64 Release derlemesi.** Player ve Studio aynı zamanlama düzenini kullanır.
+RasterGpuTimers.h ve RasterStageTimings.h içindeki aşama sayısı 18 oldu.
+VulkanBackend.h içindeki CPU RasterInstance rüzgâr işareti aldı. Bağımlı dosyaları
+birlikte derleyin. Yeni `src/Viewport/ShadowCascadePolicy.h` kaynak ağacında olmalı.
+Shader, RTP ve GPU bağlama düzeni değişmedi.
+
+### Aynı exe ile karşılaştırma
+
+Her koşulda yalnız bir Player açık olsun. Aynı kamera ve hava durumuyla ısınma sonrası
+ölçün. PowerShell'de proje kökünden aşağıdaki satırları kullanın.
+
+```powershell
+$scene = (Resolve-Path 'RayTrophiStudio/assets/scenes/son_sinyal/Son_Sinyal_Exterior.rtp').Path
+$exe = (Resolve-Path 'x64/Release/RayTrophiPlayer.exe').Path
+$env:RT_SHADOW_CASCADE_DEPTH = '1'
+$env:RT_SHADOW_CASCADE_CADENCE = '0'
+Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList '--project', $scene
+# Sahne tamamen yüklendikten sonra
+python -B scripts/test/probe_shadow_cascades.py --player --seconds 8
+```
+
+Ortam değişkenleri süreç başında okunur. Player'ı kapatıp sıradaki koşulla yeniden
+açın. Diğer önbellek anahtarlarını varsayılanda bırakın. Sonunda test kabuğunu kapatın.
+
+| Koşul | DEPTH | CADENCE | Beklenen |
+|---|---|---|---|
+| Referans | 0 | 0 | Kaskatlarda stores ve restores sıfır |
+| Varsayılan | 1 | 0 | Sabit kamera ve karışık içerikte restores artar, static_draws azalır |
+| Deneysel | 1 | 1 | Yalnız poz veya sabit merkezli rüzgâr değişiminde orta ve uzak deferred artabilir |
+
+Kaskatlarda aynı statik anahtar ikinci kez kirli çizime gelince opak derinlik
+saklanır. Kamera sürekli hareket ederse yeni kopyalar üretilmez. D32 tampon atlasın tamamı kadardır (2026-12-14: eskiden sabit 32 MiB → 1024² karoda yalnız 8 slot). 2048 atlas, desteklenmeyen aktarım, yetersiz kapasite veya
+global instance yolunun kapalı olması tam çizime döner. 1024² başına 4 MiB
+kopya maliyetini de hesaba katın. Eski gölgelerin kalmaması için dinamik katman
+her çizimde temiz statik derinlik üstüne yazılır.
+
+Deneysel sıklıkta ilk aktif kaskat tam hızda kalır. Orta en geç iki, uzak dört
+karede güncellenir. Matris, malzeme, geometri, caster kümesi, görünürlük,
+scatter culling, küre veya normal nesne dönüşümü değişikliği beklemeyi keser.
+Rüzgâr işaretli bitkinin sabit konumdaki ölçek/dönüş düzenlemesi de gecikebilir.
+Simülasyon havuzları bu istisnaya girmez. Kamera hareketi, ışık dönüşü, karakterin
+bir duvar önünden ayrılması, rüzgâr durması ve Full → Performance → Full geçişinde
+iz, gölge kayması, kaskat sınırında sıçrama ve Vulkan doğrulama hatası arayın.
+
+### Sayaçları yorumlama
+
+IPC `viewport.frame_timings` ve Python `frame_timings` aynı
+`shadow_dirty_reasons.cascades` dizisini döndürür. Yakın, orta, uzak sırasındaki
+üç satır tüm yönlü ışıklar için birikimlidir. İki okumanın farkını kullanın.
+Her satırda `views = cached + deferred + full + stores + restores`.
+`cached` tam eşleşme, `deferred` bilinçli erteleme, `full` tek geçiştir.
+`static_draws` ve `dynamic_draws` gönderilen çizim sayılarıdır. `copy_bytes`
+saklama ve geri yüklemeyi toplar. `changed_skin/scatter/other` her görünümdeki
+değişen mesh sayılarıdır. Scatter sayısı rüzgâra özgü değildir.
+
+Probda `active_directional_views=true`, `camera_endpoints_match=true` ve
+`counter_mismatches=[]` arayın. GPU zaman damgası yoksa prob unsupported döner.
+`rolling_mean` hareketli ortalamaların dağılımı, `latest_gpu_p95_ms` motorun son
+penceresidir. `shadow_atlas` hazırlığı ve derin hacim gölgesini içerir.
+`cloud_raster` bulut taraması, çözümleme ve gerektiğinde bulut gölgesini içerir.
+Eski birleşik süreyle doğrudan kıyaslamayın. Fırtınasız hafif sürüklenmede artık
+yalnız saat ilerledi diye harita yenilenmez. Hızlı sürüklenme, evrim, aktif fırtına,
+güneş ve harita merkezi değişikliklerinde güncellemeyi kontrol edin.
+Kazancı aynı derlemede atlas ve toplam GPU süreleriyle değerlendirin.
+Dinamik katman çizilirken 3/3 kirli görünüm normaldir.
+
+## ★★ Güneş kaskadı yeniden çizim teşhisi (2026-12-13, Claude) — .cpp + yeni header
+
+Değişen: `MaterialPreviewShadow.cpp` (karo imzası bileşenleri ayrı tutuluyor), yeni `include/Viewport/ShadowDirtyReasons.h`,
+`RtIpc.cpp`/`RtPython.cpp` (`frame_timings.shadow_dirty_reasons`). Davranış DEĞİŞMEDİ, yalnız sayaç.
+
+1. Player'ı Son Sinyal ile aç (kamera sabit), `python scripts/test/probe_shadow_dirty_reasons.py --player`.
+   Beklenen çıktı: `directional dirty views/frame 3.00` ve altında hangi nedenin /frame 3,00 olduğu. Bozuksa:
+   `exe without shadow_dirty_reasons` → exe eski.
+2. Sonucu bana ver; neden satırına göre düzeltme:
+   - `caster_content` + `changed_casters` listesi → o mesh'ler her kare değişiyor (aday: rüzgârın kare başına 2176
+     instance yüklemesi; rüzgâr 0'da bile 26 yükleme kalıyor). Çözüm: kaskadlarda o caster'ları dinamik katmana
+     ayırmak (statik/dinamik bölmeyi kaskadlara açmak) ya da uzak kaskadda atlamak.
+   - `base` + `materials_hash_changes` → bir malzeme her kare değişiyor (ıslak yüzey); gölge yalnız opaklık
+     alanlarını hash'lemeli.
+   - `camera_dependent` / `scatter_cull` → kamera-cull'lu scatter; kaskada kamera bağımlılığını kaldırmak.
+   - `view_matrix` → kaskad merkezi kayıyor (kamera sabit olsa da).
+   ★ SİNSİ: `none` yüksekse imza değişmeden çiziliyor → önbellek kapalı (`shadowCacheEnabled`).
+
+Canlı A/B ile ELENENLER (2026-12-13, Player 720p, kamera sabit): hava (yağmur/şimşek/bulut kapsamı) → hâlâ 3/3
+kirli; tüm karakter animasyonları duraklatıldı → 3/3; kalite ön ayarı (full/quality/auto, uyarlamalı bütçe) → 3/3;
+rüzgâr 0 m/s → 3/3 (yükleme 2176 → 26). Bulut kapsamı 0 atlas aşamasını 1,43 → 0,53 ms indiriyor ama kirliliği değil.
+
+## ★★ Işık adı kaydı (2026-12-13, Claude) — tek .cpp
+
+`ProjectManager::serializeLights` artık `name` yazıyor.
+1. Bir sahneyi kaydet → aç: ışık adları korunuyor mu (`lights.list` → `name`). Bozuksa `Light_<i>` görürsün.
+   ★ SİNSİ: adla ışık arayan oyun kuralı/bölge betiği hatasız sessizce hiçbir şey yapmaz.
+2. Açık kalan: kayıt dahili `__RayTrophi_Internal_SkyCloudVolume`'u `vdb_volumes`'a yazıyor (düzeltilmedi).
+
+## ✔ CANLI PASS 2026-12-13 — Kümelenmiş ışık maskesi + jittersız frustum (öğleden sonra, Claude)
+
+Değişen: `BodyCapsuleShadows.{h,cpp}` (CPU kümeleme, binding 6 +18,5 KB), `MaterialPreviewShadow.cpp` (bit 1024),
+`VulkanViewportBackend.cpp` (çağrı + frustum jittersız), `RtIpc.cpp`/`RtPython.cpp` (`viewport.light_relevance.clusters`).
+Shader: material_preview_frag/_sphere_frag/_covered derlendi, iki yere kondu (eski exe'de bit 1024 yok → etkisiz).
+Taban (aynı gün, Studio 1680×945 material, kutular kayıtlı): main_pass 8,3–9,1, yerel ışıklar gizli 5,1–5,4.
+Player 720p taban: GPU 7,2–7,8 ms, main 4,32.
+
+1. **Görüntü aynı**: Son Sinyal material modunda dışarıdan ve odanın içinden (0,5; 1,6; 3,6 → 0; 1,2; -1) bak; ışıklar
+   önceki gibi. ★ SİNSİ: bir ışık ekranın bir KARO bölgesinde (dikdörtgen, ~105×105 px) ya da belli bir mesafe
+   bandında kesiliyorsa kümeleme yanlış (Y ekseni / dilim formülü / satır-sütun sırası). Kamerayı ışığa yaklaştır-
+   uzaklaştır, döndür: kesik dikdörtgen kenar görülmemeli.
+2. **IPC**: `viewport.light_relevance` → `clusters.uploaded=true`, `bounded_lights` ~36, `occupied_clusters` 4608'den
+   ÇOK az (dışarıdan bakınca yüzler), `global_mask` yalnız güneş biti (+ menzilsiz ışık). `uploads` kamera dururken
+   ARTMAMALI (hash atlaması).
+3. **Test**: `python scripts/test/test_light_influence.py --live` → 7/7 (yeni c2).
+4. **Maliyet**: aynı A/B (yerel ışıklar gizli / açık, 120 kare, dönüşümlü 2 tur). Beklenti: açık ≈ gizli + ≤1 ms
+   (bina cephesi kümeleri hâlâ iç ışıkları görür). Değişmediyse: bit 1024 set mi, `clusters.uploaded` mı.
+5. **Gölge önbelleği (jittersız frustum)**: TAA AÇIK, kamera DURURKEN `frame_timings.shadow_lights` güneş kaskadları
+   ve scatter'lı yüzler `cached` olmalı (önce her kare dirty idi). Player 720p shadow_atlas 1,6 ms → düşmeli.
+   ★ SİNSİ: ekran kenarında 1 px'lik nesne kırpılması (jitter payı) — görülürse frustum slack'i yetmiyor.
+6. **Player**: `rt_player_atmosphere_perf.py` — 720p GPU 7,2 ms'den düşük olmalı.
+
+## ★★ Çim ucu titremesi: kapsama koruyan alfa testi + LOD ölü bant (2026-12-13, yalnız shader — exe gerekmez)
+
+Değişen: `material_preview_opacity.glsl` (cutout malzemede alfa × (1 + 0,25·mip)), `material_texture_arrays.glsl`
+(`materialTextureSizePx`), `raster_cull.comp` (LOD eşiği bütçenin ±%10'u içinde sabit). Derlenip iki yere kondu:
+material_preview_frag / _sphere_frag / _covered / _shadow_frag, raster_cull.
+
+1. **Uzak çim**: Son Sinyal'de 20–60 m çim alanına TAA KAPALI bak, kamerayı yavaş kaydır. Uçlar artık kaybolup gelmemeli,
+   uzak çim öncekinden biraz DOLGUN görünmeli (bu beklenen). Bozuksa: uzakta çim KALIN/blok gibi → ölçek 0,25 fazla
+   (`PREVIEW_CUTOUT_MIP_COVERAGE_SCALE`, 0,15 dene); değişiklik yok → cutout bayrağı ya da sayfa boyutu okunmuyor.
+2. **Yakın çim aynı** (mip 0'da ölçek 1). Yakında kalınlaşma varsa mip formülü hatalı.
+3. **Gölge/ön geçiş uyumu**: çim kenarlarında arka plan rengi sızan delik/halka OLMAMALI (prepass ile ana geçiş aynı
+   fonksiyonu kullanıyor). ★ SİNSİ: gölgeler uzakta biraz koyulaşır — bu doğru (kapsama korunuyor), hata değil.
+4. **LOD**: kamera dururken `viewport` scatter proxy sayısı kare kare oynamamalı; hızlı uçuşta LOD bütçesi yine
+   yakınsamalı (bant ±%10, saniyeler içinde oturmalı). Tri bütçesi aşılıyor ve hiç düzelmiyorsa ölü bant fazla geniş.
+
+## ★★★ Işık etki alanı: menzil + hapsetme kutusu + görünür ilgi maskesi (2026-12-13, Claude + 3 alt ajan) — TAM DERLEME
+
+`Light.h` değişti, TAM derleme. Shader'lar derlendi (frag ×3 varyant, sdf_surface, volume, rayfusion_rt_shadow). ★ Yeni
+`rayfusion_rt_shadow.spv` eski exe ile RT gölgeyi bozar (ışık tablosu 32→80 B): derlemeden ÖNCE RT shadow açma.
+Not: [LIGHT_INFLUENCE.md](LIGHT_INFLUENCE.md). Taban sayılar: Studio material 17,2 ms GPU / atlas 3,27 / main 11,16;
+Player 720p 13,7 ms / atlas 7,95.
+
+1. **Açılış + panel** (hızlı, bağımsız): Son_Sinyal_Exterior aç, bir nokta ışığı seç → "Influence" grubu var, "auto: 30.8 m"
+   gibi bir değer yazıyor (ss_station_entry_key I=9,5 → 30,8 m). Grup yoksa exe eski. Directional'da grup GÖRÜNMEMELİ.
+2. **Görüntü kırılmadı**: material modunda sahne 1. madde öncesiyle aynı görünmeli. Yalnızca ışıkların uzak kuyruğu
+   hafifçe kararır (pencere). ★ SİNSİ: bir yüzey TAMAMEN karardıysa ya da ışık keskin bir daire kenarıyla kesiliyorsa
+   pencere/kutu yanlış uygulanıyor demektir (menzil birimi, `sceneFlags` 512 biti, blok ofseti 2208 B).
+3. **IPC**: `lights.get` → `influence_range_effective` var. `viewport.light_relevance` birkaç kamera itmesinden sonra
+   `known=true`, `readbacks>0`. Hiç `known` olmuyorsa maske okunmuyor (slot kopyası / TRANSFER_SRC / bayrak).
+4. **Kutular**: `python scripts/tools/fit_light_influence_boxes.py` (dry-run) → iç ışıklar `enclosed=yes`, dış ışıklar
+   `no` olmalı. Mantıklıysa `--apply`. Kutular ~oda boyutunda (2–15 m) olmalı. 60 m'lik bir kutu, ışının kapıdan
+   kaçtığını gösterir.
+5. **Canlı test**: `python scripts/test/test_light_influence.py --live` → SUMMARY PASS. Dışarıdan bakarken gölgeli iç
+   ışıklar `relevant=false`, `skipped_irrelevant=true`, `dirty_faces` 0.
+6. **Maliyet (asıl hedef)**: Studio'da `C:/…/scratchpad` dışı bir şey gerekmiyor: `Probe-FrameStages.ps1` veya
+   `frame_timings` material modunda. Beklenti: `main_pass` 11 → ~5–6 ms (iç ışıklar kutuyla piksel başına hemen
+   reddedilir), `shadow_atlas` 3,3 → ≤2 ms (yalnız güneş kaskadları). Player 720p: GPU 13,7 → ≤8 ms civarı.
+   İyileşme yoksa: `shadow_lights[].far_z` hâlâ ~928 mi (menzil uygulanmıyor), `draws`/`tris` hâlâ milyonlar mı (kutu
+   eleme çalışmıyor).
+7. **Geçiş**: kamerayı dışarıdan kapıdan içeri sür. Odaya girince gölgeler doğru olmalı, ilk 2–3 karede gölge
+   eksikliği ya da başka ışığın gölgesi (çöp desen) GÖRÜLMEMELİ. Görülürse `tileViewKeys` kapısı çalışmıyor.
+8. **Sızıntı**: kutulu iç ışıklar dış zemini/cepheyi artık aydınlatmamalı. Bu kasıtlı ve DOĞRU. Pencere/kapı önündeki dış zemin
+   kararıyorsa ve sanat açısından ışık isteniyorsa o ışığın kutusu kapıdan dışarı genişletilir.
+9. **Kaydet/aç**: kutulu sahneyi farklı adla kaydet, aç → kutular duruyor. Eski bir RTP sorunsuz açılmalı (alanlar yok
+   → varsayılan).
+10. ★ SİNSİ: performans iyileşti ama bir odanın içine girince bir ışığın gölgesi **hiç** yok. Sebep, ilgisiz sayılıp
+    bütçe dışında kalması (gecikme). 12 okumadan sonra düzelmezse `previewLightRelevant` mantığı yanlış.
+11. Bundan sonra `station_grass.py` içindeki `ss_verge_outside` bölge kuralını sökmeyi değerlendir (ayrı iş).
+
+## ★ NavGrid: NPC'nin kendi gövdesi grid'de delik açıyordu + otomatik bake erken (2026-12-12 14:59 Player sonrası, Claude) — `GameNavigation.cpp`, `GameNpc.cpp`
+
+**15.18 Player • PASS 1–2** Otomatik grid 1515 açık hücre (+110). İki robotun altı ve üç hedef açık, kasa engelli.
+**3–4 doğu PASS, batı FAIL** Batı iki açılışta L rotasının farklı kollarını atladı. [Ölçümler](SON_SINYAL_PLAYER_20261212.md)
+
+> 14:59 Player ölçümü: **PASS** yakın ateş (doğu robotu 3,2–4,2 m'de art arda vurdu, oyuncu 3 kez öldü/doğdu); robot kapsülle kapıdan
+> çıkıp koridorda kovaladı; NavGrid `cell_size` 0,25, 125×82, elle bake 0,08 s; kasa (0,9;−7,55) engelli. `physics.get_body` Player
+> politikasında yok (`unsupported_in_player`) → collider oturtma Studio'da ölçülecek. **FAIL 1:** grid'deki ~2×2 m'lik engel bloğu
+> ROBOTLA birlikte yer değiştiriyordu: sütun taraması yok sayılan NPC gövdesinin İÇİNE adım atıyor, "içeride başladım" diye
+> aşağı sıçrıyor, robot kutusu zemine 2 cm gömülü olduğundan sıçrama zemini de atlıyor → hücre yüzeysiz → engelli. Sonuç: iki robot
+> da kendi doğduğu yerin çevresine giremiyor, devriye noktalarını atlıyor (1. robot x −1,0…0,24 arası gidip geliyor). Düzeltme:
+> yok sayılan gövde `raycastIgnoring` ile ışına SAYDAM. **FAIL 2:** açılıştaki otomatik bake 1. robot odasını kapalı verdi, aynı
+> ayarla elle bake açık verdi → bake gövdeler kurulmadan koşuyor (olası; FAIL 1 ile karışık olabilir). Düzeltme: otomatik bake
+> bütün rigid gövdeler `created` olana dek (en çok ~120 tik) bekler. `/Zs` PASS ikisi de.
+
+1. Player açılışı: `game.navigation status` → `walkable_cells` 1405'ten belirgin FAZLA; `sample` (1,8;0;−9,0) ve (−1,0;0;−6,7) yürünebilir
+   AÇILIŞTA (elle bake yapmadan).
+2. Robotun bulunduğu nokta grid'de yürünebilir (robot konumunda `sample`). Engelliyse FAIL 1 sürüyor.
+3. 30 s: 1. robot x −1,6 ile 1,8 arasında L-döngüyü bitiriyor; doğu robotu x 12,8–15,5 dikdörtgenini tam dolaşıyor, `waypoint_index` sırayla.
+4. ★ SİNSİ: robot hâlâ dolaşıyor ama dikdörtgenin yalnız YARISINI — makul görünür, devriye noktası atlanıyordur.
+
+## ★★ Motor partisi: collider oturtma + NPC hareket kapsülü + NavGrid (2026-12-12, Claude + 2 alt ajan) — TAM DERLEME
+
+**12 Aralık doğrulaması** [Player ve Studio raporu](SON_SINYAL_PLAYER_20261212.md)
+
+- **PASS 1, 2, 9, 10** Eski RTP kutusu y −0,019…1,475 m. Elle ayar, üç hatalı girdi ve dört düşürme deneyi geçti.
+- **3 PASS** Grid ve örnekler doğru. Bake süresi ölçülmedi. **4–5 FAIL** Odalar arası yol ve batı devriyesi başarısız. Doğu geçti.
+- **6 PASS** Doğu robotu duvar arkasındaki hedefe giderken durdu. **7 KISMİ** Dar panelde iki alan etiketi görünmüyor.
+- **8 PASS** Elle ayarlar ve revizyon 2 korundu. **Hareket tipi FAIL** Kırılabilir Kinematic gövdeler açılışta Static oluyor ve böyle kaydediliyor. Asıl sahnenin üzerine kaydetmeyin.
+
+> ⚠ **YAPI DÜZENİ DEĞİŞTİ:** `RigidBodyObject` (+`collider_fit_manual`, `collider_center`, `collider_half_extents`),
+> `NpcAgentComponent` (+`agent_radius`, `agent_height`), `RtApi.h`, `JoltWorld.h` (+`capsuleCastAll`). Artımlı derleme eski
+> .obj bırakırsa erişim ihlali kod hatası gibi görünür → **tam rebuild**. Bir önceki bölümdeki (nöbetçi kilitlenme / yakın ateş)
+> düzeltmeler de bu derlemeye dahil.
+>
+> Ne değişti: (1) Box/Sphere/Capsule otomatik boyutu artık ilk üçgenin normalinden kurulan keyfi eğik çerçeve değil, mesh rest
+> sınırı + nesne eksenleri (R-07 kutusu zemin altına 0,23 m iniyordu); elle ayar `collider_fit/center/half_extents` (RTP, IPC
+> `physics.add_body` / yeni `physics.set_collider_fit`, Python, Body sekmesi). Eski RTP'lerin rest verisi `collider_fit_rev<2`
+> ise yok sayılır. (2) NPC: küre yığını söküldü, dikey kapsül Jolt'ta süpürülür, kendi gövdesi yok sayılır (Studio Playtest'te
+> de duvar tutar). (3) NavGrid: hücre 0,25 m, sütun aşağı taranıp en alçak tavanı yeterli yüzey, engel = gerçek collider prob,
+> tampon = ceil(yarıçap/hücre).
+
+1. **R-07 collider** (Son Sinyal, sim koşmadan): `physics.get_body ss_sentry` → `resolved_aabb_min.y`≈−0,02, `max.y`≈1,48,
+   x −0,51…0,52, z −0,49…0,88. Hâlâ −0,25…1,5 → eski OBB yolu (facade mesh ya da bayat rest verisi).
+2. **Elle ayar + hatalı girdi:** `physics.set_collider_fit object=ss_sentry collider_fit=manual collider_center=[0,0.7,0]
+   collider_half_extents=[0.4,0.7,0.4]` → aabb y 0…1,4. Sonra yarı boyut 0, vec3 içinde string, `collider_fit="bogus"` →
+   net hata, uygulama AYAKTA. Çökme = atlanmış tip denetimi.
+3. **NavGrid** (`game.navigation status`): `cell_size` 0,25, `walkable_cells` binlerle (eski 58/672), `bake_ms` < ~300.
+   `sample` (1,8;0;−9,0), (−1,0;0;−6,7), (14,0;0;3,8) yürünebilir ve y≈0 (3,2–3,4 = tavanı seçiyor); (0,9;0;−7,55) kasa ENGELLİ.
+4. **find_path** robot→oyuncu ve iki oda arası başarılı, kapıdan geçiyor. `start/goal_not_walkable` → kapı 2 hücre tamponla
+   kapandı (0,9 m kapıdan 0,49 m yarıçaplı robot zaten sığmaz — kapı genişliğine bak).
+5. **Player 30 s:** 1. robot L-döngüyü bitiriyor, kasaya takılmıyor; doğu robotu dikdörtgende; ikisi de duvara/çatıya girmiyor;
+   yaklaşınca 2 m'de de ateş.
+6. **Studio Playtest:** robotlar artık duvardan GEÇMİYOR (kinematik gövde yokken de kapsül tutuyor).
+7. **Panel:** Body sekmesinde Shape + Collider Fit; manual'de Center/Half Extents. Entity Inspector NPC'de Body Radius/Height (0=oto).
+8. **Kaydet/aç:** manual gövdeli proje → alanlar + `collider_fit_rev:2` dosyada, yeniden açınca aynı `get_body`.
+9. **Regresyon:** düz küp/döndürülmüş kalas üstüne dinamik Box/Sphere düşür → önceki gibi. ★ SİNSİ: köşeleri nesne uzayında
+   ZATEN döndürülmüş (dönüşümü kimlik) bir mesh'in kutusu artık eksen hizalı ve daha BÜYÜK — çarpışma "biraz erken" olur, hata
+   gibi görünmez. Görürsen manual fit ya da Mesh şekli.
+10. **Eski RTP:** değişiklikten önce kaydedilmiş proje → `get_body` rest sınırını veriyor; eski eğik kutu SESSİZCE sürüyorsa
+    `collider_fit_rev` kapısı işlemedi.
+
+## ★ Nöbetçi: dekora sürtünce kilitlenme + yakın mesafede ateş kesme (2026-12-12 14:13 Player sonrası, Claude) — `GameNpc.cpp`, `GameCombat.cpp`
+
+> 14:13 Player ölçümü (IPC girdisi artık konsol kapalı açılışta çalışıyor): **PASS** konsol kapalı, `suspended:false`;
+> doğu robotu dikdörtgeni dolaşıyor (x 12,95–15,41, z 2,83–4,72), spawn'da görmüyor; oyuncu 7,3 m'de Alert →
+> yaklaşma → 6,2–5 m'de 5 atış 5 isabet (can 100→60), Fire klibi. **FAIL 1:** 1. robot (1,64; −7,0)'da kilitli:
+> köşede batıya dönerken gövde merkezi 0,3 m kayıp kasaya (x 0,74–1,14, z −7,7…−7,4) değdi; yerinde dönüş
+> sondajlanmıyor, sonra HER yön engelli. Düzeltme `moveAgent`: başlangıçta zaten değilen gövde "sıyrılabilir" —
+> başlangıç boşluğu (r/16 adımla) ölçülür, adım ondan (en fazla r/2'den) yakına giremez; uzaklaşmak serbest.
+> Öngörü bu konumda: boşluk 0,386 m, dört yön de serbest. **FAIL 2:** oyuncu 3,1 m ve 1,8 m'deyken robot görüyor ama
+> ATEŞ ETMİYOR — hizalama namludan ölçülüyordu (namlu 0,42 m yanda → 1,8 m'de 13° > 8° koni). Düzeltme
+> `GameCombat.cpp`: hizalama gövdeden (ayak), atış ışını namludan. `/Zs` PASS ikisi de.
+
+1. 1. robot 20 s: L-döngüde dolaşıyor, (1,6; −7,0) civarında KİLİTLENMİYOR, sola x≈−1,6'ya gidiyor.
+2. Doğu odası: oyuncu robota 2 m'ye kadar yaklaşsa da ateş sürüyor (`shots` artıyor).
+3. ★ SİNSİ: robot dekora sürtünürken gövdesi/kolu biraz içine girebilir (en çok yarıçapın yarısı, ~0,26 m) — görsel
+   kırpma, hata değil. İçinden GEÇİYORSA sınır tutmuyor.
+4. Uzak mesafe hâlâ aynı: 5–6,5 m'de ateş, 7,3 m'de algılama.
+
+## ★ Player konsolu oyunu kilitlemiyor + Alt ile serbest fare (2026-12-12, Claude) — Player (+Studio: 1 başlık)
+
+> Kullanıcı: Player açılınca kontrol paneli hep açık; kapatınca fare oyuna kilitleniyor, geri almak için Esc ile
+> duraklatmak gerekiyor. Ölçüm: `--project` ile açılışta bile `player.operator console.status` = `{open:true,
+> page:games}` ve kontrolcü `suspended:true, ticks:0` → IPC `game.input_inject` oyuncuyu yürütemiyordu.
+> Kök: `PlayerOperatorWidgets.h Console::open = true` (masaüstü varsayılanı) + konsol açıkken kontrolcü askıya.
+> Değişen: konsol varsayılan KAPALI, proje verilmeden açılınca kütüphane sayfasında açılır (`PlayerMain.cpp`);
+> kütüphaneden seçilen oyun yüklenince konsol kapanır (`PlayerOperator.cpp library.open`); konsol açıkken
+> kontrolcü askıya ALINMAZ (yerel girdi zaten konsolda kalıyor, IPC girdisi işler); **Alt basılı = fare serbest**,
+> bırakınca geri yakalanır, odak kaybında (Alt+Tab) sıfırlanır. `/Zs` PASS (PlayerMain Player; PlayerOperator +
+> PlayerOperatorUI Studio+Player). `PlayerOperatorWidgets.h` 9 Player UI dosyasını yeniden derletir.
+
+1. `RayTrophiPlayer.exe --project ...Son_Sinyal.rtp` → konsol KAPALI, oyun hemen oynanır. Açıksa eski exe.
+2. Argümansız açılış → kütüphane (games) sayfası açık; bir oyun seç → yüklenince konsol KAPANIR.
+3. Oyunda Alt'ı basılı tut → imleç görünür, bakış durur, oyun DURAKLAMAZ (`game.state current=playing`);
+   bırak → fare yeniden kilitlenir. Esc hâlâ duraklatma menüsünü açar.
+4. F2 ile konsolu aç → oyun arkada akar, WASD/fare oyuncuyu OYNATMAZ; IPC `game.input_inject move=[0,1]` oyuncuyu
+   YÜRÜTÜR (`ticks` artıyor, `suspended:false`).
+5. ★ SİNSİ: konsol açıkken robotlar oyuncuyu vurmaya devam eder (oyun artık konsolla donmuyor). Konsolun oyunu
+   dondurması isteniyorsa bu ayrı bir "duraklat" kararı — Esc menüsü bunu yapıyor.
+6. Sonra R-07 listesi: doğu odasına gir → Alert → yaklaşma → Aim/Fire.
+
+## ★ NavGrid robotları YANLIŞ ODAYA çekiyordu (2026-12-12 13:57 Player sonrası, Claude) — yalnız `GameNpc.cpp`
+
+> 13:57 Player: **PASS** iki robot da yürüyor (ayak izi düzeltmesi tuttu). **FAIL** 1. robot sağ koridorda z −8,9↔−6,6
+> gidip geliyor, sol ayağı ve arka ucu atlıyor; doğu robotu x 16,87'de doğu duvarına dayanmış, oradan oyuncuyu
+> doğduğu yerde 7,6 m'den görüp kovalıyor ama kıpırdayamıyor. Kök `GameNavigation.cpp bake`: 1 m hücre, yukarıdan TEK
+> ışın (kapalı mekânda TAVANA çarpar), engel = her mesh'in bütün dünya AABB'si, +1 hücre tampon → iki oda da
+> neredeyse tamamen yürünemez (672'de 58). `findPath` başlangıç/hedefi en yakın açık hücreye yapıştırıp robotu
+> tünel ağzına / doğu koridoruna çekiyordu. Düzeltme (`GameNpc.cpp`): ızgara hem ajanın yerini hem hedefi
+> yürünebilir görmüyorsa yol KULLANILMAZ, doğrudan yönelme + ayak izi sondajı. `/Zs` PASS.
+> NavGrid'in kendisi (tavan, AABB, kaba hücre) AYRI İŞ — dokunulmadı.
+
+1. Player 15 s: 1. robot L-döngüyü tamamlıyor — x −1,6'ya kadar sola gidiyor, z −9,8'e kadar geri iniyor;
+   `waypoint_index` 0→1→2→3→0 sırayla. Doğu robotu x 12,8–15,55 / z 2,72–4,85 dikdörtgeninde, x 16'yı GEÇMİYOR.
+2. Doğuda spawn'da robot oyuncuyu GÖRMÜYOR (`has_target_sight=false`; köşe 15,55 → spawn ≥ 8,8 m > 7,5).
+3. Oyna: doğu odasına girince robot Alert → yaklaşıyor → ~4–6,5 m'de Aim + Fire (namlu sağ önde), isabet canı düşürür.
+   ★ IPC ile oyuncu yürütülemiyor: Player penceresi odakta değilse kontrolcü `suspended:true, ticks:0`.
+4. ★ SİNSİ: chase'te robot oyuncuya doğrudan yöneldiği için aradaki duvara dayanıp beklerse bu NavGrid eksikliği,
+   bu partinin hatası değil.
+
+## ★ Ayak izi 2. tur: sondaj AYAĞA bağlandı (2026-12-12 13:48 Player sonrası, Claude) — yalnız `GameNpc.cpp`
+
+> 13:48 Player ölçümü: **PASS** Fire→Alert dönüşü (0,3 s sonra `anim.status` 8_Alert), ölüm Shutdown 1,2 s'de
+> SABİT, namlu gövdenin sağ önünde y 0,66. **FAIL** robotlar hâlâ yerinde: Jolt Box çarpıştırıcısı y −0,25…1,5
+> (mesh tabanı −0,02) → kutunun tabanına +0,10 m hâlâ zemin içinde (`ss_floor` + adsız gövde). Düzeltme: sondaj
+> sütunu `max(lo.y, pos.y)` (ayak) + 0,10 m. Aynı Player'da öngörü: ayağa bağlı küreler iki robotta da 0 temas,
+> kutuya bağlı olan `ss_floor`'a değiyor. `/Zs` PASS. Not: NavGrid 1 m hücreli, iki odada da neredeyse tümü
+> yürünemez (672'de 58) → NPC'ler doğrudan yönlendirmeyle gidiyor (path=0); ayrı konu, dokunulmadı.
+
+1. Player 10 s: iki robotun konumu değişiyor, `waypoint_index` her saniye ATLAMIYOR. Atlıyorsa kalan engel
+   `physics.overlap_sphere` ile gövde merkezinde, y 0,6–0,97, r 0,514'te ölç.
+2. Sonra aşağıdaki "Nöbetçiler Player'da YERİNDE SAYIYORDU" listesinin 2–6. maddeleri.
+
+## ★ Nöbetçiler Player'da YERİNDE SAYIYORDU — ayak izi zemine değiyordu (2026-12-12 akşam, Claude) — aynı derlemede
+
+> Kullanıcı: 1. robot dar alanda, geç fark ediyor; 2. robot hiç yürümedi, yakınında algıladı ama ateş etmedi.
+> Player'da ölçüldü: iki robot da 10 s boyunca SABİT, `waypoint_index` her saniye atlıyor. Kök `GameNpc.cpp
+> moveAgent`: en alt sondaj küresi gövde tabanının 1,5 cm üstündeydi; R-07 paletleri zemine 1,9 cm gömülü →
+> her adım `ss_floor`/adsız gövdeye değdi, hareket reddedildi, devriye noktası atlandı (ateş etmemesi de bundan:
+> dönemeyen robot nişana hizalanmıyor). Studio Playtest'te kinematik gövde yok → orada yürüyor (ve duvardan
+> geçiyor). Düzeltme: alt küre `kFootprintStepClearance = 0,10 m` yukarıda; yarıçap dünya AABB'sinden değil
+> mesh'in kendi yatay yarı-genişliğinden (dönünce 0,51 → 0,84 m şişmiyor). `/Zs` PASS.
+> Sahne (`author_r07_tuning.py`, yedek `Son_Sinyal.rtp.pre_tuning_20261212_134150.bak`): 1. robot devriyesi
+> L-döngü (1,8;−9,8)→(1,8;−6,7)→(−1,6;−6,7)→geri — eski çizgi duvar/dekora 0,5 m'den yakındı, R-07 sığmıyordu;
+> görüş 3,65→7 m, menzil 3,34→6, durma 4,35→3,5. Doğu: görüş 5,4→7,5, menzil 5,3→6,5, durma 5,98→4
+> (★ durma > menzil idi: kovalayan robot menzil dışında durup hiç ateş etmezdi). Yollar Player'ın gerçek
+> çarpıştırıcılarına karşı yeni sondajla tarandı: ikisinde de engel 0.
+
+1. **Player'da yürüyorlar:** Son Sinyal aç, 10 s → iki robotun konumu değişiyor, `game.npc status` `path_length`>0,
+   `waypoint_index` sırayla ilerliyor (her saniye atlamıyor). Hâlâ sabitse derleme `GameNpc.cpp`'yi almadı.
+2. **1. robot döngüsü:** sağ koridor boyunca tünel çıkışına kadar gelip sola dönüyor; duvara girmiyor.
+3. **Algılama + ateş:** tünelden çık → robot ~7 m'de Alert, yaklaşır, ~3,5–6 m'de Aim + Fire. Ateş etmiyorsa
+   `game.combat status` `occluded_by`'a bak: namlu 0,68 m'de, alçak dekor görüşü kesebilir.
+4. **★ SİNSİ:** robot yürüyor ama köşelerde kısa süre takılıp sonraki noktaya "zıplıyorsa" sondaj bir dekora
+   değiyordur — bu sessizce makul görünür. `waypoint_index` sırası atlıyorsa (0→2) o noktanın etrafını ölç.
+5. Codex testleri: `check_facing.py` ss_sentry sınırı yeni döngüye göre güncellendi (z −10,6…−6,0, |x|<2,3).
+   `author_patina.py` yeniden çalışırsa eski değerleri yazar → ardından `author_r07_tuning.py`.
+6. Bilinen açık: Studio Playtest'te nöbetçi kinematik gövdesi yok → ayak izi denetlenmiyor, robot duvardan geçebilir.
+
+
+## ★ R-07 canlı test sonucu + iki animasyon düzeltmesi (2026-12-12 öğleden sonra, Claude) — yalnız 2 .cpp
+
+> 13:23 derlemesiyle Studio Playtest'te ölçüldü (viewport.capture açık):
+> **PASS** açılışta `problems` yok; iki nöbetçi `character` 8/9, 7 poz, `muzzle_xz` okunuyor · devriyede `8_Patrol`
+> oynuyor, robot yürüyor · `set_state chase` → `8_Alert` · `fire_now` → `8_Fire` baştan, namlu gövdenin yanında
+> (y 0,66) · ölüm → durum `pose: dead, clip: 8_Shutdown`.
+> **FAIL (düzeltildi, derlenmedi):** Fire'dan sonra oynatıcı Fire'da TAKILI kaldı, durum alanı Alert/Shutdown dediği
+> hâlde (★ panelin yalan söylemesi sınıfı). İki kök:
+> 1. `AnimationController::getCurrentClipName` geçiş sırasında ESKİ klibi döndürür → `tickNpcAnimations` her karede
+>    `play` çağırıp blend'i sıfırlıyordu. `GameNpc.cpp`: blend son istenen klibe gidiyorsa "çalıyor" sayılır.
+> 2. `AnimationController::setLoop` BOŞ GÖVDELİYDİ → `anim.set_loop`/`setAnimLoop` hiçbir şey yapmıyordu, içe aktarılan
+>    her klip döngüdeydi (Shutdown tekrar tekrar oynardı). `AnimationController.cpp`: geçiş hedefinin (yoksa mevcut
+>    klibin) bayrağını yazar. `/Zs` PASS Studio+Player.
+
+1. **Fire sonrası dönüş:** Playtest → `game.npc set_state chase` → `game.combat fire_now` → 0,5 s sonra
+   `anim.status character=8` `clip=8_Alert`. Hâlâ `8_Fire` ise düzeltme 1 derlenmedi.
+2. **Ölüm tek seferlik:** `game.components damage ss_sentry 1000` → 2 s sonra `anim.status` `clip=8_Shutdown`,
+   `time` ≈ 1,2 s'de SABİT (artıp başa dönmüyor). Başa dönüyorsa düzeltme 2 derlenmedi.
+3. **★ SİNSİ yan etki:** `setLoop` artık GERÇEK. Daha önce `anim.set_loop false` çağıran bir betik/test sessizce
+   döngüde kalıyordu; şimdi klip son karede durur. Başka bir karakter beklenmedik şekilde "donarsa" önce o klibe
+   `set_loop false` yazan bir şey var mı bak — bu hata değil, eski yalanın sona ermesi.
+4. Panel (insan): Entity Inspector → ss_sentry → NPC Agent'ta bir değer değiştir + Apply → `game.components`
+   çıktısında `weapon` ve `animations` duruyor. Aşağıdaki listenin 7. maddesi.
+
+
+## ★ R-07 robot: NPC durum→iskelet klibi + namlu ofseti (2026-12-12, Claude) — ARTIMLI derleme (≈25 .cpp)
+
+> **⚠ Yaygın struct düzeni değişti:** `Game::NpcAgentComponent` (+`character`, +`animations`) — `GameComponents.h`
+> üzerinden ~25 dosya. Artımlı derleme eski `.obj` bırakırsa NPC'li sahnede erişim ihlali = eski obj, kod hatası değil.
+> Değişen: `Game/GameNpc.{h,cpp}`, `Game/GameCombat.{h,cpp}` (`npcWeaponPhase`, `weapon.muzzle_xz`),
+> `UI/EntityInspectorPanel.cpp` (NPC kartı artık `weapon` vb. alanları SİLMİYOR + "Skeletal Animation" bölümü).
+> `/Zs` PASS Studio+Player. Sahne UYGULANDI: `Son_Sinyal.rtp` iki nöbetçi = R-07 (`son_sinyal/author_r07_scene.py`,
+> yedek `.pre_r07_20261212_124242/`). **Eski exe bu RTP'de `unknown_npc_weapon_field: muzzle_xz` der ve nöbetçiler
+> silahsız kalır — derlemeden önce Son Sinyal'i Studio'da açıp KAYDETME.** Player paketine (`dist/...`) henüz kopyalanmadı.
+
+1. **Açılış temiz (bağımsız, hızlı):** Studio'da Son_Sinyal aç → logda `[GameDesign] problems` YOK; `game.npc status`
+   (ya da `game.components`) `ss_sentry.npc_agent.character` = `8`, `animations` 7 poz. Bozuksa: parse reddi → hata kodu
+   `invalid_npc_animation_*` / `invalid_npc_weapon_muzzle_xz` logda.
+2. **Model doğru yerde:** iki robot zeminde, paletler yere basıyor, ön nöbetçi (1,4; 0; -10,2), doğu (12,2; 0; 3,95).
+3. **Devriye klibi:** Player'da oyna; nöbetçi yürürken tekerlekler dönüyor, kafa tarıyor; durum `agents.<id>.animation`
+   = `{pose: patrol, clip: 8_Patrol, error: ""}`. `error` doluysa: `playAnimClip` reddetti (metin nedeni söyler).
+   ★Studio arka plandaysa iskelet animasyonu İLERLEMEZ — IPC testinde `viewport.capture enabled=true`.
+4. **Tespit → nişan → ateş:** oyuncu görüş alanına girince Alert (gözler KIRMIZI, pençe kalkar), hizalanınca Aim
+   (silah düz), her atışta namlu geri teper (Fire 0,3 s, her yeni atış klibi başa sarar). Gözler kırmızıya dönmüyorsa
+   klip değişmiyor → `animation.pose` alanına bak.
+5. **Namlu efekti namludan çıkıyor:** alev/kıvılcım robotun SOL kolundaki namlu ucunda (gövde merkezinin 0,42 m yanı,
+   0,68 m yükseklik). Gövde ortasında 1,35 m'de çıkıyorsa eski exe (`muzzle_xz` okunmuyor).
+6. **Ölüm:** 3 isabet → Shutdown (gözler söner, kafa/kollar düşer, son karede KALIR) + fizik devrilmesi. Klip baştan
+   tekrar tekrar oynuyorsa tek-seferlik tutma (`loop:false`) çalışmıyor.
+7. **Panel paritesi:** Entity Inspector → ss_sentry → NPC Agent kartında bir değer değiştir + uygula → `weapon` ve
+   `animations` KORUNMALI (eski kart ikisini de siliyordu). "Skeletal Animation" bölümünde karakter + 8 poz seçici.
+   Bilinen boşluk: `blend_s`/`hold_s`/`loop` yalnız script/RTP'den düzenlenir.
+8. **★ SİNSİ:** robot yerinde dönüyor ama hafif kayıyor/yanlış eksende dönüyorsa: dönme ekseni mesh'in ayak
+   merkezidir (sınır kutusu ortası, gövdenin ~0,2 m önü) — beklenen, hata değil. Asıl hata işareti: robot yürürken
+   tekerlekler dönmüyor ama durum `patrol` — o zaman klip oynuyor ama poz yazılmıyor (Studio arka plan kuralı, #3).
+
+## ★ Raster instance tamponu: uçuştaki kare bitmeden yazılmıyor (2026-12-11, Claude) — yalnız `VulkanBackend_Raster.cpp`
+
+> Arkadaşın AMD iGPU'sunda (~18 fps, GPU darboğazı) ileri/yana yürürken kollar gerilmiş topak üçgenler; 60 fps'te ve
+> dururken yok, TAA'dan bağımsız. Aday kök: global instance tamponu TEK kopya, kalıcı eşlenmiş; `beginFrame` yalnız iki
+> kare önceki yuvayı bekliyor, hemen önceki kare hâlâ çizerken kameraya bağlı view-model matrisi memcpy ile eziliyordu.
+> Düzeltme: `uploadRasterInstanceBuffer` (global yol), `writeRasterInstanceTransformsToGlobal` ve cull sınırı yazımından
+> önce `drainInteractiveViewportInFlight()` — yalnız bitmemiş kare varken bekler. Halka (tampon başına kopya) SEÇİLMEDİ:
+> tutamak değişince `RasterGpuCull::record` her karede `waitIdle` + descriptor yazımı yapardı. `/Zs` PASS. RTX 3060'ta
+> hata ÜRETİLEMEDİ (18 Hz kısıtta bile GPU erken bitiriyor) → asıl doğrulama arkadaşın makinesi.
+
+1. **Masaüstü maliyeti yok:** Player sürekli kipte `player.display` → `frame_cost_ms` önceki ölçümle aynı (~12 ms /
+   57 fps), `viewport.frame_timings` `resource_drains` kare sayısıyla birlikte ARTMAMALI. Artıyorsa: GPU her karede
+   gerçekten geride → hızlı GPU'da beklenmez, başka bir yolu ölç.
+2. **iGPU (arkadaş):** 18 fps sahnede ileri+yana yürü → kollar temiz. Hâlâ topaksa kök bu DEĞİL; sıradaki aday deri
+   (skinning) ön bariyerinin `VERTEX_SHADER` aşamasını kapsamaması (`RasterSkinningBatch.h:223`).
+3. **★ SİNSİ:** iGPU fps'i birkaç yüzde düşebilir (CPU kaydı artık önceki kareyle örtüşmüyor). Hata gidip fps hafifçe
+   düşerse beklenen bedel bu; "yavaşladı" diye geri alma.
+
+
+## ★ Duraklatma menüsü: tam ekran / çıkış (2026-12-11, Claude) — ARTIMLI derleme (yeni başlık yalnız 2 .cpp'de)
+
+> Çekirdek genel: `hud.button` olay türü, `host.fullscreen` {mode on|off|toggle} ve `host.quit` kural aksiyonları
+> (`GameModule.cpp`, yeni `Game/GameHostRequests.h`); Player her tur kuyruğu boşaltır (`PlayerMain.cpp`). Studio
+> boşaltmaz (kuyruk 8 ile sınırlı). `/Zs` PASS. Sahne tarafı YAZILDI UYGULANMADI: `son_sinyal/author_pause_menu.py`
+> (eski exe `hud.button` kuralını reddeder — derlemeden ÖNCE uygulama).
+
+1. **Derlemeden sonra sahneye uygula:** `python -B author_pause_menu.py Son_Sinyal.rtp`; Player açılışında game_design
+   hatası yok (`game.state` configured=true). Bozuksa: buton alanı ya da kural şeması reddedildi → log `[GameModule]`.
+2. **Butonlar yalnız duraklatınca görünür:** Esc → "Tam ekran aç / kapat" ve "Oyundan çık"; oynarken görünmez.
+3. **Tam ekran butonu:** pencere ↔ tam ekran geçer; `player.display` fullscreen değişir. Bozuksa ve tık hiç olay
+   üretmiyorsa: duraklatmada fare yakalı kalıyor (`character_mouse_suppressed`) ya da HUD tıklaması dondurulmuş karede
+   işlenmiyor.
+4. **Çıkış butonu:** Player kapanır, `StartupCrashStack.txt`'e YENİ kayıt düşmez.
+5. **★ SİNSİ:** Studio Playtest'te aynı butonlar HİÇBİR şey yapmaz (bilerek) — "çalışmıyor" diye rapor edilirse bu.
+
+**Canlı (21:20 exe, IPC `game.post_event`):** 1 ✔ (sahneye uygulandı), 3 ✔ (False→True→False), 4 ✔ kapanıyor AMA
+çıkışta çöküyordu — ÖNCEDEN de her Player çıkışında (20:01, 20:41 aynı yığın): viewer cihazı yıktıktan sonra
+`~SceneData` Vulkan sim backend'ini ölü cihazla yıkıyordu. **Düzeltme YAZILDI derlenmedi:**
+`RuntimeSceneViewer::releaseBackend` cihazdan önce `simulation_world.compute().setBackend(nullptr)` (Studio'nun
+backend reset kuralı), `/Zs` PASS. Kontrol: Esc → Oyundan çık → `StartupCrashStack.txt`'e yeni kayıt YOK, çıkış kodu 0.
+2 (gerçek fare tıklaması) elle bakılacak.
+**21:40 derlemesi:** çıkış düzeltmesi CANLI ✔ — iki kapanışta çıkış kodu 0, yeni çökme kaydı yok.
+
+## ⚠ Ayrı açık hata (2026-12-11 ölçüm sırasında): TAA KAPALI + `viewport.capture` → Player çöküyor
+`player.operator render.configure {taa:false}` sonrası ve TAA kapalı açılışta ilk `viewport.get_screenshot`'ta iki kez
+çöktü (21:14 ve ~21:20; yığın yazılmadı). TAA açıkken aynı çekim sorunsuz. Oyunda capture yoksa etkisi belirsiz;
+mobile_low_power katmanı TAA'yı varsayılan KAPATIR → iGPU'da ayrıca bak.
+
+
+## ★ Son Sinyal maliyet partisi (2026-12-11, Claude) — yalnız .cpp, ARTIMLI derleme yeter
+
+> Ölçüm (Player, Son Sinyal, `continuous=true`, 57 kare/s): GPU 3,0–3,6 ms, CPU kayıt 0,3 ms — bütçenin çok altında.
+> Tek belirgin israf: oynarken `player.advance.simulation_tick` 0,94 ms/kare, ~0,7 ms'i hiçbir bölüme düşmüyordu.
+> Değişen: `RuntimeFrameStep.cpp`, `RuntimeSimulationClock.cpp` (perf bölümleri), `Renderer.cpp` (rigid düğüm
+> animasyonu önbelleği), `VulkanViewportBackend.cpp` + `MaterialPreviewRtShadow.cpp` (GPU aşama etiketi). Hepsi `/Zs` PASS
+> (Studio+Player), canlı koşulmadı.
+
+**Canlı sonuç (Player 20:44 derlemesi, 2026-12-11, ajan):** 1 ✔ (`main_pass` 3,03 ms, `screen_gi_trace`/`rt_shadow` ~0 ve
+koşmadı); 2 ✔ (tick 0,94→0,53 ms, hepsi bölümlere düşüyor: animasyon 0,22, timeline 0,21); 3 ✔ (`anim.rigid_node_walk`
+0,008 ms); 4 ⏳ (bu sahnede rigid animasyonlu prop yok, ayrı sahnede gözle); 5 ✔ kısmen (`check_live --player --loop`
+PASS; tam koşu "impact chips activated" zaman aşımı — eski sahnede de aynı, test yoklama yarışı).
+★ Not: `--project` ile açılan Player operatör konsolunu AÇIK başlatıyor → kontrolcü `suspended`, testler "Player is
+paused" der; `player.operator console.close`.
+
+1. **GPU aşama dökümü doğru (bağımsız, hızlı):** Player'da `viewport.frame_timings` — RT gölge kapalıyken `main_pass`
+   artık ~2 ms (önce 0,000), `screen_gi_trace` ~0 ve `frames_ran=0`. Bozuksa: `markRasterStage` sırası başka bir
+   dalda geri gidiyor (alet kendini kapatır → BÜTÜN aşamalar kaybolur; `available=false` görürsün).
+2. **Yeni perf bölümleri görünüyor:** oynarken `perf.list`'te `runtime.step.character_controller`,
+   `runtime.step.animation`, `anim.rigid_node_walk`, `runtime.clock.game_tick`, `runtime.clock.module_live_tick`,
+   `runtime.clock.domain_scheduler`, `runtime.step.foliage_wind`. Bunlar ~0,7 ms'lik açığı paylaşmalı.
+   Bozuksa: `simulation_tick` − çocuklar hâlâ büyük → ölçülmeyen başka bir yol var.
+3. **`anim.rigid_node_walk` ucuz:** Son Sinyal'de rigid animasyonlu grup yok → bölüm ~0,00x ms olmalı (önceden kare
+   başına ~4 bin string map eklemesi). Bozuksa (hâlâ >0,1 ms): grup listesi her kare kirli → `animation_groups_dirty`
+   birisi tarafından her kare set ediliyor.
+4. **★ EN SİNSİ — rigid düğüm animasyonu hâlâ oynuyor:** düğüm-TRS animasyonlu (iskeletsiz) bir prop içeren sahnede
+   (ör. glTF'den dönen küp/kapı) prop yine hareket etmeli. Bozuksa sessizdir: prop donuk durur, hata yok. Sebep:
+   önbellek imzası (klip işaretçisi + kanal sayıları) kanal ekleme/silmeyi kaçırdı ya da grup listesi ilk karede kirli
+   değilken eşleşme yok sayıldı.
+5. **Oynanış aynı:** Son Sinyal'de FPS kolu idle/fire/reload animasyonları, nöbetçi robotlar, kapılar eskisi gibi.
+
+
+## ★ Oyun döngüsü + QA partisi G1–G5 (2026-12-11) — Studio + Player TAM derleme
+
+> Not: `OYUN_DONGUSU_QA_PARTISI.md`. Beş alt ajan yazdı, her .cpp `/Zs` PASS (Studio+Player), `gen_ipc_descriptors`
+> + `audit_ipc_capabilities` OK, hiçbiri CANLI koşulmadı.
+> **★ TAM derleme şart (artımlı eski .obj bırakır, erişim ihlali kod hatası sanılır):** yaygın başlıklar değişti —
+> `PlayerCharacterController.h` (`ViewModelConfig` + `character`, `animations`; sınıfa `ViewModelAnimator` üyesi,
+> `setYawPitch`), `GameRulesV2.h` (`RuleV2` + `rejected_count`, `last_rejected_reason`), `GameFlow.h`
+> (`TraceFrame::rejected`), `GameHazards.h`. 15 yeni .cpp iki vcxproj + `player_sources.cmake`'te.
+
+Sıra: bağımsız ve hızlı olan önce. Testler **boş sahnede** (kullanıcı sahnesi açıkken koşma).
+
+**Canlı sonuç (Studio 10:50 / Player 10:42, 2026-12-11, ajan):** madde 1 ✔ (dört modül kayıtlı); 3 ✔ (test betiği
+düzeltildi: hareket `replace` olmadan kuyrukta bekliyordu); 4 ✔; 5 ✔ (beş red sebebi); 6 ✔ (14 ara nokta, en çok
+0,0295 m, 6,76 m yürüyüş); 8 Studio ✔ (`check_live.py` tümü + `--loop`; betikte `alive_count` artık `particle.stats`'tan).
+**7 ✔ (ölçümle):** klip zamanı gerçekten ilerliyor (0,48→0,96 s, döngü), draw/fire/reload→idle gerçek kliplerle.
+★ Ders: arka plandaki Studio Solid görüntü alanı dalını erteler (`ViewportGpuWorkPolicy.h`) ve iskelet animasyonu O
+dalda ilerler → test `viewport.capture` açmadan animatörün zamanlayıcı yedeğiyle "geçiyordu", kol donuktu. Test artık
+capture açıyor ve zamanı ölçüyor. Oyunda sorun yok: Player'da animasyon odak kapısız, Studio önde çalışıyor.
+Kalan tek FAIL "missing clip reported" → `ViewModelAnimator.cpp` düzeltmesi **ARTIMLI derleme** bekliyor.
+**Player ✔:** `game.state restart` sahneyi 1,1 s'de yeniden yükledi; `check_live.py --player` ve `--player --loop` PASS.
+Madde 2 ✔ (kullanıcı): eski balon oyunu sorunsuz, Esc o oyuna özel tam ekrandan çıkıyor.
+
+
+1. **Açılış:** Studio + Player açılıyor, `game.modules` listesinde `game.objectives` ve `game.state` var.
+   Bozuksa: kayıt satırı/`registry()` çakışması — log'da `[GameModule]` satırı arayın.
+2. **Eski oyunlar değişmedi (en sinsi risk):** Gizli Resimler/balon Player'da Esc eskisi gibi çalışıyor, oyun
+   duraklamıyor. `game_state` bölümü olmayan projede modül pasif olmalı. Bozuksa: G2 Esc yönlendirmesi
+   (`gameStateRoutePauseKey`) yapılandırma kontrolünü atlıyor.
+3. **`python scripts/test/rt_game_objectives_ipc.py`** → PASS (zincir, ilerleme, kontrol noktası, yeniden doğma).
+   Bozuksa: yeniden doğma spawn'a gidiyorsa GameCombat kancası; hedef açılmıyorsa `after` çözümü.
+4. **`python scripts/test/rt_game_state_ipc.py`** → PASS (duraklatma donduruyor, devam, kazan/kaybet olayları).
+   Bozuksa: duraklatmada oyuncu kayıyorsa `gameplayFrozen()` kapısı bir tick yolunu kaçırıyor.
+5. **`python scripts/test/rt_game_debug_ipc.py`** → PASS (`cooldown`, `once_used`, `condition_failed:…` izde;
+   tehlike düzenleyici geri al/yinele). `action_failed` adımı canlıda hiç denenmedi.
+6. **`python scripts/test/rt_game_input_record_ipc.py`** → PASS, `max_position_error_m` < 0,25 m.
+   ★ Sessizce makul görünen sonuç: hata 0,00 m ise oynatma hiç girdi basmamış olabilir — raporda `checked > 0`
+   ve oyuncunun gerçekten yürüdüğünü (kayıt başı/sonu konum farkı > 1 m) kontrol et.
+7. **Animasyonlu view-model:** `python scripts/test/rt_view_model_anim_ipc.py` (varsayılan M4A1 GLB). Durum
+   ateş→idle, doldur→idle geçmeli. Sonra GÖZLE: kol+silah görünüyor mu, ölçek/yön (Sketchfab kökü +90° X, cm
+   ölçek) — `offset`/`rotation_deg`/`depth_scale` panelden ayarlanacak. Görünmüyorsa: `view_model.object`
+   mesh düğüm adlarıyla eşleşmiyor (`object_` öneki).
+8. **Son Sinyal (yeniden üretildi):** Studio'da aç → `python RayTrophiStudio/assets/scenes/son_sinyal/check_live.py`
+   (eski aşamalar) → sonra `--loop` (hedef zinciri, kontrol noktasında doğma, duraklat/devam, kazan ekranı).
+   Player'da `--player` ve `--player --loop`. Oyna: sol üstte hedef metni, Esc duraklatma ekranı, röleye
+   ulaşınca "SİNYAL GERİ GELDİ", R yeniden başlat (yalnız Player).
+9. **Studio panelleri gözle:** Game Design → Objectives, Game State, Hazards kartları + View-model animasyon
+   satırları; Game Debug penceresi (olay akışı, reddedilen kurallar), görüntü alanı katmanı (tehlike kutusu,
+   kapı, NPC konisi). `npcs` ve `nav` katmanı birlikte açıkken koni iki kez çizilir (bilinen).
+
+**Bilinen boşluklar (sonraki parti):** `visible_expr` string karşılaştırmıyor (Son Sinyal sayısal ayna
+değişken kullanıyor); toast widget'ı yok; kapı dışında genel etkileşim olayı yok (röle tetik bölgesi);
+duraklatmada ses/yaprak rüzgârı sürüyor; Player'da `reset_modules` sağlık/kural durumunu geri yüklemiyor
+(`reload_scene` tam yeniden başlatma).
+
+
 ## Jolt 5.7.0 balon kabulü — Windows Player, 2026-12-11
 
 **Windows Player x64 Release 09:36:49 — Oval oyuncaklı Gizli Resimler ve Workshop PASS.**

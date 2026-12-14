@@ -2,6 +2,8 @@
 #include "Renderer.h"
 #include "Api/DomainWallsApi.h"
 #include "Fluid/DomainWallSettings.h"
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiRender.h"
 
 namespace rtapi {
 namespace {

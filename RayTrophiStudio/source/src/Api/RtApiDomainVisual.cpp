@@ -3,6 +3,8 @@
 #include "Api/DomainVisualApi.h"
 #include "Fluid/DomainVisualService.h"
 #include "ProjectManager.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiCore.h"
 
 namespace rtapi {
 namespace {

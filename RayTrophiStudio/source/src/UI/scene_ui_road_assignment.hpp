@@ -8,7 +8,7 @@
 // All writes go through rtapi::* — the SAME core logic script and IPC use.
 // Validation is the SAME validateRoadCarveSettings the solver runs.
 
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
 #include "TerrainRoadNetwork.h"
 #include "TerrainRoadProfile.h"
 #include "ProjectManager.h"

@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <unordered_set>
+#include "Api/RtApiProject.h"
 
 namespace Game {
 namespace {

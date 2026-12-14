@@ -1,11 +1,14 @@
 #include "RtPythonKinematicCollider.h"
 
-#include "Api/RtApi.h"
 #include "RtPyCommon.h"
 
 #include <pybind11/stl.h>
 
 #include <algorithm>
+#include "Api/RtApiKinematicCollider.h"
+#include "KinematicColliderSource.h"
+#include <vector>
+#include <cstdint>
 
 namespace py = pybind11;
 

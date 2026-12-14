@@ -46,6 +46,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include "Api/RtApiCamera.h"
+#include "Api/RtApiRender.h"
 
 // The interactive raster viewport, owned by the UI layer (same file-local
 // extern the other RtApi translation units use).

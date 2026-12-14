@@ -1,5 +1,8 @@
 #include "RtPythonMassTransfer.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiFluid.h"
+#include "Vec3.h"
+#include <cstdint>
+#include <string>
 
 #include <stdexcept>
 namespace py = pybind11;

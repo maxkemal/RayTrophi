@@ -11,6 +11,8 @@
 #include <cstdio>
 #include <map>
 #include <optional>
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiScene.h"
 
 namespace RayTrophiSim::Fluid {
 

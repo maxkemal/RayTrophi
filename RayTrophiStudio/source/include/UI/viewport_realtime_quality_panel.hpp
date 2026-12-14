@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Api/RtApi.h"
+#include "Api/RtApiViewport.h"
 #include "UI/ViewportCutoutUI.h"
 #include "UI/rayfusion_status_panel.hpp"
 #include "globals.h"

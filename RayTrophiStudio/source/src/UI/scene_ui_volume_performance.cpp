@@ -1,6 +1,6 @@
 #include "UI/scene_ui_volume_performance.hpp"
 #include "Api/RayGpuTimingApi.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiRender.h"
 
 #include "scene_ui.h"
 #include "Backend/VulkanBackend.h"

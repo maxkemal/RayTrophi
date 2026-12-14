@@ -51,6 +51,9 @@
 #include <unordered_set>
 
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
+#include "Api/RtApiCore.h"
+#include "Api/RtApiViewport.h"
+#include "Api/RtApiRealtimeDenoiser.h"
 extern bool g_camera_dirty;
 extern bool g_lights_dirty;
 extern bool g_materials_dirty;

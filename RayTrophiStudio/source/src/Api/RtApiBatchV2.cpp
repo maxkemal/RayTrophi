@@ -8,6 +8,8 @@
 #include <cmath>
 #include <stdexcept>
 #include <string_view>
+#include "Api/RtApiScene.h"
+#include "Api/RtApiCore.h"
 
 namespace {
 

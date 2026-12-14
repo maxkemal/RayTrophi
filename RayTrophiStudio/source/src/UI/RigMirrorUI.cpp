@@ -1,5 +1,6 @@
 #include "UI/RigMirrorUI.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiRigMirror.h"
 #include "Animation/RigSelection.h"
 #include "Animation/RigEditing.h"
 #include "scene_ui.h"

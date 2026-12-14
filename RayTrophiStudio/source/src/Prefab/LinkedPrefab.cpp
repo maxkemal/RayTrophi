@@ -18,6 +18,8 @@
 #include <optional>
 #include <set>
 #include <unordered_map>
+#include "Api/RtApiMaterial.h"
+#include "Api/RtApiCore.h"
 
 namespace {
 

@@ -100,7 +100,7 @@ check("(h & ~1u) | 2u" in glsl,
 
 # 7. The A/B switch was removed after acceptance (2026-10-25). A miss already
 # runs the old march, so an off switch would be a second path with no purpose.
-api_h = read(SRC, "include", "Api", "RtApi.h")
+api_h = read(SRC, "include", "Api", "RtApiRender.h")
 check("Result setVolumeLightCache(int max_cells);" in api_h,
       "setVolumeLightCache grew an argument again (enabled switch back?)")
 check("VolumeLightCacheConfig" not in read(SRC, "include", "Backend", "VulkanBackend.h"),

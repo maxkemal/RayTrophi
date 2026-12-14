@@ -21,7 +21,9 @@
 #include "scene_ui_fluid_labels.h"
 #include "ui_modern.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiResult.h"
 #include "Physics/SimDomainScheduler.h"
 #include <map>
 #include "Fluid/FluidSplatMaterialAuthoring.h"

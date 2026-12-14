@@ -1,6 +1,7 @@
 #include "UI/StormGizmoUI.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiScatter.h"
 #include "Api/RtPython.h"
 #include "Atmosphere/AtmosphereClouds.h"
 #include "Camera.h"

@@ -251,7 +251,9 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ExceptionHandling>false</ExceptionHandling>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>RtPch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>RtPch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <ForceConformanceInForLoopScope>false</ForceConformanceInForLoopScope>
       <SupportJustMyCode>false</SupportJustMyCode>
       <BasicRuntimeChecks>Default</BasicRuntimeChecks>
@@ -303,12 +305,14 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ExceptionHandling>false</ExceptionHandling>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>RtPch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>RtPch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <EnableParallelCodeGeneration>false</EnableParallelCodeGeneration>
       <Optimization>MaxSpeed</Optimization>
       <ForceConformanceInForLoopScope>false</ForceConformanceInForLoopScope>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
-      <WholeProgramOptimization>true</WholeProgramOptimization>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
       <EnableFiberSafeOptimizations>true</EnableFiberSafeOptimizations>
       <OpenMPSupport>true</OpenMPSupport>
       <AdditionalIncludeDirectories>$(ProjectDir)external\DaisySP\Source;$(ProjectDir)external\DaisySP\Source\Utility;$(ProjectDir)external;$(ProjectDir)external\JoltPhysics;external\JoltPhysics;$(ProjectDir)source\include;source\include;$(ProjectDir)libs;$(ProjectDir)external\cgltf;$(ProjectDir)external\ozz-animation\include;$(ProjectDir)external\ozz-animation\src$(RayTrophiXatlasInclude);%(AdditionalIncludeDirectories);$(ProjectDir)source\src;$(ProjectDir)source\src\UI;$(ProjectDir)source\src\Render;$(ProjectDir)source\src\Scene;$(ProjectDir)source\src\Physics;$(ProjectDir)source\src\Math;$(ProjectDir)source\src\Core;$(ProjectDir)source\src\Utils;$(ProjectDir)source\src\Animation;$(ProjectDir)source\src\Hair;$(ProjectDir)source\src\Device</AdditionalIncludeDirectories>
@@ -322,7 +326,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalDependencies>$(RayTrophiPythonLib);libssl.lib;libcrypto.lib;Ws2_32.lib;Crypt32.lib;openvdb.lib;Imath-3_1.lib;Iex-3_3.lib;IlmThread-3_3.lib;OpenEXR-3_3.lib;OpenEXRCore-3_3.lib;blosc.lib;zlib.lib;lz4.lib;zstd.lib;$(SDL2_ROOT)\lib\x64\SDL2.lib;$(SDL2_ROOT)\lib\x64\SDL2main.lib;$(SDL2_ROOT)\lib\x64\SDL2test.lib;$(SDL2_IMAGE_ROOT)\lib\x64\SDL2_image.lib;vulkan-1.lib;OpenImageDenoise_core.lib;OpenImageDenoise.lib;embree4.lib;tbb12.lib;cuda.lib;cudart.lib;cufft.lib;DirectXTex.lib;delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(ProjectDir)..\vcpkg\installed\x64-windows\lib;$(SDL2_ROOT)\lib\x64;$(SDL2_IMAGE_ROOT)\lib\x64;$(OIDN_ROOT)\lib;$(ASSIMP_ROOT)\lib\x64;$(EMBREE_ROOT)\lib;$(CUDA_PATH)\lib\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+      <LinkTimeCodeGeneration>Default</LinkTimeCodeGeneration>
       <DelayLoadDLLs>nvcuda.dll;cudart64_12.dll;cufft64_11.dll;vulkan-1.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
     </Link>
     <CudaCompile>
@@ -343,7 +347,9 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ExceptionHandling>false</ExceptionHandling>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
-      <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>RtPch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>RtPch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <EnableParallelCodeGeneration>false</EnableParallelCodeGeneration>
       <Optimization>MaxSpeed</Optimization>
       <ForceConformanceInForLoopScope>false</ForceConformanceInForLoopScope>
@@ -472,7 +478,27 @@
     <ClInclude Include="source\include\ImGuizmo.h" />
     <ClInclude Include="source\include\OptixAccelManager.h" />
     <ClInclude Include="source\include\OzzRuntime.h" />
-    <ClInclude Include="source\include\Api\RtApi.h" />
+    <ClInclude Include="source\include\Api\RtApiCore.h" />
+    <ClInclude Include="source\include\Api\RtApiScene.h" />
+    <ClInclude Include="source\include\Api\RtApiCamera.h" />
+    <ClInclude Include="source\include\Api\RtApiMaterial.h" />
+    <ClInclude Include="source\include\Api\RtApiWorld.h" />
+    <ClInclude Include="source\include\Api\RtApiRender.h" />
+    <ClInclude Include="source\include\Api\RtApiViewport.h" />
+    <ClInclude Include="source\include\Api\RtApiSimGraph.h" />
+    <ClInclude Include="source\include\Api\RtApiEditor.h" />
+    <ClInclude Include="source\include\Api\RtApiPerf.h" />
+    <ClInclude Include="source\include\Api\RtApiProject.h" />
+    <ClInclude Include="source\include\Api\RtApiAnimation.h" />
+    <ClInclude Include="source\include\Api\RtApiNodes.h" />
+    <ClInclude Include="source\include\Api\RtApiScatter.h" />
+    <ClInclude Include="source\include\Api\RtApiPhysics.h" />
+    <ClInclude Include="source\include\Api\RtApiParticle.h" />
+    <ClInclude Include="source\include\Api\RtApiFluid.h" />
+    <ClInclude Include="source\include\Api\RtApiTerrain.h" />
+    <ClInclude Include="source\include\Api\RtApiMeshTools.h" />
+    <ClInclude Include="source\include\RtPch.h" />
+    <ClInclude Include="source\include\Api\RtApiResult.h" />
     <ClInclude Include="source\include\Api\RtApiKinematicCollider.h" />
     <ClInclude Include="source\include\Api\RtApiRasterDiagnostics.h" />
     <ClInclude Include="source\src\Api\RtRasterDiagnosticsBindings.h" />
@@ -546,6 +572,19 @@
     <ClInclude Include="source\include\Viewport\RasterFrameTelemetry.h" />
     <ClInclude Include="source\include\Viewport\ViewportGpuWorkPolicy.h" />
     <ClInclude Include="source\include\Viewport\RasterGpuCull.h" />
+    <ClInclude Include="source\include\Viewport\RasterHiZPyramid.h" />
+    <ClInclude Include="source\include\Viewport\MeshletBuilder.h" />
+    <ClInclude Include="source\include\Viewport\MeshletCache.h" />
+    <ClInclude Include="source\include\Viewport\MeshletMegaBuffer.h" />
+    <ClInclude Include="source\include\Viewport\TextureMipStreamer.h" />
+    <ClInclude Include="source\include\Paint\ImpactPaintPool.h" />
+    <ClInclude Include="source\include\Scene\SpatialChunkIndex.h" />
+    <ClInclude Include="source\include\Core\ResidencyManager.h" />
+    <ClInclude Include="source\include\Viewport\ScatterLod.h" />
+    <ClInclude Include="source\include\Viewport\ScatterLodBuilder.h" />
+    <ClInclude Include="source\include\Viewport\ScatterLodSimplifier.h" />
+    <ClInclude Include="source\include\Viewport\ScatterLodCache.h" />
+    <ClInclude Include="source\include\Viewport\ScatterShadowPolicy.h" />
     <ClInclude Include="source\include\Viewport\RasterInstanceUpload.h" />
     <ClInclude Include="source\include\Viewport\RasterViewportFrameRing.h" />
     <ClInclude Include="source\include\Viewport\PlayerSwapchainPresenter.h" />
@@ -719,6 +758,8 @@
     <ClCompile Include="source\src\Physics\SubstanceCatalogue.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Fluid\FluidDomainSubstance.h" />
     <ClInclude Include="source\include\Fluid\MatterLiquidInflow.h" />
@@ -831,9 +872,14 @@
     <ClInclude Include="source\include\UI\RigMappingUI.h" />
     <ClInclude Include="source\include\Animation\Retarget.h" />
     <ClInclude Include="source\include\Animation\ClipBinding.h" />
+    <ClInclude Include="source\include\Animation\BoneAttachment.h" />
     <ClInclude Include="source\include\Api\RtApiClipBinding.h" />
+    <ClInclude Include="source\include\Api\RtApiBoneAttachment.h" />
     <ClInclude Include="source\include\UI\ClipBindingUI.h" />
+    <ClInclude Include="source\include\UI\BoneAttachmentUI.h" />
     <ClInclude Include="source\src\Api\RtClipBindingBindings.h" />
+    <ClInclude Include="source\src\Api\RtIpcBoneAttachment.h" />
+    <ClInclude Include="source\src\Api\RtPythonBoneAttachment.h" />
     <ClInclude Include="source\include\Animation\RigView.h" />
     <ClInclude Include="source\include\Api\RtApiRig.h" />
     <ClInclude Include="source\include\UI\RigViewUI.h" />
@@ -1014,7 +1060,23 @@
     <ClInclude Include="source\src\Api\RtPythonGrainGenerator.h" />
     <ClCompile Include="source\src\UI\GrainGeneratorUI.cpp" />
     <ClCompile Include="source\src\UI\GameDesignUI.cpp" />
+    <ClCompile Include="source\src\UI\TransientVfxUI.cpp" />
+    <ClCompile Include="source\src\UI\ViewModelAnimUI.cpp" />
     <ClCompile Include="source\src\UI\GameIdentityUI.cpp" />
+    <ClCompile Include="source\src\UI\GameObjectivesUI.cpp" />
+    <ClCompile Include="source\src\UI\GameStateUI.cpp" />
+    <ClInclude Include="source\include\UI\GameStateUI.h" />
+    <ClInclude Include="source\include\UI\GameObjectivesUI.h" />
+    <ClCompile Include="source\src\UI\GameDebugUI.cpp" />
+    <ClCompile Include="source\src\UI\GameDebugOverlay.cpp" />
+    <ClCompile Include="source\src\UI\DynamicTextureUI.cpp" />
+    <ClCompile Include="source\src\UI\GameHazardsUI.cpp" />
+    <ClCompile Include="source\src\Game\GameDebugState.cpp" />
+    <ClInclude Include="source\include\Game\GameDebugState.h" />
+    <ClInclude Include="source\include\UI\GameDebugUI.h" />
+    <ClInclude Include="source\include\UI\GameDebugOverlay.h" />
+    <ClInclude Include="source\include\UI\DynamicTextureUI.h" />
+    <ClInclude Include="source\include\UI\GameHazardsUI.h" />
     <ClCompile Include="source\src\UI\PlayTransportBar.cpp" />
     <ClInclude Include="source\include\UI\PlayTransportBar.h" />
     <ClInclude Include="source\include\UI\PlaytestDebugOverlay.h" />
@@ -1067,780 +1129,1040 @@
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Compute\ComputeSystem.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\Color.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\Factory.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\IssueReporting.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\JobSystemSingleThreaded.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\JobSystemThreadPool.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\JobSystemWithBarrier.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\LinearCurve.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\Memory.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\Profiler.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\RTTI.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\Semaphore.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\StringTools.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Core\TickCounter.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Geometry\ConvexHullBuilder.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Geometry\ConvexHullBuilder2D.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Geometry\Indexify.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Geometry\OrientedBox.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Math\Vec3.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\ObjectStream\SerializableObject.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Body\Body.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Body\BodyCreationSettings.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Body\BodyInterface.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Body\BodyManager.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Body\MassProperties.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Body\MotionProperties.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Character\Character.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Character\CharacterBase.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Character\CharacterVirtual.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\BroadPhase\BroadPhase.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\BroadPhase\BroadPhaseBruteForce.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\BroadPhase\BroadPhaseQuadTree.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\BroadPhase\QuadTree.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\CastConvexVsTriangles.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\CastSphereVsTriangles.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\CollideConvexVsTriangles.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\CollideSphereVsTriangles.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\CollisionDispatch.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\CollisionGroup.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\EstimateCollisionResponse.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\GroupFilter.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\GroupFilterTable.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\ManifoldBetweenTwoFaces.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\NarrowPhaseQuery.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\NarrowPhaseStats.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\PhysicsMaterial.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\PhysicsMaterialSimple.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\BoxShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\CapsuleShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\CompoundShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\ConvexHullShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\ConvexShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\CylinderShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\DecoratedShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\EmptyShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\HeightFieldShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\MeshShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\MutableCompoundShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\OffsetCenterOfMassShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\PlaneShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\RotatedTranslatedShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\ScaledShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\Shape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\SphereShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\StaticCompoundShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\TaperedCapsuleShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\TaperedCylinderShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\Shape\TriangleShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Collision\TransformedShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\ConeConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\Constraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\ConstraintManager.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\ContactConstraintManager.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\DistanceConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\FixedConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\GearConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\HingeConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\MotorSettings.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\PathConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\PathConstraintPath.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\PathConstraintPathHermite.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\PointConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\PulleyConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\RackAndPinionConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\SixDOFConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\SliderConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\SpringSettings.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\SwingTwistConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Constraints\TwoBodyConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\DeterminismLog.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\Hair.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\HairSettings.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\HairShaders.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Hair\RegisterHair.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\IslandBuilder.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\LargeIslandSplitter.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\PhysicsScene.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\PhysicsSystem.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\PhysicsUpdateContext.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Ragdoll\Ragdoll.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\SoftBody\SoftBodyCreationSettings.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\SoftBody\SoftBodyMotionProperties.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\SoftBody\SoftBodyShape.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\SoftBody\SoftBodySharedSettings.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\StateRecorderImpl.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\MotorcycleController.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\TrackedVehicleController.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\VehicleAntiRollBar.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\VehicleCollisionTester.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\VehicleConstraint.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\VehicleController.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\VehicleDifferential.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\VehicleEngine.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\VehicleTrack.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\VehicleTransmission.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\Wheel.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Physics\Vehicle\WheeledVehicleController.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\RegisterTypes.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Renderer\DebugRenderer.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Renderer\DebugRendererPlayback.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Renderer\DebugRendererRecorder.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Renderer\DebugRendererSimple.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Skeleton\SkeletalAnimation.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Skeleton\Skeleton.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Skeleton\SkeletonMapper.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\Skeleton\SkeletonPose.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\TriangleSplitter\TriangleSplitter.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\TriangleSplitter\TriangleSplitterBinning.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="external\JoltPhysics\Jolt\TriangleSplitter\TriangleSplitterMean.cpp">
       <ObjectFileName>$(IntDir)Jolt\</ObjectFileName>
       <ProgramDataBaseFileName>$(IntDir)Jolt\</ProgramDataBaseFileName>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1850,45 +2172,155 @@
     <ClCompile Include="source\src\Api\RtIpcMethodDescriptors.cpp" />
     <ClCompile Include="source\src\Api\RtIpcMethodRegistry.cpp" />
     <ClCompile Include="source\src\Api\RtIpcParamValidation.cpp" />
-    <ClCompile Include="external\miniz.c" />
-    <ClCompile Include="external\miniz_tdef.c" />
-    <ClCompile Include="external\miniz_tinfl.c" />
-    <ClCompile Include="external\miniz_zip.c" />
-    <ClCompile Include="external\ozz-animation\src\base\log.cc" />
+    <ClCompile Include="external\miniz.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\miniz_tdef.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\miniz_tinfl.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\miniz_zip.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\log.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="external\ozz-animation\src\base\platform.cc">
       <ObjectFileName>$(IntDir)OzzBasePlatform.obj</ObjectFileName>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
-    <ClCompile Include="external\ozz-animation\src\base\containers\string_archive.cc" />
-    <ClCompile Include="external\ozz-animation\src\base\encode\group_varint.cc" />
-    <ClCompile Include="external\ozz-animation\src\base\io\archive.cc" />
-    <ClCompile Include="external\ozz-animation\src\base\io\stream.cc" />
-    <ClCompile Include="external\ozz-animation\src\base\maths\box.cc" />
-    <ClCompile Include="external\ozz-animation\src\base\maths\math_archive.cc" />
-    <ClCompile Include="external\ozz-animation\src\base\maths\simd_math.cc" />
-    <ClCompile Include="external\ozz-animation\src\base\maths\simd_math_archive.cc" />
-    <ClCompile Include="external\ozz-animation\src\base\maths\soa_math_archive.cc" />
-    <ClCompile Include="external\ozz-animation\src\base\memory\allocator.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\animation.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\animation_utils.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\blending_job.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\ik_aim_job.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\ik_two_bone_job.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\local_to_model_job.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\motion_blending_job.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\sampling_job.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\skeleton.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\skeleton_utils.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\track.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\track_sampling_job.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\runtime\track_triggering_job.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_animation.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_animation_archive.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_animation_utils.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\offline\additive_animation_builder.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\offline\animation_builder.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_skeleton.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_skeleton_archive.cc" />
-    <ClCompile Include="external\ozz-animation\src\animation\offline\skeleton_builder.cc" />
+    <ClCompile Include="external\ozz-animation\src\base\containers\string_archive.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\encode\group_varint.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\io\archive.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\io\stream.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\maths\box.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\maths\math_archive.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\maths\simd_math.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\maths\simd_math_archive.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\maths\soa_math_archive.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\base\memory\allocator.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\animation.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\animation_utils.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\blending_job.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\ik_aim_job.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\ik_two_bone_job.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\local_to_model_job.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\motion_blending_job.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\sampling_job.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\skeleton.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\skeleton_utils.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\track.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\track_sampling_job.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\runtime\track_triggering_job.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_animation.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_animation_archive.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_animation_utils.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\offline\additive_animation_builder.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\offline\animation_builder.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_skeleton.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\offline\raw_skeleton_archive.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\ozz-animation\src\animation\offline\skeleton_builder.cc">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="source\src\Animation\OzzRuntime.cpp" />
     <ClCompile Include="source\src\Backend\OptixBackend.cpp" />
     <ClCompile Include="source\src\Backend\SceneTextureManager.cpp" />
@@ -1896,11 +2328,14 @@
     <ClCompile Include="source\src\Backend\VulkanRTPipelineBuild.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Raster.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanBackend_ScatterLod.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBufferAddressLedger.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Spheres.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Pose.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanSkinningBatch.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Volumes.cpp" />
@@ -1924,6 +2359,7 @@
     <ClCompile Include="source\src\Render\HitMaterialResolver.cpp" />
     <ClCompile Include="source\src\Scene\TriangleMesh.cpp" />
     <ClCompile Include="source\src\Backend\VulkanViewportParticles.cpp" />
+    <ClCompile Include="source\src\Backend\TransientVfxRaster.cpp" />
     <ClCompile Include="source\src\simdjson.cpp" />
     <ClCompile Include="source\src\Hair\HairBSDF.cpp" />
     <ClCompile Include="source\src\Hair\HairStrand.cpp" />
@@ -1932,6 +2368,11 @@
     <ClCompile Include="source\src\Scene\AABB.cpp" />
     <ClCompile Include="source\src\Animation\AnimationController.cpp" />
     <ClCompile Include="source\src\Animation\RootMotionUnroll.cpp" />
+    <ClCompile Include="source\src\Animation\PhysicalPose.cpp" />
+    <ClCompile Include="source\src\Animation\PhysicalAnimation.cpp" />
+    <ClCompile Include="source\src\Animation\BoneAttachment.cpp" />
+    <ClCompile Include="source\src\Animation\PhysicalBalance.cpp" />
+    <ClCompile Include="source\src\Animation\PhysicalFall.cpp" />
     <ClCompile Include="source\src\Animation\AnimationNodes.cpp" />
     <ClCompile Include="source\src\Scene\AreaLight.cpp" />
     <ClCompile Include="source\src\Scene\AssetRegistry.cpp" />
@@ -1939,12 +2380,28 @@
     <ClCompile Include="source\src\UI\scene_ui_mesh_overlay.cpp" />
     <ClCompile Include="source\src\Utils\TriangleProxyConverter.cpp" />
     <ClCompile Include="source\src\Viewport\RasterGpuCull.cpp" />
+    <ClCompile Include="source\src\Viewport\RasterHiZPyramid.cpp" />
+    <ClCompile Include="source\src\Viewport\MeshletBuilder.cpp" />
+    <ClCompile Include="source\src\Viewport\MeshletCache.cpp" />
+    <ClCompile Include="source\src\Viewport\MeshletMegaBuffer.cpp" />
+    <ClCompile Include="source\src\Viewport\TextureMipStreamer.cpp" />
+    <ClCompile Include="source\src\Scene\SpatialChunkIndex.cpp" />
+    <ClCompile Include="source\src\Core\RtPch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\ResidencyManager.cpp" />
+    <ClCompile Include="source\src\Api\RtApiStreaming.cpp" />
+    <ClCompile Include="source\src\Viewport\ScatterLodBuilder.cpp" />
+    <ClCompile Include="source\src\Viewport\ScatterLodSimplifier.cpp" />
+    <ClCompile Include="source\src\Viewport\ScatterLodCache.cpp" />
     <ClCompile Include="source\src\Viewport\RasterGpuTimers.cpp" />
     <ClCompile Include="source\src\Viewport\RasterStageTimings.cpp" />
     <ClCompile Include="source\src\Viewport\RasterStageInstrumentation.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewShadow.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewVolumeShadow.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\MaterialPreviewIbl.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewProbeField.cpp" />
@@ -1972,21 +2429,33 @@
     <ClInclude Include="source\src\Api\RtPythonScreenGi.h" />
     <ClCompile Include="source\src\Api\RtApiScreenGi.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcScreenGi.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonScreenGi.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiReflection.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcReflection.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonReflection.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <None Include="source\shaders\screen_gi_trace.comp" />
     <None Include="source\shaders\screen_gi_filter.comp" />
@@ -2001,18 +2470,28 @@
     <ClCompile Include="source\src\Viewport\SelectionOutlineUpload.cpp" />
     <ClCompile Include="source\src\RayFusion\ProbeField.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\RayFusion\ProbeFieldChecks.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRayFusion.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcRayFusion.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonRayFusion.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RayFusionViewportPasses.cpp" />
     <ClCompile Include="source\src\Viewport\BodyCapsuleShadows.cpp" />
@@ -2129,30 +2608,48 @@
     <ClCompile Include="source\src\Api\RtApiTemplates.cpp" />
     <ClCompile Include="source\src\Api\RtPythonPhysicsRuntime.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonFracture.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonParticle.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonKinematicCollider.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonPressure.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonDebris.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonMassTransfer.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonTemplates.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonAgent.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiForceField.cpp" />
     <ClCompile Include="source\src\Api\RtApiParticle.cpp" />
@@ -2171,18 +2668,28 @@
     <ClCompile Include="source\src\Api\RtApiSculpt.cpp" />
     <ClCompile Include="source\src\Api\RtPython.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtUi.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtAddons.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPyScene.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiLights.cpp" />
     <ClCompile Include="source\src\Api\RtApiAtmosphere.cpp" />
+    <ClCompile Include="source\src\Api\RtApiScatterLod.cpp" />
+    <ClCompile Include="source\src\Api\RtApiScatterShadow.cpp" />
     <ClCompile Include="source\src\Api\RtApiDenoiser.cpp" />
     <ClCompile Include="source\src\Api\RtApiMotion.cpp" />
     <ClCompile Include="source\src\Api\RtApiClouds.cpp" />
@@ -2306,6 +2813,8 @@
     <ClInclude Include="source\include\Audio\AudioRuntime.h" />
     <ClInclude Include="source\include\Api\RtApiParticleCollision.h" />
     <ClCompile Include="source\src\Paint\WetPaintGpu.cpp" />
+    <ClCompile Include="source\src\Paint\SurfaceImpactPaint.cpp" />
+    <ClCompile Include="source\src\Paint\ImpactPaintPool.cpp" />
     <ClCompile Include="source\src\Input\BodyPoseRuntime.cpp" />
     <ClCompile Include="source\src\Input\BodyProxy.cpp" />
     <ClCompile Include="source\src\Input\ExternalBodyRigMath.cpp" />
@@ -2314,6 +2823,8 @@
     <ClCompile Include="source\src\Api\RtApiExternalBody.cpp" />
     <ClCompile Include="source\src\Api\RtPythonExternalBody.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Input\ExternalBodyRigMath.h" />
     <ClInclude Include="source\include\Input\ExternalBodyRig.h" />
@@ -2324,6 +2835,8 @@
     <ClInclude Include="source\src\Api\RtPythonExternalBody.h" />
     <ClInclude Include="source\include\Game\GameNavigation.h" />
     <ClInclude Include="source\include\Game\GameNpc.h" />
+    <ClInclude Include="source\include\Game\GameNpcPerception.h" />
+    <ClInclude Include="source\include\Game\GameNpcTactics.h" />
     <ClInclude Include="source\include\Game\GameRl.h" />
     <ClInclude Include="source\include\Game\GameScript.h" />
     <ClInclude Include="source\include\Blueprint\MapGenerator.h" />
@@ -2331,6 +2844,8 @@
     <ClCompile Include="source\src\Game\GameComponents.cpp" />
     <ClCompile Include="source\src\Game\GameNavigation.cpp" />
     <ClCompile Include="source\src\Game\GameNpc.cpp" />
+    <ClCompile Include="source\src\Game\GameNpcPerception.cpp" />
+    <ClCompile Include="source\src\Game\GameNpcTactics.cpp" />
     <ClCompile Include="source\src\Game\GameRl.cpp" />
     <ClCompile Include="source\src\Game\GameScript.cpp" />
     <ClCompile Include="source\src\Blueprint\MapGenerator.cpp" />
@@ -2343,14 +2858,35 @@
     <ClCompile Include="source\src\Game\GameDesignEditCommand.cpp" />
     <ClCompile Include="source\src\Game\GameCoreActionsWorld.cpp" />
     <ClCompile Include="source\src\Game\GameEffects.cpp" />
+    <ClCompile Include="source\src\Game\TransientVfx.cpp" />
     <ClCompile Include="source\src\Game\GameCombat.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameCombat.cpp" />
+    <ClCompile Include="source\src\Game\DynamicTextureFrames.cpp" />
+    <ClCompile Include="source\src\Game\DynamicTextures.cpp" />
     <ClCompile Include="source\src\Game\GameHazards.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameDynamicTextures.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameHazards.cpp" />
+    <ClCompile Include="source\src\Game\InputRecorder.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameInputRecord.cpp" />
+    <ClCompile Include="source\src\UI\GameInputRecordUI.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameState.cpp" />
+    <ClCompile Include="source\src\Game\GameStateMachine.cpp" />
+    <ClCompile Include="source\src\Game\GameObjectives.cpp" />
+    <ClCompile Include="source\src\Api\RtApiGameObjectives.cpp" />
     <ClInclude Include="source\include\Game\GameCombat.h" />
     <ClInclude Include="source\include\Api\RtApiGameCombat.h" />
+    <ClInclude Include="source\include\Game\DynamicTextureFrames.h" />
+    <ClInclude Include="source\include\Game\DynamicTextures.h" />
     <ClInclude Include="source\include\Game\GameHazards.h" />
+    <ClInclude Include="source\include\Api\RtApiGameDynamicTextures.h" />
     <ClInclude Include="source\include\Api\RtApiGameHazards.h" />
+    <ClInclude Include="source\include\Game\InputRecorder.h" />
+    <ClInclude Include="source\include\Api\RtApiGameInputRecord.h" />
+    <ClInclude Include="source\include\UI\GameInputRecordUI.h" />
+    <ClInclude Include="source\include\Api\RtApiGameState.h" />
+    <ClInclude Include="source\include\Game\GameStateMachine.h" />
+    <ClInclude Include="source\include\Game\GameObjectives.h" />
+    <ClInclude Include="source\include\Api\RtApiGameObjectives.h" />
     <ClCompile Include="source\src\Game\GamePools.cpp" />
     <ClCompile Include="source\src\Api\RtApiGamePools.cpp" />
     <ClCompile Include="source\src\Game\HudImages.cpp" />
@@ -2368,19 +2904,30 @@
     <ClCompile Include="source\src\Api\RtApiBodyPose.cpp" />
     <ClCompile Include="source\src\Core\PlayerCamera.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Core\PlayerGameSettings.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Core\AimDof.cpp" />
     <ClInclude Include="source\include\Core\AimDof.h" />
+    <ClInclude Include="source\include\Core\ViewModelPresentation.h" />
     <ClCompile Include="source\src\Core\PlayerCharacterController.cpp" />
+    <ClCompile Include="source\src\Core\ViewModelAnimator.cpp" />
+    <ClCompile Include="source\src\Core\ViewModelPresentation.cpp" />
     <ClCompile Include="source\src\Core\RuntimeFrameStep.cpp" />
     <ClCompile Include="source\src\UI\PlayerOperatorGameUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Core\Localization.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Core\PlayerCameraMatch.cpp" />
     <ClCompile Include="source\src\Core\SceneObjectRename.cpp" />
@@ -2390,39 +2937,83 @@
     <ClCompile Include="source\src\Core\FloorCameraPose.cpp" />
     <ClCompile Include="source\src\Core\PlayerOperator.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\PlayerAtmosphere.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorLibraryUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorCameraUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorMultisensorUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorKidUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorSettingsUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\PlayerAtmosphereUI.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiPlayerOperator.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtApiGame.cpp" />
+    <ClCompile Include="source\src\Api\RtApiPhysicalAnimation.cpp" />
+    <ClCompile Include="source\src\Api\RtApiBoneAttachment.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameEffects.cpp" />
     <ClCompile Include="source\src\Api\RtApiHud.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameFlow.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcPhysicalAnimation.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcBoneAttachment.cpp" />
     <ClCompile Include="source\src\Api\RtPythonBodyPose.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonGame.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonPhysicalAnimation.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonBoneAttachment.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonEffects.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonEffects.cpp')" />
     <ClCompile Include="source\src\Paint\BalloonCloudPulse.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonCloudPulse.cpp')" />
@@ -2436,43 +3027,77 @@
     <ClCompile Include="source\src\Paint\PaintGameModule.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintGameModule.cpp')" />
     <ClCompile Include="source\src\Paint\PaintPlayerInput.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintPlayerInput.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\PaintPlayerSettings.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintPlayerSettings.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Core\AppGameModules.cpp" />
     <ClCompile Include="source\src\Paint\HiddenObjectMotion.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenObjectMotion.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\HiddenPaintSafety.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenPaintSafety.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\HiddenGameObjects.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenGameObjects.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\HiddenGamePlacement.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenGamePlacement.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\HiddenPlayerCollision.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\HiddenPlayerCollision.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorHiddenUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonBodyInteraction.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonBodyInteraction.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonInteraction.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonInteraction.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\BalloonPlayerInput.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\BalloonPlayerInput.cpp')">
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Paint\PaintDesign.cpp" Condition="Exists('$(ProjectDir)source\src\Paint\PaintDesign.cpp')" />
     <ClCompile Include="source\src\Api\RtApiPaintWet.cpp" />
     <ClCompile Include="source\src\Api\RtIpcPaintWet.cpp" />
     <ClCompile Include="source\src\Api\RtPythonPaintWet.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Paint\LocalBalloonModule.h" />
     <ClInclude Include="source\include\Paint\WetPaintGpu.h" />
@@ -2490,210 +3115,320 @@
     <ClCompile Include="source\src\Import\GltfDirectReader.cpp" />
     <ClCompile Include="source\src\Import\ModelImport.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Import\ModelImportScene.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Import\UfbxVendor.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Import\UfbxReader.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigEditing.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigEditing.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigEditingUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigPoseViewUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigPoseView.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigPoseView.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigAnatomyUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigAnatomy.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigAnatomy.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigTemplates.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigTemplates.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\GraphRestDefaults.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigWeightMap.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigWeightMapUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigSelection.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigMirrorUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigMirror.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigMirror.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigBatchRest.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigSelection.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigWeights.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigBindingScope.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigBindMath.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigBinding.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigBinding.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigBindingUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigPreflight.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigFitting.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigFittingUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigViewportUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigSerialization.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigPosePreview.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigMappingUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\Retarget.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\ClipBinding.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiClipBinding.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcClipBinding.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonClipBinding.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\ClipBindingUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\BoneAttachmentUI.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigView.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRig.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcRig.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonRig.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigViewUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\scene_ui_rig_overlay.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Import\UfbxMaterials.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Import\ObjReader.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Render\OptixMaterialTables.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\GeometryCache.cpp" />
     <ClCompile Include="source\src\MeshEdit\SplinePrimitive.cpp" />
@@ -2883,20 +3618,53 @@
     <ClCompile Include="source\src\Atmosphere\AtmosphereClimate.cpp" />
     <ClCompile Include="source\src\Atmosphere\AtmosphereClouds.cpp" />
     <ClCompile Include="source\src\Atmosphere\AtmosphereLocalWeather.cpp" />
+    <ClCompile Include="source\src\Atmosphere\WeatherSurfaceField.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="source\src\Atmosphere\LightningStrike.cpp" />
     <ClCompile Include="source\src\Atmosphere\LightningStrikeResolver.cpp" />
     <ClCompile Include="source\src\Scene\MaterialManager.cpp" />
     <ClCompile Include="source\src\Scene\MaterialNodesV2.cpp" />
     <ClCompile Include="source\src\Scene\SimulationNodes.cpp" />
-    <ClCompile Include="external\imgui\imgui.cpp" />
-    <ClCompile Include="external\imgui\imgui_draw.cpp" />
-    <ClCompile Include="external\imgui\imgui_impl_sdl2.cpp" />
-    <ClCompile Include="external\imgui\imgui_impl_sdlrenderer2.cpp" />
-    <ClCompile Include="external\imgui\imgui_impl_vulkan.cpp" />
-    <ClCompile Include="external\imgui\imgui_tables.cpp" />
-    <ClCompile Include="external\imgui\imgui_widgets.cpp" />
-    <ClCompile Include="external\xatlas\xatlas.cpp" Condition="Exists('$(ProjectDir)external\xatlas\xatlas.cpp')" />
-    <ClCompile Include="external\xatlas\source\xatlas\xatlas.cpp" Condition="'$(RayTrophiHasXatlas)'=='true' and !Exists('$(ProjectDir)external\xatlas\xatlas.cpp')" />
+    <ClCompile Include="external\imgui\imgui.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_draw.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_impl_sdl2.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_impl_sdlrenderer2.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_impl_vulkan.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_tables.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\imgui\imgui_widgets.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\xatlas\xatlas.cpp" Condition="Exists('$(ProjectDir)external\xatlas\xatlas.cpp')">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="external\xatlas\source\xatlas\xatlas.cpp" Condition="'$(RayTrophiHasXatlas)'=='true' and !Exists('$(ProjectDir)external\xatlas\xatlas.cpp')">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
     <ClCompile Include="source\src\Render\unified_converters.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -2984,42 +3752,62 @@
     <ClCompile Include="source\src\Animation\RigPoseAuthoringMath.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigPoseAuthoring.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigBoneCurves.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigClipRuntimeSync.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigTimelineProjection.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigDrivenControls.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigPoseAuthoring.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigPoseAuthoringUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigFingerFKUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigFingerFKViewportUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3029,14 +3817,20 @@
     <ClCompile Include="source\src\Animation\RigJointRules.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigJointProfile.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigJointProfileUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3048,30 +3842,44 @@
     <ClCompile Include="source\src\Animation\RigControlDisplay.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigIK.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigIK.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcRigIK.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonRigIK.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigIKUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigIKViewportUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3081,14 +3889,20 @@
     <ClCompile Include="source\src\Animation\RigJointLimits.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigJointLimits.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigJointLimitsUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3097,14 +3911,20 @@
     <ClCompile Include="source\src\Animation\RigIKChannels.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigIKTimeline.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigIKTimelineUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3118,40 +3938,58 @@
     <ClCompile Include="source\src\Animation\RigChainIK.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigAimIK.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigWalkRecipe.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigRomTest.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigGeodesicWeights.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigAutoLandmarks.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Animation\RigEnvelopeWeights.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Api\RtApiRigMotion.h" />
     <ClInclude Include="source\include\Api\RtApiRigEnvelopeWeights.h" />
     <ClCompile Include="source\src\Api\RtApiRigMotion.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiRigEnvelopeWeights.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UI\RigMotionRecipeUI.h" />
     <ClInclude Include="source\include\UI\RigEnvelopeOverlay.h" />
@@ -3159,14 +3997,20 @@
     <ClCompile Include="source\src\UI\RigMotionRecipeUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigEnvelopeOverlay.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigEnvelopeEditorUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3174,10 +4018,14 @@
     <ClCompile Include="source\src\Animation\RigSplineIK.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\RigSplineIKUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3307,18 +4155,26 @@
     <ClCompile Include="source\src\Scene\AudioService.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioAuthoring.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtAudioBindings.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <None Include="external\miniaudio\miniaudio.h" />
     <None Include="external\miniaudio\LICENSE" />
@@ -3330,14 +4186,20 @@
     <ClCompile Include="source\src\Scene\AudioReaction.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioWeatherBridge.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioReactionUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3346,10 +4208,14 @@
     <ClCompile Include="source\src\Scene\AudioDomainBridge.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioEnvironment.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3359,18 +4225,26 @@
     <ClCompile Include="source\src\Scene\AudioThunder.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioThunderAssets.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioThunderBridge.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioThunderUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3378,6 +4252,8 @@
     <ClCompile Include="source\src\Scene\AudioTransport.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3402,22 +4278,32 @@
     <ClInclude Include="external\imgui-knobs\imgui-knobs.h" />
     <ClCompile Include="external\imgui-knobs\imgui-knobs.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioWorkspaceState.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioWorkspaceUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioTimelineUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioMixerStripUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Fluid\MatterAudioTelemetry.h" />
     <None Include="source\shaders\sim_audio_gas_flow.comp" />
@@ -3425,42 +4311,62 @@
     <ClCompile Include="source\src\Scene\AudioClips.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioArrangementPreview.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioTimelineMix.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioClipBatch.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioTracks.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioClipRuntime.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioTelemetryPolicy.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioDesignEffects.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioDesignLayers.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioDesignAnalysis.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AudioDesignDsp.h" />
     <ClInclude Include="source\include\ObjectSubstance.h" />
@@ -3469,6 +4375,8 @@
     <ClCompile Include="source\src\Scene\AcousticScene.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AcousticPreview.h" />
     <ClInclude Include="source\include\Audio\AcousticGpu.h" />
@@ -3476,27 +4384,39 @@
     <ClCompile Include="source\src\Core\FatalSignalTrace.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Backend\AcousticGpuPass.h" />
     <ClCompile Include="source\src\Backend\AcousticGpuPass.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\AcousticGpuIdle.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\AcousticGpuRasterIdle.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\AcousticGpuBackend.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AcousticGpuPreview.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AcousticPlayback.h" />
     <ClInclude Include="source\include\Audio\AcousticGeometryPolicy.h" />
@@ -3510,30 +4430,42 @@
     <ClCompile Include="source\src\Scene\AudioParametricEq.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UI\AudioEqEditorUI.h" />
     <ClInclude Include="source\include\UI\AudioEditorChrome.h" />
     <ClCompile Include="source\src\UI\AudioEqEditorUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioAcousticSettings.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UI\AudioAcousticSettingsUI.h" />
     <ClCompile Include="source\src\UI\AudioAcousticSettingsUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AudioRequestValidation.h" />
     <ClCompile Include="source\src\Scene\AudioRequestValidation.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioEmitterSchema.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\PhysicalAudioDsp.h" />
     <ClInclude Include="source\include\Audio\PhysicalAudioTimeline.h" />
@@ -3543,30 +4475,44 @@
     <ClCompile Include="source\src\Scene\PhysicalAudioSchedule.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\PhysicalAudioReplay.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\PhysicalAudioHistory.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\PhysicalAudioDsp.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\PhysicalAudioTimeline.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\PhysicalAudioBake.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\PhysicalAudioSource.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UI\AudioScopeControls.h" />
     <ClInclude Include="source\include\UI\AudioViewportLabels.h" />
@@ -3574,86 +4520,125 @@
     <ClCompile Include="source\src\Scene\AudioSourceRuntime.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AcousticPlayback.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AcousticPreview.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AcousticTrace.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AcousticBoundary.h" />
     <ClCompile Include="source\src\Scene\AcousticBoundary.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AcousticBoundaryUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AcousticSurface.h" />
     <ClInclude Include="source\include\Backend\AcousticSurfacePass.h" />
     <ClCompile Include="source\src\Backend\AcousticSurfacePass.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AcousticSurfaceScene.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AcousticRenderDebug.h" />
     <ClCompile Include="source\src\Scene\AcousticRenderDebug.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\AcousticRenderDebugBackend.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AcousticRenderDebugUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioAcousticUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AcousticMaterial.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\src\Api\RtObjectSubstanceBindings.h" />
     <ClCompile Include="source\src\Scene\ObjectSubstance.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\ObjectSubstanceAuthoring.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\ObjectSubstanceHistory.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcObjectSubstance.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\ObjectSubstanceUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioDesignSpectral.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Atmosphere\LensWeatherSettings.h" />
     <ClInclude Include="source\include\Atmosphere\LensWeatherState.h" />
+    <ClInclude Include="source\include\Atmosphere\WeatherSurfaceField.h" />
     <ClInclude Include="source\include\Atmosphere\LensWeatherService.h" />
     <ClInclude Include="source\include\Backend\LensWeatherGpu.h" />
     <ClInclude Include="source\include\UI\LensWeatherUI.h" />
@@ -3661,55 +4646,81 @@
     <ClCompile Include="source\src\Atmosphere\LensWeatherState.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Atmosphere\LensWeatherService.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\LensWeatherCamera.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanLensWeather.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcLensWeather.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\LensWeatherUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AudioDesignJobs.h" />
     <ClCompile Include="source\src\Scene\AudioDesignJobs.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioSoundDesign.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioDspModules.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioDesignPanels.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioClipEnvelopeEditor.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioTrackPanels.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioDesignGenerationCanvas.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UI\AudioDesignPanels.h" />
     <ClInclude Include="source\include\UI\AudioClipEnvelopeEditor.h" />
@@ -3718,32 +4729,46 @@
     <ClCompile Include="source\src\UI\AudioSoundDesignerUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AudioSoundDesign.h" />
     <ClInclude Include="source\include\UI\AudioSoundDesignerUI.h" />
     <ClCompile Include="source\src\Scene\AudioSynthesis.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioPcm.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioOffline.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioCapture.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\MatterAudioTelemetry.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\MatterAudioGasGpu.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\AudioMixerRuntime.h" />
     <ClInclude Include="source\include\Audio\AudioLiveAnalysis.h" />
@@ -3753,51 +4778,73 @@
     <ClCompile Include="source\src\Scene\PhysicalAudioNaturalDsp.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\PhysicalAudioCharacterDsp.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\Audio\PhysicalAudioAuthoring.h" />
     <ClCompile Include="source\src\Scene\PhysicalAudioAuthoring.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UI\AudioPhysicalGeneratorUI.h" />
     <ClCompile Include="source\src\UI\AudioPhysicalGeneratorUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UI\AudioHistoryUI.h" />
     <ClCompile Include="source\src\UI\AudioHistoryUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UI\AudioAnalysisGraph.h" />
     <ClCompile Include="source\src\Scene\AudioLiveAnalysis.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioLiveAnalysisUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioAnalysisGraph.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UI\AudioMixerUI.h" />
     <ClCompile Include="source\src\Scene\AudioMixer.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Scene\AudioMixerRuntime.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\AudioMixerUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -3898,6 +4945,8 @@
     <ClCompile Include="source\src\Api\RtUvBindings.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcUv.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -3918,14 +4967,20 @@
     <ClCompile Include="source\src\MeshEdit\GeometryRemap.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UV\UvCornerRemap.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UV\UvGeometryTransaction.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
+    
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

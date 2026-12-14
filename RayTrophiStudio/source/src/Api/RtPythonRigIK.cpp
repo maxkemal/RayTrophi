@@ -1,4 +1,10 @@
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Vec3.h"
+#include "Quaternion.h"
+#include "Api/RtApiRigMotion.h"
+#include "Api/RtApiRigIK.h"
+#include "Animation/RigWalkRecipe.h"
+#include "Animation/RigRomTest.h"
 #include "RtRigIKBindings.h"
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>

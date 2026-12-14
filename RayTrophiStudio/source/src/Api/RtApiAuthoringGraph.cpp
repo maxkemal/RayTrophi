@@ -11,6 +11,7 @@
 #include <limits>
 #include <stdexcept>
 #include <unordered_map>
+#include "Api/RtApiMaterial.h"
 
 namespace rtapi {
 namespace {

@@ -1,6 +1,6 @@
 #pragma once
 #include "Api/RtApiRayFusion.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiViewport.h"
 #include "imgui.h"
 #include "UI/DiagnosticsLayout.h"
 #include "UI/ScreenGiUI.h"

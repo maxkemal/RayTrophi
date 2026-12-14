@@ -1,9 +1,9 @@
 #pragma once
+#include "Api/RtApiResult.h"
 #include <string>
 #include <cstdint>
 #include "json.hpp"
 namespace rtapi {
-struct Result;
 Result listRigFitTargets(nlohmann::json& output);
 Result getRigFitSetup(const std::string& character,const std::string& mesh,nlohmann::json& output);
 // Proposed landmarks with per-joint confidence; feeds previewRigFit unchanged. Read-only.

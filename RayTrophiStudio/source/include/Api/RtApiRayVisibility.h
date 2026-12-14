@@ -7,7 +7,7 @@
 
 #include <string>
 
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 
 namespace rtapi {
 

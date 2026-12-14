@@ -1,6 +1,7 @@
 #include "RtIpcPaintWet.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Vec3.h"
 #include "Api/RtApiPaintWet.h"
 
 #include <stdexcept>

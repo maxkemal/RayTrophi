@@ -1,5 +1,6 @@
 #include "Backend/VulkanBackend.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiViewport.h"
+#include "Api/RtApiRealtimeDenoiser.h"
 #if defined(RT_PLAYER) && defined(_WIN32)
 #include "Viewport/PlayerSwapchainPresenter.h"
 #endif

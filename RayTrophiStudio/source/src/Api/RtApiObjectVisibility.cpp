@@ -40,6 +40,8 @@
 #include "Renderer.h"
 #include "Triangle.h"
 #include "TriangleMesh.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiRender.h"
 
 // Global scope, NOT inside namespace rtapi (a declaration there would be a
 // second, never-defined symbol). See the same note in RtApi.cpp.

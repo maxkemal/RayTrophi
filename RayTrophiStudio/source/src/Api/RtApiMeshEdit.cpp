@@ -29,7 +29,8 @@
  * outside, so core and panel can no longer diverge unobserved.
  */
 
-#include "Api/RtApi.h"
+#include "Api/RtApiMeshTools.h"
+#include "Api/RtApiScene.h"
 #include "Api/RtApiInternal.h"
 #include "SceneSelection.h"
 #include "scene_ui.h"

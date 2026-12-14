@@ -1,6 +1,7 @@
 #include "UI/LinkedPrefabPanel.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiMaterial.h"
+#include "Api/RtApiScene.h"
 #include "Api/RtApiLinkedPrefab.h"
 #include "UI/AuthoringKit.h"
 #include "imgui.h"

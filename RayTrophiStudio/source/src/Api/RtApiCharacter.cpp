@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <unordered_set>
+#include "Api/RtApiScene.h"
+#include "Api/RtApiCore.h"
 
 namespace {
 template <class Container, class Predicate>

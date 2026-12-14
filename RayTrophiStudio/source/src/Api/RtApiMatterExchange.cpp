@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <utility>
+#include "Api/RtApiSimGraph.h"
 
 namespace rtapi {
 

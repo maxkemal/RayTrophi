@@ -1,6 +1,6 @@
 #include "Core/SceneOutlinerState.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
 #include "Api/RtApiInternal.h"
 #include "Triangle.h"
 #include "TriangleMesh.h"

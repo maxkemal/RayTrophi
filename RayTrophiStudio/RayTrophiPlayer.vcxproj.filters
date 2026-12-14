@@ -610,6 +610,9 @@
     <ClCompile Include="source\src\Animation\AnimationNodes.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Animation\BoneAttachment.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Animation\ClipBinding.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
@@ -623,6 +626,18 @@
       <Filter>source\src\Animation</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\OzzRuntime.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PhysicalAnimation.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PhysicalBalance.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PhysicalFall.cpp">
+      <Filter>source\src\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Animation\PhysicalPose.cpp">
       <Filter>source\src\Animation</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Animation\Retarget.cpp">
@@ -769,6 +784,9 @@
     <ClCompile Include="source\src\Api\RtApiBodyPose.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiBoneAttachment.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiCameraNav.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -823,6 +841,9 @@
     <ClCompile Include="source\src\Api\RtApiGameCombat.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGameDynamicTextures.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiGameEffects.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -832,7 +853,16 @@
     <ClCompile Include="source\src\Api\RtApiGameHazards.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGameInputRecord.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGameObjectives.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiGamePools.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiGameState.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiGasFieldStats.cpp">
@@ -931,6 +961,9 @@
     <ClCompile Include="source\src\Api\RtApiPhaseGrid.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiPhysicalAnimation.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiPhysicsRuntime.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -997,6 +1030,12 @@
     <ClCompile Include="source\src\Api\RtApiRoadMesh.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiScatterLod.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiScatterShadow.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiSceneAuthoring.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1031,6 +1070,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiSplineSkin.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiStreaming.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiSubstance.cpp">
@@ -1070,6 +1112,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcBoneAttachment.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcClipBinding.cpp">
@@ -1136,6 +1181,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcPhaseGrid.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcPhysicalAnimation.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcPhysicsRuntime.cpp">
@@ -1240,6 +1288,9 @@
     <ClCompile Include="source\src\Atmosphere\LightningStrikeResolver.cpp">
       <Filter>source\src\Atmosphere</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Atmosphere\WeatherSurfaceField.cpp">
+      <Filter>source\src\Atmosphere</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Backend\AcousticGpuBackend.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
@@ -1264,6 +1315,9 @@
     <ClCompile Include="source\src\Backend\SceneTextureManager.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Backend\TransientVfxRaster.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
@@ -1271,6 +1325,9 @@
       <Filter>source\src\Backend</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_Raster.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_ScatterLod.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_Spheres.cpp">
@@ -1408,6 +1465,9 @@
     <ClCompile Include="source\src\Core\Localization.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\PlayerAtmosphere.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\PlayerCamera.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1438,6 +1498,12 @@
     <ClCompile Include="source\src\Core\RenderStateManager.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\ResidencyManager.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\RtPch.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\RuntimeFrameStep.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1462,6 +1528,12 @@
     <ClCompile Include="source\src\Core\ThreadLocalRNG.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\ViewModelAnimator.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\ViewModelPresentation.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\VulkanSceneSync.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1470,6 +1542,12 @@
     </ClCompile>
     <ClCompile Include="source\src\Device\SimulationPipelineCache.cpp">
       <Filter>source\src\Device</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\DynamicTextureFrames.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\DynamicTextures.cpp">
+      <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameBlackboard.cpp">
       <Filter>source\src\Game</Filter>
@@ -1481,6 +1559,9 @@
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameCoreActionsWorld.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameDebugState.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameDesign.cpp">
@@ -1513,6 +1594,15 @@
     <ClCompile Include="source\src\Game\GameNpc.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\GameNpcPerception.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameNpcTactics.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameObjectives.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\GamePools.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
@@ -1537,6 +1627,9 @@
     <ClCompile Include="source\src\Game\GameSimBridge.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\GameStateMachine.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\HudAnimation.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
@@ -1549,10 +1642,16 @@
     <ClCompile Include="source\src\Game\InputMap.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\InputRecorder.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\SurfaceQuery.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\TransientVfx.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Hair\HairBSDF.cpp">
@@ -1744,6 +1843,9 @@
     <ClCompile Include="source\src\Paint\HiddenPlayerCollision.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Paint\ImpactPaintPool.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Paint\MeshPaintAdapter.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
@@ -1766,6 +1868,9 @@
       <Filter>source\src\Paint</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Paint\PaintTextureSet.cpp">
+      <Filter>source\src\Paint</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Paint\SurfaceImpactPaint.cpp">
       <Filter>source\src\Paint</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Paint\TerrainPaintAdapter.cpp">
@@ -2683,6 +2788,9 @@
     <ClCompile Include="source\src\Scene\SimulationNodes.cpp">
       <Filter>source\src\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Scene\SpatialChunkIndex.cpp">
+      <Filter>source\src\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Scene\SpotLight.cpp">
       <Filter>source\src\Scene</Filter>
     </ClCompile>
@@ -2723,6 +2831,9 @@
       <Filter>source\src\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\ParticleBillboardBuilder.cpp">
+      <Filter>source\src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\PlayerAtmosphereUI.cpp">
       <Filter>source\src\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorCameraUI.cpp">
@@ -2860,6 +2971,15 @@
     <ClCompile Include="source\src\Viewport\MaterialPreviewVolumeShadow.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\MeshletBuilder.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\MeshletCache.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\MeshletMegaBuffer.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Viewport\ObjectPick.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
@@ -2873,6 +2993,9 @@
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RasterGpuTimers.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\RasterHiZPyramid.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RasterInstanceUpload.cpp">
@@ -2920,6 +3043,15 @@
     <ClCompile Include="source\src\Viewport\RenderPresentationTier.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\ScatterLodBuilder.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\ScatterLodCache.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\ScatterLodSimplifier.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Viewport\ScreenGi.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
@@ -2927,6 +3059,9 @@
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\SkinnedMotionHistory.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\TextureMipStreamer.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\ViewportPipelineCache.cpp">

@@ -18,6 +18,7 @@
 #include <cctype>
 #include <filesystem>
 #include <memory>
+#include "Api/RtApiRender.h"
 
 extern std::unique_ptr<Backend::IBackend> g_backend;
 extern bool g_viewport_raster_rebuild_pending;

@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 // ---------------------------------------------------------------------------
 // Motion AOV (render.motion_stats / render.set_motion).
 // docs/dev/RT_REALTIME_DENOISE_UPSCALE_PLAN.md B2.
@@ -19,7 +20,6 @@
 
 namespace rtapi {
 
-struct Result;
 
 struct MotionDeviceInfo {
     std::string role;                 // "render" | "viewport"

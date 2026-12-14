@@ -1,6 +1,5 @@
 ﻿#include "UI/SourceSplatGeometryUI.h"
 #include "Fluid/SourceSplatGeometryJson.h"
-#include "Api/RtApi.h"
 #include "Api/SourceSplatGeometryApi.h"
 #include "TriangleMesh.h"
 #include "scene_data.h"

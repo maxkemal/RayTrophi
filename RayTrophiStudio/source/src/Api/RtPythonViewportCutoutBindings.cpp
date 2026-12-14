@@ -1,6 +1,5 @@
 // Studio-only Python transport. Shared services and IPC live in the original module.
 #include "Api/RtApiPresentationTier.h"
-#include "Api/RtApi.h"
 #include "RtViewportCutoutBindings.h"
 #include "Api/RtApiViewportCutout.h"
 #include <pybind11/pybind11.h>

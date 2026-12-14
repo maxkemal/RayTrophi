@@ -59,6 +59,7 @@ extern std::string g_vulkan_device_lost_msg;
 
 namespace Backend {
 // Defined in Viewport/MaterialPreviewShadow.cpp. Declared here instead of in
+#include "Api/RtApiViewport.h"
 // VulkanBackend.h so one instrumentation bit does not rebuild everything.
 bool materialPreviewShadowAtlasDrawnLastRecord();
 namespace {

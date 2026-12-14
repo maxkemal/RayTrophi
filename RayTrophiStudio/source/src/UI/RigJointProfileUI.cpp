@@ -1,5 +1,7 @@
 #include "UI/RigJointProfileUI.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiRigJointProfile.h"
+#include "Api/RtApiRigJointLimits.h"
 #include "Animation/RigJointRules.h"
 #include "scene_ui.h"
 #include "imgui.h"

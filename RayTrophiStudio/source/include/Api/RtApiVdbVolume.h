@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "Vec3.h"
 
@@ -7,7 +8,6 @@
 class VDBVolume;
 
 namespace rtapi {
-struct Result;
 
 // VDB file import (docs/dev/PLAYER_GAME_PAINT_ROOM.md, volume acceptance). The
 // body used to live in SceneUI::importVDBVolume behind a file dialog, so no test

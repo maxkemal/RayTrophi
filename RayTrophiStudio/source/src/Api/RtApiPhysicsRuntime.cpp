@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 namespace {

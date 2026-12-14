@@ -20,7 +20,7 @@
 #include "Backend/IViewportBackend.h"
 #include "HittableInstance.h"
 #include "TriangleMesh.h"  // Flat/proxy: direct-mesh selection dereferences HitRecord.tri_mesh
-#include "Api/RtApi.h"   // GPU obje secimi (rtapi::pickObjectGpu)
+#include "Api/RtApiScene.h"
 #include "Core/SceneOutlinerState.h"
 #include "Api/RtApiPaintWet.h"
 #include "Game/GameRuntime.h"

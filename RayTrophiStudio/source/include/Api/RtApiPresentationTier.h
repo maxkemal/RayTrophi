@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "json.hpp"
 #include <cstdint>
@@ -6,7 +7,6 @@
 #include <string>
 
 namespace rtapi {
-struct Result;
 
 Result getPresentationStatus(nlohmann::json& output);
 Result setPresentationTier(const std::string& name, nlohmann::json& output);

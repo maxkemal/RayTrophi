@@ -12,6 +12,7 @@
 #include <unordered_set>
 #include <utility>
 #include <exception>
+#include "Api/RtApiCore.h"
 namespace {
 class RigBindCommand final:public SceneCommand {
     RigAuthoring::RigBindState pending;

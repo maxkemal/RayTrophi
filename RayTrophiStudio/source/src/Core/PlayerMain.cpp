@@ -48,7 +48,10 @@
 #endif
 #include "Api/RtApiPlayerOperator.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiCore.h"
+#include "Api/RtApiCamera.h"
+#include "Api/RtApiProject.h"
+#include "Api/RtApiViewport.h"
 #include "Api/RtIpc.h"
 #include "ColorProcessingParams.h"
 #include "Core/FatalSignalTrace.h"

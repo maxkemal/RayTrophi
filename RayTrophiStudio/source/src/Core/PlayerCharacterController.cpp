@@ -1,6 +1,7 @@
 #include "Core/PlayerCharacterController.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiAnimation.h"
+#include "Api/RtApiScene.h"
 #include "Api/RtApiRayVisibility.h"
 #include "AnimationController.h"
 #include "Camera.h"

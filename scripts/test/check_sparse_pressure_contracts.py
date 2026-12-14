@@ -54,7 +54,7 @@ def main():
             assert sum(node.attrib.get("Include") == path for node in entries.iter()) == 1
     fields = ("pressure_sparse_used", "pressure_sparse_active_tiles",
               "pressure_sparse_allocated_tiles", "pressure_sparse_resident_bytes")
-    for path in ("include/Fluid/APICFluidSolver.h", "include/Api/RtApi.h",
+    for path in ("include/Fluid/APICFluidSolver.h", "include/Api/RtApiParticle.h",
                  "src/Api/RtApiParticle.cpp", "src/Api/RtIpc.cpp", "src/Api/RtPython.cpp",
                  "include/Fluid/FluidActiveWindow.h", "src/Physics/Fluid/FluidDomainStep.inl"):
         source = read(path)

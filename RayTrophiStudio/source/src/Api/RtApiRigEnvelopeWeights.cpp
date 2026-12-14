@@ -6,6 +6,7 @@
 #include "TriangleMesh.h"
 #include <exception>
 #include <utility>
+#include "Api/RtApiCore.h"
 
 namespace {
 class EnvelopeWeightCommand final : public SceneCommand {

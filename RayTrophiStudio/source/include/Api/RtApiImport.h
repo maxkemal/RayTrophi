@@ -1,7 +1,7 @@
 #pragma once
+#include "Api/RtApiResult.h"
 #include <string>
 namespace rtapi {
-struct Result;
 std::string getFbxReader();
 Result setFbxReader(const std::string& reader);
 }

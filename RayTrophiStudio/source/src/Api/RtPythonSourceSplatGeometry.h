@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "Api/RtApi.h"
+#include "Api/RtApiFluid.h"
 #include <pybind11/pybind11.h>
 
 void writeSourceSplatGeometry(pybind11::dict& out, const rtapi::SimulationFlowSourceInfo& source);

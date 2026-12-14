@@ -1,4 +1,3 @@
-#include "Api/RtApi.h"
 #include "Api/RtApiInternal.h"
 
 #include "MeshEdit/FlatMeshGeometryCommand.h"
@@ -9,6 +8,7 @@
 
 #include <cstring>
 #include <memory>
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 

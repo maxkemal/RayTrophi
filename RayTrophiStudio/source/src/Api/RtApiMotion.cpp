@@ -8,7 +8,8 @@
 *
 * Motion AOV settings and measurement. See include/Api/RtApiMotion.h.
 */
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiMotion.h"
 #include "RtApiInternal.h"
 #include "globals.h"
 #include "Backend/IViewportBackend.h"

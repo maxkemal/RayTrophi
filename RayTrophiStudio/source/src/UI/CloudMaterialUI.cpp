@@ -1,7 +1,7 @@
 #include "UI/CloudMaterialUI.h"
 #include "UI/StormGizmoUI.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiScatter.h"
 #include "Atmosphere/AtmosphereClouds.h"
 #include "Atmosphere/AtmosphereLocalWeather.h"
 #include "Backend/IBackend.h"

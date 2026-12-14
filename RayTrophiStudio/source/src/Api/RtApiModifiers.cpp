@@ -13,6 +13,8 @@
 #include "TriangleMesh.h"
 #include <algorithm>
 #include <cctype>
+#include "Api/RtApiNodes.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 

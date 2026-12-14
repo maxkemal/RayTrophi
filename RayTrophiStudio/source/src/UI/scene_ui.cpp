@@ -104,7 +104,12 @@
 #include "Api/RtPython.h"
 #include "Api/RtUi.h"
 #include "Api/RtIpcPanel.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiViewport.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiUpscale.h"
+#include "Api/RtApiRig.h"
+#include "Api/RtApiRealtimeDenoiser.h"
+#include "Api/RtApiMotion.h"
 #include "MaterialManager.h"  // For material editing
 #include <map>  // For mesh grouping
 #include <unordered_set>  // For fast deletion lookup

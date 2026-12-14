@@ -27,6 +27,8 @@
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#include "Api/RtApiScene.h"
+#include "Api/RtApiMaterial.h"
 
 namespace py = pybind11;
 

@@ -1,6 +1,7 @@
 #include "Api/RtApiBlueprint.h"
 #include "Api/RtApiLinkedPrefab.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiCore.h"
 #include "Api/RtApiInternal.h"
 #include "Blueprint/BlueprintYaml.h"
 #include "Blueprint/MapGenerator.h"

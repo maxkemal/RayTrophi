@@ -1,5 +1,6 @@
 #include "UI/RigFingerFKUI.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiRigPoseAuthoring.h"
 #include "imgui.h"
 #include "scene_ui.h"
 #include <cmath>

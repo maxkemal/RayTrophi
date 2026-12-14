@@ -2,7 +2,9 @@
 #include "UI/GameIdentityUI.h"
 
 #include "AnimationController.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiMaterial.h"
+#include "Api/RtApiCore.h"
+#include "Api/RtApiScene.h"
 #include "Api/RtApiGame.h"
 #include "Api/RtApiPaintWet.h"
 #include "Audio/AudioService.h"

@@ -1,6 +1,5 @@
 #include "RtPythonPhysicsRuntime.h"
 
-#include "Api/RtApi.h"
 #include "Api/RtApiPhysicsRuntime.h"
 #include "RtPyCommon.h"
 

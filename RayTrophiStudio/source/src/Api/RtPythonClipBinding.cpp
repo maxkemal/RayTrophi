@@ -1,5 +1,4 @@
 #include "RtClipBindingBindings.h"
-#include "Api/RtApi.h"
 #include "Api/RtApiClipBinding.h"
 #include "Animation/ClipBinding.h"
 #include "Animation/RigPosePreview.h"

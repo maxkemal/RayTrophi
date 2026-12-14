@@ -4,6 +4,7 @@
 #include "Animation/RigSelection.h"
 #include <exception>
 #include <algorithm>
+#include "Api/RtApiScene.h"
 namespace rtapi {
 Result selectRigBones(const std::string& character,const std::vector<std::string>& bones,const std::string& active,const std::string& mode,const std::string& anchor) {
     if(!g_ctx)return Result::fail("api_not_bound");if(renderJobActive())return Result::fail("scene_locked");

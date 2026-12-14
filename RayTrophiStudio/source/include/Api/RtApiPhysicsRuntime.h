@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 // Runtime physics surface: joints, velocity/impulse, and world queries against the
 // live Jolt world owned by SceneData::rigid_body_system. One JSON-in/JSON-out entry
 // point so IPC and Python share the exact same validation (unknown keys are errors).
@@ -13,7 +14,6 @@
 #include <string>
 
 namespace rtapi {
-struct Result;
 Result physicsRuntimeCommand(const std::string &operation, const nlohmann::json &config,
                              nlohmann::json &output);
 } // namespace rtapi

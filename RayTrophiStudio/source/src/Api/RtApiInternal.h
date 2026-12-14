@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 #include "UIContext.h"
 #include "SceneHistory.h"
 #include "scene_data.h"
@@ -20,6 +20,8 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "Api/RtApiRender.h"
+#include "Api/RtApiScene.h"
 
 // Global C symbols from Main.cpp / Scene
 extern SceneUI ui;
@@ -38,10 +40,13 @@ namespace rtapi {
 
 extern UIContext* g_ctx;
 extern SceneHistory* g_history;
-extern RenderJobInfo g_render_job;
+struct RenderJobInfo;
+extern RenderJobInfo g_render_job;   // complete type: Api/RtApiRender.h
 
 inline Result notBound() { return Result::fail("rtapi is not bound to a UIContext"); }
-inline bool renderJobActive() { return g_render_job.state == RenderJobState::Rendering; }
+// Out of line so this header does not pull Api/RtApiRender.h into every
+// RtApi translation unit (docs/dev/RTAPI_HEADER_SPLIT.md). Defined in RtApi.cpp.
+bool renderJobActive();
 bool objectExists(const std::string& name);
 // Scatter group by numeric id or name. Defined in RtApi.cpp.
 InstanceGroup* findScatterGroupHelper(const std::string& key);

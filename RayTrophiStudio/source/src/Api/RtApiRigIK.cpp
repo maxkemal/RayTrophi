@@ -9,6 +9,8 @@
 #include <limits>
 #include <algorithm>
 #include <cmath>
+#include "Api/RtApiRender.h"
+#include "Api/RtApiCore.h"
 namespace rtapi {
 namespace {
 Vec3 origin(const Matrix4x4& matrix) {

@@ -1,10 +1,10 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "Backend/UpscaleTypes.h"
 #include <optional>
 
 namespace rtapi {
-struct Result;
 VulkanRT::UpscaleSettings upscaleSettings();
 Result setUpscale(const std::optional<std::string>& mode,
                   const std::optional<std::string>& quality,

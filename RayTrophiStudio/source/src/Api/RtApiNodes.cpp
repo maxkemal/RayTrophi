@@ -43,6 +43,10 @@
 #include "TerrainNodesV2.h"
 #include "NodeSystem/Graph.h"
 #include "NodeSystem/NodeRegistry.h"
+#include "Api/RtApiNodes.h"
+#include "Api/RtApiMaterial.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 

@@ -1,6 +1,6 @@
 #include "UI/OutlinerSmartView.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 #include "Core/SceneOutlinerState.h"
 #include "RiverSpline.h"
 #include "TerrainManager.h"

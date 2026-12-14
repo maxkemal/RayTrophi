@@ -2,6 +2,7 @@
 #include "Backend/OptixBackend.h"
 #include "OptixWrapper.h"
 #include "globals.h"
+#include "Api/RtApiProject.h"
 
 int rtOptixFirstCudaError();
 std::string rtOptixFirstCudaErrorSite();

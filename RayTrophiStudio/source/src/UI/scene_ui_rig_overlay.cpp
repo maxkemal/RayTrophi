@@ -1,5 +1,7 @@
 #include "scene_ui.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiRigSelection.h"
+#include "Api/RtApiRig.h"
 #include "Animation/RigEditing.h"
 #include "Animation/RigSelection.h"
 #include <algorithm>

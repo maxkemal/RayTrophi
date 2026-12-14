@@ -1,11 +1,11 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace rtapi {
-struct Result;
 struct ParticleSystemRef;
 
 // Particle contact behaviour and contact events (docs/dev/PLAYER_GAME_PAINT_ROOM.md

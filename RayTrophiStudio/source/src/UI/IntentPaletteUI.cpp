@@ -1,6 +1,7 @@
 #include "UI/IntentPaletteUI.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiCore.h"
+#include "Api/RtApiRender.h"
 #include "Api/RtApiBlueprint.h"
 #include "Api/RtApiGame.h"
 #include "Api/RtApiObserve.h"

@@ -45,6 +45,10 @@
 #include <cmath>     // std::sqrt, for the material-coordinate drift measurement
 #include <sstream>   // locale-independent numbers in the seed-overlap refusal
 #include <locale>
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiPhysics.h"
+#include "Api/RtApiParticle.h"
+#include "Api/RtApiRender.h"
 
 namespace rtapi {
 

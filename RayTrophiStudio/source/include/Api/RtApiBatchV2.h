@@ -1,11 +1,11 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "json.hpp"
 #include <string>
 
 namespace rtapi {
 
-struct Result;
 
 Result runAtomicBatch(const nlohmann::json& calls, nlohmann::json& output,
                       bool include_transaction = false, const std::string& ai_title = {});

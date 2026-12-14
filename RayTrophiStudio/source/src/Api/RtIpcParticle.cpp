@@ -23,7 +23,9 @@
 #include <algorithm>
 #include "Api/RtApiParticleCollision.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiParticle.h"
+#include "Api/RtApiFluid.h"
+#include "Vec3.h"
 
 #include <stdexcept>
 #include <string>

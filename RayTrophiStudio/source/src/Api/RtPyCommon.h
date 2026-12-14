@@ -17,7 +17,7 @@
 
 #include <pybind11/pybind11.h>
 
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 #include "Vec3.h"
 
 // No exceptions cross the rtapi boundary: a failed Result becomes a Python

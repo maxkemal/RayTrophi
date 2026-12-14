@@ -9,6 +9,7 @@
 #include <cmath>
 #include <map>
 #include <vector>
+#include "Api/RtApiScene.h"
 
 namespace RayTrophiSim::Fluid {
 namespace {

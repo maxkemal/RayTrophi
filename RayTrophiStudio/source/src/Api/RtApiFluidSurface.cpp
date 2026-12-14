@@ -29,6 +29,8 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiResult.h"
 
 namespace rtapi {
 

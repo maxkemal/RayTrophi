@@ -3,6 +3,8 @@
 #include "Renderer.h"
 #include "PostProcess/PostService.h"
 #include <algorithm>
+#include "Api/RtApiNodes.h"
+#include "Api/RtApiWorld.h"
 
 extern bool stylize_redisplay;
 #include <cmath>

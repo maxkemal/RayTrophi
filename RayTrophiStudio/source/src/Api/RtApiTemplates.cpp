@@ -1,4 +1,4 @@
-#include "Api/RtApi.h"
+#include "Api/RtApiCore.h"
 #include "Api/RtApiTemplateBundle.h"
 #include "RtApiInternal.h"
 

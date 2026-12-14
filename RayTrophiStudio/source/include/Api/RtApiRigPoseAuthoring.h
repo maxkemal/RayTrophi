@@ -1,11 +1,11 @@
 #pragma once
+#include "Api/RtApiResult.h"
 #include "json.hpp"
 #include "Matrix4x4.h"
 #include <vector>
 #include <string>
 #include <cstdint>
 namespace rtapi {
-struct Result;
 Result getRigPoseCoverage(const std::string& character,nlohmann::json& output);
 Result getRigPoseState(const std::string& character,nlohmann::json& output);
 Result createRigPoseClip(const std::string& character,const std::string& name,float fps);

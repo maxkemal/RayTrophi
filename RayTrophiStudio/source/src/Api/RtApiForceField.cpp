@@ -39,6 +39,10 @@
 #include <vector>
 
 #include "ForceField.h"
+#include "Api/RtApiPhysics.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiNodes.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 namespace {

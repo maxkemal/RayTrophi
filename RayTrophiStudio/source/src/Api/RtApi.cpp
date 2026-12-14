@@ -10,7 +10,14 @@
 * License:       MIT
 * =========================================================================
 */
-#include "Api/RtApi.h"
+#include "Api/RtApiWorld.h"
+#include "Api/RtApiProject.h"
+#include "Api/RtApiCamera.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiScatter.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiMaterial.h"
+#include "Api/RtApiPhysics.h"
 #include "RtApiInternal.h"
 #include "SceneSelection.h"
 #include "Renderer.h"
@@ -67,6 +74,7 @@
 #include "Fluid/FluidObject.h"      // Faz 5.3b: rt.fluid
 #include "Fluid/FluidSimulationSystem.h" // Faz 5.3b: rt.fluid
 #include "Fluid/APICFluidSolver.h"  // Faz 5.3b: rt.fluid
+#include "Api/RtApiCore.h"
 
 // Defined by Core/Main.cpp and scene_ui_stylize.cpp.
 extern SceneUI ui;
@@ -111,6 +119,7 @@ namespace rtapi {
 UIContext* g_ctx = nullptr;
 SceneHistory* g_history = nullptr;
 RenderJobInfo g_render_job;
+bool renderJobActive() { return g_render_job.state == RenderJobState::Rendering; }
 
 namespace {
 
@@ -3749,6 +3758,47 @@ Result addPhysicsBody(const std::string& object_name, const std::string& kind_in
     std::transform(wb_str.begin(), wb_str.end(), wb_str.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
     if (wb_str == "transform") rb->render_writeback = RayTrophiSim::RigidRenderWriteback::Transform;
     else rb->render_writeback = RayTrophiSim::RigidRenderWriteback::Bake;
+Result setPhysicsColliderFit(const std::string& object_name, const std::string* fit,
+                             const Vec3* center, const Vec3* half_extents,
+                             PhysicsBodyInfo& out_info) {
+    if (!g_ctx) return notBound();
+    if (renderJobActive()) return Result::fail("scene is locked by the final render job");
+    if (!objectExists(object_name)) return Result::fail("object not found: " + object_name);
+
+    auto rb = findRigidBodyForNode(object_name);
+    if (!rb) return Result::fail("no physics body attached to object: " + object_name);
+
+    auto finite3 = [](const Vec3& v) {
+        return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+    };
+    bool manual = rb->collider_fit_manual;
+    if (fit) {
+        std::string f = *fit;
+        std::transform(f.begin(), f.end(), f.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+        if (f == "auto") manual = false;
+        else if (f == "manual") manual = true;
+        else return Result::fail("collider_fit must be \"auto\" or \"manual\", got: " + *fit);
+    }
+    if (center && !finite3(*center)) return Result::fail("collider_center must be finite numbers");
+    if (half_extents) {
+        if (!finite3(*half_extents)) return Result::fail("collider_half_extents must be finite numbers");
+        if (!(half_extents->x > 0.0f && half_extents->y > 0.0f && half_extents->z > 0.0f))
+            return Result::fail("collider_half_extents must all be > 0");
+    }
+    if (manual && !half_extents && !rb->collider_fit_manual) {
+        return Result::fail("switching to manual fit requires collider_half_extents (object space, > 0)");
+    }
+    if (center) rb->collider_center = *center;
+    if (half_extents) rb->collider_half_extents = *half_extents;
+    rb->collider_fit_manual = manual;
+
+    g_ctx->scene.captureRigidBodyRestPose(*rb);
+    if (g_ctx->scene.rigid_body_system) {
+        g_ctx->scene.rigid_body_system->resetRuntime(true);
+    }
+    return getPhysicsBody(object_name, out_info);
+}
+
 
     if (mass > 0.0f) rb->mass = mass;
 

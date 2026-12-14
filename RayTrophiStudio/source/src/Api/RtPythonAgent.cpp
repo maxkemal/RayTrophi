@@ -18,7 +18,7 @@
 #include "RtPythonAgent.h"
 
 #include "RtIpcAgentDiscovery.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiCore.h"
 
 #include <pybind11/stl.h>
 

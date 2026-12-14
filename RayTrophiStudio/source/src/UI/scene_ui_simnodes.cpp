@@ -39,7 +39,11 @@
 // ★ scene_ui.h only forward-declares SceneSelection; reading the active
 // selection below needs the complete type.
 #include "SceneSelection.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiSimGraph.h"
+#include "Api/RtApiMaterial.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiEditor.h"
 #include "NodeSystem/SimulationNodes.h"
 #include "NodeSystem/NodeRegistry.h"
 

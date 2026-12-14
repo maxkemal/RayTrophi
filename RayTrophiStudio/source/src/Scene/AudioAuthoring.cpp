@@ -9,7 +9,8 @@
 #include "SceneSelection.h"
 #include "SceneHistory.h"
 #include "ProjectManager.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiRender.h"
 #include "Camera.h"
 #include <cmath>
 #include <cstdint>

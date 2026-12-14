@@ -1,6 +1,7 @@
 #include "UI/MapNpcAuthoringPanel.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiProject.h"
+#include "Api/RtApiScene.h"
 #include "Api/RtApiBlueprint.h"
 #include "Api/RtApiGame.h"
 #include "Core/RuntimeProjectHost.h"

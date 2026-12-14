@@ -4,7 +4,6 @@
 #include "scene_data.h"
 #include "RigidBodySystem.h"
 #include "../Physics/Jolt/JoltWorld.h"
-#include "Api/RtApi.h"
 #include "Api/RtApiPhysicsRuntime.h"
 #include "json.hpp"
 

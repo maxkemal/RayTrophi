@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Api/RtApi.h"
+#include "Api/RtApiCamera.h"
+#include "Vec3.h"
 #include "Input/BodyPoseRuntime.h"
 #include "imgui.h"
 

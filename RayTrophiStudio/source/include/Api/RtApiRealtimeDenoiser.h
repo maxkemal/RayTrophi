@@ -1,11 +1,11 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "Backend/RealtimeDenoiserTypes.h"
 #include <optional>
 
 namespace Backend { class IBackend; }
 namespace rtapi {
-struct Result;
 VulkanRT::RealtimeDenoiserSettings realtimeDenoiserSettings();
 Result setRealtimeDenoiser(const std::optional<std::string>& mode,
     std::optional<int> atrous_iterations, std::optional<int> history_max,

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <exception>
 #include <utility>
+#include "Api/RtApiCore.h"
 
 namespace {
 SceneData::ImportedModelContext* findModel(SceneData& scene, const std::string& name) {

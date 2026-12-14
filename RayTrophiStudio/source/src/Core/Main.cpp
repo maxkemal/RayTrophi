@@ -51,7 +51,14 @@
 #include "imgui_impl_sdlrenderer2.h"  // De�i�tirildi: sdlrenderer2
 #include <scene_ui.h>
 #include "Animation/RigPoseView.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiViewport.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiCore.h"
+#include "Api/RtApiCamera.h"
+#include "Api/RtApiPerf.h"
+#include "Api/RtApiProject.h"
+#include "Api/RtApiRealtimeDenoiser.h"
+#include "Api/RtApiDenoiser.h"
 #include "Api/RtPython.h"
 #include "Api/RtIpc.h"
 

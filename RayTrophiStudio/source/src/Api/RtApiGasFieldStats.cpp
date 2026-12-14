@@ -11,6 +11,7 @@
 #include "VolumeTemperatureMapping.h"
 #include <algorithm>
 #include <cmath>
+#include "Api/RtApiParticle.h"
 
 namespace rtapi {
 

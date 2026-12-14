@@ -3,6 +3,8 @@
 #include "scene_ui.h"
 #include "Api/RtApiRig.h"
 #include "Animation/RigEditing.h"
+#include "Api/RtApiAnimation.h"
+#include "Api/RtApiScene.h"
 namespace rtapi {
 namespace { Result rigNotBound() { return Result::fail("api_not_bound"); } }
 Result setRigMode(const std::string& mode,const std::string& character) {

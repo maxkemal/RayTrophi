@@ -1,6 +1,6 @@
 #include "UI/ParticleAppearanceUI.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiParticle.h"
 #include "ParticleSimulation.h"
 #include "scene_ui.h"
 

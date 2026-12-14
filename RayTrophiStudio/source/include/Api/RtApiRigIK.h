@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 #include "json.hpp"
 #include "Vec3.h"
 #include "Quaternion.h"
@@ -6,7 +7,6 @@
 #include <vector>
 #include <cstdint>
 namespace rtapi {
-struct Result;
 Result getRigControls(const std::string& character, nlohmann::json& output);
 Result selectRigControl(const std::string& character, const std::string& control,
                         const std::string& handle = "target");

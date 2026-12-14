@@ -1,4 +1,6 @@
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Backend/UpscaleTypes.h"
+#include "Api/RtApiUpscale.h"
 #include "imgui.h"
 
 namespace rtapi {

@@ -1,11 +1,11 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace rtapi {
-struct Result;
 
 // GPU wet paint (docs/dev/PLAYER_GAME_PAINT_ROOM.md step 3/4). A domain header
 // so the shared RtApi.h does not change. Values only; the atlas lives in

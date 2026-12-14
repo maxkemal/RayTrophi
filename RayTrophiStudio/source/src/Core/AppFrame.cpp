@@ -4,7 +4,7 @@
 #include "globals.h"
 #endif
 
-#include "Api/RtApi.h"
+#include "Api/RtApiCore.h"
 #include "Api/RtIpc.h"
 #include "Game/HudCanvas.h"
 

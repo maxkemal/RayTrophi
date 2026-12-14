@@ -1,10 +1,10 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include <string>
 #include <vector>
 
 namespace rtapi {
-struct Result;
 struct TemplateOpenInfo;
 
 Result openTemplateAtDestination(const std::string &id, const std::string &conflictPolicy,

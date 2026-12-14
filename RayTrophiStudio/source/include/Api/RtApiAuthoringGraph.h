@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 #include "json.hpp"
 
 namespace rtapi {

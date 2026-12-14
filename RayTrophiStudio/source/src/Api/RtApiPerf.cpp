@@ -28,6 +28,7 @@
 #include "scene_data.h"
 #include "SimulationCompute.h"
 #include "SimulationWorld.h"
+#include "Api/RtApiPerf.h"
 
 namespace rtapi {
 

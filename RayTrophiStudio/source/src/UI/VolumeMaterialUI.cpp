@@ -1,7 +1,7 @@
 #include "UI/VolumeMaterialUI.h"
 #include "VolumeMaterialAuthoring.h"
 #include "VolumeMaterialService.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiParticle.h"
 #include "scene_data.h"
 #include "scene_ui.h"
 #include "UI/ColorControls.h"

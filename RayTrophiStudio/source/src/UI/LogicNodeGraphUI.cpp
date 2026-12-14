@@ -4,7 +4,7 @@
 
 #include "UI/LogicNodeGraphUI.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
 #include "Api/RtApiGame.h"
 #include "Game/GameDesign.h"
 #include "Game/GameEffects.h"

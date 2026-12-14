@@ -31,7 +31,7 @@
 #include <cstdio>
 #include <algorithm>
 #include "ProjectManager.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiViewport.h"
 
 extern bool g_hasVulkan;
 extern bool g_vulkan_rebuild_pending;

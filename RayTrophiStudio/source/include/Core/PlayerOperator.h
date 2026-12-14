@@ -1,5 +1,5 @@
 #pragma once
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 #include "json.hpp"
 struct SDL_Window;
 struct SDL_Renderer;

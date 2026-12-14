@@ -4,6 +4,9 @@
 
 #include <algorithm>
 #include <map>
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiPhysics.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 

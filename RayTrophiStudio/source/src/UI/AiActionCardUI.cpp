@@ -3,6 +3,7 @@
 #include "Api/RtApiBatchV2.h"
 #include "Api/RtApiObserve.h"
 #include "imgui.h"
+#include "Api/RtApiCore.h"
 
 namespace AiActionCardUI {
 

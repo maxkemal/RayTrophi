@@ -20,6 +20,9 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include "Api/RtApiRender.h"
+#include "Api/RtApiCore.h"
+#include "Api/RtApiRigIK.h"
 namespace rtapi {
 namespace {
 using State = RigAuthoring::PoseAuthoringState;

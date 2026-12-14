@@ -1,9 +1,9 @@
 #pragma once
+#include "Api/RtApiResult.h"
 #include <string>
 #include <map>
 namespace RigAuthoring { struct ClipBindingReport; struct ClipPosePreview; }
 namespace rtapi {
-struct Result;
 Result previewClipBinding(const std::string& sourceCharacter, const std::string& sourceClip,
                           const std::string& targetCharacter, RigAuthoring::ClipBindingReport&,
                           const std::map<std::string, std::string>& nodeMap = {},

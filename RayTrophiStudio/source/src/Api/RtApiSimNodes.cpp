@@ -26,6 +26,12 @@
 #include <limits>
 #include <memory>
 #include <unordered_map>
+#include "Api/RtApiSimGraph.h"
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiWorld.h"
+#include "Api/RtApiPerf.h"
+#include "Api/RtApiPhysics.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 

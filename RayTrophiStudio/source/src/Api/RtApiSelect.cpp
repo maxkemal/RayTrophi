@@ -25,6 +25,7 @@
 
 #include "SceneSelection.h"
 #include "Triangle.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 namespace {

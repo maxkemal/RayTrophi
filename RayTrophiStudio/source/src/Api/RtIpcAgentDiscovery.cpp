@@ -21,11 +21,16 @@
 #include "RtIpcMethodRegistry.h"
 #include "RtIpcWorkflowRecipes.h"
 #include "Api/RtApiObserve.h"
-#include "api/RtApi.h"
 #include "scene_ui.h"
 
 #include <algorithm>
 #include <stdexcept>
+#include "Api/RtApiCamera.h"
+#include "Api/RtApiFluid.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiViewport.h"
+#include "Api/RtApiProject.h"
+#include "Api/RtApiScene.h"
 
 using json = nlohmann::json;
 

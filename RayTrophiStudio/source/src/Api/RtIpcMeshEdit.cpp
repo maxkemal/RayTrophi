@@ -21,7 +21,9 @@
 
 #include "Api/RtIpcMeshEdit.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiMeshTools.h"
+#include "Vec3.h"
+#include "json.hpp"
 
 #include <string>
 #include <vector>

@@ -4,7 +4,7 @@
 #include "SceneHistory.h"
 #include "ProjectManager.h"
 #include "SubstanceLibrary.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiRender.h"
 #include "globals.h"
 #include "Renderer.h"
 #include "TriangleMesh.h"

@@ -10,6 +10,8 @@
 #include <functional>
 #include <unordered_map>
 #include <utility>
+#include "Api/RtApiRender.h"
+#include "Api/RtApiCore.h"
 
 namespace rtapi {
 namespace {

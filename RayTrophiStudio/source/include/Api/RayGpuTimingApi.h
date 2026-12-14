@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include <optional>
 #include "json.hpp"
 
 namespace rtapi {

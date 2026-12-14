@@ -17,6 +17,8 @@
 #include <memory>
 #include <unordered_set>
 #include <utility>
+#include "Api/RtApiScene.h"
+#include "Api/RtApiCore.h"
 
 namespace Core {
 namespace {

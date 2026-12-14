@@ -1,6 +1,9 @@
 #include "RtPythonPressure.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiPhysics.h"
+#include "Vec3.h"
+#include <cstdint>
+#include <string>
 
 #include <pybind11/stl.h>
 #include <stdexcept>

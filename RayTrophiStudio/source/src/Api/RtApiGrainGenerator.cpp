@@ -12,6 +12,9 @@
 #include <random>
 #include <set>
 #include <stdexcept>
+#include "Api/RtApiMaterial.h"
+#include "Api/RtApiCore.h"
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 namespace {

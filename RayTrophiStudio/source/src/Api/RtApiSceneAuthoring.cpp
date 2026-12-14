@@ -12,6 +12,8 @@
 #include <cmath>
 #include <stdexcept>
 #include <utility>
+#include "Api/RtApiNodes.h"
+#include "Api/RtApiScene.h"
 
 namespace {
 

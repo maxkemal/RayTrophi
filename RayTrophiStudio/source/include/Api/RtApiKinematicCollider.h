@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "KinematicColliderSource.h"
 #include "KinematicColliderVoxelizer.h"
@@ -9,7 +10,6 @@
 
 namespace rtapi {
 
-struct Result;
 
 Result listKinematicProxySets(
     std::vector<RayTrophiSim::KinematicProxySet>& out_sets);

@@ -30,6 +30,7 @@
 #include <vector>
 #include <exception>
 #include <string>
+#include "Api/RtApiFluid.h"
 
 namespace rtapi {
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 #include <string>
 #include "Matrix4x4.h"
 #include "Animation/RigView.h"
@@ -12,7 +13,6 @@
 #include "Api/RtApiRigIK.h"
 #include "Api/RtApiRigJointProfile.h"
 namespace rtapi {
-struct Result;
 Result getNextRigName(const std::string& seed, std::string& name);
 Result getRigSceneTransform(const std::string& character, Matrix4x4& matrix);
 Result setRigSceneTransform(const std::string& character, const Matrix4x4& matrix);

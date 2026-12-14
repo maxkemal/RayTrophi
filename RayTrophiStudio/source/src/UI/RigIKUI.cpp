@@ -1,5 +1,8 @@
 #include "UI/RigIKUI.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiRigPoseAuthoring.h"
+#include "Api/RtApiRigIK.h"
+#include "Api/RtApiRigAnatomy.h"
 #include "scene_ui.h"
 #include "imgui.h"
 namespace RigUI {

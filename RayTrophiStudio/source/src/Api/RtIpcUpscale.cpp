@@ -1,6 +1,6 @@
 #include "RtIpcUpscale.h"
 #include "RtUpscaleBindings.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
 #include <stdexcept>
 
 bool dispatchUpscaleIpc(const std::string& method, const nlohmann::json& params,

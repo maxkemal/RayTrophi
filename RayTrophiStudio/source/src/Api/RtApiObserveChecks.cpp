@@ -27,6 +27,10 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "Api/RtApiPerf.h"
+#include "Api/RtApiScene.h"
+#include "Api/RtApiViewport.h"
+#include "Api/RtApiCore.h"
 
 namespace rtapi {
 

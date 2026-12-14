@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "json.hpp"
 
@@ -6,7 +7,6 @@
 
 namespace rtapi {
 
-struct Result;
 
 // Converts the documented YAML subset to the JSON document the rest of the
 // pipeline consumes. Pure; no scene access.

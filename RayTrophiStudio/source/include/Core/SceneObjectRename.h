@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include "SceneCommand.h"
 
@@ -81,7 +82,6 @@ class BatchRenameCommand final : public SceneCommand {
 } // namespace Core
 
 namespace rtapi {
-struct Result;
 Result batchRenameObjects(const std::vector<std::string> &names,
                           const Core::BatchRenameOptions &options,
                           std::vector<Core::BatchRenamePair> &out_renamed);

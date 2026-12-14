@@ -3,6 +3,7 @@
 #include "Api/RtApiRigPoseView.h"
 #include "Animation/RigPoseView.h"
 #include "Backend/IBackend.h"
+#include "Api/RtApiRender.h"
 namespace rtapi {
 Result setRigPoseView(const std::string& character,const std::string& mode) {
     if(!g_ctx)return Result::fail("api_not_bound");

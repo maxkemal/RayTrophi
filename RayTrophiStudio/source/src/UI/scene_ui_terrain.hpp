@@ -1,4 +1,4 @@
-﻿/*
+/*
 * =========================================================================
 * Project:       RayTrophi Studio
 * Repository:    https://github.com/maxkemal/RayTrophi
@@ -13,6 +13,7 @@
 
 #include "scene_ui.h"
 #include "SceneSelection.h"
+#include "Api/RtApiScatter.h"
 #include "MaterialManager.h" // Added for material selection
 #include "OptixWrapper.h"
 #include "OptixAccelManager.h"

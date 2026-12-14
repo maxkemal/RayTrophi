@@ -16,7 +16,8 @@
 #include "SpotLight.h"
 #include "AreaLight.h"
 #include "ProjectManager.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
+#include "UI/LightInfluenceUI.h"
 #include <Backend/VulkanBackend.h>
 
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;

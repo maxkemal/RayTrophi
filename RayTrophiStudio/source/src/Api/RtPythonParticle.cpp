@@ -30,6 +30,9 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "Api/RtApiParticle.h"
+#include "Api/RtApiFluid.h"
+#include <utility>
 
 namespace py = pybind11;
 

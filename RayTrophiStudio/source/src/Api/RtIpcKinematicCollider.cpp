@@ -1,6 +1,9 @@
 #include "RtIpcKinematicCollider.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Vec3.h"
+#include "KinematicColliderSource.h"
+#include "Api/RtApiKinematicCollider.h"
 
 #include <algorithm>
 #include <stdexcept>

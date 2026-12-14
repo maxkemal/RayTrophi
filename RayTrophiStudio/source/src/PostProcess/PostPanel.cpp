@@ -4,6 +4,7 @@
 #include "imgui.h"
 #include <cmath>
 #include <cfloat>
+#include "Api/RtApiWorld.h"
 namespace rtpost {
 void drawPanel(UIContext& ctx) {
     static std::string error;

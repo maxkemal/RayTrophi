@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 // ---------------------------------------------------------------------------
 // Denoiser settings + cost (render.get_denoiser / set_denoiser /
 // denoiser_stats / reset_denoiser_stats).
@@ -23,7 +24,6 @@
 
 namespace rtapi {
 
-struct Result;
 
 struct DenoiserInfo {
     bool viewport_enabled = false;   // RenderSettings::use_denoiser

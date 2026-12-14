@@ -56,6 +56,8 @@
 #include <vector>
 #include "stb_image_write.h"
 
+#include "Api/RtApiViewport.h"
+#include "Api/RtApiRender.h"
 // The interactive raster viewport. Owned by the UI layer; declared there as a
 // file-local extern, so it is re-declared rather than pulled from a header.
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;

@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 // Game flow API: playtest trace, scene-load queue, progress saves.
 // Engine logic lives in Game/GameFlow.h; this layer validates JSON parameters.
 
@@ -7,7 +8,6 @@
 
 namespace rtapi {
 
-struct Result;
 
 // op: start {max_frames?=600} | stop | status | read {since?, limit?}.
 // The trace is recorded by the frame loop; this call never steps frames.

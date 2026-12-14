@@ -1,6 +1,6 @@
 #include "scene_ui.h"
 #include "UI/AudioWorkspaceUI.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiScene.h"
 #include "MeshEdit/ProfileSplineEditor.h"
 #include "ui_modern.h"
 #include "imgui_internal.h"

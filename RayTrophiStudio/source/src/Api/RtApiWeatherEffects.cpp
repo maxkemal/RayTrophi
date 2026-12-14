@@ -5,6 +5,7 @@
 #include "World.h"
 
 #include <cmath>
+#include "Api/RtApiRender.h"
 
 extern void markWorldDirty();
 

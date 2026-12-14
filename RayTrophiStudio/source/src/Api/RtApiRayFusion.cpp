@@ -1,4 +1,7 @@
-#include "Api/RtApi.h"
+#include "Api/RtApiViewport.h"
+#include "Api/RtApiRender.h"
+#include "Api/RtApiScreenGi.h"
+#include "Api/RtApiRayFusion.h"
 #include "Backend/IBackend.h"
 #include "RayFusion/ProbeField.h"
 #include <exception>

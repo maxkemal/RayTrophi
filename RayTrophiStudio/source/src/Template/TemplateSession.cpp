@@ -1,6 +1,6 @@
 #include "Template/TemplateSession.h"
 
-#include "Api/RtApi.h"
+#include "Api/RtApiProject.h"
 #include "Api/RtApiInternal.h"
 #include "Game/GameRuntime.h"
 #include "Template/TemplateBundle.h"

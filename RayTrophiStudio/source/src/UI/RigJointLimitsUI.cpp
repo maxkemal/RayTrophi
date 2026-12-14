@@ -1,6 +1,7 @@
 #include "UI/RigJointLimitsUI.h"
 #include "Animation/RigJointLimits.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiRigJointLimits.h"
 #include "scene_ui.h"
 #include "globals.h"
 #include "imgui.h"

@@ -14,6 +14,8 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include "Api/RtApiMeshTools.h"
+#include "Api/RtApiCore.h"
 
 namespace rtapi {
 namespace {

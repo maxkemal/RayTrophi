@@ -1,4 +1,5 @@
 #pragma once
+#include "Api/RtApiResult.h"
 
 #include <string>
 #include <vector>
@@ -27,7 +28,6 @@ std::string soloTarget(const SceneData &scene);
 } // namespace Core
 
 namespace rtapi {
-struct Result;
 Result setObjectLocked(const std::string &name, bool locked);
 Result isObjectLocked(const std::string &name, bool &out_locked);
 Result setSoloObject(const std::string &name);

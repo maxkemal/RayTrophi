@@ -105,7 +105,7 @@ def main():
     fields = ("transfer_sparse_used", "flip_sparse_used", "transfer_sparse_active_tiles",
               "transfer_sparse_allocated_tiles", "transfer_sparse_resident_bytes",
               "transfer_sparse_status")
-    for path in ("include/Fluid/APICFluidSolver.h", "include/Api/RtApi.h",
+    for path in ("include/Fluid/APICFluidSolver.h", "include/Api/RtApiParticle.h",
                  "src/Api/RtApiParticle.cpp", "src/Api/RtIpc.cpp", "src/Api/RtPython.cpp"):
         for field in fields:
             assert field in read(path), (path, field)

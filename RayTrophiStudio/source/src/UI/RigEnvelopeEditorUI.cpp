@@ -1,7 +1,11 @@
 #include "UI/RigEnvelopeEditorUI.h"
 
 #include "Animation/RigEnvelopeWeights.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiResult.h"
+#include "Api/RtApiRigWeightMap.h"
+#include "Api/RtApiRigEnvelopeWeights.h"
+#include "Api/RtApiRigBinding.h"
+#include "Animation/RigView.h"
 #include "imgui.h"
 #include "scene_ui.h"
 #include <algorithm>

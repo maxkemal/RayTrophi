@@ -1,5 +1,6 @@
 #include "RtImportBindings.h"
-#include "Api/RtApi.h"
+#include "Api/RtApiImport.h"
+#include "Api/RtApiResult.h"
 using json = nlohmann::json;
 bool dispatchImportIpc(const std::string& method, const json& params,
                        const RtIpcTemplateEnqueue& enqueue, json& out) {
