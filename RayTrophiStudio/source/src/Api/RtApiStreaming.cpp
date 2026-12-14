@@ -466,4 +466,37 @@ Result configureTextureStreaming(const TextureStreamingConfigPatch& patch,
     return Result::success();
 }
 
+namespace {
+
+VisBufferStatsInfo toApiVisStats(const Backend::VisBufferStats& s) {
+    VisBufferStatsInfo out;
+    out.ready         = s.ready;
+    out.active        = s.active;
+    out.mode          = s.mode;
+    out.width         = s.width;
+    out.height        = s.height;
+    out.pixels_shaded = s.pixels_shaded;
+    out.lod0_pixels   = s.lod0_pixels;
+    out.lod1_pixels   = s.lod1_pixels;
+    out.coverage_pct  = s.coverage_pct;
+    return out;
+}
+
+} // namespace
+
+Result getVisBufferStats(VisBufferStatsInfo& out) {
+    if (!g_ctx || !g_ctx->backend_ptr) return notBound();
+    out = toApiVisStats(g_ctx->backend_ptr->meshletVisBufferStats());
+    return Result::success();
+}
+
+Result setVisBufferMode(const std::string& mode, VisBufferStatsInfo& out) {
+    if (!g_ctx || !g_ctx->backend_ptr) return notBound();
+    if (!g_ctx->backend_ptr->setMeshletVisBufferMode(mode)) {
+        return Result::fail("invalid visibility buffer mode (expected off|shaded|meshlets|triangles|lod): " + mode);
+    }
+    out = toApiVisStats(g_ctx->backend_ptr->meshletVisBufferStats());
+    return Result::success();
+}
+
 } // namespace rtapi

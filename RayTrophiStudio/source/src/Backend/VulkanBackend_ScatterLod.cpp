@@ -312,4 +312,16 @@ bool VulkanBackendAdapter::setMeshletMegaBufferLive(bool enabled) {
     return true;
 }
 
+bool VulkanBackendAdapter::setMeshletVisBufferMode(const std::string& mode) {
+    bool ok = false;
+    const VisBufferMode parsed = MeshletVisibilityBuffer::parseMode(mode, &ok);
+    if (!ok) return false;
+    if (!m_meshletVisBuffer) {
+        if (parsed == VisBufferMode::Off) return true;
+        m_meshletVisBuffer = std::make_unique<MeshletVisibilityBuffer>();
+    }
+    m_meshletVisBuffer->setMode(parsed);
+    return true;
+}
+
 } // namespace Backend

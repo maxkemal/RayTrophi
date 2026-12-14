@@ -89,6 +89,25 @@ public:
     // surviving meshlets. Caller must have bound its compatible raster pipeline.
     void recordDraw(void* commandBuffer);
 
+    // Records a visibility-buffer indirect draw (vertex binding 0 = positions,
+    // firstInstance = meshletId) for Faz 4B MeshletVisibilityBuffer.
+    void recordVisDraw(void* commandBuffer);
+
+    struct RawBuffers {
+        void*    vertexBuf         = nullptr;
+        void*    normalBuf         = nullptr;
+        void*    uvBuf             = nullptr;
+        void*    matIdBuf          = nullptr;
+        void*    indexBuf          = nullptr;
+        void*    meshletBuf        = nullptr;
+        void*    instanceMatrixBuf = nullptr;
+        void*    visCmdBuf         = nullptr;
+        void*    counterBuf        = nullptr;
+        uint32_t usedMeshlets      = 0u;
+        bool     mdiCountSupported = false;
+    };
+    RawBuffers rawBuffers() const;
+
     // Reads the previous completed frame's meshlet culling counters.
     MegaBufferStats stats() const;
 

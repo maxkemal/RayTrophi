@@ -1,0 +1,237 @@
+#include "RtPythonStreaming.h"
+
+#include "Api/RtApiViewport.h"
+#include "RtPyCommon.h"
+
+#include <pybind11/stl.h>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+namespace py = pybind11;
+
+namespace rtpy {
+
+void registerStreamingBindings(py::module_& viewport) {
+    viewport.def("streaming_status", []() {
+        rtapi::StreamingStatusInfo s;
+        requireResult(rtapi::getStreamingStatus(s));
+        py::dict d;
+        d["enabled"] = s.enabled;
+        d["index_generation"] = s.index_generation;
+        d["last_update_frame"] = s.last_update_frame;
+        d["total_cells"] = s.total_cells;
+        d["fine_cells"] = s.fine_cells;
+        d["coarse_cells"] = s.coarse_cells;
+        d["unloaded_cells"] = s.unloaded_cells;
+        d["total_mesh_objects"] = s.total_mesh_objects;
+        d["total_scatter_instances"] = s.total_scatter_instances;
+        d["lru_evictions_total"] = s.lru_evictions_total;
+        d["estimated_vram_mb"] = s.estimated_vram_mb;
+        d["estimated_ram_mb"] = s.estimated_ram_mb;
+        d["cell_size_m"] = s.cell_size_m;
+        d["fine_radius_m"] = s.fine_radius_m;
+        d["coarse_radius_m"] = s.coarse_radius_m;
+        d["evict_radius_m"] = s.evict_radius_m;
+        d["forward_bias_m"] = s.forward_bias_m;
+        d["vram_budget_mb"] = s.vram_budget_mb;
+        d["ram_budget_mb"] = s.ram_budget_mb;
+        return d;
+    }, "Two-tier spatial streaming and RAM/VRAM residency status.");
+
+    viewport.def("configure_streaming", [](const py::kwargs& kwargs) {
+        rtapi::StreamingConfigPatch patch;
+        if (kwargs.contains("enabled")) patch.enabled = py::cast<bool>(kwargs["enabled"]);
+        if (kwargs.contains("cell_size_m")) patch.cell_size_m = py::cast<float>(kwargs["cell_size_m"]);
+        if (kwargs.contains("fine_radius_m")) patch.fine_radius_m = py::cast<float>(kwargs["fine_radius_m"]);
+        if (kwargs.contains("coarse_radius_m")) patch.coarse_radius_m = py::cast<float>(kwargs["coarse_radius_m"]);
+        if (kwargs.contains("evict_radius_m")) patch.evict_radius_m = py::cast<float>(kwargs["evict_radius_m"]);
+        if (kwargs.contains("forward_bias_m")) patch.forward_bias_m = py::cast<float>(kwargs["forward_bias_m"]);
+        if (kwargs.contains("vram_budget_mb")) patch.vram_budget_mb = py::cast<uint32_t>(kwargs["vram_budget_mb"]);
+        if (kwargs.contains("ram_budget_mb")) patch.ram_budget_mb = py::cast<uint32_t>(kwargs["ram_budget_mb"]);
+        requireResult(rtapi::configureStreaming(patch));
+    }, "Configure spatial streaming radii and RAM/VRAM LRU budgets.");
+
+    viewport.def("meshlet_stats", [](const std::string& object) {
+        rtapi::MeshletStatsInfo m;
+        requireResult(rtapi::buildMeshletStats(object, m));
+        py::dict d;
+        d["object"] = m.object;
+        d["source_triangles"] = m.source_triangles;
+        d["lod0_meshlets"] = m.lod0_meshlets;
+        d["lod1_meshlets"] = m.lod1_meshlets;
+        d["total_meshlets"] = m.total_meshlets;
+        d["cache_hit"] = m.cache_hit;
+        d["cache_dir"] = m.cache_dir;
+        return d;
+    }, py::arg("object"), "Build/load cached 64v/124t Meshlet DAG (.rtmlt) stats for a flat mesh.");
+
+    viewport.def("set_gpu_wind", [](bool enabled) {
+        requireResult(rtapi::setRasterGpuWind(enabled));
+    }, py::arg("enabled"), "Enable/disable GPU compute foliage wind in raster_cull.comp.");
+
+    viewport.def("gpu_wind", []() {
+        py::dict d;
+        d["enabled"] = rtapi::rasterGpuWind();
+        return d;
+    }, "Return whether GPU compute foliage wind is enabled.");
+
+    viewport.def("mega_buffer_stats", []() {
+        rtapi::MegaBufferStatsInfo s;
+        requireResult(rtapi::getMegaBufferStats(s));
+        py::dict d;
+        d["ready"] = s.ready;
+        d["mdi_count_supported"] = s.mdi_count_supported;
+        d["live_draw_enabled"] = s.live_draw_enabled;
+        d["live_draw_active"] = s.live_draw_active;
+        d["pool_budget_mb"] = s.pool_budget_mb;
+        d["used_vram_mb"] = s.used_vram_mb;
+        d["resident_meshes"] = s.resident_meshes;
+        d["resident_meshlets"] = s.resident_meshlets;
+        d["visible_meshlets"] = s.visible_meshlets;
+        d["lod0_drawn"] = s.lod0_drawn;
+        d["lod1_drawn"] = s.lod1_drawn;
+        d["lod_skipped"] = s.lod_skipped;
+        d["frustum_culled"] = s.frustum_culled;
+        d["cone_culled"] = s.cone_culled;
+        d["hiz_culled"] = s.hiz_culled;
+        d["legacy_meshes_skipped"] = s.legacy_meshes_skipped;
+        d["lru_evictions"] = s.lru_evictions;
+        return d;
+    }, "Fixed-VRAM Meshlet Mega-Buffer pool and GPU DAG culling counters.");
+
+    viewport.def("mega_buffer_upload", [](const std::string& object) {
+        rtapi::MegaBufferStatsInfo s;
+        requireResult(rtapi::uploadObjectToMegaBuffer(object, s));
+        py::dict d;
+        d["ready"] = s.ready;
+        d["mdi_count_supported"] = s.mdi_count_supported;
+        d["live_draw_enabled"] = s.live_draw_enabled;
+        d["pool_budget_mb"] = s.pool_budget_mb;
+        d["used_vram_mb"] = s.used_vram_mb;
+        d["resident_meshes"] = s.resident_meshes;
+        d["resident_meshlets"] = s.resident_meshlets;
+        d["visible_meshlets"] = s.visible_meshlets;
+        return d;
+    }, py::arg("object"), "Upload a flat mesh DAG into the fixed-VRAM Meshlet Mega-Buffer.");
+
+    viewport.def("set_mega_buffer_live", [](bool enabled) {
+        rtapi::MegaBufferStatsInfo s;
+        requireResult(rtapi::setMegaBufferLive(enabled, s));
+        py::dict d;
+        d["ready"] = s.ready;
+        d["live_draw_enabled"] = s.live_draw_enabled;
+        d["live_draw_active"] = s.live_draw_active;
+        d["resident_meshes"] = s.resident_meshes;
+        d["resident_meshlets"] = s.resident_meshlets;
+        d["legacy_meshes_skipped"] = s.legacy_meshes_skipped;
+        return d;
+    }, py::arg("enabled"), "Enable/disable live MDI rendering from the Meshlet Mega-Buffer.");
+
+    viewport.def("mega_buffer_sync_scene",
+                 [](uint32_t min_triangles, uint32_t max_meshes, bool enable_live) {
+        uint32_t uploaded = 0u;
+        rtapi::MegaBufferStatsInfo s;
+        requireResult(rtapi::syncSceneToMegaBuffer(min_triangles, max_meshes, enable_live, uploaded, s));
+        py::dict d;
+        d["uploaded_meshes"] = uploaded;
+        d["ready"] = s.ready;
+        d["live_draw_enabled"] = s.live_draw_enabled;
+        d["used_vram_mb"] = s.used_vram_mb;
+        d["resident_meshes"] = s.resident_meshes;
+        d["resident_meshlets"] = s.resident_meshlets;
+        return d;
+    }, py::arg("min_triangles") = 2000u, py::arg("max_meshes") = 64u, py::arg("enable_live") = true,
+       "Batch-upload eligible opaque static flat meshes into the Meshlet Mega-Buffer.");
+
+    viewport.def("texture_streaming_status", []() {
+        rtapi::TextureStreamingStatusInfo s;
+        requireResult(rtapi::getTextureStreamingStatus(s));
+        py::dict d;
+        d["enabled"] = s.enabled;
+        d["vram_budget_mb"] = s.vram_budget_mb;
+        d["base_mip_size"] = s.base_mip_size;
+        d["total_textures"] = s.total_textures;
+        d["full_res_textures"] = s.full_res_textures;
+        d["base_mip_textures"] = s.base_mip_textures;
+        d["pinned_textures"] = s.pinned_textures;
+        d["resident_vram_mb"] = s.resident_vram_mb;
+        d["full_vram_mb"] = s.full_vram_mb;
+        d["base_only_vram_mb"] = s.base_only_vram_mb;
+        d["saved_vram_mb"] = s.saved_vram_mb;
+        d["promotions"] = s.promotions;
+        d["demotions"] = s.demotions;
+        d["pending_promotions"] = s.pending_promotions;
+        py::dict pool;
+        pool["capacity"] = s.impact_pool_capacity;
+        pool["active_slots"] = s.impact_pool_active;
+        pool["pinned_slots"] = s.impact_pool_pinned;
+        pool["recycled_count"] = s.impact_pool_recycled;
+        pool["total_hits"] = s.impact_pool_hits;
+        pool["estimated_vram_mb"] = s.impact_pool_vram_mb;
+        pool["lru_recycle"] = s.impact_pool_lru_recycle;
+        d["impact_paint_pool"] = pool;
+        return d;
+    }, "Return Faz 4A texture mip streaming and impact paint pool telemetry.");
+
+    viewport.def("configure_texture_streaming",
+                 [](std::optional<bool> enabled,
+                    std::optional<uint32_t> vram_budget_mb,
+                    std::optional<uint32_t> base_mip_size,
+                    std::optional<uint32_t> impact_pool_capacity,
+                    std::optional<bool> impact_pool_lru_recycle) {
+        rtapi::TextureStreamingConfigPatch patch;
+        patch.enabled = enabled;
+        patch.vram_budget_mb = vram_budget_mb;
+        patch.base_mip_size = base_mip_size;
+        patch.impact_pool_capacity = impact_pool_capacity;
+        patch.impact_pool_lru_recycle = impact_pool_lru_recycle;
+        rtapi::TextureStreamingStatusInfo s;
+        requireResult(rtapi::configureTextureStreaming(patch, s));
+        py::dict d;
+        d["enabled"] = s.enabled;
+        d["vram_budget_mb"] = s.vram_budget_mb;
+        d["base_mip_size"] = s.base_mip_size;
+        d["resident_vram_mb"] = s.resident_vram_mb;
+        d["full_vram_mb"] = s.full_vram_mb;
+        d["saved_vram_mb"] = s.saved_vram_mb;
+        d["demotions"] = s.demotions;
+        d["promotions"] = s.promotions;
+        return d;
+    }, py::arg("enabled") = py::none(), py::arg("vram_budget_mb") = py::none(),
+       py::arg("base_mip_size") = py::none(), py::arg("impact_pool_capacity") = py::none(),
+       py::arg("impact_pool_lru_recycle") = py::none(),
+       "Configure Faz 4A texture mip streaming and impact paint LRU pool.");
+
+    viewport.def("vis_buffer_stats", []() {
+        rtapi::VisBufferStatsInfo s;
+        requireResult(rtapi::getVisBufferStats(s));
+        py::dict d;
+        d["ready"] = s.ready;
+        d["active"] = s.active;
+        d["mode"] = s.mode;
+        d["width"] = s.width;
+        d["height"] = s.height;
+        d["pixels_shaded"] = s.pixels_shaded;
+        d["lod0_pixels"] = s.lod0_pixels;
+        d["lod1_pixels"] = s.lod1_pixels;
+        d["coverage_pct"] = s.coverage_pct;
+        return d;
+    }, "Return Faz 4B 64-bit Visibility Buffer status and telemetry.");
+
+    viewport.def("set_vis_buffer", [](const std::string& mode) {
+        rtapi::VisBufferStatsInfo s;
+        requireResult(rtapi::setVisBufferMode(mode, s));
+        py::dict d;
+        d["ready"] = s.ready;
+        d["active"] = s.active;
+        d["mode"] = s.mode;
+        d["pixels_shaded"] = s.pixels_shaded;
+        d["coverage_pct"] = s.coverage_pct;
+        return d;
+    }, py::arg("mode") = "shaded",
+       "Set Faz 4B Visibility Buffer mode (off|shaded|meshlets|triangles|lod).");
+}
+
+} // namespace rtpy
