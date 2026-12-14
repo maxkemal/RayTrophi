@@ -1,0 +1,171 @@
+#version 460
+#extension GL_EXT_scalar_block_layout : require
+
+// ===========================================================================
+// Cluster-DAG GPU Meshlet / Cluster DAG culling + Multi-Draw Indirect
+// command emitter (docs/dev/MESHLET_STREAMING_ROADMAP.md, Faz 3B).
+//
+// Each invocation evaluates one 64v/124t meshlet:
+//   1. Screen-space DAG cut: error <= threshold < parentError
+//   2. 5-plane frustum cull (skipping near plane)
+//   3. Backface normal-cone cull
+//   4. Conservative previous-frame Hi-Z occlusion cull
+// Surviving meshlets emit a VkDrawIndexedIndirectCommand into OutCommands[]
+// and increment DrawCount[0] for a single vkCmdDrawIndexedIndirectCount call.
+// ===========================================================================
+
+layout(local_size_x = 64) in;
+
+struct MeshletGpuDesc {
+    vec4  boundSphere;   // xyz = world center, w = world radius
+    vec4  cone;          // xyz = world cone axis, w = cone cutoff (>= 1.0 disables)
+    uint  firstIndex;    // global Mega-Buffer index offset
+    uint  indexCount;    // triangleCount * 3
+    int   vertexOffset;  // global Mega-Buffer vertex offset
+    uint  lodLevel;      // 0 = leaf, 1 = simplified parent
+    float error;         // geometric error (world units)
+    float parentError;   // parent geometric error (1e30 for root)
+    uint  flags;         // bit0 = active
+    uint  reserved;
+};
+
+struct DrawIndexedIndirectCmd {
+    uint indexCount;
+    uint instanceCount;
+    uint firstIndex;
+    int  vertexOffset;
+    uint firstInstance;
+};
+
+layout(set = 0, binding = 0, std430) readonly buffer Meshlets {
+    MeshletGpuDesc meshlets[];
+};
+
+layout(set = 0, binding = 1, std430) writeonly buffer OutCommands {
+    DrawIndexedIndirectCmd cmds[];
+};
+
+// counters[0] = drawCount (read by vkCmdDrawIndexedIndirectCount)
+// counters[1] = lod0Drawn, counters[2] = lod1Drawn, counters[3] = lodSkipped
+// counters[4] = frustumCulled, counters[5] = coneCulled, counters[6] = hiZCulled
+layout(set = 0, binding = 2, std430) buffer Counters {
+    uint counters[];
+};
+
+layout(set = 0, binding = 3, std430) readonly buffer Globals {
+    vec4  planes[6];
+    vec4  cameraPos;         // xyz = camPos, w = errorThresholdPx
+    uint  meshletCount;
+    uint  maxDrawCommands;
+    float lodPixelScale;
+    uint  hiZEnabled;
+    vec4  hiZPrevViewProj[4];
+    vec4  hiZParams;         // x = mip0W, y = mip0H, z = maxMip, w = depthBias
+} g;
+
+layout(set = 0, binding = 4) uniform sampler2D hiZTex;
+
+bool insideFrustum(vec3 center, float radius) {
+    float slack = max(radius * 0.5, 0.05) + radius;
+    for (int i = 0; i < 6; ++i) {
+        if (i == 4) continue;
+        if (dot(g.planes[i].xyz, center) + g.planes[i].w < -slack) return false;
+    }
+    return true;
+}
+
+bool occludedByHiZ(vec3 center, float radius) {
+    if (g.hiZEnabled == 0u || radius <= 0.0) return false;
+    mat4 vp = mat4(g.hiZPrevViewProj[0], g.hiZPrevViewProj[1],
+                   g.hiZPrevViewProj[2], g.hiZPrevViewProj[3]);
+    float r = radius * 1.05;
+    vec3 minNdc = vec3(1e9);
+    vec3 maxNdc = vec3(-1e9);
+    for (int i = 0; i < 8; ++i) {
+        vec3 corner = center + vec3(
+            (i & 1) != 0 ? r : -r,
+            (i & 2) != 0 ? r : -r,
+            (i & 4) != 0 ? r : -r);
+        vec4 clip = vp * vec4(corner, 1.0);
+        if (clip.w <= 0.001) return false;
+        vec3 ndc = clip.xyz / clip.w;
+        minNdc = min(minNdc, ndc);
+        maxNdc = max(maxNdc, ndc);
+    }
+    if (minNdc.x < -1.0 || maxNdc.x > 1.0 || minNdc.y < -1.0 || maxNdc.y > 1.0) {
+        return false;
+    }
+    if (minNdc.z <= 0.0) return false;
+    vec2 uvMin = clamp(minNdc.xy * 0.5 + 0.5, vec2(0.0), vec2(1.0));
+    vec2 uvMax = clamp(maxNdc.xy * 0.5 + 0.5, vec2(0.0), vec2(1.0));
+    vec2 sizePx = (uvMax - uvMin) * g.hiZParams.xy;
+    float maxSpan = max(sizePx.x, sizePx.y);
+    float mip = clamp(ceil(log2(max(maxSpan, 1.0))), 0.0, g.hiZParams.z);
+    float d00 = textureLod(hiZTex, vec2(uvMin.x, uvMin.y), mip).r;
+    float d10 = textureLod(hiZTex, vec2(uvMax.x, uvMin.y), mip).r;
+    float d01 = textureLod(hiZTex, vec2(uvMin.x, uvMax.y), mip).r;
+    float d11 = textureLod(hiZTex, vec2(uvMax.x, uvMax.y), mip).r;
+    float hiZMax = max(max(d00, d10), max(d01, d11));
+    return minNdc.z > hiZMax + g.hiZParams.w;
+}
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= g.meshletCount) return;
+
+    MeshletGpuDesc m = meshlets[idx];
+    if ((m.flags & 1u) == 0u || m.indexCount == 0u) return;
+
+    vec3 center = m.boundSphere.xyz;
+    float radius = m.boundSphere.w;
+
+    // 1. Screen-space DAG cut: select the coarsest level whose error <= threshold.
+    vec3 toCenter = center - g.cameraPos.xyz;
+    float dist = max(length(toCenter) - radius, 0.05);
+    float errScale = g.lodPixelScale / dist;
+    float thresh = max(g.cameraPos.w, 0.5);
+    float projErr = m.error * errScale;
+    float projParentErr = m.parentError * errScale;
+    if (projErr > thresh || projParentErr <= thresh) {
+        atomicAdd(counters[3], 1u);
+        return;
+    }
+
+    // 2. Frustum cull
+    if (!insideFrustum(center, radius)) {
+        atomicAdd(counters[4], 1u);
+        return;
+    }
+
+    // 3. Backface normal-cone cull
+    if (m.cone.w < 0.99) {
+        float viewLen = length(toCenter);
+        if (viewLen > radius * 1.1) {
+            vec3 viewDir = toCenter / viewLen;
+            if (dot(m.cone.xyz, viewDir) >= m.cone.w + radius / viewLen) {
+                atomicAdd(counters[5], 1u);
+                return;
+            }
+        }
+    }
+
+    // 4. Conservative Hi-Z occlusion cull
+    if (occludedByHiZ(center, radius)) {
+        atomicAdd(counters[6], 1u);
+        return;
+    }
+
+    uint outSlot = atomicAdd(counters[0], 1u);
+    if (outSlot < g.maxDrawCommands) {
+        cmds[outSlot].indexCount = m.indexCount;
+        cmds[outSlot].instanceCount = 1u;
+        cmds[outSlot].firstIndex = m.firstIndex;
+        cmds[outSlot].vertexOffset = m.vertexOffset;
+        cmds[outSlot].firstInstance = m.reserved;
+    }
+    if (m.lodLevel == 0u) {
+        atomicAdd(counters[1], 1u);
+    } else {
+        atomicAdd(counters[2], 1u);
+    }
+}

@@ -254,7 +254,7 @@ Kullanıcının önerdiği boru hattı
 duvarın kendisine vuruyor: 45M → 3M üç terimi birden çökertir (primitive rate,
 quad israfı, overdraw). 10x oradan gelir.
 
-★ Nanite'ın işin **yarısı** budur; diğer yarısı seçimden sonra mikro-üçgenleri
+★ Sanal geometri / küme-DAG sistemlerinde işin **yarısı** budur; diğer yarısı seçimden sonra mikro-üçgenleri
 **compute shader'da bir software rasterizer**'a vermektir — donanım quad'ı o
 rejimde yenilemediği için. Unreal oraya ray tracing koymadı, kendi
 rasterleyicisini yazdı.

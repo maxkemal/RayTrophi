@@ -78,8 +78,8 @@ Yogun sahne olcumu bunu daha da netlestirdi:
 
 Milyar ucgenli instance sahnelerinde raster, piksel basina yuzlerce ucgen
 gonderir; proxy'siz RT'ye yaklasamaz ve bu asimptotik bir fark, uygulama
-kalitesi meselesi degil. **Eevee de bunu proxy'siz yapmiyor**; Nanite yapiyor,
-ama Nanite surekli, cluster seviyesinde bir proxy sistemidir. Yani soru "proxy
+kalitesi meselesi degil. **Eevee de bunu proxy'siz yapmiyor**; sanal geometri (küme-DAG) sistemleri yapiyor,
+ama küme-DAG da surekli, cluster seviyesinde bir proxy sistemidir. Yani soru "proxy
 mi degil mi" degil: **proxy gorunur bir kalite ucurumu mu, yoksa fark
 edilmeyen surekli bir LOD mu?**
 

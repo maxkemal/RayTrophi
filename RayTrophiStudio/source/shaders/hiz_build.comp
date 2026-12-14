@@ -1,0 +1,61 @@
+#version 460
+
+// ===========================================================================
+// Conservative Hi-Z depth pyramid builder (Standard-Z: 0 = near, 1 = far).
+//
+// Each mip texel stores the MAXIMUM depth of its covered source footprint so
+// raster_cull.comp can conservatively reject any bounding sphere whose
+// nearest projected depth is strictly greater than the Hi-Z max depth.
+//
+//   isFirstMip == 1: reduces arbitrary srcW x srcH depth buffer into power-of-2
+//                    dstW x dstH (prevPow2), covering the exact conservative
+//                    [x0..x1] x [y0..y1] footprint (at most 3x3 texels).
+//   isFirstMip == 0: exact 2x2 max reduction from mip (k - 1) to mip k.
+// ===========================================================================
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D srcTex;
+layout(set = 0, binding = 1, r32f) writeonly uniform image2D dstImg;
+
+layout(push_constant) uniform PC {
+    uint srcW;
+    uint srcH;
+    uint dstW;
+    uint dstH;
+    uint isFirstMip;
+} pc;
+
+void main() {
+    uvec2 gid = gl_GlobalInvocationID.xy;
+    if (gid.x >= pc.dstW || gid.y >= pc.dstH) return;
+
+    float maxDepth = 0.0;
+    if (pc.isFirstMip != 0u) {
+        uint x0 = (gid.x * pc.srcW) / pc.dstW;
+        uint y0 = (gid.y * pc.srcH) / pc.dstH;
+        uint x1 = ((gid.x + 1u) * pc.srcW + pc.dstW - 1u) / pc.dstW;
+        uint y1 = ((gid.y + 1u) * pc.srcH + pc.dstH - 1u) / pc.dstH;
+        x1 = min(pc.srcW - 1u, x1 > 0u ? x1 - 1u : 0u);
+        y1 = min(pc.srcH - 1u, y1 > 0u ? y1 - 1u : 0u);
+        if (x1 < x0) x1 = x0;
+        if (y1 < y0) y1 = y0;
+
+        for (uint y = y0; y <= y1; ++y) {
+            for (uint x = x0; x <= x1; ++x) {
+                float d = texelFetch(srcTex, ivec2(x, y), 0).r;
+                maxDepth = max(maxDepth, d);
+            }
+        }
+    } else {
+        ivec2 base = ivec2(gid) * 2;
+        ivec2 maxCoord = ivec2(int(pc.srcW) - 1, int(pc.srcH) - 1);
+        float d00 = texelFetch(srcTex, min(base + ivec2(0, 0), maxCoord), 0).r;
+        float d10 = texelFetch(srcTex, min(base + ivec2(1, 0), maxCoord), 0).r;
+        float d01 = texelFetch(srcTex, min(base + ivec2(0, 1), maxCoord), 0).r;
+        float d11 = texelFetch(srcTex, min(base + ivec2(1, 1), maxCoord), 0).r;
+        maxDepth = max(max(d00, d10), max(d01, d11));
+    }
+
+    imageStore(dstImg, ivec2(gid), vec4(maxDepth, 0.0, 0.0, 0.0));
+}
