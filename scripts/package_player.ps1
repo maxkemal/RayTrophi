@@ -312,6 +312,19 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
         if ($document.world.advanced.env_overlay_path) {
             Get-ScenePackageReference $src $document.world.advanced.env_overlay_path "$file sky overlay"
         }
+        # Terrain binary heightmaps (.rthm), fallback PNG heightmaps and splatmaps.
+        foreach ($terrain in $document.terrain_system.terrains) {
+            if ($terrain.heightmap) {
+                foreach ($hmFile in @($terrain.heightmap.binary_file, $terrain.heightmap.source_binary_file, $terrain.heightmap.file)) {
+                    if ($hmFile -and (Test-Path -LiteralPath (Join-Path $src $hmFile) -PathType Leaf)) {
+                        Get-ScenePackageReference $src $hmFile "$file terrain heightmap"
+                    }
+                }
+            }
+            if ($terrain.splatmap_file -and (Test-Path -LiteralPath (Join-Path $src $terrain.splatmap_file) -PathType Leaf)) {
+                Get-ScenePackageReference $src $terrain.splatmap_file "$file terrain splatmap"
+            }
+        }
         # HUD icon widgets load scene-relative images at runtime (HudCanvas).
         foreach ($widget in $document.game_design.hud) {
             foreach ($icon in @($widget.icon, $widget.empty_icon)) {
