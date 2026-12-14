@@ -1,0 +1,53 @@
+{
+  "id": "rt_thunder_06_close",
+  "name": "Tok darbe",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "06_close.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "near",
+    "close"
+  ],
+  "duration": 9.6,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://sfxmint.com/sounds/ambience-thunder-06",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "thunder_06_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_02_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_04_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "531418f1727bd12af7cf4b1ed4d48740ff8f66418804b21e5a260b94501e5a82"
+}

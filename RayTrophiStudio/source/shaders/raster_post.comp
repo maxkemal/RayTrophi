@@ -31,6 +31,7 @@
 #include "post_chain.glsl"
 #include "lens_water_composite.glsl"
 #include "aerial_froxel.glsl"
+#include "raster_sky_history.glsl"
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
@@ -70,7 +71,7 @@ layout(push_constant) uniform Push {
     float depthB;         // zNear - zFar        } t = A / (d*B + C)
     float depthC;         // zFar
     float maxCoC;         // piksel tavani (performans)
-    uint  maxTaps;        // orneklem tavani
+    uint  maxTaps;        // low 16: tap limit; high 16: sharp foreground depth in mm
 
     // Aerial froxel
     uint  aerialEnabled;  // 1 = binding 3 holds a froxel built for this frame's camera
@@ -107,8 +108,31 @@ vec3 applyHazeToColor(vec3 c, vec2 uv, float d) {
     return afApply(c, afSample(aerialFroxel, fuv, linearDepth(d), false));
 }
 
+vec3 resolvedHaze(vec3 color, vec2 uv, float depth, float alpha) {
+    if (!RT_POST_SPEC_AERIAL || pc.aerialEnabled == 0u) return color;
+    if (alpha > 1.0 && alpha < 2.0) {
+        float viewDepth = (pc.depthA / pc.depthC) * exp2(9.95 + (alpha - 1.0) * 14.1);
+        return afApply(color, afSample(aerialFroxel, vec2(uv.x, 1.0 - uv.y), viewDepth, false));
+    }
+    if (alpha >= 2.0) {
+        SkyHistory h = readSkyHistory(alpha);
+        if (h.coverage == 0.0) return applyHazeToColor(color, uv, h.surface);
+        if (h.coverage < 1.0) {
+            // The TAA colour already contains both layers. Blend the fog
+            // responses, never interpolate the non-linear depth itself.
+            return mix(applyHazeToColor(color, uv, h.surface),
+                       applyHazeToColor(color, uv, 1.0), h.coverage);
+        }
+    }
+    return applyHazeToColor(color, uv, depth);
+}
+
 vec3 hazedHDR(vec2 uv, float d) {
-    return applyHazeToColor(texture(inHDR, uv).rgb, uv, d);
+    vec3 color = texture(inHDR, uv).rgb;
+    if (!RT_POST_SPEC_AERIAL || pc.aerialEnabled == 0u) return color;
+    ivec2 size = textureSize(inHDR, 0);
+    ivec2 p = clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1);
+    return resolvedHaze(color, uv, d, texelFetch(inHDR, p, 0).a);
 }
 
 float cocPixels(float z) {
@@ -116,6 +140,10 @@ float cocPixels(float z) {
     float coc = float(pc.height) * pc.lensRadius * abs(pc.focusDist - z) /
                 (pc.focusDist * z * 2.0 * max(pc.tanHalfFovY, 1e-4));
     return min(coc, pc.maxCoC);
+}
+
+float sharpForegroundDepth() {
+    return float(pc.maxTaps >> 16u) * 0.001;
 }
 
 vec3 lensWeatherScene(vec2 uv) {
@@ -129,15 +157,17 @@ void main() {
     vec2 texel = 1.0 / vec2(max(pc.width, 1u), max(pc.height, 1u));
     vec2 uv = (vec2(px) + vec2(0.5)) * texel;
 
-    vec4 center = texture(inHDR, uv);
+    vec4 center = texelFetch(inHDR, ivec2(px), 0);
     float centerDepth = (RT_POST_SPEC_DOF || RT_POST_SPEC_AERIAL)
         ? texture(inDepth, uv).r : 1.0;
-    vec3 color = applyHazeToColor(center.rgb, uv, centerDepth);
+    vec3 color = resolvedHaze(center.rgb, uv, centerDepth, center.a);
 
     // ── Alan derinligi ──────────────────────────────────────────────────────
     // ★ lensRadius == 0 (varsayilan kamera) ise TEK bir doku okumasi bile
     //   fazladan yapilmaz: DoF kapaliyken bu gecis duz bir tonemap'tir.
-    if (RT_POST_SPEC_DOF && pc.lensRadius > 1e-6) {
+    float protectedDepth = sharpForegroundDepth();
+    if (RT_POST_SPEC_DOF && pc.lensRadius > 1e-6 &&
+        (protectedDepth == 0.0 || linearDepth(centerDepth) > protectedDepth)) {
         float z0 = linearDepth(centerDepth);
         float r0 = cocPixels(z0);
 
@@ -153,7 +183,9 @@ void main() {
                 vec2 o = vec2(cos(a), sin(a)) * pc.maxCoC;
                 float zc = linearDepth(texture(inDepth, uv + o * texel).r);
                 // Sadece ONDEKI (daha yakin) komsu tasabilir.
-                if (zc < z0) searchR = max(searchR, cocPixels(zc));
+                if (zc < z0 && (protectedDepth == 0.0 || zc > protectedDepth)) {
+                    searchR = max(searchR, cocPixels(zc));
+                }
             }
         }
 
@@ -165,7 +197,8 @@ void main() {
             //   kesilen dairenin bant izleri "blok/cizgi" olarak gorunur.
             //   Karesel olcek (searchR^2 * 0.35) kucuk dairede ucuz,
             //   buyuk dairede yeterli orneklem uretir.
-            int taps = int(clamp(searchR * searchR * 0.35, 8.0, float(max(pc.maxTaps, 8u))));
+            uint maxTaps = pc.maxTaps & 0xffffu;
+            int taps = int(clamp(searchR * searchR * 0.35, 8.0, float(max(maxTaps, 8u))));
             // Merkez orneklemi: kendi dairesiyle agirliklanir (enerji korunumu
             // icin 1/(pi r^2) ile orantili; sabit pi sadelesir).
             // ★ Payda min 0.25: r0 kucukken 1/r0^2 patlayip merkezi baskin
@@ -183,6 +216,7 @@ void main() {
                 vec2 suv = uv + offset * texel;
                 float dt = texture(inDepth, suv).r;
                 float zt = linearDepth(dt);
+                if (protectedDepth > 0.0 && zt <= protectedDepth) continue;
                 float ct = cocPixels(zt);
 
                 // ★★★ SCATTER-AS-GATHER: bir orneklem merkeze ancak KENDI
@@ -217,5 +251,5 @@ void main() {
     p.cameraExposure   = pc.postCameraExposure;
 
     vec3 srgb = rtApplyPost(color, p, uv);
-    imageStore(outLDR, ivec2(px), vec4(srgb, clamp(center.a, 0.0, 1.0)));
+    imageStore(outLDR, ivec2(px), vec4(srgb, clamp(skyHistoryDepth(center.a), 0.0, 1.0)));
 }

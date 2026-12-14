@@ -7,6 +7,7 @@
 #include "Paint/WetPaintGeometryBake.h"
 #include "Paint/WetPaintMobileBudget.h"
 #include "WetPaintChannelEdits.h"
+#include "WetImpactUv.h"
 
 #if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/HiddenGameObjects.h"
@@ -423,7 +424,7 @@ bool isHiddenInstancePoseObject(const std::string &node_name) {
 
 std::vector<FlatPaintFace> paintFaces(SceneData &scene,
                                       const std::string &object,
-                                      uint16_t material_id, int uv_set) {
+                                      uint16_t material_id, int uv_set, bool impact_local) {
   std::vector<FlatPaintFace> faces;
   for (const auto &obj : scene.world.objects) {
     auto mesh = std::dynamic_pointer_cast<TriangleMesh>(obj);
@@ -434,16 +435,17 @@ std::vector<FlatPaintFace> paintFaces(SceneData &scene,
     const bool instance_pose = isHiddenInstancePoseObject(mesh->nodeName) &&
                                mesh->transform && !mesh->hasSkinWeights() &&
                                geometry.get_positions_orig();
-    const auto *positions = instance_pose ? geometry.get_positions_orig()
+    const bool source_space = instance_pose || impact_local;
+    const auto *positions = source_space ? geometry.get_positions_orig()
                                           : geometry.get_positions();
     const auto *normals =
-        instance_pose ? geometry.get_normals_orig() : geometry.get_normals();
+        source_space ? geometry.get_normals_orig() : geometry.get_normals();
     const size_t normal_count = geometry.get_core_attribute_count(
-        instance_pose ? DNA::Attr::N_orig : DNA::Attr::N);
+        source_space ? DNA::Attr::N_orig : DNA::Attr::N);
     const auto world =
-        instance_pose ? mesh->transform->getFinal() : Matrix4x4::identity();
+        instance_pose && !impact_local ? mesh->transform->getFinal() : Matrix4x4::identity();
     const auto normal_matrix =
-        instance_pose ? world.inverse().transpose() : Matrix4x4::identity();
+        instance_pose && !impact_local ? world.inverse().transpose() : Matrix4x4::identity();
     const auto *materials = geometry.get_attribute_data<uint16_t>("materialID");
     const auto *uvs =
         uv_set > 0
@@ -457,7 +459,7 @@ std::vector<FlatPaintFace> paintFaces(SceneData &scene,
     }
     for (size_t offset = 0; offset + 2 < geometry.indices.size(); offset += 3) {
       const uint32_t *indices = geometry.indices.data() + offset;
-      const size_t count = instance_pose ? geometry.get_positions_orig_count()
+      const size_t count = source_space ? geometry.get_positions_orig_count()
                                          : geometry.get_vertex_count();
       if (indices[0] >= count || indices[1] >= count || indices[2] >= count ||
           (materials ? materials[indices[0]] : 0) != material_id) {
@@ -471,6 +473,9 @@ std::vector<FlatPaintFace> paintFaces(SceneData &scene,
                 ? normal_matrix.transform_vector(normals[indices[i]])
                 : Vec3(0.0f);
         face.uvs[i] = uvs[indices[i]];
+      }
+      if (impact_local && mesh->hasSkinWeights()) {
+          WetImpactUv::moveToPage(face.uvs);
       }
       faces.push_back(face);
     }
@@ -570,6 +575,7 @@ struct WetPaintGpu::Surface {
   std::string object;
   int material_id = 0;
   int resolution = 0;
+  bool impact_local = false;
   uint32_t width = 0, height = 0;
   uint32_t page_offset = 0;
   uint32_t tile_offset = 0, tiles_x = 0, tiles_y = 0;
@@ -749,7 +755,7 @@ WetPaintGpu::Surface *WetPaintGpu::find(const std::string &object,
 // Cheap fingerprint of an object's world geometry (flat meshes carry their
 // transform in the positions): vertex count, position sum and bounds.
 std::array<double, 24> WetPaintGpu::geometryKey(SceneData &scene,
-                                                const std::string &object) {
+                                                const std::string &object, bool impact_local) {
   std::array<double, 24> key{};
   key[5] = key[6] = key[7] = 0.0;
   double mn[3] = {1e30, 1e30, 1e30}, mx[3] = {-1e30, -1e30, -1e30};
@@ -761,13 +767,14 @@ std::array<double, 24> WetPaintGpu::geometryKey(SceneData &scene,
     const bool instance_pose = isHiddenInstancePoseObject(mesh->nodeName) &&
                                mesh->transform && !mesh->hasSkinWeights() &&
                                geometry.get_positions_orig();
-    const auto *positions = instance_pose ? geometry.get_positions_orig()
+    const bool source_space = instance_pose || impact_local;
+    const auto *positions = source_space ? geometry.get_positions_orig()
                                           : geometry.get_positions();
-    const size_t count = instance_pose ? geometry.get_positions_orig_count()
+    const size_t count = source_space ? geometry.get_positions_orig_count()
                                        : geometry.get_vertex_count();
     const auto world =
-        instance_pose ? mesh->transform->getFinal() : Matrix4x4::identity();
-    if (instance_pose) {
+        instance_pose && !impact_local ? mesh->transform->getFinal() : Matrix4x4::identity();
+    if (instance_pose && !impact_local) {
       // Exact pose components also detect symmetric rotations whose
       // position sum/AABB stay unchanged while the UV-facing normals move.
       for (int row = 0; row < 4; ++row) {
@@ -817,10 +824,10 @@ std::array<double, 24> WetPaintGpu::geometryKey(SceneData &scene,
 // move.
 bool WetPaintGpu::bakeGeometry(SceneData &scene, Surface &s,
                                std::string &error) {
-  s.geometry_key = geometryKey(scene, s.object);
+  s.geometry_key = geometryKey(scene, s.object, s.impact_local);
   s.geometry_fast_valid = false;
   const int uv_set = s.uv_set;
-  const auto faces = paintFaces(scene, s.object, s.paint_material, uv_set);
+  const auto faces = paintFaces(scene, s.object, s.paint_material, uv_set, s.impact_local);
   std::vector<WetPaintBakeFace> bake_faces;
   bake_faces.reserve(faces.size());
   for (const auto &f : faces) {
@@ -851,7 +858,7 @@ bool WetPaintGpu::bakeGeometry(SceneData &scene, Surface &s,
 
 bool WetPaintGpu::addSurface(SceneData &scene, const std::string &object,
                              int material_id, int resolution,
-                             std::string &error) {
+                             std::string &error, bool impact_local) {
   if (resolution < 32 || resolution > 4096) {
     error = "wet paint resolution must be between 32 and 4096";
     return false;
@@ -886,11 +893,16 @@ bool WetPaintGpu::addSurface(SceneData &scene, const std::string &object,
       }
     }
     for (uint16_t slot : slots) {
-      if (!addSurface(scene, object, slot, resolution, error)) {
+      if (!addSurface(scene, object, slot, resolution, error, impact_local)) {
         return false;
       }
     }
     return true;
+  }
+  if (const auto* existing = find(object, material_id);
+      existing && existing->impact_local != impact_local) {
+    error = "a material slot cannot be both a wet canvas and an impact surface";
+    return false;
   }
   auto triangle = findPaintTriangle(scene, object, material_id);
   if (!triangle) {
@@ -940,6 +952,7 @@ bool WetPaintGpu::addSurface(SceneData &scene, const std::string &object,
 
   auto surface = std::make_unique<Surface>();
   Surface &s = *surface;
+  s.impact_local = impact_local;
   s.object = adapter.getNodeName();
   s.material_id = mat;
   // Report the size actually painted: a surface re-added at another size
@@ -981,7 +994,7 @@ bool WetPaintGpu::addSurface(SceneData &scene, const std::string &object,
              !identityTransform(*transform_before) && s.base_texture) {
     pbsdf->textureTransform = *transform_before;
   }
-  if (pbsdf && s.base_texture && !identityTransform(pbsdf->textureTransform) &&
+  if (pbsdf && s.base_texture && (impact_local || !identityTransform(pbsdf->textureTransform)) &&
       s.settings.reveal_picture != "@base") {
     setCanvasOverlay(s, true);
   }
@@ -997,7 +1010,7 @@ bool WetPaintGpu::addSurface(SceneData &scene, const std::string &object,
   surfaces_.push_back(std::move(surface));
   layout_dirty_ = true;
   settings_dirty_ = true;
-  {
+  if (!impact_local) {
     std::string ignored_err;
     Game::registry().setModuleEnabled("paint", true, ignored_err);
   }
@@ -1102,6 +1115,13 @@ void WetPaintGpu::queueDab(const WetPaintDab &dab) {
   pending_dabs_.push_back(dab);
 }
 
+bool WetPaintGpu::hasImpactSurface(const std::string& object, int material_id) const {
+  return std::any_of(surfaces_.begin(), surfaces_.end(), [&](const auto& surface) {
+    return surface->impact_local && surface->object == object &&
+           surface->material_id == material_id && !surface->texture.expired();
+  });
+}
+
 bool WetPaintGpu::resetPaint() {
   if (surfaces_.empty())
     return false;
@@ -1134,6 +1154,7 @@ std::vector<WetPaintSurfaceInfo> WetPaintGpu::surfaces() const {
     WetPaintSurfaceInfo info = s->last;
     info.object = s->object;
     info.material_id = s->material_id;
+    info.impact_local = s->impact_local;
     info.resolution = s->resolution;
     info.tiles = static_cast<uint32_t>(s->tiles.size());
     info.valid_texels = s->valid_texels;
@@ -1254,7 +1275,7 @@ bool WetPaintGpu::rebuildDevice(SceneData &scene) {
   // Sync geometry_key after GameDesign enables hidden-object instance poses;
   // rebake only when world positions/UVs (key[0..7]) actually changed.
   for (auto &s : surfaces_) {
-    const auto key = geometryKey(scene, s->object);
+    const auto key = geometryKey(scene, s->object, s->impact_local);
     bool world_changed = false;
     for (size_t k = 0; k < 8; ++k) {
       if (std::abs(key[k] - s->geometry_key[k]) >
@@ -1610,7 +1631,8 @@ void WetPaintGpu::updateCanvasModes() {
         g_materials_dirty = true;
       }
     }
-    const bool tiled = !identityTransform(pbsdf->textureTransform);
+    const bool tiled = (s.impact_local && s.base_texture) ||
+                       !identityTransform(pbsdf->textureTransform);
     // "@base" makes the base itself the hidden picture, laid over the page
     // once: there is no tiled base to put the canvas over. Left to the
     // composite path (a transform there tiles the canvas, as before).
@@ -1977,8 +1999,12 @@ void WetPaintGpu::uploadSurfaceTable() {
     g.flags = (w.oil ? 1u : 0u) |
               ((pbr_enabled && w.roughness_channel) ? 2u : 0u) |
               ((pbr_enabled && w.height_normal_channel) ? 4u : 0u) |
-              (w.reveal_opacity ? 8u : 0u) | (s.overlay ? kSurfaceOverlay : 0u);
-    if (!s.picture.empty()) {
+              (w.reveal_opacity ? 8u : 0u) | (s.overlay ? kSurfaceOverlay : 0u) |
+              (s.impact_local ? 64u : 0u);
+    if (s.impact_local && w.impact_profile != ImpactPaintProfile::Legacy) {
+      // Impact profiles and picture metadata are mutually exclusive.
+      g.flags |= static_cast<uint32_t>(w.impact_profile) << 8u;
+    } else if (!s.picture.empty()) {
       // bit 4 picture; bits 8..15 outline opacity; bits 16..23 hue tolerance
       // (deg/180*255); bits 24..31 hint 0..1
       const float tolerance = std::clamp(w.picture_tolerance, 5.0f, 90.0f);
@@ -2115,7 +2141,7 @@ bool WetPaintGpu::tick(SceneData &scene, float dt) {
         const auto *mesh = dynamic_cast<const TriangleMesh *>(obj.get());
         if (!mesh || mesh->nodeName != s.object || !mesh->geometry)
           continue;
-        const Matrix4x4 world = mesh->transform ? mesh->transform->getFinal()
+        const Matrix4x4 world = !s.impact_local && mesh->transform ? mesh->transform->getFinal()
                                                 : Matrix4x4::identity();
         if (idx >= s.cached_transforms.size() ||
             s.cached_transforms[idx].mesh != mesh ||
@@ -2132,7 +2158,7 @@ bool WetPaintGpu::tick(SceneData &scene, float dt) {
         const auto *mesh = dynamic_cast<const TriangleMesh *>(obj.get());
         if (!mesh || mesh->nodeName != s.object || !mesh->geometry)
           continue;
-        const Matrix4x4 world = mesh->transform ? mesh->transform->getFinal()
+        const Matrix4x4 world = !s.impact_local && mesh->transform ? mesh->transform->getFinal()
                                                 : Matrix4x4::identity();
         s.cached_transforms.push_back({mesh, world});
       }
@@ -2160,7 +2186,7 @@ bool WetPaintGpu::tick(SceneData &scene, float dt) {
             surfaceTransformsMatch(*surface)) {
           continue;
         }
-        const auto key = geometryKey(scene, surface->object);
+        const auto key = geometryKey(scene, surface->object, surface->impact_local);
         bool changed = false;
         for (size_t k = 0; k < key.size(); ++k) {
           if (std::abs(key[k] - surface->geometry_key[k]) >
@@ -2524,7 +2550,16 @@ bool WetPaintGpu::tick(SceneData &scene, float dt) {
       device_sources;
   std::vector<GpuDab> dabs;
   dabs.reserve(pending_dabs_.size());
+  bool impact_queued = false;
   for (const WetPaintDab &w : pending_dabs_) {
+    const auto target = w.impact_object.empty() ? surfaces_.end() :
+        std::find_if(surfaces_.begin(), surfaces_.end(), [&](const auto &surface) {
+          return surface->impact_local && surface->object == w.impact_object &&
+                 surface->material_id == w.impact_material_id;
+        });
+    if (!w.impact_object.empty() && target == surfaces_.end()) {
+      continue;
+    }
     GpuDab g;
     g.pos_radius[0] = w.position[0];
     g.pos_radius[1] = w.position[1];
@@ -2537,10 +2572,13 @@ bool WetPaintGpu::tick(SceneData &scene, float dt) {
     g.normal_facing[0] = w.normal[0];
     g.normal_facing[1] = w.normal[1];
     g.normal_facing[2] = w.normal[2];
-    g.normal_facing[3] = w.facing ? 1.0f : 0.0f;
+    // Legacy 0/1 dabs are world-space. Targets use one-based atlas indices.
+    g.normal_facing[3] = target == surfaces_.end() ? (w.facing ? 1.0f : 0.0f)
+        : static_cast<float>(target - surfaces_.begin() + 2);
+    impact_queued = impact_queued || target != surfaces_.end();
     dabs.push_back(g);
   }
-  stats_.dabs_applied += pending_dabs_.size();
+  stats_.dabs_applied += dabs.size();
   pending_dabs_.clear();
   if (splat_.consume_particles) {
     std::vector<RayTrophiSim::ParticleCollisionEvent> host_events;
@@ -2630,7 +2668,7 @@ bool WetPaintGpu::tick(SceneData &scene, float dt) {
   d.stamp_clock += frame_dt;
   const bool force_step = layout_fresh || reset_requested_ ||
                           !base_resets.empty() || d.channels_force ||
-                          edited_channels;
+                          edited_channels || impact_queued;
   const double step_interval =
       WetPaintMobileBudget::stepIntervalSeconds(stats_.active_tiles);
   const bool step = force_step || d.step_clock >= step_interval - 1e-6;

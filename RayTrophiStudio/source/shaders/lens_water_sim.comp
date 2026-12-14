@@ -40,6 +40,7 @@ void depositPhase(vec2 uv, float mass, uint seed, vec2 solidShare) {
     if (slot < 0) {
         // Capacity overflow coalesces into an existing drop, preserving water.
         slot = int(seed % LENS_CAPACITY);
+        lens.drops[slot].a.w *= lens.drops[slot].a.z / (lens.drops[slot].a.z + mass);
         lens.drops[slot].a.z += mass;
         lens.drops[slot].b.zw += mass * solidShare;
         return;
@@ -171,8 +172,15 @@ void main() {
             } else {
                 d.b.xy = vec2(0.0);
             }
-            // Slow evaporation; mass removed here is not misreported as coalescence loss.
-            d.a.z -= liquid * (1.0 - exp(-dt / 180.0));
+            // Old loose flakes shed under airflow. Glaze stays until thaw or a
+            // manual clear. Separate mass sinks keep phase exchange conservative.
+            float delay = mix(6.0, 12.0, lensRandom(lensHash(i ^ lp.control.w)));
+            float ageWeight = smoothstep(delay, delay + 5.0, d.a.w);
+            float shear = clamp(length(lp.windGlass.xy) / 12.0, 0.0, 1.0);
+            float shedding = ageWeight * mix(0.13, 0.32, shear);
+            d.b.z *= exp(-dt * shedding);
+            float evaporation = 1.0 / 180.0 + ageWeight * mix(0.055, 0.12, shear);
+            d.a.z = liquid * exp(-dt * evaporation) + d.b.z + d.b.w;
             if (any(lessThan(d.a.xy, vec2(-0.05))) ||
                 any(greaterThan(d.a.xy, vec2(1.05))) || d.a.z < 1e-13) {
                 d.a.z = 0.0;
@@ -199,6 +207,7 @@ void main() {
                 if (distance(lens.drops[i].a.xy, lens.drops[j].a.xy) < reach) {
                     float total = lens.drops[i].a.z + lens.drops[j].a.z;
                     float weight = lens.drops[j].a.z / total;
+                    lens.drops[i].a.w = mix(lens.drops[i].a.w, lens.drops[j].a.w, weight);
                     lens.drops[i].a.xy = mix(lens.drops[i].a.xy, lens.drops[j].a.xy, weight);
                     lens.drops[i].b.xy = mix(lens.drops[i].b.xy, lens.drops[j].b.xy, weight);
                     lens.drops[i].b.zw += lens.drops[j].b.zw;

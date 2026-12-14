@@ -72,9 +72,29 @@ void AudioThunder::configure(const json& config) {
 void AudioThunder::reset(bool suspend) {
     pending_.clear();
     seen_.clear();
-    lastAsset_.clear();
+    nearRotation_ = {};
+    farRotation_ = {};
     suspended_ = suspend;
     dropped_ = 0;
+}
+
+std::string AudioThunder::Rotation::draw(const json& assets, std::uint32_t seed) {
+    if (remaining.empty()) {
+        for (const auto& item : assets) {
+            const auto& id = item.get_ref<const std::string&>();
+            if (std::find(remaining.begin(), remaining.end(), id) == remaining.end()) {
+                remaining.push_back(id);
+            }
+        }
+    }
+    std::size_t index = seed % remaining.size();
+    if (remaining.size() > 1 && remaining[index] == last) {
+        index = (index + 1) % remaining.size();
+    }
+    last = remaining[index];
+    remaining[index] = std::move(remaining.back());
+    remaining.pop_back();
+    return last;
 }
 
 json AudioThunder::publish(const json& input, const json& listener) {
@@ -107,25 +127,35 @@ json AudioThunder::publish(const json& input, const json& listener) {
         ++dropped_;
         return {{"queued", false}, {"reason", "queue_full"}};
     }
-    const auto& assets = config_.at(distance < config_.at("crossover_m").get<float>() ?
-                                    "near_assets" : "far_assets");
+    const double crossover = config_.at("crossover_m").get<double>();
+    const bool nearby = distance < crossover;
+    const auto& assets = config_.at(nearby ? "near_assets" : "far_assets");
     const auto seed = hash(key);
-    std::size_t index = seed % assets.size();
-    if (assets.size() > 1 && assets[index] == lastAsset_) {
-        index = (index + 1) % assets.size();
-    }
-    lastAsset_ = assets[index];
+    auto& rotation = nearby ? nearRotation_ : farRotation_;
     const double delay = distance / config_.at("sound_speed_mps").get<float>();
     json event = input;
-    event["asset_id"] = lastAsset_;
+    event["asset_id"] = rotation.draw(assets, seed);
     event["distance_m"] = distance;
     event["delay_seconds"] = delay;
     event["gain"] = config_.at("gain").get<float>() * std::min(4.0f, std::sqrt(intensity / 30));
-    event["pitch"] = 0.94f + float((seed >> 16) % 101) * 0.0012f;
+    // Keep the attack for nearby cloud flashes. A slightly slower playback
+    // extends their diffuse tail without triggering a second voice.
+    const float pitch = 0.94f + float((seed >> 16) % 101) * 0.0012f;
+    event["pitch"] = nearby && input.value("in_cloud", false) ? pitch * 0.92f : pitch;
     event["min_distance"] = config_.at("reference_distance_m");
     event["max_distance"] = config_.at("max_distance_m");
-    pending_.push_back({event, now() + std::max(0.0, delay - age)});
-    return {{"queued", true}, {"event", event}};
+    // A later strike can arrive first. Assign the shuffled sequence to
+    // arrival slots within each range, including across cycle boundaries.
+    const double arrival = now() + std::max(0.0, delay - age);
+    auto slot = std::upper_bound(pending_.begin(), pending_.end(), arrival,
+        [](double value, const Pending& queued) { return value < queued.arrival; });
+    auto inserted = pending_.insert(slot, Pending{std::move(event), arrival});
+    for (auto it = pending_.end() - 1; it != inserted; --it) {
+        if ((it->event.at("distance_m").get<double>() < crossover) == nearby) {
+            inserted->event.at("asset_id").swap(it->event.at("asset_id"));
+        }
+    }
+    return {{"queued", true}, {"event", inserted->event}};
 }
 
 void AudioThunder::resume() {

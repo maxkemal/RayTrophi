@@ -157,6 +157,7 @@ Result getWetPaintSplat(WetPaintSplatInfo& out);
 Result setWetPaintSplat(const WetPaintSplatInfo& settings);
 // Queued; applied on the device at the next tick.
 Result wetPaintDab(const WetPaintDabInfo& dab);
+Result impactPaintCommand(bool prepare, const std::string& config_json);
 Result resetWetPaint();
 // GPU reduction + a small download: a measurement call.
 Result getWetPaintCoverage(WetPaintCoverageInfo& out);

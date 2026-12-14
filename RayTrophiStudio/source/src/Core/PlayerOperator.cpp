@@ -1,4 +1,5 @@
 #include "Core/PlayerOperator.h"
+#include "Core/PlayerAtmosphere.h"
 #include "UI/PlayerKidLauncher.h"
 #include "Core/PlayerSceneLoad.h"
 #include "Core/Localization.h"
@@ -323,6 +324,7 @@ struct State {
                         {"avatar_assignments", json::object()},
                         {"display", json::object()},
                         {"render", json::object()},
+                        {"atmosphere", json::object()},
                         {"audio", json::object()},
                         {"monitor", json::object()},
                         // project path -> {center:[x,z], yaw_degrees}: where the calibrated
@@ -376,7 +378,7 @@ struct State {
                 saved["version"].is_number_integer() && saved["version"].get<int>() == 1) {
                 for (const char *name : {"roots", "appearance", "avatar_profiles",
                                          "avatar_assignments", "display", "render", "audio",
-                                         "monitor", "locale", "room_placement"}) {
+                                         "monitor", "locale", "room_placement", "atmosphere"}) {
                     if (saved.contains(name) && saved[name].type() == preferences[name].type()) {
                         preferences[name] = saved[name];
                         saved_locale |= std::string(name) == "locale";
@@ -1254,6 +1256,10 @@ void tickPlayerOperator() {
 void setPlayerOperatorLaunchOverrides(const json &display) {
     state().launch_display = display;
 }
+void loadOperatorAtmosphere(UIContext& context) {
+    openPlayerAtmosphere(context, state().preferences["atmosphere"]);
+}
+
 void shutdownPlayerOperator() {
     resetPlayerGameSettings();
     instance.reset();
@@ -1284,7 +1290,8 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                 keys(config, {"page"});
                 const auto page = config.value("page", std::string("games"));
                 require(page == "games" || page == "settings" || page == "display" ||
-                            page == "audio" || page == "camera" || page == "players",
+                            page == "audio" || page == "camera" || page == "players" ||
+                            page == "atmosphere",
                         "Unknown console page");
                 showPlayerOperator(page);
             } else {
@@ -1364,6 +1371,14 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             return hooks.operator_command(context.scene, operation.substr(prefix.size()), config,
                                           output, error)
                 ? rtapi::Result::success() : rtapi::Result::fail(error);
+        }
+        if (operation.rfind("atmosphere.", 0) == 0) {
+            output = playerAtmosphereCommand(context, operation, config,
+                                             s.preferences["atmosphere"], [&s] { s.save(); });
+            if (operation != "atmosphere.status") {
+                s.error.clear();
+            }
+            return rtapi::Result::success();
         }
         if (operation.rfind("game.settings.", 0) == 0) {
             if (operation == "game.settings.restore" && s.camera.status().value("active", false)) {

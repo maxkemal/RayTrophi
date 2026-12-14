@@ -39,7 +39,7 @@ void validateAudioRequest(const std::string& operation, const json& params) {
             require(value.is_string(), "Audio parameter must be a string: " + key);
         } else if (listed(key, {"loop", "spatial", "muted", "solo", "enabled", "store",
             "background", "original", "continuous", "details", "overwrite", "auto_loop",
-            "spectral", "reflections", "diffuse", "clear_history"})) {
+            "spectral", "reflections", "diffuse", "clear_history", "in_cloud"})) {
             require(value.is_boolean(), "Audio parameter must be boolean: " + key);
         } else if (listed(key, {"ids", "tags", "controls", "events", "gain_curve",
             "pitch_curve", "pan_curve"})) {

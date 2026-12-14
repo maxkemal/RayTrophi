@@ -298,6 +298,28 @@ void tickNpcAgents(SceneData& scene,
         const Matrix4x4 final_mat = mesh->transform->getFinal();
         const Vec3 local_foot = computeLocalFootCenter(*mesh);
         Vec3 pos = final_mat.transform_point(local_foot);
+        const auto stepOrigin = pos;
+        const auto emitStep = [&]() {
+            const float travel = std::hypot(pos.x - stepOrigin.x, pos.z - stepOrigin.z);
+            if (travel <= 1.e-4f || travel > 2.5f) {
+                return;
+            }
+            constexpr float stride = 0.65f;
+            npc.stride_distance_m += travel;
+            if (npc.stride_distance_m < stride) {
+                return;
+            }
+            npc.stride_distance_m = std::fmod(npc.stride_distance_m, stride);
+            Event stepEvent;
+            stepEvent.type = "npc.footstep";
+            stepEvent.target = rec.entity_id;
+            stepEvent.time_s = current_time_s;
+            stepEvent.position[0] = pos.x;
+            stepEvent.position[1] = pos.y;
+            stepEvent.position[2] = pos.z;
+            stepEvent.value = travel / fdt;
+            emitted.push_back(std::move(stepEvent));
+        };
         float yaw = extractYawRad(final_mat);
         Vec3 forward(std::sin(yaw), 0.0f, std::cos(yaw));
 
@@ -499,6 +521,7 @@ void tickNpcAgents(SceneData& scene,
                 npc.next_repath_time_s = 0.0;
             }
             const float desired_yaw = std::atan2(dir.x, dir.z);
+            emitStep();
             const float diff = wrapAngle(desired_yaw - yaw);
             const float max_turn = npc.turn_speed_deg * (kPi / 180.0f) * fdt;
             yaw += std::clamp(diff, -max_turn, max_turn);

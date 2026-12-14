@@ -5,10 +5,12 @@
 #include "Backend/VulkanFailureReporting.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Backend/VulkanViewportBackend.h"
+#include "Backend/TransientVfxRaster.h"
 #include "Input/BodyProxy.h"
 #include "Viewport/BodyCapsuleShadows.h"
 #include "Viewport/RayFusionSphereImpostor.h"
 #include "Viewport/RayFusionViewportPasses.h"
+#include "SnowPatch.h"
 #include "Viewport/ViewportPipelineCache.h"
 
 #include <stdexcept>
@@ -29,6 +31,7 @@
 #include "Viewport/RasterBackground.h"
 #include "Viewport/RasterImageBarrier.h"
 #include "Viewport/RasterInstanceUpload.h"
+#include "Viewport/RasterPostDof.h"
 #include "Viewport/RasterRefitUploads.h"
 #include "Viewport/RasterSkinningBatch.h"
 #include "Viewport/RasterViewportFrameRing.h"
@@ -1020,6 +1023,7 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(
   if (!keepPipeline)
     destroyRtShadowResources();
   if (!keepPipeline) {
+    snowPatch::destroy(vkDevice, m_snowColor, m_snowDepth);
     destroyMaterialPreviewCoveredPipeline();
     destroyMaterialPreviewGlassPipelines();
   }
@@ -1075,6 +1079,7 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(
     m_interactiveViewport.hairLineVertexCount = 0;
   }
   destroyParticleBillboardResources(keepPipeline);
+  TransientVfxRaster::release(this);
   // Edit overlay buffers are framebuffer-size independent: keep them alive
   // across viewport resizes (keepPipeline=true), otherwise the UI-side sync
   // state still believes they are uploaded and the overlay silently
@@ -2049,7 +2054,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
           mpDslBindings[27].binding = 27;
           mpDslBindings[27].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
           mpDslBindings[27].descriptorCount = 1;
-          mpDslBindings[27].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+          mpDslBindings[27].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT;
           mpDslBindings[28] = {
               kRayFusionFrameUniformBinding, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
               1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
@@ -2373,6 +2378,10 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
                 &m_interactiveViewport.materialPreviewPipeline);
             if (mpResult == VK_SUCCESS) {
               createMaterialPreviewCoveredPipeline(mpPCI, shaderDir);
+              if (!snowPatch::create(vkDevice, mpPCI, loadViewportSPV(shaderDir + "/snow_patch.spv"),
+                                     safeCreateMaterialPreviewPipeline, m_snowColor, m_snowDepth)) {
+                SCENE_LOG_WARN("[RayFusion] Snow mesh unavailable, using surface shading.");
+              }
               captureMaterialPreviewSpecRecipe(mpPCI, shaderDir, mpSpecMask,
                                                mpSpecTexPages);
             }
@@ -4162,7 +4171,12 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   const uint32_t sceneHeight =
       useRasterFsr ? m_rasterFsr.renderHeight(static_cast<uint32_t>(height))
                    : static_cast<uint32_t>(height);
-  const bool taaWantsMoreFrames = rasterTaaPending();
+  auto vfxFrame = TransientVfxRaster::prepare(
+      this, rasterHdrPassAvailable() ? m_interactiveViewport.hdrColorImage.view
+                                    : m_interactiveViewport.colorImage.view,
+      {sceneWidth, sceneHeight}, [this]() { drainInteractiveViewportInFlight("vfx_prepare"); },
+      m_interactiveViewport.dirty);
+  const bool taaWantsMoreFrames = rasterTaaPending() || !vfxFrame.empty();
   if (!m_interactiveViewport.dirty && !taaWantsMoreFrames &&
       !rayFusionProbeUpdatesPending() && camHash == m_lastCameraHash &&
       m_interactiveViewport.width == width &&
@@ -4783,10 +4797,14 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   // frames_ran counts real atlas draws (defined in MaterialPreviewShadow.cpp).
   shadowAtlasRan =
       shadowAtlasRan && materialPreviewShadowAtlasDrawnLastRecord();
+  markRasterStage(cmd, RasterStage::ShadowAtlas, shadowAtlasRan);
   // Clouds (Faz 3c): compute, so before the render pass; the sky pass
   // composites the result.
   recordCloudRasterPass(cmd, sceneWidth, sceneHeight);
-  markRasterStage(cmd, RasterStage::ShadowAtlas, shadowAtlasRan);
+  markRasterStage(cmd, RasterStage::CloudRaster, cloudRasterWritten());
+  const bool drawSnow = useMaterialPreview && m_snowColor && cloudRasterWritten() &&
+                        m_cloudShadowBound && m_cloudBoundPreviewSet ==
+                            m_interactiveViewport.materialPreviewDescSet && snowPatch::active();
   const bool hasTransmissionWork =
       m_materialPreviewTransmission && ((m_mpSpecMask & kMpSpecGlass) != 0u);
   if (hasTransmissionWork) {
@@ -5181,6 +5199,15 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           }
         }
       }
+      if (drawSnow) {
+        float snowView[16];
+        matrixToGL(viewProj, snowView);
+        snowPatch::draw(cmd, depthOnlyPass ? m_snowDepth : m_snowColor,
+                        m_interactiveViewport, snowView, m_camera.origin);
+        if (!depthOnlyPass) {
+          ++rasterDrawCalls;
+        }
+      }
       if (useMaterialPreview && hasRfSpheres && !m_rayFusionShaderDir.empty()) {
         RayFusionDrawPush spherePush{};
         matrixToGL(viewProj, spherePush.viewProj);
@@ -5398,6 +5425,12 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
       initMaterialPreviewTransmissionSnapshot(cmd);
     }
     markRasterStage(cmd, RasterStage::Transmission, transmissionWork);
+    TransientVfxRaster::record(
+        this, m_device->getDevice(), m_device->getPhysicalDevice(), cmd, shaderDir,
+        m_interactiveViewport.hdrColorImage.view, m_interactiveViewport.depthImage.image,
+        m_interactiveViewport.depthImage.view, {sceneWidth, sceneHeight},
+        VK_FORMAT_R16G16B16A16_SFLOAT, viewProj, m_camera.origin, vfxFrame,
+        useRasterFsr || (m_taaEnabled && m_interactiveViewport.taaPipeline != VK_NULL_HANDLE));
 
     // ★★★★★ TAA post'tan ONCE. Sira zorunlu: DoF ve tonemap goruntuyu
     //   bulanistirip sikistirir; gecmis kareyi ondan SONRA hizalamak,
@@ -6016,6 +6049,13 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
 
   recordRayFusionProbeOverlay(cmd, viewProj);
   vkCmdEndRenderPass(cmd);
+  if (!hdrPassActive) {
+    TransientVfxRaster::record(
+        this, m_device->getDevice(), m_device->getPhysicalDevice(), cmd, shaderDir,
+        m_interactiveViewport.colorImage.view, m_interactiveViewport.depthImage.image,
+        m_interactiveViewport.depthImage.view, {sceneWidth, sceneHeight},
+        VK_FORMAT_R8G8B8A8_UNORM, viewProj, m_camera.origin, vfxFrame);
+  }
 
 #ifndef RT_PLAYER
   // ── Selection outline: mask pass (selected instances only) + fullscreen
@@ -9198,6 +9238,7 @@ void VulkanViewportBackend::buildRasterGeometry(
             ri.transform = visualTransform.toMatrix() * entry.sourceToScatter;
             ri.mask = zeroScale ? 0 : 0xFF;
             ri.simPoolSlot = keepAllSlots;
+            ri.shadowWind = !group.transient && group.wind_settings.enabled;
             ri.scatterGroupId = group.id;
             if (group.point_sphere_mode || !group.point_sphere_ids.empty()) {
               ri.objectRandom =
@@ -10579,7 +10620,7 @@ bool VulkanViewportBackend::recordRasterPostPass(VkCommandBuffer cmd,
   pc.depthB = kNear - kFar;
   pc.depthC = kFar;
   pc.maxCoC = m_rasterDofMaxCoCPixels;
-  pc.maxTaps = m_rasterDofMaxTaps;
+  pc.maxTaps = packRasterPostDofLimits(m_rasterDofMaxTaps, m_camera.dofNearSharpM);
   pc.aerialEnabled =
       (m_aerialFroxelActive && m_interactiveViewport.postFroxelBound &&
        !m_camera.orthographic)

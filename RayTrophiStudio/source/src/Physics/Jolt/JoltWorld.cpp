@@ -10,6 +10,7 @@
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
@@ -1421,6 +1422,11 @@ void JoltWorld::drainContactEvents(std::vector<ContactEvent>& out) {
 
 bool JoltWorld::raycast(const Vec3& origin, const Vec3& direction, float max_distance,
                         RaycastHit& out) const {
+    return raycastIgnoring(origin, direction, max_distance, kInvalidBody, out);
+}
+
+bool JoltWorld::raycastIgnoring(const Vec3& origin, const Vec3& direction, float max_distance,
+                                JoltBodyHandle ignore, RaycastHit& out) const {
     if (!impl_->initialized || !std::isfinite(max_distance) || max_distance <= 0.0f) {
         return false;
     }
@@ -1432,7 +1438,8 @@ bool JoltWorld::raycast(const Vec3& origin, const Vec3& direction, float max_dis
     JPH::RayCastResult hit;
     const IgnoreSensorObjectLayerFilter ignore_sensors;
     if (!impl_->physics_system->GetNarrowPhaseQuery().CastRay(
-            ray, hit, JPH::BroadPhaseLayerFilter(), ignore_sensors)) {
+            ray, hit, JPH::BroadPhaseLayerFilter(), ignore_sensors,
+            JPH::IgnoreSingleBodyFilter(JPH::BodyID(ignore)))) {
         return false;
     }
     out.body = hit.mBodyID.GetIndexAndSequenceNumber();
@@ -1523,6 +1530,31 @@ JPH::ShapeRefC makeCharacterCapsule(float radius, float height) {
     const JPH::ShapeSettings::ShapeResult result = shape_settings.Create();
     return result.HasError() ? JPH::ShapeRefC() : result.Get();
 }
+
+// CharacterVirtual projects gravity onto the contact plane even at rest.
+// Cancel only that slide, keeping the solver's normal penetration correction.
+class CharacterRestContacts final : public JPH::CharacterContactListener {
+public:
+    void OnContactSolve(const JPH::CharacterVirtual* character, const JPH::BodyID& body,
+                        const JPH::SubShapeID&, JPH::RVec3Arg, JPH::Vec3Arg normal,
+                        JPH::Vec3Arg contact_velocity, const JPH::PhysicsMaterial*,
+                        JPH::Vec3Arg incoming, JPH::Vec3& solved) override {
+        if (body != character->GetGroundBodyID() || !contact_velocity.IsNearZero() ||
+            character->IsSlopeTooSteep(normal)) {
+            return;
+        }
+        const JPH::Vec3 up = character->GetUp();
+        const float vertical = incoming.Dot(up);
+        if (vertical >= 0.0f || !(incoming - up * vertical).IsNearZero()) {
+            return;
+        }
+        const JPH::Vec3 slide = incoming - normal * incoming.Dot(normal);
+        const JPH::Vec3 tangent = solved - normal * solved.Dot(normal);
+        if ((tangent - slide).IsNearZero()) {
+            solved -= tangent;
+        }
+    }
+};
 
 class CharacterPushContacts final : public JPH::CharacterContactListener {
 public:
@@ -1702,18 +1734,25 @@ bool JoltWorld::stepCharacter(JoltCharacterHandle handle, float dt, const JoltCh
                                         horizontal, step_height, ch->GetGroundBodyID(),
                                         update_settings.mWalkStairsStepUp);
     const bool pushing = grounded && !jumped && horizontal.LengthSq() > 1.0e-8f;
-    const bool use_push_listener = pushing && ch->GetListener() == nullptr;
+    CharacterRestContacts rest_contacts;
+    const bool resting = grounded && !jumped && horizontal.IsNearZero() &&
+                         ground_velocity.IsNearZero();
+    const bool install_listener = (pushing || resting) && ch->GetListener() == nullptr;
     if (pushing && step_height > 0.0f && push_contacts.blocksStairStep(*ch)) {
         update_settings.mWalkStairsStepUp = JPH::Vec3::sZero();
     }
-    if (use_push_listener) {
-        ch->SetListener(&push_contacts);
+    if (install_listener) {
+        if (pushing) {
+            ch->SetListener(&push_contacts);
+        } else {
+            ch->SetListener(&rest_contacts);
+        }
     }
     const IgnoreSensorObjectLayerFilter ignore_sensors;
     ch->ExtendedUpdate(dt, gravity, update_settings, JPH::BroadPhaseLayerFilter(),
                        ignore_sensors, JPH::BodyFilter(), JPH::ShapeFilter(),
                        *impl_->temp_allocator);
-    if (use_push_listener) {
+    if (install_listener) {
         ch->SetListener(nullptr);
     }
 

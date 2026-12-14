@@ -1,5 +1,6 @@
 #include "Game/GameModule.h"
 #include "Paint/LocalBalloonModule.h"
+#include "Paint/SurfaceImpactPaint.h"
 #if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/PaintGameModule.h"
 #endif
@@ -19,10 +20,9 @@ extern "C" __declspec(dllexport) int RayTrophiPublicPlayerV1() {
 // through Game::registry().
 namespace Game {
 void registerAppGameModules(ModuleRegistry& registry) {
+    Paint::registerSurfaceImpactPaint(registry);
 #if RT_HAS_BALLOON_GAME_MODULE
     Paint::registerGameModule(registry);
-#else
-    (void)registry;
 #endif
 }
 } // namespace Game

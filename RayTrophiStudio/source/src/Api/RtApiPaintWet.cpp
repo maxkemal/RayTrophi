@@ -5,6 +5,7 @@
 
 #include "Paint/LocalBalloonModule.h"
 #include "Paint/WetPaintGpu.h"
+#include "Paint/SurfaceImpactPaint.h"
 #if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/BalloonPaintDemo.h"
 #include "Paint/PaintDesign.h"
@@ -12,6 +13,10 @@
 #endif
 #include "Game/GameDesign.h"
 #include "Game/GameModule.h"
+#include "Game/GameRuntime.h"
+#ifndef RT_PLAYER
+#include "ProjectManager.h"
+#endif
 #include "globals.h"
 #include "scene_data.h"
 
@@ -19,6 +24,30 @@
 #include <cmath>
 
 namespace rtapi {
+
+Result impactPaintCommand(bool prepare, const std::string& config_json) {
+    if (!g_ctx) {
+        return notBound();
+    }
+    auto config = nlohmann::json::parse(config_json, nullptr, false);
+    if (!config.is_object()) {
+        return Result::fail("impact_paint_invalid_config");
+    }
+    if (prepare && (Game::playtestActive() || Game::gameDesignPending() ||
+                    rendering_in_progress.load())) {
+        return Result::fail("impact_paint_prepare_requires_idle_authoring");
+    }
+    std::string error;
+    const bool ok = prepare ? Paint::prepareImpactPaint(g_ctx->scene, config, error)
+                            : Paint::stampImpactPaint(g_ctx->scene, config, error);
+#ifndef RT_PLAYER
+    if (ok && prepare) {
+        ProjectManager::getInstance().markModified();
+    }
+#endif
+    return ok ? Result::success() : Result::fail(error);
+}
+
 namespace {
 
 Paint::WetPaintSurfaceSettings toCore(const WetPaintSurfaceSettingsInfo& in) {

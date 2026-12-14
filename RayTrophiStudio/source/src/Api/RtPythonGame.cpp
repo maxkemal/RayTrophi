@@ -295,7 +295,8 @@ void registerGameBindings(py::module_ &module) {
         },
         py::arg("operation") = "status", py::arg("config") = py::dict(),
         "Effect presets: status, configure {effects} (Studio, Playtest stopped), "
-        "play {preset, position?, normal?, target?}, stop (ends light pulses).");
+        "play {preset, position?, normal?, target?}, stop (pulses and VFX), "
+        "preview {action: vfx.spawn}, stop_preview. status.vfx reports instances and GPU bytes.");
     game.def(
         "pools",
         [](const std::string &operation, const py::dict &config) {
@@ -316,6 +317,16 @@ void registerGameBindings(py::module_ &module) {
         },
         py::arg("operation") = "status", py::arg("config") = py::dict(),
         "Combat loop (game.combat): status, fire_now {npc}, reset {seed?}.");
+    game.def(
+        "dynamic_textures",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameDynamicTexturesCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Dynamic emission displays: status, get_authored, configure {items} "
+        "(replace all items in Studio with Playtest stopped).");
     game.def(
         "hazards",
         [](const std::string &operation, const py::dict &config) {
@@ -351,7 +362,8 @@ void registerGameBindings(py::module_ &module) {
             return toPython(output);
         },
         py::arg("config") = py::dict(),
-        "Query terrain/fluid surface properties (height, material_tag, friction, wetness, ice, snow, flow).");
+        "Query terrain and contact. Pass position [x,y,z] and optional actor for a floor, "
+        "weather and sound tag at the feet, or x,z for terrain.");
     game.def(
         "runtime_tier",
         [](const py::dict &config) {

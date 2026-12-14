@@ -1,5 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
+#include "WeatherSurfaceFlow.glsl"
 // GPU wet paint (docs/dev/PLAYER_GAME_PAINT_ROOM.md step 3, section 5.3).
 //
 // The CPU model is MeshPaintAdapter::noteWetDab / tickWetPaint. This kernel
@@ -97,6 +98,7 @@ const uint PICTURE_PLANE_BIT = 8u;
 // renderer composites it over the material's tiled base texture. The base
 // plane's rgb is only the pickup colour then, its alpha is 0.
 const uint SURFACE_OVERLAY = 32u;
+const uint SURFACE_IMPACT = 64u;
 
 struct Surface {
     uint width; uint height; uint page_offset; uint tile_offset;
@@ -616,6 +618,10 @@ float buildPaintHeight(float current, float ceiling, float load) {
     return current + max(ceiling - current, 0.0) * clamp(load, 0.0, 0.30);
 }
 
+uint surfaceOutput(Surface s, uint ti, vec4 layer, float revealed);
+void markDirty(Tile t);
+
+#include "paint_impact_profiles.glsl"
 void stampTile(uint tile_index) {
     uint count = pc.source_count;
     const bool splat = pc.source_kind == SOURCE_EVENTS;
@@ -627,6 +633,11 @@ void stampTile(uint tile_index) {
 
     Tile t = tiles[tile_index];
     if (t.valid_texels == 0u) return;
+    Surface s = surfaces[t.surface];
+    bool impact = (s.flags & SURFACE_IMPACT) != 0u;
+    uint profile = impactProfile(s);
+    bool wetImpact = impact && profile == 0u && s.wetness > 0.0 && s.runoff > 0.0;
+    if (impact && splat) return;
     uint lid = gl_LocalInvocationIndex;
 
     if (lid == 0u) { s_count = 0u; s_flag = 0u; }
@@ -635,7 +646,12 @@ void stampTile(uint tile_index) {
         uint idx = base + lid;
         if (idx < count) {
             vec3 p; float r;
-            if (sourceCullAt(idx, p, r)) {
+            bool on_surface = splat;
+            if (!splat) {
+                float target = dabs[idx].normal_facing.w;
+                on_surface = impact ? target == float(t.surface + 2u) : target < 2.0;
+            }
+            if (on_surface && sourceCullAt(idx, p, r)) {
                 vec3 d = max(t.bmin.xyz - p, vec3(0.0)) + max(p - t.bmax.xyz, vec3(0.0));
                 if (dot(d, d) <= r * r) {
                     uint slot = atomicAdd(s_count, 1u);
@@ -650,7 +666,6 @@ void stampTile(uint tile_index) {
         atomicAdd(stats[t.surface * STATS_STRIDE + ST_SOURCES_DROPPED], s_count - MAX_TILE_SOURCES);
     }
     if (listed == 0u) return;
-    Surface s = surfaces[t.surface];
 
     // The stroke terms of the CPU Wet/Oil brush (scene_ui_modifiers.cpp) at the
     // start of a stroke: loaded paint = the splat colour, load = paint_load.
@@ -707,15 +722,47 @@ void stampTile(uint tile_index) {
                         tn = octDecode(flow_normal[ti].w);
                         tn_loaded = true;
                     }
-                    if (dot(tn, nf.xyz) < pc.facing_min) continue;
+                    if (impact) {
+                        if (dot(tn, nf.xyz) < 0.3 || abs(dot(dv, nf.xyz)) > pr.w * 0.3) continue;
+                    } else if (dot(tn, nf.xyz) < pc.facing_min) continue;
                 }
                 vec4 ca = s_col_amt[j];
-                float activation = clamp(clamp(ca.a, 0.0, 1.0) * surf_act_scale, 0.0, 1.0);
+                float activation = clamp(ca.a * (impact ? 1.0 : surf_act_scale), 0.0, 1.0);
                 if (activation <= 0.001) continue;
+                if (profile != 0u) {
+                    ImpactStamp mark = profileStamp(profile, dv, pr.xyz, nf.xyz, pr.w, ca.rgb,
+                                                    unpackColor(base_color[ti]).rgb);
+                    float alpha = activation * mark.coverage;
+                    if (alpha <= 0.001) continue;
+                    if (!hit) {
+                        st = state[ti];
+                        px = unpackColor(color[ti]);
+                        hit = true;
+                    }
+                    st.z = clamp(st.z + activation * mark.relief, -0.92, 0.38);
+                    float keep = px.a / 255.0 * (1.0 - alpha);
+                    px = vec4((mark.pigment * alpha + px.rgb * keep) / (alpha + keep),
+                              (alpha + keep) * 255.0);
+                    continue;
+                }
                 float drop_load = 1.0;
                 float weight = splat
                     ? eventSplatWeightBatch(j, dv, surf_falloff, drop_load)
                     : brushWeight(sqrt(d2) / pr.w, 2.0, surf_falloff);
+                if (wetImpact) {
+                    // Uneven pools feed individual rivulets during the wet tick.
+                    vec3 axis = abs(nf.y) > .95 ? vec3(1,0,0) : vec3(0,1,0);
+                    vec3 side = normalize(cross(axis, nf.xyz));
+                    vec2 q = vec2(dot(dv, side), dot(dv, cross(nf.xyz, side))) / pr.w;
+                    uvec3 seed = floatBitsToUint(pr.xyz);
+                    float angle = atan(q.y + 1e-6, q.x) + 6.2831853 * impactNoise(seed);
+                    float edge = .58 + .105 * sin(5.0 * angle) + .07 * sin(9.0 * angle);
+                    float beads = impactNoise(uvec3(floor((dv / pr.w + 1.0) * 16.0)) ^ seed);
+                    float radial = length(q);
+                    weight = 1.0 - smoothstep(edge - .2, edge + .08 * beads, radial);
+                    weight = max(weight, .74 * smoothstep(.93, .99, beads)
+                                         * (1.0 - smoothstep(.76, .98, radial)));
+                }
                 if (!(weight > 0.001) || isinf(weight)) continue;   // also skips NaN
                 float wet_add = min(weight * activation * drop_load, 1.0);
                 if (wet_add <= 0.001) continue;
@@ -732,7 +779,10 @@ void stampTile(uint tile_index) {
                     hit = true;
                 }
                 float pigment_add = wet_add * deposited;
-                st.x = clamp(st.x + wet_add * (0.18 + deposited * 0.82), 0.0, 1.0);
+                if (!impact || wetImpact) {
+                    float water = wet_add * (0.18 + deposited * 0.82);
+                    st.x = clamp(st.x + water * (wetImpact ? wetness : 1.0), 0.0, 1.0);
+                }
                 st.y = clamp(st.y + pigment_add, 0.0, 1.0);
                 if (deposit_height) {
                     st.z = buildPaintHeight(st.z, height_ceiling, pigment_add);
@@ -759,6 +809,7 @@ void stampTile(uint tile_index) {
             if (hit) {
                 state[ti] = cleanState(st);
                 color[ti] = packColor(px);
+                if (impact) out_color[ti] = surfaceOutput(s, ti, px, st.w);
                 touched_mask |= (1u << k);
             }
         }
@@ -770,7 +821,12 @@ void stampTile(uint tile_index) {
     barrier();
     if (lid == 0u && s_flag > 0u) {
         atomicAdd(stats[t.surface * STATS_STRIDE + ST_STAMPED_TEXELS], s_flag);
-        tile_flags[2u * tile_index] = 1u;
+        if (impact) {
+            markDirty(t);
+        }
+        if (!impact || wetImpact) {
+            tile_flags[2u * tile_index] = 1u;
+        }
         // Stamps write colour/state directly, before the step's RESOLVE
         // compares old with new: without this a fresh splat on a still tile
         // would never get its roughness/normal planes.
@@ -825,17 +881,16 @@ FlowEval evalFlow(Surface s, int px, int py, bool oil) {
     float flow_len = length(fl.xy);
     f.has_downhill = flow_len > 1e-6 && fl.z > 0.0;
     if (f.has_downhill) {
-        float effective_slope = max(0.18, fl.z);
         float metric = clamp(1.0 + log(1.0 + max(0.0, flow_len)) * 0.85, 1.0, 4.0);
         f.dir = fl.xy / flow_len;
-        f.flow_scale = min(6.0, s.runoff * effective_slope * metric * max(f.wet, 0.05) * pc.dt * 60.0 * 1.65);
+        f.flow_scale = surfaceFlowScale(s.runoff, fl.z, metric, f.wet, pc.dt);
         if (f.flow_scale > 0.001) {
             f.advected_src = vec2(px, py) - f.dir * f.flow_scale;
             vec3 adv = sampleStateXYZ(s, f.advected_src.x, f.advected_src.y);
             f.advected_wet = adv.x;
             f.advected_pigment = adv.y;
             f.advected_thickness = adv.z;
-            f.runoff_alpha = clamp(f.flow_scale * (0.26 + (metric - 1.0) * 0.12), 0.0, 1.0);
+            f.runoff_alpha = surfaceFlowAlpha(f.flow_scale, metric);
             float drip_bias = clamp(f.advected_wet - f.wet * 0.25, 0.0, 1.0);
             f.drip_head_alpha = clamp(f.runoff_alpha * s.drip_head * (0.35 + drip_bias), 0.0, 1.0);
         }
@@ -860,11 +915,10 @@ bool candTargetsTexel(Surface s, ivec2 cand, ivec2 target) {
     float flow_len = length(fl.xy);
     if (flow_len <= 1e-6 || fl.z <= 0.0) return false;
     float wet = state[ti].x;
-    float effective_slope = max(0.18, fl.z);
     float metric = clamp(1.0 + log(1.0 + max(0.0, flow_len)) * 0.85, 1.0, 4.0);
-    float flow_scale = min(6.0, s.runoff * effective_slope * metric * max(wet, 0.05) * pc.dt * 60.0 * 1.65);
+    float flow_scale = surfaceFlowScale(s.runoff, fl.z, metric, wet, pc.dt);
     if (flow_scale <= 0.02) return false;
-    float runoff_alpha = clamp(flow_scale * (0.26 + (metric - 1.0) * 0.12), 0.0, 1.0);
+    float runoff_alpha = surfaceFlowAlpha(flow_scale, metric);
     if (runoff_alpha <= 0.01) return false;
     float trail = min(s.brush_radius_px * 0.6 + 2.0,
                       max(flow_scale * 0.95, s.brush_radius_px * clamp(wet, 0.15, 1.0) * 0.22));

@@ -91,6 +91,7 @@
 #include "RtPythonParticle.h"
 #include "RtPythonPaintWet.h"
 #include "RtPythonBodyPose.h"
+#include "RtPythonPhysicalAnimation.h"
 #include "RtPythonExternalBody.h"
 #include "RtPythonGame.h"
 #include "RtPythonKinematicCollider.h"
@@ -5239,6 +5240,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
 
     py::module_ anim = module.def_submodule("anim", "Keyframe animation (transform tracks)");
     registerClipBindingPython(anim);
+    rtpy::registerPhysicalAnimationBindings(anim);
     anim.def("insert_key", [](const std::string& object_name, const std::string& channel,
                               int frame, const py::handle& value) {
         requireResult(rtapi::insertKeyframe(object_name, channel, frame, vec3FromPython(value)));

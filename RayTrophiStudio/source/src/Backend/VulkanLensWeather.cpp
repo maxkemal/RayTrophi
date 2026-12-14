@@ -1,5 +1,6 @@
 #include "Backend/VulkanBackend.h"
 #include "Camera.h"
+#include "Atmosphere/SurfaceShelter.h"
 #include "Atmosphere/AtmosphereClouds.h"
 #include "Atmosphere/AtmosphereClimate.h"
 #include <algorithm>
@@ -82,6 +83,10 @@ float fieldFloat(uint16_t value) {
         std::ldexp(float(1024u + fraction), int(exponent) - 25);
     return (value & 0x8000u) ? -result : result;
 }
+
+bool lensUnderRoof(int slot, const Vec3& position) {
+    return atmosphere::CloudShelter::fromMaterial(slot).covered(position);
+}
 } // namespace
 
 struct VulkanDevice::LensWeatherResources {
@@ -99,6 +104,8 @@ struct VulkanDevice::LensWeatherResources {
     std::array<float, 3> temperatureProfile{};
     bool cleared = false;
     bool attempted = false;
+    bool sheltered = false;
+    std::string shaderDirectory;
 };
 
 void VulkanDevice::destroyLensWeather() {
@@ -236,15 +243,17 @@ VkDescriptorSetLayout VulkanDevice::lensWeatherLayout() {
 }
 
 bool VulkanDevice::loadLensWeatherPipelines(const std::string& directory) {
-#ifdef RT_PLAYER
-    if (!m_lensWeatherCamera.settings.enabled) {
-        return false;
-    }
-#endif
+    // The post pass always needs the descriptor layout, even with dry glass.
     if (!ensureLensWeatherLayout()) {
         return false;
     }
     auto& r = *m_lensWeather;
+#ifdef RT_PLAYER
+    if (!m_lensWeatherCamera.settings.enabled) {
+        r.shaderDirectory = directory;
+        return false;
+    }
+#endif
     if (!r.attempted) {
         r.attempted = true;
         pipeline(m_device, r.layout, loadShader(directory + "/lens_water_sim.spv"), r.simulation);
@@ -262,6 +271,7 @@ void VulkanDevice::noteLensWeatherEnvironment(const atmosphere::CloudState& clou
     atmosphere::cloudsToJson(clouds, environment);
     environment["surface_wind_source"] = {wind.x, wind.y, wind.z};
     auto& r = *m_lensWeather;
+    r.sheltered = lensUnderRoof(clouds.shelter_material_id, m_lensWeatherCamera.origin);
     if (r.environment != environment) {
         r.environment = std::move(environment);
         ++r.environmentRevision;
@@ -289,6 +299,10 @@ void VulkanDevice::recordLensWeather(VkCommandBuffer cmd, VkPipelineLayout postL
     auto& r = *m_lensWeather;
     const auto& camera = m_lensWeatherCamera;
     const auto& settings = camera.settings;
+    // Camera switches, script and UI all converge here on the rendering thread.
+    if (settings.enabled && !r.attempted && !r.shaderDirectory.empty()) {
+        loadLensWeatherPipelines(r.shaderDirectory);
+    }
     const bool enabled = settings.enabled && r.simulation && r.draw;
     if (enabled) {
         barrier(cmd, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT,
@@ -315,6 +329,10 @@ void VulkanDevice::recordLensWeather(VkCommandBuffer cmd, VkPipelineLayout postL
         vector(push.originTime, camera.origin);
         push.up[3] = settings.hood_deg > 0 ?
             std::cos(settings.hood_deg * 0.01745329252f) : -1.0f;
+        if (r.sheltered) {
+            // Reject every incidence cosine, but keep simulating existing water.
+            push.up[3] = 2.0f;
+        }
         push.originTime[3] = m_lensTime;
         push.windGlass[0] = m_lensWind[0];
         push.windGlass[1] = m_lensWind[1];
@@ -449,6 +467,7 @@ nlohmann::json VulkanDevice::sampleLensWeather() {
         m_lensTime * 60.0f + 0.0001f, 0.0f, 5184000.0f));
     return {{"enabled", m_lensWeatherCamera.settings.enabled}, {"resources_ready", resources},
         {"pipelines_ready", pipelines}, {"initialized", header.meta[2] != 0},
+        {"sheltered", resources && m_lensWeather->sheltered},
         {"state_matches_camera", header.meta[3] == expectedKey}, {"capacity", 256}, {"history_steps", 601},
         {"step_seconds", 1.0 / 60}, {"step", header.meta[0]},
         {"drop_count", header.meta[1]}, {"impact_rate_per_s", header.stats[0]},

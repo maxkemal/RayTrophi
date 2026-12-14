@@ -1,0 +1,53 @@
+{
+  "id": "rt_thunder_08_deep",
+  "name": "Alçak uğultu",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "08_deep.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "far",
+    "deep"
+  ],
+  "duration": 16.2,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_03_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_04_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_06_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "bc8b26cafb898c835bbb3e4e0938330d3c831d008025244f24884e630c0ba6fe"
+}

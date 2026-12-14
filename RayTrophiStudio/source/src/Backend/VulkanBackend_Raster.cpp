@@ -1241,6 +1241,7 @@ void VulkanBackendAdapter::buildRasterGeometryImpl(const std::vector<std::shared
                         inst.scale.z == 0.0f;
                     ri.mask = zeroScale ? 0 : 0xFF;
                     ri.simPoolSlot = group.transient;
+                    ri.shadowWind = !group.transient && group.wind_settings.enabled;
                     ri.scatterGroupId = group.id;
                     if (group.point_sphere_mode || !group.point_sphere_ids.empty()) {
                         ri.objectRandom =

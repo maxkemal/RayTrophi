@@ -260,6 +260,12 @@ void choosePreset(const char* preset, const char* name) {
                              kind == "wind" ? 220 : 330;
     state.recipe = {{"mode", "synth"}, {"preset", preset},
         {"frequency_hz", frequency}, {"decay_seconds", kind == "wood" ? 0.15 : 0.8}};
+    if (const auto* spec = audio::weather::find(kind)) {
+        state.recipe["duration_seconds"] = spec->duration;
+        state.recipe["frequency_hz"] = spec->frequency;
+        state.recipe["decay_seconds"] = spec->decay;
+        state.recipe["noise_mix"] = .5;
+    }
     std::snprintf(state.name, sizeof(state.name), "%s", name);
     state.dirty = true;
     state.original = false;
@@ -648,7 +654,7 @@ static void drawSoundDesignControls(UIContext& ctx, bool primary = false) {
             }
             if (ImGui::CollapsingHeader("Generator details")) {
                 const auto catalogue = ctx.scene.audio->invoke("synth_presets", json::object());
-                const auto preset = state.recipe.value("preset", "metal");
+                auto preset = state.recipe.value("preset", "metal");
                 const bool layered = !state.recipe.value("layers", json::array()).empty();
                 ImGui::BeginDisabled(layered);
                 if (ImGui::BeginCombo(property("Character").c_str(), preset.c_str())) {
@@ -657,21 +663,28 @@ static void drawSoundDesignControls(UIContext& ctx, bool primary = false) {
                                               entry.at("id").get<std::string>() == preset)) {
                             choosePreset(entry.at("id").get<std::string>().c_str(),
                                          entry.at("name").get<std::string>().c_str());
+                            preset = state.recipe.at("preset").get<std::string>();
                             finished = true;
                         }
                     }
                     ImGui::EndCombo();
                 }
                 ImGui::EndDisabled();
-                finished |= slider("duration_seconds", "Duration (s)", 2, 0.05f,
-                    static_cast<float>(audio::designMaxSeconds));
+                const auto* spec = audio::weather::find(preset);
+                const float weatherMax = static_cast<float>(audio::weather::maxSeconds);
+                finished |= slider("duration_seconds", "Duration (s)",
+                    spec ? spec->duration : 2, 0.05f,
+                    spec ? weatherMax : static_cast<float>(audio::designMaxSeconds));
                 ImGui::BeginDisabled(layered);
-                finished |= slider("frequency_hz", "Body frequency (Hz)", 330, 20, 4000, "%.0f", true);
+                finished |= slider("frequency_hz", "Body frequency (Hz)",
+                    spec ? spec->frequency : 330, 20, 4000, "%.0f", true);
                 ImGui::EndDisabled();
-                finished |= slider("decay_seconds", "Decay / damping (s)", 0.8, 0.01f, 10, "%.3f", true);
+                finished |= slider("decay_seconds", "Decay / damping (s)",
+                    spec ? spec->decay : 0.8, 0.01f, spec ? weatherMax : 10, "%.3f", true);
                 ImGui::BeginDisabled(layered);
                 finished |= slider("brightness", "Brightness", 0.5, 0, 1);
-                finished |= slider("noise_mix", "Noise / texture", preset == "wind" ? 1 : 0.15, 0, 1);
+                finished |= slider("noise_mix", "Noise / texture",
+                    spec ? .5 : (preset == "wind" ? 1 : 0.15), 0, 1);
                 ImGui::EndDisabled();
                 if (ImGui::CollapsingHeader("Envelope")) {
                     finished |= slider("attack_seconds", "Attack (s)", 0.003, 0.001f, 5, "%.3f", true);

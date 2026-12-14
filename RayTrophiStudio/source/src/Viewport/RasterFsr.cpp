@@ -1,4 +1,5 @@
 #include "Backend/VulkanViewportBackend.h"
+#include "Game/TransientVfx.h"
 
 #include "Viewport/RasterImageBarrier.h"
 #include "Viewport/ViewportPipelineCache.h"
@@ -565,6 +566,9 @@ void VulkanViewportBackend::invalidateRasterFsrHistory() {
 }
 
 bool VulkanViewportBackend::rasterTaaPending() const {
+    if (Game::TransientVfx::pending()) {
+        return true;
+    }
     if (m_viewportMode == ViewportMode::MaterialPreview && m_rasterFsr.active()) {
         return m_rasterFsrSamples < m_taaTargetSamples;
     }

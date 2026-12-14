@@ -2,6 +2,8 @@
 #define NOMINMAX
 #endif
 #include "Audio/AudioSynthesis.h"
+#include "AudioWeatherSynthesis.h"
+#include "AudioStepSynthesis.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -43,7 +45,7 @@ void word(std::ofstream& stream, std::uint32_t value, unsigned bytes) {
         stream.put(static_cast<char>((value >> (index * 8)) & 255));
     }
 }
-enum class Voice { Tone, Wind, Metal, Wood, Balloon, Latch, Chime, PulseTransient };
+enum class Voice { Tone, Wind, Metal, Wood, Balloon, Latch, Chime, PulseTransient, Weather, Step };
 
 struct Preset {
     const char* id;
@@ -53,6 +55,7 @@ struct Preset {
     double frequency;
     double decay;
     double listed_decay;
+    step::Surface surface = step::Surface::Ground;
 };
 
 constexpr Preset presets[] = {
@@ -64,10 +67,24 @@ constexpr Preset presets[] = {
     {"door_latch", "Door latch", Voice::Latch, .2, 295, .053, .053},
     {"zone_chime", "Zone chime", Voice::Chime, .36, 495, .095, .095},
     {"pulse_transient", "Pulse transient", Voice::PulseTransient, .20, 155, .052, .052},
+    {"step_ground", "Step on soil", Voice::Step, .24, 91, .047, .047},
+    {"step_grass", "Step on grass", Voice::Step, .24, 78, .070, .070, step::Surface::Grass},
+    {"step_rock", "Step on gravel", Voice::Step, .24, 134, .048, .048, step::Surface::Rock},
+    {"step_mud", "Step in mud", Voice::Step, .24, 72, .077, .077, step::Surface::Mud},
+    {"step_ice", "Step on ice", Voice::Step, .24, 205, .034, .034, step::Surface::Ice},
+    {"step_snow", "Step in snow", Voice::Step, .24, 83, .081, .081, step::Surface::Snow},
+    {"step_snow_packed", "Step on packed snow", Voice::Step, .24, 112, .048, .048,
+     step::Surface::Packed},
+    {"step_water", "Step in a puddle", Voice::Step, .24, 105, .075, .075, step::Surface::Water},
+    {"step_wood", "Step on wood", Voice::Step, .24, 131, .053, .053, step::Surface::Wood},
+    {"step_metal", "Step on metal", Voice::Step, .24, 170, .069, .069, step::Surface::Metal},
+    {"step_concrete", "Step on concrete", Voice::Step, .24, 110, .037, .037,
+     step::Surface::Concrete},
+    {"step_wet", "Step on wet ground", Voice::Step, .24, 101, .051, .051, step::Surface::Wet},
 };
 
 struct Recipe {
-    const Preset& preset;
+    Preset preset;
     double duration;
     double frequency;
     double decay;
@@ -88,13 +105,19 @@ Recipe parseRecipe(const json& params, bool allowPath) {
     const std::string name = params.value("preset", std::string("metal"));
     const auto* preset = std::find_if(std::begin(presets), std::end(presets),
         [&](const Preset& value) { return value.id == name; });
-    require(preset != std::end(presets), "Unknown synthesis preset");
+    const auto* atmosphere = weather::find(name);
+    require(atmosphere || preset != std::end(presets), "Unknown synthesis preset");
+    const auto selected = atmosphere
+        ? Preset{atmosphere->id, atmosphere->name, Voice::Weather, atmosphere->duration,
+                 atmosphere->frequency, atmosphere->decay, atmosphere->decay}
+        : *preset;
+    const double limit = atmosphere ? weather::maxSeconds : 10;
     if (params.contains("seed")) {
         require(params.at("seed").is_number_integer(), "Synthesis seed must be an integer");
     }
-    return {*preset, number(params, "duration_seconds", preset->duration, .05, 10),
-        number(params, "frequency_hz", preset->frequency, 20, 4000),
-        number(params, "decay_seconds", preset->decay, .01, 10),
+    return {selected, number(params, "duration_seconds", selected.duration, .05, limit),
+        number(params, "frequency_hz", selected.frequency, 20, 4000),
+        number(params, "decay_seconds", selected.decay, .01, limit),
         number(params, "brightness", .5, 0, 1), number(params, "gain", .5, 0, 1),
         static_cast<std::uint32_t>(number(params, "seed", 1, 0, 4294967295.0))};
 }
@@ -130,6 +153,12 @@ AudioPcm render(const Recipe& recipe, double* rms = nullptr) {
     const double body = .55 + .14 * nextNoise(variation);
     const double alpha = 1 - std::exp(-2 * pi * (80 + recipe.brightness * 6000) / rate);
     double filtered = 0, peak = 0;
+    weather::Generator generator;
+    step::Generator foot;
+    if (const auto* spec = weather::find(recipe.preset.id)) {
+        generator.init(*spec, rate, recipe.duration, recipe.frequency, recipe.decay,
+                       recipe.brightness, recipe.seed);
+    }
     for (std::uint32_t frame = 0; frame < frames; ++frame) {
         const double time = static_cast<double>(frame) / rate;
         const double noise = nextNoise(random);
@@ -137,6 +166,14 @@ AudioPcm render(const Recipe& recipe, double* rms = nullptr) {
         filtered += alpha * (noise - filtered);
         double value = 0, attack = .003;
         switch (recipe.preset.voice) {
+        case Voice::Step:
+            attack = .0018;
+            value = foot.sample(recipe.preset.surface, time, rate, recipe.frequency * detune,
+                                recipe.decay, recipe.brightness, timing, noise, filtered);
+            break;
+        case Voice::Weather:
+            value = generator.process(time, .5);
+            break;
         case Voice::Tone:
             value = std::sin(2 * pi * recipe.frequency * time);
             break;
@@ -194,8 +231,10 @@ AudioPcm render(const Recipe& recipe, double* rms = nullptr) {
             break;
         }
         }
+        const double release = recipe.preset.voice == Voice::Weather
+            ? std::min(.65, recipe.duration * .18) : .02;
         const double envelope = std::min(1.0, time / attack) *
-            std::min(1.0, static_cast<double>(frames - 1 - frame) / (rate * .02));
+            std::min(1.0, static_cast<double>(frames - 1 - frame) / (rate * release));
         pcm.samples[frame] = static_cast<float>(value * envelope);
         peak = std::max(peak, std::abs(static_cast<double>(pcm.samples[frame])));
     }
@@ -222,6 +261,12 @@ json synthesisPresets() {
         if (preset.duration != 2) {
             entries.back()["duration_seconds"] = preset.duration;
         }
+    }
+    for (const auto& preset : weather::presets) {
+        entries.push_back({{"id", preset.id}, {"name", preset.name},
+            {"frequency_hz", preset.frequency}, {"decay_seconds", preset.decay},
+            {"duration_seconds", preset.duration}, {"max_duration_seconds", weather::maxSeconds},
+            {"max_decay_seconds", weather::maxSeconds}});
     }
     return {{"version", 1}, {"sample_rate", rate}, {"channels", 1}, {"presets", std::move(entries)}};
 }

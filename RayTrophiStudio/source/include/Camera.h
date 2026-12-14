@@ -69,6 +69,7 @@ public:
     bool depth_of_field = false;
 
     float focus_dist = 10.0f;
+    float dof_near_sharp_m = 0.0f;
     Vec3 origin;
     Vec3 u, v, w;
     Vec3 lookfrom;

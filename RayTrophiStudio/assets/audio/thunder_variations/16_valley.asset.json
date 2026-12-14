@@ -1,0 +1,53 @@
+{
+  "id": "rt_thunder_16_valley",
+  "name": "Dar geçit",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "16_valley.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "far",
+    "valley"
+  ],
+  "duration": 12.6,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://sfxmint.com/sounds/ambience-thunder-02",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "thunder_02_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_03_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_04_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_06_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "359d298fba380a333e32b800cddfd73c1121a7534f70a5dd93ff320c7a5f35d1"
+}

@@ -1,10 +1,22 @@
 #pragma once
 
+#include "Core/FireMode.h"
 #include "Core/PlayerCharacterController.h"
 #include "UI/AuthoringKit.h"
 #include "imgui.h"
 
 namespace GameDesignUI {
+
+inline void drawFireMode(AppRuntime::FireConfig& fire) {
+    UI::Authoring::checkboxRow("fire_auto", "Automatic by default", &fire.automatic);
+    UI::Authoring::textRow("fire_mode_var", "Fire mode variable", fire.mode_var, "Optional",
+                          {.tooltip = "Scene boolean. True repeats while held; false fires once "
+                                      "per press. Bind an Input Map action to var.toggle to let "
+                                      "the player choose."});
+    if (!AppRuntime::FireMode::validVariable(fire.mode_var)) {
+        ImGui::TextWrapped("Use up to 128 letters, digits, dots, underscores, or hyphens.");
+    }
+}
 
 // Fire cost: spends a named entity resource per shot. The resource itself (current/max) is
 // authored in Entity Components -> Resources; reloading is a rule (character.reload ->

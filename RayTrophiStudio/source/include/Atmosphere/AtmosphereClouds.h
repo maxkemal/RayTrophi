@@ -354,6 +354,9 @@ struct CloudState {
     // a flash and the rain it lights are seen by the same camera.
     float shutter_s = 1.0f / 30.0f;
 
+    // Scene-local material carrying a baked overhead height field. -1 disables it.
+    int shelter_material_id = -1;
+
     bool anyEnabled() const;
 };
 

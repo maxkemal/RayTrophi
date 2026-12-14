@@ -23,6 +23,7 @@
 #include "Atmosphere/LightningStrike.h"
 #include "Backend/VulkanBackend.h"
 #include "ProjectManager.h"
+#include "MaterialManager.h"
 #include "json.hpp"
 
 #include <algorithm>
@@ -132,6 +133,13 @@ Result setCloudsJson(const std::string& patch_json) {
     atmosphere::CloudState next;
     std::string error;
     if (!atmosphere::cloudsFromJson(cur, next, &error)) return Result::fail(error);
+    if (patch.contains("shelter_material_id") && next.shelter_material_id >= 0) {
+        const auto& materials = MaterialManager::getInstance().getAllMaterials();
+        const auto slot = static_cast<std::size_t>(next.shelter_material_id);
+        if (slot >= materials.size() || !materials[slot]) {
+            return Result::fail("shelter_material_id does not reference a scene material");
+        }
+    }
     if (freeze) {
         const World& world = g_ctx->renderer.world;
         atmosphere::freezeStormCells(next, world.getCloudTime(), world.cloudWindVelocity());
@@ -153,6 +161,7 @@ Result applyCloudPreset(const std::string& name) {
     preset.quality = g_ctx->renderer.world.getClouds().quality;
     preset.material = g_ctx->renderer.world.getClouds().material;
     preset.raster_dome_enabled = g_ctx->renderer.world.getClouds().raster_dome_enabled;
+    preset.shelter_material_id = g_ctx->renderer.world.getClouds().shelter_material_id;
     return commit(preset);
 }
 

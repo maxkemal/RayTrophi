@@ -183,6 +183,14 @@ bool parseMaterialParam(const std::string& name, MaterialParamKind& out, bool& i
     if (name == "dust_color_a") { out = MaterialParamKind::DustColorA; is_color = true; return true; }
     if (name == "dust_color_b") { out = MaterialParamKind::DustColorB; is_color = true; return true; }
     if (name == "shard_shape") { out = MaterialParamKind::ShardShape; return true; }
+    if (name == "micro_detail_strength") {
+        out = MaterialParamKind::MicroDetailStrength;
+        return true;
+    }
+    if (name == "micro_detail_scale") {
+        out = MaterialParamKind::MicroDetailScale;
+        return true;
+    }
     if (name == "uv_scale_x") { out = MaterialParamKind::UvScaleX; return true; }
     if (name == "uv_scale_y") { out = MaterialParamKind::UvScaleY; return true; }
     if (name == "uv_offset_x") { out = MaterialParamKind::UvOffsetX; return true; }
@@ -233,6 +241,12 @@ MaterialValue readMaterialValue(const PrincipledBSDF& material, MaterialParamKin
         case MaterialParamKind::DustColorA:          value.color  = material.getDustColorA(); break;
         case MaterialParamKind::DustColorB:          value.color  = material.getDustColorB(); break;
         case MaterialParamKind::ShardShape:          value.scalar = static_cast<float>(material.getShardShape()); break;
+        case MaterialParamKind::MicroDetailStrength:
+            value.scalar = material.micro_detail_strength;
+            break;
+        case MaterialParamKind::MicroDetailScale:
+            value.scalar = material.micro_detail_scale;
+            break;
         case MaterialParamKind::UvScaleX:            value.scalar = material.textureTransform.scale.u; break;
         case MaterialParamKind::UvScaleY:            value.scalar = material.textureTransform.scale.v; break;
         case MaterialParamKind::UvOffsetX:           value.scalar = material.textureTransform.translation.u; break;
@@ -281,6 +295,12 @@ void writeMaterialValue(PrincipledBSDF& material, MaterialParamKind kind, const 
         // No setter to route through: textureTransform is a plain public struct
         // on PrincipledBSDF. The snapshot->GPU push at the end of this function
         // is what makes the edit reach the renderer, so these need nothing more.
+        case MaterialParamKind::MicroDetailStrength:
+            material.micro_detail_strength = value.scalar;
+            break;
+        case MaterialParamKind::MicroDetailScale:
+            material.micro_detail_scale = value.scalar;
+            break;
         case MaterialParamKind::UvScaleX:            material.textureTransform.scale.u = value.scalar; break;
         case MaterialParamKind::UvScaleY:            material.textureTransform.scale.v = value.scalar; break;
         case MaterialParamKind::UvOffsetX:           material.textureTransform.translation.u = value.scalar; break;
@@ -309,7 +329,12 @@ Result validateMaterialParamValue(MaterialParamKind kind, bool is_color, const M
     }
     if (!std::isfinite(value.scalar)) return Result::fail("value must be finite");
     if (kind == MaterialParamKind::AlphaCutout && !MaterialCoverage::validCutoutValue(value.scalar)) return Result::fail("alpha_cutout must be 0 (legacy) or 1 (cutout)");
+    if (kind == MaterialParamKind::MicroDetailScale &&
+        (value.scalar < 0.1f || value.scalar > 10.0f)) {
+        return Result::fail("micro_detail_scale must be in the range [0.1, 10]");
+    }
     const bool unit_range = kind == MaterialParamKind::Roughness ||
+                            kind == MaterialParamKind::MicroDetailStrength ||
                             kind == MaterialParamKind::Metallic ||
                             kind == MaterialParamKind::Specular ||
                             kind == MaterialParamKind::Transmission ||

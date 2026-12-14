@@ -104,6 +104,9 @@ struct FluidCouplingComponent {
 
 struct FractureComponent {
     bool  breakable = false;
+    // Runtime snapshot only. A breakable actor may be driven by an NPC.
+    RigidBodyMotionType intact_motion = RigidBodyMotionType::Static;
+    bool intact_dynamic = false;
     // ★ METRES PER SECOND, not newton-seconds. The velocity change this group
     // can absorb before it comes apart; the impulse threshold is this times the
     // group's mass. Authored as a velocity because that is the quantity that
@@ -231,6 +234,28 @@ struct RigidBodyObject {
 
     // ---- runtime state (not serialized) ----
     bool broken = false;                                    // group has shattered (now dynamic)
+
+    void beginFracture() {
+        fracture->intact_motion = motion_type;
+        fracture->intact_dynamic = dynamic;
+        broken = true;
+        motion_type = RigidBodyMotionType::Dynamic;
+        dynamic = true;
+    }
+
+    RigidBodyMotionType authoredMotion() const {
+        return broken && fracture ? fracture->intact_motion : motion_type;
+    }
+
+    bool authoredDynamic() const {
+        return broken && fracture ? fracture->intact_dynamic : dynamic;
+    }
+
+    void restoreIntactMotion() {
+        motion_type = authoredMotion();
+        dynamic = authoredDynamic();
+        broken = false;
+    }
     Vec3 pending_launch_velocity = Vec3(0.0f, 0.0f, 0.0f);  // applied right after the post-break (re)create
     bool has_pending_launch = false;
     uint32_t handle = 0xffffffffu;    // JoltBodyHandle once created

@@ -359,6 +359,8 @@ public:
     // Returns false when no body is hit or the world is not initialized.
     bool raycast(const Vec3& origin, const Vec3& direction, float max_distance,
                  RaycastHit& out) const;
+    bool raycastIgnoring(const Vec3& origin, const Vec3& direction, float max_distance,
+                         JoltBodyHandle ignore, RaycastHit& out) const;
 
     // Sweeps a sphere along a world-space ray. This is intended for camera
     // probes and small gameplay actors; it reports the first blocking body.

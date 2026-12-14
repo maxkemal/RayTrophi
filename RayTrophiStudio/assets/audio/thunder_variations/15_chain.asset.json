@@ -1,0 +1,71 @@
+{
+  "id": "rt_thunder_15_chain",
+  "name": "Kesik sağanak",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "15_chain.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "near",
+    "chain"
+  ],
+  "duration": 13.7,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://sfxmint.com/sounds/ambience-thunder-08",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "thunder_08_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-08",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_01_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_02_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_03_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_04_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_06_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "e651b76172369470a8ced974ace1e862b14378460ffafd46f2a388c1fac19394"
+}

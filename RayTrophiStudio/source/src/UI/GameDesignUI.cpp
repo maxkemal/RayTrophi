@@ -19,6 +19,7 @@
 #include "UI/AudioSourceLabel.h"
 #include "UI/AuthoringKit.h"
 #include "UI/FirstPersonEffectsUI.h"
+#include "UI/TransientVfxUI.h"
 #include "UI/GameToolsUI.h"
 #include "UI/ModuleInspectorUI.h"
 #include "UIContext.h"
@@ -903,8 +904,7 @@ void drawPlayerController(const std::string &selected_object) {
          .unit = "m"});
     UI::Authoring::floatRow("fire_cooldown", "Fire cooldown", &draft.fire.cooldown_s,
                             0.01f, 0.0f, 10.0f, "%.2f", {.unit = "s"});
-    UI::Authoring::checkboxRow("fire_auto", "Automatic (hold to repeat)",
-                               &draft.fire.automatic);
+    drawFireMode(draft.fire);
     drawFireCost(draft.fire.cost);
     UI::Authoring::floatRow("aim_fov", "Aim FOV", &draft.aim.fov_deg, 0.5f, 0.0f,
                             150.0f, "%.1f",
@@ -1120,6 +1120,7 @@ void drawGameEffects() {
       if (ImGui::SmallButton("Remove")) {
         remove_at = static_cast<int>(i);
       }
+      dirty |= TransientVfxUI::draw(preset.actions[i]);
       if (inputMultilineString("##action_json", preset.actions[i],
                                ImGui::GetTextLineHeight() * 6.0f)) {
         dirty = true;
@@ -1141,6 +1142,7 @@ void drawGameEffects() {
       dirty = true;
     }
     ImGui::Separator();
+    dirty |= TransientVfxUI::add(preset.actions);
     if (ImGui::Button("Add action")) {
       preset.actions.push_back(
           "{\n  \"type\": \"light.pulse\",\n  \"lights\": \"\",\n  "
@@ -1157,6 +1159,9 @@ void drawGameEffects() {
   }
 
   ImGui::BeginDisabled(!dirty);
+  if (ImGui::Button("Discard preset edits")) {
+    loaded = nullptr;
+  }
   if (ImGui::Button("Apply")) {
     apply_error.clear();
     json built = json::object();

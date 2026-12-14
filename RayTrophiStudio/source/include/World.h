@@ -372,6 +372,9 @@ public:
     // Reset to default settings
     void reset();
 
+    // Optional authored Player sequence. The running clock never edits this document.
+    nlohmann::json atmosphere_playback;
+
     // Serialization
     void serialize(nlohmann::json& j) const;
     void deserialize(const nlohmann::json& j);

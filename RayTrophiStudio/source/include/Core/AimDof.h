@@ -27,6 +27,7 @@ struct AimDofConfig {
     float min_focus_dist = 0.5f;
     float max_focus_dist = 60.0f;
     float focus_smooth_s = 0.08f;
+    float near_sharp_m = 0.0f;
 };
 
 // Parses an optional `aim.dof` JSON object into `out`. Returns false and populates `error` on
@@ -60,6 +61,7 @@ private:
     bool base_dof_ = false;
     float base_aperture_ = 0.0f;
     float base_focus_dist_ = 10.0f;
+    float base_near_sharp_m_ = 0.0f;
     float current_focus_dist_ = 10.0f;
 };
 

@@ -1,0 +1,59 @@
+{
+  "id": "rt_thunder_12_distant",
+  "name": "Geçen fırtına",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "12_distant.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "far",
+    "distant"
+  ],
+  "duration": 27.6,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_01_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_02_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_03_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_04_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "8e5f8dbcb7f53007b2fa50e88fbb211d315e0499a1849493a0c9691ccb66737d"
+}

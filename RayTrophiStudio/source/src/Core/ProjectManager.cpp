@@ -1371,6 +1371,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   // The game design is project state: a queued document and the live paint
   // surfaces/demo of the previous project never survive into the next one.
   Game::resetGameDesign();
+  scene.keep_surface_paint_compute = false;
   Prefab::resetLinkedPrefabs();
   // Per-object camera/shadow flags are project state, keyed by object name.
   RayVisibility::clear();
@@ -6534,8 +6535,8 @@ json ProjectManager::serializeRigidBodies(const SceneData &scene) {
     b["enabled"] = rb.enabled;
     b["kind"] = bodyKindToString(rb.kind);
     b["render_writeback"] = rigidRenderWritebackToString(rb.render_writeback);
-    b["dynamic"] = rb.dynamic;
-    b["motion_type"] = rigidBodyMotionTypeToString(rb.motion_type);
+    b["dynamic"] = rb.authoredDynamic();
+    b["motion_type"] = rigidBodyMotionTypeToString(rb.authoredMotion());
     b["shape"] = rigidBodyShapeToString(rb.shape);
     b["mass"] = rb.mass;
     b["auto_mass_from_density"] = rb.auto_mass_from_density;
@@ -6736,7 +6737,7 @@ void ProjectManager::deserializeRigidBodies(const json &j, SceneData &scene) {
     rb.render_writeback = rigidRenderWritebackFromString(
         item.value("render_writeback", std::string("bake")));
     rb.motion_type = rigidBodyMotionTypeFromString(item.value(
-        "motion_type", std::string(rb.dynamic ? "Dynamic" : "Static")));
+        "motion_type", std::string(item.value("dynamic", rb.dynamic) ? "Dynamic" : "Static")));
     rb.dynamic = item.value(
         "dynamic", rb.motion_type != RayTrophiSim::RigidBodyMotionType::Static);
     rb.shape =

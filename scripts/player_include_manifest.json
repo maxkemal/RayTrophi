@@ -36,7 +36,8 @@
     "src/UI/GizmoOcclusion.cpp",
     "src/UI/SceneUIStateHost.cpp",
     "src/UI/ParticleBillboardBuilder.cpp",
-    "src/UI/PlayerOperator*"
+    "src/UI/PlayerOperator*",
+    "src/UI/PlayerAtmosphereUI.cpp"
   ],
   "exclude": [
     "src/Core/Main.cpp",

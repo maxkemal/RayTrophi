@@ -10,6 +10,7 @@
 #include "Core/AimDof.h"
 #include "Core/PlayerInputBindings.h"
 #include "Core/VirtualInputQueue.h"
+#include "Core/ViewModelPresentation.h"
 
 #include <SDL.h>
 #include <array>
@@ -76,6 +77,8 @@ struct ViewModelConfig {
     float fov_deg = 0.0f;                     // 0 = the camera FOV (zooms with aim); else fixed
     float depth_scale = 0.05f;                // 1 = true size and depth; smaller = nearer the eye
     std::string flash_object;                  // optional, a named view-model piece
+    ViewModelPresentation presentation;
+    ViewModelReticle reticle;
     float flash_duration_s = 0.075f;
     // Held-tool clearance (P2). A sphere cast from the steady eye along the view measures how
     // close a wall is; the held object then retracts toward the eye and tilts its muzzle up.
@@ -129,7 +132,8 @@ struct FireCost {
 struct FireConfig {
     float range = 0.0f;          // m; 0 = fire off
     float cooldown_s = 0.15f;    // min time between shots; a press inside it waits for it
-    bool automatic = false;      // held fire repeats every cooldown_s
+    bool automatic = false;      // default hold-to-repeat behavior
+    std::string mode_var;        // optional scene boolean overriding automatic
     FireCost cost;
 };
 
@@ -242,6 +246,7 @@ public:
     }
     std::string bodyName(uint32_t body) const;
     bool firstPerson() const { return config_.view == CharacterView::FirstPerson; }
+    Vec3 reticleOffset() const { return suspended_ ? Vec3(0.f) : reticle_offset_; }
     // Hosts lock the cursor (SDL relative mode) when this is true and the UI is free.
     bool wantsRelativeMouse() const {
         return config_.mouse_look_without_button || firstPerson();
@@ -322,8 +327,8 @@ private:
     bool aimHeld() const;
     void updateAim(float dt);
     bool applyAimFov(Camera& camera);
-    void updateFire(float dt);
-    void fireShot();
+    void updateFire(float dt, const Camera& camera);
+    void fireShot(const Camera& camera);
     void play(int clip);
     void look(float dx, float dy);
     bool updateReach(Camera& camera, float dt);
@@ -351,8 +356,10 @@ private:
     std::vector<SavedRayVisibility> view_model_rays_;     // ray visibility before camera-only
     float view_model_near_ = 0.f;    // m, nearest point to the eye after depth_scale
     float view_model_fov_ratio_ = 1.f;
+    Vec3 reticle_offset_{0.f};
     bool prepareViewModel(const SceneData& scene);
     bool updateViewModel(const Camera& camera);
+    void updateViewModelReticle(const Camera& camera);
     bool updateViewModelFlash();
     void updateClearance(float dt);
     float clearance_obstruction_ = 0.f;      // smoothed 0..1

@@ -1,4 +1,5 @@
 #include "Game/GameSession.h"
+#include "Animation/PhysicalAnimation.h"
 #include "Game/GameModule.h"
 #include "Vec3.h"
 #include <algorithm>
@@ -308,6 +309,7 @@ void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons,
     events.insert(events.end(), local_events_.begin(), local_events_.end());
     local_events_.clear();
     for (const auto &event : events) {
+        PhysicalAnimation::observe(event);
         ++events_[event.type];
         for (const auto &hooks : registry().hooks()) {
             if (hooks.on_event) {

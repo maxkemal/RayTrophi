@@ -17,6 +17,7 @@
 // never destroy the scene it is running on).
 
 #include "Game/GameModule.h"
+#include "CameraSpot.h"
 #include "Game/GameFlow.h"
 #include "Game/GameRules.h"
 #include "Api/RtApiPhysics.h"
@@ -145,6 +146,33 @@ void restoreRuntimeEntities(SceneData &scene) {
 
 void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actions) {
     const std::string kModule = module;
+
+    actions.push_back({
+        "light.camera_spot", kModule,
+        [](nlohmann::json& action, std::string& error) {
+            if (!jsonOnlyKeys(action, {"type", "light", "mode", "offset", "focus_m",
+                                       "intensity"}, error)) {
+                return false;
+            }
+            if (!nonEmptyString(action, "light") || !nonEmptyString(action, "mode") ||
+                (action["mode"] != "toggle" && action["mode"] != "on" &&
+                 action["mode"] != "off") ||
+                (action.contains("offset") && !jsonVector(action["offset"], 3, -0.5, 0.5)) ||
+                !optionalScalar(action, "focus_m", 1.0, 100.0) ||
+                !optionalScalar(action, "intensity", 0.01, 1.e6)) {
+                error = "invalid_camera_spot";
+                return false;
+            }
+            return true;
+        },
+        [](ActionContext& context, std::string& error) {
+            const auto& action = context.command.action;
+            const Vec3 offset = action.contains("offset") ? toVec3(action["offset"]) : Vec3(0.0f);
+            return CameraSpot::apply(context.scene, action.at("light").get<std::string>(),
+                                     action.at("mode").get<std::string>(), offset,
+                                     action.value("focus_m", 5.0f),
+                                     action.value("intensity", 24.0f), error);
+        }});
 
     // ---- entity.spawn -------------------------------------------------------
     // Instantiates a library prefab. Prefab mesh names are fixed by the prefab

@@ -2,6 +2,7 @@
 #define NOMINMAX
 #endif
 #include "Audio/AudioDesignLimits.h"
+#include "Audio/AudioWeatherPresets.h"
 #include "Audio/AudioDesignDsp.h"
 #include "Audio/AudioParametricEq.h"
 #include "../../../external/DaisySP/Source/Effects/chorus.h"
@@ -184,7 +185,7 @@ json designDspCatalogue() {
         {"mode", choice("Band type", "peak", {"peak", "lowshelf", "highshelf", "lowpass", "highpass"})},
         {"frequency_hz", field("Frequency", 1000, 20, 20000, "Hz", true)},
         {"gain_db", field("Gain", 0, -24, 24, "dB")}, {"q", field("Q", 0.707, 0.1, 10)}};
-    return {{"version", 3}, {"max_duration_seconds", designMaxSeconds},
+    json catalogue = {{"version", 3}, {"max_duration_seconds", designMaxSeconds},
         {"working_pcm_budget_bytes", designWorkingPcmBudget},
         {"processing_mode", "bounded_memory"}, {"max_layers", 8}, {"max_effects", 8}, {"max_eq_bands", 8},
         {"layers", layers}, {"effects", effects}, {"eq_band_fields", bandFields},
@@ -211,6 +212,13 @@ json designDspCatalogue() {
                 {"modulation_depth", 0.3}, {"effects", json::array({{{"type", "eq"},
                     {"bands", json::array({{{"mode", "highpass"}, {"frequency_hz", 60}}})}}})}}}}
         })}};
+    for (const auto& spec : weather::presets) {
+        catalogue["presets"].push_back({{"name", spec.name}, {"recipe", {
+            {"mode", "synth"}, {"preset", spec.id}, {"duration_seconds", spec.duration},
+            {"frequency_hz", spec.frequency}, {"decay_seconds", spec.decay}, {"noise_mix", .5}
+        }}});
+    }
+    return catalogue;
 }
 
 void validateDesignDsp(const json& input, json& recipe) {

@@ -1,4 +1,5 @@
 #include "Core/PlayerCamera.h"
+#include "Core/CameraFrame.h"
 #if defined(RT_PLAYER) && defined(_WIN32)
 #include "Viewport/PlayerSwapchainPresenter.h"
 #endif
@@ -197,6 +198,7 @@ struct PlayerCamera::Impl {
         }
 #ifdef _WIN32
         if (memory) {
+            cameraFrame().clear();
             UnmapViewOfFile(memory);
         }
         for (auto handle : {process, job, stop_event, mapping, mutex}) {
@@ -241,6 +243,24 @@ void PlayerCamera::tick() {
 #ifdef _WIN32
     if (!s.process) {
         return;
+    }
+    auto& frame = cameraFrame();
+    if (s.stop_time != Clock::time_point{} ||
+        Clock::now() - frame.requested >= std::chrono::seconds(1)) {
+        frame.clear();
+    } else if (s.memory && s.mutex) {
+        const auto lock = WaitForSingleObject(s.mutex, 0);
+        if (lock == WAIT_OBJECT_0 || lock == WAIT_ABANDONED) {
+            const auto* header = static_cast<const uint32_t*>(s.memory);
+            if (lock == WAIT_OBJECT_0 && header[0] == CameraFrame::width &&
+                header[1] == CameraFrame::height && header[2] && header[2] != frame.sequence) {
+                std::memcpy(frame.rgba.data(), header + 4, frame.rgba.size());
+                frame.sequence = header[2];
+                frame.updated = Clock::now();
+                ++frame.generation;
+            }
+            ReleaseMutex(s.mutex);
+        }
     }
     if (Clock::now() - s.last_poll > std::chrono::milliseconds(200)) {
         const auto status = readJson(s.directory / "status.json");
@@ -296,6 +316,7 @@ rtapi::Result PlayerCamera::command(const std::string &operation, const json &co
     if (operation == "stop") {
         if (s.process) {
             SetEvent(s.stop_event);
+            cameraFrame().clear();
             s.stop_time = Clock::now();
             s.state["state"] = "stopping";
         }

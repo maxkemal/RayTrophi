@@ -110,6 +110,13 @@ json splatJson(const rtapi::WetPaintSplatInfo& s) {
 
 bool dispatchPaintWetIpc(const std::string& method, const json& params,
                          const RtIpcPaintWetEnqueue& enqueue, json& out_result) {
+    if (method == "paint.impact" || method == "paint.impact_prepare") {
+        const bool prepare = method == "paint.impact_prepare";
+        out_result = enqueue([prepare, params](UIContext&) {
+            return resultToJson(rtapi::impactPaintCommand(prepare, params.dump()));
+        });
+        return true;
+    }
     if (method == "paint.wet_demo") {
         const std::string operation = optionalString(params, "operation", "status");
         const json config = params.value("config", json::object());

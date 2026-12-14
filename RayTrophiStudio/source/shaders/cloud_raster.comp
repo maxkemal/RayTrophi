@@ -30,6 +30,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #define CLOUD_VOLUME_BINDING 17
 #define CLOUD_RT_LIGHTING
 #define CLOUD_SEPARATE_FLASH_HISTORY
+#define CLOUD_FOG_TERRAIN
+#define CLOUD_STABLE_SKY
 #include "cloud_rt.glsl"
 #include "cloud_interleave.glsl"
 
@@ -56,9 +58,9 @@ void main() {
     float T = 1.0, depth = -1.0;
     cloudFlashInscatter = vec3(0.0);
     if (px.x < int(sz.x) && px.y < int(sz.y) && cloudRtEnabled()) {
-        // R2 low-discrepancy sub-pixel jitter; the march offset comes from seed.
-        vec2 jit = fract(vec2(0.7548776662, 0.5698402910) * float(frame % 4096u) + 0.5);
-        vec2 uv = (vec2(px) + jit) / vec2(sz);
+        // Match the pixel centre used by cloud_resolve. At quarter resolution
+        // changing this offset can move a bright edge by four display pixels.
+        vec2 uv = (vec2(px) + 0.5) / vec2(sz);
         vec2 ndc = uv * 2.0 - 1.0;
         float tanH = worldData.camPos.w;
         vec3 d = normalize(worldData.camFwd.xyz +

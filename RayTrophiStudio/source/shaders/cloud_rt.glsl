@@ -444,6 +444,63 @@ vec3 cloudAerialSky(vec3 d) {
 }
 
 // ── Production marcher (Schneider 2015/2022 "Nubis", Hillaire 2016) ────────
+#ifdef CLOUD_FOG_TERRAIN
+// Premultiplied camera-side fog, before the distant rain curtain. Private
+// per invocation. The raster sky and the surface pass each trace one ray.
+vec4 frontFog = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef CLOUD_SEPARATE_FLASH_HISTORY
+vec3 frontFogFlash = vec3(0.0);
+#endif
+
+// Below the deck the emitter is the lit cloud base. The channel glow is
+// radiance inside the cloud and cannot be used as local fog emission.
+vec3 rasterFlashScatter(vec3 p, vec4 activity) {
+    vec3 incident = vec3(0.0);
+    for (int i = 0; i < 4; ++i) {
+        CloudFlashLightG light = cloudParams.flash[i];
+        if (light.position.w <= 0.0) continue;
+        float activeWeight = activity[int(light.radiance.w + 0.5) & 3];
+        if (activeWeight <= 0.0) continue;
+        vec3 wi;
+        vec3 E = cloudFlashIrradiance(light, p, vec3(0.0), wi);
+        if (wi.y <= 0.0 || !any(greaterThan(E, vec3(0.0)))) continue;
+
+        // Integrate only the incoming leg. The view march supplies the
+        // outgoing transmittance. Bias the fog taps towards the ground so
+        // a thin bank is sampled even under a high cloud base.
+        float path = length(light.position.xyz - p);
+        float tau = 0.0;
+        if (cloudFogActive() && p.y < cloudParams.layers[4].g.y) {
+            float span = min(path, (cloudParams.layers[4].g.y - p.y) / max(wi.y, 1e-5));
+            float unused;
+            tau += span * (0.25 * cloudFogDensity(p + wi * (0.125 * span), false, unused) +
+                           0.75 * cloudFogDensity(p + wi * (0.625 * span), false, unused));
+        }
+        if (cloudParams.precip.x > 0.0 && cloudParams.precip.y > 0.0) {
+            float unused;
+            tau += path * cloudPrecipDensityLod(p + wi * (0.5 * path), 0.0, unused);
+        }
+        incident += E * (activeWeight * exp(-tau));
+    }
+    return incident * (1.0 / (4.0 * CLOUD_PI));
+}
+
+// Trace the local height field from the scattering point. Increase the
+// penumbra with distance to soften the coarse weather map's horizon.
+float fogTerrainSun(vec3 p, vec3 sun) {
+    float visible = 1.0;
+    for (float metres = 16.0; metres <= 2048.0; metres *= 2.0) {
+        vec3 q = p + metres * sun;
+        vec2 uv = (q.xz - cloudParams.fog.xy) * cloudParams.fog.z;
+        if (any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1)))) continue;
+        float softness = 1.0 + metres * 0.015;
+        float clearance = q.y - cloudFogMapAt(q).w;
+        visible = min(visible, smoothstep(-softness, softness, clearance));
+    }
+    return visible;
+}
+#endif
+
 // One jittered march per sample: adaptive steps (fine in cloud, coarse and
 // map-skipped in empty sky, growing with distance), energy-conserving step
 // integration, 6-sample light march toward the sun, multiple scattering by
@@ -500,6 +557,7 @@ void cloudCirrus(vec3 o, vec3 d, float tLimit, vec3 sunDir, float mu, vec3 ambTo
     T *= 1.0 - a;
 }
 
+const float kPrecipMaxDist = 40000.0;
 void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout vec3 inscatter, inout float T,
                       inout float depth);
 
@@ -548,8 +606,17 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
     vec3 ambBottom = kGroundAlbedo * ambTop;
     vec3 groundSun = kGroundAlbedo / CLOUD_PI * worldData.w.sunIntensity *
                      cloudTransmittanceLUT(cloudAltitude(o), sunDir.y) * max(sunDir.y, 0.0);
+#ifdef CLOUD_STABLE_SKY
+    // Keep the view and light quadrature coherent across interleave phases.
+    // The density field still evolves and advects with the wind.
+    const float jitter = 0.5;
+#else
     float jitter = cloudRand(rng);
+#endif
     float depthW = 0.0, depthSum = 0.0;
+#ifdef CLOUD_STABLE_SKY
+    vec2 upperDepth = vec2(0.0);
+#endif
     bool secondary = cloudMarchLod != 0;
     int budget = secondary ? steps * 2 : steps * 4;
     // A sample this deep behind the cloud adds < this fraction of the pixel.
@@ -585,6 +652,18 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
         float ph[CLOUD_MS_OCTAVES];
         float pIso = 1.0 / (4.0 * CLOUD_PI);
         float full = cloudLayerPhase(li, L.b.y, mu);
+#ifdef CLOUD_FOG_TERRAIN
+        // The raster fog march treats the sun as a point. The droplet fit's
+        // narrow diffraction peak then lights even a short camera segment
+        // like the solar disk, and is repeated in the multiple-scattering
+        // octaves. Roll off only the excess over isotropic scattering in
+        // both sky and finite rays. Keep extinction and the disk unchanged.
+        if (fogLayer) {
+            float excess = max(full - pIso, 0.0);
+            float shoulder = 1.5 * pIso;
+            full = min(full, pIso) + shoulder * (excess / (shoulder + excess));
+        }
+#endif
         for (int oc = 0; oc < CLOUD_MS_OCTAVES; ++oc)
             ph[oc] = mix(pIso, full, pow(CLOUD_MS_C, float(oc)));
 
@@ -595,7 +674,14 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
         // take: on a long interval the budget's completion step, not dt, sets
         // the spacing, and a dt-sized jitter sampled the same depths every
         // frame -- bands of constant altitude that accumulation never removed.
-        t += max(dt, (tEnd - t) / float(max(budget - reserve, 1))) * jitter;
+#if defined(CLOUD_SCENE_FOG_MIDPOINT) || defined(CLOUD_STABLE_SKY)
+        // Keep the entire first fog interval on both sides of the skyline.
+        // A jittered start can skip most of a thin band on steep sky rays.
+        if (!fogLayer)
+#endif
+        {
+            t += max(dt, (tEnd - t) / float(max(budget - reserve, 1))) * jitter;
+        }
         // Ambient occlusion varies slowly: refreshed every `aoEvery` lit
         // samples once the view is mostly occluded (and on secondary rays).
         float tauTop = 0.0, tauBot = 0.0;
@@ -609,6 +695,10 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
         vec3 fogLitAt = vec3(0.0);
         float fogLitTau = 0.0;
         bool fogLitValid = false;
+#ifdef CLOUD_FOG_TERRAIN
+        float terrainLight = 1.0;
+        vec3 fogFlash = vec3(0.0);
+#endif
         while (t < tEnd && budget > reserve) {
             int remaining = budget - reserve;
             --budget;
@@ -629,6 +719,12 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                 dt = max(dt, completionStep);
                 p = o + d * min(t + completionStep * 0.5, tEnd);
             }
+#if defined(CLOUD_SCENE_FOG_MIDPOINT) || defined(CLOUD_STABLE_SKY)
+            if (fogLayer) {
+                float span = min(max(dt, completionStep), tEnd - t);
+                p = o + d * (t + 0.5 * span);
+            }
+#endif
             float alt = cloudAltitude(p);
             // Detailed evaluation already rejects empty base shape before
             // erosion. Avoid solving all storm cells twice at the same point.
@@ -691,7 +787,11 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                         float seg = (j == lightTaps - 1) ? 2520.0 - lt : 40.0 * pow(2.0, float(j));
                         // Stratify the existing light samples to soften fixed
                         // quadrature bands without adding another shaft march.
+#ifdef CLOUD_STABLE_SKY
+                        const float lj = 0.5;
+#else
                         float lj = fogLayer ? 0.5 : mix(0.2, 0.8, cloudRand(rng));
+#endif
                         vec3 q = p + sunDir * (lt + seg * lj);
                         tau += cloudDensity(q, lightDetail && j < 3 && j < lightTaps - 1) * seg;
                         lt += seg;
@@ -800,6 +900,18 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                     }
                 }
                 if (fogLayer && !fogReuse) {
+#ifdef CLOUD_FOG_TERRAIN
+                    // Rain between the fog and cloud base also shadows the
+                    // sunlight. Sample the mean shaft, never individual drops.
+                    if (sunUp && cloudParams.precip.x > 0.0 && cloudParams.precip.y > 0.0) {
+                        float path = clamp((cloudParams.layers[0].a.x - alt) /
+                                           max(sunDir.y, 0.05), 0.0, kPrecipMaxDist);
+                        float unusedForward;
+                        tau += path * cloudPrecipDensityLod(
+                            p + sunDir * (0.5 * path), 0.0, unusedForward);
+                    }
+                    if (sunUp) terrainLight = fogTerrainSun(p, sunDir);
+#endif
                     fogLitAt = p;
                     fogLitTau = tau;
                     fogLitValid = true;
@@ -809,6 +921,10 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                 // The base sees a wide patch of ground, most of it outside
                 // this cloud's shadow: floor of 0.35 on the shadowing.
                 vec3 below = ambBottom + groundSun * (0.35 + 0.65 * exp(-tau));
+#ifdef CLOUD_FOG_TERRAIN
+                // The ground immediately below local fog shares its shadow.
+                if (fogLayer) below = ambBottom + groundSun * terrainLight * exp(-tau);
+#endif
                 // Occlusion of the ambient by diffusion, not Beer: light
                 // multiply-scattered through a thick cloud falls ~1/(1+k tau)
                 // (k ~ 0.75 (1 - g)), so a tower's interior is dim grey, not
@@ -840,11 +956,30 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                 // and towers separate. Faded toward the sun (silver lining).
                 float powder = 1.0 - exp(-sigma * 80.0);
                 S *= mix(1.0, powder, 0.6 * (0.5 - 0.5 * mu));
+#ifdef CLOUD_FOG_TERRAIN
+                if (fogLayer) {
+                    // Use the same local illumination on both sides of the
+                    // skyline. Sky and ground already supply diffuse fill;
+                    // cloud silver lining and diffusion would add it again.
+                    S = Es * (full * exp(-tau) * terrainLight);
+                }
+#endif
                 // Ambient: sky radiance scattered isotropically, dimmed by
                 // the cloud above/below (cheap: height gradient).
                 S += amb;
                 S = S * L.e.rgb + L.f.rgb;
-                vec3 flash = cloudLightningSource(p, lightningActivity, !secondary);
+                vec3 flash;
+#ifdef CLOUD_FOG_TERRAIN
+                if (fogLayer) {
+                    if (!fogReuse && any(greaterThan(lightningActivity, vec4(0.0)))) {
+                        fogFlash = rasterFlashScatter(p, lightningActivity) * L.e.rgb;
+                    }
+                    flash = fogFlash;
+                } else
+#endif
+                {
+                    flash = cloudLightningSource(p, lightningActivity, !secondary);
+                }
                 // Energy-conserving integration over the step (Hillaire 2016).
                 float Ts = exp(-sigma * stepLen);
 #ifdef CLOUD_SEPARATE_FLASH_HISTORY
@@ -854,23 +989,50 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
 #endif
                 inscatter += T * S * (1.0 - Ts);
                 depthSum += t * T * (1.0 - Ts);
+#ifdef CLOUD_STABLE_SKY
+                if (!fogLayer) upperDepth += vec2(t, 1.0) * (T * (1.0 - Ts));
+#endif
                 depthW += T * (1.0 - Ts);
                 T *= Ts;
                 if (T < cutoff) { T = 0.0; break; }
             }
             t += stepLen;
         }
+#ifdef CLOUD_FOG_TERRAIN
+        if (k == 0 && fogLayer && iv[k].x <= cloudNearPrecipRange()) {
+            frontFog = vec4(inscatter, T);
+#ifdef CLOUD_SEPARATE_FLASH_HISTORY
+            frontFogFlash = cloudFlashInscatter;
+#endif
+        }
+#endif
         if (T <= 0.0) break;
     }
     if (depthW > 1e-4) {
         depth = depthSum / depthW;
         vec3 Tap = cloudAerialTransmittance(o, d, depth);
-        inscatter = inscatter * Tap + cloudAerialSky(d) * (vec3(1.0) - Tap) * (1.0 - T);
+        vec3 air = cloudAerialSky(d) * (vec3(1.0) - Tap);
+        inscatter = inscatter * Tap + air * (1.0 - T);
+#ifdef CLOUD_FOG_TERRAIN
+        frontFog.rgb = frontFog.rgb * Tap + air * (1.0 - frontFog.a);
+#ifdef CLOUD_SEPARATE_FLASH_HISTORY
+        frontFogFlash *= Tap;
+#endif
+#endif
 #ifdef CLOUD_SEPARATE_FLASH_HISTORY
         cloudFlashInscatter *= Tap;
 #endif
     }
     cloudCirrus(o, d, tLimit, sunDir, mu, ambTop, inscatter, T);
+#ifdef CLOUD_STABLE_SKY
+    // A nearby veil must not drag distant cloud edges at its wind parallax.
+    // Preserve the combined optical depth for aerial lighting above. Only
+    // steer the history lookup when a visible cloud contributes to this ray.
+    if (upperDepth.y > 0.001) {
+        float visible = smoothstep(0.001, 0.04, upperDepth.y);
+        depth = mix(depth, upperDepth.x / upperDepth.y, visible);
+    }
+#endif
     cloudPrecipMarch(o, d, tLimit, steps, seed, inscatter, T, depth);
 }
 
@@ -888,7 +1050,6 @@ void cloudMarch(vec3 o, vec3 d, int steps, uint seed,
 // gets the shafts: sky rays (miss shader, RayFusion sky layer) and finite
 // segments in front of a surface (cloud_hit_segment RT, cloud_scene.comp
 // RayFusion), so a shaft hangs in front of a mountain and ends on it.
-const float kPrecipMaxDist = 40000.0;
 void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout vec3 inscatter, inout float T,
                       inout float depth) {
     if (cloudParams.precip.x <= 0.0 || cloudParams.precip.y <= 0.0) return;
@@ -963,6 +1124,12 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
     // Stable camera quadrature; secondary rays retain stochastic sample points.
     float jitter = secondary ? cloudRand(rng) : 0.5;
     vec3 pin = vec3(0.0);
+#ifdef CLOUD_FOG_TERRAIN
+    vec3 shaftFlash = vec3(0.0);
+#ifdef CLOUD_SEPARATE_FLASH_HISTORY
+    vec3 rainFlash = vec3(0.0);
+#endif
+#endif
     float pT = 1.0, dSum = 0.0, dW = 0.0;
     for (int i = 0; i < n; ++i) {
         // Randomize the sample, never the interval boundaries: the old
@@ -999,14 +1166,26 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
             float tauSun = cloudOpticalDepth(p, sunDir, CLOUD_RT_MAX_DIST,
                                              (secondary || far) ? 2 : 4, jitter, false);
             shade = exp(-tauSun);
+#ifdef CLOUD_FOG_TERRAIN
+            if (flashOn) shaftFlash = rasterFlashScatter(p, flashActivity);
+#endif
             shadeAt = p;
             shadeValid = true;
         }
         // Under a cloud the sky above is mostly blocked (scaled with the sun
         // shade as a proxy); ~0.125 of it comes back off the ground.
         vec3 S = Es * shade * ph + ambTop * (0.275 + 0.35 * shade);
-        if (flashOn) S += cloudFlashMediumLight(p, flashActivity) * (1.0 / (4.0 * CLOUD_PI));
         float Ts = exp(-sigma * dt);
+#ifdef CLOUD_FOG_TERRAIN
+#ifdef CLOUD_SEPARATE_FLASH_HISTORY
+        // Keep transient shaft light out of the sky's temporal history.
+        rainFlash += pT * shaftFlash * 0.95 * (1.0 - Ts);
+#else
+        S += shaftFlash;
+#endif
+#else
+        if (flashOn) S += cloudFlashMediumLight(p, flashActivity) * (1.0 / (4.0 * CLOUD_PI));
+#endif
         pin += pT * S * 0.95 * (1.0 - Ts);
         dSum += sampleDistance * pT * (1.0 - Ts);
         dW += pT * (1.0 - Ts);
@@ -1019,9 +1198,27 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
     pin = pin * Tap + cloudAerialSky(d) * (vec3(1.0) - Tap) * (1.0 - pT);
     // From below the shaft is in front of the cloud; from above, behind it.
     if (fromAbove) inscatter += T * pin;
-    else           inscatter = pin + pT * inscatter;
+#ifdef CLOUD_FOG_TERRAIN
+    // Insert rain between near fog and upper clouds. The original integral
+    // already includes frontFog, so only the remainder receives pT.
+    else inscatter = frontFog.rgb + frontFog.a * pin + pT * (inscatter - frontFog.rgb);
+#else
+    else inscatter = pin + pT * inscatter;
+#endif
 #ifdef CLOUD_SEPARATE_FLASH_HISTORY
-    if (!fromAbove) cloudFlashInscatter *= pT;
+#ifdef CLOUD_FOG_TERRAIN
+    rainFlash *= Tap;
+    if (fromAbove) {
+        cloudFlashInscatter += T * rainFlash;
+    } else {
+        cloudFlashInscatter = frontFogFlash + frontFog.a * rainFlash +
+                              pT * (cloudFlashInscatter - frontFogFlash);
+    }
+#else
+    if (!fromAbove) {
+        cloudFlashInscatter *= pT;
+    }
+#endif
 #endif
     T *= pT;
     if (depth < 0.0 || pd < depth) depth = pd;

@@ -12,7 +12,7 @@
 
 namespace audio {
 void tickCloudThunder(UIContext& ctx) {
-    // Observe the authoritative visual clock once per editor update. Geometry and storm-cell
+    // Observe the authoritative visual clock once per audio update. Geometry and storm-cell
     // selection come from the same CPU producer used by the renderer, never from RT samples.
     static std::weak_ptr<AudioService> owner;
     static std::uint64_t generation = 0;
@@ -21,11 +21,18 @@ void tickCloudThunder(UIContext& ctx) {
     auto service = ctx.scene.audio;
     const auto& world = ctx.renderer.world;
     const auto& clouds = world.getClouds();
+#ifdef RT_PLAYER
+    // The viewer advances the published cloud packet independently of the editor
+    // timeline. Paused frames keep this time unchanged and cannot retrigger a strike.
+    const double time = world.getCloudTime();
+    const bool playing = true;
+#else
     const float fps = static_cast<float>(std::max(1, ctx.render_settings.animation_fps));
     const double time = static_cast<float>(std::max(0, ctx.scene.timeline.current_frame)) / fps;
+    const bool playing = ctx.scene_ui_ptr && ctx.scene_ui_ptr->timeline.isPlaying();
+#endif
     const float rate = Backend::lightningEffectiveRate(clouds.lightning);
     const double period = rate > 0 ? 240.0 / rate : 0;
-    const bool playing = ctx.scene_ui_ptr && ctx.scene_ui_ptr->timeline.isPlaying();
     const bool stoppedScrub = !playing && !previousPlaying && time != previousTime;
     previousPlaying = playing;
     if (!std::isfinite(time) || !ctx.scene.camera) {
@@ -88,6 +95,10 @@ void tickCloudThunder(UIContext& ctx) {
                     const float u = squared > 0 ?
                         std::clamp((camera - start).dot(delta) / squared, 0.0f, 1.0f) : 0;
                     const Vec3 position = start + delta * u;
+                    // CloudLightningParams encodes horizontal and vertical
+                    // cloud discharges as 1 and 3. Ground and upward strikes
+                    // still use the distance to the nearest channel point.
+                    const bool inCloud = event.stage[2] == 1.0f || event.stage[2] == 3.0f;
                     const std::string key = "cloud/" + std::to_string(clouds.weather.seed) + "/" +
                         std::to_string(period) + "/" + std::to_string(lane) + "/" +
                         std::to_string(static_cast<long long>(slot));
@@ -96,6 +107,7 @@ void tickCloudThunder(UIContext& ctx) {
                             {"key", key},
                             {"position", nlohmann::json::array({position.x, position.y, position.z})},
                             {"intensity", clouds.lightning.intensity},
+                            {"in_cloud", inCloud},
                             {"age_seconds", std::clamp(time - dischargeOnset, 0.0, 2.0)}
                         });
                     } catch (const std::exception&) {

@@ -15,6 +15,7 @@
 
 layout(location = CLOUD_CALL_LOCATION) callableDataInEXT CloudCall call;
 
+#define CLOUD_NEAR_SHELTER
 #include "rt_sky.glsl"
 
 #define CLOUD_RT_LIGHTING

@@ -6,6 +6,7 @@
 
 #include "scene_ui.h"
 #include "UI/ColorControls.h"
+#include "UI/DynamicTextureUI.h"
 #include "renderer.h"
 #include "OptixWrapper.h"
 #include "ColorProcessingParams.h"
@@ -1110,6 +1111,7 @@ void SceneUI::drawPrincipledBSDFEditor(PrincipledBSDF* pbsdf, uint16_t mat_id, U
     }
 
     changed |= MaterialInspectorUI::draw(pbsdf, mat_id, isMatKeyed, insertMatPropKey);
+    DynamicTextureUI::draw(pbsdf->materialName);
 
     if (UIWidgets::BeginSection("Texture Maps", ImVec4(0.4f, 1.0f, 0.6f, 1.0f))) {
         static std::shared_ptr<Texture> texture_clipboard = nullptr;

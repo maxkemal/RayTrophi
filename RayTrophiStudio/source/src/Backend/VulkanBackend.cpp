@@ -15713,6 +15713,7 @@ void VulkanBackendAdapter::syncCamera(const Camera& cam) {
     //   ucunden birinin unutuldugu gunu garanti ederdi.
     cp.aperture = cam.effectiveAperture();
     cp.focusDistance = cam.focus_dist;
+    cp.dofNearSharpM = cam.dof_near_sharp_m;
     cp.aspectRatio = cam.aspect;
 
     // Orthographic / standard-view state -> grid auto-orients to the active plane.
@@ -17376,7 +17377,7 @@ void VulkanBackendAdapter::recordCloudRasterPass(VkCommandBuffer cmd, uint32_t w
             VkDescriptorImageInfo si{m_device->m_cloudShadowMap.sampler, m_device->m_cloudShadowMap.view,
                                      VK_IMAGE_LAYOUT_GENERAL};
             VkDescriptorBufferInfo fb{m_device->m_cloudRasterFrameBuf.buffer, 0,
-                                      sizeof(Backend::CloudRasterFrameGPU)};
+                                      VK_WHOLE_SIZE};
             VkWriteDescriptorSet sw[2]{};
             for (int i = 0; i < 2; ++i) {
                 sw[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -17398,6 +17399,7 @@ void VulkanBackendAdapter::recordCloudRasterPass(VkCommandBuffer cmd, uint32_t w
 
     Backend::CloudRasterFrameGPU f{};
     f.weatherEffects = Backend::makeWeatherRenderGPU(m_cachedWorld.weather);
+    f.weatherEffects.flags[1] = static_cast<float>(m_cachedClouds.shelter_material_id + 1);
     const auto& n = m_cachedWorld.nishita;
     f.sunDir[0] = n.sun_direction.x; f.sunDir[1] = n.sun_direction.y; f.sunDir[2] = n.sun_direction.z;
     f.sunIntensity = n.sun_intensity;
@@ -17450,6 +17452,7 @@ void VulkanBackendAdapter::recordCloudRasterPass(VkCommandBuffer cmd, uint32_t w
 }
 
 bool VulkanBackendAdapter::syncCloudResources() {
+    RTPERF_FRAME_SCOPE("atmosphere.cloud.resources");
     if (!m_device || !m_device->hasCloudResources() || !m_cloudStateSet) return false;
     // A clear sky builds nothing: ~20 MB of textures and a few ms of compute
     // are not paid by scenes that never turn a layer on.
@@ -17460,6 +17463,7 @@ bool VulkanBackendAdapter::syncCloudResources() {
 }
 
 Backend::CloudParamsGPU VulkanBackendAdapter::cloudParamsGPU() const {
+    RTPERF_FRAME_SCOPE("atmosphere.cloud.package");
     Backend::CloudParamsGPU p = Backend::makeSharedCloudParamsGPU(
         m_cachedClouds, m_cloudTime, m_cloudDrift, m_cloudWind, m_cachedWorld);
     // Where the near-drop state is evaluated (cloud_sample.comp mode 7, once

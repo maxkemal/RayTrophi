@@ -151,6 +151,26 @@ void nearStateCompute(vec3 camera, vec3 sunDir, out vec4 s[6]) {
 
 #ifdef NEAR_PRECIP_DRAW
 
+// Same 512-square world-XZ map and 1/128 m height codes as weather_shelter.glsl.
+// Test the visible point, not the camera: an open door still shows outdoor snow.
+bool nearUnderRoof(vec3 position) {
+#ifdef CLOUD_NEAR_SHELTER
+    if (cloudParams.nearState.camera.w < 0.5 || cloudParams.roofWords.length() < 131076)
+        return false;
+    vec2 scale = uintBitsToFloat(uvec2(cloudParams.roofWords[0], cloudParams.roofWords[1]));
+    vec2 offset = uintBitsToFloat(uvec2(cloudParams.roofWords[2], cloudParams.roofWords[3]));
+    vec2 uv = position.xz * scale + offset;
+    if (any(lessThan(uv, vec2(0))) || any(greaterThanEqual(uv, vec2(1)))) return false;
+    uvec2 cell = uvec2(uv * 512.0);
+    uint index = cell.y * 512u + cell.x;
+    uint pair = cloudParams.roofWords[4u + (index >> 1u)];
+    uint code = (pair >> ((index & 1u) * 16u)) & 65535u;
+    return code != 0u && position.y + 0.065 < float(code) / 128.0 - 128.0;
+#else
+    return false;
+#endif
+}
+
 // A drawn streak is at most this opaque; the rest of a band's mean coverage
 // goes into its veil. Without the cap a far band's few representative
 // streaks turn into thick opaque strings.
@@ -198,8 +218,20 @@ void nearPrecipLayer(NearPrecipForm f, uint salt, vec3 o, vec3 d, float tEnd, fl
     if (f.id <= 0 || f.density <= 0.0) return;
     float time = cloudNearPrecipTime();
     float shutter = cloudShutter();
-    vec3 v = cloudSurfaceWind() + vec3(0.0, -f.fall, 0.0);
+    bool snow = f.id == PRECIP_SNOW;
+    vec3 wind = cloudSurfaceWind();
+    // Near flakes drift in the slower ground boundary layer. Keep the lattice
+    // velocity constant in time, otherwise multiplying gusts by time causes jumps.
+    if (snow) wind *= 0.48 + 0.32 * smoothstep(5.0, 18.0, length(wind));
+    if (f.id == PRECIP_RAIN || f.id == PRECIP_DRIZZLE) {
+        float storm = smoothstep(2.0, 40.0, cloudParams.nearState.state[0].x);
+        wind *= 1.0 + 0.32 * storm;
+    }
+    vec3 v = wind + vec3(0.0, -f.fall * (snow ? 0.78 : 1.0), 0.0);
     float speed = length(v);
+    // Limit the optical trail independently of travel. Even in crosswind,
+    // the exposure spans less than one flake radius, not a long rain streak.
+    if (snow) shutter = min(shutter, 0.72 * f.radius / speed);
     vec3 e1 = v / speed;
     vec3 e2 = normalize(cross(e1, abs(e1.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
     vec3 e3 = cross(e1, e2);
@@ -250,9 +282,9 @@ void nearPrecipLayer(NearPrecipForm f, uint salt, vec3 o, vec3 d, float tEnd, fl
                 // both ends of the exposure.
                 float ph = nearRand(hs) * 6.2831853;
                 float om = mix(1.2, 2.6, nearRand(hs));
-                float amp = min(f.sway * 0.05 / h, 0.08);
+                float amp = snow ? min(0.12 / h, 0.095) : min(f.sway * 0.05 / h, 0.08);
                 vec2 sEnd = amp * vec2(sin(om * time + ph), cos(0.7 * om * time + 1.3 * ph));
-                vec2 sBeg = amp * vec2(sin(om * (time - shutter) + ph),
+                vec2 sBeg = snow ? sEnd : amp * vec2(sin(om * (time - shutter) + ph),
                                        cos(0.7 * om * (time - shutter) + 1.3 * ph));
                 vec3 base = vec3(cell) - Qo;
                 vec3 headQ = base + vec3(a1, a2 + sEnd.x, a3 + sEnd.y);
@@ -263,14 +295,40 @@ void nearPrecipLayer(NearPrecipForm f, uint salt, vec3 o, vec3 d, float tEnd, fl
                 vec3 tail = e1 * (tailQ.x * hv) + e2 * (tailQ.y * h) + e3 * (tailQ.z * h);
                 float s;
                 // Surfaces hide the drops behind them: the ray ends at the hit.
-                float dist = nearSegmentDistance(d, tHit, tail, head, s);
-                float rho = clamp(max(r, 0.5 * pixelAngle * s), r, max(rhoMax, r));
-                if (dist < rho) {
-                    float lPerp = length(cross(head - tail, d));
+                float dist;
+                if (snow) {
+                    // The shutter cap keeps the streak below one radius. Resolve
+                    // a soft disc at mid-exposure without a segment/segment solve.
+                    vec3 center = head - e1 * (0.5 * streak);
+                    s = clamp(dot(center, d), 0.0, tHit);
+                    dist = length(center - d * s);
+                } else {
+                    dist = nearSegmentDistance(d, tHit, tail, head, s);
+                }
+                float size = snow ? mix(0.80, 1.65, nearRand(hs)) : 1.0;
+                float rho = min(max(r * size, (snow ? 0.83 : 0.5) * pixelAngle * s),
+                                max(rhoMax, r));
+                if (dist < rho && !nearUnderRoof(o + d * s)) {
+                    float lPerp = snow ? streak * sinView : length(cross(head - tail, d));
                     float area = 2.0 * rho * (lPerp + 2.0 * rho);
                     float alpha = min(weight * CLOUD_PI * r * r / (area * kNearProfileMean), kNearAlphaMax);
-                    alpha *= 1.0 - smoothstep(0.5 * rho, rho, dist);
-                    acc += T * alpha * Lc;
+                    float sparkle = 1.0;
+                    if (snow) {
+                        // Smooth, cell-locked tumbling highlights, lit by the scene.
+                        // No frame noise or emissive dots in an unlit environment.
+                        float turn = 0.5 + 0.5 * cos(ph + time * (0.8 + om));
+                        float core = 1.0 - smoothstep(0.0, 0.72, dist / rho);
+                        sparkle += 2.4 * core * smoothstep(0.87, 1.0, turn)
+                            * (1.0 - smoothstep(4.0, 13.0, s));
+                        alpha *= 1.0 - smoothstep(0.16 * rho, rho, dist);
+                    } else {
+                        alpha *= 1.0 - smoothstep(0.5 * rho, rho, dist);
+                    }
+                    vec3 particleLight = Lc;
+#ifdef CLOUD_SNOW_LAMPS
+                    if (snow) particleLight += snowLampLight(o + d * s);
+#endif
+                    acc += T * alpha * particleLight * sparkle;
                     T *= 1.0 - alpha * absorb;
                 }
             }
@@ -291,12 +349,75 @@ void nearPrecipLayer(NearPrecipForm f, uint salt, vec3 o, vec3 d, float tEnd, fl
         float need = weight * CLOUD_PI * r * r / (areaM * kNearProfileMean);
         float carried = need > kNearAlphaMax ? kNearAlphaMax / need : 1.0;
         float depth = max(min(z1, tHit) - z0, 0.0);
-        float veil = 1.0 - exp(-f.density * CLOUD_PI * r * r * depth * (1.0 - carried));
+        float veil = 0.0;
+        if (carried < 1.0 && !nearUnderRoof(o + d * zm)) {
+            veil = 1.0 - exp(-f.density * CLOUD_PI * r * r * depth * (1.0 - carried));
+        }
         acc += T * veil * Lc;
         T *= 1.0 - veil * absorb;
         z0 = z1;
     }
 }
+
+#include "WeatherSurfaceImpact.glsl"
+#ifdef CLOUD_NEAR_SHELTER
+// Short ballistic droplets per visible impact. No CPU collision
+// queries, persistent particles or screen-space history. Geometry clips them.
+void nearSplash(vec3 o, vec3 d, float hit, float angle, vec3 light,
+                inout vec3 acc, inout float T) {
+    if (hit > 5.5 || d.y > -0.16 || cloudParams.nearState.sun.w < 0.5 ||
+        cloudParams.roofWords.length() < 144520) return;
+    const int base = 131076;
+    float rate = uintBitsToFloat(cloudParams.roofWords[base + 3]);
+    if (rate <= 0.0) return;
+    vec3 receiver = o + d * hit;
+    vec2 site;
+    float age, phase;
+    if (!rainEvent(receiver.xz, cloudNearPrecipTime(), rate, site, age, phase) ||
+        age >= 0.18) return;
+    vec2 center = uintBitsToFloat(uvec2(cloudParams.roofWords[base],
+                                       cloudParams.roofWords[base + 1]));
+    ivec2 tile = ivec2(floor(site / 0.10) - floor(center / 0.10)) + 32;
+    int cell = tile.y * 64 + tile.x;
+    if (any(lessThan(tile, ivec2(0))) || any(greaterThanEqual(tile, ivec2(64)))) {
+        tile = ivec2(floor(site / 0.50) - floor(center / 0.50)) + 20;
+        if (any(lessThan(tile, ivec2(0))) || any(greaterThanEqual(tile, ivec2(40)))) return;
+        cell = 4096 + tile.y * 40 + tile.x;
+    }
+    int i = base + 4 + 2 * cell;
+    float ground = uintBitsToFloat(cloudParams.roofWords[i + 1]);
+    if (nearUnderRoof(receiver)) return;
+    if (abs(receiver.y - ground) > 0.09) {
+#ifdef RAIN_RECEIVER_DEPTH
+        if (!rainReceiverHeight(receiver, site, ground)) return;
+#else
+        return;
+#endif
+    }
+    if (nearUnderRoof(vec3(site.x, ground, site.y))) return;
+    vec2 radial = vec2(cos(phase), sin(phase));
+    float storm = smoothstep(2.0, 40.0, rate);
+    vec2 wind = cloudSurfaceWind().xz;
+    vec2 drift = wind / max(length(wind), 10.0) * mix(0.07, 0.28, storm);
+    float fade = 1.0 - smoothstep(3.0, 5.5, hit);
+    for (int k = 0; k < 3; ++k) {
+        float launch = 0.61 + 0.23 * storm - 0.11 * float(k);
+        float height = age * (launch - 4.905 * age);
+        if (height <= 0.0) continue;
+        vec2 p = site + age * (radial * mix(0.28, 0.38, storm) + drift);
+        vec3 delta = vec3(p.x, ground + height, p.y) - o;
+        float along = dot(delta, d);
+        float radius = max(0.00165, 0.92 * angle * along);
+        float opacity = (1.0 - smoothstep(0.0, radius, length(delta - d * along))) *
+                        fade * 0.64 * (1.0 - smoothstep(0.075, 0.18, age));
+        if (along > 0.0 && along < hit) {
+            acc += T * opacity * light * 1.18;
+            T *= 1.0 - opacity * 0.5;
+        }
+        radial = mat2(-0.5, 0.8660254, -0.8660254, -0.5) * radial;
+    }
+}
+#endif
 
 // The particle's own light and the share of the background it passes.
 //   ice:    the curtain's sample light, albedo 0.95, opaque (keep 0);
@@ -349,6 +470,10 @@ void nearPrecipComposite(vec3 o, vec3 d, float tHit, float pixelAngle, out vec3 
     vec3 Lc0;
     float keep0;
     nearParticleLight(f0, Es * shade, mu, ambient, Lc0, keep0);
+#ifdef CLOUD_NEAR_SHELTER
+    if (f0.id == PRECIP_RAIN || f0.id == PRECIP_DRIZZLE)
+        nearSplash(o, d, tHit, pixelAngle, Lc0 + ambient, acc, T);
+#endif
     nearPrecipLayer(f0, seed ^ (uint(f0.id) * 0x27d4eb2du), o, d, tEnd, tHit, pixelAngle,
                     Lc0, keep0, acc, T, budget);
     if (f1.id > 0) {

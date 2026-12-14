@@ -1,5 +1,6 @@
 #include "scene_data.h"
 #include "ThermalFractureBridge.h"
+#include "Game/TransientVfx.h"
 
 #include <algorithm>
 #include <cmath>
@@ -252,6 +253,8 @@ bool SceneData::applyFractureImpulse(const std::string& group,
     const float scatter_speed = std::max(1.0f, impulse * 0.5f /
                                          (mass > 0.0f ? mass : 1.0f));
     breakFractureGroup(group, point, safe_direction, scatter_speed);
+    Game::TransientVfx::reportFracture(group, {point.x, point.y, point.z},
+        {safe_direction.x, safe_direction.y, safe_direction.z}, scatter_speed);
     return true;
 }
 

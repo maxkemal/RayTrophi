@@ -272,14 +272,15 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
     const float body_height = std::max(1.0f, height - top - foot);
     ImGui::SetCursorPos(ImVec2(pad, top));
     ImGui::BeginChild("navigation", ImVec2(nav_width, body_height), 0, input_flags);
-    const char *ids[] = {"games", "settings", "camera", "players", "display", "audio"};
+    const char *ids[] = {"games", "settings", "camera", "players", "display", "atmosphere", "audio"};
     const char *titles[] = {
         tr("player.game_library", "Game library"), tr("player.game_settings", "Game settings"),
         tr("player.camera_room", "Camera & room"), tr("player.players", "Players"),
-        tr("player.display", "Display"),           tr("player.room_audio", "Room audio")};
+        tr("player.display", "Display"), tr("player.atm.title", "Atmosphere"),
+        tr("player.room_audio", "Room audio")};
     // Keep the touch targets usable when the navigation child needs to scroll.
     const float row = touch ? ui.touch_min : S(56);
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < static_cast<int>(sizeof(ids) / sizeof(ids[0])); ++i) {
 #ifdef __ANDROID__
         if (ids[i] == std::string("camera") || ids[i] == std::string("players")) {
             continue; // camera/perception bridge is not part of the Android build
@@ -346,6 +347,8 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
         players();
     } else if (ui.page == "display") {
         display();
+    } else if (ui.page == "atmosphere") {
+        atmospherePanel();
     } else {
         audio();
     }

@@ -49,6 +49,7 @@ enum class RasterStage : std::uint32_t {
     // compute. Measured 2026-09-09: this used to swallow the transmission
     // thickness prepass too and reported 38 ms for an atlas that drew NOTHING.
     ShadowAtlas,
+    CloudRaster,       // cloud march, temporal resolve and cloud shadow updates
     TransmissionPrep,  // screen-space thickness prepass for refraction
     DepthPrepass,
     RtShadow,          // ray-query screen visibility dispatch

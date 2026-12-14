@@ -1,6 +1,7 @@
 #version 450
 
 #include "post_chain.glsl"
+#include "raster_sky_history.glsl"
 
 layout(location = 0) in vec2 vUV;
 layout(location = 0) out vec4 outColor;
@@ -34,7 +35,7 @@ layout(push_constant) uniform Push {
 } pc;
 
 void main() {
-    vec4 center = texture(inHDR, vUV);
+    vec4 center = texelFetch(inHDR, ivec2(gl_FragCoord.xy), 0);
 
     RtPostParams p;
     p.exposure         = pc.postExposure;
@@ -47,5 +48,5 @@ void main() {
     p.cameraExposure   = pc.postCameraExposure;
 
     vec3 srgb = rtApplyPost(center.rgb, p, vUV);
-    outColor = vec4(srgb, clamp(center.a, 0.0, 1.0));
+    outColor = vec4(srgb, clamp(skyHistoryDepth(center.a), 0.0, 1.0));
 }

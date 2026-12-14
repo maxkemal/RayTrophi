@@ -1822,9 +1822,7 @@ struct SceneData {
         bool any = false;
         for (auto& rb : rigid_bodies) {
             if (!rb.getBreakable() || rb.broken || rb.getFractureGroup() != group) continue;
-            rb.broken = true;
-            rb.motion_type = RayTrophiSim::RigidBodyMotionType::Dynamic;
-            rb.dynamic = true;
+            rb.beginFracture();
             rb.created = false;  // recreate as a dynamic convex hull next step
             const Vec3 c = nodeWorldCenter(rb.source_name);
             Vec3 radial = c - impact_point;
@@ -1956,7 +1954,7 @@ struct SceneData {
         return ash_debris_system_;
     }
 
-    // Reset every breakable group back to intact (Static, unbroken) — called on a
+    // Restore each breakable group's authored motion type — called on a
     // rewind to frame 0 so a replay re-derives the shatter deterministically.
     void resetFractureToIntact() {
         fracture_summary_tick_ = 0;
@@ -1968,9 +1966,7 @@ struct SceneData {
         bool any = false;
         for (auto& rb : rigid_bodies) {
             if (!rb.getBreakable()) continue;
-            rb.broken = false;
-            rb.motion_type = RayTrophiSim::RigidBodyMotionType::Static;
-            rb.dynamic = false;
+            rb.restoreIntactMotion();
             rb.created = false;
             rb.has_pending_launch = false;
             rb.pending_launch_velocity = Vec3(0.0f, 0.0f, 0.0f);
@@ -10589,6 +10585,7 @@ public:
     // Device on which a particle-requested Vulkan compute backend failed to
     // create; syncSimulationWorld() does not retry until the device changes.
     void* particle_vulkan_failed_device_ = nullptr;
+    bool keep_surface_paint_compute = false;
 
     void syncSimulationWorld() {
         matter::syncObjectSubstances(*this);
@@ -10658,7 +10655,7 @@ public:
                     compute.setBackend(std::move(vk_backend));
                 }
             }
-        } else if (particle_gpu_requested) {
+        } else if (particle_gpu_requested || keep_surface_paint_compute) {
             // A failed creation is not retried on every sync for the same
             // device: that would build and discard a backend each frame.
             if (compute.backendType() != RayTrophiSim::ComputeBackendType::VulkanCompute &&

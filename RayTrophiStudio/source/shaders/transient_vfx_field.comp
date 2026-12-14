@@ -1,0 +1,145 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "include/transient_vfx.glsl"
+
+// Absolute simulation time, no previous frame required. Skipping a tick never
+// accumulates simulation debt. Every dispatch overwrites the complete field.
+layout(local_size_x=4, local_size_y=4, local_size_z=4) in;
+#ifdef VFX_BAKE
+layout(set=0, binding=0, rgba8) uniform writeonly image2DArray field;
+#else
+layout(set=0, binding=0, rgba8) uniform writeonly image3D field;
+#endif
+
+float hash31(vec3 p) {
+    p = fract(p * vec3(.1031, .1030, .0973));
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+float noise3(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f*f*(3.0 - 2.0*f);
+    vec3 x = vec3(1,0,0), y = x.zxy, z = x.yzx;
+    return mix(mix(mix(hash31(i), hash31(i+x), f.x),
+                   mix(hash31(i+y), hash31(i+x+y), f.x), f.y),
+               mix(mix(hash31(i+z), hash31(i+x+z), f.x),
+                   mix(hash31(i+y+z), hash31(i+1.0), f.x), f.y), f.z);
+}
+
+void main() {
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    ivec3 dims = imageSize(field);
+    if (any(greaterThanEqual(id, dims))) return;
+    vec3 p = 2.0 * (vec3(id)+.5) / vec3(dims) - 1.0;
+#ifdef VFX_BAKE
+    // One shared flipbook, generated once per active batch on mobile.
+    uint count = max(fx.control.w,2u);
+    uint kind = uint(id.z)/count;
+    float t = float(uint(id.z)%count)/float(count-1u);
+    float sec = t*(kind==BURST ? .84 : 2.75);
+    p.y = -p.y;
+    p.z = 0.0;
+    uint randomSeed = kind*78947u;
+#else
+    uint kind = fx.control.x;
+    float t = phase();
+    float sec = fx.eyeAge.w;
+    uint randomSeed = fx.control.y;
+#endif
+    float edge = max(max(abs(p.x),abs(p.z)),abs(p.y));
+    if (!alive() || edge >= .995) {
+        imageStore(field,id,vec4(0));
+        return;
+    }
+    float height = clamp(.5+.5*p.y,0.0,1.0);
+    float rise = kind == FIRE ? 1.65 : (kind == STEAM ? 1.35 : .56);
+#ifndef VFX_BAKE
+    float transit = min(sec, 2.0*height / rise);
+    p -= clamp(fx.windLife.xyz * transit / fx.centerRadius.w, vec3(-.65),vec3(.65));
+#endif
+    vec3 seed = vec3(randomSeed & 255u, (randomSeed >> 8) & 255u,
+                     (randomSeed >> 16) & 255u) * .183;
+    vec3 flow = p - vec3(0,rise*sec,0);
+    vec3 q = flow * 2.35 + seed;
+    float swirl = noise3(q*.73+sec*.19) - .5;
+    q += vec3(swirl, -.63*swirl, .34*swirl);
+    float n = .57*noise3(q) + .29*noise3(q.yzx*2.17+4.2)
+              + .14*noise3(q.zxy*4.43-sec*.28);
+    float turbulence = n-.5;
+    float radial = length(p.xz + vec2(swirl, turbulence)*(.14+.52*height));
+    float density, heat = 0.0;
+    if (kind == BURST) {
+        float expansion = 1.0-exp(-10.0*t);
+        vec3 offset = p-vec3(0,.55*t-.22,0);
+        float distanceToCore = length(offset)/(.13+.64*expansion);
+        vec3 rolling = offset * (4.1/(.45+expansion)) + seed + swirl*1.6;
+        float lobes = noise3(rolling - vec3(0,sec*1.3,0));
+        float folds = noise3(rolling.yzx*2.42 + n*1.85);
+        float billow = distanceToCore - turbulence*.74 - .52*(lobes-.5) - .24*(folds-.5);
+        float soot = smoothstep(.03,.34,t);
+        density = (1.0-smoothstep(.78,1.03,billow)) * (.42+.58*lobes);
+        float fuel = 1.34-.85*billow + .62*(folds-.5) + .54*turbulence;
+        heat = clamp(fuel - soot*(.3+.68*lobes),0.0,1.0)
+             * (1.0-smoothstep(.21,.55,t));
+    } else if (kind == FIRE) {
+        // Advect elongated tongues through a slower lateral curl.
+        vec2 bend = vec2(swirl,turbulence) * (.18+.65*height);
+        vec2 crossSection = p.xz + bend;
+        vec3 plume = vec3(crossSection.x,flow.y*.36,crossSection.y)*6.3 + seed;
+        float tongue = noise3(plume + vec3(0,0,swirl));
+        float torn = noise3(plume.zxy*1.96 + 1.5*tongue);
+        float fuel = 1.08 - height*1.14 - length(crossSection)*1.9
+                   + (tongue-.5)*1.12 + (torn-.5)*.46 + turbulence*.45;
+        float head = min(1.0,.15+sec*1.65);
+        density = smoothstep(.025,.28,fuel) * (1.0-smoothstep(head-.14,head,height));
+        heat = smoothstep(-.08,.92,fuel) * (1.0-smoothstep(.73,.99,t));
+    } else if (kind == DUST) {
+        float front = .11+.73*(1.0-exp(-6.0*t));
+        float layer = (p.y+.72-.21*t-.23*turbulence*front)/(.09+.41*t);
+        float ring = (radial-front)/(.15+.37*t);
+        density = exp(-layer*layer) * (.32+.76*exp(-ring*ring))
+                  * (1.0-smoothstep(front-.06,front+.14,radial-.29*turbulence));
+    } else {
+        // Keep the throat attached to the emitter. Let shear and vortices grow
+        // only after the jet has cleared the valve, then drain the tail upward.
+        bool steam = kind == STEAM;
+        float roll = noise3(q.zxy*1.87+vec3(.8*n,swirl,sec*.21))-.5;
+        float shear = smoothstep(.07,.76,height);
+        vec2 drift = vec2(swirl+.38*roll,turbulence-.47*roll)*shear;
+        float width = steam ? .072+.38*height*height : .145+.48*height;
+        float shell = length(p.xz+drift)/width + shear*(.72*turbulence+.8*roll);
+        float head = min(1.11,.13+rise*sec*.92);
+        float tail = smoothstep(steam ? .54 : .62,1.0,t);
+        float plume = 1.0-smoothstep(.19,1.16,shell);
+        float jet = steam ? exp(-dot(p.xz,p.xz)*130.0)*(1.0-shear) : 0.0;
+        density = max(jet,plume*(1.0-.34*height))
+                  * (1.0-smoothstep(head-.2,head,height))
+                  * smoothstep(tail-.16,tail+.03,height);
+    }
+    float fade = smoothstep(0.0,kind==BURST ? .012 : .085,t)
+                 * (1.0-smoothstep(kind==BURST ? .46 : .70,1.0,t));
+    float breakup = smoothstep(.16,.66,n);
+    if (kind == STEAM) breakup = mix(.95,breakup,smoothstep(.05,.44,height));
+    density *= breakup;
+    if (kind == FIRE) {
+        // Keep a hot foot at the emission point even as noise tears the tips apart.
+        float foot = (1.0 - smoothstep(.04,.245,length(p.xz)))
+                   * (1.0 - smoothstep(.12,.31,height));
+        density = max(density, foot * (.69 + .24*n));
+        heat = max(heat, foot * .88 * (1.0-smoothstep(.73,.99,t)));
+    }
+    density *= fade * (1.0-smoothstep(.79,.99,edge));
+#ifdef VFX_BAKE
+    vec3 tint = kind==STEAM ? vec3(.78,.87,.93) :
+                kind==DUST ? vec3(.59,.47,.34) : vec3(.205,.212,.23);
+    vec3 lit = tint*(.28+.45*height+.27*n)*(1.0-heat)
+               +vec3(2.4*heat,1.35*heat*heat,.72*pow(heat,5.0));
+    float alpha = 1.0-exp(-density*(kind==STEAM ? 1.65 : 3.2));
+    imageStore(field,id,vec4(lit*alpha,alpha));
+#else
+    float skylight = (.22+.46*height+.32*n)*(1.0-.5*density);
+    imageStore(field,id,vec4(density,heat,skylight,n));
+#endif
+}

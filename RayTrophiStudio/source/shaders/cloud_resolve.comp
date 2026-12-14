@@ -128,17 +128,20 @@ void main() {
                 // accumulation, so the converged image stays noise-free.
                 float motion = length((puv - uv) * vec2(sz));
                 float clipW = clamp(motion / 0.5, 0.0, 1.0);
-                if (drifting) clipW = max(clipW, 0.5);
+                // Subpixel wind drift at cloud altitude should not receive
+                // the same history rejection as a fast camera pan.
+                float moving = smoothstep(0.025, 0.5, motion);
+                if (drifting) clipW = max(clipW, 0.1);
                 hist = mix(hist, clamp(hist, lo, hi), clipW);
                 if (fresh) {
                     float a = mix(0.06, 0.15, clamp(motion / 4.0, 0.0, 1.0));
                     // Evolving sky (time advancing): the shape itself changes,
                     // so the history may only lag a few frames behind.
-                    if (drifting) a = max(a, 0.2);
+                    if (drifting) a = max(a, mix(0.09, 0.2, moving));
                     // In motion a pixel gets a fresh sample only every N^2
                     // frames: give that sample the weight of the N^2 it
                     // stands for. Static keeps the slow, noise-free blend.
-                    if (clipW > 0.05 || drifting) a = 1.0 - pow(1.0 - a, float(N * N));
+                    a = 1.0 - pow(1.0 - a, mix(1.0, float(N * N), moving));
                     outv = mix(hist, cur, a);
                 } else {
                     // Between refreshes an evolving shape drifts away from
@@ -148,7 +151,8 @@ void main() {
                     // will not be marched for N^2 - 1 frames (the "blocks
                     // when play stops"); a converged pixel is inside the
                     // range and does not move.
-                    outv = drifting ? mix(hist, cur, 0.05) : mix(hist, clamp(hist, lo, hi), 0.25);
+                    outv = drifting ? mix(hist, cur, mix(0.02, 0.05, moving))
+                                    : mix(hist, clamp(hist, lo, hi), 0.25);
                 }
             }
         }

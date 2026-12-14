@@ -25,6 +25,9 @@ layout(set = 0, binding = 7, std430) readonly buffer CloudRasterFrame {
     uvec4 info;           // width, height, frame index, march steps
     WeatherRenderData weatherEffects;
     CloudFlashLightG flash[4];   // copy of cloudParams.flash (RayFusion surfaces)
+#ifdef CLOUD_SNOW_LAMPS
+    vec4 frameTail[]; // surface packet, then 4 local lights (5 vec4 each)
+#endif
 } worldData;
 
 #define WEATHER_DATA worldData.weatherEffects

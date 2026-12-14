@@ -5,6 +5,9 @@
 #include "Api/RtApiRayVisibility.h"
 #include "AnimationController.h"
 #include "Camera.h"
+#include "Core/FireCadence.h"
+#include "Core/FireMode.h"
+#include "PosedNpcContact.h"
 #include "Game/CameraShake.h"
 #include "Game/GameComponents.h"
 #include "Game/GameEvents.h"
@@ -226,6 +229,11 @@ FirstPersonViewConfig parseFirstPersonView(const json& value, float capsule_heig
         m.depth_scale = scalar(vm, "depth_scale", m.depth_scale, .01f, 1.f);
         m.flash_object = text(vm, "flash_object");
         m.flash_duration_s = scalar(vm, "flash_duration_s", m.flash_duration_s, .02f, .3f);
+        m.presentation = parseViewModelPresentation(section(vm, "presentation"));
+        if (const json& reticle = section(vm, "reticle"); !reticle.is_null()) {
+            m.reticle.bone = text(reticle, "bone");
+            m.reticle.depth_m = scalar(reticle, "depth_m", m.reticle.depth_m, .1f, 2.f);
+        }
         if (const json& cl = section(vm, "clearance"); !cl.is_null()) {
             auto& c = m.clearance;
             c.length_m = scalar(cl, "length_m", c.length_m, 0.f, 2.f);
@@ -358,6 +366,10 @@ CharacterControllerConfig parseCharacterControllerConfig(const json& value) {
         c.fire.range = scalar(fire, "range", c.fire.range, 0.f, 1000.f);
         c.fire.cooldown_s = scalar(fire, "cooldown_s", c.fire.cooldown_s, 0.f, 10.f);
         c.fire.automatic = flag(fire, "automatic", c.fire.automatic);
+        c.fire.mode_var = text(fire, "mode_var");
+        if (!FireMode::validVariable(c.fire.mode_var)) {
+            invalid("fire.mode_var must be a valid scene variable name");
+        }
         if (fire.contains("ammunition")) {
             invalid("fire.ammunition was removed: author resources under components.<entity>."
                     "resources and spend them with fire.cost {entity, resource, amount}");
@@ -481,6 +493,10 @@ json characterControllerConfigJson(const CharacterControllerConfig& c) {
                                   {"flash_object", c.first_person.view_model.flash_object},
                                   {"flash_duration_s", c.first_person.view_model.flash_duration_s},
                                   {"depth_scale", c.first_person.view_model.depth_scale},
+                                  {"reticle", {{"bone", c.first_person.view_model.reticle.bone},
+                                               {"depth_m", c.first_person.view_model.reticle.depth_m}}},
+                                  {"presentation", viewModelPresentationJson(
+                                      c.first_person.view_model.presentation)},
                                   {"clearance", {
                                       {"length_m", c.first_person.view_model.clearance.length_m},
                                       {"radius_m", c.first_person.view_model.clearance.radius_m},
@@ -499,7 +515,7 @@ json characterControllerConfigJson(const CharacterControllerConfig& c) {
             {"crouch_transition_s", c.crouch_transition_s},
             {"footstep_stride", c.footstep_stride},
             {"fire", {{"range", c.fire.range}, {"cooldown_s", c.fire.cooldown_s},
-                      {"automatic", c.fire.automatic},
+                      {"automatic", c.fire.automatic}, {"mode_var", c.fire.mode_var},
                       {"cost", {{"entity", c.fire.cost.entity},
                                 {"resource", c.fire.cost.resource},
                                 {"amount", c.fire.cost.amount}}}}},
@@ -592,6 +608,7 @@ void PlayerCharacterController::reset() {
     view_model_flash_pulses_ = 0;
     view_model_near_ = 0.f;
     view_model_fov_ratio_ = 1.f;
+    reticle_offset_ = Vec3(0.f);
     clearance_obstruction_ = clearance_target_ = 0.f;
     clearance_hit_distance_ = -1.f;
     clearance_fire_refused_ = 0;
@@ -1062,6 +1079,7 @@ bool PlayerCharacterController::updateViewModel(const Camera& camera) {
     }
     const float s = vm.depth_scale;
     const Matrix4x4 eye_space = to_world * Matrix4x4::scaling(s * ratio, s * ratio, s);
+    const Vec3 aim_offset = viewModelPresentationOffset(vm.presentation, vm.offset, aim_blend_);
     // Clearance (P2): pull back and tilt the muzzle up about the grip pivot (vm.offset), in true-
     // scale camera space before K. Camera -z is forward, +y up, +z toward the eye, and
     // rotationX(+a) sends (0,0,-L) to (0, L sin a, ...), so a positive angle raises the muzzle.
@@ -1071,17 +1089,18 @@ bool PlayerCharacterController::updateViewModel(const Camera& camera) {
     if (clearing) {
         const float retract = cl.retract_m > 0.f ? cl.retract_m : cl.length_m * .6f;
         clearance_map =
-            Matrix4x4::translation(vm.offset + Vec3(0.f, 0.f, retract * clearance_obstruction_)) *
+            Matrix4x4::translation(aim_offset + Vec3(0.f, 0.f, retract * clearance_obstruction_)) *
             Matrix4x4::rotationX(cl.raise_deg * kDegrees * clearance_obstruction_) *
-            Matrix4x4::translation(Vec3(0.f) - vm.offset);
+            Matrix4x4::translation(Vec3(0.f) - aim_offset);
     }
+    const Matrix4x4 placement =
+        eye_space * clearance_map * Matrix4x4::translation(aim_offset - vm.offset);
     bool moved = false;
     for (const auto& piece : view_model_pieces_) {
         if (piece.flash_only && view_model_flash_remaining_ <= 0.f) {
             continue;
         }
-        const Matrix4x4 current = clearing ? eye_space * clearance_map * piece.camera_relative
-                                           : eye_space * piece.camera_relative;
+        const Matrix4x4 current = placement * piece.camera_relative;
         if (!same(piece.transform->current, current)) {
             piece.transform->setCurrent(current);
             moved = true;
@@ -1243,6 +1262,8 @@ nlohmann::json PlayerCharacterController::virtualInputStatus() const {
         {"jump_pending", jump_pending_},
         {"fire", {{"enabled", config_.fire.range > 0.f},
                   {"held", fireHeld()},
+                  {"mode", FireMode::automatic(config_.fire.automatic, config_.fire.mode_var)
+                      ? "automatic" : "single"},
                   {"pending", fire_pending_},
                   {"cooldown_remaining", fire_cooldown_},
                   {"cost", config_.fire.cost.resource.empty() ? json(nullptr) : json{
@@ -1270,6 +1291,7 @@ nlohmann::json PlayerCharacterController::virtualInputStatus() const {
                             static_cast<size_t>(view_model_flash_ready_ && !view_model_flash_active_)},
                         {"near_m", view_model_near_},
                         {"fov_ratio", view_model_fov_ratio_},
+                        {"reticle_offset", {reticle_offset_.x, reticle_offset_.y}},
                         {"flash", {{"object", config_.first_person.view_model.flash_object},
                                    {"ready", view_model_flash_ready_},
                                    {"active", view_model_flash_active_},
@@ -1540,15 +1562,16 @@ bool PlayerCharacterController::applyAimFov(Camera& camera) {
     return true;
 }
 
-void PlayerCharacterController::updateFire(float dt) {
-    fire_cooldown_ = (std::max)(0.f, fire_cooldown_ - dt);
+void PlayerCharacterController::updateFire(float dt, const Camera& camera) {
+    const float overrun = FireCadence::advance(fire_cooldown_, dt);
     if (config_.fire.range <= 0.f) {
         fire_pending_ = false;
         return;
     }
     const bool pressed = fire_pending_;
-    const bool want = pressed || (config_.fire.automatic && fireHeld());
-    if (!want || fire_cooldown_ > 0.f) {
+    const bool automatic = fireHeld() && FireMode::automatic(config_.fire.automatic,
+                                                            config_.fire.mode_var);
+    if ((!pressed && !automatic) || FireCadence::coolingDown(fire_cooldown_)) {
         return;
     }
     fire_pending_ = false;
@@ -1563,7 +1586,7 @@ void PlayerCharacterController::updateFire(float dt) {
         }
         return;
     }
-    fire_cooldown_ = config_.fire.cooldown_s;
+    fire_cooldown_ = FireCadence::next(config_.fire.cooldown_s, overrun, automatic && !pressed);
     if (!config_.fire.cost.resource.empty()) {
         std::vector<Game::Event> emitted;
         std::string error;
@@ -1583,29 +1606,28 @@ void PlayerCharacterController::updateFire(float dt) {
             return;
         }
     }
-    fireShot();
+    fireShot(camera);
 }
 
 // The ray uses the steady pose of the camera just written: bob, dip and shake never aim it.
-void PlayerCharacterController::fireShot() {
+void PlayerCharacterController::fireShot(const Camera& camera) {
     Vec3 direction = steady_target_ - steady_eye_;
     if (direction.length_squared() < kSmall) {
         return;
     }
     direction = direction.normalize();
+    const float camera_half_height = std::tan(.5f * camera.vfov * kDegrees);
+    direction = (direction + camera_half_height *
+                 (camera.u * reticle_offset_.x + camera.v * reticle_offset_.y)).normalize();
     FireRecord record;
     record.origin = steady_eye_;
     record.direction = direction;
     record.point = steady_eye_ + direction * config_.fire.range;
     record.distance = config_.fire.range;
-    RaycastHit hit;
-    if (JoltWorld* world = activeCollisionWorld();
-        world && world->raycast(steady_eye_, direction, config_.fire.range, hit)) {
-        record.hit = true;
-        record.object = bodyName(hit.body);
-        record.point = hit.point;
-        record.normal = hit.normal;
-        record.distance = hit.distance;
+    if (JoltWorld* world = activeCollisionWorld()) {
+        resolvePosedContact(scene_, *world, record, [this](uint32_t body) {
+            return bodyName(body);
+        });
     }
     last_fire_ = record;
     ++shots_;
@@ -1617,6 +1639,12 @@ void PlayerCharacterController::fireShot() {
     // Launch sounds originate at the shooter. character.hit keeps the impact position.
     postAt("character.fire", player, record.object, record.origin, record.normal,
            record.hit ? 1.f : 0.f);
+    if (!view_model_pieces_.empty()) {
+        const auto& vm = config_.first_person.view_model;
+        emitViewModelShotSockets(vm.presentation,
+            viewModelPresentationOffset(vm.presentation, vm.offset, aim_blend_),
+            vm.rotation_deg, camera, player);
+    }
     if (record.hit) {
         // character.hit: target = the object hit (rule: entity.damage {entity:"$target"}).
         postAt("character.hit", record.object, player, record.point, record.normal,
@@ -2150,7 +2178,8 @@ CharacterControllerChanges PlayerCharacterController::tick(float dt, Camera& cam
     const bool camera_changed = pose_changed || fov_changed || dof_changed;
     view_model_flash_remaining_ = (std::max)(0.f, view_model_flash_remaining_ - dt);
     updateClearance(dt);
-    updateFire(dt);  // the steady eye already contains the resolved lean
+    updateViewModelReticle(camera);
+    updateFire(dt, camera);  // the steady eye already contains the resolved lean
     const bool held_moved = updateViewModel(camera);
     const bool flash_changed = updateViewModelFlash();
     return {moved || held_moved || flash_changed, camera_changed, hint_changed};

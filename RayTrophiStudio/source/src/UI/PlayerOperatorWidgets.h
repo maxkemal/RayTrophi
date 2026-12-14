@@ -187,6 +187,14 @@ inline void icon(ImDrawList *draw, ImVec2 c, const std::string &kind, ImU32 tint
         draw->AddCircle(add(c, 0, -r * .55f), r * .35f, tint, 18, line);
         draw->AddBezierCubic(add(c, -r * .8f, r), add(c, -r, -r * .25f), add(c, r, -r * .25f),
                              add(c, r * .8f, r), tint, line);
+    } else if (kind == "atmosphere") {
+        draw->AddCircle(c, r * .48f, tint, 20, line);
+        for (int i = 0; i < 8; ++i) {
+            const float a = i * .78539816f;
+            const float x = std::cos(a) * r;
+            const float y = std::sin(a) * r;
+            draw->AddLine(add(c, x * .72f, y * .72f), add(c, x, y), tint, line);
+        }
     } else if (kind == "audio") {
         draw->AddRect(add(c, -r, -r * .3f), add(c, -r * .5f, r * .3f), tint, 1, 0, line);
         const ImVec2 points[] = {add(c, -r * .5f, -r * .3f), add(c, r * .1f, -r * .8f),
@@ -244,6 +252,7 @@ void camera(SDL_Renderer *renderer);
 void drawMultisensorCameraPanel();
 void players();
 void display();
+void atmospherePanel();
 void audio();
 void releaseArtwork();
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))

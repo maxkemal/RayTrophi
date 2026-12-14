@@ -4,6 +4,7 @@
 // Finite cloud transport over opaque scene pixels, after raster geometry and
 // before HDR post/DoF. Sky pixels retain the existing temporal sky cloud pass.
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+#define CLOUD_SNOW_LAMPS
 #include "cloud_raster_frame.glsl"
 #define CLOUD_SET 0
 #define CLOUD_BINDING_BASE 0
@@ -11,7 +12,11 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #define CLOUD_CELL_BINDING 16
 #define CLOUD_VOLUME_BINDING 17
 #define CLOUD_RT_LIGHTING
+#define CLOUD_SCENE_FOG_MIDPOINT
+#define CLOUD_FOG_TERRAIN
+#define CLOUD_NEAR_SHELTER
 #include "cloud_rt.glsl"
+#include "raster_sky_history.glsl"
 
 layout(set = 0, binding = 12) uniform sampler2D sceneDepth;
 layout(set = 0, binding = 13, rgba16f) uniform image2D sceneHDR;
@@ -32,21 +37,98 @@ vec3 cloudSkyAmbient(vec3 direction) {
     return textureLod(atmosphereLUTs[1], vec2(u, v), 0.0).rgb;
 }
 
+// Only queried for a live splash candidate above the terrain. Recover the
+// receiving plane from opaque depth, refusing silhouettes and steep walls.
+vec3 rainReceiverPoint(ivec2 pixel) {
+    vec2 ndc = (vec2(pixel) + 0.5) * 2.0 / vec2(pc.width, pc.height) - 1.0;
+    vec3 ray = worldData.camFwd.xyz + worldData.camPos.w *
+        (worldData.camRight.xyz * ndc.x * worldData.camRight.w - worldData.camUp.xyz * ndc.y);
+    float depth = texelFetch(sceneDepth, pixel, 0).r;
+    float z = pc.depthA / max(depth * pc.depthB + pc.depthC, 1e-12);
+    return worldData.camPos.xyz + ray * z;
+}
+
+bool rainReceiverHeight(vec3 point, vec2 site, out float height) {
+    vec3 relative = point - worldData.camPos.xyz;
+    float z = dot(relative, worldData.camFwd.xyz);
+    vec2 ndc = vec2(dot(relative, worldData.camRight.xyz) / worldData.camRight.w,
+                    -dot(relative, worldData.camUp.xyz)) / max(z * worldData.camPos.w, 1e-5);
+    ivec2 px = ivec2((ndc * 0.5 + 0.5) * vec2(pc.width, pc.height));
+    if (any(lessThan(px, ivec2(0))) ||
+        any(greaterThanEqual(px + 1, ivec2(pc.width, pc.height)))) return false;
+    vec3 dx = rainReceiverPoint(px + ivec2(1, 0)) - point;
+    vec3 dy = rainReceiverPoint(px + ivec2(0, 1)) - point;
+    if (max(dot(dx, dx), dot(dy, dy)) > 0.0025) return false;
+    vec3 n = cross(dy, dx);
+    if (dot(n, relative) > 0.0) n = -n;
+    if (n.y <= max(1e-10, 0.60 * length(n))) return false;
+    height = point.y - dot(site - point.xz, n.xz) / n.y;
+    return true;
+}
+
+vec3 snowLampLight(vec3 p) {
+    int start = worldData.frameTail.length() - 20;
+    if (start < 0) return vec3(0.0); // older Player binds only the 384-byte frame
+    vec3 energy = vec3(0.0);
+    for (int i = start; i < start + 20; i += 5) {
+        vec4 lamp = worldData.frameTail[i];
+        if (lamp.w <= 0.0) break;
+        vec3 r = p - lamp.xyz;
+        float d2 = dot(r, r);
+        if (d2 >= lamp.w * lamp.w) continue;
+        vec4 hi = worldData.frameTail[i + 4];
+        vec4 lo = worldData.frameTail[i + 3];
+        if (hi.w > 0.5 && (any(lessThan(p, lo.xyz)) || any(greaterThan(p, hi.xyz)))) {
+            continue;
+        }
+        vec4 spot = worldData.frameTail[i + 2];
+        float weight = 1.0 - smoothstep(0.64, 1.0, d2 / (lamp.w * lamp.w));
+        if (spot.w > -1.5) {
+            float cosine = dot(r, spot.xyz) * inversesqrt(max(d2, 1e-6));
+            float t = clamp((cosine - spot.w) / max(lo.w - spot.w, 1e-5), 0.0, 1.0);
+            weight *= t * t;
+        }
+        vec4 flux = worldData.frameTail[i + 1];
+        float attenuation = pow(max(d2, 0.16), -0.5 * flux.w);
+        energy += flux.rgb * (weight * attenuation);
+    }
+    return min(energy * (0.95 / (4.0 * CLOUD_PI)), vec3(12.0));
+}
+
+#define RAIN_RECEIVER_DEPTH
 #define NEAR_PRECIP_DRAW
 #include "near_precip.glsl"
 
+shared float anchorDepth[16];
+shared vec4 anchorFog[16];
+
 void main() {
-    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
-    if (px.x >= int(pc.width) || px.y >= int(pc.height) || !cloudRtEnabled()) return;
+    if (!cloudRtEnabled()) return;
+    // Pack the 4x4 half-resolution grid into the first 16 lanes. Other
+    // lanes march independently across discontinuities and during rain.
+    int lane = int(gl_LocalInvocationIndex);
+    int cell = lane % 16;
+    ivec2 base = ivec2(cell % 4, cell / 4) * 2;
+    ivec2 px = ivec2(gl_WorkGroupID.xy) * 8 + base + ivec2((lane / 16) % 2, lane / 32);
+    bool valid = px.x < int(pc.width) && px.y < int(pc.height);
     bool hasLightning = cloudParams.lightning[0].start.w > 0.0 ||
                         cloudParams.lightning[1].start.w > 0.0 ||
                         cloudParams.lightning[2].start.w > 0.0 ||
                         cloudParams.lightning[3].start.w > 0.0;
     bool hasNearPrecip = cloudNearPrecipRange() > 0.0 &&
                          cloudParams.nearState.state[0].x > 0.0;
-    float depth = texelFetch(sceneDepth, px, 0).r;
+    float depth = valid ? texelFetch(sceneDepth, px, 0).r : 1.0;
     bool skyPixel = depth >= 1.0;
-    if (skyPixel && !hasLightning && !hasNearPrecip) return;
+    // TAA already mixed in the clouded sky. Only the foreground fraction
+    // needs finite transport, even on frames where D32 sampled the sky.
+    vec4 surface = valid ? imageLoad(sceneHDR, px) : vec4(0.0);
+    float foreground = 1.0;
+    if (surface.a > 1.0) {
+        SkyHistory history = readSkyHistory(surface.a);
+        foreground = 1.0 - history.coverage;
+        skyPixel = foreground <= 0.0;
+        depth = history.surface;
+    }
     vec2 ndc = (vec2(px) + vec2(0.5)) / vec2(pc.width, pc.height) * 2.0 - 1.0;
     float tanH = worldData.camPos.w;
     vec3 direction = normalize(worldData.camFwd.xyz +
@@ -55,8 +137,8 @@ void main() {
     float distance = CLOUD_RT_MAX_DIST;
     if (!skyPixel) {
         float denominator = depth * pc.depthB + pc.depthC;
-        if (denominator <= 0.0) return;
-        float viewDepth = pc.depthA / denominator;
+        valid = valid && denominator > 0.0;
+        float viewDepth = pc.depthA / max(denominator, 1e-12);
         distance = min(viewDepth / max(dot(direction, worldData.camFwd.xyz), 1e-4),
                        CLOUD_RT_MAX_DIST);
     }
@@ -65,16 +147,30 @@ void main() {
     // Stable per-pixel stratification. This pass precedes post/DoF, not the
     // sky temporal history; a changing seed would flicker on opaque surfaces.
     uint seed = uint(px.x) * 1973u ^ uint(px.y) * 9277u ^ 0x68bc21ebu;
-    bool didMarch = false;
-    if (!skyPixel && cloudSegmentMayContain(worldData.camPos.xyz, direction, distance)) {
+    bool leader = lane < 16;
+    if (leader) anchorDepth[cell] = valid && !skyPixel ? distance : -1.0;
+    barrier();
+    float ref = anchorDepth[cell];
+    bool reuse = !leader && cloudFogActive() && !hasLightning && !hasNearPrecip &&
+                 cloudParams.precip.x <= 0.0 && ref > 0.0 &&
+                 abs(distance - ref) < max(0.05, 0.025 * ref);
+    if (valid && !skyPixel && !reuse &&
+        cloudSegmentMayContain(worldData.camPos.xyz, direction, distance)) {
         cloudMarchLimited(worldData.camPos.xyz, direction, distance, int(pc.steps), seed,
                           inscatter, T, cloudDepth);
-        didMarch = true;
     }
-    bool cloudHit = didMarch && (T < 1.0 || any(notEqual(inscatter, vec3(0.0))));
+    if (leader) anchorFog[cell] = vec4(inscatter, T);
+    barrier();
+    if (!valid || (skyPixel && !hasLightning && !hasNearPrecip)) return;
+    if (reuse && !skyPixel) {
+        vec4 sampleFog = anchorFog[cell];
+        T = pow(max(sampleFog.a, 1e-7), distance / ref);
+        inscatter = sampleFog.rgb * (sampleFog.a < 0.9999 ?
+            (1.0 - T) / (1.0 - sampleFog.a) : 1.0);
+    }
+    bool cloudHit = T < 1.0 || any(notEqual(inscatter, vec3(0.0)));
     if (!cloudHit && !hasLightning && !hasNearPrecip) return;
-    vec4 surface = imageLoad(sceneHDR, px);
-    vec3 color = surface.rgb * T + inscatter;
+    vec3 color = mix(surface.rgb, surface.rgb * T + inscatter, foreground);
     if (hasLightning) {
         color = cloudApplyLightning(color, worldData.camPos.xyz, direction, distance);
     }

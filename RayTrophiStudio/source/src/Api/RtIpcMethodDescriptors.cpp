@@ -442,6 +442,86 @@ static const MethodDescriptor desc_anim_list_keys = {
 };
 static const MethodRegistration reg_anim_list_keys(desc_anim_list_keys);
 
+static const MethodParam params_anim_physical_configure[] = {
+    {"character", "string", true, "Sahnedeki iskeletli karakter adı", nullptr, nullptr, nullptr, false},
+    {"target", "string", false, "Otomatik olay hedefi; varsayılan character", nullptr, nullptr, nullptr, false},
+    {"max_deg", "float", false, "Yay açısı üst sınırı, derece; 1..60", nullptr, nullptr, nullptr, false},
+    {"frequency_hz", "float", false, "Yay frekansı; 0.5..15 Hz", nullptr, nullptr, nullptr, false},
+    {"propagation", "float", false, "Darbe aktarımı; 0..0.8", nullptr, nullptr, nullptr, false},
+    {"event_strength", "float", false, "Otomatik olay darbe gücü; 0..1", nullptr, nullptr, nullptr, false},
+    {"legs", "array", false, "İki adet hip/knee/foot zinciri", nullptr, nullptr, nullptr, false},
+    {"arms", "array", false, "Optional shoulder/elbow/hand chains for fall bracing", nullptr, nullptr, nullptr, false},
+    {"sole_m", "float", false, "Ayak tabanı mesafesi; 0..0.5 m", nullptr, nullptr, nullptr, false},
+    {"links", "array", false, "Düşüş bağlantıları; 2..32 öğe", nullptr, nullptr, nullptr, false},
+    {"ground_y", "float", false, "Zemin yüksekliği; -100000..100000", nullptr, nullptr, nullptr, false},
+    {"fall_speed", "float", false, "Düşüş hızı; 0.5..20", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_anim_physical_configure = {
+    "anim.physical.configure", "anim",
+    "Configure runtime physical animation response for a skinned character",
+    "Runtime-only configuration; it is not persisted in the project. character is required. Optional target is the event target name and defaults to character. max_deg is 1..60 (default 18), frequency_hz 0.5..15 (3.5), propagation 0..0.8 (0.35), event_strength 0..1 (0.45), sole_m 0..0.5 (0.08), ground_y -100000..100000 (0), and fall_speed 0.5..20 (2.8). legs must be exactly two hip/knee/foot chains when supplied. arms accepts one or two distinct shoulder/elbow/hand chains in links. links has 2..32 unique weighted bones; ground_y is required with links, and each link after the first needs a nonzero axis and an already-listed parent. Unknown fields and invalid ranges return invalid_physical_profile. Requires a skinned character with an animation controller and rejects physical_pose_owned when external body pose, rest pose or rig pose editing owns it.",
+    "write", "SceneWrite", false, "PhysicalAnimationStatus",
+    "anim|physical|configure|animation|pose|impact|balance",
+    "anim.physical.impact|anim.physical.status|anim.physical.reset",
+    nullptr, nullptr, nullptr, nullptr,
+    params_anim_physical_configure, 12,
+    true
+};
+static const MethodRegistration reg_anim_physical_configure(desc_anim_physical_configure);
+
+static const MethodParam params_anim_physical_impact[] = {
+    {"character", "string", true, "Yapılandırılmış karakter adı", nullptr, nullptr, nullptr, false},
+    {"bone", "string", false, "Darbe kemiği; point ile birlikte kullanılamaz", nullptr, nullptr, nullptr, false},
+    {"point", "array", false, "Dünya uzayında darbe noktası [x,y,z]", nullptr, nullptr, nullptr, false},
+    {"direction", "array", true, "Darbe yönü, sıfır olmayan [x,y,z]", nullptr, nullptr, nullptr, false},
+    {"strength", "float", true, "Darbe gücü, 0'dan büyük ve en fazla 1", nullptr, nullptr, nullptr, false},
+    {"fall", "bool", false, "Bağ zinciriyle düşüş tepkisini etkinleştir", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_anim_physical_impact = {
+    "anim.physical.impact", "anim",
+    "Kuyruğa bir nokta veya kemik fiziksel animasyon darbesi ekle",
+    "character, direction ve 0..1 aralığında sıfırdan büyük strength gereklidir. bone veya point tam olarak bir kez gönderilir. direction ve point sonlu üçlüdür; direction normalize edilir. bone mevcut ağırlıklı iskelet düğümü olmalıdır. fall isteğe bağlı booleandır; true için yapılandırmada en az iki link gerekir. En fazla 16 bekleyen darbe vardır; kuyruk dolu veya düşüş sürerken physical_busy döner. Nokta seçimi tam sahne çarpışması değil, mevcut değerlendirilen pozdaki en yakın ağırlıklı kemiği seçer.",
+    "write", "SceneWrite", false, "PhysicalAnimationStatus",
+    "anim|physical|impact|animation|pose|hit",
+    "anim.physical.configure|anim.physical.status",
+    nullptr, nullptr, nullptr, nullptr,
+    params_anim_physical_impact, 6,
+    true
+};
+static const MethodRegistration reg_anim_physical_impact(desc_anim_physical_impact);
+
+static const MethodParam params_anim_physical_reset[] = {
+    {"character", "string", true, "Sıfırlanacak karakter adı", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_anim_physical_reset = {
+    "anim.physical.reset", "anim",
+    "Fiziksel animasyon aktörünü ve bekleyen düşüşü sıfırla",
+    "Yalnız character alanını kabul eder. Aktörü devre dışı bırakır ve düşüş durumunu temizler; sahne geometrisini veya varlıkları silmez. Yapılandırma kalıcı değildir.",
+    "write", "SceneWrite", false, "PhysicalAnimationStatus",
+    "anim|physical|reset|animation|pose",
+    "anim.physical.configure|anim.physical.status",
+    nullptr, nullptr, nullptr, nullptr,
+    params_anim_physical_reset, 1,
+    true
+};
+static const MethodRegistration reg_anim_physical_reset(desc_anim_physical_reset);
+
+static const MethodParam params_anim_physical_status[] = {
+    {"character", "string", true, "Sorgulanacak karakter adı", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_anim_physical_status = {
+    "anim.physical.status", "anim",
+    "Fiziksel animasyon aktörünün çalışma zamanı durumunu oku",
+    "Yalnız character alanını kabul eder. configured, state, peak_deg, last_bone, diagnostic, pending ve supports döner. pending sonraki animasyon adımını bekleyen darbeleri gösterir; waiting_for_pose geçici bir teşhistir. Yapılandırma ve darbe kuyruğu çalışma zamanına aittir.",
+    "read", "Read", false, "PhysicalAnimationStatus",
+    "anim|physical|status|animation|pose|diagnostic",
+    "anim.physical.configure|anim.physical.impact|anim.physical.reset",
+    nullptr, nullptr, nullptr, nullptr,
+    params_anim_physical_status, 1,
+    true
+};
+static const MethodRegistration reg_anim_physical_status(desc_anim_physical_status);
+
 static const MethodParam params_anim_play[] = {
     {"character", "string", true, "", nullptr, nullptr, "string", false},
     {"clip", "string", true, "", nullptr, nullptr, "string", false},
@@ -3163,13 +3243,30 @@ static const MethodDescriptor desc_game_delete_progress = {
 };
 static const MethodRegistration reg_game_delete_progress(desc_game_delete_progress);
 
+static const MethodParam params_game_dynamic_textures[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_dynamic_textures = {
+    "game.dynamic_textures", "game",
+    "Drive material emission from a live oscilloscope, GIF, PNG sprite sheet or PNG sequence",
+    "operation status (default), get_authored or configure. status returns items and runtime [{id,frames,bound,input_value,quality,error,width,height,frame_count,frame_index}]. get_authored returns {items}. configure replaces all items in Studio with Playtest stopped and returns normalized {items}. Use config.items=[] to clear. Up to 16 items with unique id and material (Principled BSDF name), type and intensity 0..16. Type oscilloscope uses input (scene variable), width 64..1024 (512), height 32..512 (256), fps 1..60 (30), target -1e6..1e6 (4), range >0..1e6 (4), noise 0..1 (0.7), persistence 0..1 (0.82), scanlines boolean (true). Media paths are project-relative (up to 512 UTF-8 bytes). Each file is at most 16 MiB. Each clip supports up to 128 frames of at most 1024x1024 and 64 MiB decoded data. On Windows, mp4 uses path (.mp4) and loop (default true), without audio. Type camera uses the active operator preview with no additional fields. Type gif uses path (.gif) and loop (boolean, default true). Type sprite_sheet uses path (.png), columns and rows each 1..64 (product up to 128), fps 1..60 and loop. Type png_sequence uses paths (ordered array of 1..128 .png files), fps 1..60 and loop. Player is read-only. All operations require FilesRead and SceneWrite.",
+    "write", "FilesRead|SceneWrite", true, "object",
+    "game|dynamic|textures|oscilloscope|emission|display|signal|gif|sprite_sheet|png_sequence|mp4|camera",
+    "game.blackboard|game.playtest|material.info",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_dynamic_textures, 2,
+    true
+};
+static const MethodRegistration reg_game_dynamic_textures(desc_game_dynamic_textures);
+
 static const MethodParam params_game_effects[] = {
     {"config", "object", false, "", nullptr, nullptr, nullptr, false},
     {"operation", "string", false, "", "status", nullptr, "string", false},
 };
 static const MethodDescriptor desc_game_effects = {
     "game.effects", "game",
-    "Effect presets: named reusable rule-action lists and pooled self-fading light pulses",
+    "Effect presets, light pulses and finite VFX. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. stop_preview ends previews. status.vfx reports active, gpu_bytes, draw_lights, draw_particles and peak_steps.",
     "Operations: status -> {presets, active_pulses [{light, remaining_s, peak, rest}], played, authored}; configure {effects: {<name>: {actions: [...], description?}}} replaces game_design.effects (Studio, Playtest stopped; every action is validated by its own rule-action validator; effect.play inside a preset is refused; <=64 presets, <=32 actions each); play {preset, position?[x,y,z], normal?[x,y,z], target?} runs a preset now as if an event fired there ($position/$normal/$target in the preset resolve from it); stop ends running light pulses and restores resting intensities. Rule actions: effect.play {preset, position? ([x,y,z] or \"$position\"), normal? ([x,y,z] or \"$normal\")} runs a preset with the triggering event (overrides replace its position/normal); light.pulse {lights: name or [pool <=16], intensity, duration_s 0.01..30, falloff 0.1..8 (default 2), color?, position? ($position or [x,y,z]), normal_offset? (needs $position)} takes a free light from the pool (else reuses the oldest pulse), sets it to intensity and fades it back to its resting intensity.",
     "write", "SceneWrite", false, "any",
     "game|effects",
@@ -3395,7 +3492,7 @@ static const MethodParam params_game_post_event[] = {
 static const MethodDescriptor desc_game_post_event = {
     "game.post_event", "game",
     "Post a validated named game event to the shared bounded queue",
-    "event object requires canonical type; optional target <=128 bytes, person int32 >=-1, finite value within +/-1e9, position/normal finite vec3 within +/-10000. Time is assigned by the local runtime. Queue overflow is counted in session status.",
+    "event object requires canonical type; optional target and other strings <=128 bytes each, person int32 >=-1, finite value within +/-1e9, position/normal finite vec3 within +/-10000. Time is assigned by the local runtime. Queue overflow is counted in session status.",
     "write", "SceneWrite", false, "any",
     "game|post|event",
     nullptr,
@@ -6335,6 +6432,32 @@ static const MethodDescriptor desc_paint_get = {
     true
 };
 static const MethodRegistration reg_paint_get(desc_paint_get);
+
+static const MethodDescriptor desc_paint_impact = {
+    "paint.impact", "paint",
+    "Queue a dry GPU mark on one prepared mesh material slot",
+    "World-space position and normal, radius in metres. Omit material_id for a single slot or to select the nearest prepared skinned face within the radius. Multiple rigid slots require material_id. Optional projection_depth (0..2 m) first searches inward from a skinned collider along the negative normal. Miss: impact_paint_pose_miss. Up to 40 surfaces per scene, entries after 24 are stored in impact_paint.additional_surfaces.",
+    "write", "SceneWrite", false, "any",
+    "paint|impact|mark",
+    "paint.impact_prepare|paint.wet_coverage",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_paint_impact(desc_paint_impact);
+
+static const MethodDescriptor desc_paint_impact_prepare = {
+    "paint.impact_prepare", "paint",
+    "Prepare a private material slot for impact marks in Studio",
+    "Prepare a flat mesh with Smart UV0, then pass its private material ID. Resolution is 32..1024. Optional profile is legacy, painted_steel, rubber, concrete or wood. The binding is saved in game_design.impact_paint.",
+    "write", "SceneWrite", false, "any",
+    "paint|impact|prepare|uv",
+    "material.assign|paint.impact",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_paint_impact_prepare(desc_paint_impact_prepare);
 
 static const MethodParam params_paint_import_channel[] = {
     {"channel", "string", true, "", nullptr, nullptr, "string", false},

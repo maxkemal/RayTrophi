@@ -40,6 +40,8 @@ namespace Paint {
 // defaults; tickWetPaint's derived terms are formed from these on upload.
 // Exception: lifetime is 12 s here (2.5 s on the brush) so splats stay wet long
 // enough for the runoff to be seen.
+enum class ImpactPaintProfile : uint8_t { Legacy, PaintedSteel, Rubber, Concrete, Wood, ScorchedSteel };
+
 struct WetPaintSurfaceSettings {
     float wetness = 0.65f;
     float lifetime_seconds = 12.0f;
@@ -58,6 +60,7 @@ struct WetPaintSurfaceSettings {
     // Optional outputs reuse PaintTextureSet Roughness / Mask(height) / Normal / Opacity.
     bool roughness_channel = false;
     bool height_normal_channel = false;
+    ImpactPaintProfile impact_profile = ImpactPaintProfile::Legacy;
     // Owns opacity on solid geometry: paint coverage reveals it; reset hides it.
     bool reveal_opacity = false;
     float wet_roughness = 0.12f;
@@ -101,11 +104,15 @@ struct WetPaintDab {
     float amount = 0.8f;           // strength 0..1
     float normal[3] = {0.0f, 1.0f, 0.0f};
     bool facing = false;           // only texels facing `normal`
+    // Nonempty selects a private impact surface. Position/normal are mesh-local.
+    std::string impact_object;
+    int impact_material_id = -1;
 };
 
 struct WetPaintSurfaceInfo {
     std::string object;
     int material_id = 0;
+    bool impact_local = false;
     int resolution = 0;
     uint32_t tiles = 0;
     uint32_t valid_texels = 0;     // covered by a triangle (gutter excluded)
@@ -196,7 +203,7 @@ public:
     // target (base colour texture bound to the material, like paint.ensure_target)
     // and bakes the surface's texels once. material_id < 0: the object's first.
     bool addSurface(SceneData& scene, const std::string& object, int material_id,
-                    int resolution, std::string& error);
+                    int resolution, std::string& error, bool impact_local = false);
     // With a scene, the object's material gets its original textures back
     // (the paint textures addSurface bound are released). Without one the
     // paint textures stay bound - only for callers that rebuild the scene.
@@ -210,6 +217,7 @@ public:
     const WetPaintSplatSettings& splatSettings() const { return splat_; }
 
     void queueDab(const WetPaintDab& dab);
+    bool hasImpactSurface(const std::string& object, int material_id) const;
     // Clears all paint (layer, wetness) back to the original base colour.
     bool resetPaint();
     void checkGeometryNextTick() { geometry_check_clock_ = 0.5f; }
@@ -264,7 +272,8 @@ private:
     bool bakeGeometry(SceneData& scene, Surface& s, std::string& error);
     void setCanvasOverlay(Surface& s, bool overlay);
     void updateCanvasModes();
-    static std::array<double, 24> geometryKey(SceneData& scene, const std::string& object);
+    static std::array<double, 24> geometryKey(SceneData& scene, const std::string& object,
+                                              bool impact_local);
     bool channels_dirty_ = false;
     float geometry_check_clock_ = 0.0f;
 

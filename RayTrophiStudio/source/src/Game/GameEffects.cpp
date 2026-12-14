@@ -1,6 +1,7 @@
 // Effect presets and pooled light pulses (module "game.effects"). See Game/GameEffects.h.
 
 #include "Game/GameEffects.h"
+#include "Game/TransientVfx.h"
 
 #include "Game/GameEvents.h"
 #include "Game/GameModule.h"
@@ -396,10 +397,11 @@ nlohmann::json effectsStatus() {
                           {"rest", p.rest}});
     }
     return {{"presets", std::move(presets)}, {"active_pulses", std::move(pulses)},
-            {"played", s.played}};
+            {"played", s.played}, {"vfx", TransientVfx::status()}};
 }
 
 void stopAllEffectPulses(SceneData &scene) {
+    TransientVfx::stop();
     State &s = state();
     for (const auto &pulse : s.pulses) {
         (void)setIntensity(scene, pulse.light, pulse.rest);
@@ -408,6 +410,7 @@ void stopAllEffectPulses(SceneData &scene) {
 }
 
 void registerEffectsGameModule(ModuleRegistry &registry) {
+    TransientVfx::registerAction(registry);
     std::string error;
     ActionSpec play;
     play.type = "effect.play";
@@ -447,7 +450,11 @@ void registerEffectsGameModule(ModuleRegistry &registry) {
     hooks.display_name = "Effects";
     hooks.description = "Named effect presets (reusable action lists) and pooled light pulses.";
     hooks.optional = false; // generic engine capability, available to every project
-    hooks.live_tick = [](SceneData &scene, float dt) { tickPulses(scene, dt); };
+    hooks.live_tick = [](SceneData &scene, float dt) {
+        tickPulses(scene, dt);
+        TransientVfx::tick(scene, dt);
+    };
+    hooks.playtest_start = [](SceneData &) { TransientVfx::stop(true); };
     hooks.design_save = [](const std::string &, const std::string &) -> nlohmann::json {
         const auto &effects = authoredEffects();
         return effects.empty() ? nlohmann::json(nullptr)
@@ -465,6 +472,7 @@ void registerEffectsGameModule(ModuleRegistry &registry) {
         }
     };
     hooks.design_reset = [](bool) {
+        TransientVfx::stop();
         state().authored = nlohmann::json::object();
         state().pulses.clear(); // the scene is being replaced; nothing to restore
     };

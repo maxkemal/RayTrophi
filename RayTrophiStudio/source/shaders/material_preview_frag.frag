@@ -51,6 +51,7 @@ layout(constant_id = 11) const bool RT_SPEC_PAINT_CANVAS  = true;
 // clearcoat_iridescence > 0.001.
 layout(constant_id = 12) const bool RT_SPEC_CLEARCOAT_IRID = true;
 #include "procedural_detail.glsl"
+#include "SurfaceFinishDetail.glsl"
 #include "pbr_texture_policy.glsl"
 // ★★★ Goruntuleme donusumu artik BURADA TANIMLI DEGIL: tek tanim
 //   post_chain.glsl icinde ve Rendered yolu (tonemap.comp) ayni dosyayi
@@ -308,10 +309,16 @@ layout(set = 0, binding = 27, std430) readonly buffer CloudShadowFrame {
     uvec4 info;
     WeatherRenderData weatherEffects;
     CloudFlashLightG flash[4];   // lit cloud bases (Backend::CloudRasterFrameGPU)
+    uint surfaceField[];
 } cloudShadowFrame;
+#define FIELD_READY (cloudShadowFrame.weatherEffects.flags.w > 0.5 && cloudShadowFrame.surfaceField.length() >= 13444)
+#define FIELD_WORD(i) cloudShadowFrame.surfaceField[i]
+#define FIELD_TIME cloudShadowFrame.weatherEffects.flags.z
 #define WEATHER_DATA cloudShadowFrame.weatherEffects
 #define WEATHER_SURFACE_AVAILABLE (RT_SPEC_WEATHER && (sceneFlags & 64u) != 0u)
 #include "weather_surface.glsl"
+#define WEATHER_SHELTER_PREVIEW
+#include "weather_shelter.glsl"
 const float CLOUD_SHADOW_EXTENT_M = 32000.0;   // cloud_shadow.comp
 
 // Lightning flash: the same CPU-built disc lights as the RT surface NEE
@@ -871,6 +878,7 @@ vec3 previewRigColor(uint preset, int i) {
     return i == 0 ? vec3(1.0, 0.98, 0.95) : (i == 1 ? vec3(0.76, 0.82, 0.94) : vec3(0.95, 0.96, 1.0));
 }
 
+#include "SnowPowder.glsl"
 void main() {
 #ifdef RT_SPHERE_IMPOSTOR
     vec3 rayDirection = normalize(vSphereFar - vSphereNear);
@@ -923,6 +931,8 @@ void main() {
     bool isImpostor = (vMaterialID & 0x80000000u) != 0u;
     uint materialIndex = min(vMaterialID & 0x7FFFFFFFu, materialCount - 1u);
     GpuMaterial mat = materials[materialIndex];
+    bool powder = RT_SPEC_TERRAIN && RT_SPEC_WEATHER && vObjectRandom == POWDER_TAG;
+    if (powder) preparePowder(mat);
     uint matFlags = mat.flags;
 
     uint drawPhase = previewDrawPhase();
@@ -930,6 +940,8 @@ void main() {
     // Wet paint canvas over a tiled base (docs/dev/WET_PAINT_CANVAS_UV.md): the
     // slots are canvas pages at the raw UV, the transform tiles only the base.
     bool paintCanvas = RT_SPEC_PAINT_CANVAS && mat.paint_base_tex != 0u;
+    uint impactFinish = paintCanvas ? finishProfile(matFlags) : 0u;
+    float impactCoverage = 0.0;
     vec2 paintBaseUV = applyUVTransform(vTexCoord, mat);
     vec2 uv = paintCanvas ? vTexCoord : paintBaseUV;
 
@@ -947,6 +959,10 @@ void main() {
     vec2 uvDy = dFdy(uv);
     vec2 paintBaseDx = RT_SPEC_PAINT_CANVAS ? dFdx(paintBaseUV) : uvDx;
     vec2 paintBaseDy = RT_SPEC_PAINT_CANVAS ? dFdy(paintBaseUV) : uvDy;
+    // Take derivatives before any per-fragment discard or profile branch.
+    vec3 finishDx = dFdx(vWorldPos);
+    vec3 finishDy = dFdy(vWorldPos);
+    float finishFootprint = sqrt(max(dot(finishDx, finishDx), dot(finishDy, finishDy)));
 
     // Reject provably opaque replay fragments before terrain, textures and
     // graph evaluation. Maps are authoritative and graphs may write transmission
@@ -1016,6 +1032,9 @@ void main() {
                 float lsy = (lm.uv_scale_y != 0.0) ? lm.uv_scale_y : 1.0;
                 layerUV *= vec2(lsx, lsy);
                 layerUV += vec2(lm.uv_offset_x, lm.uv_offset_y);
+                if (RT_SPEC_EXT_LOBES && lm.tile_break_strength > 0.0) {
+                    layerUV = pd_tileBreak(layerUV, vWorldPos, lm.tile_break_strength);
+                }
                 vec2 layerScale = tl.layer_uv_scale[k] * vec2(lsx, lsy);
                 vec2 layerDx = uvDx * layerScale;
                 vec2 layerDy = uvDy * layerScale;
@@ -1118,6 +1137,7 @@ void main() {
                     // Premultiplied canvas over the tiled base; the canvas alpha is
                     // paint coverage, never surface opacity (the base keeps that).
                     mediump vec4 baseTexel = sampleMaterialTextureGrad(paintBaseTex, paintBaseUV, paintBaseDx, paintBaseDy);
+                    impactCoverage = texAlbedo.a;
                     texAlbedo = vec4(baseTexel.rgb * (1.0 - texAlbedo.a) + texAlbedo.rgb, baseTexel.a);
                 }
             }
@@ -1132,6 +1152,11 @@ void main() {
     // Previously this fired whenever base color × texture went to ~0, which
     // turned black-paint strokes into gray in the raster material preview.
 
+    if (impactFinish != 0u) {
+        uv = paintBaseUV;
+        uvDx = paintBaseDx;
+        uvDy = paintBaseDy;
+    }
     // ── Normal map ──
     if (!(RT_SPEC_TERRAIN && terrainOverridden)) {
         uint normalTex = mat.normal_tex;
@@ -1164,6 +1189,10 @@ void main() {
             sampleMaterialTextureGrad(mat.metallic_tex, uv, uvDx, uvDy), matFlags);
     } else {
         metallic = clamp(mat.metallic, 0.0, 1.0);
+    }
+    if (impactFinish != 0u) {
+        roughness = mix(roughness, finishRoughness(impactFinish), impactCoverage);
+        metallic *= 1.0 - impactCoverage;
     }
     mediump float specular  = clamp(mat.specular,  0.0,  1.0);
     if (RT_SPEC_OPT_TEX && validTexture(mat.specular_tex)) {
@@ -1281,10 +1310,25 @@ void main() {
     float interiorDepth = RT_SPEC_GLASS ? max(matx.transmission_density, 0.0) : 0.0;
     bool resinSurface = interiorDepth > 1e-4;
 
-    if (WEATHER_SURFACE_AVAILABLE) {
-        vec3 support = normalize(mix(normalize(vWorldNormal), N, 0.85));
+    if (RT_SPEC_EXT_LOBES && impactFinish != 0u && matx.micro_detail_strength > 0.0) {
+        applyFinishDetail(vWorldPos, normalize(vWorldNormal), V, finishFootprint,
+                          matx.micro_detail_scale, matx.micro_detail_strength,
+                          impactCoverage, finishSteel(impactFinish),
+                          N, albedo, roughness, metallic);
+    }
+    float wetFilm = 0.0;
+    if (powder) {
+        powderGrain(vWorldPos, vWorldNormal, N, roughness);
+    } else if (WEATHER_SURFACE_AVAILABLE && weatherReachesSurface(vWorldPos)) {
+        vec3 support = WEATHER_DATA.state.y == 2 ? normalize(vWorldNormal) :
+            normalize(mix(normalize(vWorldNormal), N, 0.85));
+        if (weatherSurfaceActive() && WEATHER_DATA.state.y == 1) {
+            wetFilm = clamp(WEATHER_DATA.surface.x, 0.0, 1.0);
+        }
         applyWeatherSurface(vWorldPos, N, support, albedo, roughness, metallic);
         N = weatherSurfaceNormal(vWorldPos, N, support);
+        if (RT_SPEC_TERRAIN && (matFlags & FLAG_TERRAIN) != 0u && WEATHER_DATA.state.y == 2)
+            powderTrail(vWorldPos, N, albedo, roughness);
     }
 
     // Measure screen-space normal curvature BEFORE double-sided normal flips so
@@ -1326,11 +1370,22 @@ void main() {
     mediump float directSpecularRoughness = max(
         reflectionRoughness,
         (transmissiveFragment || resinSurface || bubbleSurface) ? 0.075 : 0.04);
+    // Filter the wet direct highlight in GGX slope space (alpha = roughness²).
+    // The pixel footprint grows rapidly on a road seen at grazing incidence.
+    // Keep the environment reflection and the dry material unchanged.
+    if (wetFilm > 0.0 && !transmissiveFragment && !resinSurface && !bubbleSurface) {
+        float alpha = directSpecularRoughness * directSpecularRoughness;
+        float variance = min(0.008, 0.35 * normalFootprint * normalFootprint);
+        float grazing = 1.0 - smoothstep(0.05, 0.45, abs(dot(N, V)));
+        float width = mix(0.012, 0.038, grazing);
+        directSpecularRoughness = sqrt(sqrt(alpha * alpha +
+            wetFilm * (variance + width * width)));
+    }
 
     // ── Procedural detail: subtle color variation + dirt + roughness ──
     // micro_detail_strength drives all world-space effects without touching UVs.
     // tile_break_strength (above) is separate — warps UV only when needed.
-    if (RT_SPEC_EXT_LOBES && matx.micro_detail_strength > 0.0) {
+    if (RT_SPEC_EXT_LOBES && impactFinish == 0u && matx.micro_detail_strength > 0.0) {
         float sc  = max(matx.micro_detail_scale, 0.5);
         float str = matx.micro_detail_strength;
 
@@ -1500,7 +1555,7 @@ void main() {
             : vec3(1.0);
         mediump float baseLayerWeight = 1.0 - coatFresnel;
         mediump vec3 lightDiffuse = diffuseBrdf * radiance * baseLayerWeight *
-                      (diffuseSurface * NdotL + diffuseSubsurface *
+                      (diffuseSurface * (powder ? powderDiffuse(rawNdotL) : vec3(NdotL)) + diffuseSubsurface *
                        (sssNdotL + sssBackTransmit * max(-rawNdotL, 0.0))) *
                       (1.0 - translucency);
         // Thin-surface transmission is a bounded back-lighting lobe. It does

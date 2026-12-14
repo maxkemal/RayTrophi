@@ -1,6 +1,7 @@
 #include "Api/RtApiGameEffects.h"
 
 #include "Game/GameEffects.h"
+#include "Game/TransientVfx.h"
 #include "Game/GameEvents.h"
 #include "Game/GameRuntime.h"
 #include "RtApiInternal.h"
@@ -28,6 +29,17 @@ Result gameEffectsCommand(const std::string &operation, const nlohmann::json &co
         if (operation == "status") {
             output = Game::effectsStatus();
             output["authored"] = Game::authoredEffects();
+            return Result::success();
+        }
+        if (operation == "preview" || operation == "stop_preview") {
+            if (operation == "stop_preview") {
+                Game::TransientVfx::stop(true);
+            } else if (!config.contains("action")) {
+                return Result::fail("vfx_preview_requires_action");
+            } else if (!Game::TransientVfx::preview(config, error)) {
+                return Result::fail(error);
+            }
+            output = Game::effectsStatus();
             return Result::success();
         }
         if (operation == "configure") {
@@ -91,7 +103,7 @@ Result gameEffectsCommand(const std::string &operation, const nlohmann::json &co
             output = Game::effectsStatus();
             return Result::success();
         }
-        return Result::fail("game.effects operation must be status, configure, play or stop");
+        return Result::fail("Expected status, configure, play, stop, preview or stop_preview");
     } catch (const std::exception &e) {
         return Result::fail(std::string("game.effects: ") + e.what());
     }

@@ -1,4 +1,7 @@
 #include "Game/GameSimBridge.h"
+#include "CameraSpot.h"
+#include "LightEmission.h"
+#include "Atmosphere/WeatherSurfaceField.h"
 #include "Fluid/DomainProbe.h"
 #include "Game/GameBlackboard.h"
 #include "Game/SurfaceQuery.h"
@@ -32,6 +35,14 @@ const char *kProbeKeys[] = {"sim.liquid_depth", "sim.liquid_fraction", "sim.temp
                             "sim.fire_intensity", "sim.surface_temperature_k",
                             "sim.probe_status"};
 
+void clearSurface() {
+    for (const char* key : {"surface.material", "surface.friction", "surface.height",
+                            "surface.wetness", "surface.sound_tag", "surface.snow_depth_m",
+                            "surface.water_mm", "surface.covered"}) {
+        (void)blackboard().remove("scene", key);
+    }
+}
+
 void setNumber(const char *key, double value) {
     std::string ignored;
     (void)blackboard().set("scene", key, value, ignored);
@@ -53,6 +64,7 @@ Event makeEvent(const char *type, const std::string &target, const Vec3 &at, flo
 } // namespace
 
 void SimBridge::reset() {
+    CameraSpot::reset();
     surface_poll_accum_s_ = 0.0;
     hazard_poll_accum_s_ = 0.0;
     melt_poll_accum_s_ = 0.0;
@@ -60,6 +72,7 @@ void SimBridge::reset() {
     player_in_fire_ = false;
     melted_objects_.clear();
     last_probe_ = nlohmann::json::object();
+    clearSurface();
     // A stale value from the previous run is a lie to the next one.
     for (const char *key : kProbeKeys) {
         (void)blackboard().remove("scene", key);
@@ -72,6 +85,7 @@ void SimBridge::tick(SceneData &scene, double dt, double current_time_s, const V
         return;
     }
     const double step = (std::min)(dt, 0.25);
+    CameraSpot::tick(scene);
     surface_poll_accum_s_ += step;
     hazard_poll_accum_s_ += step;
     melt_poll_accum_s_ += step;
@@ -96,16 +110,29 @@ void SimBridge::tick(SceneData &scene, double dt, double current_time_s, const V
     }
 
     if (!player_feet) {
+        if (surface_poll_accum_s_ >= 0.2) {
+            surface_poll_accum_s_ = 0.0;
+            clearSurface();
+        }
         return;
     }
 
     // 1. Sample player ground surface at 5 Hz and publish to scene blackboard.
     if (surface_poll_accum_s_ >= 0.2) {
         surface_poll_accum_s_ = 0.0;
-        const SurfaceSample sample = querySurface(scene, player_feet->x, player_feet->z);
-        if (sample.valid) {
+        const auto contact = queryContact(scene, player_feet->x, player_feet->y,
+                                          player_feet->z, "player");
+        const auto& sample = contact.surface;
+        if (!sample.valid) {
+            clearSurface();
+        } else {
+            atmosphere::surface::footsteps(player_feet->x, player_feet->y, player_feet->z);
             std::string ignored;
             auto &bb = blackboard();
+            (void)bb.set("scene", "surface.sound_tag", contact.sound_tag, ignored);
+            (void)bb.set("scene", "surface.covered", contact.covered, ignored);
+            setNumber("surface.water_mm", contact.water_mm);
+            setNumber("surface.snow_depth_m", contact.snow_depth_m);
             (void)bb.set("scene", "surface.material", sample.material_tag, ignored);
             (void)bb.set("scene", "surface.friction", static_cast<double>(sample.friction_multiplier),
                          ignored);
@@ -263,6 +290,9 @@ bool SimBridge::setLightParams(SceneData &scene, const nlohmann::json &action, s
     }
     if (!target) {
         error = "light_not_found";
+        return false;
+    }
+    if (!LightEmission::apply(action, error)) {
         return false;
     }
     if (action.contains("intensity") && action["intensity"].is_number()) {

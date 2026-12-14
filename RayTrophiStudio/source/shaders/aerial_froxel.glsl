@@ -76,9 +76,20 @@ AerialSample afSample(sampler2D atlas, vec2 screenUV, float viewDepth, bool fogO
     vec3 s1 = textureLod(atlas, afAtlasUV(screenUV, k1, blockS), 0.0).rgb;
     vec3 t1 = textureLod(atlas, afAtlasUV(screenUV, k1, blockT), 0.0).rgb;
 
+    // The first interval spans 62.5 m. A linear blend caps fog at 16%
+    // at 10 m, even when the far endpoint is completely opaque. Interpolate
+    // optical depth and use the same absorbed fraction for in-scattering.
+    // For thin intervals, linear interpolation avoids cancellation near T=1.
+    vec3 weight = vec3(w);
+    if (w > 0.0 && w < 1.0 && any(greaterThan(t0 - t1, 0.001 * t0))) {
+        vec3 ratio = clamp(t1 / max(t0, vec3(1e-7)), vec3(1e-7), vec3(1.0));
+        vec3 absorbed = 1.0 - ratio;
+        vec3 fraction = (1.0 - pow(ratio, vec3(w))) / max(absorbed, vec3(1e-6));
+        weight = mix(weight, clamp(fraction, 0.0, 1.0), greaterThan(absorbed, vec3(0.001)));
+    }
     AerialSample r;
-    r.inscatter     = max(mix(s0, s1, w), vec3(0.0));
-    r.transmittance = clamp(mix(t0, t1, w), vec3(0.0), vec3(1.0));
+    r.inscatter     = max(mix(s0, s1, weight), vec3(0.0));
+    r.transmittance = clamp(mix(t0, t1, weight), vec3(0.0), vec3(1.0));
     return r;
 }
 

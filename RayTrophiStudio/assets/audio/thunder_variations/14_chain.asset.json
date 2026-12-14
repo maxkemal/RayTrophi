@@ -1,0 +1,53 @@
+{
+  "id": "rt_thunder_14_chain",
+  "name": "Ardışık kırılma",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "14_chain.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "near",
+    "chain"
+  ],
+  "duration": 10.3,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_01_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_03_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_04_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "f26930f19563d29497d84e2672114baccc90c08c3d83792bfcb328c13b8da8f0"
+}

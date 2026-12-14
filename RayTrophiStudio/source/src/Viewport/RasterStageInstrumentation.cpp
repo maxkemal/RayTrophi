@@ -31,6 +31,7 @@ bool rasterStageMarkIsOutsideRenderPass(RasterStage stage) {
         case RasterStage::GpuCull:
         case RasterStage::ParticleCompaction:
         case RasterStage::ShadowAtlas:
+        case RasterStage::CloudRaster:
         case RasterStage::TransmissionPrep:
         // Compute dispatches between the depth prepass and the main pass:
         // marked by their own recorders right after vkCmdDispatch.

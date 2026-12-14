@@ -399,7 +399,7 @@ Vec3 sampleConeDirection(const Vec3 &aim_dir, float spread_deg, std::mt19937 &rn
 }
 
 void postCombatEvent(const char *type, const std::string &target, const std::string &other,
-                     const Vec3 &pos, float value, double time_s) {
+                     const Vec3 &pos, float value, double time_s, const Vec3 *direction = nullptr) {
     Event ev;
     ev.type = type;
     ev.target = target;
@@ -407,6 +407,11 @@ void postCombatEvent(const char *type, const std::string &target, const std::str
     ev.position[0] = pos.x;
     ev.position[1] = pos.y;
     ev.position[2] = pos.z;
+    if (direction) {
+        ev.normal[0] = direction->x;
+        ev.normal[1] = direction->y;
+        ev.normal[2] = direction->z;
+    }
     ev.value = value;
     ev.time_s = time_s;
     postEvent(std::move(ev));
@@ -498,7 +503,7 @@ bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponPar
     rt.aim_elapsed_s = 0.0f;
     rt.state = "cooldown";
 
-    postCombatEvent("npc.fired", npc_id, target_id, muzzle, any_hit ? 1.0f : 0.0f, now);
+    postCombatEvent("npc.fired", npc_id, target_id, muzzle, any_hit ? 1.0f : 0.0f, now, &aim_dir);
 
     if (any_hit) {
         postCombatEvent("npc.hit", target_id, npc_id, best_hit_point, wp.damage, now);

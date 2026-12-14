@@ -1298,11 +1298,9 @@ Result gameSurfaceQuery(const nlohmann::json &config, nlohmann::json &output) {
         x = g_ctx->scene.camera->lookfrom.x;
         z = g_ctx->scene.camera->lookfrom.z;
     }
-    const auto sample = Game::querySurface(g_ctx->scene, x, z);
-    output = Game::surfaceSampleToJson(sample);
-    output["x"] = x;
-    output["z"] = z;
-    return Result::success();
+    std::string error;
+    return Game::describeContact(g_ctx->scene, config, x, z, output, error)
+        ? Result::success() : Result::fail(error);
 }
 
 Result gameRuntimeTier(const nlohmann::json &config, nlohmann::json &output) {

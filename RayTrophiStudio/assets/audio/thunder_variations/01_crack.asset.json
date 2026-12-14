@@ -1,0 +1,35 @@
+{
+  "id": "rt_thunder_01_crack",
+  "name": "Kuru çatlak",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "01_crack.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "near",
+    "crack"
+  ],
+  "duration": 2.4,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "13cd3fe92d5df49bb73a0d6a13d943cec434d3da4f3dad5d1c2d987ad30c2f59"
+}

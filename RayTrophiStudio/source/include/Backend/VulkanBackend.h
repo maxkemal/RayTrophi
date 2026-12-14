@@ -3718,6 +3718,7 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         // Slot of a simulation splat pool. Its mask follows the slot's scale
         // (0 = empty slot), so mask 0 here means "no particle", not "hidden".
         bool simPoolSlot = false;
+        bool shadowWind = false;   // wind-enabled foliage, never a simulation pool
         // Negative keeps normal Object Info origin hashing. Particle spheres
         // carry a stable logical identity so moving grains keep their colour.
         float objectRandom = -1.0f;

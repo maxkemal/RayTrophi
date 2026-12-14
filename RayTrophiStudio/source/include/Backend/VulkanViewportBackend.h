@@ -129,6 +129,8 @@ private:
     struct MaterialPreviewSpecRecipe;
     std::shared_ptr<MaterialPreviewSpecRecipe> m_mpSpecRecipe;
     VkPipeline m_mpGlassOpaquePipeline = VK_NULL_HANDLE;
+    VkPipeline m_snowColor = VK_NULL_HANDLE;
+    VkPipeline m_snowDepth = VK_NULL_HANDLE;
     VkPipeline m_mpGlassTransmissionPipeline = VK_NULL_HANDLE;
     VkRenderPass m_mpGlassTransmissionRenderPass = VK_NULL_HANDLE;
     uint32_t m_mpGlassMask = 0;

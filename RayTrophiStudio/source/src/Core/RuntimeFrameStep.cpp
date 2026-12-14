@@ -1,7 +1,10 @@
 #include "Core/RuntimeFrameStep.h"
+#include "Core/ContactPoseScope.h"
+#include "Core/PlayerAtmosphere.h"
 #include "Core/PlayerCharacterController.h"
 #include "FoliageWindSystem.h"
 #include "Game/GameRuntime.h"
+#include "PerfProfile.h"
 #include "Renderer.h"
 #include "globals.h"
 #include "scene_data.h"
@@ -105,6 +108,7 @@ nlohmann::json qualityTierProfileJson(RuntimeQualityTier tier) {
 FrameStepResult stepRuntimeFrame(SceneData &scene, Renderer &renderer,
                                  const FrameStepInput &input) {
     FrameStepResult result;
+    ContactPoseScope contactPose(renderer.finalBoneMatrices);
 
     // 1. Character controller & virtual input queue
     const auto character = Game::tickPlayerController(scene, input.dt_seconds);
@@ -131,8 +135,14 @@ FrameStepResult stepRuntimeFrame(SceneData &scene, Renderer &renderer,
     result.clock = simulationClock().tick(scene, clock_in);
 
     // 4. Foliage wind deformation (shared between Studio Playtest and Player)
-    const auto wind = FoliageWindSystem::update(scene, input.animation_time_s, input.backend);
-    result.foliage_updated = wind.any_cpu_update || wind.gpu_deform_applied;
+#ifdef RT_PLAYER
+    if (stepPlayerWind(input.dt_seconds))
+#endif
+    {
+        RTPERF_SCOPE("runtime.step.foliage_wind");
+        const auto wind = FoliageWindSystem::update(scene, input.animation_time_s, input.backend);
+        result.foliage_updated = wind.any_cpu_update || wind.gpu_deform_applied;
+    }
 
     return result;
 }

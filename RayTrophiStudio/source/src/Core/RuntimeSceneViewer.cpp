@@ -4,6 +4,7 @@
 #endif
 #include <sstream>
 #include "Core/RuntimeSceneViewer.h"
+#include "Core/PlayerAtmosphere.h"
 #include "Core/RuntimeFrameStep.h"
 #include "Core/PlayerCharacterController.h"
 #include "Viewport/RayFusionViewportPasses.h"
@@ -581,6 +582,7 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
         rtapi::notifySceneLoaded();
 #ifdef RT_PLAYER
         Game::bindOpenedGameIdentity(path);
+        loadOperatorAtmosphere(context_);
         restorePlayerOperatorToneMapping();
 #endif
         if (Game::modulesSetupPending()) {
@@ -629,6 +631,9 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     if (!scene_ready_ || !backend_ || g_vulkan_device_lost) {
         return;
     }
+#ifdef RT_PLAYER
+    tickPlayerAtmosphere(context_, dt_seconds);
+#endif
     // Publish the same scene grading/exposure state as Studio. The existing
     // raster post pass consumes it directly; no CPU pixel processing is needed.
     const bool post_requested = context_.apply_tonemap;

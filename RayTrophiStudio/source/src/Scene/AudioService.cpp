@@ -732,7 +732,7 @@ std::vector<std::string> AudioService::parameters(const std::string& op) {
         return {"config"};
     }
     if (op == "thunder_event") {
-        return {"key", "position", "intensity", "age_seconds"};
+        return {"key", "position", "intensity", "age_seconds", "in_cloud"};
     }
     if (op == "cue_prepare") {
         return {"cues"};

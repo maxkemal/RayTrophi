@@ -57,8 +57,28 @@ float weatherSurfaceExposure(vec3 hitPos, vec3 normal) {
 
 float weatherSurfaceSettling(vec3 hitPos, vec3 normal, vec3 supportNormal);
 
+// Deposited snow survives when the airborne emitter stops. The amount controls
+// both the extent of the patches and how much substrate detail they bury.
+float weatherSnowCover(vec3 pos, vec3 normal, vec3 supportNormal) {
+    float amount = clamp(WEATHER_DATA.surface.y, 0.0, 1.0);
+    float support = weatherSurfaceGeometricSupport(supportNormal);
+    float frozen = weatherSurfaceFrozenShare(pos);
+    if (support <= 0.0 || frozen <= 0.0) return 0.0;
+
+    float exposure = weatherSurfaceExposure(pos, normal);
+    float depth = amount * mix(0.78, 1.0, exposure);
+    float patches = smoothstep(0.0, 0.76, depth + 0.20 * amount * exposure);
+    float blanket = smoothstep(0.65, 0.96, amount);
+    float coat = support * mix(mix(depth, patches, 0.80), amount, blanket) * frozen;
+    float settling = weatherSurfaceSettling(pos, normal, supportNormal);
+    return clamp(coat + (1.0 - coat) * settling, 0.0, 1.0);
+}
+
 float weatherSurfaceAccumulation(vec3 hitPos, vec3 normal, vec3 supportNormal) {
-    if (WEATHER_DATA.state.y != 2 && WEATHER_DATA.state.y != 3) {
+    if (WEATHER_DATA.state.y == 2) {
+        return weatherSnowCover(hitPos, normal, supportNormal);
+    }
+    if (WEATHER_DATA.state.y != 3) {
         return 0.0;
     }
 
@@ -68,10 +88,9 @@ float weatherSurfaceAccumulation(vec3 hitPos, vec3 normal, vec3 supportNormal) {
     float geomSupport = weatherSurfaceGeometricSupport(supportNormal);
     float intensityResponse = 0.80 + intensity * 0.70;
     float densityResponse = 0.35 + density * 1.15;
-    float typeBoost = (WEATHER_DATA.state.y == 2) ? 1.10 : 0.90;
-    float directAccum = baseAccum * intensityResponse * weatherSurfaceExposure(hitPos, normal) * densityResponse * typeBoost * geomSupport;
+    float directAccum = baseAccum * intensityResponse * weatherSurfaceExposure(hitPos, normal)
+        * densityResponse * 0.90 * geomSupport;
     float settling = weatherSurfaceSettling(hitPos, normal, supportNormal);
-    directAccum *= WEATHER_DATA.state.y == 2 ? weatherSurfaceFrozenShare(hitPos) : 1.0;
     return clamp(directAccum +
         (1.0 - clamp(directAccum, 0.0, 1.0)) * settling, 0.0, 1.0);
 }
@@ -102,7 +121,7 @@ float weatherSurfaceSettling(vec3 hitPos, vec3 normal, vec3 supportNormal) {
     float pocketNoise = pd_vnoise3(hitPos * 0.085 + vec3(31.4, 9.7, 54.2));
     float pocketMask = clamp(cavity * 0.92 + pocketNoise * 0.26, 0.0, 1.0);
     float slopeBase = clamp((support - 0.16) / 0.54, 0.0, 1.0);
-    float density = clamp(WEATHER_DATA.state.w, 0.0, 1.0);
+    float density = WEATHER_DATA.state.y == 2 ? 0.65 : clamp(WEATHER_DATA.state.w, 0.0, 1.0);
     float typeBoost = (WEATHER_DATA.state.y == 2) ? 1.34 : 1.04;
     float anchor = max(pocketMask, slopeBase * 0.30 + cavity * 0.40 + lee * 0.30);
     return clamp(settlingAmount * supportGate * shelter * anchor *
@@ -135,22 +154,38 @@ float weatherSurfaceHeight(vec3 hitPos) {
     return (wisps * 0.30 + grain * 0.45 + streak * 0.25) * heightBoost;
 }
 
+// Per invocation. The material pass samples the field before the normal pass.
+vec2 weatherTrackSlope = vec2(0.0);
+float weatherSnowDistance = 0.0;
+float weatherCachedCover = -1.0;
+
 vec3 weatherSurfaceNormal(vec3 hitPos, vec3 normal, vec3 supportNormal) {
     vec3 baseNormal = weatherSafeNormalize(normal, vec3(0.0, 1.0, 0.0));
     if (!weatherSurfaceActive()) return baseNormal;
     if (WEATHER_DATA.state.y != 2 && WEATHER_DATA.state.y != 3) return baseNormal;
 
-    float accumulation = weatherSurfaceAccumulation(hitPos, baseNormal, supportNormal);
+    float accumulation = weatherCachedCover >= 0.0 ? weatherCachedCover :
+        weatherSurfaceAccumulation(hitPos, baseNormal, supportNormal);
     if (accumulation <= 1e-4) return baseNormal;
 
     float geomSupport = weatherSurfaceGeometricSupport(supportNormal);
     if (geomSupport <= 1e-4) return baseNormal;
 
-    float settling = weatherSurfaceSettling(hitPos, baseNormal, supportNormal);
+    bool snow = WEATHER_DATA.state.y == 2;
+    float settling = snow ? 0.0 : weatherSurfaceSettling(hitPos, baseNormal, supportNormal);
+    if (snow) {
+        float bury = smoothstep(0.05, 0.85, accumulation);
+        baseNormal = weatherSafeNormalize(mix(baseNormal, supportNormal, bury * 0.96),
+                                          baseNormal);
+        vec3 slope = vec3(weatherTrackSlope.x, 0.0, weatherTrackSlope.y);
+        baseNormal = weatherSafeNormalize(baseNormal - slope * geomSupport, baseNormal);
+        if (weatherSnowDistance >= 22.0) return baseNormal;
+    }
     float detailCapture = 0.45 + 0.55 * clamp((baseNormal.y - 0.04) / 0.82, 0.0, 1.0);
-    float heightResponse = 0.12 + clamp(WEATHER_DATA.surface.w, 0.0, 1.0) * 0.95;
+    float heightResponse = (snow ? 0.40 : 0.12) + clamp(WEATHER_DATA.surface.w, 0.0, 1.0) * 0.95;
     float buildup = clamp(accumulation + settling * 0.85, 0.0, 1.0);
     float normalStrength = buildup * detailCapture * heightResponse * (WEATHER_DATA.state.y == 2 ? 0.42 : 0.15);
+    if (snow) normalStrength *= 1.0 - smoothstep(10.0, 22.0, weatherSnowDistance);
     if (normalStrength <= 1e-4) return baseNormal;
 
     vec3 wind = WEATHER_DATA.wind.xyz;
@@ -180,13 +215,25 @@ vec3 weatherSurfaceNormal(vec3 hitPos, vec3 normal, vec3 supportNormal) {
     return perturbed;
 }
 
-void applyWeatherSurface(vec3 hitPos, vec3 normal, vec3 supportNormal, inout vec3 albedo, inout float roughness, inout float metallic) {
+#include "WeatherSurfaceField.glsl"
+
+void applyWeatherSurface(vec3 hitPos, inout vec3 normal, vec3 supportNormal,
+                         inout vec3 albedo, inout float roughness, inout float metallic) {
     if (!weatherSurfaceActive()) return;
 
     float exposed = weatherSurfaceExposure(hitPos, normal);
+    vec4 local = vec4(WEATHER_DATA.surface.x, 0.0, WEATHER_DATA.surface.y, WEATHER_DATA.surface.y);
+    float distanceM = 1e6;
+    float rain = 0.0;
+    if (FIELD_READY) {
+        vec2 center = uintBitsToFloat(uvec2(FIELD_WORD(0), FIELD_WORD(1)));
+        distanceM = length(hitPos.xz - center);
+        rain = uintBitsToFloat(FIELD_WORD(3));
+        local = localSurface(hitPos, center, distanceM, local);
+    }
 
     if (WEATHER_DATA.state.y == 1) {
-        float wet = clamp(WEATHER_DATA.surface.x, 0.0, 1.0) *
+        float wet = clamp(local.x, 0.0, 1.0) *
                     mix(0.35, 1.0, exposed);
         albedo = mix(albedo, albedo * 0.50, wet * 0.62);
         roughness = max(0.012, roughness * (1.0 - wet * 0.78));
@@ -194,23 +241,28 @@ void applyWeatherSurface(vec3 hitPos, vec3 normal, vec3 supportNormal, inout vec
         float frozenWet = wet * weatherSurfaceFrozenShare(hitPos);
         albedo = mix(albedo, vec3(0.72, 0.79, 0.86), frozenWet * 0.18);
         roughness = mix(roughness, 0.08, frozenWet);
+        if (distanceM < 28.0) {
+            rainFilm(hitPos, supportNormal, distanceM, rain, wet, local.y, normal, roughness);
+        }
     } else if (WEATHER_DATA.state.y == 2) {
         float thawWet = (1.0 - weatherSurfaceFrozenShare(hitPos)) *
             clamp(WEATHER_DATA.surface.y, 0.0, 1.0) * mix(0.35, 1.0, exposed);
         albedo *= 1.0 - thawWet * 0.31;
         roughness = max(0.012, roughness * (1.0 - thawWet * 0.78));
-        float acc = weatherSurfaceAccumulation(hitPos, normal, supportNormal);
-        float settling = weatherSurfaceSettling(hitPos, normal, supportNormal);
-        float heightLift = clamp(WEATHER_DATA.surface.w, 0.0, 1.0);
-        float cover = clamp(acc + settling * 0.84 + heightLift * (acc * 0.08 + settling * 0.30), 0.0, 1.0);
-        albedo = mix(albedo, vec3(0.88, 0.91, 0.96), cover * 0.72);
-        roughness = min(1.0, roughness + cover * (0.45 + heightLift * 0.10));
-        metallic *= (1.0 - cover * 0.8);
+        float cover = weatherSnowCover(hitPos, normal, supportNormal);
+        weatherCachedCover = cover;
+        weatherSnowDistance = FIELD_READY ? distanceM : 0.0;
+        float packedSnow = clamp(local.z / max(WEATHER_DATA.surface.y, 0.001), 0.0, 1.0);
+        cover *= mix(0.54, 1.0, packedSnow);
+        albedo = mix(albedo, vec3(0.84, 0.89, 0.94), cover);
+        roughness = mix(roughness, mix(0.54, 0.86, packedSnow), cover);
+        metallic *= 1.0 - cover;
     } else if (WEATHER_DATA.state.y == 3) {
         float acc = weatherSurfaceAccumulation(hitPos, normal, supportNormal);
         float settling = weatherSurfaceSettling(hitPos, normal, supportNormal);
         float heightLift = clamp(WEATHER_DATA.surface.w, 0.0, 1.0);
         float cover = clamp(acc + settling * 0.90 + heightLift * settling * 0.22, 0.0, 1.0);
+        cover *= clamp(local.w / max(WEATHER_DATA.surface.y, 0.001), 0.0, 1.0);
         albedo = mix(albedo, vec3(0.58, 0.46, 0.30), cover * 0.55);
         roughness = min(1.0, roughness + cover * (0.35 + heightLift * 0.08));
         metallic *= (1.0 - cover * 0.55);

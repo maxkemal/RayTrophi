@@ -12,6 +12,8 @@
 
 #include <string>
 #include <unordered_set>
+#include "json.hpp"
+#include <utility>
 
 namespace py = pybind11;
 
@@ -70,6 +72,18 @@ void take(const py::kwargs& kw, const char* key, T& value) {
 namespace rtpy {
 
 void registerPaintWetBindings(py::module_& paint) {
+    const auto impact = [](bool prepare, const py::dict& config) {
+        const auto json = py::module_::import("json");
+        requireResult(rtapi::impactPaintCommand(
+            prepare, py::cast<std::string>(json.attr("dumps")(config))));
+    };
+    paint.def("impact", [impact](const py::dict& config) { impact(false, config); },
+              py::arg("config"), "Queue a world-space hit. Omit material_id for a single slot "
+              "or the nearest prepared skinned face within max(radius, projection_depth). Optional projection_depth "
+              "(0..2 m) searches inward from the collider first.");
+    paint.def("impact_prepare", [impact](const py::dict& config) { impact(true, config); },
+              py::arg("config"), "Prepare a private Smart UV0 material slot. Optional profile: "
+              "legacy, wet, painted_steel, rubber, concrete, wood, or scorched_steel.");
     paint.def("wet_demo", [](const std::string& operation, const py::dict& config) {
         const auto json = py::module_::import("json");
         std::string output;

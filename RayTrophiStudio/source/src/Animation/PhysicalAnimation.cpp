@@ -1,0 +1,660 @@
+#include "Animation/PhysicalAnimation.h"
+#include "PhysicalPose.h"
+#include "Animation/RigPoseView.h"
+#include "AnimationController.h"
+#include "Game/GameEvents.h"
+#include "Input/ExternalBodyRig.h"
+#include "scene_data.h"
+#include "TriangleMesh.h"
+#include "Transform.h"
+
+#include <algorithm>
+#include <cmath>
+#include <initializer_list>
+#include <mutex>
+#include <string_view>
+#include <unordered_set>
+
+namespace PhysicalAnimation {
+namespace {
+using Json = nlohmann::json;
+using Model = SceneData::ImportedModelContext;
+constexpr size_t maxContacts = 16;
+#ifdef __ANDROID__
+constexpr int maxFalls = 1;
+#else
+constexpr int maxFalls = 2;
+#endif
+constexpr float radians = .01745329252f;
+std::mutex guard;
+std::unordered_map<std::string, Actor> actors;
+
+bool number(const Json& j, float& out, float low, float high) {
+    if (!j.is_number()) {
+        return false;
+    }
+    const double v = j.get<double>();
+    if (!std::isfinite(v) || v < low || v > high) {
+        return false;
+    }
+    out = static_cast<float>(v);
+    return true;
+}
+
+bool vector3(const Json& j, Vec3& out) {
+    return j.is_array() && j.size() == 3 &&
+           number(j[0], out.x, -1e6f, 1e6f) && number(j[1], out.y, -1e6f, 1e6f) &&
+           number(j[2], out.z, -1e6f, 1e6f);
+}
+
+bool fields(const Json& j, std::initializer_list<std::string_view> allowed) {
+    if (!j.is_object()) {
+        return false;
+    }
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        if (std::find(allowed.begin(), allowed.end(), it.key()) == allowed.end()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool name(const Json& j, const char* key, std::string& out) {
+    if (!j.contains(key) || !j.at(key).is_string()) {
+        return false;
+    }
+    out = j.at(key).get<std::string>();
+    return !out.empty();
+}
+
+bool option(const Json& j, const char* key, float& out, float low, float high) {
+    return !j.contains(key) || number(j.at(key), out, low, high);
+}
+
+const Model::SkeletonNode* node(const Model& model, const std::string& bone) {
+    for (const auto& entry : model.skeletonNodes) {
+        if (entry.name == bone && entry.boneIndex >= 0 && entry.weightedBone) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+bool profile(const Json& j, const Model& model, Profile& p) {
+    if (!fields(j, {"character", "target", "max_deg", "frequency_hz", "propagation",
+                    "event_strength", "legs", "arms", "sole_m", "links", "ground_y", "fall_speed"}) ||
+        (j.contains("target") && !name(j, "target", p.target)) ||
+        !option(j, "max_deg", p.limit, 1.f, 60.f) ||
+        !option(j, "frequency_hz", p.frequency, .5f, 15.f) ||
+        !option(j, "propagation", p.propagation, 0.f, .8f) ||
+        !option(j, "event_strength", p.eventStrength, 0.f, 1.f) ||
+        !option(j, "sole_m", p.sole, 0.f, .5f) ||
+        !option(j, "ground_y", p.ground, -1e5f, 1e5f) ||
+        !option(j, "fall_speed", p.fallSpeed, .5f, 20.f)) {
+        return false;
+    }
+    if (j.contains("legs")) {
+        const auto& legs = j.at("legs");
+        if (!legs.is_array() || legs.size() != 2) {
+            return false;
+        }
+        std::unordered_set<std::string> used;
+        for (const auto& entry : legs) {
+            Leg leg;
+            if (!fields(entry, {"hip", "knee", "foot"}) ||
+                !name(entry, "hip", leg.hip) || !name(entry, "knee", leg.knee) ||
+                !name(entry, "foot", leg.foot) || !node(model, leg.hip) ||
+                !node(model, leg.knee) || !node(model, leg.foot) ||
+                node(model, leg.foot)->parentName != leg.knee ||
+                node(model, leg.knee)->parentName != leg.hip ||
+                !used.insert(leg.hip).second || !used.insert(leg.knee).second ||
+                !used.insert(leg.foot).second) {
+                return false;
+            }
+            p.legs.push_back(leg);
+        }
+    }
+    if (j.contains("links")) {
+        const auto& links = j.at("links");
+        if (!links.is_array() || links.size() < 2 || links.size() > 32 ||
+            !j.contains("ground_y")) {
+            return false;
+        }
+        std::unordered_set<std::string> used;
+        for (const auto& entry : links) {
+            Link link;
+            if (!fields(entry, {"bone", "axis", "mass", "radius", "limit_deg"}) ||
+                !name(entry, "bone", link.bone) || !node(model, link.bone) ||
+                !option(entry, "mass", link.mass, .05f, 100.f) ||
+                !option(entry, "radius", link.radius, .01f, .5f) ||
+                !option(entry, "limit_deg", link.limit, 1.f, 150.f)) {
+                return false;
+            }
+            if (p.links.empty() && entry.contains("axis")) {
+                return false;
+            }
+            if (!p.links.empty()) {
+                link.parent = node(model, link.bone)->parentName;
+                if (!used.count(link.parent) || !entry.contains("axis") ||
+                    !vector3(entry.at("axis"), link.axis) || link.axis.length() < 1e-5f) {
+                    return false;
+                }
+                link.axis = link.axis.normalize();
+            }
+            if (!used.insert(link.bone).second) {
+                return false;
+            }
+            p.links.push_back(link);
+        }
+    }
+    if (j.contains("arms")) {
+        const auto& arms = j.at("arms");
+        if (!arms.is_array() || arms.empty() || arms.size() > 2) {
+            return false;
+        }
+        std::unordered_set<std::string> available;
+        for (const auto& link : p.links) {
+            if (!link.parent.empty()) {
+                available.insert(link.bone);
+            }
+        }
+        for (const auto& leg : p.legs) {
+            available.erase(leg.hip);
+            available.erase(leg.knee);
+            available.erase(leg.foot);
+        }
+        for (const auto& entry : arms) {
+            Arm arm;
+            if (!fields(entry, {"shoulder", "elbow", "hand"}) ||
+                !name(entry, "shoulder", arm.shoulder) ||
+                !name(entry, "elbow", arm.elbow) || !name(entry, "hand", arm.hand) ||
+                !available.erase(arm.shoulder) || !available.erase(arm.elbow) ||
+                !available.erase(arm.hand) || node(model, arm.elbow)->parentName != arm.shoulder ||
+                node(model, arm.hand)->parentName != arm.elbow) {
+                return false;
+            }
+            p.arms.push_back(arm);
+        }
+    }
+    return true;
+}
+
+bool impact(const Json& j, const Model& model, Contact& c) {
+    if (!fields(j, {"character", "bone", "point", "direction", "strength", "fall"}) ||
+        !j.contains("direction") || !vector3(j.at("direction"), c.direction) ||
+        c.direction.length() < 1e-5f || !j.contains("strength") ||
+        !number(j.at("strength"), c.strength, 0.f, 1.f) || c.strength <= 0.f ||
+        j.contains("bone") == j.contains("point") ||
+        (j.contains("fall") && !j.at("fall").is_boolean())) {
+        return false;
+    }
+    c.direction = c.direction.normalize();
+    c.fall = j.value("fall", false);
+    if (j.contains("bone")) {
+        return name(j, "bone", c.bone) && node(model, c.bone);
+    }
+    return vector3(j.at("point"), c.point);
+}
+
+bool matches(const Model& model, const Actor& actor) {
+    return model.animator && actor.owner.lock() == model.animator &&
+           actor.revision == model.rigRevision;
+}
+
+Matrix4x4 placement(const SceneData& scene, const Model& model, const Actor& actor);
+
+Json status(const SceneData& scene, const Model& model, const Actor* actor) {
+    const bool active = actor && actor->enabled;
+    std::string state = "balanced";
+    if (active) {
+        if (!actor->phase.empty()) {
+            state = actor->phase;
+        } else if (actor->stumble > 0.f) {
+            state = "stumbling";
+        } else if (!actor->springs.empty() || !actor->pending.empty()) {
+            state = "reacting";
+        }
+    }
+    Json result = {{"character", model.importName}, {"configured", active}, {"state", state},
+            {"peak_deg", active ? actor->peak : 0.f},
+            {"last_bone", active ? actor->lastBone : ""},
+            {"diagnostic", active ? actor->diagnostic : ""},
+            {"balance_margin_m", active ? actor->balanceMargin : 0.f},
+            {"pending", active ? actor->pending.size() : 0},
+            {"bracing", active && actor->bracing},
+            {"defeated", active && actor->defeated},
+            {"supports", active ? std::count_if(actor->profile.legs.begin(),
+                actor->profile.legs.end(), [](const Leg& leg) { return leg.supported; }) : 0}};
+    if (active && !actor->lastBone.empty()) {
+        const auto it = model.rigJointGlobals.find(actor->lastBone);
+        if (it != model.rigJointGlobals.end()) {
+            const Vec3 point = origin(placement(scene, model, *actor) * it->second);
+            result["joint_position"] = {point.x, point.y, point.z};
+        }
+    }
+    return result;
+}
+
+// Mesh placement stays outside the skin palette. The per-model inverse converts
+// raw animation globals to mesh local space before the actor transform.
+Matrix4x4 placement(const SceneData& scene, const Model& model, const Actor& actor) {
+    Matrix4x4 world = model.authoringOwned ? model.rigSceneTransform : Matrix4x4::identity();
+    if (const auto target = actor.targetMesh.lock(); target && target->transform) {
+        world = target->transform->getFinal();
+    } else {
+        for (const auto& member : model.members) {
+            auto mesh = std::dynamic_pointer_cast<TriangleMesh>(member);
+            if (mesh && mesh->transform && mesh->hasSkinWeights()) {
+                world = mesh->transform->getFinal();
+                break;
+            }
+        }
+    }
+    const auto& bones = scene.boneData;
+    const auto found = bones.perModelInverses.find(model.importName);
+    return world * (found == bones.perModelInverses.end()
+                        ? bones.globalInverseTransform : found->second);
+}
+
+std::string closest(const Model& model, const Pose& pose, const Vec3& point) {
+    float best = 1e30f;
+    std::string result;
+    for (const auto& joint : model.skeletonNodes) {
+        const auto it = pose.find(joint.name);
+        if (it == pose.end() || !joint.weightedBone) {
+            continue;
+        }
+        const Vec3 start = origin(it->second);
+        float distance = (point - start).length_squared();
+        for (int child : joint.children) {
+            const auto end = pose.find(model.skeletonNodes[child].name);
+            if (end == pose.end()) {
+                continue;
+            }
+            const Vec3 edge = origin(end->second) - start;
+            if (edge.length_squared() > 1e-9f) {
+                const float u = std::clamp(Vec3::dot(point - start, edge) /
+                                           edge.length_squared(), 0.f, 1.f);
+                distance = (std::min)(distance, (point - start - edge * u).length_squared());
+            }
+        }
+        if (distance < best || (distance == best && joint.name < result)) {
+            best = distance;
+            result = joint.name;
+        }
+    }
+    return result;
+}
+
+void excite(const Model& model, Actor& actor, const Pose& pose, const Contact& hit) {
+    std::string bone = hit.bone.empty() ? closest(model, pose, hit.point) : hit.bone;
+    if (!pose.count(bone)) {
+        actor.diagnostic = "bone_not_evaluated";
+        return;
+    }
+    actor.lastBone = bone;
+    const Vec3 pivot = origin(pose.at(bone));
+    const Vec3 point = hit.bone.empty() ? hit.point : pivot;
+    const auto& p = actor.profile;
+    float kick = hit.strength * p.limit * 2.71828183f * 6.283185307f * p.frequency;
+    for (int depth = 0; depth < 3 && kick > 0.f; ++depth) {
+        const auto* joint = node(model, bone);
+        if (!joint || !pose.count(bone)) {
+            break;
+        }
+        const Vec3 center = origin(pose.at(bone));
+        Vec3 arm = point - center;
+        if (arm.length_squared() < 1e-8f && pose.count(joint->parentName)) {
+            arm = center - origin(pose.at(joint->parentName));
+        }
+        Vec3 axis = Vec3::cross(arm, hit.direction);
+        if (axis.length_squared() < 1e-8f) {
+            const Vec3 ref = std::abs(hit.direction.y) < .95f
+                ? Vec3(0.f, 1.f, 0.f) : Vec3(1.f, 0.f, 0.f);
+            axis = Vec3::cross(ref, hit.direction);
+        }
+        actor.springs[bone].speed += axis.normalize() * kick;
+        bone = joint->parentName;
+        kick *= p.propagation;
+    }
+}
+
+void publish(Model& model, const BoneData& bones, const Matrix4x4& world,
+             const Pose& corrections, std::vector<Matrix4x4>& palette) {
+    const Matrix4x4 inverse = world.inverse();
+    const auto found = bones.perModelInverses.find(model.importName);
+    const Matrix4x4& local = found == bones.perModelInverses.end()
+        ? bones.globalInverseTransform : found->second;
+    auto visit = [&](auto&& self, int index, Matrix4x4 inherited, bool changed) -> void {
+        const auto& joint = model.skeletonNodes[index];
+        const auto delta = corrections.find(joint.name);
+        if (delta != corrections.end()) {
+            inherited = inherited * delta->second;
+            changed = true;
+        }
+        auto raw = model.rigJointGlobals.find(joint.name);
+        if (changed && raw != model.rigJointGlobals.end()) {
+            raw->second = inverse * inherited * world * raw->second;
+            // Only overwrite slots in the evaluated subtree. An unrelated
+            // missing Ozz track must not invalidate the whole publication.
+            if (joint.boneIndex >= 0 && static_cast<size_t>(joint.boneIndex) < palette.size()) {
+                const auto bind = bones.boneOffsetMatrices.find(joint.name);
+                if (bind != bones.boneOffsetMatrices.end()) {
+                    palette[joint.boneIndex] = local * raw->second * bind->second;
+                } else if (!joint.weightedBone) {
+                    palette[joint.boneIndex] = local * raw->second;
+                }
+            }
+        }
+        for (int child : joint.children) {
+            self(self, child, inherited, changed);
+        }
+    };
+    for (int root : model.skeletonRootNodes) {
+        visit(visit, root, Matrix4x4::identity(), false);
+    }
+}
+} // namespace
+
+bool command(SceneData& scene, const std::string& op, const Json& params, Json& output,
+             std::string& error) {
+    std::lock_guard<std::mutex> lock(guard);
+    error.clear();
+    auto fail = [&](const char* why) {
+        error = why;
+        return false;
+    };
+    std::string character;
+    if (!params.is_object() || !name(params, "character", character)) {
+        return fail("physical_character_required");
+    }
+    for (auto& model : scene.importedModelContexts) {
+        if (model.importName != character) {
+            continue;
+        }
+        auto it = actors.find(character);
+        Actor* actor = it != actors.end() && matches(model, it->second) ? &it->second : nullptr;
+        if (op == "configure") {
+            if (!model.animator || model.skeletonNodes.empty() || !model.weightedBoneCount) {
+                return fail("physical_requires_skinned_character");
+            }
+            if (Input::externalBodyRigOwns(scene, character) ||
+                RigAuthoring::isRestPoseView(scene, character) ||
+                (scene.rigView.pose.active && scene.rigView.pose.character == character)) {
+                return fail("physical_pose_owned");
+            }
+            Actor next;
+            next.owner = model.animator;
+            next.revision = model.rigRevision;
+            next.profile.target = character;
+            if (!profile(params, model, next.profile)) {
+                return fail("invalid_physical_profile");
+            }
+            // Renamed flat meshes may no longer carry the import prefix after RTP reload.
+            for (const auto& item : scene.world.objects) {
+                auto mesh = std::dynamic_pointer_cast<TriangleMesh>(item);
+                if (mesh && mesh->nodeName == next.profile.target && mesh->hasSkinWeights()) {
+                    next.targetMesh = mesh;
+                    break;
+                }
+            }
+            next.applied = actor && actor->applied;
+            next.defeated = actor && actor->defeated;
+            actor = &(actors[character] = std::move(next));
+        } else if (op == "impact") {
+            if (!actor || !actor->enabled) {
+                return fail("physical_not_configured");
+            }
+            Contact hit;
+            if (!impact(params, model, hit)) {
+                return fail("invalid_physical_impact");
+            }
+            if (hit.fall && actor->profile.links.empty()) {
+                return fail("physical_links_required");
+            }
+            if (actor->pending.size() >= maxContacts || actor->fall || actor->defeated) {
+                return fail("physical_busy");
+            }
+            actor->pending.push_back(hit);
+        } else if (op == "status" || op == "reset") {
+            if (!fields(params, {"character"})) {
+                return fail("invalid_physical_parameters");
+            }
+            if (op == "reset" && actor) {
+                actor->enabled = false;
+                actor->fall.reset();
+            }
+        } else {
+            return fail("unknown_physical_operation");
+        }
+        output = status(scene, model, actor);
+        return true;
+    }
+    return fail("unknown_character");
+}
+
+void observe(const Game::Event& event) {
+    if (event.type != "character.hit" && event.type != "physics.impact") {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(guard);
+    for (auto& entry : actors) {
+        auto& actor = entry.second;
+        const auto& p = actor.profile;
+        const bool primary = event.target == p.target;
+        if (!actor.enabled || actor.owner.expired() || actor.fall || actor.defeated ||
+            actor.pending.size() >= maxContacts || p.eventStrength <= 0.f ||
+            (!primary && (event.type != "physics.impact" || event.other != p.target))) {
+            continue;
+        }
+        Contact hit;
+        hit.point = Vec3(event.position[0], event.position[1], event.position[2]);
+        hit.direction = Vec3(event.normal[0], event.normal[1], event.normal[2]);
+        if (!finite(hit.point) || !finite(hit.direction) || hit.direction.length() < 1e-5f) {
+            continue;
+        }
+        hit.direction = hit.direction.normalize() * (primary ? -1.f : 1.f);
+        // character.hit.value is distance. Only physics.impact carries impulse.
+        hit.strength = p.eventStrength;
+        if (event.type == "physics.impact") {
+            if (!std::isfinite(event.value) || event.value <= 0.f) {
+                continue;
+            }
+            hit.strength *= (std::min)(event.value / 10.f, 1.f);
+        }
+        actor.pending.push_back(hit);
+    }
+}
+
+void setDefeated(const std::string& character, bool defeated) {
+    std::lock_guard<std::mutex> lock(guard);
+    const auto it = actors.find(character);
+    if (it == actors.end() || it->second.defeated == defeated) {
+        return;
+    }
+    auto& actor = it->second;
+    // Keep the binding for respawn, but discard all simulation history.
+    Actor next;
+    next.owner = actor.owner;
+    next.targetMesh = actor.targetMesh;
+    next.revision = actor.revision;
+    next.enabled = actor.enabled;
+    next.applied = actor.applied;
+    next.defeated = defeated;
+    next.profile = std::move(actor.profile);
+    for (auto& leg : next.profile.legs) {
+        leg.tracked = false;
+        leg.supported = false;
+        leg.lift = 0.f;
+    }
+    actor = std::move(next);
+}
+
+float graphTime(const std::string& character, float timelineSeconds, float dt) {
+    std::lock_guard<std::mutex> lock(guard);
+    const auto it = actors.find(character);
+    if (it == actors.end() || !it->second.enabled || timelineSeconds < 0.f) {
+        return timelineSeconds;
+    }
+    auto& actor = it->second;
+    const float elapsed = timelineSeconds - actor.lastTimeline;
+    if (actor.lastTimeline < 0.f || elapsed < 0.f || std::abs(elapsed - dt) > .001f) {
+        // Explicit timeline seeks are absolute, not delayed by a previous fall.
+        actor.heldSeconds = 0.f;
+    } else if (actor.fall) {
+        actor.heldSeconds += elapsed;
+    }
+    actor.lastTimeline = timelineSeconds;
+    return (std::max)(0.f, timelineSeconds - actor.heldSeconds);
+}
+
+bool holdsMovement(const std::string& character) {
+    std::lock_guard<std::mutex> lock(guard);
+    const auto found = actors.find(character);
+    return found != actors.end() && found->second.enabled && found->second.fall &&
+           !found->second.owner.expired();
+}
+
+void blocked(const std::string& character, float dx, float dz, float dt) {
+    if (character.empty() || dt <= 1e-5f) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(guard);
+    const auto found = actors.find(character);
+    if (found == actors.end() || !found->second.enabled) {
+        return;
+    }
+    Actor& actor = found->second;
+    if (actor.sinceBlocked > .2f && actor.cooldown <= 0.f) {
+        actor.obstruction = Vec3(dx, 0.f, dz) / dt;
+    }
+    actor.sinceBlocked = 0.f;
+}
+
+void clear() {
+    std::lock_guard<std::mutex> lock(guard);
+    actors.clear();
+}
+
+void release(const std::string& character) {
+    std::lock_guard<std::mutex> lock(guard);
+    actors.erase(character);
+}
+
+bool apply(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& palette) {
+    std::lock_guard<std::mutex> lock(guard);
+    auto& model = scene.importedModelContexts[index];
+    const auto found = actors.find(model.importName);
+    if (found == actors.end()) {
+        return false;
+    }
+    Actor& actor = found->second;
+    const bool wasApplied = actor.applied;
+    if (!actor.enabled || !matches(model, actor)) {
+        actors.erase(found);
+        return wasApplied;
+    }
+    if (actor.defeated) {
+        actor.applied = false;
+        return wasApplied;
+    }
+    if (model.rigJointGlobals.empty()) {
+        actor.diagnostic = "waiting_for_pose";
+        actor.fall.reset();
+        actor.phase.clear();
+        actor.applied = false;
+        actor.previous.clear();
+        return wasApplied;
+    }
+    if (!std::isfinite(dt) || dt < 0.f || model.animator->isPaused()) {
+        dt = 0.f;
+    }
+    actor.diagnostic.clear();
+    actor.bracing = false;
+    if (dt > 0.f && actor.profile.legs.empty()) {
+        actor.sinceBlocked += dt;
+        actor.cooldown = (std::max)(0.f, actor.cooldown - dt);
+        actor.stumble = (std::max)(0.f, actor.stumble - dt);
+        const float speed = actor.obstruction.length();
+        if (speed > .3f && !actor.profile.links.empty() && actor.pending.size() < maxContacts) {
+            Contact hit;
+            hit.bone = actor.profile.links.front().bone;
+            hit.direction = actor.obstruction.normalize();
+            hit.strength = (std::min)(speed / actor.profile.fallSpeed, 1.f);
+            hit.fall = speed >= actor.profile.fallSpeed;
+            actor.pending.push_back(hit);
+            actor.stumble = .36f;
+            actor.cooldown = .85f;
+        }
+        actor.obstruction = Vec3(0.f);
+    }
+    if (actor.pending.empty() && actor.springs.empty() && actor.profile.legs.empty() &&
+        actor.profile.links.empty()) {
+        actor.applied = false;
+        return wasApplied;
+    }
+    const Matrix4x4 world = placement(scene, model, actor);
+    const float determinant = world.determinant();
+    if (!std::isfinite(determinant) || std::abs(determinant) < 1e-12f) {
+        actor.diagnostic = "invalid_actor_transform";
+        actor.fall.reset();
+        actor.phase.clear();
+        actor.applied = false;
+        return wasApplied;
+    }
+    Pose pose;
+    for (const auto& item : model.rigJointGlobals) {
+        pose.emplace(item.first, world * item.second);
+    }
+    Pose corrections;
+    if (!actor.fall && !actor.profile.legs.empty()) {
+        balance(scene, actor, pose, corrections, dt);
+    }
+    if (dt > 0.f) {
+        if (std::any_of(actor.pending.begin(), actor.pending.end(),
+                        [](const Contact& hit) { return hit.fall; })) {
+            const auto count = std::count_if(actors.begin(), actors.end(), [](const auto& item) {
+                return !item.second.owner.expired() && item.second.fall;
+            });
+            if (count >= maxFalls) {
+                for (auto& hit : actor.pending) {
+                    hit.fall = false;
+                }
+                actor.diagnostic = "fall_budget_exhausted";
+            }
+        }
+        for (const auto& hit : actor.pending) {
+            excite(model, actor, pose, hit);
+        }
+    }
+    actor.peak = 0.f;
+    for (auto it = actor.springs.begin(); it != actor.springs.end();) {
+        auto& spring = it->second;
+        if (!pose.count(it->first) ||
+            !advance(spring, actor.profile.frequency, actor.profile.limit, dt)) {
+            it = actor.springs.erase(it);
+            continue;
+        }
+        const float angle = spring.angle.length();
+        actor.peak = (std::max)(actor.peak, angle);
+        if (angle > 1e-6f) {
+            auto& delta = corrections[it->first];
+            delta = delta * around(origin(pose.at(it->first)), spring.angle / angle,
+                                   angle * radians);
+        }
+        ++it;
+    }
+    if (!actor.profile.links.empty()) {
+        simulateFall(scene, actor, pose, corrections, dt);
+    }
+    if (dt > 0.f) {
+        actor.pending.clear();
+    }
+    actor.applied = !corrections.empty();
+    if (actor.applied) {
+        publish(model, scene.boneData, world, corrections, palette);
+    }
+    return (actor.applied && dt > 0.f) || wasApplied != actor.applied;
+}
+
+} // namespace PhysicalAnimation

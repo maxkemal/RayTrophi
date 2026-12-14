@@ -1,0 +1,47 @@
+{
+  "id": "rt_thunder_04_close",
+  "name": "Yakın patlama",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "04_close.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "near",
+    "close"
+  ],
+  "duration": 6.8,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://sfxmint.com/sounds/ambience-thunder-08",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "thunder_08_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-08",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_03_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "60879e6c616038fec016ae8291741735d6cc982fb7f532e94cde1c22162b6d3b"
+}

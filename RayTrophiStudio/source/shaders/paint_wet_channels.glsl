@@ -21,6 +21,9 @@ float paintCoverage(uint ti) {
 float raisedHeight(Surface s, int x, int y) {
     uint ti = texelIndex(s, clamp(x, 0, int(s.width) - 1), clamp(y, 0, int(s.height) - 1));
     float original = float(sourceChannel(2u, ti) & 255u);
+    if (impactProfile(s) != 0u) {
+        return clamp(original + state[ti].z * 127.0, 0.0, 255.0);
+    }
     float thickness = clamp(state[ti].z, 0.0, 1.0) * channelMask(paintCoverage(ti));
     float raised = floor(128.0 + thickness * 127.0 + 0.5);
     return max(original, raised);
@@ -31,6 +34,7 @@ float addedHeight(Surface s, int x, int y) {
     y = clamp(y, 0, int(s.height) - 1);
     uint ti = texelIndex(s, x, y);
     if (pos_valid[ti].w < 0.5) return 0.0;
+    if (impactProfile(s) != 0u) return state[ti].z * (127.0 / 255.0);
     return (raisedHeight(s, x, y) - float(sourceChannel(2u, ti) & 255u)) / 255.0;
 }
 
@@ -92,6 +96,7 @@ void seedHeightTile(uint tile_index) {
     Tile t = tiles[tile_index];
     Surface s = surfaces[t.surface];
     if ((s.flags & SURFACE_HEIGHT_NORMAL) == 0u) return;
+    if (impactProfile(s) != 0u) return;
     float height_gain = paintHeightGain(s);
     if (height_gain <= 0.0) return;
     for (uint k = 0u; k < TEXELS_PER_THREAD; ++k) {

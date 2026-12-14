@@ -69,7 +69,8 @@ enum class MaterialParamKind {
     DustStyle, DustColorA, DustColorB, ShardShape,
     UvScaleX, UvScaleY, UvOffsetX, UvOffsetY,
     Subsurface, SubsurfaceColor, SubsurfaceRadius, SubsurfaceScale,
-    SubsurfaceAnisotropy, SubsurfaceIor, SubsurfaceMethod, SubsurfaceMaxSteps
+    SubsurfaceAnisotropy, SubsurfaceIor, SubsurfaceMethod, SubsurfaceMaxSteps,
+    MicroDetailStrength, MicroDetailScale
 };
 
 struct MaterialValue {

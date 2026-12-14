@@ -557,6 +557,7 @@ uint32_t requiredCapabilities(const std::string& method) {
         method == "particle.emitters" || method == "anim.characters" ||
         method == "anim.character" || method == "anim.clips" ||
         method == "anim.graph_status" ||
+        method == "anim.physical.status" ||
         // Live state machine snapshot: current state, transition progress and
         // whether each state's pose input actually resolves. Read-only, and
         // "state_machines" matches none of the substring heuristics below, so

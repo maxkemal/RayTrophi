@@ -2,6 +2,7 @@
 #define NOMINMAX
 #endif
 #include "Audio/AudioSoundDesign.h"
+#include "AudioWeatherSynthesis.h"
 #include "Audio/AudioDesignDsp.h"
 #include "Audio/AudioDesignJobs.h"
 #include "Audio/AudioDesignLimits.h"
@@ -107,10 +108,14 @@ json validate(const json& input) {
         return recipe;
     }
     const auto preset = input.value("preset", std::string("metal"));
-    require(preset == "tone" || preset == "wind" || preset == "metal" || preset == "wood",
+    const auto* atmosphere = weather::find(preset);
+    require(atmosphere || preset == "tone" || preset == "wind" ||
+            preset == "metal" || preset == "wood",
             "Unknown sound design preset");
     recipe["preset"] = preset;
-    recipe["duration_seconds"] = control(input, "duration_seconds", 2, 0.05, designMaxSeconds);
+    recipe["duration_seconds"] = control(input, "duration_seconds",
+        atmosphere ? atmosphere->duration : 2, 0.05,
+        atmosphere ? weather::maxSeconds : designMaxSeconds);
     validateDesignCapacity(recipe.at("duration_seconds").get<double>(),
         recipe.at("stretch_ratio").get<double>(), recipe.at("tail_seconds").get<double>(),
         recipe.at("layers").empty() ? 1 : 2);
@@ -119,11 +124,14 @@ json validate(const json& input) {
     recipe["seed"] = static_cast<std::uint32_t>(control(input, "seed", 1, 0, 4294967295.0));
     const double frequency = preset == "wood" ? 180 : preset == "tone" ? 440 :
                              preset == "wind" ? 220 : 330;
-    recipe["frequency_hz"] = control(input, "frequency_hz", frequency, 20, 4000);
-    recipe["decay_seconds"] = control(input, "decay_seconds", preset == "wood" ? 0.15 : 0.8,
-                                      0.01, 10);
+    recipe["frequency_hz"] = control(input, "frequency_hz",
+        atmosphere ? atmosphere->frequency : frequency, 20, 4000);
+    recipe["decay_seconds"] = control(input, "decay_seconds",
+        atmosphere ? atmosphere->decay : (preset == "wood" ? 0.15 : 0.8),
+        0.01, atmosphere ? weather::maxSeconds : 10);
     recipe["brightness"] = control(input, "brightness", 0.5, 0, 1);
-    recipe["noise_mix"] = control(input, "noise_mix", preset == "wind" ? 1 : 0.15, 0, 1);
+    recipe["noise_mix"] = control(input, "noise_mix",
+        atmosphere ? .5 : (preset == "wind" ? 1 : 0.15), 0, 1);
     recipe["attack_seconds"] = control(input, "attack_seconds", 0.003, 0.001, 5);
     recipe["sustain"] = control(input, "sustain", 0.7, 0, 1);
     recipe["release_seconds"] = control(input, "release_seconds", 0.1, 0.001, 5);
@@ -174,6 +182,12 @@ AudioPcm synthesize(const json& recipe, std::vector<float>& envelope,
     const double release = std::min(recipe.at("release_seconds").get<double>(),
                                    frames / static_cast<double>(rate) * 0.5);
     std::uint32_t random = recipe.at("seed");
+    const auto* atmosphere = weather::find(preset);
+    weather::Generator generator;
+    if (atmosphere) {
+        generator.init(*atmosphere, rate, recipe.at("duration_seconds").get<double>(),
+                       frequency, decay, brightness, random);
+    }
     const std::size_t stride = std::max<std::size_t>(1, frames / 256);
     for (std::size_t frame = 0; frame < frames; ++frame) {
         if (check && frame % 1024 == 0) {
@@ -184,7 +198,9 @@ AudioPcm synthesize(const json& recipe, std::vector<float>& envelope,
         const float noise = noiseFilter.Process(static_cast<float>(
             static_cast<double>(random) / 4294967295.0 * 2 - 1));
         double value = 0;
-        if (preset == "tone") {
+        if (atmosphere) {
+            value = generator.process(time, noiseMix);
+        } else if (preset == "tone") {
             value = (oscillator.Process() + overtone.Process()) * 0.5 * (1 - noiseMix) +
                     noise * noiseMix;
         } else if (preset == "wind") {

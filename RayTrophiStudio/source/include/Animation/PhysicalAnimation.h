@@ -1,0 +1,28 @@
+#pragma once
+
+#include "json.hpp"
+#include <string>
+#include <vector>
+
+struct SceneData;
+class Matrix4x4;
+
+namespace Game {
+struct Event;
+}
+
+namespace PhysicalAnimation {
+
+// Main-thread entry points shared by the Player, Studio and automation.
+bool command(SceneData& scene, const std::string& operation, const nlohmann::json& params,
+             nlohmann::json& output, std::string& error);
+void observe(const Game::Event& event);
+bool holdsMovement(const std::string& character);
+void setDefeated(const std::string& character, bool defeated);
+float graphTime(const std::string& character, float timelineSeconds, float dt);
+void blocked(const std::string& character, float dx, float dz, float dt);
+bool apply(SceneData& scene, size_t modelIndex, float dt, std::vector<Matrix4x4>& palette);
+void clear();
+void release(const std::string& character);
+
+} // namespace PhysicalAnimation

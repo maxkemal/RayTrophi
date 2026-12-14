@@ -17,10 +17,12 @@ void main() {
     float blur = 0.0;
     vec2 solidCover = vec2(0.0);
     if (lp.control.x != 0u && lens.meta.y > 0u) {
-        for (uint i = 0u; i < LENS_CAPACITY; ++i) {
+        uint remaining = lens.meta.y;
+        for (uint i = 0u; i < LENS_CAPACITY && remaining > 0u; ++i) {
             if (lens.drops[i].a.z <= 0.0) {
                 continue;
             }
+            --remaining;
             LensDrop drop = lens.drops[i];
             float radius = lensParticleRadius(drop) / lp.windGlass.z;
             float support = sqrt(radius * radius + lp.optics.x * lp.optics.x);

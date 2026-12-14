@@ -1,6 +1,9 @@
 #include "Game/GameRuntime.h"
+#include "CameraSpot.h"
+#include "FootstepMix.h"
 #include "../Physics/Jolt/JoltWorld.h"
 #include "Camera.h"
+#include "Atmosphere/OutdoorDaylight.h"
 #include "Core/PlayerCharacterController.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
@@ -18,6 +21,7 @@
 #include "Transform.h"
 #include "globals.h"
 #include "imgui.h"
+#include "Animation/PhysicalAnimation.h"
 #ifndef RT_PLAYER
 #include "Animation/RigPoseView.h"
 #include "AnimationController.h"
@@ -468,6 +472,8 @@ PlaytestState &playtest() {
 }
 
 void resetRuntime() {
+    FootstepMix::lastStep.clear();
+  PhysicalAnimation::clear();
   authored_session = nullptr;
   authored_session_active = false;
   previous_session.reset();
@@ -805,6 +811,7 @@ bool prepareStudioPlayer(SceneData &scene, const std::string &project_path,
 }
 
 void stopStudioPlayer(SceneData &scene) {
+  CameraSpot::reset();
   releaseStudioMouse();
   releasePhysicsEventTap();
   g_gpu_refit_pending |= resetDoors();
@@ -1208,6 +1215,11 @@ void tickRuntime(SceneData &scene, double dt) {
       std::string ignored;
       (void)blackboard().set("scene", metric, value, ignored);
     };
+    if (blackboard().get("scene", "environment.daylight")) {
+        const Vec3 position = player_feet ? *player_feet :
+            (scene.camera ? scene.camera->lookfrom : Vec3(0.0f, 0.0f, 0.0f));
+        sink("environment.daylight", atmosphere::outdoorDaylight(position.x, position.z));
+    }
     for (const auto &hooks : registry().hooks()) {
       if (!registry().isModuleEnabled(hooks.module)) {
         continue;
@@ -1230,6 +1242,7 @@ void tickRuntime(SceneData &scene, double dt) {
     std::vector<Event> events;
     drainEvents(events);
     for (auto &event : events) {
+      PhysicalAnimation::observe(event);
       if (event.time_s <= 0.0) {
         event.time_s = runtime_clock_s;
       }
@@ -1272,6 +1285,14 @@ bool postExternalEvent(const nlohmann::json &value, std::string &error) {
     Event event;
     event.type = value["type"].get<std::string>();
     event.target = value.value("target", "");
+    if (value.contains("other")) {
+        if (!value["other"].is_string() ||
+            value["other"].get_ref<const std::string&>().size() > 128) {
+            error = "invalid_game_event_other";
+            return false;
+        }
+        event.other = value["other"].get<std::string>();
+    }
     if (event.target.size() > 128 ||
         (value.contains("person") &&
          (!value["person"].is_number_integer() ||

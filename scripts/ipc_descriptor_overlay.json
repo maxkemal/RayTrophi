@@ -474,7 +474,7 @@
   },
   "game.post_event": {
     "summary": "Post a validated named game event to the shared bounded queue",
-    "notes": "event object requires canonical type; optional target <=128 bytes, person int32 >=-1, finite value within +/-1e9, position/normal finite vec3 within +/-10000. Time is assigned by the local runtime. Queue overflow is counted in session status.",
+    "notes": "event object requires canonical type; optional target and other strings <=128 bytes each, person int32 >=-1, finite value within +/-1e9, position/normal finite vec3 within +/-10000. Time is assigned by the local runtime. Queue overflow is counted in session status.",
     "params": {
       "event": {
         "type": "object",
@@ -4015,6 +4015,132 @@
   "anim.status": {
     "summary": "Report a character layer's playback state",
     "tags": "animation|progress"
+  },
+  "anim.physical.configure": {
+    "summary": "Configure runtime physical animation response for a skinned character",
+    "access": "write",
+    "returns": "PhysicalAnimationStatus",
+    "tags": "animation|physical|pose|impact|balance",
+    "related": "anim.physical.impact|anim.physical.status|anim.physical.reset",
+    "notes": "Runtime-only configuration; it is not persisted in the project. character is required. Optional target is the event target name and defaults to character. max_deg is 1..60 (default 18), frequency_hz 0.5..15 (3.5), propagation 0..0.8 (0.35), event_strength 0..1 (0.45), sole_m 0..0.5 (0.08), ground_y -100000..100000 (0), and fall_speed 0.5..20 (2.8). legs must be exactly two hip/knee/foot chains when supplied. arms accepts one or two distinct shoulder/elbow/hand chains in links. links has 2..32 unique weighted bones; ground_y is required with links, and each link after the first needs a nonzero axis and an already-listed parent. Unknown fields and invalid ranges return invalid_physical_profile. Requires a skinned character with an animation controller and rejects physical_pose_owned when external body pose, rest pose or rig pose editing owns it.",
+    "params": {
+      "character": {
+        "description": "Sahnedeki iskeletli karakter adı",
+        "type": "string",
+        "required": true
+      },
+      "target": {
+        "description": "Otomatik olay hedefi; varsayılan character",
+        "type": "string"
+      },
+      "max_deg": {
+        "description": "Yay açısı üst sınırı, derece; 1..60",
+        "type": "float"
+      },
+      "frequency_hz": {
+        "description": "Yay frekansı; 0.5..15 Hz",
+        "type": "float"
+      },
+      "propagation": {
+        "description": "Darbe aktarımı; 0..0.8",
+        "type": "float"
+      },
+      "event_strength": {
+        "description": "Otomatik olay darbe gücü; 0..1",
+        "type": "float"
+      },
+      "legs": {
+        "description": "İki adet hip/knee/foot zinciri",
+        "type": "array"
+      },
+      "arms": {
+        "description": "Optional shoulder/elbow/hand chains for fall bracing",
+        "type": "array"
+      },
+      "sole_m": {
+        "description": "Ayak tabanı mesafesi; 0..0.5 m",
+        "type": "float"
+      },
+      "links": {
+        "description": "Düşüş bağlantıları; 2..32 öğe",
+        "type": "array"
+      },
+      "ground_y": {
+        "description": "Zemin yüksekliği; -100000..100000",
+        "type": "float"
+      },
+      "fall_speed": {
+        "description": "Düşüş hızı; 0.5..20",
+        "type": "float"
+      }
+    }
+  },
+  "anim.physical.impact": {
+    "summary": "Kuyruğa bir nokta veya kemik fiziksel animasyon darbesi ekle",
+    "access": "write",
+    "returns": "PhysicalAnimationStatus",
+    "tags": "animation|physical|pose|impact|hit",
+    "related": "anim.physical.configure|anim.physical.status",
+    "notes": "character, direction ve 0..1 aralığında sıfırdan büyük strength gereklidir. bone veya point tam olarak bir kez gönderilir. direction ve point sonlu üçlüdür; direction normalize edilir. bone mevcut ağırlıklı iskelet düğümü olmalıdır. fall isteğe bağlı booleandır; true için yapılandırmada en az iki link gerekir. En fazla 16 bekleyen darbe vardır; kuyruk dolu veya düşüş sürerken physical_busy döner. Nokta seçimi tam sahne çarpışması değil, mevcut değerlendirilen pozdaki en yakın ağırlıklı kemiği seçer.",
+    "params": {
+      "character": {
+        "description": "Yapılandırılmış karakter adı",
+        "type": "string",
+        "required": true
+      },
+      "bone": {
+        "description": "Darbe kemiği; point ile birlikte kullanılamaz",
+        "type": "string"
+      },
+      "point": {
+        "description": "Dünya uzayında darbe noktası [x,y,z]",
+        "type": "array"
+      },
+      "direction": {
+        "description": "Darbe yönü, sıfır olmayan [x,y,z]",
+        "type": "array",
+        "required": true
+      },
+      "strength": {
+        "description": "Darbe gücü, 0'dan büyük ve en fazla 1",
+        "type": "float",
+        "required": true
+      },
+      "fall": {
+        "description": "Bağ zinciriyle düşüş tepkisini etkinleştir",
+        "type": "bool"
+      }
+    }
+  },
+  "anim.physical.status": {
+    "summary": "Fiziksel animasyon aktörünün çalışma zamanı durumunu oku",
+    "access": "read",
+    "returns": "PhysicalAnimationStatus",
+    "tags": "animation|physical|pose|status|diagnostic",
+    "related": "anim.physical.configure|anim.physical.impact|anim.physical.reset",
+    "notes": "Yalnız character alanını kabul eder. configured, state, peak_deg, last_bone, diagnostic, pending ve supports döner. pending sonraki animasyon adımını bekleyen darbeleri gösterir; waiting_for_pose geçici bir teşhistir. Yapılandırma ve darbe kuyruğu çalışma zamanına aittir.",
+    "params": {
+      "character": {
+        "description": "Sorgulanacak karakter adı",
+        "type": "string",
+        "required": true
+      }
+    }
+  },
+  "anim.physical.reset": {
+    "summary": "Fiziksel animasyon aktörünü ve bekleyen düşüşü sıfırla",
+    "access": "write",
+    "returns": "PhysicalAnimationStatus",
+    "tags": "animation|physical|pose|reset",
+    "related": "anim.physical.configure|anim.physical.status",
+    "notes": "Yalnız character alanını kabul eder. Aktörü devre dışı bırakır ve düşüş durumunu temizler; sahne geometrisini veya varlıkları silmez. Yapılandırma kalıcı değildir.",
+    "params": {
+      "character": {
+        "description": "Sıfırlanacak karakter adı",
+        "type": "string",
+        "required": true
+      }
+    }
   },
   "anim.graph_status": {
     "summary": "Report a character's animation graph state",
@@ -8609,6 +8735,65 @@
     "notes": "Queued and stamped on the device at the next tick. With normal given, only texels facing it are painted (default facing=true when normal is present). This is the hand/foot/game-rule entry point and the test probe for the wet model.",
     "tags": "paint|wet|dab|splat|stamp|game|test"
   },
+  "paint.impact": {
+    "summary": "Queue a dry GPU mark on one prepared mesh material slot",
+    "notes": "World-space position and normal, radius in metres. Omit material_id for a single slot or to select the nearest prepared skinned face within the radius. Multiple rigid slots require material_id. Optional projection_depth (0..2 m) first searches inward from a skinned collider along the negative normal. Miss: impact_paint_pose_miss. Up to 40 surfaces per scene, entries after 24 are stored in impact_paint.additional_surfaces.",
+    "tags": "paint|impact|mark",
+    "related": "paint.impact_prepare|paint.wet_coverage",
+    "params": {
+      "object": {
+        "type": "string",
+        "required": true
+      },
+      "position": {
+        "type": "vec3",
+        "required": true
+      },
+      "normal": {
+        "type": "vec3",
+        "required": true
+      },
+      "material_id": {
+        "type": "int",
+        "required": false
+      },
+      "radius": {
+        "type": "float",
+        "required": false,
+        "default": "0.06"
+      },
+      "color": {
+        "type": "vec3",
+        "required": false
+      },
+      "amount": {
+        "type": "float",
+        "required": false,
+        "default": "0.85"
+      }
+    }
+  },
+  "paint.impact_prepare": {
+    "summary": "Prepare a private material slot for impact marks in Studio",
+    "notes": "Prepare a flat mesh with Smart UV0, then pass its private material ID. Resolution is 32..1024. Optional profile is legacy, painted_steel, rubber, concrete or wood. The binding is saved in game_design.impact_paint.",
+    "tags": "paint|impact|prepare|uv",
+    "related": "material.assign|paint.impact",
+    "params": {
+      "object": {
+        "type": "string",
+        "required": true
+      },
+      "material_id": {
+        "type": "int",
+        "required": true
+      },
+      "resolution": {
+        "type": "int",
+        "required": false,
+        "default": "256"
+      }
+    }
+  },
   "paint.wet_reset": {
     "summary": "Clear all wet paint back to each surface's original base colour",
     "tags": "paint|wet|reset|clean|session"
@@ -8873,7 +9058,7 @@
     "related": "scene.set_ray_visibility|scene.get_visible"
   },
   "game.effects": {
-    "summary": "Effect presets: named reusable rule-action lists and pooled self-fading light pulses",
+    "summary": "Effect presets, light pulses and finite VFX. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. stop_preview ends previews. status.vfx reports active, gpu_bytes, draw_lights, draw_particles and peak_steps.",
     "notes": "Operations: status -> {presets, active_pulses [{light, remaining_s, peak, rest}], played, authored}; configure {effects: {<name>: {actions: [...], description?}}} replaces game_design.effects (Studio, Playtest stopped; every action is validated by its own rule-action validator; effect.play inside a preset is refused; <=64 presets, <=32 actions each); play {preset, position?[x,y,z], normal?[x,y,z], target?} runs a preset now as if an event fired there ($position/$normal/$target in the preset resolve from it); stop ends running light pulses and restores resting intensities. Rule actions: effect.play {preset, position? ([x,y,z] or \"$position\"), normal? ([x,y,z] or \"$normal\")} runs a preset with the triggering event (overrides replace its position/normal); light.pulse {lights: name or [pool <=16], intensity, duration_s 0.01..30, falloff 0.1..8 (default 2), color?, position? ($position or [x,y,z]), normal_offset? (needs $position)} takes a free light from the pool (else reuses the oldest pulse), sets it to intensity and fades it back to its resting intensity.",
     "related": "game.rules_v2|game.session|game.components"
   },
@@ -8886,6 +9071,14 @@
     "summary": "NPC weapons, player damage/death, and entity respawn (game.combat)",
     "notes": "operation status|fire_now|reset with config. status -> {session_active, clock_s, total_shots, total_hits, total_respawns, weapons [{npc, target, role, state, aim_elapsed_s, aim_time_s, cooldown_remaining_s, cooldown_s, shots, hits, last_hit, last_fire_time_s}], dead, respawns}. fire_now {npc} fires one spread raycast shot immediately and returns {..., shot}. reset {seed?} resets counters/timers/RNG. Rule action: entity.respawn {entity, at?, health?, delay_s?}; events: npc.fired, npc.hit, entity.damaged, entity.died, entity.respawned.",
     "related": "game.npc|game.components|game.rules_v2|game.hazards"
+  },
+  "game.dynamic_textures": {
+    "summary": "Drive material emission from a live oscilloscope, GIF, PNG sprite sheet or PNG sequence",
+    "notes": "operation status (default), get_authored or configure. status returns items and runtime [{id,frames,bound,input_value,quality,error,width,height,frame_count,frame_index}]. get_authored returns {items}. configure replaces all items in Studio with Playtest stopped and returns normalized {items}. Use config.items=[] to clear. Up to 16 items with unique id and material (Principled BSDF name), type and intensity 0..16. Type oscilloscope uses input (scene variable), width 64..1024 (512), height 32..512 (256), fps 1..60 (30), target -1e6..1e6 (4), range >0..1e6 (4), noise 0..1 (0.7), persistence 0..1 (0.82), scanlines boolean (true). Media paths are project-relative (up to 512 UTF-8 bytes). Each file is at most 16 MiB. Each clip supports up to 128 frames of at most 1024x1024 and 64 MiB decoded data. On Windows, mp4 uses path (.mp4) and loop (default true), without audio. Type camera uses the active operator preview with no additional fields. Type gif uses path (.gif) and loop (boolean, default true). Type sprite_sheet uses path (.png), columns and rows each 1..64 (product up to 128), fps 1..60 and loop. Type png_sequence uses paths (ordered array of 1..128 .png files), fps 1..60 and loop. Player is read-only. All operations require FilesRead and SceneWrite.",
+    "tags": "oscilloscope|emission|display|signal|gif|sprite_sheet|png_sequence|mp4|camera",
+    "undoable": true,
+    "returns": "object",
+    "related": "game.blackboard|game.playtest|material.info"
   },
   "game.hazards": {
     "summary": "Authored hazard zones emitting enter/tick/exit events and periodic damage (game.hazards)",

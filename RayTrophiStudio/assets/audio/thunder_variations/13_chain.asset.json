@@ -1,0 +1,59 @@
+{
+  "id": "rt_thunder_13_chain",
+  "name": "Üçlü darbe",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "13_chain.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "near",
+    "chain"
+  ],
+  "duration": 7.4,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://sfxmint.com/sounds/ambience-thunder-07",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "thunder_07_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-07",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_01_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_02_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "thunder_03_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "a726f23877d51891a1c1c26998b84f21db8111a5a586caf7fffae495a253c8d9"
+}

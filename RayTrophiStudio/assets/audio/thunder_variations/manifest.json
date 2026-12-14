@@ -1,0 +1,934 @@
+{
+  "assets": [
+    {
+      "id": "rt_thunder_01_crack",
+      "name": "Kuru çatlak",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "01_crack.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "near",
+        "crack"
+      ],
+      "duration": 2.4,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "13cd3fe92d5df49bb73a0d6a13d943cec434d3da4f3dad5d1c2d987ad30c2f59"
+    },
+    {
+      "id": "rt_thunder_02_crack",
+      "name": "Çift kırılma",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "02_crack.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "near",
+        "crack"
+      ],
+      "duration": 2.9,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://sfxmint.com/sounds/ambience-thunder-07",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "thunder_07_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-07",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "7f585aae2ef0c1e451ccf4360f3c4edfe60c491a4259b7c8caf8cdbcaa5db2df"
+    },
+    {
+      "id": "rt_thunder_03_crack",
+      "name": "Keskin darbe",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "03_crack.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "near",
+        "crack"
+      ],
+      "duration": 2.2,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://sfxmint.com/sounds/ambience-thunder-08",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "thunder_08_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-08",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "009133cdbedb6055c92233585b538bb716e29af231079f8b0ec3b044b49995d9"
+    },
+    {
+      "id": "rt_thunder_04_close",
+      "name": "Yakın patlama",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "04_close.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "near",
+        "close"
+      ],
+      "duration": 6.8,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://sfxmint.com/sounds/ambience-thunder-08",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "thunder_08_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-08",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "60879e6c616038fec016ae8291741735d6cc982fb7f532e94cde1c22162b6d3b"
+    },
+    {
+      "id": "rt_thunder_05_close",
+      "name": "Sert başlangıç",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "05_close.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "near",
+        "close"
+      ],
+      "duration": 8.4,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_02_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "52184ddd3186ae55b07ec6ca384a6dd1dac15b9a87136043e82cf25a299c8896"
+    },
+    {
+      "id": "rt_thunder_06_close",
+      "name": "Tok darbe",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "06_close.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "near",
+        "close"
+      ],
+      "duration": 9.6,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://sfxmint.com/sounds/ambience-thunder-06",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "thunder_06_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_02_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "531418f1727bd12af7cf4b1ed4d48740ff8f66418804b21e5a260b94501e5a82"
+    },
+    {
+      "id": "rt_thunder_07_deep",
+      "name": "Derin dalga",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "07_deep.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "far",
+        "deep"
+      ],
+      "duration": 12.8,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://sfxmint.com/sounds/ambience-thunder-03",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_06_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "70261c4fe86977cea4666e4cbe64d105911a743db9f4aa496378289376133fda"
+    },
+    {
+      "id": "rt_thunder_08_deep",
+      "name": "Alçak uğultu",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "08_deep.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "far",
+        "deep"
+      ],
+      "duration": 16.2,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_06_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "bc8b26cafb898c835bbb3e4e0938330d3c831d008025244f24884e630c0ba6fe"
+    },
+    {
+      "id": "rt_thunder_09_deep",
+      "name": "Ağır yuvarlanma",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "09_deep.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "far",
+        "deep"
+      ],
+      "duration": 19.4,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_06_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "ecb2f9945cba94da3ea68c89a0f7ef379fb80adfa8136c77f0c6f76139325dd9"
+    },
+    {
+      "id": "rt_thunder_10_distant",
+      "name": "Uzak cephe",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "10_distant.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "far",
+        "distant"
+      ],
+      "duration": 18.5,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_01_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_02_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "94e630618fee8ed28c3a6ae5df557142c885f0732bd8f69482f9498786764a04"
+    },
+    {
+      "id": "rt_thunder_11_distant",
+      "name": "Ufukta sağanak",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "11_distant.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "far",
+        "distant"
+      ],
+      "duration": 23.2,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://sfxmint.com/sounds/ambience-thunder-02",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "thunder_02_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_06_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "e2e5ee69478f92faa802e8a51019967bb0b80478968e2d0aa4d96e6fac32cf77"
+    },
+    {
+      "id": "rt_thunder_12_distant",
+      "name": "Geçen fırtına",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "12_distant.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "far",
+        "distant"
+      ],
+      "duration": 27.6,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_01_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_02_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "8e5f8dbcb7f53007b2fa50e88fbb211d315e0499a1849493a0c9691ccb66737d"
+    },
+    {
+      "id": "rt_thunder_13_chain",
+      "name": "Üçlü darbe",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "13_chain.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "near",
+        "chain"
+      ],
+      "duration": 7.4,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://sfxmint.com/sounds/ambience-thunder-07",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "thunder_07_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-07",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_01_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_02_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "a726f23877d51891a1c1c26998b84f21db8111a5a586caf7fffae495a253c8d9"
+    },
+    {
+      "id": "rt_thunder_14_chain",
+      "name": "Ardışık kırılma",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "14_chain.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "near",
+        "chain"
+      ],
+      "duration": 10.3,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_01_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "f26930f19563d29497d84e2672114baccc90c08c3d83792bfcb328c13b8da8f0"
+    },
+    {
+      "id": "rt_thunder_15_chain",
+      "name": "Kesik sağanak",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "15_chain.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "near",
+        "chain"
+      ],
+      "duration": 13.7,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://sfxmint.com/sounds/ambience-thunder-08",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "thunder_08_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-08",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_01_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_02_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_06_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "e651b76172369470a8ced974ace1e862b14378460ffafd46f2a388c1fac19394"
+    },
+    {
+      "id": "rt_thunder_16_valley",
+      "name": "Dar geçit",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "16_valley.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "far",
+        "valley"
+      ],
+      "duration": 12.6,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://sfxmint.com/sounds/ambience-thunder-02",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "thunder_02_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_04_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-04",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_06_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "359d298fba380a333e32b800cddfd73c1121a7534f70a5dd93ff320c7a5f35d1"
+    },
+    {
+      "id": "rt_thunder_17_valley",
+      "name": "Karşı yamaç",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "17_valley.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "far",
+        "valley"
+      ],
+      "duration": 17.8,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_01_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_02_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-02",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_06_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "bdbed9b4eaaadf3e2c838f803937db63bf23d6a7ce90ea060665aa242702f1f7"
+    },
+    {
+      "id": "rt_thunder_18_valley",
+      "name": "Geniş vadi",
+      "type": "asset",
+      "assetKind": "audio",
+      "category": "audio",
+      "subcategory": "thunder",
+      "format": "wav",
+      "entry": "18_valley.wav",
+      "version": 1,
+      "tags": [
+        "weather",
+        "thunder",
+        "mono",
+        "far",
+        "valley"
+      ],
+      "duration": 22.4,
+      "channels": 1,
+      "sampleRate": 48000,
+      "loopSuitable": false,
+      "author": "RayTrophi",
+      "source": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "license": "Source samples: CC0-1.0",
+      "sources": [
+        {
+          "file": "storm_crack_tail_a_mono.wav",
+          "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+          "author": "davidhrivnak",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_01_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-01",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_03_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-03",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "thunder_06_mono.wav",
+          "url": "https://sfxmint.com/sounds/ambience-thunder-06",
+          "author": "SFXMint",
+          "license": "CC0-1.0"
+        }
+      ],
+      "description": "Hybrid thunder audition, layered samples and synthesized noise",
+      "packaged_sha256": "18a3c71ab53a87d11d8d7c9b40f1408bf49e23ffa4cda917214da19354b1858c"
+    }
+  ]
+}

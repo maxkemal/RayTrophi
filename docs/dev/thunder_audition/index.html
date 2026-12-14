@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gök gürültüsü · RayTrophi</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--fg:#eff6fa;--dim:#a3b8ca;--ice:#78e6ce;--line:#2b404f}
+body{margin:0 auto;max-width:1060px;background:#0b151e;color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+header,main,footer{padding:24px clamp(15px,4vw,46px)}
+header{padding-top:46px;background:radial-gradient(ellipse at 84% 0%,#243e56,transparent 65%)}
+small,.number,time{font:13px ui-monospace,Consolas,monospace;color:var(--dim)}
+small{color:var(--ice);letter-spacing:.12em}
+h1{font-size:clamp(32px,6vw,54px);letter-spacing:-.045em;line-height:1.1;margin:14px 0}
+p{color:var(--dim);margin:6px 0}
+h2{margin:24px 0 8px;font-size:18px;font-weight:600}
+h2 span{color:var(--dim);font-size:13px;font-weight:400;margin-left:12px}
+button,a{font:inherit;color:inherit;cursor:pointer}
+button{background:#172733;border:1px solid var(--line);border-radius:9px;padding:9px 14px}
+button:hover,button[aria-pressed=true]{border-color:var(--ice);color:var(--ice)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #ffc570;outline-offset:3px}
+nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:22px}
+#mix{color:#0b151e;background:var(--ice);font-weight:650}
+footer{position:sticky;bottom:0;background:#11212dfc;border-top:1px solid var(--line);box-shadow:0 -8px 30px #0003}
+footer div{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px}
+audio{display:block;width:100%;height:40px}
+main{padding-top:0}
+article{display:grid;align-items:center;gap:12px;grid-template-columns:28px 40px 205px 1fr 55px 42px;border-top:1px solid var(--line);padding:10px 0}
+article.active{color:var(--ice)}
+.play,.star{padding:0;width:40px;height:40px;border-radius:50%;font-size:16px}
+.star{font-size:22px;background:transparent;border:none}
+.star[aria-pressed=true]{color:#ffd080}
+svg{width:100%;height:40px;color:#628ba2}
+article.active svg{color:var(--ice)}
+time{text-align:right}
+#selection{font-size:14px;word-break:break-word}
+#file{color:var(--ice);font-size:14px;white-space:nowrap}
+@media(max-width:680px){
+  article{grid-template-columns:21px 38px 1fr 44px 34px;gap:6px}
+  article svg{grid-column:3/-1;grid-row:2;height:24px}
+  .star,.play{width:34px;height:34px}
+  footer{padding-block:14px}
+  nav button{font-size:14px;padding:8px}
+}
+</style>
+<header>
+  <small>RAYTROPHI &nbsp; / &nbsp; SES ATÖLYESİ</small>
+  <h1>Gök gürültüsü</h1>
+  <p>6 karakter · 18 kayıt · 48 kHz mono</p>
+  <p>Önce düşük sesle dinle. Yıldızla işaretlediğin kayıtları art arda karşılaştırabilirsin.</p>
+  <nav>
+    <button id="mix">▶ Hızlı dinle · 36 sn</button>
+    <button id="compare" disabled>Seçilenleri çal</button>
+    <button id="save" disabled>Listeyi indir</button>
+  </nav>
+  <p id="selection" aria-live="polite"></p>
+</header>
+<main></main>
+<footer>
+  <div><strong id="now" aria-live="polite">Bir kayıt seç</strong><a id="file" hidden download>WAV indir ↓</a></div>
+  <audio controls preload="none"></audio>
+</footer>
+<script src="bank.js"></script>
+<script>
+const $ = selector => document.querySelector(selector);
+const player = $('audio');
+const root = '../../../RayTrophiStudio/assets/audio/thunder_variations/';
+const groups = ['Ani çakma','Yakın yıldırım','Derin gök gürültüsü','Uzak fırtına','Zincirleme şimşek','Vadi yankısı'];
+const key = 'raytrophi.thunder.v1';
+const num = i => String(i+1).padStart(2,'0');
+const rows = [];
+let selected = new Set(), current = null, queue = [];
+try { selected = new Set(JSON.parse(localStorage.getItem(key) || '[]').filter(i => tracks[i])); } catch {}
+function refresh() {
+  $('#selection').textContent = selected.size ? 'Seçtiklerin · ' + [...selected].map(num).join(' · ') : '';
+  $('#compare').disabled = $('#save').disabled = !selected.size;
+  rows.forEach((row,i) => {
+    const star = row.querySelector('.star');
+    star.setAttribute('aria-pressed',selected.has(i));
+    star.textContent = selected.has(i) ? '★' : '☆';
+    const playing = i === current && !player.paused;
+    row.classList.toggle('active',i === current);
+    const play = row.querySelector('.play');
+    play.textContent = playing ? 'Ⅱ' : '▶';
+    play.setAttribute('aria-label', (playing ? 'Duraklat · ' : 'Dinle · ') + tracks[i].title);
+  });
+}
+function start(i) {
+  current = i;
+  const src = i === -1 ? 'preview.wav' : root + tracks[i].file;
+  $('#now').textContent = i === -1 ? 'Özet · 02 / 05 / 07 / 11 / 14 / 17' : num(i)+' · '+tracks[i].title;
+  $('#file').hidden = false;
+  $('#file').href = src;
+  player.src = src;
+  player.play().catch(error => {
+    if (error.name !== 'AbortError') $('#now').textContent = 'Dosya açılamadı. WAV klasörünü kontrol et.';
+  });
+  refresh();
+}
+tracks.forEach((t,i) => {
+  if (i%3 === 0) {
+    const title = document.createElement('h2');
+    title.textContent = groups[i/3];
+    const role = document.createElement('span');
+    role.textContent = t.role === 'near' ? 'Yakın' : 'Uzak';
+    title.append(role);
+    $('main').append(title);
+  }
+  const row = document.createElement('article');
+  const bars = t.peaks.map((v,j) => 'M'+(j*3+1)+' '+(100-v)+'v'+Math.max(2,v*2)).join('');
+  row.innerHTML = '<span class="number">'+num(i)+'</span><button class="play"></button><span class="name"></span>'+
+    '<svg viewBox="0 0 384 200" preserveAspectRatio="none" aria-hidden="true"><path d="'+bars+'" stroke="currentColor" stroke-width="2"/></svg>'+
+    '<time>'+t.seconds.toLocaleString('tr-TR')+' sn</time><button class="star"></button>';
+  row.querySelector('.name').textContent = t.title;
+  row.querySelector('.play').onclick = () => {
+    queue = [];
+    if (current !== i) start(i);
+    else if (player.paused) player.play();
+    else player.pause();
+  };
+  const star = row.querySelector('.star');
+  star.setAttribute('aria-label','Favori · '+t.title);
+  star.onclick = () => {
+    if (selected.has(i)) selected.delete(i); else selected.add(i);
+    try { localStorage.setItem(key, JSON.stringify([...selected])); } catch {}
+    refresh();
+  };
+  rows.push(row);
+  $('main').append(row);
+});
+$('#mix').onclick = () => { queue = []; start(-1); };
+$('#compare').onclick = () => { queue = [...selected]; start(queue.shift()); };
+$('#save').onclick = () => {
+  const text = [...selected].map(i => tracks[i].file+'\t'+tracks[i].title).join('\r\n');
+  const a = document.createElement('a');
+  a.download = 'gok-gurultusu-secim.txt';
+  a.href = URL.createObjectURL(new Blob(['\uFEFF'+text],{type:'text/plain;charset=utf-8'}));
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href),1000);
+};
+player.onended = () => { if (queue.length) start(queue.shift()); };
+player.onplay = player.onpause = refresh;
+player.volume = 0.55;
+refresh();
+</script>
+</html>

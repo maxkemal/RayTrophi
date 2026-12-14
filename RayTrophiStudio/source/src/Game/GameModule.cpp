@@ -1,6 +1,8 @@
 #include "Atmosphere/LensWeatherState.h"
 #include "Camera.h"
 #include "Game/GameModule.h"
+#include "LightEmission.h"
+#include "CameraSpot.h"
 #include "Game/CameraShake.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameCombat.h"
@@ -9,12 +11,15 @@
 #include "Game/GameEffects.h"
 #include "Game/GameFlow.h"
 #include "Game/GameHazards.h"
+#include "Game/DynamicTextures.h"
 #include "Game/GamePools.h"
 #include "Game/GameRules.h"
 #include "Game/GameRulesV2.h"
 #include "Game/GameScript.h"
 #include "Game/GameSession.h"
 #include "Game/GameSimBridge.h"
+#include "Game/SurfaceQuery.h"
+#include "FootstepMix.h"
 #include "Game/HudCanvas.h"
 #include "Game/ModuleInspector.h"
 #include "GameDoors.h"
@@ -526,6 +531,7 @@ ModuleRegistry &registry() {
       registerEffectsGameModule(value);
       registerCombatGameModule(value);
       registerHazardsGameModule(value);
+      registerDynamicTextures(value);
       registerPoolsGameModule(value);
       registerAppGameModules(value);
     }
@@ -568,7 +574,8 @@ void registerCoreGameModule(ModuleRegistry &registry) {
       if (!jsonOnlyKeys(
               action,
               cue ? std::initializer_list<std::string_view>{"type", "id",
-                                                            "gain", "pitch"}
+                                                            "gain", "pitch", "surface_cues",
+                                                            "npc_gain"}
                   : std::initializer_list<std::string_view>{"type", "id"},
               error)) {
         return false;
@@ -580,12 +587,13 @@ void registerCoreGameModule(ModuleRegistry &registry) {
       }
       if (cue &&
           ((action.contains("gain") && !jsonScalar(action["gain"], 0, 4)) ||
+           (action.contains("npc_gain") && !jsonScalar(action["npc_gain"], 0, 4)) ||
            (action.contains("pitch") &&
             !jsonScalar(action["pitch"], .25, 4)))) {
         error = "invalid_audio_cue_gain_or_pitch";
         return false;
       }
-      return true;
+      return !cue || validateSurfaceCues(action, error);
     };
   };
 
@@ -597,13 +605,39 @@ void registerCoreGameModule(ModuleRegistry &registry) {
           error = "audio_service_unavailable";
           return false;
         }
-        const auto &point = context.command.event.position;
+        const auto& event = context.command.event;
+        const auto& point = event.position;
+        auto id = action.at("id").get<std::string>();
+        float gain = action.value("gain", 1.f);
+        float pitch = action.value("pitch", 1.f);
+        if (cue && action.contains("surface_cues")) {
+            const bool npc = event.type == "npc.footstep";
+            if (npc) {
+                if (!context.scene.camera) {
+                    return true;
+                }
+                const Vec3 at(point[0], point[1], point[2]);
+                const Vec3 offset = at - context.scene.camera->lookfrom;
+                gain *= FootstepMix::npcGain(offset.length_squared());
+                if (gain <= 0.f) {
+                    return true;
+                }
+            } else if (event.type == "character.footstep") {
+                gain *= 0.56f;
+            }
+            if ((npc || event.type == "character.footstep") &&
+                !FootstepMix::admit(event.target, runtimeClockSeconds(), event.value)) {
+                return true;
+            }
+            const auto contact = queryContact(context.scene, point[0], point[1], point[2],
+                                              event.target);
+            selectSurfaceCue(contact, action, npc, event.value, id, gain, pitch);
+        }
         const auto result =
             cue ? context.scene.audio->invoke(
-                      "cue_play", {{"id", action["id"]},
+                      "cue_play", {{"id", id},
                                    {"position", {point[0], point[1], point[2]}},
-                                   {"gain", action.value("gain", 1.f)},
-                                   {"pitch", action.value("pitch", 1.f)}})
+                                   {"gain", gain}, {"pitch", pitch}})
                 : context.scene.audio->invoke("play", {{"id", action["id"]}});
         if (result.contains("__error") || result.contains("error")) {
           error = result.dump();
@@ -969,6 +1003,12 @@ void registerCoreGameModule(ModuleRegistry &registry) {
            return false;
          }
          for (auto &ev : emitted) {
+            // Preserve the point on this entity, never a different rule target's location.
+            const auto& source = context.command.event;
+            if (source.target == ent) {
+                std::copy_n(source.position, 3, ev.position);
+                std::copy_n(source.normal, 3, ev.normal);
+            }
            postEvent(std::move(ev));
          }
          return true;
@@ -1375,8 +1415,8 @@ void registerCoreGameModule(ModuleRegistry &registry) {
        [](nlohmann::json &action, std::string &error) {
          if (!jsonOnlyKeys(action,
                            {"type", "index", "light", "intensity", "color",
-                            "visible", "cast_shadows", "position", "normal_offset"},
-                           error)) {
+                            "visible", "cast_shadows", "position", "normal_offset", "emission"},
+                           error) || !LightEmission::validate(action, error)) {
            return false;
          }
          if (!action.contains("index") && !action.contains("light")) {
@@ -1435,6 +1475,7 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                        return jsonOnlyKeys(action, {"type"}, error);
                      },
                      [](ActionContext &context, std::string &error) {
+                       CameraSpot::reset();
                        rulesV2().resetRuntime();
                        (void)blackboard().set("scene", "game.outcome",
                                               std::string(), error);
@@ -1600,6 +1641,8 @@ void registerCoreGameModule(ModuleRegistry &registry) {
       "Core gameplay runtime, rules, components, HUD, and navigation";
   hooks.optional = false;
   hooks.setup_pending = [] { return gameDesignPending(); };
+  hooks.before_project_open = [] { LightEmission::pending.clear(); };
+  hooks.publish = LightEmission::publish;
   hooks.setup_status = [] { return gameDesignStatus(); };
   hooks.reconcile = [](SceneData &scene) { return reconcileGameDesign(scene); };
   hooks.apply_setup = [](SceneData &scene) { tickGameDesign(scene); };
@@ -1662,6 +1705,7 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                "fracture.broken",
                "scene.load_requested",
                "npc.spotted",
+               "npc.footstep",
                "npc.lost_target",
                "npc.reached",
                "npc.fired",
@@ -1671,6 +1715,7 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                "character.crouched",
                "character.footstep",
                "character.fire",
+               "character.shot_fx",
                "character.hit",
                "character.aim",
                "character.reload",

@@ -533,6 +533,8 @@ inline CloudParamsGPU makeSharedCloudParamsGPU(const atmosphere::CloudState& clo
                                               const Vec3& wind, const WorldData& world) {
     CloudParamsGPU p = makeCloudParamsGPU(clouds, time, drift, wind,
                                         world.nishita.planet_radius, world.nishita.altitude);
+    // Reserved component of the first layer, independent of the storm shell flag.
+    p.layers[0].f[3] = static_cast<float>(clouds.shelter_material_id + 1);
     if (world.mode != WORLD_MODE_NISHITA) {
         p.layers[kCloudFogLayer].b[3] = 0.0f;
         p.fog[3] = 0.0f;

@@ -1,6 +1,7 @@
 #include "Paint/MeshPaintAdapter.h"
 #include "Paint/PaintHeightNormalMath.h"
 #include "Paint/PaintRoughnessSeed.h"
+#include "PaintTextureRestore.h"
 
 #include "scene_data.h"
 #include "Triangle.h"
@@ -2805,14 +2806,7 @@ bool MeshPaintAdapter::restoreOriginalMaterialTextures() {
         return false;
     }
 
-    material->albedoProperty.texture = set->getSourceTexture(PaintChannel::BaseColor);
-    material->normalProperty.texture = set->getSourceTexture(PaintChannel::Normal);
-    material->roughnessProperty.texture = set->getSourceTexture(PaintChannel::Roughness);
-    material->metallicProperty.texture = set->getSourceTexture(PaintChannel::Metallic);
-    material->emissionProperty.texture = set->getSourceTexture(PaintChannel::Emission);
-    material->heightProperty.texture = set->getSourceTexture(PaintChannel::Mask);
-    material->transmissionProperty.texture = set->getSourceTexture(PaintChannel::Transmission);
-    material->opacityProperty.texture = set->getSourceTexture(PaintChannel::Opacity);
+    restorePaintBindings(*material, *set);
     // The base under a wet paint canvas is the albedo again (its transform was
     // kept on the material all along).
     if (auto pbsdf = std::dynamic_pointer_cast<PrincipledBSDF>(material)) {

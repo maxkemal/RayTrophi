@@ -120,10 +120,14 @@ struct RegisterAudioMethods {
                 "Resize beyond source range by looping; defaults false", "false", nullptr},
             {"enabled", "bool", false, "Manually collect domain physics audio telemetry; default off",
                 "false", nullptr},
-            {"preset", "string", false, "Offline procedural preset", "metal", "tone|wind|metal|wood"},
+            {"preset", "string", false, "Offline procedural preset", "metal",
+                "tone|wind|metal|wood|balloon_pop|door_latch|zone_chime|pulse_transient|"
+                "thunder|rain|storm_wind|step_ground|step_grass|step_rock|step_mud|step_ice|"
+                "step_snow|step_snow_packed|step_water|step_wood|step_metal|step_concrete|step_wet"},
             {"seed", "int", false, "Deterministic uint32 synthesis seed", "1", nullptr},
             {"frequency_hz", "float", false, "Synthesis frequency 20..4000 Hz; preset default", nullptr, nullptr},
-            {"decay_seconds", "float", false, "Impact decay 0.01..10 seconds; preset default", nullptr, nullptr},
+            {"decay_seconds", "float", false,
+                "Decay 0.01..10 s, up to 30 s for thunder, rain and storm_wind", nullptr, nullptr},
             {"brightness", "float", false, "Noise cutoff and modal damping 0..1", "0.5", nullptr},
             {"selected_clip", "string", false, "Existing clip id, or empty to clear selection", "", nullptr},
             {"snap", "bool", false, "Snap audio timeline edits to scene frames", "true", nullptr},
@@ -160,6 +164,9 @@ struct RegisterAudioMethods {
                 "30", nullptr},
             {"age_seconds", "float", false, "Elapsed visual time since event onset, 0..2",
                 "0", nullptr},
+            {"in_cloud", "bool", false,
+                "Extend a nearby cloud flash's tail with 0.92x playback, keeping distance selection",
+                "false", nullptr},
             {"id", "string", false, "Persistent asset or source id (operation dependent)", nullptr, nullptr},
             {"path", "string", false, "WAV/FLAC/MP3 file for import/relink", nullptr, nullptr},
             {"asset_id", "string", false, "Asset to bind to a source", nullptr, nullptr},
@@ -398,8 +405,9 @@ struct RegisterAudioMethods {
                         }
                         if (op == "synth_generate") {
                             if (key == "duration_seconds") {
-                                param.description = "Synthesis duration 0.05..10 seconds";
-                                param.default_value = "2";
+                                param.description = "Preset duration 0.05..10 s, up to 30 s "
+                                                    "for thunder, rain and storm_wind";
+                                param.default_value = nullptr;
                             } else if (key == "gain") {
                                 param.description = "Synthesis target peak 0..1";
                                 param.default_value = "0.5";

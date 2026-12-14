@@ -99,6 +99,9 @@ bool parseAimDofConfig(const nlohmann::json& value, AimDofConfig& out, std::stri
     if (!readFloat(value, "focus_smooth_s", out.focus_smooth_s, 0.0f, 5.0f, error)) {
         return false;
     }
+    if (!readFloat(value, "near_sharp_m", out.near_sharp_m, 0.0f, 0.5f, error)) {
+        return false;
+    }
     return true;
 }
 
@@ -110,7 +113,8 @@ nlohmann::json aimDofConfigJson(const AimDofConfig& config) {
         {"focus_dist", config.focus_dist},
         {"min_focus_dist", config.min_focus_dist},
         {"max_focus_dist", config.max_focus_dist},
-        {"focus_smooth_s", config.focus_smooth_s}
+        {"focus_smooth_s", config.focus_smooth_s},
+        {"near_sharp_m", config.near_sharp_m}
     };
 }
 
@@ -118,6 +122,7 @@ void AimDofState::capture(const Camera& camera) {
     base_dof_ = camera.depth_of_field;
     base_aperture_ = camera.aperture;
     base_focus_dist_ = camera.focus_dist;
+    base_near_sharp_m_ = camera.dof_near_sharp_m;
     current_focus_dist_ = base_focus_dist_;
     captured_ = true;
     active_ = false;
@@ -129,6 +134,7 @@ void AimDofState::reset() {
     base_dof_ = false;
     base_aperture_ = 0.0f;
     base_focus_dist_ = 10.0f;
+    base_near_sharp_m_ = 0.0f;
     current_focus_dist_ = 10.0f;
 }
 
@@ -150,6 +156,7 @@ bool AimDofState::update(const AimDofConfig& config,
         camera.depth_of_field = base_dof_;
         camera.aperture = base_aperture_;
         camera.focus_dist = base_focus_dist_;
+        camera.dof_near_sharp_m = base_near_sharp_m_;
         camera.markDirty();
         current_focus_dist_ = base_focus_dist_;
         active_ = false;
@@ -184,11 +191,13 @@ bool AimDofState::update(const AimDofConfig& config,
     const float new_ap = base_ap + (config.aperture - base_ap) * t;
     const bool changed = !camera.depth_of_field ||
                          std::abs(camera.aperture - new_ap) > 1.0e-5f ||
+                         camera.dof_near_sharp_m != config.near_sharp_m ||
                          std::abs(camera.focus_dist - current_focus_dist_) > 1.0e-4f;
 
     camera.depth_of_field = true;
     camera.aperture = new_ap;
     camera.focus_dist = current_focus_dist_;
+    camera.dof_near_sharp_m = config.near_sharp_m;
     active_ = true;
     if (changed) {
         camera.markDirty();

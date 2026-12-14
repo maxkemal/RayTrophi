@@ -3,16 +3,19 @@
 // contract. The pure functions come first; syncLocalWeather() at the end is
 // the main-thread glue that copies the terrain and publishes the snapshots.
 #include "Atmosphere/AtmosphereLocalWeather.h"
+#include "Atmosphere/OutdoorDaylight.h"
 
 #include "Atmosphere/AtmosphereClimate.h"
 #include "Atmosphere/AtmosphereClouds.h"
 #include "TerrainManager.h"
 #include "World.h"
+#include "PerfProfile.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <mutex>
+#include <vector>
 
 namespace atmosphere {
 
@@ -26,15 +29,17 @@ float smooth01(float a, float b, float x) {
 std::mutex g_snapshotMutex;
 std::shared_ptr<const LocalWeatherEnvironment> g_environment;
 std::shared_ptr<const LocalFogMap> g_fogMap;
+std::vector<StormCellState> g_daylightCells;
 
 void publishEnvironment(std::shared_ptr<const LocalWeatherEnvironment> env) {
     std::lock_guard<std::mutex> lock(g_snapshotMutex);
     g_environment = std::move(env);
 }
 
-void publishFogMap(std::shared_ptr<const LocalFogMap> map) {
+void publishFogMap(std::shared_ptr<const LocalFogMap> map, std::vector<StormCellState> cells) {
     std::lock_guard<std::mutex> lock(g_snapshotMutex);
     g_fogMap = std::move(map);
+    g_daylightCells = std::move(cells);
 }
 
 uint64_t fnv(uint64_t h, const void* data, size_t size) {
@@ -213,6 +218,44 @@ constexpr float kRadiationFogPeak = 0.012f;
 constexpr float kPostRainMistPeak = 0.0015f;
 constexpr float kFogTimeQuantumS = 10.0f;
 
+// The cloud revision advances on every clock tick. Fog instead samples the
+// storm field at timeQ. Hash the inputs read by fogTexel and evaluateStormCells
+// explicitly, including authored cells, without hashing vector addresses.
+uint64_t fogCloudInputKey(uint64_t key, const CloudState& clouds) {
+    const auto& local = clouds.local_weather;
+    key = fnvValue(key, local.fog_enabled);
+    key = fnvValue(key, local.fog_strength);
+    key = fnvValue(key, local.fog_manual);
+    key = fnvValue(key, local.valley_fog);
+    key = fnvValue(key, local.valley_fog_lift);
+    key = fnvValue(key, local.post_rain_mist);
+
+    const auto& storms = clouds.storms;
+    key = fnvValue(key, storms.enabled);
+    if (!storms.enabled) {
+        return key;
+    }
+    key = fnvValue(key, local.terrain_suitability);
+    key = fnvValue(key, clouds.weather.seed);
+    key = fnvValue(key, storms.center_m.x);
+    key = fnvValue(key, storms.center_m.z);
+    key = fnvValue(key, storms.extent_m);
+    key = fnvValue(key, storms.max_cells);
+    key = fnvValue(key, storms.cell_radius_m);
+    key = fnvValue(key, storms.lifetime_s);
+    key = fnvValue(key, storms.intensity);
+    key = fnvValue(key, storms.cells.size());
+    for (const auto& cell : storms.cells) {
+        key = fnvValue(key, cell.position_m.x);
+        key = fnvValue(key, cell.position_m.z);
+        key = fnvValue(key, cell.radius_m);
+        key = fnvValue(key, cell.intensity);
+        key = fnvValue(key, cell.birth_s);
+        key = fnvValue(key, cell.lifetime_s);
+    }
+    return key;
+}
+
 LocalFogDrivers fogDrivers(const World& world, const CloudState& clouds, const Vec3& sun) {
     LocalFogDrivers d;
     const ClimateState& climate = world.getClimate();
@@ -305,7 +348,8 @@ LocalFogTexel fogTexel(const LocalFogDrivers& d, const CloudLocalWeather& lw, fl
 
 std::shared_ptr<LocalFogMap> buildFogMap(const World& world, const LocalWeatherEnvironment& env,
                                          const FogPlacement& place, float time_q,
-                                         const LocalFogDrivers& drivers) {
+                                         const LocalFogDrivers& drivers,
+                                         std::vector<StormCellState>& daylightCells) {
     auto map = std::make_shared<LocalFogMap>();
     const CloudState& clouds = world.getClouds();
     map->origin_x = place.origin_x;
@@ -316,12 +360,21 @@ std::shared_ptr<LocalFogMap> buildFogMap(const World& world, const LocalWeatherE
     map->drivers = drivers;
     const int n = map->n;
     map->texels.assign(static_cast<size_t>(n) * n, LocalFogTexel{});
-    if (!clouds.local_weather.fog_enabled || clouds.local_weather.fog_strength <= 0.0f) return map;
-
     const Vec3 wind = world.cloudWindVelocity();
-    auto past = std::make_unique<PastCells>();
     const bool storms = clouds.storms.enabled;
-    if (storms) past->evaluate(clouds, time_q, wind);
+    if (!clouds.local_weather.fog_enabled || clouds.local_weather.fog_strength <= 0.0f) {
+        if (storms) {
+            daylightCells.resize(kMaxStormCells);
+            const int count = evaluateStormCells(clouds, time_q, wind, daylightCells.data());
+            daylightCells.resize(count);
+        }
+        return map;
+    }
+    auto past = std::make_unique<PastCells>();
+    if (storms) {
+        past->evaluate(clouds, time_q, wind);
+        daylightCells.assign(past->cells[0], past->cells[0] + past->now);
+    }
     const TerrainField* field = env.terrain.get();
     const float texel = place.size_m / static_cast<float>(n);
 
@@ -578,7 +631,7 @@ void syncLocalWeather(const World& world, float cloud_time_s, const Vec3& camera
     const float timeQ = clouds.storms.enabled ? quantizeTime(cloud_time_s) : 0.0f;
     const LocalFogDrivers drivers = fogDrivers(world, clouds, sun);
     uint64_t key = fnvValue(kFnvBasis, env->revision);
-    key = fnvValue(key, world.cloudRevision());
+    key = fogCloudInputKey(key, clouds);
     key = fnvValue(key, timeQ);
     key = fnvValue(key, place.origin_x);
     key = fnvValue(key, place.origin_z);
@@ -587,11 +640,30 @@ void syncLocalWeather(const World& world, float cloud_time_s, const Vec3& camera
     const Vec3 wind = world.cloudWindVelocity();
     key = fnvValue(key, wind.x);
     key = fnvValue(key, wind.z);
-    if (key == g_fogKey && localFogMapSnapshot()) return;
-    g_fogKey = key;
-    std::shared_ptr<LocalFogMap> map = buildFogMap(world, *env, place, timeQ, drivers);
+    if (key == g_fogKey && localFogMapSnapshot()) {
+        return;
+    }
+    RTPERF_FRAME_SCOPE("atmosphere.cloud.fog_rebuild");
+    std::vector<StormCellState> cells;
+    auto map = buildFogMap(world, *env, place, timeQ, drivers, cells);
     map->revision = ++g_fogRevision;
-    publishFogMap(map);
+    publishFogMap(map, std::move(cells));
+    g_fogKey = key;
+}
+
+float outdoorDaylight(float x, float z) {
+    std::lock_guard<std::mutex> lock(g_snapshotMutex);
+    if (!g_fogMap || !g_environment) {
+        return 1.0f;
+    }
+    float cover = g_fogMap->drivers.layer_cover;
+    for (const auto& cell : g_daylightCells) {
+        const float distance = std::hypot(x - cell.x, z - cell.z);
+        const float radius = std::max(cell.radius_m, 1.0f);
+        cover = std::max(cover, cell.coverage * cellCoverEnvelope(distance / radius));
+    }
+    const float daylight = smooth01(-0.04f, 0.26f, g_environment->sun_direction.y);
+    return daylight * (1.0f - 0.92f * smooth01(0.48f, 0.95f, cover));
 }
 
 LocalWeatherPoint sampleLocalWeather(const World& world, float cloud_time_s, const Vec3& p) {

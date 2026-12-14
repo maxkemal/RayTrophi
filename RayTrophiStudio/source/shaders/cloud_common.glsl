@@ -94,6 +94,10 @@ layout(set = CLOUD_SET, binding = CLOUD_BINDING_BASE + 4, std430) readonly buffe
     CloudFlashLightG flash[4];   // lit cloud base per event (CPU-built)
     CloudBoltSegG bolt[320];     // channel network, 80 per event (CPU-built)
     CloudNearStateG nearState;   // near-camera drop state (GPU-written, near_precip.glsl)
+#ifdef CLOUD_NEAR_SHELTER
+    // Optional static tail. All preceding offsets, including mode 7 writes, stay fixed.
+    uint roofWords[];
+#endif
 } cloudParams;
 
 layout(set = CLOUD_SET, binding = CLOUD_CELL_BINDING) uniform sampler2D cloudCellMap;

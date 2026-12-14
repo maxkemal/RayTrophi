@@ -158,11 +158,13 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         if ($shader.Name -eq 'shadow_anyhit.rchit') { continue }
         $flags = @('--target-env=vulkan1.3', '-O')
         if ($shader.Name -in @(
-                'material_preview_sky_vert.vert', 'raster_post.comp',
+                'material_preview_sky_vert.vert', 'snow_patch.vert', 'raster_post.comp',
                 'raster_post_fast.vert', 'raster_post_fast_frag.frag',
                 'stylize_post.comp',
                 'particle_viewport.vert', 'particle_viewport_pull.vert', 'particle_viewport_frag.frag',
                 'particle_viewport_compact.comp',
+                'transient_vfx.vert', 'transient_vfx_field.comp', 'transient_vfx_frag.frag',
+                'transient_vfx_detail.vert', 'transient_vfx_detail_frag.frag',
                 'player_depth_card.vert', 'player_depth_card_frag.frag',
                 'sim_particle_ballistic.comp', 'sim_particle_spawn.comp',
                 'sim_particle_collide.comp', 'sim_particle_force_integrate.comp',
@@ -205,6 +207,13 @@ Add-Shader (Join-Path $shaderRoot 'material_preview_frag.frag') 'material_previe
     '--target-env=vulkan1.2', '-O', '-DRT_SPHERE_IMPOSTOR=1')
 Add-Shader (Join-Path $shaderRoot 'particle_viewport_pull.vert') 'particle_viewport_pull_compact' @(
     '--target-env=vulkan1.2', '-O', '-DRT_PARTICLE_COMPACT=1')
+$vfxFrag = Join-Path $shaderRoot 'transient_vfx_frag.frag'
+Add-Shader (Join-Path $shaderRoot 'transient_vfx_field.comp') 'transient_vfx_bake' @(
+    '--target-env=vulkan1.2', '-O', '-DVFX_BAKE=1')
+Add-Shader $vfxFrag 'transient_vfx_nodepth' @('--target-env=vulkan1.2', '-O', '-DVFX_NO_DEPTH=1')
+Add-Shader $vfxFrag 'transient_vfx_atlas' @('--target-env=vulkan1.2', '-O', '-DVFX_ATLAS=1')
+Add-Shader $vfxFrag 'transient_vfx_atlas_nodepth' @(
+    '--target-env=vulkan1.2', '-O', '-DVFX_ATLAS=1', '-DVFX_NO_DEPTH=1')
 $splitFlags = @('--target-env=vulkan1.3', '--target-spv=spv1.4')
 $splitFlags += if ($VolumeOptimization -eq 'Off') { '-O0' } else { '-O' }
 Add-Shader (Join-Path $shaderRoot 'volume_closesthit.rchit') 'volume_fog_closesthit' `

@@ -401,6 +401,7 @@ struct VkVolumeInstance {
 layout(set = 0, binding = 9, scalar) readonly buffer VolumeBuffer { VkVolumeInstance v[]; } volumes;
 // Cloud field (Faz 3b): the sun NEE below reads the clouds' shadow
 // (cloud_callable.rcall, through cloud_call.glsl).
+#define CLOUD_NEAR_SHELTER
 #include "cloud_hit_segment.glsl"
 
 // Live Vulkan gas density is a device-addressable dense float grid. Surface
@@ -469,6 +470,7 @@ void pnanovdb_buf_write_uint32(pnanovdb_buf_t buf, uint byte_offset, uint value)
 void pnanovdb_buf_write_uint64(pnanovdb_buf_t buf, uint byte_offset, uvec2 value) {}
 #include "PNanoVDB.h"
 #include "procedural_detail.glsl"
+#include "SurfaceFinishDetail.glsl"
 
 // Ambient Occlusion node: the material VM does not trace rays itself — it calls out to
 // the stage it runs in. Closest-hit is the ONE stage that may trace (the NEE shadow ray
@@ -888,7 +890,11 @@ bool buildSurfaceTBN(
 
 
 #include "weather_from_world.glsl"
+#define FIELD_READY (cloudParams.nearState.sun.w > 0.5 && cloudParams.roofWords.length() >= 144520)
+#define FIELD_WORD(i) cloudParams.roofWords[131076 + (i)]
+#define FIELD_TIME cloudParams.cirrusDirection.z
 #include "weather_surface.glsl"
+#include "weather_shelter.glsl"
 
 // Entries use the same BLAS order as GeometryBuffer. The position data shares
 // the scalar float3 layout of the current trace geometry.
@@ -1646,6 +1652,9 @@ void shadeSceneHit() {
     // behaviour the per-pixel mix exists to replace. The CPU path already resolves
     // this the same way: applyProgramSurface runs AFTER the texture fetch and wins.
     int albedoTexID = int(mat.albedo_tex);
+    // Match the pigment-only overlay in material_preview_frag.frag.
+    uint impactFinish = mat.paint_base_tex != 0u ? finishProfile(mat.flags) : 0u;
+    float impactCoverage = 0.0;
     if (albedoTexID > 0 && (mpWritten & MP_SLOT_BASECOLOR) == 0u) {
         vec4 albedoTexel = texture(materialTextures[nonuniformEXT(albedoTexID)], materialUV);
         albedo = albedoTexel.rgb;
@@ -1653,7 +1662,11 @@ void shadeSceneHit() {
             // Premultiplied canvas over the tiled base.
             vec3 base = texture(materialTextures[nonuniformEXT(int(mat.paint_base_tex))], paintBaseUV).rgb;
             albedo = base * (1.0 - albedoTexel.a) + albedoTexel.rgb;
+            impactCoverage = albedoTexel.a;
         }
+    }
+    if (impactFinish != 0u) {
+        materialUV = paintBaseUV;
     }
 
     // ── Material State Field: burn / heat ─────────────────────────────────────
@@ -1850,6 +1863,10 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
         metallic = clamp(m, 0.0, 1.0);
     }
 
+    if (impactFinish != 0u) {
+        roughness = mix(roughness, finishRoughness(impactFinish), impactCoverage);
+        metallic *= 1.0 - impactCoverage;
+    }
     int specularTexID = int(mat.specular_tex);
     if (specularTexID > 0) {
         specular = clamp(texture(materialTextures[nonuniformEXT(specularTexID)], materialUV).r * specular, 0.0, 1.0);
@@ -1858,7 +1875,7 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
     // ── Procedural detail: subtle color variation + dirt + roughness ──────────
     // micro_detail_strength drives all world-space effects without touching UVs.
     // tile_break_strength (above) is the separate UV-warp control.
-    if (matx.micro_detail_strength > 0.0) {
+    if (impactFinish == 0u && matx.micro_detail_strength > 0.0) {
         float sc  = max(matx.micro_detail_scale, 0.5);
         float str = matx.micro_detail_strength;
 
@@ -1946,8 +1963,20 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
         if (dot(perturbed, -rayDir) > 0.0) tangentNormal = perturbed;
     }
 
-    vec3 weatherSupportNormal = safeNormalize(mix(weatherMacroNormal, tangentNormal, 0.85), weatherMacroNormal);
-    applyWeatherSurface(hitPos, tangentNormal, weatherSupportNormal, albedo, roughness, metallic);
+    if (impactFinish != 0u && matx.micro_detail_strength > 0.0) {
+        float footprint = gl_HitTEXT / (float(gl_LaunchSizeEXT.y) *
+                          max(abs(dot(weatherMacroNormal, rayDir)), 0.15));
+        applyFinishDetail(hitPos, weatherMacroNormal, -rayDir, footprint,
+                          matx.micro_detail_scale, matx.micro_detail_strength,
+                          impactCoverage, finishSteel(impactFinish),
+                          tangentNormal, albedo, roughness, metallic);
+    }
+    vec3 weatherSupportNormal = WEATHER_DATA.state.y == 2 ? weatherMacroNormal :
+        safeNormalize(mix(weatherMacroNormal, tangentNormal, 0.85), weatherMacroNormal);
+    bool receivesWeather = weatherReachesSurface(hitPos);
+    if (receivesWeather) {
+        applyWeatherSurface(hitPos, tangentNormal, weatherSupportNormal, albedo, roughness, metallic);
+    }
     roughness = clamp(roughness, 0.0, 1.0);
     metallic = clamp(metallic, 0.0, 1.0);
 
@@ -1970,7 +1999,9 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
         }
     }
     worldNormal = tangentNormal;
-    worldNormal = weatherSurfaceNormal(hitPos, worldNormal, weatherSupportNormal);
+    if (receivesWeather) {
+        worldNormal = weatherSurfaceNormal(hitPos, worldNormal, weatherSupportNormal);
+    }
 
     // ----------------------------------------------------------
     // IS_WATER fast path. Prefer the explicit material flag, keep sheen as legacy fallback.
@@ -2593,7 +2624,7 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
     ss.metallic = metallic; ss.specular = specular;
     ss.clearcoat          = clamp(mat.clearcoat, 0.0, 1.0);
     ss.clearcoatRoughness = clamp(mat.clearcoat_roughness, 0.001, 1.0);
-    if (weatherSurfaceActive() && worldData.w.weatherType == 1) {
+    if (receivesWeather && worldData.w.weatherType == 1) {
         float wet = clamp(worldData.w.weatherSurfaceWetness, 0.0, 1.0);
         ss.clearcoat = max(ss.clearcoat, wet * 0.72);
         ss.clearcoatRoughness = min(ss.clearcoatRoughness, max(0.006, 0.045 - wet * 0.030));

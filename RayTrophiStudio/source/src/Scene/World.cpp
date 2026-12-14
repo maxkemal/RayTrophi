@@ -743,6 +743,7 @@ void World::reset() {
     data.nishita = defaults;
     climate = atmosphere::ClimateState{};
     clouds = atmosphere::CloudState{};
+    atmosphere_playback = nullptr;
     cloud_time_seconds = 0.0f;
     ++cloud_revision;
 
@@ -1049,10 +1050,17 @@ void World::serialize(nlohmann::json& j) const {
     nlohmann::json atmo;
     atmosphere::climateToJson(climate, atmo["climate"]);
     atmosphere::cloudsToJson(clouds, atmo["clouds"]);
+    if (!atmosphere_playback.is_null()) {
+        atmo["playback"] = atmosphere_playback;
+    }
     j["atmosphere"] = atmo;
 }
 
 void World::deserialize(const nlohmann::json& j) {
+    atmosphere_playback = nullptr;
+    if (j.contains("atmosphere") && j["atmosphere"].contains("playback")) {
+        atmosphere_playback = j["atmosphere"]["playback"];
+    }
     if (j.contains("mode")) data.mode = j["mode"];
 
     // Climate first: the Nishita block below bakes the LUT from the packet.

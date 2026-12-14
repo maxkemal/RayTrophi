@@ -5,7 +5,12 @@
 
 #include "Backend/VulkanBackend.h"
 #include "Backend/CloudParams.h"
+#include "Atmosphere/SurfaceShelter.h"
+#include "Atmosphere/WeatherSurfaceField.h"
+#include "Atmosphere/ObjectSnow.h"
+#include "SnowLocalLights.h"
 #include "Backend/VulkanFailureReporting.h"
+#include "PerfProfile.h"
 #include "Atmosphere/AtmosphereLocalWeather.h"
 #include "SimFrameCompress.h"
 
@@ -14,12 +19,41 @@
 #include <cstring>
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 namespace VulkanRT {
 
 namespace {
+using atmosphere::CloudShelter;
+
+// Only the two precipitation draw stages see this tail. The regular cloud
+// packet, its per-frame copy and the GPU-written nearState remain unchanged.
+constexpr VkDeviceSize kRoofOffset = sizeof(Backend::CloudParamsGPU);
+constexpr unsigned kRoofPairs = CloudShelter::side * CloudShelter::side / 2;
+constexpr VkDeviceSize kFieldOffset = kRoofOffset + 16 + kRoofPairs * sizeof(uint32_t);
+constexpr VkDeviceSize kCloudDrawBytes = kFieldOffset + sizeof(atmosphere::surface::Packet);
+
+void recordRoofUpload(VkCommandBuffer cmd, VkBuffer buffer, const CloudShelter& roof) {
+    vkCmdUpdateBuffer(cmd, buffer, kRoofOffset, 16, roof.transform.data());
+    // vkCmdUpdateBuffer copies the words during recording and permits <=64 KiB.
+    constexpr unsigned chunk = 16384;
+    static_assert(kRoofPairs % chunk == 0);
+    std::vector<uint32_t> words(chunk);
+    for (unsigned base = 0; base < kRoofPairs; base += chunk) {
+        for (unsigned i = 0; i < chunk; ++i) {
+            const unsigned pixel = 2 * (base + i);
+            words[i] = roof.heightCode(pixel) | (roof.heightCode(pixel + 1) << 16u);
+        }
+        vkCmdUpdateBuffer(cmd, buffer, kRoofOffset + 16 + base * sizeof(uint32_t),
+                          chunk * sizeof(uint32_t), words.data());
+    }
+}
 
 struct CloudDeviceOptState {
+    std::weak_ptr<const Texture> roofTexture;
+    std::weak_ptr<const atmosphere::surface::Packet> fieldPacket;
+    std::weak_ptr<const atmosphere::surface::ObjectSnow> snowObjects;
+    std::array<float, 4> roofTransform{};
     // True when sheets 0..2 of m_cloudCellMap hold non-zero storm cells and
     // need one clearing dispatch when active cell count returns to 0.
     bool cellMapDirty = false;
@@ -315,7 +349,7 @@ bool VulkanDevice::ensureCloudTextures() {
     }
     if (ok) {
         BufferCreateInfo ci{};
-        ci.size = sizeof(Backend::CloudParamsGPU);
+        ci.size = kCloudDrawBytes;
         ci.usage = BufferUsage::STORAGE | BufferUsage::TRANSFER_DST | BufferUsage::TRANSFER_SRC;
         ci.location = MemoryLocation::GPU_ONLY;
         m_cloudRtParamsBuffer = createBuffer(ci);
@@ -361,7 +395,7 @@ void VulkanDevice::writeRtCloudDescriptors() {
         w[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         w[i].pImageInfo = &ii[i];
     }
-    VkDescriptorBufferInfo bi{m_cloudRtParamsBuffer.buffer, 0, sizeof(Backend::CloudParamsGPU)};
+    VkDescriptorBufferInfo bi{m_cloudRtParamsBuffer.buffer, 0, kCloudDrawBytes};
     w[7].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     w[7].dstSet = m_rtDescriptorSet;
     w[7].dstBinding = 34;
@@ -533,6 +567,7 @@ void VulkanDevice::destroyCloudUploadRing() {
 // ring slots are still in flight (four updates, ~two frames, ahead).
 void VulkanDevice::updateCloudRtParams(const Backend::CloudParamsGPU& params,
                                        const Backend::CloudCellsGPU& cells) {
+    RTPERF_FRAME_SCOPE("atmosphere.cloud.upload");
     m_lensWind[0] = params.cirrusDirection[3];
     m_lensWind[1] = params.emissionSource[3];
     m_lensTime = params.cirrusDirection[2];
@@ -579,14 +614,26 @@ void VulkanDevice::updateCloudRtParams(const Backend::CloudParamsGPU& params,
         (gatedParams.precip3[3] > 0.0f || m_lensWeatherCamera.settings.enabled) &&
         m_cloudSamplePipeline && m_cloudNearDescSet &&
         m_cloudNoiseReady && m_cloudWeatherHash != 0;
+    const auto roof = gatedParams.precip3[3] > 0.0f ?
+        CloudShelter::fromMaterial(static_cast<int>(params.layers[0].f[3]) - 1) :
+        CloudShelter{};
+    gatedParams.nearState.camera[3] = roof.texture ? 1.0f : 0.0f;
+    const auto fieldPacket = atmosphere::surface::snapshot();
+    gatedParams.nearState.sun[3] = fieldPacket ? 1.f : 0.f;
+    bool uploadField = false;
+    bool uploadRoof = false;
     bool needCellsDispatch = false;
     {
         std::lock_guard<std::mutex> lock(g_cloudOptStateMutex);
         CloudDeviceOptState& opt = g_cloudOptStates[this];
+        uploadRoof = roof.texture && (opt.roofTexture.lock() != roof.texture ||
+                                      opt.roofTransform != roof.transform);
+        uploadField = fieldPacket && opt.fieldPacket.lock() != fieldPacket;
         needCellsDispatch =
             m_cloudCellsPipeline && m_cloudCellsSet && (hasStormCells || opt.cellMapDirty);
         const bool needAuxWork =
-            uploadFog || needCellsDispatch || needVolumeRepaint || needNearStateDispatch;
+            uploadField || uploadRoof || uploadFog || needCellsDispatch ||
+            needVolumeRepaint || needNearStateDispatch;
         if (!needAuxWork && opt.hasLastParams) {
             if (!opt.hasPendingParams &&
                 cloudParamsEqualIgnoringNearState(gatedParams, opt.lastParams)) {
@@ -640,6 +687,8 @@ void VulkanDevice::updateCloudRtParams(const Backend::CloudParamsGPU& params,
             // Never lose an update: fall back to the blocking path (no volume
             // repaint on it, so the volumes are off for this update).
             Backend::CloudParamsGPU gated = gatedParams;
+            gated.nearState.camera[3] = 0.0f;
+            gated.nearState.sun[3] = 0.f;
             gated.volume[0] = 0.0f;
             uploadBuffer(m_cloudRtParamsBuffer, &gated, sizeof(gated));
             if (needCellsDispatch) {
@@ -651,8 +700,12 @@ void VulkanDevice::updateCloudRtParams(const Backend::CloudParamsGPU& params,
             return;
         }
     }
-    VulkanRT::waitFenceBounded(m_device, slot.fence, "VulkanDeviceClouds.cpp:508");
-    vkResetFences(m_device, 1, &slot.fence);
+    if (vkGetFenceStatus(m_device, slot.fence) != VK_SUCCESS) {
+        RTPERF_FRAME_SCOPE("atmosphere.cloud.fence_wait");
+        if (VulkanRT::waitFenceBounded(m_device, slot.fence, "cloud upload slot") != VK_SUCCESS) {
+            return;
+        }
+    }
     void* mapped = nullptr;
     if (vkMapMemory(m_device, slot.staging.memory, 0, kStagingBytes, 0, &mapped) != VK_SUCCESS) return;
     std::memcpy(mapped, &gatedParams, sizeof(gatedParams));
@@ -685,6 +738,14 @@ void VulkanDevice::updateCloudRtParams(const Backend::CloudParamsGPU& params,
                          0, 1, &before, 0, nullptr, 0, nullptr);
     const VkBufferCopy paramsCopy{0, 0, sizeof(gatedParams)};
     vkCmdCopyBuffer(slot.cmd, slot.staging.buffer, m_cloudRtParamsBuffer.buffer, 1, &paramsCopy);
+    if (uploadRoof) {
+        recordRoofUpload(slot.cmd, m_cloudRtParamsBuffer.buffer, roof);
+    }
+    if (uploadField) {
+        vkCmdUpdateBuffer(slot.cmd, m_cloudRtParamsBuffer.buffer, kFieldOffset,
+                          atmosphere::surface::Packet::patch * sizeof(uint32_t),
+                          fieldPacket->words.data());
+    }
     if (needCellsDispatch) {
         const VkBufferCopy cellsCopy{kCellsOffset, 0, sizeof(cells)};
         vkCmdCopyBuffer(slot.cmd, slot.staging.buffer, m_cloudCellsBuffer.buffer, 1, &cellsCopy);
@@ -779,13 +840,45 @@ void VulkanDevice::updateCloudRtParams(const Backend::CloudParamsGPU& params,
                              VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &nearDone, 0, nullptr, 0, nullptr);
         ++m_cloudNearStateDispatches;
     }
-    vkEndCommandBuffer(slot.cmd);
+    if (reportVulkanDeviceFailure(vkEndCommandBuffer(slot.cmd), "cloud upload end") != VK_SUCCESS) {
+        return;
+    }
     VkSubmitInfo si{};
     si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     si.commandBufferCount = 1;
     si.pCommandBuffers = &slot.cmd;
-    reportVulkanDeviceFailure(vkQueueSubmit(m_computeQueue, 1, &si, slot.fence),
-                              "updateCloudRtParams/vkQueueSubmit");
+    // Only disarm the fence when there is a complete command buffer to submit.
+    if (reportVulkanDeviceFailure(vkResetFences(m_device, 1, &slot.fence),
+                                  "cloud upload reset") != VK_SUCCESS) {
+        return;
+    }
+    RTPERF_FRAME_SCOPE("atmosphere.cloud.submit");
+    const VkResult submitted = reportVulkanDeviceFailure(
+        vkQueueSubmit(m_computeQueue, 1, &si, slot.fence), "updateCloudRtParams/vkQueueSubmit");
+    if (submitted == VK_SUCCESS && uploadField) {
+        std::lock_guard<std::mutex> lock(g_cloudOptStateMutex);
+        g_cloudOptStates[this].fieldPacket = fieldPacket;
+    }
+    if (submitted == VK_SUCCESS && uploadRoof) {
+        std::lock_guard<std::mutex> lock(g_cloudOptStateMutex);
+        auto& opt = g_cloudOptStates[this];
+        opt.roofTexture = roof.texture;
+        opt.roofTransform = roof.transform;
+    }
+    if (submitted != VK_SUCCESS && submitted != VK_ERROR_DEVICE_LOST) {
+        // Failed submissions never signal their fence. Release this idle slot for retry.
+        vkDestroyFence(m_device, slot.fence, nullptr);
+        vkFreeCommandBuffers(m_device, m_commandPool, 1, &slot.cmd);
+        destroyBuffer(slot.staging);
+        slot = {};
+        std::lock_guard<std::mutex> lock(g_cloudOptStateMutex);
+        g_cloudOptStates[this].hasLastParams = false;
+        g_cloudOptStates[this].cellMapDirty = true;
+        m_cloudFogRevision = 0;
+        for (auto& key : m_cloudVolumeKeys) {
+            key = 0;
+        }
+    }
 }
 
 bool VulkanDevice::createCloudCellsPipeline(const std::vector<uint32_t>& spv) {
@@ -1257,10 +1350,15 @@ bool VulkanDevice::createCloudRasterPipeline(const std::vector<uint32_t>& spv) {
     ok = ok && makeComputePipeline(m_device, spv, m_cloudRasterLayout, m_cloudRasterPipeline);
     if (ok) {
         BufferCreateInfo ci{};
-        ci.size = sizeof(Backend::CloudRasterFrameGPU);
+        ci.size = sizeof(Backend::CloudRasterFrameGPU) + sizeof(atmosphere::surface::Packet)
+            + sizeof(atmosphere::surface::ObjectSnow) + sizeof(Backend::SnowLocalLights);
         ci.usage = BufferUsage::STORAGE | BufferUsage::TRANSFER_DST;
         ci.location = MemoryLocation::GPU_ONLY;
         m_cloudRasterFrameBuf = createBuffer(ci);
+        {
+            std::lock_guard<std::mutex> lock(g_cloudOptStateMutex);
+            g_cloudOptStates[this].snowObjects.reset();
+        }
         ok = m_cloudRasterFrameBuf.buffer != VK_NULL_HANDLE;
     }
     if (!ok) destroyCloudRaster();
@@ -1291,8 +1389,8 @@ bool VulkanDevice::createCloudScenePipeline(const std::vector<uint32_t>& spv) {
     ImageHandle* textures[6] = {&m_cloudBase, &m_cloudDetail, &m_cloudCurl,
                                 &m_cloudWeather, nullptr, &m_cloudMajorant};
     VkDescriptorImageInfo images[6]{};
-    VkDescriptorBufferInfo params{m_cloudRtParamsBuffer.buffer, 0, sizeof(Backend::CloudParamsGPU)};
-    VkDescriptorBufferInfo frame{m_cloudRasterFrameBuf.buffer, 0, sizeof(Backend::CloudRasterFrameGPU)};
+    VkDescriptorBufferInfo params{m_cloudRtParamsBuffer.buffer, 0, kCloudDrawBytes};
+    VkDescriptorBufferInfo frame{m_cloudRasterFrameBuf.buffer, 0, VK_WHOLE_SIZE};
     VkDescriptorImageInfo cellMap{m_cloudCellMap.sampler, m_cloudCellMap.view, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo volumeAtlas{m_cloudVolumeAtlas.sampler, m_cloudVolumeAtlas.view, VK_IMAGE_LAYOUT_GENERAL};
     VkWriteDescriptorSet writes[9]{};
@@ -1562,9 +1660,13 @@ void VulkanDevice::recordCloudRaster(VkCommandBuffer cmd, const Backend::CloudRa
     bool hasPendingParams = false;
     Backend::CloudParamsGPU pendingParams{};
     bool shouldUpdateShadow = false;
+    const auto objects = atmosphere::surface::objectSnowSnapshot();
+    bool uploadObjects = false;
     {
         std::lock_guard<std::mutex> lock(g_cloudOptStateMutex);
         CloudDeviceOptState& opt = g_cloudOptStates[this];
+        uploadObjects = objects && objects != opt.snowObjects.lock();
+        opt.snowObjects = objects;
         if (opt.hasPendingParams) {
             pendingParams = opt.pendingParams;
             hasPendingParams = true;
@@ -1586,14 +1688,10 @@ void VulkanDevice::recordCloudRaster(VkCommandBuffer cmd, const Backend::CloudRa
                 const float driftDistSq = dDriftX * dDriftX + dDriftZ * dDriftZ;
                 const float dEvo = std::fabs(opt.lastParams.weather[2] - opt.shadowEvolution);
                 const float dTime = std::fabs(opt.lastParams.cirrusDirection[2] - opt.shadowTime);
-                const bool driftMoved =
-                    driftDistSq > 1e-6f || dEvo > 1e-6f ||
-                    (opt.shadowCellsActive && dTime > 1e-6f);
-                // Re-bake at most ~20 Hz for gentle drift/evolution/storm motion,
-                // or immediately if drift moved >= 8 m (~1/8 of a 62.5 m texel).
-                if (driftMoved && (driftDistSq >= 64.0f || dEvo >= 0.05f || dTime >= 0.05f)) {
-                    shouldUpdateShadow = true;
-                }
+                // The storm clock advances even without cells. It must not
+                // force a bake for sub-texel wind drift in an ordinary sky.
+                shouldUpdateShadow = driftDistSq >= 64.0f || dEvo >= 0.05f ||
+                                     (opt.shadowCellsActive && dTime >= 0.05f);
             }
             if (shouldUpdateShadow) {
                 opt.shadowValid = true;
@@ -1616,9 +1714,31 @@ void VulkanDevice::recordCloudRaster(VkCommandBuffer cmd, const Backend::CloudRa
     pre.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     pre.srcAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     pre.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
+                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &pre, 0, nullptr, 0, nullptr);
-    vkCmdUpdateBuffer(cmd, m_cloudRasterFrameBuf.buffer, 0, sizeof(frame), &frame);
+    auto drawFrame = frame;
+    const auto field = atmosphere::surface::snapshot();
+    drawFrame.weatherEffects.flags[2] = m_lensTime;
+    drawFrame.weatherEffects.flags[3] = field ? 1.f : 0.f;
+    if (uploadObjects) {
+        constexpr VkDeviceSize offset = sizeof(drawFrame) + sizeof(atmosphere::surface::Packet);
+        const unsigned bytes = (4u + 8u * objects->count()) * 4u;
+        for (unsigned start = 0; start < bytes; start += 65536u) {
+            vkCmdUpdateBuffer(cmd, m_cloudRasterFrameBuf.buffer, offset + start,
+                              (std::min)(65536u, bytes - start),
+                              objects->words.data() + start / sizeof(uint32_t));
+        }
+    }
+    vkCmdUpdateBuffer(cmd, m_cloudRasterFrameBuf.buffer, 0, sizeof(drawFrame), &drawFrame);
+    if (field) {
+        using FieldPacket = atmosphere::surface::Packet;
+        // Keep the material and zero patch marker current even without snow.
+        const auto bytes = field->words[FieldPacket::patch] != 0u ? sizeof(*field) :
+            FieldPacket::tracks * sizeof(uint32_t);
+        vkCmdUpdateBuffer(cmd, m_cloudRasterFrameBuf.buffer, sizeof(drawFrame),
+                          bytes, field->words.data());
+    }
     if (hasPendingParams) {
         static_assert(sizeof(Backend::CloudParamsGPU) <= 65536u &&
                           (sizeof(Backend::CloudParamsGPU) % 4u) == 0u,
@@ -1631,7 +1751,8 @@ void VulkanDevice::recordCloudRaster(VkCommandBuffer cmd, const Backend::CloudRa
     up.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     up.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                         VK_PIPELINE_STAGE_VERTEX_SHADER_BIT,
                          0, 1, &up, 0, nullptr, 0, nullptr);
     const uint32_t s = m_cloudRasterParity;
     // Interleave phase: a bijection over the N x N cell per N^2 frames that

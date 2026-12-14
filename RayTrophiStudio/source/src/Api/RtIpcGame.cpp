@@ -366,6 +366,20 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         });
         return true;
     }
+    if (method == "game.dynamic_textures") {
+        if (params.contains("operation") && !params["operation"].is_string()) {
+            output = json{{"__error", "game.dynamic_textures operation must be a string"}};
+            return true;
+        }
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameDynamicTexturesCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
     if (method == "game.hazards") {
         const auto operation = params.value("operation", std::string("status"));
         const auto config = params.value("config", json::object());

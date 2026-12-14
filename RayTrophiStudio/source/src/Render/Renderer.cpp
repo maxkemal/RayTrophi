@@ -1,9 +1,12 @@
 #include <sstream>
 #include "Backend/LensWeatherGpu.h"
+#include "Game/DynamicTextures.h"
+#include "Paint/SurfaceImpactPaint.h"
 #include "VolumeTemperatureMapping.h"
 #include "VolumeEmissionTransport.h"
 #include "renderer.h"
 #include "Animation/RigPoseView.h"
+#include "Animation/PhysicalAnimation.h"
 #include "Animation/CharacterSkinPalette.h"
 #include "Input/ExternalBodyRig.h"
 #include <SDL_image.h>
@@ -1119,6 +1122,9 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
             }
         }
         
+        if (PhysicalAnimation::apply(scene, index, deltaTime, this->finalBoneMatrices)) {
+            modelChanged = true;
+        }
         anyChanged=RigAuthoring::applyPoseViewResume(scene,ctx,this->finalBoneMatrices,apply_cpu_skinning) || anyChanged;
         if (modelChanged) {
             anyChanged = true;
@@ -8003,10 +8009,15 @@ void Renderer::updateBackendMaterials(SceneData& scene, Backend::IBackend* targe
                 data.metallicTexture = getH(pbsdf->metallicProperty.texture);
                 data.specularTexture = getH(pbsdf->specularProperty.texture);
                 data.emissionTexture = getH(pbsdf->emissionProperty.texture);
+                Game::applyDynamicEmission(static_cast<uint16_t>(i), data.emissionTexture,
+                                           data.emission, data.emissionStrength);
                 data.transmissionTexture = getH(pbsdf->transmissionProperty.texture);
                 data.opacityTexture = getH(pbsdf->opacityProperty.texture);
                 data.heightTexture = getH(pbsdf->heightProperty.texture);
                 data.paintBaseTexture = getH(pbsdf->paintBaseTexture);
+                if (data.paintBaseTexture) {
+                    data.flags |= Paint::impactMaterialFlags(static_cast<int>(i));
+                }
                 data.metallicTexChannel  = pbsdf->metallic_tex_channel;
                 data.roughnessTexChannel = pbsdf->roughness_tex_channel;
                 progPtr = pbsdf->proceduralProgram.get();
@@ -8215,10 +8226,15 @@ void Renderer::updateBackendMaterial(SceneData& scene, uint16_t material_id, Bac
         data.metallicTexture = getH(pbsdf->metallicProperty.texture);
         data.specularTexture = getH(pbsdf->specularProperty.texture);
         data.emissionTexture = getH(pbsdf->emissionProperty.texture);
+        Game::applyDynamicEmission(material_id, data.emissionTexture, data.emission,
+                                   data.emissionStrength);
         data.transmissionTexture = getH(pbsdf->transmissionProperty.texture);
         data.opacityTexture = getH(pbsdf->opacityProperty.texture);
         data.heightTexture = getH(pbsdf->heightProperty.texture);
         data.paintBaseTexture = getH(pbsdf->paintBaseTexture);
+        if (data.paintBaseTexture) {
+            data.flags |= Paint::impactMaterialFlags(material_id);
+        }
         data.metallicTexChannel  = pbsdf->metallic_tex_channel;
         data.roughnessTexChannel = pbsdf->roughness_tex_channel;
     }
@@ -8408,6 +8424,7 @@ void Renderer::syncCameraToBackend(const Camera& cam) {
     //   calisir gorunurdu -- "bazen kapaniyor" sinifi bir ariza.
     cp.aperture = cam.effectiveAperture();
     cp.focusDistance = cam.focus_dist;
+    cp.dofNearSharpM = cam.dof_near_sharp_m;
     cp.aspectRatio = cam.aspect_ratio;
     cp.orthographic = cam.orthographic;
     cp.orthoHeight = cam.ortho_height;

@@ -124,6 +124,7 @@ inline bool supportsMethod(const std::string &method) {
          // GPU wet paint (step 3/4): surfaces, dabs, splat rules, reset,
          // coverage.
          method.rfind("paint.wet_", 0) == 0 ||
+         method == "paint.impact" ||
          method == "input.set_body_poses" || method == "input.body_poses" ||
          method == "input.clear_body_poses" || method == "input.body_proxies" ||
          method == "input.body_proxy_config" || method == "perception.status" ||
@@ -168,6 +169,10 @@ inline bool supportsMethod(const std::string &method) {
          method == "anim.set_graph_param" ||
          method == "anim.trigger_graph_param" ||
          method == "anim.state_machines" || method == "anim.force_state" ||
+         method == "anim.physical.configure" ||
+         method == "anim.physical.impact" ||
+         method == "anim.physical.status" ||
+         method == "anim.physical.reset" ||
          // Runtime physics (Jolt world is shared with the Player game runtime).
          method == "physics.list_constraints" || method == "physics.raycast" ||
          method == "physics.overlap_sphere" ||
@@ -181,6 +186,7 @@ inline bool supportsMethod(const std::string &method) {
          method == "physics.get_fracture_group" ||
          method == "physics.apply_fracture_impulse" || method == "game.pools" ||
          method == "game.combat" || method == "game.hazards" ||
+         method == "game.dynamic_textures" ||
          method.rfind("physics.collider.proxy_set.", 0) == 0 ||
          method == "physics.collider.proxy.set" ||
          method == "physics.collider.proxy.delete";

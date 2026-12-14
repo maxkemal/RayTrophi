@@ -19,8 +19,9 @@ inline bool drawDetail(PrincipledBSDF* pbsdf, uint16_t mat_id,
         changed = true;
     }
     if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("World-space color variation + dirt + roughness.\nDoes NOT warp UV — "
-                          "texture stays intact.\n0 = off, 0.2–0.5 = subtle, 1.0 = strong");
+        ImGui::SetTooltip("World-space variation without UV warping.\n"
+                          "Vulkan PBR impact surfaces add fine normals, grime and dampness.\n"
+                          "Steel profiles also show rust. Set to 0 to disable.");
     }
 
     float det_sc = pbsdf->micro_detail_scale;

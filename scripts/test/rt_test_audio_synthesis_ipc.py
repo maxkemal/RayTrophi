@@ -22,8 +22,18 @@ def main():
     try:
         presets = client.call("audio.synth_presets")
         game_presets = {"balloon_pop": 8640, "door_latch": 9600, "zone_chime": 17280}
+        for tag in ("ground", "grass", "rock", "mud", "ice", "snow", "snow_packed",
+                    "water", "wood", "metal", "concrete", "wet"):
+            game_presets[f"step_{tag}"] = 11520
+        weather_presets = {"thunder": 12 * 48000, "rain": 8 * 48000,
+                           "storm_wind": 10 * 48000}
+        recipes = {item["recipe"]["preset"]: item["recipe"]
+                   for item in client.call("audio.design_catalogue")["presets"]
+                   if item["recipe"].get("preset") in weather_presets}
+        assert recipes.keys() == weather_presets.keys()
         assert {p["id"] for p in presets["presets"]} == {
-            "tone", "wind", "wood", "metal", *game_presets
+            "tone", "wind", "wood", "metal", "pulse_transient", *game_presets,
+            *weather_presets
         }
         assert client.call("audio.export_status")["state"] != "running", "Export already active"
         with tempfile.TemporaryDirectory(prefix="rt_audio_synth_", dir=args.output_dir) as folder:
@@ -32,7 +42,10 @@ def main():
             second = base / "second.wav"
             previous = client.call("audio.list")
             for params in ({"preset": "unknown"}, {"seed": 1.5}, {"brightness": 2},
-                           {"frequency_hz": float("inf")}, {"unexpected": True}):
+                           {"frequency_hz": float("inf")}, {"duration_seconds": 10.1},
+                           {"preset": "thunder", "duration_seconds": 30.1},
+                           {"preset": "rain", "decay_seconds": 30.1},
+                           {"unexpected": True}):
                 try:
                     client.call("audio.synth_generate", path=str(first), **params)
                 except RuntimeError:
@@ -71,6 +84,32 @@ def main():
                     assert report["synthesis"]["frames"] == frames
                     assert 0 < report["synthesis"]["rms"] < 0.5
                     rendered.append(output.read_bytes())
+                assert rendered[0] == rendered[1], f"{preset} seed is not deterministic"
+                assert rendered[0] != rendered[2], f"{preset} seed does not vary the sound"
+            for preset, frames in weather_presets.items():
+                recipe = dict(recipes[preset], duration_seconds=.35, seed=29)
+                first_render = client.call("audio.design_render", recipe=recipe)["processed"]
+                again = client.call("audio.design_render", recipe=recipe)["processed"]
+                assert first_render["frames"] == 16800
+                assert first_render["waveform"] == again["waveform"]
+                assert all(math.isfinite(point[1]) for point in first_render["spectrum"])
+                try:
+                    client.call("audio.design_render", recipe=dict(recipe, duration_seconds=30.01))
+                except RuntimeError:
+                    pass
+                else:
+                    raise AssertionError("Designer accepted an overlong weather recipe")
+                rendered = []
+                reports = []
+                for index, seed in enumerate((29, 29, 31)):
+                    output = base / f"{preset}_{index}.wav"
+                    report = client.call("audio.synth_generate", path=str(output), preset=preset,
+                                         seed=seed)
+                    assets.append(report["asset"]["id"])
+                    reports.append(report)
+                    rendered.append(output.read_bytes())
+                assert all(report["synthesis"]["frames"] == frames for report in reports)
+                assert all(0 < report["synthesis"]["rms"] < 0.5 for report in reports)
                 assert rendered[0] == rendered[1], f"{preset} seed is not deterministic"
                 assert rendered[0] != rendered[2], f"{preset} seed does not vary the sound"
             clip = client.call("audio.clip_create", asset_id=assets[0], start_seconds=85000)

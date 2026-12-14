@@ -36,6 +36,7 @@ struct NpcAgentComponent {
     nlohmann::json weapon;
 
     // Runtime-only state (not saved to authored JSON)
+    float stride_distance_m = 0.f;
     std::string state = "idle";
     int waypoint_index = 0;
     bool has_target_sight = false;

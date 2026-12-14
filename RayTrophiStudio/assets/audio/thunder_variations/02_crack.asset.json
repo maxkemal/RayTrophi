@@ -1,0 +1,41 @@
+{
+  "id": "rt_thunder_02_crack",
+  "name": "Çift kırılma",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "02_crack.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "near",
+    "crack"
+  ],
+  "duration": 2.9,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://sfxmint.com/sounds/ambience-thunder-07",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "thunder_07_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-07",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "7f585aae2ef0c1e451ccf4360f3c4edfe60c491a4259b7c8caf8cdbcaa5db2df"
+}

@@ -83,6 +83,7 @@
 #include "RtIpcPhysicsRuntime.h"
 #include "RtIpcPaintWet.h"
 #include "RtIpcBodyPose.h"
+#include "RtIpcPhysicalAnimation.h"
 #include "RtIpcGame.h"
 #include "Api/RtApiBatchV2.h"
 #include "Api/RtApiRayVisibility.h"
@@ -3530,6 +3531,15 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (dispatchBodyPoseIpc(method, params, body_game_enqueue, body_game_result) ||
         dispatchGameIpc(method, params, body_game_enqueue, body_game_result)) {
         return body_game_result;
+    }
+    json physical_animation_result;
+    if (dispatchPhysicalAnimationIpc(
+            method, params,
+            [](RtIpcPhysicalAnimationQuery query) {
+                return enqueueQuery(std::move(query));
+            },
+            physical_animation_result)) {
+        return physical_animation_result;
     }
     if (dispatchPaintWetIpc(
             method, params,

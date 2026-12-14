@@ -5,6 +5,17 @@
       "material_preview_frag.spv",
       "raster_post.spv"
     ],
+    "TransientVfx": [
+      "transient_vfx.spv",
+      "transient_vfx_detail.spv",
+      "transient_vfx_detail_frag.spv",
+      "transient_vfx_field.spv",
+      "transient_vfx_bake.spv",
+      "transient_vfx_frag.spv",
+      "transient_vfx_nodepth.spv",
+      "transient_vfx_atlas.spv",
+      "transient_vfx_atlas_nodepth.spv"
+    ],
     "BalloonPaint": [
       "particle_viewport_frag.spv",
       "particle_viewport.spv",

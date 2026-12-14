@@ -1,0 +1,41 @@
+{
+  "id": "rt_thunder_03_crack",
+  "name": "Keskin darbe",
+  "type": "asset",
+  "assetKind": "audio",
+  "category": "audio",
+  "subcategory": "thunder",
+  "format": "wav",
+  "entry": "03_crack.wav",
+  "version": 1,
+  "tags": [
+    "weather",
+    "thunder",
+    "mono",
+    "near",
+    "crack"
+  ],
+  "duration": 2.2,
+  "channels": 1,
+  "sampleRate": 48000,
+  "loopSuitable": false,
+  "author": "RayTrophi",
+  "source": "https://sfxmint.com/sounds/ambience-thunder-08",
+  "license": "Source samples: CC0-1.0",
+  "sources": [
+    {
+      "file": "thunder_08_mono.wav",
+      "url": "https://sfxmint.com/sounds/ambience-thunder-08",
+      "author": "SFXMint",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "storm_crack_tail_a_mono.wav",
+      "url": "https://freesound.org/people/davidhrivnak/sounds/328391/",
+      "author": "davidhrivnak",
+      "license": "CC0-1.0"
+    }
+  ],
+  "description": "Hybrid thunder audition, layered samples and synthesized noise",
+  "packaged_sha256": "009133cdbedb6055c92233585b538bb716e29af231079f8b0ec3b044b49995d9"
+}
