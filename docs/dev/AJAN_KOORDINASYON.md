@@ -72,6 +72,11 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 - 2026-12-14 Codex (finish_profile) — MaterialData.flags bit 27–29 ImpactPaintProfile, 25–26 surface_coverage.h için korunuyor. Boyut/binding aynı. light.camera_spot eylemi yeni Player gerektirir. RoadValley ışık dizisi 30 fener, 31 Sun, 48 anten.
 
+- 2026-12-15 Antigravity (low_power_compat) — **Eski/Düşük Güçlü iGPU Uyumluluk Kapısı + Küçük Sahne Hi-Z Atlama (`Viewport/LowPowerGpuPolicy.h`):**
+  - `AppRuntime::isLowPowerGpuDetected() && maxPushConstantsSize <= 128` (veya `RAYTROPHI_LOW_POWER_COMPAT=1` / `mode="force"`) iken `cloud_raster`, `aerial_froxel`, `lens_water` ve `Hi-Z` otomatik atlanır (eski 3-CU AMD R5 iGPU'da `VkResult -4 / VK_ERROR_DEVICE_LOST` TDR çökmesini önler; ayrık GPU'larda etkisi 0).
+  - Küçük sahnelerde (`m_rasterInstances.size() < 2048` ve Mega-Buffer boş) 10-mip Hi-Z piramidi otomatik atlanır (`hidden_pictures` +50 FPS).
+  - Yeni IPC/Python/Player yüzeyleri (`Api/RtApiViewport.h` + `RtApiStreaming.cpp` + `RtIpcStreaming.cpp` + `RtPythonStreaming.cpp`): `viewport.low_power_compat`, `viewport.set_low_power_compat`.
+
 - 2026-12-14 Antigravity (meshlet_n4b_visbuf) — **Faz 4B (64-bit Visibility Buffer + Sıfır-Overdraw Ekran-Uzayı Resolve):**
   - `meshlet_cull.comp` + `MeshletMegaBuffer.{h,cpp}`: `binding = 5` (`OutVisCommands`, `firstInstance = meshletId`) eklendi; `vertexBuf/normalBuf/uvBuf/matIdBuf/indexBuf/instanceMatrixBuf` `STORAGE` bayrağı aldı ve `rawBuffers()` / `recordVisDraw()` açıldı.
   - Yeni modül: `Viewport/MeshletVisibilityBuffer.{h,cpp}` (PImpl, PC Vulkan 1.2 + Android Vulkan 1.1 uyumlu; 64-bit atomik veya `shaderDrawParameters` gerektirmez, donanım derinlik testli `VK_FORMAT_R32G32_UINT` `(meshletId+1, triId)` + 8×8 compute resolve `meshlet_vis_resolve.comp`). Modlar: `off`, `shaded`, `meshlets`, `triangles`, `lod`.
@@ -1189,6 +1194,10 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 
 - 2026-12-14 Codex (detail_light) — Studio + Player x64 Release artımlı. RtApiInternal.h enum nedeniyle API tarafında geniş derleme olabilir. Game kamera spotu, ImpactPaintProfile 27–29, mikro detay; son 7 shader doğrulandı ve dağıtıldı. RoadValley T feneri, 17 malzeme. Üç çevrimdışı test geçti. Canlı kontrol: docs/dev/INTERIOR_FINISH.md. Önceki derleme sırasında dosyalar değişti.
+
+- 2026-12-15 Antigravity (low_power_compat) — **DERLENDİ & CANLI PASS (Player `hidden_pictures_oval_toys` + `RoadValley`, 720p) — Bekleyen derleme yok:**
+  - `hidden_pictures_oval_toys.rtp`: `viewport.low_power_compat` → `hiz_skipped_last_frame=true`, `compat_active=false`, `max_push_constants=256`, **507 GPU FPS** (`1,97 ms`), geçersiz mod reddi PASS.
+  - `RoadValley`: `mode="auto"` → `compat_active=false`, `hiz_skipped_last_frame=false`; `mode="force"` → `compat_active=true`, `hiz_skipped_last_frame=true`, `cloud_raster` atlandı (`2,34 → 1,25 ms` boşalırken), toplam GPU `17,45 → 16,43 ms` (>60 FPS), görsel doğrulamada temiz gökyüzü ve sıfır artefakt PASS. (Bonus bulgu: `post` `6,39 ms` `aerial_froxel`+`lens_water` kapalıyken de sürdü — yani RoadValley'deki `6,4 ms` ağırlık DoF / `raster_post` içinden geliyor.)
 
 - 2026-12-14 Antigravity (meshlet_n4b_visbuf) — **DERLENDİ & CANLI PASS (Player RoadValley, 720p) — Bekleyen derleme yok:**
   - `Viewport/MeshletVisibilityBuffer.{h,cpp}` + `meshlet_vis.vert`, `meshlet_vis_frag.frag`, `meshlet_vis_resolve.comp` + `meshlet_cull.comp` (binding 5) + `RtIpcStreaming.{h,cpp}` / `RtPythonStreaming.{h,cpp}` (2000+ satır kuralı gereği `RtIpc.cpp` −225 satır, `RtPython.cpp` −216 satır sadeleştirildi).

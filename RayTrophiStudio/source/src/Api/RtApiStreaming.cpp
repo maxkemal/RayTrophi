@@ -15,6 +15,7 @@
 #include "Viewport/MeshletCache.h"
 #include "Viewport/TextureMipStreamer.h"
 #include "Paint/ImpactPaintPool.h"
+#include "Viewport/LowPowerGpuPolicy.h"
 #include "Viewport/MeshletMegaBuffer.h"
 #include "scene_data.h"
 
@@ -496,6 +497,45 @@ Result setVisBufferMode(const std::string& mode, VisBufferStatsInfo& out) {
         return Result::fail("invalid visibility buffer mode (expected off|shaded|meshlets|triangles|lod): " + mode);
     }
     out = toApiVisStats(g_ctx->backend_ptr->meshletVisBufferStats());
+    return Result::success();
+}
+
+namespace {
+
+LowPowerCompatInfo toApiLowPowerStatus(const Backend::LowPowerCompatStatus& s) {
+    LowPowerCompatInfo out;
+    out.mode                   = s.mode;
+    out.low_power_gpu          = s.low_power_gpu;
+    out.max_push_constants     = s.max_push_constants;
+    out.compat_active          = s.compat_active;
+    out.hiz_min_instances      = s.hiz_min_instances;
+    out.hiz_skipped_last_frame = s.hiz_skipped_last_frame;
+    return out;
+}
+
+} // namespace
+
+Result getLowPowerCompatStatus(LowPowerCompatInfo& out) {
+    out = toApiLowPowerStatus(Backend::LowPowerGpuPolicy::instance().status());
+    return Result::success();
+}
+
+Result setLowPowerCompat(const std::optional<std::string>& mode,
+                         const std::optional<uint32_t>& hiz_min_instances,
+                         LowPowerCompatInfo& out) {
+    auto& policy = Backend::LowPowerGpuPolicy::instance();
+    if (mode.has_value()) {
+        bool ok = false;
+        const auto parsed = Backend::LowPowerGpuPolicy::parseMode(*mode, &ok);
+        if (!ok) {
+            return Result::fail("invalid low_power_compat mode (expected auto|off|force): " + *mode);
+        }
+        policy.setMode(parsed);
+    }
+    if (hiz_min_instances.has_value()) {
+        policy.setHiZMinInstances(*hiz_min_instances);
+    }
+    out = toApiLowPowerStatus(policy.status());
     return Result::success();
 }
 

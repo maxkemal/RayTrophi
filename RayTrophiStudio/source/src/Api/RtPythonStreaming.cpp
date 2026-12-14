@@ -232,6 +232,34 @@ void registerStreamingBindings(py::module_& viewport) {
         return d;
     }, py::arg("mode") = "shaded",
        "Set Faz 4B Visibility Buffer mode (off|shaded|meshlets|triangles|lod).");
+
+    viewport.def("low_power_compat", []() {
+        rtapi::LowPowerCompatInfo s;
+        requireResult(rtapi::getLowPowerCompatStatus(s));
+        py::dict d;
+        d["mode"] = s.mode;
+        d["low_power_gpu"] = s.low_power_gpu;
+        d["max_push_constants"] = s.max_push_constants;
+        d["compat_active"] = s.compat_active;
+        d["hiz_min_instances"] = s.hiz_min_instances;
+        d["hiz_skipped_last_frame"] = s.hiz_skipped_last_frame;
+        return d;
+    }, "Return legacy/low-power GPU compatibility gate and small-scene Hi-Z status.");
+
+    viewport.def("set_low_power_compat",
+                 [](std::optional<std::string> mode, std::optional<uint32_t> hiz_min_instances) {
+        rtapi::LowPowerCompatInfo s;
+        requireResult(rtapi::setLowPowerCompat(mode, hiz_min_instances, s));
+        py::dict d;
+        d["mode"] = s.mode;
+        d["low_power_gpu"] = s.low_power_gpu;
+        d["max_push_constants"] = s.max_push_constants;
+        d["compat_active"] = s.compat_active;
+        d["hiz_min_instances"] = s.hiz_min_instances;
+        d["hiz_skipped_last_frame"] = s.hiz_skipped_last_frame;
+        return d;
+    }, py::arg("mode") = py::none(), py::arg("hiz_min_instances") = py::none(),
+       "Configure legacy/low-power GPU compatibility gate (auto|off|force) and Hi-Z min instances.");
 }
 
 } // namespace rtpy

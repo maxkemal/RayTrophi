@@ -3,6 +3,7 @@
 #include "Api/RtApiViewport.h"
 
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -287,6 +288,40 @@ bool dispatchStreamingIpc(const std::string& method,
             rtapi::Result r = rtapi::setVisBufferMode(mode, s);
             if (!r.ok) return json{{"__error", r.error}};
             return visStatsJson(s);
+        });
+        return true;
+    }
+    if (method == "viewport.low_power_compat") {
+        output = enqueueQuery([](UIContext&) {
+            rtapi::LowPowerCompatInfo s;
+            rtapi::Result r = rtapi::getLowPowerCompatStatus(s);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"mode", s.mode},
+                        {"low_power_gpu", s.low_power_gpu},
+                        {"max_push_constants", s.max_push_constants},
+                        {"compat_active", s.compat_active},
+                        {"hiz_min_instances", s.hiz_min_instances},
+                        {"hiz_skipped_last_frame", s.hiz_skipped_last_frame}};
+        });
+        return true;
+    }
+    if (method == "viewport.set_low_power_compat") {
+        std::optional<std::string> mode;
+        std::optional<uint32_t> hizMin;
+        if (params.contains("mode")) mode = reqString(params, "mode");
+        if (params.contains("hiz_min_instances")) {
+            hizMin = static_cast<uint32_t>(reqInt(params, "hiz_min_instances"));
+        }
+        output = enqueueQuery([mode, hizMin](UIContext&) {
+            rtapi::LowPowerCompatInfo s;
+            rtapi::Result r = rtapi::setLowPowerCompat(mode, hizMin, s);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"mode", s.mode},
+                        {"low_power_gpu", s.low_power_gpu},
+                        {"max_push_constants", s.max_push_constants},
+                        {"compat_active", s.compat_active},
+                        {"hiz_min_instances", s.hiz_min_instances},
+                        {"hiz_skipped_last_frame", s.hiz_skipped_last_frame}};
         });
         return true;
     }
