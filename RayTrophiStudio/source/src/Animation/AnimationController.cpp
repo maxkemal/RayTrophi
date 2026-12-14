@@ -264,10 +264,14 @@ void AnimationController::setLoop(bool loop, int layer) {
     if (layer < 0) return;
     if (layer >= static_cast<int>(layers.size())) return;
     
-    auto& state = layers[layer].blendState;
-    if (state.clipA) {
-        // Note: Clips are const, so we'd need non-const access to modify loop
-        // For now, loop is per-clip setting
+    // Loop is a per-clip flag. Apply it to the clip this layer is heading to:
+    // the crossfade target while blending, otherwise the current clip. This was
+    // a silent no-op before, so every imported clip kept looping (one-shots too).
+    const auto& state = layers[layer].blendState;
+    const AnimationClip* target = state.clipB ? state.clipB : state.clipA;
+    if (!target) return;
+    if (AnimationClip* clip = getClip(target->name)) {
+        clip->loop = loop;
     }
 }
 
@@ -390,7 +394,7 @@ bool AnimationController::update(float deltaTime, const BoneData& boneData) {
             if (!activeClip || !activeClip->sourceData) continue;
             
             std::shared_ptr<AnimationData> animA = activeClip->sourceData;
-            std::shared_ptr<AnimationData> animB = (state.clipB && state.clipB->sourceData) ? state.clipB->sourceData : nullptr;
+            const AnimationClip* nextClip = state.clipB;
             float weight = state.blendWeight;
             
             // Re-calculate the whole hierarchy for this layer's animations
@@ -415,8 +419,8 @@ bool AnimationController::update(float deltaTime, const BoneData& boneData) {
                 // Get global animated transform (recursively)
                 Matrix4x4 animatedGlobal = getAnimatedGlobalTransform(
                     boneName, boneData, 
-                    animA, state.timeA, state.cyclesA,
-                    animB, state.timeB, state.cyclesB,
+                    *activeClip, state.timeA, state.cyclesA,
+                    nextClip, state.timeB, state.cyclesB,
                     weight, state.mode, 
                     globalTransformCache);
                 
@@ -506,6 +510,8 @@ void AnimationController::updateLayer(AnimationLayer& layer, float deltaTime, co
             const auto looped = RootMotionUnroll::wrap(state.timeB, durationB, true);
             state.timeB = looped.seconds;
             state.cyclesB += looped.cycles;
+        } else if (!state.clipB->loop) {
+            state.timeB = std::clamp(state.timeB, 0.0f, (std::max)(durationB, 0.0f));
         }
         
         if (state.blendWeight >= 1.0f) {
@@ -571,7 +577,7 @@ Matrix4x4 AnimationController::calculateNodeTransform(
     
     // Time sampling logic
     double sampleTime = (double)timeInTicks;
-    if (wrap) {
+    if (wrap && anim->duration > 0.0) {
         sampleTime = fmod(sampleTime, anim->duration);
         if (sampleTime < 0) sampleTime += anim->duration;
     } else {
@@ -733,8 +739,8 @@ Matrix4x4 AnimationController::calculateNodeTransform(
 Matrix4x4 AnimationController::getAnimatedGlobalTransform(
     const std::string& boneName,
     const BoneData& boneData,
-    std::shared_ptr<AnimationData> animA, float timeA, int64_t cyclesA,
-    std::shared_ptr<AnimationData> animB, float timeB, int64_t cyclesB,
+    const AnimationClip& clipA, float timeA, int64_t cyclesA,
+    const AnimationClip* clipB, float timeB, int64_t cyclesB,
     float blendWeight, BlendMode mode,
     std::unordered_map<std::string, Matrix4x4>& cache
 ) const {
@@ -749,8 +755,11 @@ Matrix4x4 AnimationController::getAnimatedGlobalTransform(
         localDefault = defIt->second;
     }
 
-    float ticksPerSecA = animA ? (float)animA->ticksPerSecond : 24.0f;
-    Matrix4x4 localA = calculateNodeTransform(animA, timeA * ticksPerSecA, boneName, localDefault);
+    const auto& animA = clipA.sourceData;
+    const auto animB = clipB ? clipB->sourceData : nullptr;
+    const float ticksPerSecA = animA ? static_cast<float>(animA->ticksPerSecond) : 24.0f;
+    Matrix4x4 localA = calculateNodeTransform(
+        animA, timeA * ticksPerSecA, boneName, localDefault, clipA.loop);
     
     const bool rootBone = rootMotionEnabled && matchesRootMotionBoneName(boneName, rootMotionBone);
     auto unrollRoot = [&](Matrix4x4& local, const std::shared_ptr<AnimationData>& anim, int64_t cycles) {
@@ -768,7 +777,8 @@ Matrix4x4 AnimationController::getAnimatedGlobalTransform(
     Matrix4x4 localFinal = localA;
     if (animB && blendWeight > 0.0f) {
         float ticksPerSecB = animB ? (float)animB->ticksPerSecond : 24.0f;
-        Matrix4x4 localB = calculateNodeTransform(animB, timeB * ticksPerSecB, boneName, localDefault);
+        Matrix4x4 localB = calculateNodeTransform(
+            animB, timeB * ticksPerSecB, boneName, localDefault, clipB->loop);
         
         unrollRoot(localB, animB, cyclesB);
 
@@ -779,7 +789,9 @@ Matrix4x4 AnimationController::getAnimatedGlobalTransform(
     Matrix4x4 parentGlobal = Matrix4x4::identity();
     auto parentIt = boneData.boneParents.find(boneName);
     if (parentIt != boneData.boneParents.end()) {
-        parentGlobal = getAnimatedGlobalTransform(parentIt->second, boneData, animA, timeA, cyclesA, animB, timeB, cyclesB, blendWeight, mode, cache);
+        parentGlobal = getAnimatedGlobalTransform(
+            parentIt->second, boneData, clipA, timeA, cyclesA, clipB, timeB, cyclesB,
+            blendWeight, mode, cache);
     }
 
     // 4. Combine: Global = ParentGlobal * Local

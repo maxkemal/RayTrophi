@@ -42,7 +42,7 @@ struct PanelState {
     std::string map_prefix = "map";
 
     // NavGrid settings
-    float nav_cell_size = 1.0f;
+    float nav_cell_size = 0.25f;
     float nav_agent_radius = 0.45f;
     float nav_max_step = 0.6f;
     float nav_max_slope = 45.0f;

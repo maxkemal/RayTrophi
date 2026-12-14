@@ -27,6 +27,13 @@ nlohmann::json hazardsStatus();
 // Enables or disables a hazard zone by id. False + error when unknown.
 bool hazardSetEnabled(const std::string &id, bool enabled, std::string &error);
 
+// Authored zones as the design array (same shape game_design.hazards stores); [] when none.
+nlohmann::json hazardsAuthored();
+
+// Replaces ALL authored zones (null or [] clears). Validates like project load; on error
+// nothing changes. Runtime counters/occupancy of replaced zones are dropped.
+bool setHazardsAuthored(const nlohmann::json &zones, std::string &error);
+
 // Restores initial enabled states and clears occupancy, timers, and runtime counters.
 void hazardsReset();
 

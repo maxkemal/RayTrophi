@@ -1518,6 +1518,61 @@ bool JoltWorld::capsuleCast(const Vec3& center, const Vec3& up, float radius, fl
                        orientation, center, direction, max_distance, out);
 }
 
+std::size_t JoltWorld::capsuleCastAll(const Vec3& center, float radius, float height,
+                                      const Vec3& direction, float max_distance,
+                                      const std::vector<JoltBodyHandle>& ignore,
+                                      std::vector<RaycastHit>& out) const {
+    out.clear();
+    if (!impl_->initialized || !std::isfinite(radius) || radius <= 0.0f ||
+        !std::isfinite(height) || !std::isfinite(center.length_squared()) ||
+        !std::isfinite(max_distance) || max_distance <= 0.0f) {
+        return 0;
+    }
+    const float length = direction.length();
+    if (!std::isfinite(length) || length <= 1.0e-6f) {
+        return 0;
+    }
+    class IgnoreBodies final : public JPH::BodyFilter {
+    public:
+        explicit IgnoreBodies(const std::vector<JoltBodyHandle>& ids) : ids_(ids) {}
+        bool ShouldCollide(const JPH::BodyID& id) const override {
+            return std::find(ids_.begin(), ids_.end(), id.GetIndexAndSequenceNumber()) ==
+                   ids_.end();
+        }
+    private:
+        const std::vector<JoltBodyHandle>& ids_;
+    };
+    const float half_cylinder = (std::max)(0.0f, 0.5f * height - radius);
+    JPH::ShapeRefC shape;
+    if (half_cylinder < 1.0e-5f) {
+        shape = new JPH::SphereShape(radius);
+    } else {
+        shape = new JPH::CapsuleShape(half_cylinder, radius);
+    }
+    const JPH::RShapeCast cast(
+        shape, JPH::Vec3::sReplicate(1.0f),
+        JPH::RMat44::sTranslation(toJoltR(center)),
+        toJolt(direction * (max_distance / length)));
+    JPH::ShapeCastSettings settings;
+    JPH::AllHitCollisionCollector<JPH::CastShapeCollector> collector;
+    const IgnoreSensorObjectLayerFilter ignore_sensors;
+    const IgnoreBodies body_filter(ignore);
+    impl_->physics_system->GetNarrowPhaseQuery().CastShape(
+        cast, settings, toJoltR(center), collector, JPH::BroadPhaseLayerFilter(),
+        ignore_sensors, body_filter);
+    out.reserve(collector.mHits.size());
+    for (const JPH::ShapeCastResult& hit : collector.mHits) {
+        RaycastHit h;
+        h.body = hit.mBodyID2.GetIndexAndSequenceNumber();
+        h.distance = std::clamp(hit.mFraction * max_distance, 0.0f, max_distance);
+        h.point = center + direction * (h.distance / length);
+        const Vec3 axis = toRT(hit.mPenetrationAxis);
+        h.normal = axis.length_squared() > 1.0e-8f ? axis.normalize() * -1.0f : Vec3(0.0f);
+        out.push_back(h);
+    }
+    return out.size();
+}
+
 // ---- Kinematic character ---------------------------------------------------
 namespace {
 // The capsule centre sits half the height above the shape origin, so the character

@@ -243,3 +243,22 @@ local_assets/
 /scripts/test/rt_balloon_*.py
 /scripts/test/test_balloon_input_probe.py
 /tools/perception_bridge/balloon_input_probe.py
+
+# Son Sinyal demo (2026-12-14): its sounds, scene-building scripts, scene-bound
+# probes/tests and measurement captures stay LOCAL like the other demo rooms.
+/RayTrophiStudio/assets/audio/converted/
+/RayTrophiStudio/assets/audio/fps-shooter-mp3-3-free/
+/RayTrophiStudio/assets/audio/pixelfx-sfx-pack-21/
+/RayTrophiStudio/assets/audio/*.mp3
+/scripts/assets/author_swat_guards.py
+/scripts/assets/prepare_swat_weapons.py
+/scripts/son_sinyal/apply_overhaul.py
+/scripts/son_sinyal/highland*.py
+/scripts/son_sinyal/overhaul_*.py
+/scripts/son_sinyal/station_*.py
+/scripts/test/probe_highland.py
+/scripts/test/probe_station_inside.py
+/scripts/test/test_highland.py
+/scripts/test/test_son_sinyal_sector.py
+/scripts/test/rt_player_foliage_shadow_ab.py
+/docs/dev/player_perf_1212*.json

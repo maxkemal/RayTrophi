@@ -11,6 +11,14 @@
 #if defined(__ANDROID__) || defined(__linux__)
 #include <cxxabi.h>
 #include <dlfcn.h>
+#elif defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #endif
 
 namespace VulkanRT {
@@ -200,7 +208,19 @@ void GpuBreadcrumbTrail::abandonSubmit() {
 
 std::string GpuBreadcrumbTrail::describe() const {
     const std::string tag = std::string("[GpuBreadcrumb] ") + m_name + ": ";
-    if (m_disabledForDevice) return tag + "off (device reports its own faults)";
+    if (m_disabledForDevice) {
+        // Say WHY it is off. The Player keeps trails opt-in for speed, and this line
+        // used to claim "device reports its own faults" there even on a GPU without
+        // VK_EXT_device_fault, which hid the one switch that records the cause.
+#ifdef RT_PLAYER
+        if (breadcrumbOverride() != 0) {
+            return tag + "off (Player default; set RAYTROPHI_GPU_BREADCRUMBS=1 to record where the GPU stopped)";
+        }
+#endif
+        return tag + (breadcrumbOverride() == 0
+                          ? "off (RAYTROPHI_GPU_BREADCRUMBS=0)"
+                          : "off (device reports its own faults)");
+    }
     if (!m_mapped) return tag + "not created";
 
     const std::uint32_t word = m_mapped[0];
@@ -268,6 +288,26 @@ std::string describeCodeAddress(void* address) {
         std::snprintf(buf, sizeof(buf), "+0x%zx",
                       static_cast<std::size_t>(static_cast<char*>(address) -
                                                static_cast<char*>(info.dli_fbase)));
+        return buf;
+    }
+#elif defined(_WIN32)
+    // A raw address is useless after ASLR (an AMD R5 device-lost report named the
+    // stuck one-shot only as 00007FF651385A28). Module + offset resolves against
+    // that build's PDB: `ln RayTrophiPlayer+0x...` in cdb.
+    HMODULE module = nullptr;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCSTR>(address), &module) && module) {
+        char path[MAX_PATH] = {};
+        const DWORD n = GetModuleFileNameA(module, path, MAX_PATH);
+        const char* base = path;
+        for (DWORD i = 0; i < n; ++i) {
+            if (path[i] == '\\' || path[i] == '/') base = path + i + 1;
+        }
+        char buf[MAX_PATH + 32];
+        std::snprintf(buf, sizeof(buf), "%s+0x%zx", (n > 0 ? base : "module"),
+                      static_cast<std::size_t>(static_cast<char*>(address) -
+                                               reinterpret_cast<char*>(module)));
         return buf;
     }
 #endif

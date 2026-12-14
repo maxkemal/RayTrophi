@@ -4,6 +4,7 @@
 #include "Api/RtApiCore.h"
 #include "Api/RtApiGame.h"
 #include "Game/GameModule.h"
+#include "Game/GameNpc.h"
 #include "Game/GameRuntime.h"
 #include "Matrix4x4.h"
 #include "SceneSelection.h"
@@ -148,6 +149,8 @@ struct NpcAgentDraft {
     float sight_range = 14.0f;
     float sight_fov_deg = 110.0f;
     float stop_distance = 1.5f;
+    float agent_radius = 0.0f;
+    float agent_height = 0.0f;
     float lose_target_s = 4.0f;
     std::string target_entity = "player";
     std::vector<std::array<float, 3>> waypoints;
@@ -155,6 +158,9 @@ struct NpcAgentDraft {
     std::string on_spot_event = "npc.spotted";
     std::string on_lose_event = "npc.lost_target";
     std::string on_reach_event = "npc.reached";
+    // Skeletal presentation: character + one clip per pose (Game::npcAnimationPoses order).
+    std::string character;
+    std::vector<std::string> pose_clips = std::vector<std::string>(8);
 };
 
 struct EntityDraft {
@@ -436,12 +442,27 @@ void loadDraftFromJson(EntityDraft& d, const Json& c) {
         d.npc_agent.sight_range = n.value("sight_range", 14.0f);
         d.npc_agent.sight_fov_deg = n.value("sight_fov_deg", 110.0f);
         d.npc_agent.stop_distance = n.value("stop_distance", 1.5f);
+        d.npc_agent.agent_radius = n.value("agent_radius", 0.0f);
+        d.npc_agent.agent_height = n.value("agent_height", 0.0f);
         d.npc_agent.lose_target_s = n.value("lose_target_s", 4.0f);
         d.npc_agent.target_entity = n.value("target_entity", std::string("player"));
         d.npc_agent.loop_patrol = n.value("loop_patrol", true);
         d.npc_agent.on_spot_event = n.value("on_spot_event", std::string("npc.spotted"));
         d.npc_agent.on_lose_event = n.value("on_lose_event", std::string("npc.lost_target"));
         d.npc_agent.on_reach_event = n.value("on_reach_event", std::string("npc.reached"));
+        d.npc_agent.character = n.contains("character") && n["character"].is_string()
+                                    ? n["character"].get<std::string>()
+                                    : std::string();
+        const auto& poses = Game::npcAnimationPoses();
+        d.npc_agent.pose_clips.assign(poses.size(), std::string());
+        if (n.contains("animations") && n["animations"].is_object()) {
+            for (size_t i = 0; i < poses.size(); ++i) {
+                const auto entry = n["animations"].find(poses[i]);
+                if (entry != n["animations"].end() && entry->is_object()) {
+                    d.npc_agent.pose_clips[i] = entry->value("clip", std::string());
+                }
+            }
+        }
         if (n.contains("waypoints") && n["waypoints"].is_array()) {
             for (const auto& pt : n["waypoints"]) {
                 if (pt.is_array() && pt.size() == 3 && pt[0].is_number() &&
@@ -552,7 +573,16 @@ Json buildJsonFromDraft(const EntityDraft& d) {
     }
 
     if (d.npc_agent.present) {
-        Json j = Json::object();
+        // Start from the stored component: fields this card does not edit (weapon, and
+        // any later addition) must survive an Apply instead of being silently dropped.
+        Json j = d.baseline.contains("npc_agent") && d.baseline["npc_agent"].is_object()
+                     ? d.baseline["npc_agent"]
+                     : Json::object();
+        for (const char* runtime_key : {"state", "waypoint_index", "has_target_sight",
+                                        "has_move_goal", "move_goal", "path_length",
+                                        "animation"}) {
+            j.erase(runtime_key);
+        }
         j["enabled"] = true;
         const int ridx = std::clamp(
             d.npc_agent.role_index, 0, static_cast<int>(kNpcRoles.size()) - 1
@@ -563,6 +593,8 @@ Json buildJsonFromDraft(const EntityDraft& d) {
         j["sight_range"] = d.npc_agent.sight_range;
         j["sight_fov_deg"] = d.npc_agent.sight_fov_deg;
         j["stop_distance"] = d.npc_agent.stop_distance;
+        j["agent_radius"] = d.npc_agent.agent_radius;
+        j["agent_height"] = d.npc_agent.agent_height;
         j["lose_target_s"] = d.npc_agent.lose_target_s;
         j["target_entity"] = d.npc_agent.target_entity;
         Json wps = Json::array();
@@ -574,6 +606,32 @@ Json buildJsonFromDraft(const EntityDraft& d) {
         j["on_spot_event"] = d.npc_agent.on_spot_event;
         j["on_lose_event"] = d.npc_agent.on_lose_event;
         j["on_reach_event"] = d.npc_agent.on_reach_event;
+        if (d.npc_agent.character.empty()) {
+            j.erase("character");
+        } else {
+            j["character"] = d.npc_agent.character;
+        }
+        const Json previous = j.contains("animations") && j["animations"].is_object()
+                                  ? j["animations"]
+                                  : Json::object();
+        Json animations = Json::object();
+        const auto& poses = Game::npcAnimationPoses();
+        for (size_t i = 0; i < poses.size() && i < d.npc_agent.pose_clips.size(); ++i) {
+            if (d.npc_agent.pose_clips[i].empty()) {
+                continue;
+            }
+            // Keep the authored blend/hold of a pose whose clip is only being changed.
+            Json entry = previous.contains(poses[i]) && previous[poses[i]].is_object()
+                             ? previous[poses[i]]
+                             : Json::object();
+            entry["clip"] = d.npc_agent.pose_clips[i];
+            animations[poses[i]] = std::move(entry);
+        }
+        if (animations.empty()) {
+            j.erase("animations");
+        } else {
+            j["animations"] = std::move(animations);
+        }
         obj["npc_agent"] = std::move(j);
     }
 
@@ -719,6 +777,10 @@ void drawNpcAgentCard(EntityDraft& d,
                                   UI::Authoring::FieldMeta{nullptr, "deg"}));
     track(UI::Authoring::floatRow("npc_stop", "Stop Distance", &d.npc_agent.stop_distance, 0.1f, 0.2f, 20.0f, "%.1f",
                                   UI::Authoring::FieldMeta{nullptr, "m"}));
+    track(UI::Authoring::floatRow("npc_agent_r", "Body Radius (0 = auto)", &d.npc_agent.agent_radius, 0.01f, 0.0f, 4.0f, "%.2f",
+                                  UI::Authoring::FieldMeta{"Movement capsule radius; 0 derives it from the mesh", "m"}));
+    track(UI::Authoring::floatRow("npc_agent_h", "Body Height (0 = auto)", &d.npc_agent.agent_height, 0.01f, 0.0f, 8.0f, "%.2f",
+                                  UI::Authoring::FieldMeta{"Movement capsule height; 0 uses the mesh height", "m"}));
     if (UI::Authoring::textRow("npc_target", "Target Entity", d.npc_agent.target_entity, "player")) {
         commitNow = true;
     }
@@ -775,6 +837,36 @@ void drawNpcAgentCard(EntityDraft& d,
         }
         if (UI::Authoring::referencePickerRow("npc_ev_reach", "On Reach", d.npc_agent.on_reach_event, events)) {
             commitNow = true;
+        }
+        UI::Authoring::endAdvanced();
+    }
+
+    if (UI::Authoring::beginAdvanced("npc_anim_adv", "Skeletal Animation")) {
+        std::vector<std::string> characters;
+        for (const auto& info : rtapi::listAnimCharacters()) {
+            characters.push_back(info.name);
+        }
+        if (UI::Authoring::referencePickerRow("npc_anim_char", "Character", d.npc_agent.character,
+                                              characters)) {
+            commitNow = true;
+        }
+        std::vector<std::string> clips;
+        if (!d.npc_agent.character.empty()) {
+            std::vector<rtapi::AnimClipInfo> infos;
+            if (rtapi::listAnimClips(d.npc_agent.character, infos).ok) {
+                for (const auto& info : infos) {
+                    clips.push_back(info.name);
+                }
+            }
+        }
+        const auto& poses = Game::npcAnimationPoses();
+        d.npc_agent.pose_clips.resize(poses.size());
+        for (size_t i = 0; i < poses.size(); ++i) {
+            const std::string id = "npc_anim_" + poses[i];
+            if (UI::Authoring::referencePickerRow(id.c_str(), poses[i].c_str(),
+                                                  d.npc_agent.pose_clips[i], clips)) {
+                commitNow = true;
+            }
         }
         UI::Authoring::endAdvanced();
     }

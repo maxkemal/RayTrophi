@@ -1,8 +1,9 @@
 #include "Backend/VulkanViewportBackend.h"
+#include "Game/TransientVfx.h"
 
 namespace Backend {
 bool VulkanViewportBackend::serviceAcousticGpuRasterIdle() {
-    if (!acousticGpuPending() || m_interactiveViewport.dirty ||
+    if (!acousticGpuPending() || m_interactiveViewport.dirty || Game::TransientVfx::pending() ||
         rayFusionProbeUpdatesPending() || m_interactiveViewport.presentationPending ||
         !m_rasterFrameRing || !m_rasterFrameRing->isReady()) {
         return false;

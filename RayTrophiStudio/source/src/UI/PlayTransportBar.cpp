@@ -4,6 +4,7 @@
 #include "Api/RtApiPresentationTier.h"
 #include "Core/PlayerCharacterController.h"
 #include "Game/GameRuntime.h"
+#include "UI/GameInputRecordUI.h"
 #include "globals.h"
 #include "imgui.h"
 #include "ui_modern.h"
@@ -217,6 +218,9 @@ void draw() {
 
     drawRenderTier(tierError);
     drawViewportGizmosMenu();
+    if (active) {
+        GameInputRecordUI::drawMenu();
+    }
 }
 
 } // namespace PlayTransportBar

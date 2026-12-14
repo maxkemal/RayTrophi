@@ -32,16 +32,18 @@
 #include <vector>
 
 #include "Light.h"
+#include "LightInfluence.h"
+#include "Viewport/BodyCapsuleShadows.h"
 #include "PointLight.h"
 #include "DirectionalLight.h"
 #include "SpotLight.h"
 #include "AreaLight.h"
 #include "ProjectManager.h"
-
-namespace rtapi {
 #include "Api/RtApiScene.h"
 #include "Api/RtApiRender.h"
 #include "Api/RtApiCore.h"
+
+namespace rtapi {
 namespace {
 
 const char* lightTypeName(LightType t) {
@@ -63,10 +65,18 @@ struct LightAppearance {
     bool visible = true;
     bool cast_shadows = true;
     float distance_falloff = 2.0f;
+    float influence_range = 0.0f;
+    bool influence_box_enabled = false;
+    Vec3 influence_box_min;
+    Vec3 influence_box_max;
     std::string name;
 
     static LightAppearance capture(const Light& light) {
         LightAppearance a;
+        a.influence_range = light.influence_range;
+        a.influence_box_enabled = light.influence_box_enabled;
+        a.influence_box_min = light.influence_box_min;
+        a.influence_box_max = light.influence_box_max;
         a.color = light.color;
         a.intensity = light.intensity;
         a.visible = light.visible;
@@ -81,6 +91,10 @@ struct LightAppearance {
         light.visible = visible;
         light.cast_shadows = cast_shadows;
         light.distance_falloff = distance_falloff;
+        light.influence_range = influence_range;
+        light.influence_box_enabled = influence_box_enabled;
+        light.influence_box_min = influence_box_min;
+        light.influence_box_max = influence_box_max;
         light.nodeName = name;
     }
 };
@@ -142,6 +156,12 @@ void fillInfo(const Light& light, int index, LightInfo& info) {
     info.visible = light.visible;
     info.cast_shadows = light.cast_shadows;
     info.distance_falloff = light.distance_falloff;
+    info.influence_range = light.influence_range;
+    info.influence_range_auto = LightInfluence::automaticRange(light);
+    info.influence_range_effective = LightInfluence::effectiveRange(light);
+    info.influence_box_enabled = light.influence_box_enabled;
+    info.influence_box_min = light.influence_box_min;
+    info.influence_box_max = light.influence_box_max;
     info.direction = light.direction;
 
     switch (light.type()) {
@@ -364,9 +384,14 @@ Result setLightParam(int index, const std::string& param, float value) {
     } else if (param == "intensity") {
         // Appearance, not geometry — routed to the other command.
         return setLightIntensity(index, value);
+    } else if (param == "influence_range") {
+        LightInfluenceEdit edit;
+        edit.has_range = true;
+        edit.range = value;
+        return setLightInfluence(index, edit);
     } else {
         return Result::fail("unknown light parameter: " + param +
-                            " (radius|spot_angle|spot_falloff|width|height|intensity)");
+                            " (radius|spot_angle|spot_falloff|width|height|intensity|influence_range)");
     }
     return commitLightState(light, before, after);
 }
@@ -426,6 +451,69 @@ Result setLightDistanceFalloff(int index, float distance_falloff) {
     LightAppearance after = before;
     after.distance_falloff = std::clamp(distance_falloff, 0.0f, 2.0f);
     return commitAppearance(light, before, after, "Set light distance falloff");
+}
+
+Result setLightInfluence(int index, const LightInfluenceEdit& edit) {
+    std::shared_ptr<Light> light;
+    if (Result r = acquireLight(index, light); !r) return r;
+    if (!edit.has_range && !edit.has_box_enabled && !edit.has_box_min && !edit.has_box_max)
+        return Result::fail("nothing to set (range|box_enabled|box_min|box_max)");
+
+    const LightAppearance before = LightAppearance::capture(*light);
+    LightAppearance after = before;
+    if (edit.has_range) {
+        if (!std::isfinite(edit.range) || edit.range < 0.0f)
+            return Result::fail("range must be finite and >= 0 (0 = auto)");
+        after.influence_range = edit.range;
+    }
+    if (edit.has_box_min) {
+        if (!finiteVec(edit.box_min)) return Result::fail("box_min components must be finite");
+        after.influence_box_min = edit.box_min;
+    }
+    if (edit.has_box_max) {
+        if (!finiteVec(edit.box_max)) return Result::fail("box_max components must be finite");
+        after.influence_box_max = edit.box_max;
+    }
+    if (edit.has_box_enabled) after.influence_box_enabled = edit.box_enabled;
+    if (after.influence_box_enabled &&
+        !(after.influence_box_max.x > after.influence_box_min.x &&
+          after.influence_box_max.y > after.influence_box_min.y &&
+          after.influence_box_max.z > after.influence_box_min.z)) {
+        return Result::fail("influence box is enabled but box_max must be greater than box_min on every axis");
+    }
+    return commitAppearance(light, before, after, "Set light influence");
+}
+
+LightRelevanceInfo lightRelevance() {
+    LightRelevanceInfo out;
+    const RayFusion::PreviewLightRelevance r = RayFusion::previewLightRelevance();
+    out.known = r.known;
+    out.last_mask = r.lastMask;
+    out.relevant_mask = r.relevantMask;
+    out.light_count = r.lightCount;
+    out.readbacks = r.readbacks;
+    out.hold_readbacks = RayFusion::kPreviewLightRelevanceHoldReadbacks;
+    if (!g_ctx) return out;
+    // gpu_index mirrors VulkanBackendAdapter::setLights: only lights with
+    // visible == true are uploaded, in scene order, capped at
+    // kPreviewLightInfluenceMax (32). Hidden lights have no GPU slot.
+    uint32_t gpu = 0;
+    int sceneIndex = 0;
+    for (const auto& l : g_ctx->scene.lights) {
+        const int si = sceneIndex++;
+        if (!l || !l->visible) continue;
+        if (gpu >= RayFusion::kPreviewLightInfluenceMax) break;
+        LightRelevanceEntry e;
+        e.gpu_index = static_cast<int>(gpu);
+        e.scene_index = si;
+        e.name = l->nodeName;
+        e.type = lightTypeName(l->type());
+        e.relevant = RayFusion::previewLightRelevant(gpu);
+        e.seen_last = (r.lastMask & (1u << gpu)) != 0u;
+        out.lights.push_back(std::move(e));
+        ++gpu;
+    }
+    return out;
 }
 
 Result renameLight(int index, const std::string& name) {

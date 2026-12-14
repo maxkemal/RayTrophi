@@ -34,11 +34,10 @@ inline constexpr ImU32 panel = IM_COL32(24, 32, 49, 255);
 inline constexpr ImU32 border = IM_COL32(49, 62, 84, 255);
 
 struct Console {
-#ifdef __ANDROID__
-    bool open = false; // the operator console is not shown on Android unless opened over IPC
-#else
-    bool open = true;
-#endif
+    // Closed at launch: a game started with a project must be playable (and drivable over
+    // IPC) at once. PlayerMain opens it on the library page when no project was given;
+    // on Android it is shown only when opened over IPC.
+    bool open = false;
     bool game_settings_dirty = false;
     std::string page = "games";
     std::string error;

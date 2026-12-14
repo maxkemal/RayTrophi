@@ -465,6 +465,11 @@ def extract_params(body, root="params", macros=None, helpers=None, seen=None):
 
     # `child_params.at(...)` must not count as a read of `params`.
     bare = r'(?<![\w.>])' + esc
+    # Shared validators may enumerate an exact top-level allowlist. Nested
+    # fields(entry, ...) belong to array elements, never to the request.
+    for keys in re.findall(r'\bfields\(\s*' + bare + r'\s*,\s*\{([^{}]*)\}', body):
+        for key in re.findall(r'"(\w+)"', keys):
+            note(key, "any", False)
     # A key whose value the handler INSPECTS. `.is_string()` before a string
     # read is just the handler's own guard; `.is_null()`, `.is_array()` before
     # a string read, or a `.find()` mean the key takes more than one shape on
@@ -604,6 +609,15 @@ ACCESS_BY_CAPABILITY = {
 def build(overlay, namespaces):
     source = "\n".join(read(path) for path in SOURCES)
     blocks = dispatch_blocks(source)
+    # The physical animation IPC transport passes the entire dictionary to
+    # the same validator as Python. Discover its fields from that source.
+    physical = read(os.path.join(API, "../Animation/PhysicalAnimation.cpp"))
+    for operation, reader in (("configure", "profile"), ("impact", "impact"),
+                              ("status", "command"), ("reset", "command")):
+        method = "anim.physical." + operation
+        if method in blocks:
+            body = brace_block(physical, physical.index("bool " + reader + "("))
+            blocks[method] = re.sub(r"\bfields\(j,", "fields(params,", body)
     macros = macro_table(source)
     helpers = helper_table(source)
     records = []

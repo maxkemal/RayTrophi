@@ -174,6 +174,7 @@ void VulkanBackendAdapter::publishRasterStageTimings(VkCommandBuffer cmd,
 bool VulkanBackendAdapter::getRasterStageTimings(RasterStageTimings& out) const {
     out = m_rasterStageAccum.snapshot(m_rasterGpuTimers.supported(),
                                       m_rasterGpuTimers.unsupportedReason());
+    out.shadow_stats = materialPreviewShadowStats();
     return true;
 }
 

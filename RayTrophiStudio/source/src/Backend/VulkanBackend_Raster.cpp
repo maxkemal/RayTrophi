@@ -379,7 +379,7 @@ void VulkanBackendAdapter::setRasterVisibleInstances(RasterMeshBuffer& mesh,
     mesh.lastScatterTriangleTarget = m_rasterScatterTriangleTarget;
 
     const VkDeviceSize requiredSize = gpuInstances.size() * sizeof(RasterInstanceGPU);
-    drainInteractiveViewportInFlight();
+    drainInteractiveViewportInFlight("visible_instances_fallback");
     if (mesh.instanceBuffer.buffer && mesh.instanceBuffer.size >= requiredSize) {
         m_device->uploadBuffer(mesh.instanceBuffer, gpuInstances.data(), requiredSize, 0);
         return;
@@ -581,6 +581,9 @@ void VulkanBackendAdapter::uploadRasterInstanceBuffer(RasterMeshBuffer& mesh) {
 
         const uint32_t count = static_cast<uint32_t>(mesh.instanceIndices.size());
         if (count > 0 && mesh.firstInstance + count <= m_rasterGlobalInstBuf->capacity()) {
+            // CPU shadow buffers (`m_rasterGlobalInstBuf` and `m_rasterGpuCull` bounds)
+            // isolate host writes from in-flight GPU slots; the active slot is flushed
+            // only after beginFrame() waits on its fence.
             std::vector<RasterInstanceGPU> gpuInstances(count);
             for (size_t i = 0; i < count; ++i) {
                 const uint32_t instIdx = mesh.instanceIndices[i];
@@ -600,19 +603,18 @@ void VulkanBackendAdapter::uploadRasterInstanceBuffer(RasterMeshBuffer& mesh) {
                 }
             }
             // GPU culling sinirlarini YALNIZ bu mesh'in araligi icin gonder.
-            // Tamamini gondermek tek bir nesne kipirdadiginda butun diziyi
-            // (500K instance'ta ~8 MB) kopyalamak olurdu.
             if (m_rasterGpuCull && mesh.firstInstance * 4u + count * 4u <= m_rasterInstanceBounds.size()) {
                 m_rasterGpuCull->setBounds(
                     mesh.firstInstance,
                     m_rasterInstanceBounds.data() + static_cast<size_t>(mesh.firstInstance) * 4u,
                     count);
             }
-            // Direct write to mapped buffer — NO DRAIN, NO STAGING.
+            // Write into CPU shadow; flushed to the active frame slot after beginFrame().
             m_rasterGlobalInstBuf->write(
                 mesh.firstInstance,
                 reinterpret_cast<const float*>(gpuInstances.data()),
                 count);
+            m_lastFrameInstanceUploadCount += count;
         }
         mesh.instanceCount = count;
         mesh.visibleInstancesDirty = false;
@@ -621,7 +623,7 @@ void VulkanBackendAdapter::uploadRasterInstanceBuffer(RasterMeshBuffer& mesh) {
     }
     // ────────────────────────────────
 
-    drainInteractiveViewportInFlight();
+    drainInteractiveViewportInFlight("upload_instance_fallback");
 
     mesh.visibleInstancesDirty = true;
     mesh.lastVisibleFrustumRevision = 0;
@@ -1242,6 +1244,8 @@ void VulkanBackendAdapter::buildRasterGeometryImpl(const std::vector<std::shared
                     ri.mask = zeroScale ? 0 : 0xFF;
                     ri.simPoolSlot = group.transient;
                     ri.shadowWind = !group.transient && group.wind_settings.enabled;
+                    ri.localShadowPolicy =
+                        static_cast<std::uint8_t>(group.localShadowInvalidation());
                     ri.scatterGroupId = group.id;
                     if (group.point_sphere_mode || !group.point_sphere_ids.empty()) {
                         ri.objectRandom =
@@ -2028,14 +2032,21 @@ void VulkanBackendAdapter::rebuildRasterInstanceLayout() {
     //   onden doldurulur -- boylece iki tabanin ikisi de CPU'da bilinir ve
     //   indirect komutta firstInstance 0 kalabilir (drawIndirectFirstInstance
     //   cihaz ozelligi bu projede etkin DEGIL).
+    //   The LOD chain (ScatterLod.h) adds the thinned LOD1/LOD2 meshes: each
+    //   derived level gets a region as large as its owner, because in the
+    //   worst case every instance lands on that one level.
     for (const auto& entry : m_rasterMeshes) {
         const RasterMeshBuffer& owner = entry.second;
-        if (!owner.isScatterGroup || owner.proxyMeshKey.empty()) continue;
-        if (owner.allocatedInstanceSlots == 0) continue;
-        auto proxyIt = m_rasterMeshes.find(owner.proxyMeshKey);
-        if (proxyIt == m_rasterMeshes.end()) continue;
-        proxyIt->second.cullOutBase = outOffset;
-        outOffset += owner.allocatedInstanceSlots;
+        if (!owner.isScatterGroup || owner.allocatedInstanceSlots == 0) continue;
+        const std::string* levelKeys[3] = {&owner.lodMeshKeys[0], &owner.lodMeshKeys[1],
+                                           &owner.proxyMeshKey};
+        for (const std::string* levelKey : levelKeys) {
+            if (levelKey->empty()) continue;
+            auto levelIt = m_rasterMeshes.find(*levelKey);
+            if (levelIt == m_rasterMeshes.end()) continue;
+            levelIt->second.cullOutBase = outOffset;
+            outOffset += owner.allocatedInstanceSlots;
+        }
     }
 
     m_rasterCullDrawSlotCount = cullDrawSlot;
@@ -2053,7 +2064,7 @@ void VulkanBackendAdapter::rebuildRasterInstanceLayout() {
     // Ensure global buffer capacity (geometric growth inside).
     // ★ This is the ONLY place that may allocate/grow. If it fails, we fall
     // back to the old per-mesh path for this build.
-    drainInteractiveViewportInFlight();
+    drainInteractiveViewportInFlight("rebuild_instance_layout");
     if (!m_rasterGlobalInstBuf->ensure(*m_device, totalInstances)) {
         SCENE_LOG_WARN("[Vulkan] Global raster instance buffer allocation "
                        "failed for " + std::to_string(totalInstances) +
@@ -2139,24 +2150,37 @@ void VulkanBackendAdapter::rebuildRasterCullBindings() {
         //   tamamen etkisiz birakiyordu.
         // Simulation splat pools are exempt: no proxy card, no budget trim,
         // and no share of the foliage triangle target (RasterMeshBuffer).
-        if (mesh.isScatterGroup && !mesh.scatterLodExempt &&
-            b.trianglesPerInstance > 0 && rasterScatterLodSplitEnabled()) {
-            b.flags |= RasterGpuCull::kFlagLodSplit;
-
+        if (mesh.isScatterGroup && !mesh.scatterLodExempt && b.trianglesPerInstance > 0) {
+            // ★★ The proxy card is a fixed 96-triangle cross ribbon. A grass
+            //   source lighter than that got MORE expensive when demoted, and
+            //   nothing checked. A card that does not save triangles is not
+            //   bound at all, and such a mesh is not budget-split either:
+            //   demoting it would either cost more or (without a card) drop
+            //   the plant. A mesh with NO card keeps the old trim behaviour.
+            bool proxyExists = false;
             if (!mesh.proxyMeshKey.empty()) {
                 auto proxyIt = m_rasterMeshes.find(mesh.proxyMeshKey);
                 if (proxyIt != m_rasterMeshes.end() &&
                     proxyIt->second.cullDrawSlot != UINT32_MAX &&
                     proxyIt->second.vertexBuffer.buffer) {
+                    proxyExists = true;
                     const RasterMeshBuffer& px = proxyIt->second;
                     const bool pxIndexed = (px.indexBuffer.buffer && px.indexCount > 0);
-                    b.flags |= RasterGpuCull::kFlagHasProxy;
-                    b.proxyDrawSlot     = px.cullDrawSlot;
-                    b.proxyElementCount = pxIndexed ? px.indexCount : px.vertexCount;
-                    b.proxyFlags        = pxIndexed ? RasterGpuCull::kFlagIndexed : 0u;
-                    b.proxyOutBase      = px.cullOutBase;
+                    const uint32_t pxTris = (pxIndexed ? px.indexCount : px.vertexCount) / 3u;
+                    if (pxTris < b.trianglesPerInstance) {
+                        b.flags |= RasterGpuCull::kFlagHasProxy;
+                        b.proxyDrawSlot     = px.cullDrawSlot;
+                        b.proxyElementCount = pxIndexed ? px.indexCount : px.vertexCount;
+                        b.proxyFlags        = pxIndexed ? RasterGpuCull::kFlagIndexed : 0u;
+                        b.proxyOutBase      = px.cullOutBase;
+                    }
                 }
             }
+            const bool splitUseful = !proxyExists || (b.flags & RasterGpuCull::kFlagHasProxy);
+            if (rasterScatterLodSplitEnabled() && splitUseful)
+                b.flags |= RasterGpuCull::kFlagLodSplit;
+            // Screen-size LOD chain: independent of the preset.
+            fillScatterLodBinding(mesh, b);
         }
     }
 
@@ -2199,14 +2223,18 @@ void VulkanBackendAdapter::rebuildRasterCullBindings() {
             std::max<long double>(1.0L, std::min<long double>(65536.0L, share + 0.5L)));
     }
 
+    drainInteractiveViewportInFlight("rebuild_cull_bindings");
     m_rasterGpuCull->setMeshBindings(bindings);
     m_rasterGpuCull->setBounds(0, m_rasterInstanceBounds.data(),
                                static_cast<uint32_t>(m_rasterInstanceBounds.size() / 4u));
+    m_rasterGpuCull->flushAllSlots();
     m_rasterCullBindingsDirty = false;
+    m_rasterCullBindingsSignature = rasterCullBindingsSignature();
 }
 
 void VulkanBackendAdapter::writeRasterInstanceTransformsToGlobal() {
     if (!m_rasterGlobalInstBuf || !m_rasterGlobalInstBuf->isReady()) return;
+    drainInteractiveViewportInFlight("write_global_instances");
 
     // Per-instance GPU layout: float model[16] (column-major, 64 bytes)
     struct RasterInstanceGPU { float model[16]; };
@@ -2285,6 +2313,7 @@ void VulkanBackendAdapter::writeRasterInstanceTransformsToGlobal() {
         mesh.visibleInstancesDirty = false;
         mesh.lastVisibleFrustumRevision = m_rasterFrustumRevision;
     }
+    m_rasterGlobalInstBuf->flushAllSlots();
 }
 
 } // namespace Backend

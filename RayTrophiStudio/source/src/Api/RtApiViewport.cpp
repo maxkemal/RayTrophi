@@ -3,6 +3,7 @@
 #include "Viewport/PlayerSwapchainPresenter.h"
 #endif
 #include "Api/RtApiRasterDiagnostics.h"
+#include "Api/ViewportCaptureState.h"
 /*
  * =========================================================================
  * Project:       RayTrophi Studio
@@ -55,9 +56,9 @@
 #include <string>
 #include <vector>
 #include "stb_image_write.h"
-
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiRender.h"
+
 // The interactive raster viewport. Owned by the UI layer; declared there as a
 // file-local extern, so it is re-declared rather than pulled from a header.
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
@@ -217,6 +218,14 @@ void publishViewportFrame(const void* pixels, int width, int height,
 
 bool viewportCaptureEnabled() {
     return g_capture_requested.load(std::memory_order_relaxed);
+}
+
+bool viewportCaptureNeedsFrame() {
+    if (!viewportCaptureEnabled()) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(g_frame_mutex);
+    return g_capture_enabled && !g_frame_available;
 }
 
 // Every backend that could own the raster viewport. g_viewport_backend is the
@@ -457,6 +466,18 @@ ViewportFrameTelemetryInfo viewportFrameTelemetry() {
     out.slot_waits = t.slot_waits;
     out.blocking_seeds = t.blocking_seeds;
     out.resource_drains = t.resource_drains;
+    out.resource_drain_wait_ms = t.resource_drain_wait_ms;
+    out.last_frame_drain_wait_ms = t.last_frame_drain_wait_ms;
+    out.last_drain_reason = t.last_drain_reason;
+    out.last_frame_instance_uploads = t.last_frame_instance_uploads;
+    out.last_frame_instance_upload_bytes = t.last_frame_instance_upload_bytes;
+    out.shadow_views_total = t.shadow_views_total;
+    out.shadow_views_dirty = t.shadow_views_dirty;
+    out.shadow_views_cached = t.shadow_views_cached;
+    out.shadow_draw_calls = t.shadow_draw_calls;
+    out.shadow_triangles = t.shadow_triangles;
+    out.shadow_culled_lights = t.shadow_culled_lights;
+    out.shadow_irrelevant_lights = t.shadow_irrelevant_lights;
     out.present_latency_frames = static_cast<int>(t.present_latency_frames);
     out.global_instance_buffer  = t.global_instance_buffer;
     out.gpu_culling             = t.gpu_culling;
@@ -469,6 +490,11 @@ ViewportFrameTelemetryInfo viewportFrameTelemetry() {
     out.proxy_triangles         = t.proxy_triangles;
     out.full_instances          = t.full_instances;
     out.proxy_instances         = t.proxy_instances;
+    out.lod_triangles           = t.lod_triangles;
+    out.lod_instances           = t.lod_instances;
+    out.lod_culled_instances    = t.lod_culled_instances;
+    out.hiz_occlusion           = t.hiz_occlusion;
+    out.occluded_instances      = t.occluded_instances;
     out.scatter_triangle_target = t.scatter_triangle_target;
     // Teshis sayaclari: `available` false iken de tasinir -- surucu kaybi
     // ring'i olduren seyin ta kendisi, yani "olcum yok" dedigi an tam da
@@ -624,6 +650,29 @@ RasterTimingInfo rasterTimings() {
         out.material_spec_glass = t.applied.material_spec_glass;
         out.material_spec_rebuilds = t.applied.material_spec_rebuilds;
         out.tiled_gpu = t.applied.tiled_gpu;
+        for (const auto& l : t.shadow_stats.lights) {
+            RasterShadowLightInfo info;
+            info.light_index = l.gpuLightIndex;
+            switch (l.lightType) {
+                case 0u: info.type = "point"; break;
+                case 1u: info.type = "directional"; break;
+                case 2u: info.type = "area"; break;
+                default: info.type = "spot"; break;
+            }
+            info.faces = l.faces;
+            info.dirty_faces = l.dirtyFaces;
+            info.cached_faces = l.cachedFaces;
+            info.draw_calls = l.drawCalls;
+            info.triangles = l.triangles;
+            info.far_z = l.farZ;
+            info.culled_by_camera = l.culledByCamera;
+            info.influence_range = l.influenceRange;
+            info.influence_box = l.influenceBox;
+            info.relevant = l.relevant;
+            info.skipped_irrelevant = l.skippedIrrelevant;
+            out.shadow_lights.push_back(std::move(info));
+        }
+        out.shadow_irrelevant_lights = t.shadow_stats.irrelevantLights;
         out.warnings = t.warnings;
         if (t.applied.tiled_gpu) {
             out.warnings.push_back(
@@ -670,6 +719,26 @@ bool rasterDepthPrepass() {
     bool enabled = false;
     forEachViewportBackend([&enabled](Backend::IBackend& b) {
         enabled = b.rasterDepthPrepassAllowed() || enabled;
+    });
+    return enabled;
+}
+
+Result setRasterHiZOcclusion(bool enabled) {
+    bool applied = false;
+    forEachViewportBackend([enabled, &applied](Backend::IBackend& b) {
+        applied = b.setRasterHiZOcclusion(enabled) || applied;
+    });
+    if (!applied)
+        return Result::fail("no viewport backend owns Hi-Z occlusion culling");
+    SCENE_LOG_INFO(std::string("[Viewport] Hi-Z occlusion culling ") +
+                   (enabled ? "ACIK." : "KAPALI."));
+    return Result::success();
+}
+
+bool rasterHiZOcclusion() {
+    bool enabled = false;
+    forEachViewportBackend([&enabled](Backend::IBackend& b) {
+        enabled = b.rasterHiZOcclusionAllowed() || enabled;
     });
     return enabled;
 }

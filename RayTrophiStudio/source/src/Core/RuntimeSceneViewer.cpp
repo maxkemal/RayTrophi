@@ -4,6 +4,7 @@
 #endif
 #include <sstream>
 #include "Core/RuntimeSceneViewer.h"
+#include "Api/ViewportCaptureState.h"
 #include "Core/PlayerAtmosphere.h"
 #include "Core/RuntimeFrameStep.h"
 #include "Core/PlayerCharacterController.h"
@@ -50,11 +51,11 @@
 #include <chrono>
 #include <unordered_map>
 #include <unordered_set>
-
-extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 #include "Api/RtApiCore.h"
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiRealtimeDenoiser.h"
+
+extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 extern bool g_camera_dirty;
 extern bool g_lights_dirty;
 extern bool g_materials_dirty;
@@ -206,6 +207,14 @@ void RuntimeSceneViewer::releaseBackend() noexcept {
         context_.renderer.setBackend(nullptr);
     }
     if (g_viewport_backend.get() == backend_) {
+        // A Vulkan simulation backend borrows this device; destroy it while the
+        // device is alive (same rule as Studio's backend reset). Left to
+        // ~SceneData it calls into a destroyed device on every Player exit.
+        auto &compute = context_.scene.simulation_world.compute();
+        if (compute.backendType() == RayTrophiSim::ComputeBackendType::VulkanCompute) {
+            context_.scene.invalidateSimulationDenseGpuAddresses();
+            compute.setBackend(nullptr);
+        }
         try {
             g_viewport_backend->waitForCompletion();
             g_viewport_backend->shutdown();
@@ -606,7 +615,7 @@ bool RuntimeSceneViewer::needsFrame() const {
 #ifdef RT_PLAYER
             AppRuntime::playerVideoCardEnabled() ||
 #endif
-            (rtapi::viewportCaptureEnabled() && !rtapi::viewportStatus().frame_available));
+            rtapi::viewportCaptureNeedsFrame());
 }
 
 bool RuntimeSceneViewer::deviceLost() const {
@@ -833,7 +842,10 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         g_gpu_refit_pending = false;  // a full build carries the current transforms
         ++raster_rebuilds_;
         changed = true;
-    } else if (g_gpu_refit_pending) {
+    } else if (g_gpu_refit_pending || step.foliage_updated) {
+        // Wind changes the scatter group revision without setting the global refit flag.
+        // Coalesce both requests so a moving actor never causes a second upload.
+        RTPERF_FRAME_SCOPE("player.advance.raster_transform_sync");
         backend_->syncRasterInstanceTransforms(scene.world.objects);
         g_gpu_refit_pending = false;
         ++raster_transform_batches_;

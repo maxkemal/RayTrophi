@@ -62,7 +62,18 @@ public:
 
     Vec3 color = Vec3(1.0f);    // normalize edilmiş renk (0–1 arası)
     float intensity = 1.0f;     // toplam enerji (lümen ya da key-value olarak)
-    
+
+    // Realtime influence bound (raster viewport / Player; see LightInfluence.h).
+    // The path tracer ignores both: it gets confinement from walls and shadows.
+    // influence_range: metres; 0 = automatic from intensity and falloff.
+    float influence_range = 0.0f;
+    // Confinement box (world AABB). When enabled the light lights nothing
+    // outside it, its shadow views only draw casters inside it, and it is
+    // culled whenever no visible pixel lies inside it.
+    bool influence_box_enabled = false;
+    Vec3 influence_box_min = Vec3(0.0f);
+    Vec3 influence_box_max = Vec3(0.0f);
+
     LightVariantData data = PointLightData{};
 
     virtual float pdf(const Vec3& hit_point, const Vec3& incoming_direction) const = 0;

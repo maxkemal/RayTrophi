@@ -3,6 +3,9 @@
 #include "Api/RtApiResult.h"
 #include "NodeSystem/SimulationNodes.h"
 
+#include <cstdint>
+#include <string>
+
 namespace rtapi {
 
 Result validateSimGraphOwner(NodeSystem::Sim::GraphScope scope, const std::string& owner);

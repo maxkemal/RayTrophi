@@ -1214,6 +1214,7 @@ void SceneUI::drawWorldContent(UIContext& ctx) {
                 preset.quality = clouds.quality;   // a look preset does not change quality
                 preset.material = clouds.material;
                 preset.raster_dome_enabled = clouds.raster_dome_enabled;
+                preset.shelter_material_id = clouds.shelter_material_id;
                 clouds = preset;
                 cloudsChanged = true;
             }

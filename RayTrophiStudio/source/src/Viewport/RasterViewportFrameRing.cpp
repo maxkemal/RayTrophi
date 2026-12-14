@@ -3,6 +3,7 @@
 
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanFailureReporting.h"
+#include "PerfProfile.h"
 #include "Viewport/ParticleBillboardFrameBuffer.h"
 
 #include <array>
@@ -212,6 +213,10 @@ bool RasterViewportFrameRing::ensure(VulkanRT::VulkanDevice& device,
 VkCommandBuffer RasterViewportFrameRing::beginFrame(double* slotWaitMs) {
     if (slotWaitMs) *slotWaitMs = 0.0;
     impl_->lastResult = VK_SUCCESS;
+    if (g_vulkan_device_lost) {
+        impl_->lastResult = VK_ERROR_DEVICE_LOST;
+        return VK_NULL_HANDLE;
+    }
     if (!impl_->device || impl_->commandPool == VK_NULL_HANDLE) {
         impl_->lastResult = VK_ERROR_INITIALIZATION_FAILED;
         return VK_NULL_HANDLE;
@@ -518,7 +523,7 @@ bool RasterViewportFrameRing::hasPendingFrame() const {
     return false;
 }
 
-void RasterViewportFrameRing::waitAll(bool countAsResourceDrain) {
+void RasterViewportFrameRing::waitAll(bool countAsResourceDrain, const char* reason) {
     if (!impl_->device) return;
     VkDevice vkDevice = impl_->device->getDevice();
     // ★★ Sayac YALNIZCA GERCEKTEN BLOKLANDIGINDA artar. Eskiden `inFlight`
@@ -527,16 +532,40 @@ void RasterViewportFrameRing::waitAll(bool countAsResourceDrain) {
     //   fence'i "bekleyip" sayaci sisiriyordu. Yani resource_drains bir maliyet
     //   degil, bir CAGRI SAYISI raporluyordu -- olcu aletinin kendi arizasi.
     bool waited = false;
+    double waitedMs = 0.0;
     for (Impl::Slot& slot : impl_->slots) {
         if (slot.inFlight && slot.fence != VK_NULL_HANDLE) {
             if (vkGetFenceStatus(vkDevice, slot.fence) == VK_SUCCESS) continue;
-            VulkanRT::waitFenceBounded(vkDevice, slot.fence, "RasterViewportFrameRing.cpp:489");
+            const auto waitStart = std::chrono::steady_clock::now();
+            const VkResult result = VulkanRT::waitFenceBounded(
+                vkDevice, slot.fence, "RasterViewportFrameRing.cpp:waitAll");
+            if (result != VK_SUCCESS) {
+                impl_->lastResult = result;
+                return;
+            }
+            const auto waitEnd = std::chrono::steady_clock::now();
+            waitedMs += std::chrono::duration<double, std::milli>(waitEnd - waitStart).count();
             waited = true;
         }
     }
     if (!waited) return;
-    if (countAsResourceDrain) ++impl_->stats.resourceDrains;
-    else ++impl_->stats.blockingWaits;
+    if (countAsResourceDrain) {
+        ++impl_->stats.resourceDrains;
+        ++impl_->stats.lastFrameResourceDrains;
+        impl_->stats.totalResourceDrainWaitMs += waitedMs;
+        impl_->stats.lastFrameResourceDrainWaitMs += waitedMs;
+        impl_->stats.lastResourceDrainReason = (reason && reason[0]) ? reason : "unspecified";
+        rtperf::recordFast("raster.drain." + impl_->stats.lastResourceDrainReason, waitedMs);
+    } else {
+        ++impl_->stats.blockingWaits;
+    }
+}
+
+void RasterViewportFrameRing::clearFrameDrainStats() {
+    if (!impl_) return;
+    impl_->stats.lastFrameResourceDrainWaitMs = 0.0;
+    impl_->stats.lastFrameResourceDrains = 0;
+    impl_->stats.lastResourceDrainReason.clear();
 }
 
 void RasterViewportFrameRing::reset() {
@@ -545,6 +574,14 @@ void RasterViewportFrameRing::reset() {
 
 bool RasterViewportFrameRing::isReady() const {
     return impl_->device != nullptr && impl_->commandPool != VK_NULL_HANDLE;
+}
+
+std::uint32_t RasterViewportFrameRing::activeSlot() const {
+    return impl_->activeSlot < kSlotCount ? impl_->activeSlot : 0u;
+}
+
+std::uint32_t RasterViewportFrameRing::nextSubmitSlot() const {
+    return impl_->submitSlot % kSlotCount;
 }
 
 VkResult RasterViewportFrameRing::lastResult() const { return impl_->lastResult; }

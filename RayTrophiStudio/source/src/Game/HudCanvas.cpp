@@ -1873,6 +1873,12 @@ void HudCanvas::draw(const ImVec2 &origin, const ImVec2 &display) const {
         widgetRect(w, display.x, display.y, safe);
     ImVec2 p0(origin.x + left, origin.y + top);
     ImVec2 p1(p0.x + width, p0.y + height);
+    if (w.type == "crosshair") {
+      const Vec3 offset = AppRuntime::characterController().reticleOffset();
+      p0.x += offset.x * display.y * 0.5f;
+      p0.y -= offset.y * display.y * 0.5f;
+      p1 = {p0.x + width, p0.y + height};
+    }
     HudWidgetDraw options;
     if (animated) {
       const ImVec2 center((p0.x + p1.x) * 0.5f + pose.dx,

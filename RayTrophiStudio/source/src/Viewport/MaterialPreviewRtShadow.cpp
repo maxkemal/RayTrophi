@@ -1,5 +1,6 @@
 // Same-frame per-light shadow service. Flat TLAS hit data, shared raster UV policy.
 #include "Backend/VulkanTlasGeneration.h"
+#include "LightInfluence.h"
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Backend/VulkanMaterialTextureStorage.h"
@@ -18,8 +19,13 @@ namespace {
 struct alignas(16) RtShadowLight {
     float positionType[4]{};
     float toLight[4]{};
+    // LightInfluence::GpuEntry (sphere, boxMin, boxMax): pixels outside the
+    // light's influence trace no ray for it.
+    float sphere[4]{};
+    float boxMin[4]{};
+    float boxMax[4]{};
 };
-static_assert(sizeof(RtShadowLight) == 32u, "RT shadow light ABI");
+static_assert(sizeof(RtShadowLight) == 80u, "RT shadow light ABI (rayfusion_rt_shadow.comp ShadowLight)");
 
 struct alignas(16) RtShadowPush {
     float invViewProj[16];
@@ -351,6 +357,10 @@ bool VulkanBackendAdapter::prepareRtShadowFrame(VkCommandBuffer cmd,uint32_t wid
         record.toLight[0] = -light->direction.x;
         record.toLight[1] = -light->direction.y;
         record.toLight[2] = -light->direction.z;
+        const LightInfluence::GpuEntry influence = LightInfluence::pack(*light);
+        std::memcpy(record.sphere, influence.sphere, sizeof(record.sphere));
+        std::memcpy(record.boxMin, influence.boxMin, sizeof(record.boxMin));
+        std::memcpy(record.boxMax, influence.boxMax, sizeof(record.boxMax));
     }
     // Everything the uploads and the eight descriptor writes below depend on.
     // In-flight frames read these buffers and this set, so rewriting them
@@ -474,7 +484,15 @@ bool VulkanBackendAdapter::prepareRtShadowFrame(VkCommandBuffer cmd,uint32_t wid
 
 void VulkanBackendAdapter::recordRtShadowPass(VkCommandBuffer cmd,const Matrix4x4& viewProj,
                                                uint32_t width,uint32_t height) {
-    if(!m_rtShadow || !m_rtShadow->prepared || !cmd)return;
+    if(!cmd)return;
+    if(!m_rtShadow || !m_rtShadow->prepared){
+        // Close the skipped stages here, or the following main draws are
+        // credited to rt_shadow / screen_gi_trace by the MainPass mark.
+        markRasterStage(cmd,RasterStage::RtShadow,false);
+        markRasterStage(cmd,RasterStage::ScreenGiTrace,false);
+        markRasterStage(cmd,RasterStage::ScreenGiFilter,false);
+        return;
+    }
     auto& s=*m_rtShadow;
     rasterImageBarrier(cmd,m_interactiveViewport.depthImage.image,VK_IMAGE_ASPECT_DEPTH_BIT,
         VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,

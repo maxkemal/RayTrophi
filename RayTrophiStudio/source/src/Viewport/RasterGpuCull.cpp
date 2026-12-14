@@ -2,9 +2,12 @@
 #include "Viewport/ViewportPipelineCache.h"
 
 #include "Backend/VulkanBackend.h"
+#include "Backend/VulkanFailureReporting.h"
 #include "globals.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 
@@ -33,6 +36,11 @@ std::vector<uint32_t> loadCullSPV(const std::string& path) {
 //   lodMaxDistanceSq       offset 120
 //   meshCount              offset 124
 //   lodBandWidth           offset 128
+//   lodPixelScale          offset 132
+//   screenLodBandWidth     offset 136
+//   hiZEnabled             offset 140
+//   hiZPrevViewProj[16]    offset 144, 64 bayt (column-major mat4)
+//   hiZParams[4]           offset 208, 16 bayt (mip0W, mip0H, maxMip, depthBias)
 struct GlobalsGPU {
     float    planes[24];
     float    cameraPos[4];
@@ -41,58 +49,119 @@ struct GlobalsGPU {
     float    lodMaxDistanceSq;
     uint32_t meshCount;
     float    lodBandWidth;
+    float    lodPixelScale;
+    float    screenLodBandWidth;
+    uint32_t hiZEnabled;
+    float    hiZPrevViewProj[16];
+    float    hiZParams[4];
+    float    windParams[4]; // x=windTime, y=prevWindTime, z=windDirX, w=windDirZ
 };
-static_assert(sizeof(GlobalsGPU) == 132, "GlobalsGPU must match raster_cull.comp std430 layout");
+static_assert(sizeof(GlobalsGPU) == 240, "GlobalsGPU must match raster_cull.comp std430 layout");
 
+// raster_cull.comp MeshState { vec4 a; vec4 b; }
 struct MeshStateGPU {
     float lodDistanceSq;
     float lastFull;
     float lastProxy;
     float lastVisible;
+    float lastLod1;
+    float lastLod2;
+    float lastCulled;
+    float lastOccluded;
 };
-static_assert(sizeof(MeshStateGPU) == 16, "MeshStateGPU must match raster_cull.comp state[]");
+static_assert(sizeof(MeshStateGPU) == 32, "MeshStateGPU must match raster_cull.comp state[]");
+
+// Per-mesh counters (uint): full, proxy, maxDistSqBits, lod1, lod2, culled, occluded, chunkCulled.
+// raster_cull.comp indexes counters[meshIndex * kCounterStride + k].
+constexpr uint32_t kCounterStride = 8;
 
 constexpr uint32_t kLocalSize = 256;
 
 } // namespace
 
-static_assert(sizeof(RasterGpuCull::MeshBinding) == 52,
+static_assert(sizeof(RasterGpuCull::MeshBinding) == 112,
               "MeshBinding must match the MeshParam struct in raster_cull.comp");
 
 struct RasterGpuCull::Impl {
+    struct DirtyRange {
+        uint32_t offset = 0;
+        uint32_t count = 0;
+    };
+
     VulkanRT::VulkanDevice* device = nullptr;
 
     VkPipeline            pipeline       = VK_NULL_HANDLE;
     VkPipelineLayout      pipelineLayout = VK_NULL_HANDLE;
     VkDescriptorSetLayout descLayout     = VK_NULL_HANDLE;
     VkDescriptorPool      descPool       = VK_NULL_HANDLE;
-    VkDescriptorSet       descSet        = VK_NULL_HANDLE;
+    std::array<VkDescriptorSet, kSlotCount> descSet{};
 
-    VulkanRT::BufferHandle bounds;      // CPU_TO_GPU
-    VulkanRT::BufferHandle meshParams;  // CPU_TO_GPU
-    VulkanRT::BufferHandle dstMatrices; // GPU_ONLY  (STORAGE | VERTEX)
+    std::array<VulkanRT::BufferHandle, kSlotCount> bounds{};  // CPU_TO_GPU
+    std::array<VulkanRT::BufferHandle, kSlotCount> chunkBounds{}; // CPU_TO_GPU (1 vec4 per 256-inst chunk)
+    VulkanRT::BufferHandle meshParams;                        // CPU_TO_GPU
+    VulkanRT::BufferHandle dstMatrices;                       // GPU_ONLY  (STORAGE | VERTEX)
     VulkanRT::BufferHandle dstPrevious;
-    VulkanRT::BufferHandle counters;    // GPU_ONLY  (STORAGE | TRANSFER_DST)
-    VulkanRT::BufferHandle cmds;        // GPU_ONLY  (STORAGE | INDIRECT)
-    VulkanRT::BufferHandle globals;     // CPU_TO_GPU
-    VulkanRT::BufferHandle state;       // CPU_TO_GPU (shader yazar, CPU okur)
+    VulkanRT::BufferHandle counters;                          // GPU_ONLY  (STORAGE | TRANSFER_DST)
+    VulkanRT::BufferHandle cmds;                              // GPU_ONLY  (STORAGE | INDIRECT)
+    std::array<VulkanRT::BufferHandle, kSlotCount> globals{}; // CPU_TO_GPU
+    VulkanRT::BufferHandle state; // Persistent GPU LOD history, shared in queue order.
+    std::array<VulkanRT::BufferHandle, kSlotCount> results{};
+    std::array<void*, kSlotCount> resultsMapped{};
+    std::array<uint32_t, kSlotCount> resultCounts{};
+    uint32_t readableCount = 0;
 
-    void* boundsMapped     = nullptr;
+    std::array<void*, kSlotCount> boundsMapped{};
+    std::array<void*, kSlotCount> chunkBoundsMapped{};
     void* meshParamsMapped = nullptr;
-    void* globalsMapped    = nullptr;
+    std::array<void*, kSlotCount> globalsMapped{};
     void* stateMapped      = nullptr;
 
+    std::vector<float> boundsShadow;
+    std::array<std::vector<DirtyRange>, kSlotCount> boundsDirtyRanges{};
+    std::array<bool, kSlotCount> boundsFullDirty{{true, true}};
+    GlobalsGPU globalsShadow{};
+    bool globalsShadowValid = false;
+    uint32_t activeSlot = 0;
+    uint64_t uploadBytes = 0;
+
     uint32_t instanceCapacity = 0;   // kaynak (bounds + src matris)
+    uint32_t chunkCapacity    = 0;   // 256-instance chunk bounds capacity
+    uint32_t totalChunks      = 0;
     uint32_t outCapacity      = 0;   // sikistirilmis cikti yuvasi
     uint32_t meshCapacity     = 0;
     uint32_t drawSlotCapacity = 0;
 
     // Descriptor'i yalnizca kaynak buffer degistiginde yeniden yaz.
-    VkBuffer boundSrcInstanceBuffer = VK_NULL_HANDLE;
-    VkBuffer boundPreviousBuffer = VK_NULL_HANDLE;
+    std::array<VkBuffer, kSlotCount> boundSrcInstanceBuffer{};
+    std::array<VkBuffer, kSlotCount> boundPreviousBuffer{};
+    std::array<VkImageView, kSlotCount> boundHiZView{};
+    std::array<VkSampler, kSlotCount> boundHiZSampler{};
+
+    // Fallback 1x1 sampler/image when Hi-Z pyramid is not yet initialized.
+    VulkanRT::ImageHandle dummyHiZImage{};
+    VkSampler             dummyHiZSampler = VK_NULL_HANDLE;
+    bool                  dummyHiZReady   = false;
 
     std::vector<MeshBinding> bindings;
     uint32_t activeMeshCount = 0;
+
+    void markBoundsDirtyAllSlots(uint32_t offset, uint32_t count) {
+        if (count == 0) return;
+        for (uint32_t s = 0; s < kSlotCount; ++s) {
+            if (boundsFullDirty[s]) continue;
+            auto& ranges = boundsDirtyRanges[s];
+            if (!ranges.empty() &&
+                ranges.back().offset + ranges.back().count == offset) {
+                ranges.back().count += count;
+            } else {
+                ranges.push_back({offset, count});
+                if (ranges.size() > 1024u) {
+                    boundsFullDirty[s] = true;
+                    ranges.clear();
+                }
+            }
+        }
+    }
 
     void destroyBuffers() {
         if (!device) return;
@@ -104,16 +173,29 @@ struct RasterGpuCull::Impl {
             }
         };
         void* none = nullptr;
-        drop(bounds, boundsMapped);
+        for (uint32_t s = 0; s < kSlotCount; ++s) {
+            drop(bounds[s], boundsMapped[s]);
+            drop(chunkBounds[s], chunkBoundsMapped[s]);
+            drop(globals[s], globalsMapped[s]);
+            drop(results[s], resultsMapped[s]);
+            resultCounts[s] = 0;
+            boundsDirtyRanges[s].clear();
+            boundsFullDirty[s] = true;
+            boundSrcInstanceBuffer[s] = VK_NULL_HANDLE;
+            boundPreviousBuffer[s] = VK_NULL_HANDLE;
+            boundHiZView[s] = VK_NULL_HANDLE;
+            boundHiZSampler[s] = VK_NULL_HANDLE;
+        }
+        readableCount = 0;
+        boundsShadow.clear();
+        globalsShadowValid = false;
+        activeSlot = 0;
         drop(meshParams, meshParamsMapped);
-        drop(globals, globalsMapped);
         drop(state, stateMapped);
         drop(dstMatrices, none);
         drop(dstPrevious, none);
         drop(counters, none);
         drop(cmds, none);
-        boundSrcInstanceBuffer = VK_NULL_HANDLE;
-        boundPreviousBuffer = VK_NULL_HANDLE;
     }
 };
 
@@ -152,26 +234,56 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
             return false;
         }
 
-        VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 10 };
+        VkDescriptorPoolSize ps[2] = {
+            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 11 * kSlotCount },
+            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kSlotCount },
+        };
         VkDescriptorPoolCreateInfo pi{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-        pi.poolSizeCount = 1; pi.pPoolSizes = &ps; pi.maxSets = 1;
+        pi.poolSizeCount = 2; pi.pPoolSizes = ps; pi.maxSets = kSlotCount;
         if (vkCreateDescriptorPool(vk, &pi, nullptr, &impl_->descPool) != VK_SUCCESS) {
             SCENE_LOG_WARN("[RasterCull] descriptor pool olusturulamadi.");
             return false;
         }
 
-        VkDescriptorSetLayoutBinding b[10]{};
+        VkDescriptorSetLayoutBinding b[12]{};
         for (uint32_t i = 0; i < 10; ++i) {
             b[i].binding = i;
             b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             b[i].descriptorCount = 1;
             b[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
         }
+        b[10].binding = 10;
+        b[10].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        b[10].descriptorCount = 1;
+        b[10].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+        b[11].binding = 11;
+        b[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        b[11].descriptorCount = 1;
+        b[11].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
         VkDescriptorSetLayoutCreateInfo li{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-        li.bindingCount = 10; li.pBindings = b;
+        li.bindingCount = 12; li.pBindings = b;
         if (vkCreateDescriptorSetLayout(vk, &li, nullptr, &impl_->descLayout) != VK_SUCCESS) {
             destroy(); return false;
         }
+
+        // Tiny 1x1 fallback texture so binding 10 is always a valid descriptor
+        // even when Hi-Z is disabled or before the first depth frame.
+        impl_->dummyHiZImage = device.createImage2D(
+            1u, 1u, VK_FORMAT_R32_SFLOAT,
+            VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+            VK_IMAGE_ASPECT_COLOR_BIT);
+        VkSamplerCreateInfo sci{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
+        sci.magFilter = VK_FILTER_NEAREST;
+        sci.minFilter = VK_FILTER_NEAREST;
+        sci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+        sci.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        sci.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        if (!impl_->dummyHiZImage.view ||
+            vkCreateSampler(vk, &sci, nullptr, &impl_->dummyHiZSampler) != VK_SUCCESS) {
+            destroy(); return false;
+        }
+        impl_->dummyHiZReady = false;
 
         VkPushConstantRange pcr{ VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(uint32_t) * 2 };
         VkPipelineLayoutCreateInfo pli{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
@@ -200,10 +312,12 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
             destroy(); return false;
         }
 
+        std::array<VkDescriptorSetLayout, kSlotCount> layouts{};
+        layouts.fill(impl_->descLayout);
         VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-        ai.descriptorPool = impl_->descPool; ai.descriptorSetCount = 1;
-        ai.pSetLayouts = &impl_->descLayout;
-        if (vkAllocateDescriptorSets(vk, &ai, &impl_->descSet) != VK_SUCCESS) {
+        ai.descriptorPool = impl_->descPool; ai.descriptorSetCount = kSlotCount;
+        ai.pSetLayouts = layouts.data();
+        if (vkAllocateDescriptorSets(vk, &ai, impl_->descSet.data()) != VK_SUCCESS) {
             destroy(); return false;
         }
     }
@@ -217,6 +331,9 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         impl_->dstMatrices.buffer == VK_NULL_HANDLE;
 
     if (needGrow) {
+        if (impl_->dstMatrices.buffer != VK_NULL_HANDLE) {
+            device.waitIdle();
+        }
         const uint32_t newInst  = (std::max)(instanceCapacity,
                                              impl_->instanceCapacity + impl_->instanceCapacity / 2u);
         const uint32_t newOut   = (std::max)(outCapacity,
@@ -225,6 +342,7 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
                                              impl_->meshCapacity + impl_->meshCapacity / 2u);
         const uint32_t newSlots = (std::max)(drawSlotCount,
                                              impl_->drawSlotCapacity + impl_->drawSlotCapacity / 2u);
+        const uint32_t newChunks = (std::max)(1u, (newInst + kLocalSize - 1u) / kLocalSize + newMesh);
 
         impl_->destroyBuffers();
 
@@ -237,20 +355,36 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         using U = VulkanRT::BufferUsage;
         using M = VulkanRT::MemoryLocation;
 
-        impl_->bounds      = make(uint64_t(newInst)  * 16, U::STORAGE, M::CPU_TO_GPU);
+        for (uint32_t s = 0; s < kSlotCount; ++s) {
+            impl_->bounds[s]  = make(uint64_t(newInst) * 16, U::STORAGE, M::CPU_TO_GPU);
+            impl_->chunkBounds[s] = make(uint64_t(newChunks) * 16, U::STORAGE, M::CPU_TO_GPU);
+            impl_->globals[s] = make(sizeof(GlobalsGPU), U::STORAGE, M::CPU_TO_GPU);
+            // CPU_TO_GPU selects host-coherent memory on this backend.
+            impl_->results[s] = make(uint64_t(newMesh) * sizeof(MeshStateGPU),
+                                     U::TRANSFER_DST, M::CPU_TO_GPU);
+        }
         impl_->meshParams  = make(uint64_t(newMesh)  * sizeof(MeshBinding), U::STORAGE, M::CPU_TO_GPU);
-        impl_->globals     = make(sizeof(GlobalsGPU), U::STORAGE, M::CPU_TO_GPU);
-        impl_->state       = make(uint64_t(newMesh)  * sizeof(MeshStateGPU), U::STORAGE, M::CPU_TO_GPU);
+        impl_->state = make(uint64_t(newMesh) * sizeof(MeshStateGPU),
+                            U::STORAGE | U::TRANSFER_SRC, M::CPU_TO_GPU);
         impl_->dstMatrices = make(uint64_t(newOut)   * 64, U::STORAGE | U::VERTEX, M::GPU_ONLY);
         impl_->dstPrevious = make(uint64_t(newOut) * 64, U::STORAGE | U::VERTEX, M::GPU_ONLY);
-        // ★ Mesh basina DORT uint: full, proxy, maxDistSqBits, reserved.
-        //   raster_cull.comp counters[meshIndex * 4u + k] ile indeksliyor;
-        //   burayi 2'ye dusurursen sinir disina yazar.
-        impl_->counters    = make(uint64_t(newMesh)  * 16, U::STORAGE | U::TRANSFER_DST, M::GPU_ONLY);
+        // ★ Mesh basina kCounterStride uint (bkz. kCounterStride);
+        //   raster_cull.comp ayni adimla indeksliyor, kucultursen sinir
+        //   disina yazar.
+        impl_->counters    = make(uint64_t(newMesh) * kCounterStride * 4u,
+                                  U::STORAGE | U::TRANSFER_DST, M::GPU_ONLY);
         impl_->cmds        = make(uint64_t(newSlots) * kCommandStride,
                                   U::STORAGE | U::INDIRECT | U::TRANSFER_DST, M::GPU_ONLY);
 
-        if (!impl_->bounds.buffer || !impl_->meshParams.buffer || !impl_->globals.buffer ||
+        bool slotBuffersOk = true;
+        for (uint32_t s = 0; s < kSlotCount; ++s) {
+            if (!impl_->bounds[s].buffer || !impl_->chunkBounds[s].buffer ||
+                !impl_->globals[s].buffer || !impl_->results[s].buffer) {
+                slotBuffersOk = false;
+                break;
+            }
+        }
+        if (!slotBuffersOk || !impl_->meshParams.buffer ||
             !impl_->state.buffer || !impl_->dstMatrices.buffer || !impl_->dstPrevious.buffer ||
             !impl_->counters.buffer ||
             !impl_->cmds.buffer) {
@@ -259,34 +393,51 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
             return false;
         }
 
-        impl_->boundsMapped     = device.mapBuffer(impl_->bounds);
+        for (uint32_t s = 0; s < kSlotCount; ++s) {
+            impl_->boundsMapped[s]  = device.mapBuffer(impl_->bounds[s]);
+            impl_->chunkBoundsMapped[s] = device.mapBuffer(impl_->chunkBounds[s]);
+            impl_->globalsMapped[s] = device.mapBuffer(impl_->globals[s]);
+            impl_->resultsMapped[s] = device.mapBuffer(impl_->results[s]);
+            if (!impl_->boundsMapped[s] || !impl_->chunkBoundsMapped[s] ||
+                !impl_->globalsMapped[s] || !impl_->resultsMapped[s]) {
+                slotBuffersOk = false;
+                break;
+            }
+        }
         impl_->meshParamsMapped = device.mapBuffer(impl_->meshParams);
-        impl_->globalsMapped    = device.mapBuffer(impl_->globals);
         impl_->stateMapped      = device.mapBuffer(impl_->state);
-        if (!impl_->boundsMapped || !impl_->meshParamsMapped ||
-            !impl_->globalsMapped || !impl_->stateMapped) {
+        if (!slotBuffersOk || !impl_->meshParamsMapped || !impl_->stateMapped) {
             SCENE_LOG_WARN("[RasterCull] mapleme basarisiz; GPU culling kapali.");
             impl_->destroyBuffers();
             return false;
         }
 
-        std::memset(impl_->boundsMapped, 0, uint64_t(newInst) * 16);
+        for (uint32_t s = 0; s < kSlotCount; ++s) {
+            std::memset(impl_->boundsMapped[s], 0, uint64_t(newInst) * 16);
+            std::memset(impl_->chunkBoundsMapped[s], 0, uint64_t(newChunks) * 16);
+            std::memset(impl_->globalsMapped[s], 0, sizeof(GlobalsGPU));
+            impl_->boundsFullDirty[s] = true;
+            impl_->boundsDirtyRanges[s].clear();
+            impl_->boundSrcInstanceBuffer[s] = VK_NULL_HANDLE;
+            impl_->boundPreviousBuffer[s] = VK_NULL_HANDLE;
+        }
+        impl_->boundsShadow.assign(size_t(newInst) * 4u, 0.0f);
         std::memset(impl_->meshParamsMapped, 0, uint64_t(newMesh) * sizeof(MeshBinding));
-        std::memset(impl_->globalsMapped, 0, sizeof(GlobalsGPU));
 
         // ★ LOD esigini "cok uzak" ile tohumla: ilk kare her seyi TAM cizer,
         //   sonra butceye dogru yakinsar. Tersi (kucuk tohum) ilk kareyi
         //   tamamen proxy gosterirdi ve bu bir arizaya benzerdi.
         auto* st = static_cast<MeshStateGPU*>(impl_->stateMapped);
         for (uint32_t i = 0; i < newMesh; ++i) {
-            st[i] = MeshStateGPU{ 1.0e18f, 0.0f, 0.0f, 0.0f };
+            st[i] = MeshStateGPU{ 1.0e18f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
         }
 
         impl_->instanceCapacity = newInst;
+        impl_->chunkCapacity    = newChunks;
+        impl_->totalChunks      = 0;
         impl_->outCapacity      = newOut;
         impl_->meshCapacity     = newMesh;
         impl_->drawSlotCapacity = newSlots;
-        impl_->boundSrcInstanceBuffer = VK_NULL_HANDLE; // descriptor yeniden yazilmali
     }
 
     return true;
@@ -298,8 +449,15 @@ void RasterGpuCull::setGlobals(const float planes[24],
                                float lodMinDistanceSq,
                                float lodMaxDistanceSq,
                                uint32_t meshCount,
-                               float lodBandWidth) {
-    if (!impl_->globalsMapped) return;
+                               float lodBandWidth,
+                               float lodPixelScale,
+                               float screenLodBandWidth,
+                               bool hiZEnabled,
+                               const float* hiZPrevViewProj16,
+                               float hiZMip0Width,
+                               float hiZMip0Height,
+                               float hiZMaxMip,
+                               const float* windParams4) {
     GlobalsGPU g{};
     std::memcpy(g.planes, planes, sizeof(float) * 24);
     g.cameraPos[0] = cameraPos[0];
@@ -311,63 +469,226 @@ void RasterGpuCull::setGlobals(const float planes[24],
     g.lodMaxDistanceSq = lodMaxDistanceSq;
     g.meshCount = meshCount;
     g.lodBandWidth = lodBandWidth;
-    std::memcpy(impl_->globalsMapped, &g, sizeof(g));
+    g.lodPixelScale = lodPixelScale;
+    g.screenLodBandWidth = screenLodBandWidth;
+    g.hiZEnabled = (hiZEnabled && hiZPrevViewProj16 && hiZMip0Width > 0.0f && hiZMip0Height > 0.0f)
+        ? 1u : 0u;
+    if (g.hiZEnabled != 0u) {
+        std::memcpy(g.hiZPrevViewProj, hiZPrevViewProj16, sizeof(float) * 16);
+        g.hiZParams[0] = hiZMip0Width;
+        g.hiZParams[1] = hiZMip0Height;
+        g.hiZParams[2] = hiZMaxMip;
+        g.hiZParams[3] = 1.0e-4f;
+    }
+    if (windParams4) {
+        std::memcpy(g.windParams, windParams4, sizeof(float) * 4);
+    }
+    impl_->globalsShadow = g;
+    impl_->globalsShadowValid = true;
 }
 
 void RasterGpuCull::setMeshBindings(const std::vector<MeshBinding>& bindings) {
+    impl_->readableCount = 0;
+    impl_->resultCounts.fill(0);
     impl_->bindings = bindings;
     impl_->activeMeshCount =
         (std::min)(static_cast<uint32_t>(bindings.size()), impl_->meshCapacity);
+    uint32_t chunkCursor = 0;
+    for (uint32_t i = 0; i < impl_->activeMeshCount; ++i) {
+        auto& b = impl_->bindings[i];
+        const uint32_t chunks = (b.instanceCount + kLocalSize - 1u) / kLocalSize;
+        if (chunks > 0u && chunkCursor + chunks <= impl_->chunkCapacity) {
+            b.chunkBase = chunkCursor;
+            chunkCursor += chunks;
+        } else {
+            b.chunkBase = 0u;
+        }
+    }
+    impl_->totalChunks = chunkCursor;
+    impl_->boundsFullDirty.fill(true);
     if (!impl_->meshParamsMapped || impl_->activeMeshCount == 0) return;
-    std::memcpy(impl_->meshParamsMapped, bindings.data(),
+    std::memcpy(impl_->meshParamsMapped, impl_->bindings.data(),
                 static_cast<size_t>(impl_->activeMeshCount) * sizeof(MeshBinding));
 }
 
 void RasterGpuCull::setBounds(uint32_t firstInstance,
                               const float* centerRadius4,
                               uint32_t count) {
-    if (!impl_->boundsMapped || count == 0 || !centerRadius4) return;
+    if (impl_->boundsShadow.empty() || count == 0 || !centerRadius4) return;
     if (static_cast<uint64_t>(firstInstance) + count > impl_->instanceCapacity) return;
-    std::memcpy(static_cast<uint8_t*>(impl_->boundsMapped) +
-                    static_cast<size_t>(firstInstance) * 16,
-                centerRadius4, static_cast<size_t>(count) * 16);
+    std::memcpy(impl_->boundsShadow.data() + static_cast<size_t>(firstInstance) * 4u,
+                centerRadius4, static_cast<size_t>(count) * 16u);
+    impl_->markBoundsDirtyAllSlots(firstInstance, count);
+}
+
+uint64_t RasterGpuCull::takeUploadBytes() {
+    const uint64_t bytes = impl_->uploadBytes;
+    impl_->uploadBytes = 0;
+    return bytes;
+}
+
+void RasterGpuCull::flushSlot(uint32_t slot) {
+    if (g_vulkan_device_lost) {
+        return;
+    }
+    const uint32_t s = slot % kSlotCount;
+    impl_->activeSlot = s;
+    impl_->readableCount = impl_->resultCounts[s];
+    if (impl_->globalsShadowValid && impl_->globalsMapped[s]) {
+        std::memcpy(impl_->globalsMapped[s], &impl_->globalsShadow, sizeof(GlobalsGPU));
+    }
+    if (!impl_->boundsMapped[s] || impl_->boundsShadow.empty()) return;
+    const bool anyBoundsDirty = impl_->boundsFullDirty[s] || !impl_->boundsDirtyRanges[s].empty();
+    if (impl_->boundsFullDirty[s]) {
+        std::memcpy(impl_->boundsMapped[s], impl_->boundsShadow.data(),
+                    static_cast<size_t>(impl_->instanceCapacity) * 16u);
+        impl_->uploadBytes += static_cast<uint64_t>(impl_->instanceCapacity) * 16u;
+        impl_->boundsFullDirty[s] = false;
+        impl_->boundsDirtyRanges[s].clear();
+    } else {
+        for (const auto& range : impl_->boundsDirtyRanges[s]) {
+            if (range.count == 0 ||
+                static_cast<uint64_t>(range.offset) + range.count > impl_->instanceCapacity) {
+                continue;
+            }
+            void* dst = static_cast<uint8_t*>(impl_->boundsMapped[s]) +
+                        static_cast<size_t>(range.offset) * 16u;
+            const float* src = impl_->boundsShadow.data() + static_cast<size_t>(range.offset) * 4u;
+            std::memcpy(dst, src, static_cast<size_t>(range.count) * 16u);
+            impl_->uploadBytes += static_cast<uint64_t>(range.count) * 16u;
+        }
+        impl_->boundsDirtyRanges[s].clear();
+    }
+
+    // Recompute conservative 256-instance chunk bounding spheres for GPU chunk culling.
+    if (anyBoundsDirty && impl_->chunkBoundsMapped[s] && impl_->totalChunks > 0u) {
+        auto* dstChunks = static_cast<float*>(impl_->chunkBoundsMapped[s]);
+        for (uint32_t mi = 0; mi < impl_->activeMeshCount; ++mi) {
+            const auto& mb = impl_->bindings[mi];
+            if (mb.instanceCount < kLocalSize) continue;
+            const uint32_t chunks = (mb.instanceCount + kLocalSize - 1u) / kLocalSize;
+            if (mb.chunkBase + chunks > impl_->chunkCapacity) continue;
+            for (uint32_t ci = 0; ci < chunks; ++ci) {
+                const uint32_t localStart = ci * kLocalSize;
+                const uint32_t localEnd = (std::min)(localStart + kLocalSize, mb.instanceCount);
+                float lo[3] = {1e30f, 1e30f, 1e30f};
+                float hi[3] = {-1e30f, -1e30f, -1e30f};
+                bool anyVisible = false;
+                bool hugeFallback = false;
+                for (uint32_t li = localStart; li < localEnd; ++li) {
+                    const uint32_t idx = mb.firstInstance + li;
+                    if (idx >= impl_->instanceCapacity) continue;
+                    const float* b = impl_->boundsShadow.data() + static_cast<size_t>(idx) * 4u;
+                    const float r = b[3];
+                    if (r < 0.0f) continue;
+                    if (r >= 1.0e6f) {
+                        hugeFallback = true;
+                        break;
+                    }
+                    anyVisible = true;
+                    lo[0] = (std::min)(lo[0], b[0] - r);
+                    lo[1] = (std::min)(lo[1], b[1] - r);
+                    lo[2] = (std::min)(lo[2], b[2] - r);
+                    hi[0] = (std::max)(hi[0], b[0] + r);
+                    hi[1] = (std::max)(hi[1], b[1] + r);
+                    hi[2] = (std::max)(hi[2], b[2] + r);
+                }
+                float* outC = dstChunks + static_cast<size_t>(mb.chunkBase + ci) * 4u;
+                if (hugeFallback) {
+                    outC[0] = 0.0f; outC[1] = 0.0f; outC[2] = 0.0f; outC[3] = 0.0f;
+                } else if (!anyVisible) {
+                    outC[0] = 0.0f; outC[1] = 0.0f; outC[2] = 0.0f; outC[3] = -1.0f;
+                } else {
+                    outC[0] = 0.5f * (lo[0] + hi[0]);
+                    outC[1] = 0.5f * (lo[1] + hi[1]);
+                    outC[2] = 0.5f * (lo[2] + hi[2]);
+                    const float dx = hi[0] - lo[0];
+                    const float dy = hi[1] - lo[1];
+                    const float dz = hi[2] - lo[2];
+                    outC[3] = 0.5f * std::sqrt(dx * dx + dy * dy + dz * dz);
+                }
+            }
+        }
+    }
+}
+
+void RasterGpuCull::flushAllSlots() {
+    for (uint32_t s = 0; s < kSlotCount; ++s) {
+        flushSlot(s);
+    }
+    impl_->activeSlot = 0;
 }
 
 void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_t meshCount,
-    void* previousInstanceBuffer) {
+    void* previousInstanceBuffer, void* hiZImageView, void* hiZSampler) {
     if (!isReady() || !impl_->device) return;
     VkCommandBuffer cmd = static_cast<VkCommandBuffer>(commandBuffer);
     VkBuffer src = static_cast<VkBuffer>(srcInstanceBuffer);
     VkBuffer previous = previousInstanceBuffer ?
         static_cast<VkBuffer>(previousInstanceBuffer) : src;
+    VkImageView hiZView = hiZImageView
+        ? static_cast<VkImageView>(hiZImageView)
+        : impl_->dummyHiZImage.view;
+    VkSampler hiZSamp = hiZSampler
+        ? static_cast<VkSampler>(hiZSampler)
+        : impl_->dummyHiZSampler;
     if (cmd == VK_NULL_HANDLE || src == VK_NULL_HANDLE) return;
 
     const uint32_t meshes = (std::min)(meshCount, impl_->activeMeshCount);
     if (meshes == 0) return;
 
+    const uint32_t s = impl_->activeSlot % kSlotCount;
     VkDevice vk = impl_->device->getDevice();
 
-    // Kaynak instance buffer'i buyudugunde yeniden olusur; descriptor o zaman
-    // yeniden yazilir. Bunu atlarsan SILINMIS bir buffer'dan okursun.
-    if (impl_->boundSrcInstanceBuffer != src || impl_->boundPreviousBuffer != previous) {
-        impl_->device->waitIdle();
-        const VkBuffer bufs[10] = {
-            src, impl_->bounds.buffer, impl_->meshParams.buffer, impl_->dstMatrices.buffer,
-            impl_->counters.buffer, impl_->cmds.buffer, impl_->globals.buffer, impl_->state.buffer,
-            previous, impl_->dstPrevious.buffer
+    // Ensure fallback 1x1 Hi-Z image is in SHADER_READ_ONLY_OPTIMAL once.
+    if (!impl_->dummyHiZReady && impl_->dummyHiZImage.image != VK_NULL_HANDLE) {
+        VkImageMemoryBarrier ib{ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER };
+        ib.srcAccessMask = 0;
+        ib.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        ib.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        ib.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        ib.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        ib.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        ib.image = impl_->dummyHiZImage.image;
+        ib.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u };
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
+                             0, nullptr, 0, nullptr, 1, &ib);
+        impl_->dummyHiZReady = true;
+    }
+
+    // Per-slot descriptor set: slot `s` is only written after beginFrame() waited on its fence.
+    if (impl_->boundSrcInstanceBuffer[s] != src || impl_->boundPreviousBuffer[s] != previous ||
+        impl_->boundHiZView[s] != hiZView || impl_->boundHiZSampler[s] != hiZSamp) {
+        const VkBuffer bufs[11] = {
+            src, impl_->bounds[s].buffer, impl_->meshParams.buffer, impl_->dstMatrices.buffer,
+            impl_->counters.buffer, impl_->cmds.buffer, impl_->globals[s].buffer, impl_->state.buffer,
+            previous, impl_->dstPrevious.buffer, impl_->chunkBounds[s].buffer
         };
-        VkDescriptorBufferInfo bi[10]{};
-        VkWriteDescriptorSet w[10]{};
+        VkDescriptorBufferInfo bi[11]{};
+        VkDescriptorImageInfo hiZInfo{ hiZSamp, hiZView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        VkWriteDescriptorSet w[12]{};
         for (uint32_t i = 0; i < 10; ++i) {
             bi[i].buffer = bufs[i]; bi[i].offset = 0; bi[i].range = VK_WHOLE_SIZE;
             w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-            w[i].dstSet = impl_->descSet; w[i].dstBinding = i; w[i].descriptorCount = 1;
+            w[i].dstSet = impl_->descSet[s]; w[i].dstBinding = i; w[i].descriptorCount = 1;
             w[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             w[i].pBufferInfo = &bi[i];
         }
-        vkUpdateDescriptorSets(vk, 10, w, 0, nullptr);
-        impl_->boundSrcInstanceBuffer = src;
-        impl_->boundPreviousBuffer = previous;
+        w[10].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        w[10].dstSet = impl_->descSet[s]; w[10].dstBinding = 10; w[10].descriptorCount = 1;
+        w[10].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        w[10].pImageInfo = &hiZInfo;
+        bi[10].buffer = bufs[10]; bi[10].offset = 0; bi[10].range = VK_WHOLE_SIZE;
+        w[11].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        w[11].dstSet = impl_->descSet[s]; w[11].dstBinding = 11; w[11].descriptorCount = 1;
+        w[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        w[11].pBufferInfo = &bi[10];
+        vkUpdateDescriptorSets(vk, 12, w, 0, nullptr);
+        impl_->boundSrcInstanceBuffer[s] = src;
+        impl_->boundPreviousBuffer[s] = previous;
+        impl_->boundHiZView[s] = hiZView;
+        impl_->boundHiZSampler[s] = hiZSamp;
     }
 
     auto barrier = [&](VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage,
@@ -378,10 +699,18 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
         vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 1, &mb, 0, nullptr, 0, nullptr);
     };
 
+    // The compacted vertex streams and indirect commands are shared between slots.
+    // Order prior draw reads before reusing them, and carry LOD state across dispatches.
+    barrier(VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT |
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+            VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            VK_ACCESS_SHADER_WRITE_BIT,
+            VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+
     // 1) Sayaclari sifirla. Bunu atlamak "her kare bir oncekinin ustune say"
     //    demektir; instanceCount saticak ve cizim bolge disina tasacakti.
     vkCmdFillBuffer(cmd, impl_->counters.buffer, 0,
-                    static_cast<VkDeviceSize>(meshes) * 16, 0);
+                    static_cast<VkDeviceSize>(meshes) * kCounterStride * 4u, 0);
 
     // ★★★ Komut buffer'ini da sifirla. HER cizilebilir mesh bir yuva alir ama
     //     HER yuva yazilmaz: LOD ayrimi kapali bir scatter grubunun proxy'si,
@@ -398,7 +727,7 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, impl_->pipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, impl_->pipelineLayout,
-                            0, 1, &impl_->descSet, 0, nullptr);
+                            0, 1, &impl_->descSet[s], 0, nullptr);
 
     // 2) pass 0 -- mesh basina bir dispatch (mesh sayisi onlarca mertebesinde;
     //    is instance sayisiyla olcekleniyor, dispatch SAYISIYLA degil).
@@ -422,22 +751,38 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
         vkCmdDispatch(cmd, (meshes + kLocalSize - 1) / kLocalSize, 1, 1);
     }
 
-    // 4) Cizim bunlari indirect komut ve vertex attribute olarak okuyacak.
+    // Readback goes to the current slot. The CPU reads its prior snapshot while
+    // recording, before this command buffer is submitted. Never read live LOD state.
     barrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT,
+            VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT |
+                VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_ACCESS_SHADER_WRITE_BIT,
-            VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT);
+            VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT |
+                VK_ACCESS_TRANSFER_READ_BIT);
+    const VkBufferCopy copy{0, 0, VkDeviceSize(meshes) * sizeof(MeshStateGPU)};
+    vkCmdCopyBuffer(cmd, impl_->state.buffer, impl_->results[s].buffer, 1, &copy);
+    barrier(VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+            VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT);
+    impl_->resultCounts[s] = meshes;
 }
 
 void* RasterGpuCull::compactedInstanceBuffer() const { return impl_->dstMatrices.buffer; }
 void* RasterGpuCull::commandBuffer() const { return impl_->cmds.buffer; }
 
 bool RasterGpuCull::readMeshResult(uint32_t meshIndex, MeshResult& out) const {
-    if (!impl_->stateMapped || meshIndex >= impl_->activeMeshCount) return false;
-    const auto* st = static_cast<const MeshStateGPU*>(impl_->stateMapped) + meshIndex;
+    const auto* results = static_cast<const MeshStateGPU*>(
+        impl_->resultsMapped[impl_->activeSlot]);
+    if (!results || meshIndex >= impl_->readableCount || meshIndex >= impl_->activeMeshCount) {
+        return false;
+    }
+    const auto* st = results + meshIndex;
     out.lodDistanceSq  = st->lodDistanceSq;
     out.fullInstances  = static_cast<uint32_t>(st->lastFull);
     out.proxyInstances = static_cast<uint32_t>(st->lastProxy);
+    out.lod1Instances  = static_cast<uint32_t>(st->lastLod1);
+    out.lod2Instances  = static_cast<uint32_t>(st->lastLod2);
+    out.culledInstances = static_cast<uint32_t>(st->lastCulled);
+    out.occludedInstances = static_cast<uint32_t>(st->lastOccluded);
     return true;
 }
 
@@ -450,12 +795,19 @@ void RasterGpuCull::destroy() {
         if (impl_->pipelineLayout) vkDestroyPipelineLayout(vk, impl_->pipelineLayout, nullptr);
         if (impl_->descLayout)     vkDestroyDescriptorSetLayout(vk, impl_->descLayout, nullptr);
         if (impl_->descPool)       vkDestroyDescriptorPool(vk, impl_->descPool, nullptr);
+        if (impl_->dummyHiZSampler) vkDestroySampler(vk, impl_->dummyHiZSampler, nullptr);
     }
+    if (impl_->dummyHiZImage.image) {
+        impl_->device->destroyImage(impl_->dummyHiZImage);
+        impl_->dummyHiZImage = VulkanRT::ImageHandle{};
+    }
+    impl_->dummyHiZSampler = VK_NULL_HANDLE;
+    impl_->dummyHiZReady = false;
     impl_->pipeline = VK_NULL_HANDLE;
     impl_->pipelineLayout = VK_NULL_HANDLE;
     impl_->descLayout = VK_NULL_HANDLE;
     impl_->descPool = VK_NULL_HANDLE;
-    impl_->descSet = VK_NULL_HANDLE;
+    impl_->descSet.fill(VK_NULL_HANDLE);
     impl_->instanceCapacity = 0;
     impl_->outCapacity = 0;
     impl_->meshCapacity = 0;

@@ -1,4 +1,7 @@
-﻿/*
+﻿#include "Api/RtApiTerrain.h"
+#include "Api/RtApiCore.h"
+#include "Api/RtApiResult.h"
+/*
  * =========================================================================
  * Project:       RayTrophi Studio
  * File:          Api/RtApiTerrain.cpp
@@ -25,10 +28,10 @@
 #include <cstdio>
 #include <limits>
 #include <unordered_map>
+#include "Api/RtApiScene.h"
 
 namespace rtapi {
 namespace {
-#include "Api/RtApiScene.h"
 
 struct TerrainEvaluationRecord {
     std::string state = "idle";

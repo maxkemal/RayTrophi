@@ -337,6 +337,38 @@ void registerGameBindings(py::module_ &module) {
         py::arg("operation") = "status", py::arg("config") = py::dict(),
         "Hazard zones (game.hazards): status, set_enabled {id, enabled}, reset.");
     game.def(
+        "state",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameStateCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Game state machine (game.state): status, get_authored, configure {game_state}, "
+        "set {state}, pause, resume, restart, win, lose {reason?}.");
+    game.def(
+        "objectives",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameObjectivesCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Objectives and checkpoints (game.objectives): status, configure {items, checkpoints, "
+        "complete_when} (Studio, Playtest stopped), activate|complete|fail {id}, progress {id, "
+        "amount?}, reset {id?}, set_checkpoint {id}, respawn.");
+    game.def(
+        "input_record",
+        [](const std::string &operation, const py::dict &config) {
+            nlohmann::json output;
+            requireResult(rtapi::gameInputRecordCommand(operation, fromPython(config), output));
+            return toPython(output);
+        },
+        py::arg("operation") = "status", py::arg("config") = py::dict(),
+        "Input recording/replay (game.input_record): start {watch?, checkpoint_every?, "
+        "max_ticks?}, stop, status, save {path}, load {path}, replay {path?, "
+        "position_tolerance_m?}, replay_stop, replay_status.");
+    game.def(
         "input_map",
         [](const std::string &operation, const py::dict &config) {
             nlohmann::json output;

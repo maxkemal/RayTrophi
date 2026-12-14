@@ -160,7 +160,12 @@ private:
     void updateLayer(AnimationLayer& layer, float deltaTime, const BoneData& boneData);
     void processQueue(AnimationLayer& layer);
     Matrix4x4 calculateNodeTransform(std::shared_ptr<AnimationData> anim, float timeInTicks, const std::string& nodeName, const Matrix4x4& defaultTransform, bool wrap = true) const;
-    Matrix4x4 getAnimatedGlobalTransform(const std::string& boneName, const BoneData& boneData, std::shared_ptr<AnimationData> animA, float timeA, int64_t cyclesA, std::shared_ptr<AnimationData> animB, float timeB, int64_t cyclesB, float blendWeight, BlendMode mode, std::unordered_map<std::string, Matrix4x4>& cache) const;
+    Matrix4x4 getAnimatedGlobalTransform(
+        const std::string& boneName, const BoneData& boneData,
+        const AnimationClip& clipA, float timeA, int64_t cyclesA,
+        const AnimationClip* clipB, float timeB, int64_t cyclesB,
+        float blendWeight, BlendMode mode,
+        std::unordered_map<std::string, Matrix4x4>& cache) const;
     Matrix4x4 blendTransforms(const Matrix4x4& a, const Matrix4x4& b, float weight, BlendMode mode) const;
     
     std::vector<AnimationClip> clips;

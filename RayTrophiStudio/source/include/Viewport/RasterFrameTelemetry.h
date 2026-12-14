@@ -12,6 +12,7 @@
 // "senkron stall kalmadı" ile "raster viewport hiç koşmadı"yı ayırt edemez.
 
 #include <cstdint>
+#include <string>
 
 namespace Backend {
 
@@ -61,6 +62,18 @@ struct RasterFrameTelemetry {
     // Kaynak mutasyonu (buffer yeniden kurma, descriptor yazımı) için uçuştaki
     // kareleri boşaltma sayısı. Bu, köprünün ödediği gerçek bedeldir.
     std::uint64_t resource_drains = 0;
+    double resource_drain_wait_ms = 0.0;
+    double last_frame_drain_wait_ms = 0.0;
+    std::string last_drain_reason;
+    std::uint32_t last_frame_instance_uploads = 0;
+    std::uint64_t last_frame_instance_upload_bytes = 0;
+    std::uint32_t shadow_views_total = 0;
+    std::uint32_t shadow_views_dirty = 0;
+    std::uint32_t shadow_views_cached = 0;
+    std::uint32_t shadow_draw_calls = 0;
+    std::uint64_t shadow_triangles = 0;
+    std::uint32_t shadow_culled_lights = 0;
+    std::uint32_t shadow_irrelevant_lights = 0;
     // Sunulan karenin kaç kare geride olduğu (0 = bu kare, 1 = bir önceki).
     std::uint32_t present_latency_frames = 0;
 
@@ -115,6 +128,13 @@ struct RasterFrameTelemetry {
     std::uint64_t proxy_triangles = 0;
     std::uint32_t full_instances = 0;
     std::uint32_t proxy_instances = 0;
+    // Thinned LOD1+LOD2 levels of the scatter LOD chain (ScatterLod.h);
+    // visible_triangles already includes lod_triangles.
+    std::uint64_t lod_triangles = 0;
+    std::uint32_t lod_instances = 0;
+    std::uint32_t lod_culled_instances = 0;
+    bool          hiz_occlusion = false;
+    std::uint32_t occluded_instances = 0;
 
     // LOD hedefi. ★ Adı bilerek "target": GPU culling'de bu sert bir tavan
     // değil, kareler arası yakınsayan bir mesafe eşiğinin hedefidir; hızlı

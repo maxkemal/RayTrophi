@@ -576,6 +576,7 @@
     <ClInclude Include="source\include\Viewport\MeshletBuilder.h" />
     <ClInclude Include="source\include\Viewport\MeshletCache.h" />
     <ClInclude Include="source\include\Viewport\MeshletMegaBuffer.h" />
+    <ClInclude Include="source\include\Viewport\MeshletVisibilityBuffer.h" />
     <ClInclude Include="source\include\Viewport\TextureMipStreamer.h" />
     <ClInclude Include="source\include\Paint\ImpactPaintPool.h" />
     <ClInclude Include="source\include\Scene\SpatialChunkIndex.h" />
@@ -880,6 +881,8 @@
     <ClInclude Include="source\src\Api\RtClipBindingBindings.h" />
     <ClInclude Include="source\src\Api\RtIpcBoneAttachment.h" />
     <ClInclude Include="source\src\Api\RtPythonBoneAttachment.h" />
+    <ClInclude Include="source\src\Api\RtIpcStreaming.h" />
+    <ClInclude Include="source\src\Api\RtPythonStreaming.h" />
     <ClInclude Include="source\include\Animation\RigView.h" />
     <ClInclude Include="source\include\Api\RtApiRig.h" />
     <ClInclude Include="source\include\UI\RigViewUI.h" />
@@ -2384,6 +2387,7 @@
     <ClCompile Include="source\src\Viewport\MeshletBuilder.cpp" />
     <ClCompile Include="source\src\Viewport\MeshletCache.cpp" />
     <ClCompile Include="source\src\Viewport\MeshletMegaBuffer.cpp" />
+    <ClCompile Include="source\src\Viewport\MeshletVisibilityBuffer.cpp" />
     <ClCompile Include="source\src\Viewport\TextureMipStreamer.cpp" />
     <ClCompile Include="source\src\Scene\SpatialChunkIndex.cpp" />
     <ClCompile Include="source\src\Core\RtPch.cpp">
@@ -2995,6 +2999,7 @@
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
     <ClCompile Include="source\src\Api\RtIpcPhysicalAnimation.cpp" />
     <ClCompile Include="source\src\Api\RtIpcBoneAttachment.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcStreaming.cpp" />
     <ClCompile Include="source\src\Api\RtPythonBodyPose.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -3011,6 +3016,11 @@
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonBoneAttachment.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonStreaming.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>

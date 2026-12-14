@@ -43,6 +43,13 @@ layout(set = 0, binding = 6, std430) readonly buffer PreviewSceneGlobalsBuffer {
     vec4 postA;
     vec4 postB;
     vec4 postC;
+    // Tail (BodyCapsuleShadows.h): capsule block, then the light influence
+    // block. Read the influence ONLY when sceneFlags bit9 (512) is set: an older
+    // exe sizes the buffer without it.
+    uvec4 bodyCapsuleMetaTail;
+    vec4 bodyCapsulesTail[128];
+    uvec4 lightRelevanceWords;
+    vec4 lightInfluence[96];   // 3 per light: sphere, boxMin, boxMax
 };
 
 #include "material_preview_shadow_data.glsl"
@@ -227,11 +234,22 @@ vec3 emissionAt(uint vi,vec3 p,float density){
     return e*volumeEmissionLimitScale(dot(e,vec3(0.2126,0.7152,0.0722)),response[0]);
 }
 
+#include "preview_light_influence.glsl"
+float previewSceneLightInfluence(uint idx, vec3 P) {
+    if ((sceneFlags & 512u) == 0u || idx >= 32u) return 1.0;
+    return previewLightInfluenceWindow(lightInfluence[3u * idx],
+                                       lightInfluence[3u * idx + 1u],
+                                       lightInfluence[3u * idx + 2u], P);
+}
+
 bool evalLight(uint index,vec3 p,out vec3 l,out vec3 radiance){
     LightData light=sceneLights[index];
     int type=int(light.position.w+0.5);
     radiance=light.color.rgb*light.color.w;
     if(type==1){l=normalize(light.direction.xyz);return true;}
+    float influence=previewSceneLightInfluence(index,p);
+    if(influence<=0.0)return false;
+    radiance*=influence;
     vec3 to=light.position.xyz-p; float d2=dot(to,to);
     if(d2<1e-6)return false;
     l=to*inversesqrt(d2);

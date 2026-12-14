@@ -52,6 +52,12 @@ py::dict lightToDict(const rtapi::LightInfo& info) {
     item["visible"] = info.visible;
     item["cast_shadows"] = info.cast_shadows;
     item["distance_falloff"] = info.distance_falloff;
+    item["influence_range"] = info.influence_range;
+    item["influence_range_auto"] = info.influence_range_auto;
+    item["influence_range_effective"] = info.influence_range_effective;
+    item["influence_box_enabled"] = info.influence_box_enabled;
+    item["influence_box_min"] = vec3ToPython(info.influence_box_min);
+    item["influence_box_max"] = vec3ToPython(info.influence_box_max);
     return item;
 }
 
@@ -308,6 +314,22 @@ void registerSceneBindings(py::module_& module) {
         requireResult(rtapi::setLightDistanceFalloff(index, distance_falloff));
     }, py::arg("index"), py::arg("distance_falloff"));
 
+    lights.def("set_influence", [](int index, py::object range, py::object box_enabled,
+                                   py::object box_min, py::object box_max) {
+        rtapi::LightInfluenceEdit edit;
+        if (!range.is_none()) { edit.has_range = true; edit.range = range.cast<float>(); }
+        if (!box_enabled.is_none()) { edit.has_box_enabled = true; edit.box_enabled = box_enabled.cast<bool>(); }
+        if (!box_min.is_none()) { edit.has_box_min = true; edit.box_min = vec3FromPython(box_min); }
+        if (!box_max.is_none()) { edit.has_box_max = true; edit.box_max = vec3FromPython(box_max); }
+        requireResult(rtapi::setLightInfluence(index, edit));
+        rtapi::LightInfo info;
+        requireResult(rtapi::getLight(index, info));
+        return lightToDict(info);
+    }, py::arg("index"), py::arg("range") = py::none(), py::arg("box_enabled") = py::none(),
+       py::arg("box_min") = py::none(), py::arg("box_max") = py::none(),
+       "Realtime influence bound. range >= 0 (0 = auto); an enabled box needs "
+       "max > min on every axis. Returns the light as lights.get does.");
+
     lights.def("rename", [](int index, const std::string& name) {
         requireResult(rtapi::renameLight(index, name));
     }, py::arg("index"), py::arg("name"));
@@ -315,7 +337,7 @@ void registerSceneBindings(py::module_& module) {
     lights.def("set_param", [](int index, const std::string& param, float value) {
         requireResult(rtapi::setLightParam(index, param, value));
     }, py::arg("index"), py::arg("param"), py::arg("value"),
-       "radius | spot_angle | spot_falloff | width | height | intensity");
+       "radius | spot_angle | spot_falloff | width | height | intensity | influence_range");
 }
 
 } // namespace rtpy

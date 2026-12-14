@@ -217,6 +217,7 @@ nlohmann::json PlaytestTrace::read(std::uint64_t since, int limit) const {
         item["input"] = {{"virtual_active", frame.virtual_input_active}};
         item["events"] = frame.events;
         item["rules"] = frame.rules;
+        item["rejected"] = frame.rejected;
         if (!frame.notes.empty()) item["notes"] = frame.notes;
         records.push_back(std::move(item));
         cursor = frame.seq + 1;
@@ -241,6 +242,12 @@ void PlaytestTrace::recordRule(const std::string &rule_id) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!active_ || pending_.rules.size() >= kMaxTraceRulesPerFrame) return;
     pending_.rules.push_back(rule_id);
+}
+
+void PlaytestTrace::recordRejected(const std::string &rule_id, const std::string &reason) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!active_ || pending_.rejected.size() >= kMaxTraceRulesPerFrame) return;
+    pending_.rejected.push_back({{"rule", rule_id}, {"reason", reason}});
 }
 
 void PlaytestTrace::recordNote(const std::string &note) {

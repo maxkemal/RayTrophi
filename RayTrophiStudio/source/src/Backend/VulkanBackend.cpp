@@ -1947,6 +1947,9 @@ bool VulkanDevice::createLogicalDevice(bool preferHardwareRT) {
         features2.features.geometryShader = supportedFeatures.features.geometryShader;
         features2.features.fragmentStoresAndAtomics = supportedFeatures.features.fragmentStoresAndAtomics;
         features2.features.independentBlend = supportedFeatures.features.independentBlend;
+        features2.features.multiDrawIndirect = supportedFeatures.features.multiDrawIndirect;
+        features2.features.drawIndirectFirstInstance =
+            supportedFeatures.features.drawIndirectFirstInstance;
     }
     features2.features.shaderFloat64 = canUseShaderFloat64 ? VK_TRUE : VK_FALSE;
     features2.features.shaderInt64 = canUseShaderInt64 ? VK_TRUE : VK_FALSE;
@@ -3096,8 +3099,13 @@ void VulkanDevice::endSingleTimeCommands(VkCommandBuffer cmdBuf) {
     vkFreeCommandBuffers(m_device, m_commandPool, 1, &cmdBuf);
 }
 
-bool VulkanDevice::endSingleTimeCommandsAsync(VkCommandBuffer cmdBuf) {
-    if (cmdBuf == VK_NULL_HANDLE || !m_device || !m_computeQueue) return false;
+bool VulkanDevice::endSingleTimeCommandsAsync(VkCommandBuffer cmdBuf,
+                                              const BufferHandle& stagingToDestroy) {
+    BufferHandle staging = stagingToDestroy;
+    if (cmdBuf == VK_NULL_HANDLE || !m_device || !m_computeQueue) {
+        if (staging.buffer) destroyBuffer(staging);
+        return false;
+    }
     reclaimAsyncCommands(false);
     markOneShotBreadcrumb(m_physicalDevice, m_device, cmdBuf, RT_BREADCRUMB_CALLER());
     vkEndCommandBuffer(cmdBuf);
@@ -3113,15 +3121,37 @@ bool VulkanDevice::endSingleTimeCommandsAsync(VkCommandBuffer cmdBuf) {
         vkQueueSubmit(m_computeQueue, 1, &submitInfo, VK_NULL_HANDLE);
         vkQueueWaitIdle(m_computeQueue);
         vkFreeCommandBuffers(m_device, m_commandPool, 1, &cmdBuf);
+        if (staging.buffer) destroyBuffer(staging);
         return true;
     }
     if (reportVulkanDeviceFailure(vkQueueSubmit(m_computeQueue, 1, &submitInfo, fence),
                                   "endSingleTimeCommandsAsync/vkQueueSubmit") != VK_SUCCESS) {
         vkDestroyFence(m_device, fence, nullptr);
         vkFreeCommandBuffers(m_device, m_commandPool, 1, &cmdBuf);
+        if (staging.buffer) destroyBuffer(staging);
         return false;
     }
-    m_asyncSubmits.push_back({cmdBuf, fence});
+    // ★ Low-power / integrated GPUs: do NOT leave one-shot work in flight.
+    // An AMD Radeon R5 (A10, Vulkan 1.2.170) lost the device on this submit the
+    // moment a fire/smoke burst spawned; the async path is a desktop-GPU
+    // optimisation (it saved a queue wait per material/refit upload) that the
+    // weak driver did not survive. Waiting here restores the old synchronous
+    // contract on those devices only. RAYTROPHI_ASYNC_ONE_SHOT=1 forces async
+    // back on for an A/B run.
+    static const bool s_forceAsync = [] {
+        const char* v = std::getenv("RAYTROPHI_ASYNC_ONE_SHOT");
+        return v && v[0] == '1';
+    }();
+    if (AppRuntime::isLowPowerGpuDetected() && !s_forceAsync) {
+        reportVulkanDeviceFailure(
+            VulkanRT::waitFenceBounded(m_device, fence, "VulkanBackend.cpp:endSingleTimeCommandsAsync(sync)"),
+            "endSingleTimeCommandsAsync/vkWaitForFences");
+        vkDestroyFence(m_device, fence, nullptr);
+        vkFreeCommandBuffers(m_device, m_commandPool, 1, &cmdBuf);
+        if (staging.buffer) destroyBuffer(staging);
+        return true;
+    }
+    m_asyncSubmits.push_back({cmdBuf, fence, staging});
     return true;
 }
 
@@ -3142,6 +3172,9 @@ void VulkanDevice::reclaimAsyncCommands(bool wait) {
         }
         vkDestroyFence(m_device, s.fence, nullptr);
         vkFreeCommandBuffers(m_device, m_commandPool, 1, &s.cmd);
+        if (s.stagingBuf.buffer) {
+            destroyBuffer(s.stagingBuf);
+        }
     }
     m_asyncSubmits.resize(kept);
 }
@@ -6838,7 +6871,11 @@ ImageHandle VulkanDevice::createImage2D(uint32_t width, uint32_t height, VkForma
     // --- 4) Transition to GENERAL layout (for storage image access) ---
     VkCommandBuffer cmd = beginSingleTimeCommands();
     if (cmd != VK_NULL_HANDLE) {
-        transitionImageLayout(cmd, handle.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
+        if (aspectMask == VK_IMAGE_ASPECT_COLOR_BIT) {
+            transitionImageLayout(cmd, handle.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
+        } else {
+            detail::initializeAttachmentLayout(cmd, handle.image, aspectMask);
+        }
         endSingleTimeCommands(cmd);
     } else {
         VK_ERROR() << "[VulkanDevice] Failed to allocate command buffer for image transition." << std::endl;
@@ -15297,8 +15334,9 @@ bool VulkanBackendAdapter::updateTexture2DRegion(int64_t textureID, const void* 
         return false;
     }
 
-    m_device->waitIdle();
-
+    // Faz 4A: Non-blocking single-command-buffer staging upload.
+    // Replaces the legacy m_device->waitIdle() + 3 synchronous submits with
+    // queue-ordered barriers and fence-retired staging buffer cleanup.
     VulkanRT::BufferCreateInfo ci;
     ci.size = static_cast<uint64_t>(regionW) * static_cast<uint64_t>(regionH) * bpp;
     ci.usage = VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_SRC;
@@ -15308,37 +15346,58 @@ bool VulkanBackendAdapter::updateTexture2DRegion(int64_t textureID, const void* 
     if (!staging.buffer) return false;
     m_device->uploadBuffer(staging, data, ci.size);
 
-    VkCommandBuffer cmdPre = m_device->beginSingleTimeCommands();
-    if (cmdPre == VK_NULL_HANDLE) {
+    VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
+    if (cmd == VK_NULL_HANDLE) {
         m_device->destroyBuffer(staging);
         return false;
     }
-    m_device->transitionImageLayout(cmdPre, img.image,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, img.arrayLayer);
-    m_device->endSingleTimeCommands(cmdPre);
 
-    m_device->copyBufferToImageRegion(staging, img, offsetX, offsetY, regionW, regionH, img.arrayLayer);
+    const VkPipelineStageFlags shaderStages = m_device->hasHardwareRT()
+        ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
+        : (VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
 
-    VkCommandBuffer cmdPost = m_device->beginSingleTimeCommands();
-    if (cmdPost == VK_NULL_HANDLE) {
-        m_device->destroyBuffer(staging);
-        return false;
-    }
+    VkImageMemoryBarrier toGeneral{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    toGeneral.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    toGeneral.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    toGeneral.srcAccessMask = 0; // write-after-read execution dependency
+    toGeneral.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    toGeneral.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toGeneral.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toGeneral.image = img.image;
+    toGeneral.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, img.arrayLayer, 1};
+    vkCmdPipelineBarrier(cmd, shaderStages, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 0, nullptr, 0, nullptr, 1, &toGeneral);
+
+    VkBufferImageCopy region{};
+    region.bufferOffset = 0;
+    region.bufferRowLength = 0;
+    region.bufferImageHeight = 0;
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.mipLevel = 0;
+    region.imageSubresource.baseArrayLayer = img.arrayLayer;
+    region.imageSubresource.layerCount = 1;
+    region.imageOffset = {offsetX, offsetY, 0};
+    region.imageExtent = {regionW, regionH, 1};
+    vkCmdCopyBufferToImage(cmd, staging.buffer, img.image,
+                           VK_IMAGE_LAYOUT_GENERAL, 1, &region);
+
     if (img.mipLevels > 1) {
-        // Same mip-chain refresh as updateTexture2DInPlace. The partial-region
-        // copy only touched mip 0 inside the dirty rect, so without this the
-        // upper mip levels keep returning the canvas's initial fill (white
-        // for fresh paint canvases) every time the raster sampler picks a
-        // higher mip — which is exactly what happens once the camera moves
-        // a little further from a high-resolution paint surface.
-        regenerateMipChainAfterPartialUpdate(cmdPost, img);
+        Backend::regenerateMipChainRegion(cmd, img, offsetX, offsetY,
+                                          static_cast<int32_t>(regionW),
+                                          static_cast<int32_t>(regionH));
     } else {
-        m_device->transitionImageLayout(cmdPost, img.image,
-            VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, img.arrayLayer);
+        VkImageMemoryBarrier toRead = toGeneral;
+        toRead.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+        toRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        toRead.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        toRead.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, shaderStages,
+                             0, 0, nullptr, 0, nullptr, 1, &toRead);
     }
-    m_device->endSingleTimeCommands(cmdPost);
 
-    m_device->destroyBuffer(staging);
+    if (!m_device->endSingleTimeCommandsAsync(cmd, staging)) {
+        return false;
+    }
     m_interactiveViewport.dirty = true;
     return true;
 }
@@ -17361,7 +17420,7 @@ void VulkanBackendAdapter::recordCloudRasterPass(VkCommandBuffer cmd, uint32_t w
         (targetsRecreated || m_cloudBoundPreviewSet != m_interactiveViewport.materialPreviewDescSet)) {
         m_cloudShadowBound = false;
         // The material-preview set is shared with frames in flight.
-        drainInteractiveViewportInFlight();
+        drainInteractiveViewportInFlight("cloud_raster");
         VkDescriptorImageInfo ii{m_device->m_cloudRasterOut.sampler, m_device->m_cloudRasterOut.view,
                                  VK_IMAGE_LAYOUT_GENERAL};
         VkWriteDescriptorSet wr{};
@@ -18605,11 +18664,18 @@ void VulkanBackendAdapter::renderInteractiveViewportImpl(void* s, int width, int
     //   yazma, ucustaki bir kare onlari kullaniyorken yapilamaz.
     m_interactiveViewport.materialPreviewBoundMaterialCount =
         m_device ? m_device->m_materialCount : 0u;
+    drainInteractiveViewportInFlight("single_time_raster");
     prepareMaterialPreviewShadowFrame();
     updateMaterialPreviewSceneLightBindings();
     updateMaterialPreviewSdfSurfaceBinding();
     updateMaterialPreviewVolumeBinding();
 
+    if (m_rasterGlobalInstBuf && m_rasterGlobalInstBuf->isReady()) {
+        m_rasterGlobalInstBuf->flushSlot(0u);
+    }
+    if (m_rasterGpuCullActive && m_rasterGpuCull) {
+        m_rasterGpuCull->flushSlot(0u);
+    }
     VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
     if (cmd == VK_NULL_HANDLE) {
         m_interactiveViewport.dirty = true;
@@ -20842,7 +20908,7 @@ void VulkanBackendAdapter::uploadAtmosphereLUT(const AtmosphereLUT* lut) {
     //   goruntuyu cekmekti: bu, "device lost while acquiring a raster frame"
     //   olarak geri donen yoldu. waitIdle burada dogru arac -- bu yol NADIR
     //   (yalnizca compute LUT hatti yoksa) ve tam garanti istiyor.
-    drainInteractiveViewportInFlight();
+    drainInteractiveViewportInFlight("atmosphere_lut_upload");
     m_device->waitIdle();
 
     // Destroy previous LUT images held by device
@@ -20970,7 +21036,7 @@ bool VulkanBackendAdapter::generateAtmosphereLUTGPU(const WorldData* worldData) 
     //   gecisini ucustaki bir okumayla yarisa sokmak tanimsiz davranistir.
     //   Drenaj KARE BASINA degil, LUT YENIDEN URETIMI BASINA odenir (slider
     //   surerken ~15 Hz), yani maliyet sinirli.
-    drainInteractiveViewportInFlight();
+    drainInteractiveViewportInFlight("atmosphere_lut_gpu");
 
     if (!m_device->generateAtmosphereLUTGPU(*worldData)) {
         m_atmosphereLutReady = false;

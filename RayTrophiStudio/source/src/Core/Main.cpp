@@ -9,6 +9,7 @@
 #include "Backend/VulkanRecoveryPolicy.h"
 #include "Viewport/ViewportGpuWorkPolicy.h"
 #include "Game/GameRuntime.h"
+#include "Game/DynamicTextures.h"
 #include "Viewport/ViewportPresentationStats.h"
 #include "PostProcess/PostService.h"
 #include <OpenImageDenoise/oidn.h>
@@ -4253,7 +4254,7 @@ int main(int argc, char* argv[]) try {
                     ray_renderer.updateBackendMaterial(scene, material_id);
                 }
             }
-            if (wetPublished) {
+            if (Game::publishStudioDynamicTextures(scene, ray_renderer) || wetPublished) {
                 start_render = true;
                 auto* resetBackend = AppRuntime::studioPlayPaintActive() ? wetViewport : g_backend.get();
                 if (resetBackend) resetBackend->resetAccumulation();

@@ -1,5 +1,8 @@
 #include "UI/GameDesignUI.h"
 #include "UI/GameIdentityUI.h"
+#include "UI/GameObjectivesUI.h"
+#include "UI/GameHazardsUI.h"
+#include "UI/GameStateUI.h"
 
 #include "AnimationController.h"
 #include "Api/RtApiMaterial.h"
@@ -20,6 +23,7 @@
 #include "UI/AuthoringKit.h"
 #include "UI/FirstPersonEffectsUI.h"
 #include "UI/TransientVfxUI.h"
+#include "UI/ViewModelAnimUI.h"
 #include "UI/GameToolsUI.h"
 #include "UI/ModuleInspectorUI.h"
 #include "UIContext.h"
@@ -791,6 +795,7 @@ void drawPlayerController(const std::string &selected_object) {
         "%.2f",
         {.tooltip = "Obstruction at or above this refuses firing "
                     "(character.fire_blocked, other = clearance); above 1 = never"});
+    drawViewModelAnimation(vm);
     drawFirstPersonEffects(fp, selected_object);
     UI::Authoring::endAdvanced();
   }
@@ -918,6 +923,7 @@ void drawPlayerController(const std::string &selected_object) {
     UI::Authoring::floatRow("aim_look", "Aim look scale", &draft.aim.look_scale,
                             0.01f, 0.05f, 2.0f, "%.2f",
                             {.tooltip = "Look sensitivity multiplier while aiming"});
+    drawAimDepthOfField(draft.aim.dof);
     UI::Authoring::endAdvanced();
   }
 
@@ -2571,8 +2577,20 @@ void drawSection(const std::string &selected_object) {
   drawGamePools(selected_object);
   ImGui::PopID();
 
+  ImGui::PushID("game-hazards-authoring");
+  GameHazardsUI::draw(selected_object);
+  ImGui::PopID();
+
   ImGui::PushID("game-identity-authoring");
   GameIdentityUI::draw();
+  ImGui::PopID();
+
+  ImGui::PushID("game-objectives-authoring");
+  GameObjectivesUI::draw();
+  ImGui::PopID();
+
+  ImGui::PushID("game-state-authoring");
+  GameStateUI::draw();
   ImGui::PopID();
 
   std::vector<std::string> enabled_modules;

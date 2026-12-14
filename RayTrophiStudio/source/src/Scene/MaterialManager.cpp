@@ -50,7 +50,11 @@ static void collectTextureRequest(const json& propertyJson,
                                   const std::string& sceneDir,
                                   TextureType texType,
                                   std::unordered_map<std::string, TextureLoadRequest>& requests) {
-    if (!propertyJson.is_object() || !propertyJson.contains("texture")) {
+    // A non-string "texture" (null, object, number - e.g. a hand/agent-edited
+    // .rtp) must not reach get<std::string>(): with JSON exceptions disabled
+    // that aborts the whole process during project load.
+    if (!propertyJson.is_object() || !propertyJson.contains("texture") ||
+        !propertyJson["texture"].is_string()) {
         return;
     }
 
@@ -241,7 +245,7 @@ static void deserializeProperty(MaterialProperty& prop, const json& j, const std
     prop.alpha = j.value("alpha", 1.0f);
     
     // Load texture if specified
-    if (j.contains("texture") && !j["texture"].get<std::string>().empty()) {
+    if (j.contains("texture") && j["texture"].is_string() && !j["texture"].get<std::string>().empty()) {
         std::string texPath = j["texture"].get<std::string>();
         const std::string cacheKey = makeTextureCacheKey(texPath, texType);
 

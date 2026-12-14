@@ -92,6 +92,8 @@
 #include "RtPythonPaintWet.h"
 #include "RtPythonBodyPose.h"
 #include "RtPythonPhysicalAnimation.h"
+#include "RtPythonBoneAttachment.h"
+#include "RtPythonStreaming.h"
 #include "RtPythonExternalBody.h"
 #include "RtPythonGame.h"
 #include "RtPythonKinematicCollider.h"
@@ -1317,6 +1319,11 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["effective_speed"] = w.effective_speed;
         d["effective_strength"] = w.effective_strength;
         d["effective_direction"] = vec3ToPython(w.effective_direction);
+        d["local_shadow_invalidation"] = w.local_shadow_invalidation;
+        d["local_shadow_invalidation_source"] = w.local_shadow_invalidation_source;
+        d["lod_distance"] = w.lod_distance;
+        d["lod_fade"] = w.lod_fade;
+        d["lod_min_screen_size"] = w.lod_min_screen_size;
         return d;
     }, py::arg("group"));
     scatter.def("set_wind", [](const std::string& group, const py::kwargs& kwargs) {
@@ -1332,10 +1339,84 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         readFloat("turbulence", patch.turbulence);
         readFloat("wave_size", patch.wave_size);
         if (kwargs.contains("direction")) patch.direction = vec3FromPython(kwargs["direction"]);
+        if (kwargs.contains("local_shadow_invalidation"))
+            patch.local_shadow_invalidation = py::cast<std::string>(kwargs["local_shadow_invalidation"]);
+        if (kwargs.contains("lod_distance")) patch.lod_distance = py::cast<float>(kwargs["lod_distance"]);
+        if (kwargs.contains("lod_fade")) patch.lod_fade = py::cast<float>(kwargs["lod_fade"]);
+        if (kwargs.contains("lod_min_screen_size"))
+            patch.lod_min_screen_size = py::cast<float>(kwargs["lod_min_screen_size"]);
         requireResult(rtapi::setScatterWind(group, patch));
     }, py::arg("group"),
        "Keywords: enabled, inherit_atmosphere, speed, strength, turbulence, wave_size, "
-       "direction. Omitted keys are left alone.");
+       "direction, local_shadow_invalidation ('auto'|'rigid'|'static'), lod_distance, lod_fade, lod_min_screen_size (wind LOD; 0 disables a gate). Omitted keys are left alone.");
+
+    scatter.def("get_lod", [](const std::string& group) {
+        rtapi::ScatterLodInfo l;
+        requireResult(rtapi::getScatterLod(group, l));
+        py::dict d;
+        d["mode"] = l.mode;
+        d["foliage"] = l.foliage;
+        d["lod1_px"] = l.lod1_px;
+        d["lod2_px"] = l.lod2_px;
+        d["proxy_px"] = l.proxy_px;
+        d["cull_px"] = l.cull_px;
+        d["lod1_keep"] = l.lod1_keep;
+        d["lod2_keep"] = l.lod2_keep;
+        d["effective_enabled"] = l.effective_enabled;
+        d["effective_lod1_px"] = l.effective_lod1_px;
+        d["effective_lod2_px"] = l.effective_lod2_px;
+        d["effective_proxy_px"] = l.effective_proxy_px;
+        d["effective_cull_px"] = l.effective_cull_px;
+        d["effective_lod1_keep"] = l.effective_lod1_keep;
+        d["effective_lod2_keep"] = l.effective_lod2_keep;
+        return d;
+    }, py::arg("group"));
+    scatter.def("set_lod", [](const std::string& group, const py::kwargs& kwargs) -> int {
+        rtapi::ScatterLodPatch patch;
+        if (kwargs.contains("mode")) patch.mode = py::cast<std::string>(kwargs["mode"]);
+        const auto readFloat = [&](const char* key, std::optional<float>& slot) {
+            if (kwargs.contains(key)) slot = py::cast<float>(kwargs[key]);
+        };
+        readFloat("lod1_px", patch.lod1_px);
+        readFloat("lod2_px", patch.lod2_px);
+        readFloat("proxy_px", patch.proxy_px);
+        readFloat("cull_px", patch.cull_px);
+        readFloat("lod1_keep", patch.lod1_keep);
+        readFloat("lod2_keep", patch.lod2_keep);
+        int changed = 0;
+        requireResult(rtapi::setScatterLod(group, patch, changed));
+        return changed;
+    }, py::arg("group"),
+       "Scatter LOD chain. group '*' = every non-transient group. Keywords: mode "
+       "('auto'|'custom'|'off'), lod1_px, lod2_px, proxy_px, cull_px (projected diameter in px, "
+       "0 = level off), lod1_keep, lod2_keep (area/triangle fraction, rebuilds LOD meshes). "
+       "Returns the number of groups changed.");
+
+    scatter.def("get_shadow", [](const std::string& group) {
+        rtapi::ScatterShadowInfo s;
+        requireResult(rtapi::getScatterShadow(group, s));
+        py::dict d;
+        d["mode"] = s.mode;
+        d["foliage"] = s.foliage;
+        d["distance_m"] = s.distance_m;
+        d["lod_bias"] = s.lod_bias;
+        d["effective_mode"] = s.effective_mode;
+        d["effective_distance_m"] = s.effective_distance_m;
+        d["effective_lod_bias"] = s.effective_lod_bias;
+        return d;
+    }, py::arg("group"));
+    scatter.def("set_shadow", [](const std::string& group, const py::kwargs& kwargs) -> int {
+        rtapi::ScatterShadowPatch patch;
+        if (kwargs.contains("mode")) patch.mode = py::cast<std::string>(kwargs["mode"]);
+        if (kwargs.contains("distance_m")) patch.distance_m = py::cast<float>(kwargs["distance_m"]);
+        if (kwargs.contains("lod_bias")) patch.lod_bias = py::cast<int>(kwargs["lod_bias"]);
+        int changed = 0;
+        requireResult(rtapi::setScatterShadow(group, patch, changed));
+        return changed;
+    }, py::arg("group"),
+       "Scatter per-group shadow policy. group '*' = every non-transient group. Keywords: mode "
+       "('auto'|'none'|'near'|'all'), distance_m ([0, 10000]), lod_bias ([0, 2]). "
+       "Returns the number of groups changed.");
 
     scatter.def("fill", [](const std::string& group) -> int {
         int spawned = 0;
@@ -1357,7 +1438,20 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     py::module_ debris = module.def_submodule("debris", "Budgeted ash and small debris LOD");
     rtpy::registerDebrisBindings(debris);
     rtpy::registerMassTransferBindings(module);
-    physics.def("get", [](const std::string& object_name) -> py::dict {
+    // Collider fit block shared by physics.get / add_body / set_collider_fit.
+    auto addColliderFit = [](py::dict& d, const rtapi::PhysicsBodyInfo& info) {
+        d["collider_fit"] = info.collider_fit;
+        d["collider_center"] = vec3ToPython(info.collider_center);
+        d["collider_half_extents"] = vec3ToPython(info.collider_half_extents);
+        d["resolved_valid"] = info.resolved_valid;
+        if (info.resolved_valid) {
+            d["resolved_center"] = vec3ToPython(info.resolved_center);
+            d["resolved_half_extents"] = vec3ToPython(info.resolved_half_extents);
+            d["resolved_aabb_min"] = vec3ToPython(info.resolved_aabb_min);
+            d["resolved_aabb_max"] = vec3ToPython(info.resolved_aabb_max);
+        }
+    };
+    physics.def("get", [addColliderFit](const std::string& object_name) -> py::dict {
         rtapi::PhysicsBodyInfo info;
         requireResult(rtapi::getPhysicsBody(object_name, info));
         py::dict d;
@@ -1376,15 +1470,48 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["soft_stiffness"] = info.soft_stiffness;
         d["soft_pressure"] = info.soft_pressure;
         d["soft_damping"] = info.soft_damping;
+        addColliderFit(d, info);
         return d;
     }, py::arg("object_name"));
 
-    physics.def("add_body", [](const std::string& object_name, const std::string& kind, const std::string& motion_type,
+    physics.def("set_collider_fit", [addColliderFit](const std::string& object_name, const py::object& collider_fit,
+                                                     const py::object& collider_center,
+                                                     const py::object& collider_half_extents) -> py::dict {
+        std::string fit_val; const std::string* p_fit = nullptr;
+        if (!collider_fit.is_none()) { fit_val = py::cast<std::string>(collider_fit); p_fit = &fit_val; }
+        Vec3 center_val(0.0f, 0.0f, 0.0f); const Vec3* p_center = nullptr;
+        if (!collider_center.is_none()) { center_val = vec3FromPython(py::cast<py::tuple>(collider_center)); p_center = &center_val; }
+        Vec3 half_val(0.5f, 0.5f, 0.5f); const Vec3* p_half = nullptr;
+        if (!collider_half_extents.is_none()) { half_val = vec3FromPython(py::cast<py::tuple>(collider_half_extents)); p_half = &half_val; }
+        if (!p_fit && !p_center && !p_half)
+            throw std::runtime_error("set_collider_fit needs collider_fit, collider_center or collider_half_extents");
+        rtapi::PhysicsBodyInfo info;
+        requireResult(rtapi::setPhysicsColliderFit(object_name, p_fit, p_center, p_half, info));
+        py::dict d;
+        d["object_name"] = info.object_name;
+        d["shape"] = info.shape;
+        addColliderFit(d, info);
+        return d;
+    }, py::arg("object_name"), py::arg("collider_fit") = py::none(),
+       py::arg("collider_center") = py::none(), py::arg("collider_half_extents") = py::none());
+
+    physics.def("add_body", [addColliderFit](const std::string& object_name, const std::string& kind, const std::string& motion_type,
                                const std::string& shape, float mass,
-                               const std::string& render_writeback) -> py::dict {
+                               const std::string& render_writeback,
+                               const py::object& collider_fit, const py::object& collider_center,
+                               const py::object& collider_half_extents) -> py::dict {
         rtapi::PhysicsBodyInfo info;
         requireResult(rtapi::addPhysicsBody(object_name, kind, motion_type, shape, mass, info,
                                             render_writeback));
+        if (!collider_fit.is_none() || !collider_center.is_none() || !collider_half_extents.is_none()) {
+            std::string fit_val; const std::string* p_fit = nullptr;
+            if (!collider_fit.is_none()) { fit_val = py::cast<std::string>(collider_fit); p_fit = &fit_val; }
+            Vec3 center_val(0.0f, 0.0f, 0.0f); const Vec3* p_center = nullptr;
+            if (!collider_center.is_none()) { center_val = vec3FromPython(py::cast<py::tuple>(collider_center)); p_center = &center_val; }
+            Vec3 half_val(0.5f, 0.5f, 0.5f); const Vec3* p_half = nullptr;
+            if (!collider_half_extents.is_none()) { half_val = vec3FromPython(py::cast<py::tuple>(collider_half_extents)); p_half = &half_val; }
+            requireResult(rtapi::setPhysicsColliderFit(object_name, p_fit, p_center, p_half, info));
+        }
         py::dict d;
         d["object_name"] = info.object_name;
         d["kind"] = info.kind;
@@ -1398,9 +1525,12 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["linear_damping"] = info.linear_damping;
         d["angular_damping"] = info.angular_damping;
         d["gravity_scale"] = info.gravity_scale;
+        addColliderFit(d, info);
         return d;
     }, py::arg("object_name"), py::arg("kind") = "rigid", py::arg("motion_type") = "dynamic",
-       py::arg("shape") = "box", py::arg("mass") = 1.0f, py::arg("render_writeback") = "bake");
+       py::arg("shape") = "box", py::arg("mass") = 1.0f, py::arg("render_writeback") = "bake",
+       py::arg("collider_fit") = py::none(), py::arg("collider_center") = py::none(),
+       py::arg("collider_half_extents") = py::none());
 
     physics.def("remove_body", [](const std::string& object_name) {
         requireResult(rtapi::removePhysicsBody(object_name));
@@ -5241,6 +5371,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     py::module_ anim = module.def_submodule("anim", "Keyframe animation (transform tracks)");
     registerClipBindingPython(anim);
     rtpy::registerPhysicalAnimationBindings(anim);
+    rtpy::registerBoneAttachmentBindings(anim);
     anim.def("insert_key", [](const std::string& object_name, const std::string& channel,
                               int frame, const py::handle& value) {
         requireResult(rtapi::insertKeyframe(object_name, channel, frame, vec3FromPython(value)));
@@ -7365,6 +7496,18 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["slot_waits"] = t.slot_waits;
         d["blocking_seeds"] = t.blocking_seeds;
         d["resource_drains"] = t.resource_drains;
+        d["resource_drain_wait_ms"] = t.resource_drain_wait_ms;
+        d["last_frame_drain_wait_ms"] = t.last_frame_drain_wait_ms;
+        d["last_drain_reason"] = t.last_drain_reason;
+        d["last_frame_instance_uploads"] = t.last_frame_instance_uploads;
+        d["last_frame_instance_upload_bytes"] = t.last_frame_instance_upload_bytes;
+        d["shadow_views_total"] = t.shadow_views_total;
+        d["shadow_views_dirty"] = t.shadow_views_dirty;
+        d["shadow_views_cached"] = t.shadow_views_cached;
+        d["shadow_draw_calls"] = t.shadow_draw_calls;
+        d["shadow_triangles"] = t.shadow_triangles;
+        d["shadow_culled_lights"] = t.shadow_culled_lights;
+        d["shadow_irrelevant_lights"] = t.shadow_irrelevant_lights;
         d["present_latency_frames"] = t.present_latency_frames;
         d["global_instance_buffer"] = t.global_instance_buffer;
         d["gpu_culling"] = t.gpu_culling;
@@ -7377,6 +7520,11 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["proxy_triangles"] = t.proxy_triangles;
         d["full_instances"] = t.full_instances;
         d["proxy_instances"] = t.proxy_instances;
+        d["lod_triangles"] = t.lod_triangles;
+        d["lod_instances"] = t.lod_instances;
+        d["lod_culled_instances"] = t.lod_culled_instances;
+        d["hiz_occlusion"] = t.hiz_occlusion;
+        d["occluded_instances"] = t.occluded_instances;
         d["scatter_triangle_target"] = t.scatter_triangle_target;
         return d;
     }, "Raster/Realtime viewport frame presentation telemetry. 'available' "
@@ -7655,6 +7803,65 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["frame_gpu_p95_ms"] = t.frame_gpu_p95_ms;
         d["window_wall_ms"] = t.window_wall_ms;
         d["stages"] = stages;
+        {
+            py::list shadowLights;
+            const RayFusion::ShadowDirtyReasonStats invalidationStats = RayFusion::shadowDirtyReasons();
+            for (const auto& l : t.shadow_lights) {
+                py::dict e;
+                py::list invalidatedBy;
+                for (const auto& entry : invalidationStats.invalidatedBy) {
+                    if (entry.lightIndex != static_cast<std::uint32_t>(l.light_index)) continue;
+                    for (const auto& [key, count] : entry.casters) {
+                        py::dict c; c["mesh_key"] = key; c["frames"] = count; invalidatedBy.append(c);
+                    }
+                }
+                e["invalidated_by"] = invalidatedBy;
+                e["light_index"] = l.light_index;
+                e["type"] = l.type;
+                e["faces"] = l.faces;
+                e["dirty_faces"] = l.dirty_faces;
+                e["cached_faces"] = l.cached_faces;
+                e["draw_calls"] = l.draw_calls;
+                e["triangles"] = l.triangles;
+                e["far_z"] = l.far_z;
+                e["culled_by_camera"] = l.culled_by_camera;
+                e["influence_range"] = l.influence_range;
+                e["influence_box"] = l.influence_box;
+                e["relevant"] = l.relevant;
+                e["skipped_irrelevant"] = l.skipped_irrelevant;
+                e["scatter_instances"] = RayFusion::shadowLightScatterInstances(
+                    invalidationStats, static_cast<std::uint32_t>(l.light_index));
+                shadowLights.append(e);
+            }
+            d["shadow_lights"] = shadowLights;
+            d["shadow_irrelevant_lights"] = t.shadow_irrelevant_lights;
+            // Cumulative redraw reasons (Viewport/ShadowDirtyReasons.h).
+            const RayFusion::ShadowDirtyReasonStats r = RayFusion::shadowDirtyReasons();
+            auto counts = [](const RayFusion::ShadowDirtyReasonCounts& c) {
+                py::dict x;
+                x["dirty_views"] = c.dirtyViews; x["fresh"] = c.fresh;
+                x["view_matrix"] = c.viewMatrix; x["base"] = c.base;
+                x["caster_set"] = c.casterSet; x["caster_content"] = c.casterContent;
+                x["camera_dependent"] = c.cameraDependent; x["scatter_cull"] = c.scatterCull;
+                x["spheres"] = c.spheres; x["none"] = c.none;
+                return x;
+            };
+            py::dict reasons;
+            reasons["cumulative"] = true;
+            reasons["frames"] = r.frames;
+            reasons["all"] = counts(r.all);
+            reasons["directional"] = counts(r.directional);
+            reasons["cascades"] = RayFusion::shadowCascadeRows<py::list, py::dict>(r);
+            reasons["materials_hash_changes"] = r.materialsHashChanges;
+            reasons["geometry_generation_changes"] = r.geometryGenerationChanges;
+            reasons["desc_set_changes"] = r.descSetChanges;
+            py::list changed;
+            for (const auto& [key, count] : r.changedCasters) {
+                py::dict e; e["mesh_key"] = key; e["frames"] = count; changed.append(e);
+            }
+            reasons["changed_casters"] = changed;
+            d["shadow_dirty_reasons"] = reasons;
+        }
         d["applied"] = applied;
         d["warnings"] = t.warnings;
         return d;
@@ -7663,6 +7870,46 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
        "viewport renders only when marked dirty, so a still camera measures "
        "nothing and says so in 'warnings'. 'applied' is what the measured frames "
        "ACTUALLY did, not what a panel requested.");
+
+    viewport.def("light_relevance", []() {
+        const rtapi::LightRelevanceInfo r = rtapi::lightRelevance();
+        py::dict d;
+        d["known"] = r.known;
+        d["last_mask"] = r.last_mask;
+        d["relevant_mask"] = r.relevant_mask;
+        d["light_count"] = r.light_count;
+        d["readbacks"] = r.readbacks;
+        d["hold_readbacks"] = r.hold_readbacks;
+        py::list lights;
+        for (const auto& l : r.lights) {
+            py::dict e;
+            e["gpu_index"] = l.gpu_index;
+            e["scene_index"] = l.scene_index;
+            e["name"] = l.name;
+            e["type"] = l.type;
+            e["relevant"] = l.relevant;
+            e["seen_last"] = l.seen_last;
+            lights.append(e);
+        }
+        d["lights"] = lights;
+        const RayFusion::PreviewLightClusterStats c = RayFusion::previewLightClusterStats();
+        py::dict cl;
+        cl["uploaded"] = c.uploaded;
+        cl["uploads"] = c.uploads;
+        cl["grid"] = py::make_tuple(RayFusion::kPreviewLightClusterX,
+                                    RayFusion::kPreviewLightClusterY,
+                                    RayFusion::kPreviewLightClusterZ);
+        cl["global_mask"] = c.globalMask;
+        cl["bounded_lights"] = c.boundedLights;
+        cl["occupied_clusters"] = c.occupiedClusters;
+        cl["max_lights_per_cluster"] = c.maxLightsPerCluster;
+        cl["mean_lights_per_occupied"] = c.meanLightsPerOccupied;
+        d["clusters"] = cl;
+        return d;
+    }, "Raster visible-relevance mask per uploaded light, plus the clustered "
+       "light mask statistics (clusters). gpu_index = position "
+       "among visible scene lights in scene order (max 32). known=false means "
+       "every light counts as relevant (no readback yet).");
 
     viewport.def("reset_frame_timings", []() {
         requireResult(rtapi::resetRasterTimings());
@@ -7684,6 +7931,22 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     viewport.def("raster_depth_prepass", []() {
         return rasterDepthPrepassDictionary<py::dict>();
     }, "Current request and last recorded frame: effective, forced_by_rt_shadow, observed.");
+
+    viewport.def("set_hiz_occlusion", [](bool enabled) {
+        requireResult(rtapi::setRasterHiZOcclusion(enabled));
+    }, py::arg("enabled"),
+       "Enable/disable previous-frame Hi-Z occlusion culling in raster_cull.comp.");
+
+    viewport.def("hiz_occlusion", []() {
+        const auto t = rtapi::viewportFrameTelemetry();
+        py::dict d;
+        d["enabled"] = rtapi::rasterHiZOcclusion();
+        d["active"] = t.hiz_occlusion;
+        d["occluded_instances"] = t.occluded_instances;
+        return d;
+    }, "Hi-Z occlusion culling request, active status, and occluded instance count.");
+
+    rtpy::registerStreamingBindings(viewport);
 
     viewport.def("set_raster_gpu_instancing", [](bool enabled) {
         requireResult(rtapi::setRasterGpuInstancing(enabled));

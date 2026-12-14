@@ -85,6 +85,21 @@ inline bool supportsMethod(const std::string &method) {
          // (workshop measured 13.4 ms without, 6.3 ms with).
          method == "viewport.raster_depth_prepass" ||
          method == "viewport.set_raster_depth_prepass" ||
+         method == "viewport.hiz_occlusion" ||
+         method == "viewport.set_hiz_occlusion" ||
+         method == "viewport.streaming_status" ||
+         method == "viewport.configure_streaming" ||
+         method == "viewport.meshlet_stats" ||
+         method == "viewport.gpu_wind" ||
+         method == "viewport.set_gpu_wind" ||
+         method == "viewport.mega_buffer_stats" ||
+         method == "viewport.mega_buffer_upload" ||
+         method == "viewport.set_mega_buffer_live" ||
+         method == "viewport.mega_buffer_sync_scene" ||
+         method == "viewport.texture_streaming_status" ||
+         method == "viewport.configure_texture_streaming" ||
+         method == "viewport.vis_buffer_stats" ||
+         method == "viewport.set_vis_buffer" ||
          // Shading cost levers for on-device A/B (PLAYER_ANDROID_PERF_PLAN):
          // without them every hypothesis on the tablet cost one APK round.
          // Quality sets the BRDF tier, PCF taps and the shadowed-light budget;
@@ -93,6 +108,8 @@ inline bool supportsMethod(const std::string &method) {
          // intensity of 0 really removes a light from the frame.
          // viewport.set_shading stays out: Solid/Matcap are not built here.
          method == "viewport.quality" || method == "viewport.set_quality" ||
+         method == "scatter.get_lod" || method == "scatter.set_lod" ||
+         method == "scatter.get_shadow" || method == "scatter.set_shadow" ||
          method == "viewport.preview_lighting" ||
          method == "viewport.set_preview_lighting" ||
          method == "viewport.taa" || method == "viewport.set_taa" ||
@@ -112,6 +129,8 @@ inline bool supportsMethod(const std::string &method) {
          method == "lights.get" || method == "lights.set_intensity" ||
          method == "lights.set_cast_shadows" ||
          method == "lights.set_distance_falloff" ||
+         method == "lights.set_influence" ||
+         method == "viewport.light_relevance" ||
          // Scene audio state (read-only): the Player ticks audio on its game
          // clock.
          method == "audio.status" || method == "audio.list" ||
@@ -173,6 +192,10 @@ inline bool supportsMethod(const std::string &method) {
          method == "anim.physical.impact" ||
          method == "anim.physical.status" ||
          method == "anim.physical.reset" ||
+         method == "anim.attach_to_bone" ||
+         method == "anim.detach_from_bone" ||
+         method == "anim.list_bone_attachments" ||
+         method == "anim.clear_bone_attachments" ||
          // Runtime physics (Jolt world is shared with the Player game runtime).
          method == "physics.list_constraints" || method == "physics.raycast" ||
          method == "physics.overlap_sphere" ||
@@ -187,6 +210,8 @@ inline bool supportsMethod(const std::string &method) {
          method == "physics.apply_fracture_impulse" || method == "game.pools" ||
          method == "game.combat" || method == "game.hazards" ||
          method == "game.dynamic_textures" ||
+         method == "game.input_record" || method == "game.state" ||
+         method == "game.objectives" ||
          method.rfind("physics.collider.proxy_set.", 0) == 0 ||
          method == "physics.collider.proxy.set" ||
          method == "physics.collider.proxy.delete";

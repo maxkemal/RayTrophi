@@ -572,6 +572,23 @@ bool hazardSetEnabled(const std::string &id, bool enabled, std::string &error) {
     return true;
 }
 
+nlohmann::json hazardsAuthored() {
+    nlohmann::json arr = nlohmann::json::array();
+    for (const auto &zone : state().zones) {
+        arr.push_back(serializeAuthoredZone(zone));
+    }
+    return arr;
+}
+
+bool setHazardsAuthored(const nlohmann::json &zones, std::string &error) {
+    std::vector<HazardZone> staged;
+    if (!parseHazardsArray(zones, staged, error)) {
+        return false;
+    }
+    state().zones = std::move(staged);
+    return true;
+}
+
 void hazardsReset() {
     for (auto &zone : state().zones) {
         zone.enabled = zone.authored_enabled;

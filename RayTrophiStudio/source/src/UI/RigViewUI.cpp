@@ -6,6 +6,7 @@
 #include "Api/RtApiRig.h"
 #include "imgui.h"
 #include "UI/ClipBindingUI.h"
+#include "UI/BoneAttachmentUI.h"
 namespace RigUI {
 void drawBoneTree(UIContext& ctx, const SceneData::ImportedModelContext& model, int index) {
     if (index < 0 || static_cast<size_t>(index) >= model.skeletonNodes.size()) return;
@@ -24,6 +25,7 @@ void drawModelControls(UIContext& ctx, const SceneData::ImportedModelContext& mo
     bool visible = ctx.scene.rigView.visible;
     if (ImGui::Checkbox("Skeleton overlay", &visible)) rtapi::setRigOverlayVisible(visible);
     drawClipBinding(ctx, model.importName);
+    drawBoneAttachments(ctx, model.importName);
     RigAuthoring::BoneView b;
     if (!RigAuthoring::selectedBone(ctx.scene, b) || b.character != model.importName) return;
     ImGui::TextWrapped("Active: %s", b.name.c_str());

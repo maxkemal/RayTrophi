@@ -313,6 +313,21 @@ Result getTextureStreamingStatus(TextureStreamingStatusInfo& out);
 Result configureTextureStreaming(const TextureStreamingConfigPatch& patch,
                                  TextureStreamingStatusInfo& out);
 
+// Faz 4B: 64-bit (meshletId, triId) Visibility Buffer + zero-overdraw resolve.
+struct VisBufferStatsInfo {
+    bool        ready         = false;
+    bool        active        = false;
+    std::string mode          = "off";
+    uint32_t    width         = 0;
+    uint32_t    height        = 0;
+    uint32_t    pixels_shaded = 0;
+    uint32_t    lod0_pixels   = 0;
+    uint32_t    lod1_pixels   = 0;
+    float       coverage_pct  = 0.0f;
+};
+Result getVisBufferStats(VisBufferStatsInfo& out);
+Result setVisBufferMode(const std::string& mode, VisBufferStatsInfo& out);
+
 // Same-frame directional RT hard shadows with alpha cutouts; cascades are the fallback.
 struct RtShadowInfo {
     bool supported = false;   // cihaz ray query destekliyor mu

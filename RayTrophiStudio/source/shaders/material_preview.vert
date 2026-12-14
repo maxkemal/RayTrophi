@@ -1,4 +1,6 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "foliage_wind.glsl"
 
 // Per-vertex attributes
 layout(location = 0) in vec3 inPosition;
@@ -66,8 +68,12 @@ void main() {
     modelCol1.w = 0.0;
     vec4 modelCol2 = inModelCol2;
     modelCol2.w = 0.0;
-    mat4 model = mat4(modelCol0, modelCol1, modelCol2, inModelCol3);
-    vec4 worldPos = model * vec4(inPosition, 1.0);
+    vec4 modelCol3 = inModelCol3;
+    float packedWind = modelCol3.w;
+    modelCol3.w = 1.0;
+    mat4 model = mat4(modelCol0, modelCol1, modelCol2, modelCol3);
+    vec3 windPos = applyFoliageWind(inPosition, modelCol3.xyz, packedWind);
+    vec4 worldPos = model * vec4(windPos, 1.0);
     gl_Position = pc.viewProj * worldPos;
     if (inModelCol1.w > 0.5) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // outside the clip volume: dropped
@@ -78,14 +84,18 @@ void main() {
     previous1.w = 0.0;
     vec4 previous2 = inPreviousModel2;
     previous2.w = 0.0;
-    mat4 previousModel = mat4(previous0, previous1, previous2, inPreviousModel3);
+    vec4 previous3 = inPreviousModel3;
+    float prevPackedWind = previous3.w;
+    previous3.w = 1.0;
+    mat4 previousModel = mat4(previous0, previous1, previous2, previous3);
 #ifdef RT_SKINNED_MOTION
     vec3 previousPosition = inPreviousPosition;
 #else
     vec3 previousPosition = inPosition;
 #endif
+    vec3 prevWindPos = applyFoliageWind(previousPosition, previous3.xyz, prevPackedWind);
     vPreviousClip = (pc.cameraPos.w > 0.5 && rayFusionFrame.motionMeta.x > 0.5)
-        ? (rayFusionFrame.prevViewProj * previousModel * vec4(previousPosition, 1.0))
+        ? (rayFusionFrame.prevViewProj * (previousModel * vec4(prevWindPos, 1.0)))
         : vec4(0.0);
     vCurrentClip = rayFusionFrame.curViewProj * worldPos;
 

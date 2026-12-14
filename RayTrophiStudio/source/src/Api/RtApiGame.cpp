@@ -10,9 +10,11 @@
 #include "Game/GameBlackboard.h"
 #include "Game/GameCombat.h"
 #include "Game/GameComponents.h"
+#include "Game/GameDebugState.h"
 #include "Game/GameModule.h"
 #include "Game/GameNavigation.h"
 #include "Game/GameNpc.h"
+#include "Game/GameNpcPerception.h"
 #include "Game/GameRl.h"
 #include "Game/GameRulesV2.h"
 #include "Game/GameRuntime.h"
@@ -27,9 +29,9 @@
 #include "Game/GameDesign.h"
 #include "Game/GameDesignEditCommand.h"
 #include "Game/GameIdentity.h"
+#include "Api/RtApiFluid.h"
 #ifndef RT_PLAYER
 #include "../Physics/Jolt/JoltWorld.h"
-#include "Api/RtApiFluid.h"
 #include "ProjectManager.h"
 #include "Template/TemplateUiStateAdapter.h"
 #endif
@@ -592,8 +594,13 @@ Result gameDebugOverlay(const nlohmann::json& config, nlohmann::json& output) {
         return Result::success();
     }
     auto next = debugOverlaySettings;
+    nlohmann::json game_debug_config = nlohmann::json::object();
     for (auto it = config.begin(); it != config.end(); ++it) {
         const auto& key = it.key();
+        if (key == "enabled" || key == "layers" || key == "watch") {
+            game_debug_config[key] = it.value(); // owned by Game/GameDebugState.h
+            continue;
+        }
         if (!it.value().is_boolean()) {
             return Result::fail("debug overlay setting must be boolean: " + key);
         }
@@ -610,8 +617,18 @@ Result gameDebugOverlay(const nlohmann::json& config, nlohmann::json& output) {
             return Result::fail("unknown debug overlay setting: " + key);
         }
     }
+    {
+        std::string state_error;
+        if (!Game::debugStateApply(game_debug_config, state_error)) {
+            return Result::fail(state_error);
+        }
+    }
     output = {{"colliders", next.colliders}, {"triggers", next.triggers},
               {"domains", next.domains}, {"paths", next.paths}};
+    const nlohmann::json game_debug_status = Game::debugStateStatus();
+    for (auto it = game_debug_status.begin(); it != game_debug_status.end(); ++it) {
+        output[it.key()] = it.value();
+    }
     debugOverlaySettings = next;
     return Result::success();
 #endif
@@ -1438,6 +1455,13 @@ Result gameNpcCommand(const std::string &operation, const nlohmann::json &config
                 ? config["entity"].get<std::string>()
                 : std::string();
         output = Game::npcStatusJson(filter);
+        return Result::success();
+    }
+    if (operation == "emit_sound") {
+        std::string error;
+        if (!Game::emitNpcSoundFromJson(config, Game::runtimeClockSeconds(), output, error)) {
+            return Result::fail(error);
+        }
         return Result::success();
     }
     if (!config.contains("entity") || !config["entity"].is_string() ||

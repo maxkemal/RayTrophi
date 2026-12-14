@@ -68,6 +68,8 @@ class Texture;
 
 #include "Viewport/RasterInstanceUpload.h"
 #include "Viewport/RasterGpuCull.h"
+#include "Viewport/RasterHiZPyramid.h"
+#include "Viewport/MeshletMegaBuffer.h"
 #include "Viewport/RasterGpuTimers.h"
 #include "Viewport/RasterStageTimings.h"
 #include "Viewport/RasterMaterialVisibility.h"
@@ -1075,7 +1077,8 @@ public:
      * Only for work that orders itself with barriers against the single queue
      * (GPU wet paint publish, 2026-11-18): nothing here waits for it.
      */
-    bool endSingleTimeCommandsAsync(VkCommandBuffer cmdBuf);
+    bool endSingleTimeCommandsAsync(VkCommandBuffer cmdBuf,
+                                    const BufferHandle& stagingToDestroy = BufferHandle{});
     void reclaimAsyncCommands(bool wait);
 
     /**
@@ -1743,6 +1746,7 @@ private:
     struct AsyncCommandSubmit {
         VkCommandBuffer cmd = VK_NULL_HANDLE;
         VkFence fence = VK_NULL_HANDLE;
+        BufferHandle stagingBuf{};
     };
     std::vector<AsyncCommandSubmit> m_asyncSubmits;   // endSingleTimeCommandsAsync
     VkDescriptorPool m_descriptorPool = VK_NULL_HANDLE;
@@ -2711,7 +2715,7 @@ protected:
     virtual void renderInteractiveViewportImpl(void* outSurface, int width, int height, void* outFramebuffer, void* outTexture);
     // Dedicated viewport backends with asynchronous frame slots override this
     // before mutating single-copy raster buffers/descriptors.
-    virtual void drainInteractiveViewportInFlight() {}
+    virtual void drainInteractiveViewportInFlight(const char* reason = "unspecified") {}
 
     // ★★★ Atmosfer LUT compute hatti HER IKI yolun da ihtiyaci.
     //   Eskiden yalnizca renderProgressiveImpl'in RT tembel init blogunda
@@ -2885,7 +2889,7 @@ protected:
     bool getMaterialPreviewEnvRadiance(VkImageView& view, VkSampler& sampler) const;
     bool getRayFusionSceneASStatus(RayFusionSceneASStatus& out) const override;
     void destroyRayFusionSceneAS();
-    void prepareMaterialPreviewShadowFrame();
+    void prepareMaterialPreviewShadowFrame(bool currentFrustum = false);
     void updateMaterialPreviewShadowWorldBindings();
     void recordMaterialPreviewShadowPass(VkCommandBuffer cmd);
     void recordMaterialPreviewSkyPass(VkCommandBuffer cmd, const Matrix4x4& view,
@@ -3629,6 +3633,10 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         std::vector<uint32_t> rasterSkinPaletteIndices;
         uint64_t rasterSkinPaletteHash = 0;
         uint64_t rasterSkinPaletteGeneration = 0;
+        AABB shadowSkinLocalBounds;
+        bool shadowSkinBoundsValid = false;
+        uint64_t shadowGeometryRevision = 0;
+        bool shadowSkinWorldBounds(const Matrix4x4& transform, AABB& out) const;
         VulkanRT::BufferHandle normalBuffer;   // float3 normals  (GPU_ONLY)
         VulkanRT::BufferHandle uvBuffer;       // float2 UVs (GPU_ONLY) — for MaterialPreview
         VulkanRT::BufferHandle matIdBuffer;    // uint32 per-vertex materialID — for MaterialPreview
@@ -3654,7 +3662,20 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         // budget moved the full/proxy boundary every frame. isScatterGroup
         // stays true for these so outline/re-cull loops still skip the pool.
         bool scatterLodExempt = false;
+        // Last level of the LOD chain: the cross-ribbon card.
         std::string proxyMeshKey;
+        // ★★ LOD chain (ScatterLod.h). Owner side: thinned LOD1/LOD2 mesh keys
+        //   (empty = that level was not worth building for this source).
+        //   Level side: every derived level -- LOD1, LOD2 AND the proxy card --
+        //   has isScatterProxy = true, which in this code base means "owns no
+        //   instances, drawn from its owner's cull output" (RT AS, outline,
+        //   UV patching and the CPU cull path all skip it on that flag).
+        //   scatterLodLevel says which one: 1, 2 = thinned, 3 = proxy card.
+        std::array<std::string, 2> lodMeshKeys;
+        std::string scatterLodOwnerKey;
+        uint8_t scatterLodLevel = 0;
+        // Owner side: InstanceGroup id, for the group's ScatterLod settings.
+        int scatterGroupId = -1;
         std::vector<uint32_t> instanceIndices;  // indices into m_rasterInstances
         std::vector<CullingChunk> cullingChunks;
         std::vector<uint32_t> visibleInstanceIndicesCache;
@@ -3719,6 +3740,9 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         // (0 = empty slot), so mask 0 here means "no particle", not "hidden".
         bool simPoolSlot = false;
         bool shadowWind = false;   // wind-enabled foliage, never a simulation pool
+        // Resolved LocalShadowInvalidation::Mode for local-light shadow faces
+        // (0 = auto: non-scatter instances and anything unresolved).
+        std::uint8_t localShadowPolicy = 0;
         // Negative keeps normal Object Info origin hashing. Particle spheres
         // carry a stable logical identity so moving grains keep their colour.
         float objectRandom = -1.0f;
@@ -3758,7 +3782,6 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     std::unordered_map<uint64_t, std::vector<std::array<float, 4>>> m_rayFusionSpherePrevCache;
     uint64_t m_rayFusionSphereVersion = 0;
     bool m_rasterShadowCacheDirty = true;
-    uint64_t m_rasterInstancesShadowHash = 0;
     Vec3 m_rasterSceneBoundsMin{ 0.0f, 0.0f, 0.0f };
     Vec3 m_rasterSceneBoundsMax{ 0.0f, 0.0f, 0.0f };
     bool m_rasterSceneBoundsValid = false;
@@ -3869,6 +3892,7 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     // unit, so the two facts the instrument needs about the atlas come through
     // here rather than by reaching into an incomplete type.
     void materialPreviewShadowAtlasState(bool& active, uint32_t& shadowedLights) const;
+    const RasterShadowFrameStats& materialPreviewShadowStats() const;
     void beginRasterStageTimings(VkCommandBuffer cmd);
     void publishRasterStageTimings(VkCommandBuffer cmd, double frameCpuMs,
                                    uint64_t visibleTriangles, uint32_t drawCalls);
@@ -3931,6 +3955,7 @@ public:
     bool m_rasterDepthPrepassAllowed = false;
     std::unique_ptr<Backend::RasterGlobalInstanceBuffer> m_rasterGlobalInstBuf;
     bool m_rasterGlobalInstLayoutDirty = true;   // mesh→firstInstance stale
+    uint32_t m_lastFrameInstanceUploadCount = 0;
 private:
     std::shared_ptr<RayFusionBounceResources> m_rayFusionBounce;
     // Where the compiled SPV lives. Cached when the IBL resources are created,
@@ -3953,6 +3978,24 @@ private:
     bool m_rasterGpuInstancingAllowed = true;
     bool setRasterDepthPrepass(bool enabled) override;
     bool rasterDepthPrepassAllowed() const override { return m_rasterDepthPrepassAllowed; }
+    bool setRasterHiZOcclusion(bool enabled) override {
+        m_rasterHiZAllowed = enabled;
+        if (!enabled && m_rasterHiZ) m_rasterHiZ->invalidate();
+        return true;
+    }
+    bool rasterHiZOcclusionAllowed() const override { return m_rasterHiZAllowed; }
+    bool m_rasterHiZAllowed = true;
+    bool uploadMeshletToMegaBuffer(const std::string& key,
+                                   const MeshletBuilder::DagOutput& dag,
+                                   const float worldMatrix16[16]) override;
+    bool setMeshletMegaBufferLive(bool enabled) override;
+    MegaBufferStats meshletMegaBufferStats() const override {
+        return m_meshletMegaBuffer ? m_meshletMegaBuffer->stats() : MegaBufferStats{};
+    }
+    bool setMeshletVisBufferMode(const std::string& mode) override;
+    VisBufferStats meshletVisBufferStats() const override {
+        return m_meshletVisBuffer ? m_meshletVisBuffer->stats() : VisBufferStats{};
+    }
     // ★★★★ VARSAYILAN KAPALI, ve bu bir OLCUM sonucudur (2026-09-08).
     //   Orman sahnesinde dort turda: KAPALI 323,5/323,7/324,4/324,1 ms,
     //   ACIK 339,0/366,8/337,4/340,9 -- yani on gecis ~22 ms (%7) EKLIYOR ve
@@ -4279,12 +4322,30 @@ private:
     // culling'siz cizmek bu modulun duzeltmeye calistigi arizanin kendisidir.
     std::unique_ptr<RasterGpuCull> m_rasterGpuCull;
     bool m_rasterGpuCullActive = false;
+    std::unique_ptr<RasterHiZPyramid> m_rasterHiZ;
+    bool m_rasterHiZActive = false;
+    bool m_rasterHiZHasPrev = false;
+    Matrix4x4 m_rasterHiZPrevViewProj;
+    uint32_t m_rasterHiZPrevW = 0;
+    uint32_t m_rasterHiZPrevH = 0;
+    std::unique_ptr<MeshletMegaBuffer> m_meshletMegaBuffer;
+    std::unique_ptr<MeshletVisibilityBuffer> m_meshletVisBuffer;
+    float m_rasterPrevWindTime = 0.0f;
     uint32_t m_rasterCullDrawSlotCount = 0;
     // ★ Cikti kapasitesi KAYNAKTAN BUYUK olabilir: LOD ayrimi olan her mesh
     //   icin ayri bir proxy bolgesi ayrilir.
     uint32_t m_rasterCullOutCapacity = 0;
     uint32_t m_rasterCullMeshCount = 0;
     bool m_rasterCullBindingsDirty = true;
+    // ★★★ What the cull bindings were last built from: the quality preset (it
+    //   gates the triangle-target split) and every scatter group's resolved
+    //   LOD thresholds. Checked every frame before the cull. Without it a
+    //   preset switch only requested a raster rebuild that the geometry
+    //   generation gate then skipped, so the bindings kept the OLD split flag
+    //   -- the call succeeded and nothing changed (measured 2026-12-14:
+    //   identical 13.74 M visible triangles in "full" and "quality").
+    uint64_t m_rasterCullBindingsSignature = 0;
+    uint64_t rasterCullBindingsSignature() const;
     bool m_loggedRasterGpuCullFailure = false;
 
     // Son cizim gecisinin geometri olcumu.
@@ -4306,6 +4367,12 @@ private:
         std::uint64_t proxy_triangles = 0;
         std::uint32_t full_instances = 0;
         std::uint32_t proxy_instances = 0;
+        // Thinned LOD1+LOD2 levels of the scatter LOD chain (ScatterLod.h).
+        std::uint64_t lod_triangles = 0;
+        std::uint32_t lod_instances = 0;
+        std::uint32_t lod_culled_instances = 0;
+        bool          hiz_occlusion = false;
+        std::uint32_t occluded_instances = 0;
         std::uint64_t scatter_triangle_target = 0;
     };
     RasterGeometryStats m_rasterGeometryStats;
@@ -4338,6 +4405,14 @@ private:
     std::vector<float> m_rasterInstanceBounds;
     void writeRasterInstanceBound(uint32_t globalSlot, const RasterInstance& ri, bool neverCull);
     void rebuildRasterCullBindings();
+    // Builds the thinned LOD1/LOD2 raster meshes of one scatter source mesh
+    // (VulkanBackend_ScatterLod.cpp). `indices` is the source's CPU index
+    // list when its raster mesh is indexed (flat sources), else null.
+    void ensureScatterLodMeshes(const std::string& sourceMeshKey,
+                                const InstanceGroup& group,
+                                const uint32_t* indices, size_t indexCount);
+    // Fills one owner binding's LOD-chain fields (VulkanBackend_ScatterLod.cpp).
+    void fillScatterLodBinding(const RasterMeshBuffer& owner, RasterGpuCull::MeshBinding& b) const;
 
     // Selection outline internals shared by the raster-mode composite path
     // and the Rendered-mode mask readback. Caller must hold m_mutex.

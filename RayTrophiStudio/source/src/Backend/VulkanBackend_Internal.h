@@ -14,9 +14,27 @@
 // ============================================================================
 
 #include <string>
+#include <vulkan/vulkan.h>
 
 namespace VulkanRT {
 namespace detail {
+
+// The generic layout helper assumes a color aspect. Depth-only attachments
+// must use the very same aspect mask as their image view on first use.
+inline void initializeAttachmentLayout(VkCommandBuffer cmd, VkImage image,
+                                       VkImageAspectFlags aspect) {
+    VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange = {aspect, 0, 1, 0, 1};
+    barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                         0, nullptr, 0, nullptr, 1, &barrier);
+}
 
 // An instance belongs to `queryNodeName` when its own node name matches
 // outright, or when it is one of the per-material splits the importer emits as

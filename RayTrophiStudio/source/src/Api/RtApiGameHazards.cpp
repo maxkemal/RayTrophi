@@ -1,6 +1,8 @@
 #include "Api/RtApiGameHazards.h"
 
+#include "Game/GameDesignEditCommand.h"
 #include "Game/GameHazards.h"
+#include "ProjectManager.h"
 #include "RtApiInternal.h"
 
 #include <exception>
@@ -42,12 +44,37 @@ Result gameHazardsCommand(const std::string &operation, const nlohmann::json &co
             output = Game::hazardsStatus();
             return Result::success();
         }
+        if (operation == "get_authored") {
+            output = {{"zones", Game::hazardsAuthored()}};
+            return Result::success();
+        }
+        if (operation == "configure") {
+            // Replaces all authored zones; one undo entry, same path as the panel editor.
+            const auto zones_it = config.find("zones");
+            if (zones_it == config.end() || !zones_it->is_array()) {
+                return Result::fail("game.hazards configure requires a zones array");
+            }
+            const nlohmann::json before = Game::hazardsAuthored();
+            if (!Game::setHazardsAuthored(*zones_it, error)) {
+                return Result::fail(error);
+            }
+            const nlohmann::json after = Game::hazardsAuthored();
+            Game::recordDesignEdit(g_history, "Hazards: configure", before, after,
+                                   [](const nlohmann::json &state, std::string &err) {
+                                       return Game::setHazardsAuthored(state, err);
+                                   });
+#ifndef RT_PLAYER
+            ProjectManager::getInstance().markModified();
+#endif
+            output = Game::hazardsStatus();
+            return Result::success();
+        }
         if (operation == "reset") {
             Game::hazardsReset();
             output = Game::hazardsStatus();
             return Result::success();
         }
-        return Result::fail("game.hazards operation must be status, set_enabled or reset");
+        return Result::fail("game.hazards operation must be status, get_authored, configure, set_enabled or reset");
     } catch (const std::exception &e) {
         return Result::fail(std::string("game.hazards: ") + e.what());
     }

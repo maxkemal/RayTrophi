@@ -10,9 +10,9 @@
 namespace Game {
 namespace {
 
-constexpr size_t kMaxRulesV2 = 256;
+constexpr size_t kMaxRulesV2 = 1024;
 constexpr size_t kMaxActionsPerRule = 32;
-constexpr size_t kMaxPendingActions = 512;
+constexpr size_t kMaxPendingActions = 1024;
 constexpr size_t kMaxOutputActions = 256;
 constexpr int kMaxConditionDepth = 16;
 
@@ -289,6 +289,81 @@ bool RulesV2::evaluateCondition(const ConditionNode &node, const Event &event,
     return false;
 }
 
+bool RulesV2::eventTypeMatches(const ConditionNode &node, const Event &event) {
+    switch (node.kind) {
+    case ConditionNode::Kind::EventMatch:
+        return node.event_type == event.type;
+    case ConditionNode::Kind::All:
+    case ConditionNode::Kind::Any:
+        for (const auto &child : node.children) {
+            if (eventTypeMatches(child, event)) {
+                return true;
+            }
+        }
+        return false;
+    default:
+        return false; // Not-wrapped events are not "the" trigger
+    }
+}
+
+std::string RulesV2::explainFailure(const ConditionNode &node, const Event &event,
+                                    const std::string &state) {
+    switch (node.kind) {
+    case ConditionNode::Kind::Always:
+        return "always";
+    case ConditionNode::Kind::All:
+        for (const auto &child : node.children) {
+            if (!evaluateCondition(child, event, state)) {
+                return "all>" + explainFailure(child, event, state);
+            }
+        }
+        return "all";
+    case ConditionNode::Kind::Any: {
+        // Prefer the branch that names this event: it is the one the author meant.
+        for (const auto &child : node.children) {
+            if (eventTypeMatches(child, event)) {
+                return "any>" + explainFailure(child, event, state);
+            }
+        }
+        return "any(" + std::to_string(node.children.size()) + " branches all false)";
+    }
+    case ConditionNode::Kind::Not:
+        return "not(condition is true)";
+    case ConditionNode::Kind::EventMatch:
+        if (event.type != node.event_type) return "event:type(" + node.event_type + ")";
+        if (!node.target.empty() && event.target != node.target)
+            return "event:target(want " + node.target + ", got " + event.target + ")";
+        if (!node.other.empty() && event.other != node.other)
+            return "event:other(want " + node.other + ", got " + event.other + ")";
+        if (!node.other_tag.empty()) return "event:other_tag(" + node.other_tag + ")";
+        if (node.has_min_value && static_cast<double>(event.value) < node.min_value)
+            return "event:min_value(" + std::to_string(event.value) + " < " +
+                   std::to_string(node.min_value) + ")";
+        if (node.has_max_value && static_cast<double>(event.value) > node.max_value)
+            return "event:max_value(" + std::to_string(event.value) + " > " +
+                   std::to_string(node.max_value) + ")";
+        return "event";
+    case ConditionNode::Kind::VarCompare: {
+        const auto val = blackboard().get(node.scope, node.var_name);
+        std::string text = "var:" + node.scope + ":" + node.var_name + " " + node.op + " " +
+                           node.compare_value.dump();
+        if (!val) {
+            text += " (unset)";
+        } else {
+            text += " (actual " + Blackboard::asString(*val) + ")";
+        }
+        return text;
+    }
+    case ConditionNode::Kind::HasTag:
+        return "has_tag:" + node.entity + ":" + node.tag;
+    case ConditionNode::Kind::InZone:
+        return "in_zone:" + node.zone;
+    case ConditionNode::Kind::StateMatch:
+        return "state:" + node.state + " (current " + state + ")";
+    }
+    return "unknown";
+}
+
 bool RulesV2::configure(const nlohmann::json &rules_json, std::string &error) {
     if (rules_json.is_null()) {
         clear();
@@ -391,26 +466,61 @@ void RulesV2::resetRuntime() {
     for (auto &rule : rules_) {
         rule.last_triggered_s = -1e9;
         rule.trigger_count = 0;
+        rule.last_rejected_reason.clear();
+        rule.rejected_count = 0;
     }
     pending_.clear();
 }
 
 void RulesV2::evaluate(const Event &event, const std::string &state, double time_s,
                        std::vector<RuleAction> &output) {
+    const bool tracing = trace().active();
     for (auto &rule : rules_) {
+        // A rule is "rejected" only when the event named by its event condition
+        // arrived; otherwise every other event would flood the diagnostics.
+        const auto reject = [&](const char *reason) {
+            if (!eventTypeMatches(rule.when, event)) {
+                return;
+            }
+            rule.last_rejected_reason = reason;
+            ++rule.rejected_count;
+            if (tracing) {
+                trace().recordRejected(rule.id, reason);
+            }
+        };
         if (!rule.enabled) {
+            reject("disabled");
             continue;
         }
         if (!rule.state.empty() && rule.state != state) {
+            if (tracing && eventTypeMatches(rule.when, event)) {
+                const std::string why = "state_mismatch:" + state;
+                rule.last_rejected_reason = why;
+                ++rule.rejected_count;
+                trace().recordRejected(rule.id, why);
+            }
             continue;
         }
         if (rule.max_triggers > 0 && rule.trigger_count >= rule.max_triggers) {
+            reject("once_used");
             continue;
         }
         if (rule.cooldown_s > 0.0 && (time_s - rule.last_triggered_s) < rule.cooldown_s) {
+            reject("cooldown");
             continue;
         }
         if (!evaluateCondition(rule.when, event, state)) {
+            if (eventTypeMatches(rule.when, event)) {
+                std::string why = "condition_failed";
+                if (tracing) {
+                    why += ":" + explainFailure(rule.when, event, state);
+                }
+                rule.last_rejected_reason = why;
+                ++rule.rejected_count;
+                if (tracing) {
+                    trace().recordRejected(rule.id, why);
+                }
+            }
             continue;
         }
         rule.last_triggered_s = time_s;
@@ -462,6 +572,8 @@ nlohmann::json RulesV2::snapshot() const {
         item["cooldown_s"] = rule.cooldown_s;
         item["max_triggers"] = rule.max_triggers;
         item["trigger_count"] = rule.trigger_count;
+        item["rejected_count"] = rule.rejected_count;
+        item["last_rejected_reason"] = rule.last_rejected_reason;
         item["action_count"] = rule.actions.size();
         list.push_back(std::move(item));
     }

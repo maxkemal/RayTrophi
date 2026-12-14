@@ -142,6 +142,14 @@ struct RigidBodyObject {
     RigidBodyMotionType motion_type = RigidBodyMotionType::Dynamic;
     // Fallback values for legacy bodies or when no authored collider exists.
     RigidBodyShape shape = RigidBodyShape::Box;
+    // Collider fit. false = "auto": Box/Sphere/Capsule are fitted to the source
+    // mesh's REST-POSE bounds (P_orig), aligned to the object's own axes.
+    // true = "manual": the box/sphere/capsule is exactly collider_center /
+    // collider_half_extents, both in the OBJECT's local space (scaled by the
+    // object's transform). Ignored for the Mesh shape.
+    bool collider_fit_manual = false;
+    Vec3 collider_center = Vec3(0.0f, 0.0f, 0.0f);
+    Vec3 collider_half_extents = Vec3(0.5f, 0.5f, 0.5f);
     float mass = 1.0f;               // dynamic only; <= 0 => auto from shape
     bool auto_mass_from_density = false;
     float density = 500.0f;          // kg/m^3; water-ish floaters are < 1000

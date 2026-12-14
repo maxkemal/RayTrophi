@@ -52,6 +52,12 @@ Result getScatterWind(const std::string& group_id_or_name, ScatterWindInfo& out)
     out.effective_speed = eff.speed;
     out.effective_strength = eff.strength;
     out.effective_direction = eff.direction;
+    out.lod_distance = w.lod_distance;
+    out.lod_fade = w.lod_fade;
+    out.lod_min_screen_size = w.lod_min_screen_size;
+    out.local_shadow_invalidation = LocalShadowInvalidation::name(group->localShadowInvalidation());
+    out.local_shadow_invalidation_source =
+        w.local_shadow_invalidation != 0 ? "authored" : "default";
     return Result::success();
 }
 
@@ -70,6 +76,16 @@ Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatc
     if (!nonNegative(patch.turbulence)) return Result::fail("turbulence must be finite and >= 0");
     if (patch.wave_size && !(std::isfinite(*patch.wave_size) && *patch.wave_size >= 0.1f))
         return Result::fail("wave_size must be >= 0.1");
+    if (!nonNegative(patch.lod_distance)) return Result::fail("lod_distance must be finite and >= 0 (0 = off)");
+    if (!nonNegative(patch.lod_fade)) return Result::fail("lod_fade must be finite and >= 0");
+    if (patch.lod_min_screen_size &&
+        !(std::isfinite(*patch.lod_min_screen_size) && *patch.lod_min_screen_size >= 0.0f &&
+          *patch.lod_min_screen_size <= 1.0f))
+        return Result::fail("lod_min_screen_size must be in [0, 1] (0 = off)");
+    LocalShadowInvalidation::Mode shadowInvalidation = LocalShadowInvalidation::Mode::Unset;
+    if (patch.local_shadow_invalidation &&
+        !LocalShadowInvalidation::parse(*patch.local_shadow_invalidation, shadowInvalidation))
+        return Result::fail("local_shadow_invalidation must be \"auto\", \"rigid\" or \"static\"");
     Vec3 direction;
     if (patch.direction) {
         const Vec3 d = *patch.direction;
@@ -87,6 +103,11 @@ Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatc
     if (patch.turbulence) w.turbulence = *patch.turbulence;
     if (patch.wave_size) w.wave_size = *patch.wave_size;
     if (patch.direction) w.direction = direction;
+    if (patch.lod_distance) w.lod_distance = *patch.lod_distance;
+    if (patch.lod_fade) w.lod_fade = *patch.lod_fade;
+    if (patch.lod_min_screen_size) w.lod_min_screen_size = *patch.lod_min_screen_size;
+    if (patch.local_shadow_invalidation)
+        w.local_shadow_invalidation = static_cast<std::uint8_t>(shadowInvalidation);
 
     // Same side effects as the panel's "Enable Wind" toggle: switching off
     // must put the bent instances back to rest, or they stay frozen mid-sway.

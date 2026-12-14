@@ -951,6 +951,10 @@ void SceneSerializer::Serialize(const SceneData& scene, const RenderSettings& se
         lj["name"] = l->nodeName;
         lj["cast_shadows"] = l->cast_shadows;
         lj["distance_falloff"] = l->distance_falloff;
+        lj["influence_range"] = l->influence_range;
+        lj["influence_box_enabled"] = l->influence_box_enabled;
+        lj["influence_box_min"] = vec3ToJson(l->influence_box_min);
+        lj["influence_box_max"] = vec3ToJson(l->influence_box_max);
 
         if (l->type() == LightType::Point) {
             lj["radius"] = l->getRadius();
@@ -1312,6 +1316,23 @@ bool SceneSerializer::Deserialize(SceneData& scene, RenderSettings& settings, Re
                 lightPtr->nodeName = name;
                 lightPtr->cast_shadows = cast_shadows;
                 lightPtr->distance_falloff = static_cast<float>(distance_falloff);
+
+                // Realtime influence bound; absent keys keep the defaults.
+                double inf_range = 0.0;
+                if (!l["influence_range"].get(inf_range) && std::isfinite(inf_range) && inf_range > 0.0) {
+                    lightPtr->influence_range = static_cast<float>(inf_range);
+                }
+                bool inf_box = false;
+                if (!l["influence_box_enabled"].get(inf_box)) {
+                    lightPtr->influence_box_enabled = inf_box;
+                }
+                simdjson::dom::element box_el;
+                if (!l["influence_box_min"].get(box_el)) {
+                    lightPtr->influence_box_min = sjsonToVec3(box_el);
+                }
+                if (!l["influence_box_max"].get(box_el)) {
+                    lightPtr->influence_box_max = sjsonToVec3(box_el);
+                }
                 scene.lights.push_back(lightPtr);
             }
         }

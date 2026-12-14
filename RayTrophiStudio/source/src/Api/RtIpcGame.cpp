@@ -390,6 +390,36 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         });
         return true;
     }
+    if (method == "game.state") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameStateCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.objectives") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameObjectivesCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
+    if (method == "game.input_record") {
+        const auto operation = params.value("operation", std::string("status"));
+        const auto config = params.value("config", json::object());
+        output = enqueue([operation, config](UIContext &) {
+            json result;
+            const auto status = rtapi::gameInputRecordCommand(operation, config, result);
+            return status.ok ? result : json{{"__error", status.error}};
+        });
+        return true;
+    }
     if (method == "game.components") {
         const auto operation = params.value("operation", std::string("status"));
         const auto config = params.value("config", json::object());

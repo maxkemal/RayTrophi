@@ -66,6 +66,7 @@
 // Its interpolateRotation also built Quaternion(x, y, z, w) against a
 // (w, x, y, z) constructor, so it could never have been correct if used.
 #include "AnimationController.h"
+#include "Animation/BoneAttachment.h"
 #include "OzzRuntime.h"
 #include "AnimationNodes.h"
 #include "scene_data.h"
@@ -824,7 +825,8 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
     // Actually, AnimationController::update already fills with identity.
 
     // Update each model context independently
-    for (auto& ctx : scene.importedModelContexts) {
+    for (size_t index = 0; index < scene.importedModelContexts.size(); ++index) {
+        auto& ctx = scene.importedModelContexts[index];
         // Per-model bone matrices for isolated skinning
         std::vector<Matrix4x4> modelBoneMatrices;
         bool modelChanged = false;
@@ -846,14 +848,20 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
             return applied;
         };
 
-        if(RigAuthoring::applyRestPoseView(scene,ctx,this->finalBoneMatrices,apply_cpu_skinning,modelChanged)){anyChanged=anyChanged || modelChanged;continue;}
+        if (RigAuthoring::applyRestPoseView(scene, ctx, this->finalBoneMatrices,
+                                            apply_cpu_skinning, modelChanged)) {
+            PhysicalAnimation::release(ctx.importName);
+            anyChanged = anyChanged || modelChanged;
+            continue;
+        }
+        const bool physicalHold = PhysicalAnimation::holdsMovement(ctx.importName);
         auto activeGraph = ctx.runtimeGraph ? ctx.runtimeGraph : ctx.graph;
         if (ctx.useAnimGraph && activeGraph) {
             float graphDeltaTime = deltaTime;
             if (!ctx.animGraphFollowTimeline && graphDeltaTime == 0.0f) {
                 graphDeltaTime = 1.0f / 60.0f;
             }
-            if (ctx.animator && ctx.animator->isPaused()) {
+            if (physicalHold || (ctx.animator && ctx.animator->isPaused())) {
                 graphDeltaTime = 0.0f;
             }
 
@@ -930,9 +938,10 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
             }
             // Timeline-driven clips take the frame's absolute time, so a scrub
             // or rewind lands on that frame's pose. A paused animator holds.
-            activeGraph->evalContext.timelineDriven = ctx.animGraphFollowTimeline &&
+            activeGraph->evalContext.timelineDriven = !physicalHold && ctx.animGraphFollowTimeline &&
                 timelineSeconds >= 0.0f && !(ctx.animator && ctx.animator->isPaused());
-            activeGraph->evalContext.timelineSeconds = std::max(0.0f, timelineSeconds);
+            activeGraph->evalContext.timelineSeconds = std::max(0.0f,
+                PhysicalAnimation::graphTime(ctx.importName, timelineSeconds, deltaTime));
 
             AnimationGraph::PoseData pose = activeGraph->evaluate(graphDeltaTime, scene.boneData);
             RigAuthoring::captureGlobals(scene, ctx.importName, pose.jointGlobalTransforms, "graph");
@@ -1076,7 +1085,7 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
                 }
             }
 
-            bool changed = ctx.animator->update(deltaTime, scene.boneData);
+            bool changed = ctx.animator->update(physicalHold ? 0.f : deltaTime, scene.boneData);
 
             if (!usedOzzRuntime) {
                 if (!ctx.loggedOzzRuntimeUsage) {
@@ -1164,6 +1173,10 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
                 }
             }
         }
+    }
+
+    if (BoneAttachment::apply(scene)) {
+        anyChanged = true;
     }
 
     if (!anyChanged && !this->finalBoneMatrices.empty()) {
@@ -1349,9 +1362,73 @@ bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool a
         // Meshes animated via node-level TRS keys (e.g. props, cubes) need their transformHandle
         // updated from the Assimp node hierarchy every frame — do that here.
         {
+            RTPERF_SCOPE("anim.rigid_node_walk");
             std::unordered_map<std::string, Matrix4x4> animatedGlobalNodeTransforms;
 
+            bool anyAnimatedModel = false;
             for (const auto& modelCtx : scene.importedModelContexts) {
+                if (RigAuthoring::isRestPoseView(scene,modelCtx.importName)) continue;
+                if (modelCtx.nodeHierarchy.empty() || !modelCtx.hasAnimation) continue;
+                anyAnimatedModel = true;
+                break;
+            }
+
+            // ★★ The channel lookup used to be rebuilt per model per FRAME: every
+            //   channel of every clip into a string-keyed std::map (a 92-bone rig
+            //   with 15 clips = ~4k inserts) -- on the FPS scene that was most of
+            //   a ~0.7 ms unattributed simulation_tick, even though no rigid mesh
+            //   was animated at all. It depends only on which channels exist, so
+            //   it is cached by the clip list and rebuilt when that changes.
+            //   Key VALUES are read live through the shared_ptr, so edits to an
+            //   existing channel's keys need no invalidation.
+            struct RigidChannelCache {
+                const void* owner = nullptr;
+                const void* scene = nullptr;
+                std::vector<std::uintptr_t> signature;
+                std::map<std::string, std::shared_ptr<AnimationData>> lookup;
+            };
+            static RigidChannelCache s_channels;
+            std::vector<std::uintptr_t> signature;
+            if (anyAnimatedModel) {
+                signature.reserve(scene.animationDataList.size() * 4);
+                for (const auto& anim : scene.animationDataList) {
+                    signature.push_back(reinterpret_cast<std::uintptr_t>(anim.get()));
+                    if (!anim) continue;
+                    signature.push_back(anim->positionKeys.size());
+                    signature.push_back(anim->rotationKeys.size());
+                    signature.push_back(anim->scalingKeys.size());
+                }
+                if (s_channels.owner != this || s_channels.scene != &scene ||
+                    s_channels.signature != signature) {
+                    s_channels.lookup.clear();
+                    for (const auto& anim : scene.animationDataList) {
+                        if (!anim) continue;
+                        for (const auto& p : anim->positionKeys) s_channels.lookup[p.first] = anim;
+                        for (const auto& p : anim->rotationKeys) s_channels.lookup[p.first] = anim;
+                        for (const auto& p : anim->scalingKeys)  s_channels.lookup[p.first] = anim;
+                    }
+                    s_channels.owner = this;
+                    s_channels.scene = &scene;
+                    s_channels.signature = std::move(signature);
+                }
+            }
+
+            // Only non-skinned groups whose node has a channel consume the walk;
+            // skinned meshes take their pose from the bone palette instead.
+            bool anyRigidAnimatedGroup = false;
+            if (anyAnimatedModel && !animation_groups_dirty && !animation_groups.empty()) {
+                for (const auto& group : animation_groups) {
+                    if (!group.isSkinned && s_channels.lookup.count(group.nodeName)) {
+                        anyRigidAnimatedGroup = true;
+                        break;
+                    }
+                }
+            } else if (anyAnimatedModel) {
+                anyRigidAnimatedGroup = true; // groups not built yet: walk once to build them
+            }
+
+            for (const auto& modelCtx : scene.importedModelContexts) {
+                if (!anyRigidAnimatedGroup) break;
                 // ★ Was: loader->getScene()->mRootNode. The walk now runs on the
                 // RayTrophi-owned node tree, so it works for ANY importer and no
                 // longer forces the aiScene to stay alive for the session.
@@ -1359,17 +1436,9 @@ bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool a
                 if (modelCtx.nodeHierarchy.empty()) continue;
                 if (!modelCtx.hasAnimation) continue;
 
-                std::map<std::string, std::shared_ptr<AnimationData>> animLookup;
-                for (const auto& anim : scene.animationDataList) {
-                    if (!anim) continue;
-                    for (const auto& p : anim->positionKeys) animLookup[p.first] = anim;
-                    for (const auto& p : anim->rotationKeys) animLookup[p.first] = anim;
-                    for (const auto& p : anim->scalingKeys)  animLookup[p.first] = anim;
-                }
-
                 std::unordered_map<std::string, Matrix4x4> modelNodeTransforms;
                 RayTrophi::computeAnimatedGlobalTransforms(
-                    modelCtx.nodeHierarchy, animLookup, current_time, modelNodeTransforms);
+                    modelCtx.nodeHierarchy, s_channels.lookup, current_time, modelNodeTransforms);
 
                 for (const auto& pair : modelNodeTransforms)
                     animatedGlobalNodeTransforms[pair.first] = pair.second;
@@ -1414,16 +1483,10 @@ bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool a
                 for (auto& group : animation_groups) {
                     if (group.isSkinned) continue;
 
-                    bool nodeHasAnim = false;
-                    for (const auto& anim : scene.animationDataList) {
-                        if (!anim) continue;
-                        if (anim->positionKeys.count(group.nodeName) ||
-                            anim->rotationKeys.count(group.nodeName) ||
-                            anim->scalingKeys.count(group.nodeName)) {
-                            nodeHasAnim = true;
-                            break;
-                        }
-                    }
+                    // Same question as the old per-clip count() scan: does any
+                    // clip carry a channel for this node? The cache holds exactly
+                    // the union of all clips' channel names.
+                    const bool nodeHasAnim = s_channels.lookup.count(group.nodeName) != 0;
 
                     if (nodeHasAnim && animatedGlobalNodeTransforms.count(group.nodeName)) {
                         Matrix4x4 animTransform = animatedGlobalNodeTransforms[group.nodeName];
@@ -1980,6 +2043,13 @@ bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool a
         }
     }
     
+    // ===========================================================================
+    // BONE ATTACHMENTS (Sockets / Weapons / Props)
+    // ===========================================================================
+    if (BoneAttachment::apply(scene)) {
+        geometry_changed = true;
+    }
+
     // ===========================================================================
     // HAIR SYSTEM UPDATE (Rigid & Skeletal Synchronization)
     // ===========================================================================

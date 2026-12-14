@@ -2209,6 +2209,42 @@ inline void drawForceFieldPanel(SceneUI& ui, UIContext& ui_ctx, SceneData& scene
 
                     ImGui::TextDisabled("Collider: %s", rb.collider_name.empty() ? "Object bounds fallback" : rb.collider_name.c_str());
 
+                    // Shape + collider fit (rigid only). Same fields as the
+                    // physics.add_body / physics.set_collider_fit script surface.
+                    if (is_rigid) {
+                        int shape_idx = static_cast<int>(rb.shape);
+                        ImGui::SetNextItemWidth(180);
+                        if (ImGui::Combo("Shape##rbshape", &shape_idx, "Box\0Sphere\0Capsule\0Mesh\0")) {
+                            rb.shape = static_cast<RayTrophiSim::RigidBodyShape>(shape_idx);
+                            rb_rebuild = true;
+                            rb_changed = true;
+                        }
+                        if (rb.shape != RayTrophiSim::RigidBodyShape::Mesh) {
+                            int fit_idx = rb.collider_fit_manual ? 1 : 0;
+                            ImGui::SetNextItemWidth(180);
+                            if (ImGui::Combo("Collider Fit##rbfit", &fit_idx, "Auto (rest-pose bounds)\0Manual\0")) {
+                                rb.collider_fit_manual = (fit_idx == 1);
+                                rb_rebuild = true;
+                                rb_changed = true;
+                            }
+                            if (rb.collider_fit_manual) {
+                                ImGui::SetNextItemWidth(-FLT_MIN);
+                                if (ImGui::DragFloat3("Center (object)##rbfitc", &rb.collider_center.x, 0.01f, -1000.0f, 1000.0f, "%.3f")) {
+                                    rb_rebuild = true;
+                                    rb_changed = true;
+                                }
+                                ImGui::SetNextItemWidth(-FLT_MIN);
+                                if (ImGui::DragFloat3("Half Extents (object)##rbfith", &rb.collider_half_extents.x, 0.01f, 0.001f, 1000.0f, "%.3f")) {
+                                    rb.collider_half_extents.x = std::max(rb.collider_half_extents.x, 0.001f);
+                                    rb.collider_half_extents.y = std::max(rb.collider_half_extents.y, 0.001f);
+                                    rb.collider_half_extents.z = std::max(rb.collider_half_extents.z, 0.001f);
+                                    rb_rebuild = true;
+                                    rb_changed = true;
+                                }
+                            }
+                        }
+                    }
+
                     // Mass/density only drive the rigid path; soft bodies carry
                     // their own total mass in the Soft Body section below.
                     if (is_rigid) {

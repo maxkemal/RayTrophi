@@ -10,10 +10,14 @@
 #include "Game/GameDesign.h"
 #include "Game/GameFlow.h"
 #include "Game/GameModule.h"
+#include "Game/GameNpc.h"
+#include "Game/GameNpcPerception.h"
+#include "Game/GameNpcTactics.h"
 #include "Game/GameRulesV2.h"
 #include "Game/GameScript.h"
 #include "Game/GameSession.h"
 #include "Game/GameSimBridge.h"
+#include "Game/GameStateMachine.h"
 #include "Game/HudCanvas.h"
 #include "Game/InputMap.h"
 #include "Game/InteractionTargetScorer.h"
@@ -474,6 +478,9 @@ PlaytestState &playtest() {
 void resetRuntime() {
     FootstepMix::lastStep.clear();
   PhysicalAnimation::clear();
+  resetNpcPerception();
+  resetNpcTactics();
+  resetNpcRuntimeState();
   authored_session = nullptr;
   authored_session_active = false;
   previous_session.reset();
@@ -541,6 +548,10 @@ bool preparePlayerController(SceneData &scene) {
 
 AppRuntime::CharacterControllerChanges tickPlayerController(SceneData &scene,
                                                             float dt) {
+  // game_state pause: the character stands still (Player and Studio frame step).
+  if (gameplayFrozen()) {
+    return AppRuntime::CharacterControllerChanges{};
+  }
   return scene.camera
              ? AppRuntime::characterController().tick(dt, *scene.camera)
              : AppRuntime::CharacterControllerChanges{};
@@ -901,7 +912,7 @@ bool routeStudioPlaytestInput(const SDL_Event &event, bool blocked) {
       nlohmann::json output;
       return rtapi::gamePlaytest("stop", output).ok;
     }
-    if (playtest().paused || playtest().ejected) {
+    if (playtest().paused || playtest().ejected || gameplayFrozen()) {
       return false;
     }
     PlayerInputContext ctx;
@@ -944,7 +955,7 @@ bool routeStudioPlaytestInput(const SDL_Event &event, bool blocked) {
     nlohmann::json output;
     return rtapi::gamePlaytest("stop", output).ok;
   }
-  if (playtest().paused || playtest().ejected) {
+  if (playtest().paused || playtest().ejected || gameplayFrozen()) {
     return false;
   }
   if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
@@ -980,7 +991,8 @@ bool tickStudioPlayer(SceneData &scene, float dt, bool blocked) {
   if (!controller.ready()) {
     releaseStudioMouse();
     const auto &state = playtest();
-    if (state.ejected || (state.paused && !state.stepping_frame)) {
+    if (state.ejected || (state.paused && !state.stepping_frame) ||
+        gameplayFrozen()) {
       return false;
     }
     PlayerInputContext ctx;
@@ -1002,7 +1014,10 @@ bool tickStudioPlayer(SceneData &scene, float dt, bool blocked) {
     return changed;
   }
   const auto &state = playtest();
-  if (state.ejected || (state.paused && !state.stepping_frame)) {
+  // game_state pause also suspends the controller and releases the mouse; the
+  // elapsed clock (character animation time) stops with it.
+  if (state.ejected || (state.paused && !state.stepping_frame) ||
+      gameplayFrozen()) {
     releaseStudioMouse();
     controller.setSuspended(true);
     return false;
@@ -1159,8 +1174,16 @@ void tickRuntime(SceneData &scene, double dt) {
     return;
   }
   const double clamped_dt = (std::min)(dt, 0.25);
-  runtime_clock_s += clamped_dt;
-  setInputMapClock(runtime_clock_s);
+  // game_state pause (G2): a frozen frame keeps the HUD and the rule event queue
+  // alive (rules still react to game_state.* events) but stops the game clock,
+  // timers, NPCs, physics events and scripts. gameStateTick itself runs on wall
+  // dt and also performs a queued soft restart.
+  gameStateTick(scene, clamped_dt);
+  const bool frozen = gameplayFrozen();
+  if (!frozen) {
+    runtime_clock_s += clamped_dt;
+    setInputMapClock(runtime_clock_s);
+  }
 
   // One trace record per game frame, whichever early return leaves below.
   // Studio Playtest and the Player both step the game here (the shared
@@ -1184,15 +1207,17 @@ void tickRuntime(SceneData &scene, double dt) {
   if (door_revision != Game::authoredInteractionRevision()) {
     updateDoors(scene, Game::authoredInteractionRevision());
   }
-  tickDoors(static_cast<float>(clamped_dt));
-
   std::vector<Event> v2_emitted;
-  blackboard().tickTimers(clamped_dt, runtime_clock_s, v2_emitted);
-  components().tick(scene, clamped_dt, runtime_clock_s, player_feet,
-                    v2_emitted);
-  simBridge().tick(scene, clamped_dt, runtime_clock_s, player_feet, v2_emitted);
-  pumpPhysicsEvents(scene, runtime_clock_s, v2_emitted);
-  script().tick(clamped_dt, runtime_clock_s, v2_emitted);
+  if (!frozen) {
+    tickDoors(static_cast<float>(clamped_dt));
+    blackboard().tickTimers(clamped_dt, runtime_clock_s, v2_emitted);
+    components().tick(scene, clamped_dt, runtime_clock_s, player_feet,
+                      v2_emitted);
+    simBridge().tick(scene, clamped_dt, runtime_clock_s, player_feet,
+                     v2_emitted);
+    pumpPhysicsEvents(scene, runtime_clock_s, v2_emitted);
+    script().tick(clamped_dt, runtime_clock_s, v2_emitted);
+  }
   hudCanvas().tick(clamped_dt);
   for (auto &ev : v2_emitted) {
     postEvent(std::move(ev));
@@ -1206,9 +1231,14 @@ void tickRuntime(SceneData &scene, double dt) {
     return;
   }
 
-  metric_sample_time += clamped_dt;
-  contact_time += clamped_dt;
-  if (metric_sample_time >= 0.5) {
+  // A frozen game neither samples metrics nor runs the kiosk session; only the
+  // plain event -> rule dispatch below stays alive.
+  const bool use_session = has_session && !frozen;
+  if (!frozen) {
+    metric_sample_time += clamped_dt;
+    contact_time += clamped_dt;
+  }
+  if (!frozen && metric_sample_time >= 0.5) {
     metric_sample_time = 0.0;
     const MetricSink sink = [](std::string_view metric, double value) {
       metrics[std::string(metric)] = value;
@@ -1231,7 +1261,7 @@ void tickRuntime(SceneData &scene, double dt) {
   }
 
   std::vector<RuleAction> actions;
-  if (has_session) {
+  if (use_session) {
     const auto people = Input::bodyPoses().persons();
     if (contact_time >= 0.1) {
       contact_time = 0.0;
@@ -1246,6 +1276,8 @@ void tickRuntime(SceneData &scene, double dt) {
       if (event.time_s <= 0.0) {
         event.time_s = runtime_clock_s;
       }
+      observeNpcSoundEvent(event);
+      observeNpcTacticsEvent(event);
       for (const auto &hooks : registry().hooks()) {
         if (!registry().isModuleEnabled(hooks.module)) {
           continue;
@@ -1257,12 +1289,19 @@ void tickRuntime(SceneData &scene, double dt) {
     }
   }
 
-  rulesV2().tickDelayed(runtime_clock_s, actions);
+  if (!frozen) {
+    rulesV2().tickDelayed(runtime_clock_s, actions);
+  }
 
   for (const auto &action : actions) {
     std::string error;
     const bool ok = execute(scene, action, error);
-    if (has_session) {
+    if (!ok && trace().active()) {
+      trace().recordRejected(
+          "", "action_failed:" + action.action.value("type", std::string("?")) +
+                  ":" + (error.empty() ? std::string("game_action_failed") : error));
+    }
+    if (use_session) {
       session().actionResult(ok, error.empty() && !ok ? "game_action_failed"
                                                       : error);
     } else if (!ok) {

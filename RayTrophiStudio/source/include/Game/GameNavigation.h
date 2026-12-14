@@ -15,7 +15,7 @@ namespace Game {
 struct NavGridConfig {
     Vec3 bounds_min{0.0f, 0.0f, 0.0f};
     Vec3 bounds_max{0.0f, 0.0f, 0.0f};
-    float cell_size = 1.0f;
+    float cell_size = 0.25f;  // true clearance dilation = ceil(agent_radius / cell_size) cells
     float agent_radius = 0.45f;
     float agent_height = 1.8f;
     float max_step_height = 0.6f;

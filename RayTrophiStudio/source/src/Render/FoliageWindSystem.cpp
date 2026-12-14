@@ -6,7 +6,12 @@
 #include "globals.h"
 #include "scene_data.h"
 #include "Atmosphere/AtmosphereClimate.h"
+#include "PerfProfile.h"
+#include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <limits>
 
 namespace {
@@ -108,10 +113,79 @@ static bool backendSupportsCudaFoliage(Backend::IBackend* backend) {
     return backend->getInfo().type == Backend::BackendType::OPTIX;
 }
 
+// Smooth, deterministic value noise. Adjacent tufts share a passing gust
+// without storing noise tables or sampling a random number per frame.
+static float gustNoise(float x, float z) {
+    if (!(std::abs(x) < 9.0e18f && std::abs(z) < 9.0e18f)) {
+        return 0.0f;
+    }
+    const auto sample = [](uint32_t a, uint32_t b) {
+        uint32_t h = a * 0x8da6b343u + b * 0xd8163841u + 0x9e3779b9u;
+        h ^= h >> 16;
+        h *= 0x7feb352du;
+        h ^= h >> 15;
+        h *= 0x846ca68bu;
+        h ^= h >> 16;
+        return static_cast<float>(h >> 8) * (2.0f / 16777215.0f) - 1.0f;
+    };
+    const float ix = std::floor(x);
+    const float iz = std::floor(z);
+    const auto a = static_cast<uint32_t>(static_cast<int64_t>(ix));
+    const auto b = static_cast<uint32_t>(static_cast<int64_t>(iz));
+    const float u = x - ix;
+    const float v = z - iz;
+    const float sx = u * u * (3.0f - 2.0f * u);
+    const float sz = v * v * (3.0f - 2.0f * v);
+    const float left = sample(a, b);
+    const float right = sample(a, b + 1u);
+    const float low = left + sx * (sample(a + 1u, b) - left);
+    const float high = right + sx * (sample(a + 1u, b + 1u) - right);
+    return low + sz * (high - low);
+}
+
+// Wind LOD amplitude: 1 inside `distance`, smoothstep down to 0 at
+// distance + fade. distance <= 0 disables the gate. Fading the bend (after
+// limiting it) keeps storm gusts from overriding the fade. Pure function of
+// camera distance, so turning the camera never changes it.
+static constexpr float lodDistanceWeight(float dist, float distance, float fade) {
+    if (!(distance > 0.0f)) return 1.0f;
+    if (dist <= distance) return 1.0f;
+    if (!(fade > 1e-4f) || dist >= distance + fade) return 0.0f;
+    const float t = (dist - distance) / fade;
+    return 1.0f - t * t * (3.0f - 2.0f * t);
+}
+
+// Projected height as a fraction of screen height vs. the threshold: 0 at or
+// below `min_size`, 1 at twice that (smoothstep), so small plants fade rather
+// than snap. min_size <= 0 disables the gate.
+static constexpr float lodScreenWeight(float size, float min_size) {
+    if (!(min_size > 0.0f)) return 1.0f;
+    if (size <= min_size) return 0.0f;
+    if (size >= 2.0f * min_size) return 1.0f;
+    const float t = (size - min_size) / min_size;
+    return t * t * (3.0f - 2.0f * t);
+}
+
+static_assert(lodDistanceWeight(0, 35, 10) == 1 && lodDistanceWeight(35, 35, 10) == 1 &&
+              lodDistanceWeight(45, 35, 10) == 0 && lodDistanceWeight(1e9f, 0, 10) == 1);
+static_assert(lodDistanceWeight(38, 35, 10) > lodDistanceWeight(42, 35, 10) &&
+              lodDistanceWeight(42, 35, 10) > 0);
+static_assert(lodScreenWeight(0.005f, 0.01f) == 0 && lodScreenWeight(0.02f, 0.01f) == 1 &&
+              lodScreenWeight(1.0f, 0.0f) == 1);
+
+struct WindLodCounts {
+    int animated = 0;
+    int skipped = 0;
+    int written = 0;
+};
+
 static bool applyCpuWindToGroup(
     InstanceGroup& group,
     float time,
-    Backend::IBackend* backend)
+    const Vec3* eye,
+    float vfov_degrees,
+    Backend::IBackend* backend,
+    WindLodCounts& counts)
 {
     // One read of the authored settings, resolved against the climate.
     const InstanceGroup::WindSettings wind = FoliageWindSystem::effectiveSettings(group.wind_settings);
@@ -136,15 +210,56 @@ static bool applyCpuWindToGroup(
         return false;
     }
 
-    const float lean_amount = strength * 0.6f;
-    const float sway_amount = strength * 0.4f;
     const float max_bend_angle = 25.0f;
+    // Wind LOD needs a camera; transient groups (spawned effects) keep full motion.
+    const bool useLod = eye && !group.transient &&
+        (wind.lod_distance > 0.0f || wind.lod_min_screen_size > 0.0f);
+    const float tan_half_fov = std::tan(
+        0.5f * (vfov_degrees > 1.0f ? vfov_degrees : 45.0f) * (3.14159265f / 180.0f));
+    // Bounding radius per source, so the screen-size test costs one lookup per plant.
+    std::vector<float> source_radius;
+    if (useLod && wind.lod_min_screen_size > 0.0f) {
+        source_radius.reserve(group.sources.size());
+        for (const auto& src : group.sources) {
+            float r = 1.0f; // unknown extent: assume a 1 m plant
+            if (src.has_local_bbox) {
+                const float d = 0.5f * src.local_bbox.diagonal().length();
+                if (d > 1e-4f) r = d;
+            }
+            source_radius.push_back(r);
+        }
+    }
     const bool has_active_links = (group.active_hittables.size() == group.instances.size());
     bool group_changed = false;
 
     for (size_t i = 0; i < group.instances.size(); ++i) {
         const auto& init = group.initial_instances[i];
         auto& curr = group.instances[i];
+        float weight = 1.0f;
+        if (useLod) {
+            const float dx = init.position.x - eye->x;
+            const float dy = init.position.y - eye->y;
+            const float dz = init.position.z - eye->z;
+            const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+            weight = lodDistanceWeight(dist, wind.lod_distance, wind.lod_fade);
+            if (weight > 0.0f && wind.lod_min_screen_size > 0.0f) {
+                const size_t si = init.source_index >= 0 ? static_cast<size_t>(init.source_index) : 0;
+                const float radius = si < source_radius.size() ? source_radius[si] : 1.0f;
+                const float s = (std::max)((std::max)(std::fabs(init.scale.x), std::fabs(init.scale.y)),
+                                           std::fabs(init.scale.z));
+                const float size = radius * s / ((std::max)(dist, 1e-3f) * tan_half_fov);
+                weight *= lodScreenWeight(size, wind.lod_min_screen_size);
+            }
+            // At rest and still beyond the gate: no evaluation, no write, so the
+            // plant is not a changed caster. A plant still bent falls through with
+            // weight 0 and settles to the rest pose in one final write.
+            if (weight == 0.0f && curr.rotation.x == init.rotation.x &&
+                curr.rotation.z == init.rotation.z) {
+                ++counts.skipped;
+                continue;
+            }
+        }
+        ++counts.animated;
         const ScatterSource::SourceSettings* source_settings = nullptr;
         if (wind.use_source_profiles &&
             init.source_index >= 0 &&
@@ -158,18 +273,52 @@ static bool applyCpuWindToGroup(
         const float source_bend_limit = source_settings ? max_bend_angle * source_settings->wind_bend_limit_scale : max_bend_angle;
         const float source_phase_offset = source_settings ? source_settings->wind_phase_offset : 0.0f;
 
-        const float pos_phase = (init.position.x * dir.x + init.position.z * dir.z) / wave + source_phase_offset;
-        const float t_phase = time * source_speed;
+        const float along = (init.position.x * dir.x + init.position.z * dir.z) / wave;
+        const float pos_phase = (wind.inherit_atmosphere ? -along : along) + source_phase_offset;
+        const bool profiled = source_settings && wind.inherit_atmosphere;
+        float t_phase = time * (profiled ? (std::min)(source_speed, 6.0f) : source_speed);
+        float gust = 0.0f;
+        float crosswind = 0.0f;
+        if (wind.inherit_atmosphere && source_turbulence > 0.0f && source_strength > 0.0f) {
+            const float across = (init.position.z * dir.x - init.position.x * dir.z) / wave;
+            // Advect at group speed. Source profiles may respond at different
+            // frequencies, but a patch of wind must reach them together.
+            const float travel = time * (std::min)(speed, 5.0f) * 0.38f;
+            const float amount = (std::min)(source_turbulence, 1.0f);
+            gust = amount * gustNoise(along - travel, across);
+            crosswind = amount * gustNoise(1.7f * (along - travel) + 8.3f,
+                                           1.7f * across - 3.6f);
+            t_phase += gust * 1.5f;
+        }
 
         const float wave_primary = std::sin(pos_phase + t_phase);
         const float wave_secondary = std::sin(pos_phase * 2.3f + t_phase * 1.7f) * 0.35f;
         const float wave_tertiary = std::sin(pos_phase * 4.1f + t_phase * 2.9f * source_turbulence) * 0.15f;
         const float oscillation = (wave_primary + wave_secondary + wave_tertiary) / 1.5f;
 
-        const float source_lean_amount = source_strength * 0.6f;
-        const float source_sway_amount = source_strength * 0.4f;
-        float final_rot_x = init.rotation.x + dir.z * (source_lean_amount + oscillation * source_sway_amount);
-        float final_rot_z = init.rotation.z - dir.x * (source_lean_amount + oscillation * source_sway_amount);
+        // A hard clamp after oscillation pins profiled foliage at its maximum
+        // tilt in strong wind. Limit the peak first so the trough can relax.
+        const float peak = profiled
+            ? (std::min)(source_strength, source_bend_limit) : source_strength;
+        const float response = 0.6f + oscillation * 0.4f;
+        const float bend = weight * peak * std::clamp(response + 0.55f * gust, 0.0f, 1.0f);
+        float local_x = dir.x;
+        float local_z = dir.z;
+        if (wind.inherit_atmosphere) {
+            // InstanceTransform composes Y * X * Z. Undo the instance yaw
+            // before applying the shared world-space wind to its local axes.
+            const float yaw = init.rotation.y * (3.14159265f / 180.0f);
+            const float c = std::cos(yaw);
+            const float s = std::sin(yaw);
+            const float lateral = 0.65f * crosswind;
+            const float norm = 1.0f / std::sqrt(1.0f + lateral * lateral);
+            const float world_x = (dir.x - lateral * dir.z) * norm;
+            const float world_z = (dir.z + lateral * dir.x) * norm;
+            local_x = c * world_x - s * world_z;
+            local_z = s * world_x + c * world_z;
+        }
+        float final_rot_x = init.rotation.x + local_z * bend;
+        float final_rot_z = init.rotation.z - local_x * bend;
 
         const float bend_x = final_rot_x - init.rotation.x;
         const float bend_z = final_rot_z - init.rotation.z;
@@ -180,8 +329,12 @@ static bool applyCpuWindToGroup(
             final_rot_z = init.rotation.z + bend_z * scale;
         }
 
+        if (curr.rotation.x == final_rot_x && curr.rotation.z == final_rot_z) {
+            continue;
+        }
         curr.rotation.x = final_rot_x;
         curr.rotation.z = final_rot_z;
+        ++counts.written;
 
         const Matrix4x4 new_mat = curr.toMatrix();
         if (has_active_links) {
@@ -211,11 +364,43 @@ static bool applyCpuWindToGroup(
 
 } // namespace
 
+namespace {
+
+std::atomic<bool> g_rasterGpuWindEnabled{true};
+std::atomic<float> g_rasterGpuWindTime{0.0f};
+
+} // namespace
+
+void FoliageWindSystem::setRasterGpuWindEnabled(bool enabled) {
+    g_rasterGpuWindEnabled.store(enabled, std::memory_order_release);
+}
+
+bool FoliageWindSystem::isRasterGpuWindEnabled() {
+    return g_rasterGpuWindEnabled.load(std::memory_order_acquire);
+}
+
+float FoliageWindSystem::currentWindTime() {
+    return g_rasterGpuWindTime.load(std::memory_order_acquire);
+}
+
 FoliageWindUpdateStats FoliageWindSystem::update(SceneData& scene, float time, Backend::IBackend* backend) {
-    (void)scene;
 
     FoliageWindUpdateStats stats;
+    g_rasterGpuWindTime.store(time, std::memory_order_release);
     auto& groups = InstanceManager::getInstance().getGroups();
+
+    // Faz 2C: When GPU raster wind is active (and not on CUDA deform), skip the
+    // O(N) CPU per-instance matrix rewrite loop; raster_cull.comp shears the
+    // compacted matrices directly on the GPU with zero PCIe upload.
+    if (isRasterGpuWindEnabled() && !backendSupportsCudaFoliage(backend)) {
+        for (const auto& group : groups) {
+            if (!group.transient && group.wind_settings.enabled && !group.instances.empty()) {
+                ++stats.enabled_group_count;
+            }
+        }
+        stats.gpu_deform_applied = stats.enabled_group_count > 0;
+        return stats;
+    }
 
     bool can_use_cuda_deform = backendSupportsCudaFoliage(backend);
     bool mixed_profiles = false;
@@ -290,11 +475,21 @@ FoliageWindUpdateStats FoliageWindSystem::update(SceneData& scene, float time, B
         can_use_cuda_deform = false;
     }
 
+    WindLodCounts lod_counts;
+    const float vfov = active_camera ? active_camera->vfov : 45.0f;
     for (auto& group : groups) {
-        if (applyCpuWindToGroup(group, time, backend)) {
+        if (applyCpuWindToGroup(group, time, has_camera ? &camera_position : nullptr,
+                                vfov, backend, lod_counts)) {
             stats.any_cpu_update = true;
         }
     }
+    stats.plants_animated = lod_counts.animated;
+    stats.plants_skipped = lod_counts.skipped;
+    stats.plants_written = lod_counts.written;
+    // Counters ride the ms slot (value = plants this tick); read via perf.list.
+    rtperf::recordFast("foliage_wind.plants_animated", static_cast<double>(lod_counts.animated));
+    rtperf::recordFast("foliage_wind.plants_skipped", static_cast<double>(lod_counts.skipped));
+    rtperf::recordFast("foliage_wind.plants_written", static_cast<double>(lod_counts.written));
 
     stats.used_cpu_fallback = stats.any_cpu_update;
 

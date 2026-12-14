@@ -4,6 +4,7 @@
 #include "Core/PlayerCharacterController.h"
 #include "FoliageWindSystem.h"
 #include "Game/GameRuntime.h"
+#include "Game/GameStateMachine.h"
 #include "PerfProfile.h"
 #include "Renderer.h"
 #include "globals.h"
@@ -111,7 +112,11 @@ FrameStepResult stepRuntimeFrame(SceneData &scene, Renderer &renderer,
     ContactPoseScope contactPose(renderer.finalBoneMatrices);
 
     // 1. Character controller & virtual input queue
-    const auto character = Game::tickPlayerController(scene, input.dt_seconds);
+    AppRuntime::CharacterControllerChanges character{};
+    {
+        RTPERF_SCOPE("runtime.step.character_controller");
+        character = Game::tickPlayerController(scene, input.dt_seconds);
+    }
     result.camera_changed = character.camera;
     result.actor_changed = character.actor;
     result.interaction_hint = character.interaction_hint;
@@ -119,9 +124,12 @@ FrameStepResult stepRuntimeFrame(SceneData &scene, Renderer &renderer,
         g_gpu_refit_pending = true;
     }
 
-    // 2. Skeletal / node animation evaluation
-    result.animation_updated =
-        renderer.updateAnimationState(scene, input.animation_time_s, false, false);
+    // 2. Skeletal / node animation evaluation (poses hold while game_state pauses)
+    if (!Game::gameplayFrozen()) {
+        RTPERF_SCOPE("runtime.step.animation");
+        result.animation_updated =
+            renderer.updateAnimationState(scene, input.animation_time_s, false, false);
+    }
     if (result.animation_updated) {
         g_gpu_refit_pending = true;
     }

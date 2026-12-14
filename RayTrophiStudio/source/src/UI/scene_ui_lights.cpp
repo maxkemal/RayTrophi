@@ -102,6 +102,10 @@ void SceneUI::drawLightsContent(UIContext& ctx)
                         new_light->setRadius(light->getRadius());
                         new_light->cast_shadows = light->cast_shadows;
                         new_light->distance_falloff = light->distance_falloff;
+                        new_light->influence_range = light->influence_range;
+                        new_light->influence_box_enabled = light->influence_box_enabled;
+                        new_light->influence_box_min = light->influence_box_min;
+                        new_light->influence_box_max = light->influence_box_max;
                         new_light->visible = light->visible;
 
                         // Route through command pattern for undo/redo
@@ -246,9 +250,15 @@ void SceneUI::drawLightsContent(UIContext& ctx)
                     ImGui::SetTooltip(
                         "2.0 = physical inverse-square, 1.0 = linear fill, 0.0 = constant");
                 }
+
+                // Realtime influence bound (range + optional confinement box).
+                if (LightInfluenceUI::draw(*light)) {
+                    changed = true;
+                    g_lights_dirty = true;
+                }
             }
 
-            // �����������������������������������������������������������������
+            //�����������������������������������������������������������������
             // LIGHT KEYFRAME BUTTON
             // �����������������������������������������������������������������
             ImGui::Separator();

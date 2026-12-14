@@ -67,6 +67,10 @@ struct RuleV2 {
     // Runtime tracking
     double last_triggered_s = -1e9;
     int trigger_count = 0;
+    // Always-on diagnostics: last time an event matching this rule's event
+    // condition was turned away, and why (see PlaytestTrace::recordRejected).
+    std::string last_rejected_reason;
+    int rejected_count = 0;
 };
 
 struct PendingDelayedAction {
@@ -99,6 +103,11 @@ private:
                                std::string &error);
     static bool evaluateCondition(const ConditionNode &node, const Event &event,
                                   const std::string &state);
+    // Short description of the first failing leaf of a condition that evaluated false.
+    static std::string explainFailure(const ConditionNode &node, const Event &event,
+                                      const std::string &state);
+    // True when the tree holds an event condition naming this event's type.
+    static bool eventTypeMatches(const ConditionNode &node, const Event &event);
 };
 
 RulesV2 &rulesV2();

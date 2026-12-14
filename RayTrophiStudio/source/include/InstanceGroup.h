@@ -13,6 +13,9 @@
 #include "Vec3.h"
 #include "Matrix4x4.h"
 #include "AABB.h"
+#include "Viewport/LocalShadowInvalidation.h"
+#include "Viewport/ScatterShadowPolicy.h"
+#include "Viewport/ScatterLod.h"
 #include <vector>
 #include <string>
 #include <memory>
@@ -312,12 +315,45 @@ struct InstanceGroup {
         //   (default): the values above as authored. Default off because an
         //   ON group in a calm world stops swaying, and that must be a choice.
         bool inherit_atmosphere = false;
+        // Wind LOD (CPU deformation only; same idea as Unreal's WPO disable
+        // distance). Plants farther than lod_distance from the active camera, or
+        // whose projected height is under lod_min_screen_size, fade their wind
+        // amplitude to 0 over lod_fade metres, settle to the rest pose, and are
+        // then not rewritten at all (no transform change = no shadow/BLAS dirt).
+        // lod_distance <= 0 disables the distance gate; lod_min_screen_size <= 0
+        // disables the screen-size gate. Deliberately NOT a frustum test: a plant
+        // behind the camera still casts a visible shadow and would pop on a turn.
+        float lod_distance = 35.0f;            // m, full amplitude inside
+        float lod_fade = 10.0f;                // m, amplitude 1 -> 0 band beyond lod_distance
+        float lod_min_screen_size = 0.01f;     // fraction of screen height; 0 = off
+        // Local-light shadow cache policy, stored as LocalShadowInvalidation::Mode
+        // (0 = never authored). Read it through
+        // InstanceGroup::localShadowInvalidation(), never directly.
+        std::uint8_t local_shadow_invalidation = 0;
     };
     // Wind at which an inheriting group moves exactly as its authored
     // speed/strength say. A breeze (Beaufort 3), where the authored defaults
     // (strength 0.1, speed 1) read as ordinary foliage motion.
     static constexpr float kFoliageReferenceWindMps = 5.0f;
     WindSettings wind_settings;
+    // Resolved local-light shadow cache policy: the ONE place where the stored
+    // value (possibly never authored) meets the wind default. Wind-animated
+    // foliage resolves to rigid, so a swaying meadow does not redraw cached
+    // point/spot shadow faces every frame.
+    LocalShadowInvalidation::Mode localShadowInvalidation() const {
+        return LocalShadowInvalidation::resolve(
+            LocalShadowInvalidation::fromStored(wind_settings.local_shadow_invalidation),
+            !transient && wind_settings.enabled);
+    }
+
+    // Per-source LOD chain (thinned LOD1/LOD2 + proxy card), chosen on the GPU
+    // by projected screen size. Read it through ScatterLod::resolve(), never
+    // directly: that is the one place where the stored mode meets its defaults.
+    ScatterLod::Settings lod;
+
+    // Per-group shadow policy (none/near/all, distance_m, lod_bias). Read it
+    // through ScatterShadowPolicy::resolve(), never directly.
+    ScatterShadowPolicy::Settings shadow;
 
     // Backup of original transforms (Rest Pose) to prevent drift
     std::vector<InstanceTransform> initial_instances;

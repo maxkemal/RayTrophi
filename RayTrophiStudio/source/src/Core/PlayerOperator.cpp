@@ -340,6 +340,7 @@ struct State {
     std::future<ScanResult> scanning;
     PlayerCamera camera;
     std::string pending_open;
+    bool close_console_on_open = false; // set by library.open: the pick starts play
     std::string current_project;
     std::string error;
     bool display_restored = false;
@@ -1246,8 +1247,12 @@ void tickPlayerOperator() {
         if (sceneRequest) {
             Game::finishSceneLoad(*sceneRequest, loaded.ok);
         }
+        const bool close_console = std::exchange(s.close_console_on_open, false);
         if (loaded.ok) {
             s.current_project = pathKey(projectPathFromUtf8(path));
+            if (close_console) {
+                closePlayerOperator();
+            }
         } else {
             s.error = loaded.error;
         }
@@ -1489,6 +1494,7 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             require(!s.camera.status().value("active", false),
                     "Stop camera input before changing games");
             s.pending_open = projectPathToUtf8(path);
+            s.close_console_on_open = true;
             output = {{"scheduled", true}, {"path", s.pending_open}};
         } else if (operation == "camera.refresh") {
             keys(config, {});

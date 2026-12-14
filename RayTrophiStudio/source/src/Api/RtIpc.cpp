@@ -84,6 +84,8 @@
 #include "RtIpcPaintWet.h"
 #include "RtIpcBodyPose.h"
 #include "RtIpcPhysicalAnimation.h"
+#include "RtIpcBoneAttachment.h"
+#include "RtIpcStreaming.h"
 #include "RtIpcGame.h"
 #include "Api/RtApiBatchV2.h"
 #include "Api/RtApiRayVisibility.h"
@@ -113,6 +115,8 @@
 #include <vector>
 
 #include "json.hpp"
+#include "Viewport/BodyCapsuleShadows.h"
+#include "Viewport/ShadowDirtyReasons.h"
 
 using json = nlohmann::json;
 
@@ -322,6 +326,44 @@ Matrix4x4 requireMatrix(const json& params, const char* key) {
     return m;
 }
 
+// Clustered light mask of the last raster frame (BodyCapsuleShadows.h).
+json lightClusterJson() {
+    const RayFusion::PreviewLightClusterStats c = RayFusion::previewLightClusterStats();
+    return json{{"uploaded", c.uploaded},
+                {"uploads", c.uploads},
+                {"grid", {RayFusion::kPreviewLightClusterX, RayFusion::kPreviewLightClusterY,
+                          RayFusion::kPreviewLightClusterZ}},
+                {"global_mask", c.globalMask},
+                {"bounded_lights", c.boundedLights},
+                {"occupied_clusters", c.occupiedClusters},
+                {"max_lights_per_cluster", c.maxLightsPerCluster},
+                {"mean_lights_per_occupied", c.meanLightsPerOccupied}};
+}
+
+// Cumulative shadow tile redraw reasons (Viewport/ShadowDirtyReasons.h).
+json shadowDirtyCountsJson(const RayFusion::ShadowDirtyReasonCounts& c) {
+    return json{{"dirty_views", c.dirtyViews}, {"fresh", c.fresh}, {"view_matrix", c.viewMatrix},
+                {"base", c.base}, {"caster_set", c.casterSet}, {"caster_content", c.casterContent},
+                {"camera_dependent", c.cameraDependent}, {"scatter_cull", c.scatterCull},
+                {"spheres", c.spheres}, {"none", c.none}};
+}
+
+json shadowDirtyReasonsJson() {
+    const RayFusion::ShadowDirtyReasonStats r = RayFusion::shadowDirtyReasons();
+    json casters = json::array();
+    for (const auto& [key, count] : r.changedCasters)
+        casters.push_back({{"mesh_key", key}, {"frames", count}});
+    return json{{"cumulative", true},
+                {"frames", r.frames},
+                {"all", shadowDirtyCountsJson(r.all)},
+                {"directional", shadowDirtyCountsJson(r.directional)},
+                {"cascades", RayFusion::shadowCascadeRows<json, json>(r)},
+                {"materials_hash_changes", r.materialsHashChanges},
+                {"geometry_generation_changes", r.geometryGenerationChanges},
+                {"desc_set_changes", r.descSetChanges},
+                {"changed_casters", casters}};
+}
+
 json matrixToJson(const Matrix4x4& m) {
     json rows = json::array();
     for (int r = 0; r < 4; ++r) {
@@ -349,6 +391,42 @@ json roadCarveValuesToJson(const rtapi::RoadCarveValues& c) {
 
 json vec3ToJson(const Vec3& v) {
     return json::array({v.x, v.y, v.z});
+}
+
+// Full lights.get payload; shared with lights.set_influence's reply.
+json lightInfoToJson(const rtapi::LightInfo& info) {
+    return json{{"index", info.index}, {"name", info.name}, {"type", info.type},
+                {"position", vec3ToJson(info.position)},
+                {"direction", vec3ToJson(info.direction)},
+                {"color", vec3ToJson(info.color)},
+                {"intensity", info.intensity}, {"radius", info.radius},
+                {"spot_angle", info.spot_angle}, {"spot_falloff", info.spot_falloff},
+                {"width", info.width}, {"height", info.height},
+                {"visible", info.visible},
+                {"cast_shadows", info.cast_shadows},
+                {"distance_falloff", info.distance_falloff},
+                {"influence_range", info.influence_range},
+                {"influence_range_auto", info.influence_range_auto},
+                {"influence_range_effective", info.influence_range_effective},
+                {"influence_box_enabled", info.influence_box_enabled},
+                {"influence_box_min", vec3ToJson(info.influence_box_min)},
+                {"influence_box_max", vec3ToJson(info.influence_box_max)}};
+}
+
+// Collider fit block shared by physics.get_body / add_body / set_collider_fit.
+// `collider_*` are the AUTHORED object-space values; `resolved_*` is what the
+// engine would build right now in world space, so an agent can verify the fit.
+void appendColliderFitJson(json& out, const rtapi::PhysicsBodyInfo& info) {
+    out["collider_fit"] = info.collider_fit;
+    out["collider_center"] = vec3ToJson(info.collider_center);
+    out["collider_half_extents"] = vec3ToJson(info.collider_half_extents);
+    out["resolved_valid"] = info.resolved_valid;
+    if (info.resolved_valid) {
+        out["resolved_center"] = vec3ToJson(info.resolved_center);
+        out["resolved_half_extents"] = vec3ToJson(info.resolved_half_extents);
+        out["resolved_aabb_min"] = vec3ToJson(info.resolved_aabb_min);
+        out["resolved_aabb_max"] = vec3ToJson(info.resolved_aabb_max);
+    }
 }
 
 json materialInfoToJson(const rtapi::MaterialInfo& info) {
@@ -2495,7 +2573,9 @@ json dispatchMethod(const std::string& method, const json& params) {
                     {"index", info.index}, {"name", info.name},
                     {"type", info.type}, {"position", vec3ToJson(info.position)},
                     {"cast_shadows", info.cast_shadows},
-                    {"distance_falloff", info.distance_falloff}
+                    {"distance_falloff", info.distance_falloff},
+                    {"influence_range_effective", info.influence_range_effective},
+                    {"influence_box_enabled", info.influence_box_enabled}
                 });
             }
             return result;
@@ -2531,16 +2611,7 @@ json dispatchMethod(const std::string& method, const json& params) {
             rtapi::LightInfo info;
             rtapi::Result r = rtapi::getLight(index, info);
             if (!r.ok) return json{{"__error", r.error}};
-            return json{{"index", info.index}, {"name", info.name}, {"type", info.type},
-                        {"position", vec3ToJson(info.position)},
-                        {"direction", vec3ToJson(info.direction)},
-                        {"color", vec3ToJson(info.color)},
-                        {"intensity", info.intensity}, {"radius", info.radius},
-                        {"spot_angle", info.spot_angle}, {"spot_falloff", info.spot_falloff},
-                        {"width", info.width}, {"height", info.height},
-                        {"visible", info.visible},
-                        {"cast_shadows", info.cast_shadows},
-                        {"distance_falloff", info.distance_falloff}};
+            return lightInfoToJson(info);
         });
     }
     if (method == "lights.set_direction") {
@@ -2583,6 +2654,35 @@ json dispatchMethod(const std::string& method, const json& params) {
         float distance_falloff = requireFloat(params, "distance_falloff");
         return enqueueResult([index, distance_falloff](UIContext&) {
             return rtapi::setLightDistanceFalloff(index, distance_falloff);
+        });
+    }
+    if (method == "lights.set_influence") {
+        // All optional keys are type-checked here (wrong types abort the app).
+        const int index = requireInt(params, "index");
+        rtapi::LightInfluenceEdit edit;
+        if (params.contains("range")) {
+            edit.has_range = true;
+            edit.range = requireFloat(params, "range");
+        }
+        if (params.contains("box_enabled")) {
+            edit.has_box_enabled = true;
+            edit.box_enabled = requireBool(params, "box_enabled");
+        }
+        if (params.contains("box_min")) {
+            edit.has_box_min = true;
+            edit.box_min = requireVec3(params, "box_min");
+        }
+        if (params.contains("box_max")) {
+            edit.has_box_max = true;
+            edit.box_max = requireVec3(params, "box_max");
+        }
+        return enqueueQuery([index, edit](UIContext&) {
+            rtapi::Result r = rtapi::setLightInfluence(index, edit);
+            if (!r.ok) return json{{"__error", r.error}};
+            rtapi::LightInfo info;
+            r = rtapi::getLight(index, info);
+            if (!r.ok) return json{{"__error", r.error}};
+            return lightInfoToJson(info);
         });
     }
     if (method == "lights.set_param") {
@@ -3399,7 +3499,11 @@ json dispatchMethod(const std::string& method, const json& params) {
                         {"reference_wind_mps", w.reference_wind_mps},
                         {"effective_speed", w.effective_speed},
                         {"effective_strength", w.effective_strength},
-                        {"effective_direction", vec3ToJson(w.effective_direction)}};
+                        {"effective_direction", vec3ToJson(w.effective_direction)},
+                        {"local_shadow_invalidation", w.local_shadow_invalidation},
+                        {"local_shadow_invalidation_source", w.local_shadow_invalidation_source},
+                        {"lod_distance", w.lod_distance}, {"lod_fade", w.lod_fade},
+                        {"lod_min_screen_size", w.lod_min_screen_size}};
         });
     }
     if (method == "scatter.set_wind") {
@@ -3412,8 +3516,75 @@ json dispatchMethod(const std::string& method, const json& params) {
         if (params.contains("turbulence"))         patch.turbulence = params["turbulence"].get<float>();
         if (params.contains("wave_size"))          patch.wave_size = params["wave_size"].get<float>();
         if (params.contains("direction"))          patch.direction = requireVec3(params, "direction");
+        if (params.contains("local_shadow_invalidation"))
+            patch.local_shadow_invalidation = requireString(params, "local_shadow_invalidation");
+        if (params.contains("lod_distance"))        patch.lod_distance = params["lod_distance"].get<float>();
+        if (params.contains("lod_fade"))            patch.lod_fade = params["lod_fade"].get<float>();
+        if (params.contains("lod_min_screen_size")) patch.lod_min_screen_size = params["lod_min_screen_size"].get<float>();
         return enqueueResult([group, patch](UIContext&) {
             return rtapi::setScatterWind(group, patch);
+        });
+    }
+    if (method == "scatter.get_lod") {
+        std::string group = requireString(params, "group");
+        return enqueueQuery([group](UIContext&) {
+            rtapi::ScatterLodInfo l;
+            rtapi::Result r = rtapi::getScatterLod(group, l);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"mode", l.mode}, {"foliage", l.foliage},
+                        {"lod1_px", l.lod1_px}, {"lod2_px", l.lod2_px},
+                        {"proxy_px", l.proxy_px}, {"cull_px", l.cull_px},
+                        {"lod1_keep", l.lod1_keep}, {"lod2_keep", l.lod2_keep},
+                        {"effective_enabled", l.effective_enabled},
+                        {"effective_lod1_px", l.effective_lod1_px},
+                        {"effective_lod2_px", l.effective_lod2_px},
+                        {"effective_proxy_px", l.effective_proxy_px},
+                        {"effective_cull_px", l.effective_cull_px},
+                        {"effective_lod1_keep", l.effective_lod1_keep},
+                        {"effective_lod2_keep", l.effective_lod2_keep}};
+        });
+    }
+    if (method == "scatter.set_lod") {
+        std::string group = requireString(params, "group");
+        rtapi::ScatterLodPatch patch;
+        if (params.contains("mode"))      patch.mode = requireString(params, "mode");
+        if (params.contains("lod1_px"))   patch.lod1_px = requireFloat(params, "lod1_px");
+        if (params.contains("lod2_px"))   patch.lod2_px = requireFloat(params, "lod2_px");
+        if (params.contains("proxy_px"))  patch.proxy_px = requireFloat(params, "proxy_px");
+        if (params.contains("cull_px"))   patch.cull_px = requireFloat(params, "cull_px");
+        if (params.contains("lod1_keep")) patch.lod1_keep = requireFloat(params, "lod1_keep");
+        if (params.contains("lod2_keep")) patch.lod2_keep = requireFloat(params, "lod2_keep");
+        return enqueueQuery([group, patch](UIContext&) {
+            int changed = 0;
+            rtapi::Result r = rtapi::setScatterLod(group, patch, changed);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"changed_groups", changed}};
+        });
+    }
+    if (method == "scatter.get_shadow") {
+        std::string group = requireString(params, "group");
+        return enqueueQuery([group](UIContext&) {
+            rtapi::ScatterShadowInfo s;
+            rtapi::Result r = rtapi::getScatterShadow(group, s);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"mode", s.mode}, {"foliage", s.foliage},
+                        {"distance_m", s.distance_m}, {"lod_bias", s.lod_bias},
+                        {"effective_mode", s.effective_mode},
+                        {"effective_distance_m", s.effective_distance_m},
+                        {"effective_lod_bias", s.effective_lod_bias}};
+        });
+    }
+    if (method == "scatter.set_shadow") {
+        std::string group = requireString(params, "group");
+        rtapi::ScatterShadowPatch patch;
+        if (params.contains("mode"))       patch.mode = requireString(params, "mode");
+        if (params.contains("distance_m")) patch.distance_m = requireFloat(params, "distance_m");
+        if (params.contains("lod_bias"))   patch.lod_bias = requireInt(params, "lod_bias");
+        return enqueueQuery([group, patch](UIContext&) {
+            int changed = 0;
+            rtapi::Result r = rtapi::setScatterShadow(group, patch, changed);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"changed_groups", changed}};
         });
     }
     if (method == "scatter.fill") {
@@ -3433,13 +3604,15 @@ json dispatchMethod(const std::string& method, const json& params) {
             rtapi::PhysicsBodyInfo info;
             rtapi::Result r = rtapi::getPhysicsBody(obj, info);
             if (!r.ok) return json{{"__error", r.error}};
-            return json{{"object_name", info.object_name}, {"kind", info.kind},
-                        {"render_writeback", info.render_writeback},
-                        {"motion_type", info.motion_type}, {"shape", info.shape},
-                        {"enabled", info.enabled}, {"mass", info.mass},
-                        {"friction", info.friction}, {"restitution", info.restitution},
-                        {"linear_damping", info.linear_damping}, {"angular_damping", info.angular_damping},
-                        {"gravity_scale", info.gravity_scale}};
+            json out{{"object_name", info.object_name}, {"kind", info.kind},
+                     {"render_writeback", info.render_writeback},
+                     {"motion_type", info.motion_type}, {"shape", info.shape},
+                     {"enabled", info.enabled}, {"mass", info.mass},
+                     {"friction", info.friction}, {"restitution", info.restitution},
+                     {"linear_damping", info.linear_damping}, {"angular_damping", info.angular_damping},
+                     {"gravity_scale", info.gravity_scale}};
+            appendColliderFitJson(out, info);
+            return out;
         });
     }
     if (method == "physics.add_body") {
@@ -3449,15 +3622,53 @@ json dispatchMethod(const std::string& method, const json& params) {
         std::string shape = optionalString(params, "shape", "box");
         float mass = optionalFloat(params, "mass", 1.0f);
         std::string render_writeback = optionalString(params, "render_writeback", "bake");
-        return enqueueQuery([obj, kind, motion_type, shape, mass, render_writeback](UIContext&) {
+        // Optional collider fit ("auto" default | "manual" + centre/half extents,
+        // object space). Types are validated here; values by rtapi.
+        const bool has_fit = params.contains("collider_fit");
+        const bool has_center = params.contains("collider_center");
+        const bool has_half = params.contains("collider_half_extents");
+        std::string fit = optionalString(params, "collider_fit", "auto");
+        Vec3 fit_center = optionalVec3(params, "collider_center");
+        Vec3 fit_half = optionalVec3(params, "collider_half_extents", Vec3(0.5f, 0.5f, 0.5f));
+        return enqueueQuery([obj, kind, motion_type, shape, mass, render_writeback,
+                             has_fit, has_center, has_half, fit, fit_center, fit_half](UIContext&) {
             rtapi::PhysicsBodyInfo info;
             rtapi::Result r = rtapi::addPhysicsBody(obj, kind, motion_type, shape, mass, info,
                                                     render_writeback);
             if (!r.ok) return json{{"__error", r.error}};
-            return json{{"object_name", info.object_name}, {"kind", info.kind},
-                        {"render_writeback", info.render_writeback},
-                        {"motion_type", info.motion_type}, {"shape", info.shape},
-                        {"enabled", info.enabled}, {"mass", info.mass}};
+            if (has_fit || has_center || has_half) {
+                r = rtapi::setPhysicsColliderFit(obj, has_fit ? &fit : nullptr,
+                                                 has_center ? &fit_center : nullptr,
+                                                 has_half ? &fit_half : nullptr, info);
+                if (!r.ok) return json{{"__error", r.error}};
+            }
+            json out{{"object_name", info.object_name}, {"kind", info.kind},
+                     {"render_writeback", info.render_writeback},
+                     {"motion_type", info.motion_type}, {"shape", info.shape},
+                     {"enabled", info.enabled}, {"mass", info.mass}};
+            appendColliderFitJson(out, info);
+            return out;
+        });
+    }
+    if (method == "physics.set_collider_fit") {
+        std::string obj = requireString(params, "object");
+        const bool has_fit = params.contains("collider_fit");
+        const bool has_center = params.contains("collider_center");
+        const bool has_half = params.contains("collider_half_extents");
+        if (!has_fit && !has_center && !has_half)
+            throw std::runtime_error("physics.set_collider_fit needs collider_fit, collider_center or collider_half_extents");
+        std::string fit = optionalString(params, "collider_fit", "auto");
+        Vec3 fit_center = optionalVec3(params, "collider_center");
+        Vec3 fit_half = optionalVec3(params, "collider_half_extents", Vec3(0.5f, 0.5f, 0.5f));
+        return enqueueQuery([obj, has_fit, has_center, has_half, fit, fit_center, fit_half](UIContext&) {
+            rtapi::PhysicsBodyInfo info;
+            rtapi::Result r = rtapi::setPhysicsColliderFit(obj, has_fit ? &fit : nullptr,
+                                                           has_center ? &fit_center : nullptr,
+                                                           has_half ? &fit_half : nullptr, info);
+            if (!r.ok) return json{{"__error", r.error}};
+            json out{{"object_name", info.object_name}, {"shape", info.shape}};
+            appendColliderFitJson(out, info);
+            return out;
         });
     }
     if (method == "physics.remove_body") {
@@ -3540,6 +3751,15 @@ json dispatchMethod(const std::string& method, const json& params) {
             },
             physical_animation_result)) {
         return physical_animation_result;
+    }
+    json bone_attachment_result;
+    if (dispatchBoneAttachmentIpc(
+            method, params,
+            [](RtIpcBoneAttachmentQuery query) {
+                return enqueueQuery(std::move(query));
+            },
+            bone_attachment_result)) {
+        return bone_attachment_result;
     }
     if (dispatchPaintWetIpc(
             method, params,
@@ -6870,6 +7090,36 @@ json dispatchMethod(const std::string& method, const json& params) {
             for (const auto& sample : t.raster_main_gpu_samples) {
                 mainSamples.push_back({{"frame_serial", sample.frame_serial}, {"ms", sample.ms}});
             }
+            json shadowLights = json::array();
+            const RayFusion::ShadowDirtyReasonStats invalidationStats = RayFusion::shadowDirtyReasons();
+            for (const auto& l : t.shadow_lights) {
+                // Cumulative per-light casters whose change redrew its faces
+                // (read twice and subtract); [] when none ever did.
+                json invalidatedBy = json::array();
+                for (const auto& entry : invalidationStats.invalidatedBy) {
+                    if (entry.lightIndex != static_cast<std::uint32_t>(l.light_index)) continue;
+                    for (const auto& [key, count] : entry.casters)
+                        invalidatedBy.push_back({{"mesh_key", key}, {"frames", count}});
+                }
+                shadowLights.push_back({{"invalidated_by", invalidatedBy},
+                                        {"light_index", l.light_index},
+                                        {"type", l.type},
+                                        {"faces", l.faces},
+                                        {"dirty_faces", l.dirty_faces},
+                                        {"cached_faces", l.cached_faces},
+                                        {"draw_calls", l.draw_calls},
+                                        {"triangles", l.triangles},
+                                        {"far_z", l.far_z},
+                                        {"culled_by_camera", l.culled_by_camera},
+                                        {"influence_range", l.influence_range},
+                                        {"influence_box", l.influence_box},
+                                        {"relevant", l.relevant},
+                                        {"skipped_irrelevant", l.skipped_irrelevant},
+                                        // Scatter instances in the light's per-instance
+                                        // face subsets (last evaluation, not cumulative).
+                                        {"scatter_instances", RayFusion::shadowLightScatterInstances(
+                                            invalidationStats, static_cast<std::uint32_t>(l.light_index))}});
+            }
             json response{
                 {"available", t.available},
                 {"gpu_supported", t.gpu_supported},
@@ -6883,6 +7133,9 @@ json dispatchMethod(const std::string& method, const json& params) {
                 {"frame_gpu_p95_ms", t.frame_gpu_p95_ms},
                 {"window_wall_ms", t.window_wall_ms},
                 {"stages", stages},
+                {"shadow_lights", shadowLights},
+                {"shadow_irrelevant_lights", t.shadow_irrelevant_lights},
+                {"shadow_dirty_reasons", shadowDirtyReasonsJson()},
                 {"applied", json{
                     {"screen_gi", screenGiDictionary<json>(t.screen_gi)},
                     {"reflection", reflectionDictionary<json>(t.reflection)},
@@ -6933,6 +7186,52 @@ json dispatchMethod(const std::string& method, const json& params) {
     if (method == "viewport.raster_depth_prepass") {
         return enqueueQuery([](UIContext&) {
             return rasterDepthPrepassDictionary<json>();
+        });
+    }
+    if (method == "viewport.set_hiz_occlusion") {
+        const bool enabled = requireBool(params, "enabled");
+        return enqueueResult([enabled](UIContext&) {
+            return rtapi::setRasterHiZOcclusion(enabled);
+        });
+    }
+    if (method == "viewport.hiz_occlusion") {
+        return enqueueQuery([](UIContext&) {
+            const auto t = rtapi::viewportFrameTelemetry();
+            return json{{"enabled", rtapi::rasterHiZOcclusion()},
+                        {"active", t.hiz_occlusion},
+                        {"occluded_instances", t.occluded_instances}};
+        });
+    }
+    {
+        json streaming_result;
+        if (dispatchStreamingIpc(
+                method, params,
+                [](RtIpcStreamingQuery query) { return enqueueQuery(std::move(query)); },
+                [](RtIpcStreamingResultFn fn) { return enqueueResult(std::move(fn)); },
+                streaming_result)) {
+            return streaming_result;
+        }
+    }
+    if (method == "viewport.light_relevance") {
+        return enqueueQuery([](UIContext&) {
+            const rtapi::LightRelevanceInfo r = rtapi::lightRelevance();
+            json lights = json::array();
+            for (const auto& l : r.lights) {
+                lights.push_back({{"gpu_index", l.gpu_index},
+                                  {"scene_index", l.scene_index},
+                                  {"name", l.name},
+                                  {"type", l.type},
+                                  {"relevant", l.relevant},
+                                  {"seen_last", l.seen_last}});
+            }
+            return json{{"known", r.known},
+                        {"last_mask", r.last_mask},
+                        {"relevant_mask", r.relevant_mask},
+                        {"light_count", r.light_count},
+                        {"readbacks", r.readbacks},
+                        {"hold_readbacks", r.hold_readbacks},
+                        {"lights", lights},
+                        {"clusters", lightClusterJson()}};
         });
     }
     if (method == "viewport.set_raster_gpu_instancing") {
@@ -7172,6 +7471,18 @@ json dispatchMethod(const std::string& method, const json& params) {
                 {"slot_waits", t.slot_waits},
                 {"blocking_seeds", t.blocking_seeds},
                 {"resource_drains", t.resource_drains},
+                {"resource_drain_wait_ms", t.resource_drain_wait_ms},
+                {"last_frame_drain_wait_ms", t.last_frame_drain_wait_ms},
+                {"last_drain_reason", t.last_drain_reason},
+                {"last_frame_instance_uploads", t.last_frame_instance_uploads},
+                {"last_frame_instance_upload_bytes", t.last_frame_instance_upload_bytes},
+                {"shadow_views_total", t.shadow_views_total},
+                {"shadow_views_dirty", t.shadow_views_dirty},
+                {"shadow_views_cached", t.shadow_views_cached},
+                {"shadow_draw_calls", t.shadow_draw_calls},
+                {"shadow_triangles", t.shadow_triangles},
+                {"shadow_culled_lights", t.shadow_culled_lights},
+                {"shadow_irrelevant_lights", t.shadow_irrelevant_lights},
                 {"present_latency_frames", t.present_latency_frames},
                 {"stale_descset_rebuilds", t.stale_descset_rebuilds},
                 {"device_lost", t.device_lost},
@@ -7186,6 +7497,11 @@ json dispatchMethod(const std::string& method, const json& params) {
                 {"proxy_triangles", t.proxy_triangles},
                 {"full_instances", t.full_instances},
                 {"proxy_instances", t.proxy_instances},
+                {"lod_triangles", t.lod_triangles},
+                {"lod_instances", t.lod_instances},
+                {"lod_culled_instances", t.lod_culled_instances},
+                {"hiz_occlusion", t.hiz_occlusion},
+                {"occluded_instances", t.occluded_instances},
                 {"scatter_triangle_target", t.scatter_triangle_target}};
             out.update(display);
             out.update(diag);

@@ -763,7 +763,33 @@ json InstanceManager::serialize(std::ostream* binaryOut) {
             {"allow_gpu_deform", group.wind_settings.allow_gpu_deform},
             {"gpu_deform_max_distance", group.wind_settings.gpu_deform_max_distance},
             {"gpu_deform_max_instances", group.wind_settings.gpu_deform_max_instances},
-            {"inherit_atmosphere", group.wind_settings.inherit_atmosphere}
+            {"inherit_atmosphere", group.wind_settings.inherit_atmosphere},
+            {"lod_distance", group.wind_settings.lod_distance},
+            {"lod_fade", group.wind_settings.lod_fade},
+            {"lod_min_screen_size", group.wind_settings.lod_min_screen_size}
+        };
+        // Only an authored policy is saved: an absent key keeps resolving
+        // through the wind default (LocalShadowInvalidation::resolve).
+        if (group.wind_settings.local_shadow_invalidation != 0) {
+            j_group["wind"]["local_shadow_invalidation"] = LocalShadowInvalidation::name(
+                LocalShadowInvalidation::fromStored(group.wind_settings.local_shadow_invalidation));
+        }
+
+        // LOD chain (ScatterLod.h). Custom values are saved in every mode.
+        j_group["lod"] = {
+            {"mode", ScatterLod::modeName(ScatterLod::modeOf(group.lod))},
+            {"lod1_px", group.lod.lod1_px},
+            {"lod2_px", group.lod.lod2_px},
+            {"proxy_px", group.lod.proxy_px},
+            {"cull_px", group.lod.cull_px},
+            {"lod1_keep", group.lod.lod1_keep},
+            {"lod2_keep", group.lod.lod2_keep}
+        };
+        // Per-group shadow policy (ScatterShadowPolicy.h).
+        j_group["shadow"] = {
+            {"mode", ScatterShadowPolicy::modeName(ScatterShadowPolicy::modeOf(group.shadow))},
+            {"distance_m", group.shadow.distance_m},
+            {"lod_bias", static_cast<int>(group.shadow.lod_bias)}
         };
         
         // Source Settings
@@ -993,6 +1019,48 @@ void InstanceManager::deserialize(const json& j, SceneData& scene) {
             group.wind_settings.gpu_deform_max_distance = w.value("gpu_deform_max_distance", 35.0f);
             group.wind_settings.gpu_deform_max_instances = w.value("gpu_deform_max_instances", 32);
             group.wind_settings.inherit_atmosphere = w.value("inherit_atmosphere", false);
+            group.wind_settings.lod_distance = w.value("lod_distance", 35.0f);
+            group.wind_settings.lod_fade = w.value("lod_fade", 10.0f);
+            group.wind_settings.lod_min_screen_size = w.value("lod_min_screen_size", 0.01f);
+            if (w.contains("local_shadow_invalidation") && w["local_shadow_invalidation"].is_string()) {
+                LocalShadowInvalidation::Mode mode;
+                if (LocalShadowInvalidation::parse(w["local_shadow_invalidation"].get<std::string>(), mode))
+                    group.wind_settings.local_shadow_invalidation = static_cast<std::uint8_t>(mode);
+            }
+        }
+        if (j_group.contains("lod") && j_group["lod"].is_object()) {
+            const auto& lj = j_group["lod"];
+            ScatterLod::Settings settings;
+            if (lj.contains("mode") && lj["mode"].is_string()) {
+                ScatterLod::Mode mode;
+                if (ScatterLod::parseMode(lj["mode"].get<std::string>(), mode))
+                    settings.mode = static_cast<std::uint8_t>(mode);
+            }
+            auto num = [&lj](const char* key, float& dst) {
+                if (lj.contains(key) && lj[key].is_number()) dst = lj[key].get<float>();
+            };
+            num("lod1_px", settings.lod1_px);
+            num("lod2_px", settings.lod2_px);
+            num("proxy_px", settings.proxy_px);
+            num("cull_px", settings.cull_px);
+            num("lod1_keep", settings.lod1_keep);
+            num("lod2_keep", settings.lod2_keep);
+            group.lod = settings;
+        }
+        if (j_group.contains("shadow") && j_group["shadow"].is_object()) {
+            const auto& sj = j_group["shadow"];
+            ScatterShadowPolicy::Settings settings;
+            if (sj.contains("mode") && sj["mode"].is_string()) {
+                ScatterShadowPolicy::Mode mode;
+                if (ScatterShadowPolicy::parseMode(sj["mode"].get<std::string>(), mode))
+                    settings.mode = static_cast<std::uint8_t>(mode);
+            }
+            if (sj.contains("distance_m") && sj["distance_m"].is_number())
+                settings.distance_m = sj["distance_m"].get<float>();
+            if (sj.contains("lod_bias") && sj["lod_bias"].is_number_integer())
+                settings.lod_bias = static_cast<std::int8_t>(
+                    ScatterShadowPolicy::clampBias(sj["lod_bias"].get<int>()));
+            group.shadow = settings;
         }
         
         // Sources
@@ -1186,6 +1254,9 @@ void InstanceManager::deserializeFast(simdjson::dom::element el, SceneData& scen
             auto& ws = group.wind_settings;
             simdjson::dom::element v;
             if (!w_el["enabled"].get(v)) ws.enabled = sj_bool(v, false);
+            if (!w_el["inherit_atmosphere"].get(v)) {
+                ws.inherit_atmosphere = sj_bool(v, false);
+            }
             if (!w_el["speed"].get(v)) ws.speed = (float)sj_double(v, 1.0);
             if (!w_el["strength"].get(v)) ws.strength = (float)sj_double(v, 0.1);
             simdjson::dom::array dir_arr;
@@ -1202,6 +1273,48 @@ void InstanceManager::deserializeFast(simdjson::dom::element el, SceneData& scen
             if (!w_el["allow_gpu_deform"].get(v)) ws.allow_gpu_deform = sj_bool(v, true);
             if (!w_el["gpu_deform_max_distance"].get(v)) ws.gpu_deform_max_distance = (float)sj_double(v, 35.0);
             if (!w_el["gpu_deform_max_instances"].get(v)) ws.gpu_deform_max_instances = (int)sj_int(v, 32);
+            if (!w_el["inherit_atmosphere"].get(v)) ws.inherit_atmosphere = sj_bool(v, false);
+            if (!w_el["lod_distance"].get(v)) ws.lod_distance = (float)sj_double(v, 35.0);
+            if (!w_el["lod_fade"].get(v)) ws.lod_fade = (float)sj_double(v, 10.0);
+            if (!w_el["lod_min_screen_size"].get(v)) ws.lod_min_screen_size = (float)sj_double(v, 0.01);
+            if (!w_el["local_shadow_invalidation"].get(v)) {
+                LocalShadowInvalidation::Mode mode;
+                if (LocalShadowInvalidation::parse(sj_str(v), mode))
+                    ws.local_shadow_invalidation = static_cast<std::uint8_t>(mode);
+            }
+        }
+        simdjson::dom::element lod_el;
+        if (!j_group["lod"].get(lod_el)) {
+            ScatterLod::Settings settings;
+            simdjson::dom::element v;
+            if (!lod_el["mode"].get(v)) {
+                ScatterLod::Mode mode;
+                if (ScatterLod::parseMode(sj_str(v), mode))
+                    settings.mode = static_cast<std::uint8_t>(mode);
+            }
+            if (!lod_el["lod1_px"].get(v)) settings.lod1_px = (float)sj_double(v, settings.lod1_px);
+            if (!lod_el["lod2_px"].get(v)) settings.lod2_px = (float)sj_double(v, settings.lod2_px);
+            if (!lod_el["proxy_px"].get(v)) settings.proxy_px = (float)sj_double(v, settings.proxy_px);
+            if (!lod_el["cull_px"].get(v)) settings.cull_px = (float)sj_double(v, settings.cull_px);
+            if (!lod_el["lod1_keep"].get(v)) settings.lod1_keep = (float)sj_double(v, settings.lod1_keep);
+            if (!lod_el["lod2_keep"].get(v)) settings.lod2_keep = (float)sj_double(v, settings.lod2_keep);
+            group.lod = settings;
+        }
+        simdjson::dom::element shadow_el;
+        if (!j_group["shadow"].get(shadow_el)) {
+            ScatterShadowPolicy::Settings settings;
+            simdjson::dom::element v;
+            if (!shadow_el["mode"].get(v)) {
+                ScatterShadowPolicy::Mode mode;
+                if (ScatterShadowPolicy::parseMode(sj_str(v), mode))
+                    settings.mode = static_cast<std::uint8_t>(mode);
+            }
+            if (!shadow_el["distance_m"].get(v))
+                settings.distance_m = (float)sj_double(v, 0.0);
+            if (!shadow_el["lod_bias"].get(v))
+                settings.lod_bias = static_cast<std::int8_t>(
+                    ScatterShadowPolicy::clampBias(static_cast<int>(sj_int(v, 0))));
+            group.shadow = settings;
         }
 
         // Sources

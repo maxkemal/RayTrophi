@@ -1,4 +1,6 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
+#include "foliage_wind.glsl"
 
 layout(location = 0) in vec3 inPosition;
 layout(location = 2) in uint inMaterialID;
@@ -52,8 +54,12 @@ void main() {
     modelCol1.w = 0.0;
     vec4 modelCol2 = inModelCol2;
     modelCol2.w = 0.0;
-    mat4 model = mat4(modelCol0, modelCol1, modelCol2, inModelCol3);
-    vec4 worldPos = model * vec4(inPosition, 1.0);
+    vec4 modelCol3 = inModelCol3;
+    float packedWind = modelCol3.w;
+    modelCol3.w = 1.0;
+    mat4 model = mat4(modelCol0, modelCol1, modelCol2, modelCol3);
+    vec3 windPos = applyFoliageWind(inPosition, modelCol3.xyz, packedWind);
+    vec4 worldPos = model * vec4(windPos, 1.0);
     gl_Position = pc.viewProj * worldPos;
     if (RT_HIDE_FLAG > 0.5) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // outside the clip volume: dropped

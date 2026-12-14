@@ -7,7 +7,18 @@
 #include "Viewport/RasterMaterialVisibility.h"
 #include "Viewport/MaterialPreviewVolumeShadow.h"
 #include "Viewport/RayFusionSphereImpostor.h"
+#include "Viewport/RasterShadowStats.h"
+#include "Viewport/BodyCapsuleShadows.h"
+#include "Viewport/ShadowDirtyReasons.h"
+#include "Viewport/LocalShadowInvalidation.h"
+#include "Viewport/ScatterShadowPolicy.h"
+#include "InstanceManager.h"
+#include "LightInfluence.h"
+#include "RasterShadowDepthCache.h"
+#include "ShadowCascadePolicy.h"
+#include "SunCasterRange.h"
 #include "Core/RuntimeFrameStep.h"
+#include "PerfProfile.h"
 #include "AreaLight.h"
 #include "SpotLight.h"
 #include "globals.h"
@@ -20,6 +31,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <set>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace RayFusion {
 bool playerProbeFieldEnabled();
@@ -40,11 +54,41 @@ struct alignas(16) ShadowRecordGPU {
 };
 static_assert(sizeof(ShadowRecordGPU) == 512u, "Preview shadow GLSL ABI changed");
 
+bool shadowCacheEnabled() {
+    static const bool enabled = [] {
+        const char* value = std::getenv("RT_SHADOW_ATLAS_CACHE");
+        return !(value && value[0] == '0');
+    }();
+    return enabled;
+}
+
 struct ShadowView {
     Matrix4x4 viewProj;
     uint32_t tile = 0;
     bool perspective = false;
+    uint32_t lightStatsIndex = UINT32_MAX;
+    bool skipRedraw = false;
+    // Light influence (LightInfluence.h): casters outside it cannot shadow
+    // anything the light lights, so they are not drawn into this view.
+    bool hasInfluence = false;
+    AABB influence;
+    // No visible pixel needed this light recently: keep the tile as it is,
+    // but only if it still holds THIS view (tileViewKeys); a tile never drawn
+    // for it is drawn anyway, so a light becoming relevant never samples
+    // another light's depth during the readback latency.
+    bool skipIfCurrent = false;
+    RayFusion::ShadowCascadeCounts* cascade = nullptr;
+    unsigned period = 1;
+    // Sun cascades: position among the drawn cascades (0 = nearest) and the
+    // world size of one tile texel (small-caster cull).
+    unsigned ordinal = 0;
+    float texelWorld = 0.0f;
+    // Identity of what a local face can see (matrix + influence), keying the
+    // per-instance scatter subsets (MaterialPreviewShadowResources::scatterFaces).
+    uint64_t scatterFaceKey = 0;
 };
+
+uint64_t shadowViewKey(const Matrix4x4& viewProj, uint32_t tile);
 
 
 void matrixToGL(const Matrix4x4& matrix, float out[16]) {
@@ -100,6 +144,11 @@ uint64_t shadowHashMix(uint64_t seed, const void* data, size_t size) {
 }
 uint64_t shadowHashMix(uint64_t seed, uint64_t value) {
     return shadowHashMix(seed, &value, sizeof(value));
+}
+uint64_t shadowViewKey(const Matrix4x4& viewProj, uint32_t tile) {
+    uint64_t key = shadowHashMix(0x9e3779b97f4a7c15ull, &viewProj, sizeof(viewProj));
+    key = shadowHashMix(key, uint64_t(tile));
+    return key == 0ull ? 1ull : key;
 }
 
 // False when the last recordMaterialPreviewShadowPass reused the cached atlas
@@ -198,6 +247,50 @@ bool shadowMeshNeedsAlphaTest(bool hasMatIdBuffer,
     return false;
 }
 
+// ── Dirty-reason instrumentation (Viewport/ShadowDirtyReasons.h) ───────────
+struct ShadowTileParts {
+    bool valid = false;
+    uint64_t view = 0, base = 0, casterSet = 0, casterContent = 0, camera = 0, scatter = 0, spheres = 0;
+};
+std::vector<ShadowTileParts> g_shadowTileParts;
+RayFusion::ShadowDirtyReasonStats g_shadowDirtyStats;
+std::unordered_map<std::string, uint64_t> g_shadowChangedCasterCounts;
+std::unordered_map<const void*, uint64_t> g_shadowLastCasterContent;
+std::unordered_map<const void*, uint64_t> g_shadowLastCasterLocal;
+// Per light (GPU light index): casters whose local-face content change coincided
+// with a redraw of one of that light's faces. Cumulative; reported as
+// shadow_lights[].invalidated_by.
+std::unordered_map<uint32_t, std::unordered_map<std::string, uint64_t>> g_shadowLightInvalidatedBy;
+// Per light (GPU light index): scatter instances in its local faces' per-instance
+// subsets, as of the last frame its faces were evaluated. Reported as
+// shadow_lights[].scatter_instances.
+std::unordered_map<uint32_t, uint64_t> g_shadowLightScatterInstances;
+uint64_t g_shadowLastMaterialsHash = 0;
+uint64_t g_shadowLastGeometryGeneration = 0;
+uint64_t g_shadowLastDescSet = 0;
+bool g_shadowLastBaseValid = false;
+
+// Engine-wide sun cascade knobs (RayFusion::shadowCascadeTuning).
+RayFusion::ShadowCascadeTuning g_shadowCascadeTuning;
+
+void countShadowDirtyReasons(RayFusion::ShadowDirtyReasonCounts& c, const ShadowTileParts& before,
+                             const ShadowTileParts& now) {
+    ++c.dirtyViews;
+    if (!before.valid) {
+        ++c.fresh;
+        return;
+    }
+    bool any = false;
+    if (before.view != now.view) { ++c.viewMatrix; any = true; }
+    if (before.base != now.base) { ++c.base; any = true; }
+    if (before.casterSet != now.casterSet) { ++c.casterSet; any = true; }
+    if (before.casterContent != now.casterContent) { ++c.casterContent; any = true; }
+    if (before.camera != now.camera) { ++c.cameraDependent; any = true; }
+    if (before.scatter != now.scatter) { ++c.scatterCull; any = true; }
+    if (before.spheres != now.spheres) { ++c.spheres; any = true; }
+    if (!any) ++c.none;
+}
+
 } // namespace
 
 // Declared by hand in VulkanViewportBackend.cpp: adding it to VulkanBackend.h
@@ -270,6 +363,95 @@ public:
     // What each atlas tile currently holds (0 = nothing drawn); see the cache
     // gate in recordMaterialPreviewShadowPass.
     std::vector<uint64_t> tileSignatures;
+    // Which view (shadowViewKey) each tile last received a real draw for.
+    std::vector<uint64_t> tileViewKeys;
+    RasterShadowDepthCache staticDepth;
+    ShadowCascadePolicy cascadePolicy;
+    struct Motion {
+        uint64_t lastHash = 0;
+        uint32_t movingFrames = 0;
+    };
+    std::unordered_map<std::string, Motion> motion;
+    struct MeshShadowCacheEntry {
+        uint64_t instanceHash = 0;
+        // Largest instance bounding-box diagonal (world units); 0 = unknown.
+        // Sun cascades skip the mesh where even this spans < N texels.
+        float maxInstanceDiagonal = 0.0f;
+        // Instance content as LOCAL-light faces see it: each instance is hashed
+        // by its LocalShadowInvalidation policy (see Viewport/LocalShadowInvalidation.h).
+        uint64_t localHash = 0;
+        AABB bounds;
+        bool boundsValid = false;
+    };
+    std::unordered_map<std::string, MeshShadowCacheEntry> meshShadowCache;
+    bool meshShadowCacheValid = false;
+    // The cache was last rebuilt without local (perspective) faces, so its
+    // local hashes and the scatter envelopes were not refreshed. Forces a
+    // rebuild on the first frame that has a local face again.
+    bool meshShadowCacheLocalStale = false;
+
+    // Light-space center each sun cascade currently uses (stable cascades,
+    // ShadowCascadeTuning::recenter_fraction). Key: gpu light index * 4 + profile.
+    struct CascadeAnchor {
+        Vec3 center;
+        Vec3 toLight;
+        float radius = 0.0f;
+        uint32_t tileSize = 0;
+    };
+    std::unordered_map<uint32_t, CascadeAnchor> cascadeAnchors;
+
+    // ── Per-instance scatter culling for LOCAL (perspective) faces ──────────
+    // A scatter group's instances can span the whole terrain, so one union box
+    // never rejects it, and its camera-culled draw list made every local face
+    // that touched it follow the camera. Local faces instead draw only the
+    // instances whose sway envelope can reach the face, straight from the
+    // global instance buffer (slot = firstInstance + i), which is
+    // camera-independent.
+    //
+    // Envelope: each instance's worldBBox padded by half its own diagonal,
+    // taken when the instance was last (re)placed. Wind sways a plant around
+    // its anchor and stays inside it; only an instance leaving its envelope,
+    // a visibility flip or a different instance set bumps `generation`, and
+    // only then are the face subsets rebuilt (O(instances), never per frame).
+    struct ScatterEnvelope {
+        std::vector<uint32_t> indices;      // mesh.instanceIndices at the last build
+        std::vector<AABB> boxes;            // padded; inverted (min > max) = not drawable
+        std::vector<uint64_t> localHashes;  // per-instance policy-aware local content
+        AABB unionBox;                      // of the drawable boxes
+        bool unionValid = false;
+        uint32_t firstInstance = 0;
+        uint64_t generation = 0;            // globally unique, see scatterEnvelopeSerial
+        // What the last bump changed: subsets at prevGeneration whose face
+        // misses changedRegion carry over without a rebuild. Invalid after a
+        // structural change (new instance set): every subset rebuilds.
+        uint64_t prevGeneration = 0;
+        AABB changedRegion;
+        bool changedRegionValid = false;
+        uint64_t localVersion = 0;          // bumps when any localHashes entry changed
+        uint64_t keyHash = 0;               // hash of the mesh key
+        bool usable = false;                // false: the mesh keeps the camera-culled path
+        bool seen = false;
+    };
+    std::unordered_map<std::string, ScatterEnvelope> scatterEnvelopes;
+    uint64_t scatterEnvelopeSerial = 0;
+
+    struct ScatterRun {
+        uint32_t first = 0; // global instance slot
+        uint32_t count = 0;
+    };
+    // One scatter mesh as seen by one local face.
+    struct ScatterFaceSubset {
+        uint64_t envelopeGeneration = 0;
+        std::vector<uint32_t> positions;    // ascending indices into the mesh's instance list
+        std::vector<ScatterRun> runs;
+        uint64_t hash = 0;
+        uint64_t hashLocalVersion = 0;
+        bool hashValid = false;
+        uint64_t changedFrame = 0;          // frame the subset content last changed
+        uint64_t lastUsedFrame = 0;
+    };
+    std::unordered_map<uint64_t, ScatterFaceSubset> scatterFaces;
+    RasterShadowFrameStats lastFrameStats;
     uint64_t cachedMaterialsHash = 0;
     bool cachedMaterialsHashValid = false;
     size_t cachedMaterialsCount = 0;
@@ -325,10 +507,22 @@ bool VulkanBackendAdapter::ensureMaterialPreviewShadowResources(const std::strin
 #endif
     state->atlasSize = resolvedAtlasSize;
     VkDevice device = m_device->getDevice();
-    state->atlas = m_device->createImage2D(
-        state->atlasSize, state->atlasSize, VK_FORMAT_D32_SFLOAT,
-        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-        VK_IMAGE_ASPECT_DEPTH_BIT);
+    bool splitDepth = shadowCacheEnabled() &&
+        RasterShadowDepthCache::supported(m_device->getPhysicalDevice(), state->atlasSize);
+    constexpr VkImageUsageFlags atlasUsage =
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    if (splitDepth) {
+        state->atlas = m_device->createImage2D(
+            state->atlasSize, state->atlasSize, VK_FORMAT_D32_SFLOAT,
+            atlasUsage | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+            VK_IMAGE_ASPECT_DEPTH_BIT);
+    }
+    if (!state->atlas.image) {
+        splitDepth = false;
+        state->atlas = m_device->createImage2D(
+            state->atlasSize, state->atlasSize, VK_FORMAT_D32_SFLOAT, atlasUsage,
+            VK_IMAGE_ASPECT_DEPTH_BIT);
+    }
     if (!state->atlas.image) return false;
 
     VkSamplerCreateInfo sci{};
@@ -590,6 +784,9 @@ bool VulkanBackendAdapter::ensureMaterialPreviewShadowResources(const std::strin
         return false;
     }
 
+    if (splitDepth) {
+        state->staticDepth.create(*m_device, rpci, state->atlasSize);
+    }
     state->ready = true;
     m_materialPreviewShadows = std::move(state);
     return true;
@@ -606,6 +803,7 @@ void VulkanBackendAdapter::destroyMaterialPreviewShadowResources() {
     if (s.alphaPipeline) vkDestroyPipeline(device, s.alphaPipeline, nullptr);
     if (s.skyPipeline) vkDestroyPipeline(device, s.skyPipeline, nullptr);
     if (s.framebuffer) vkDestroyFramebuffer(device, s.framebuffer, nullptr);
+    s.staticDepth.destroy(*m_device);
     if (s.renderPass) vkDestroyRenderPass(device, s.renderPass, nullptr);
     if (s.records.buffer) m_device->destroyBuffer(s.records);
     if (s.fallbackSampler) vkDestroySampler(device, s.fallbackSampler, nullptr);
@@ -625,7 +823,12 @@ void VulkanBackendAdapter::materialPreviewShadowAtlasState(
     shadowedLights = state ? state->shadowedLights : 0u;
 }
 
-void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
+const RasterShadowFrameStats& VulkanBackendAdapter::materialPreviewShadowStats() const {
+    static const RasterShadowFrameStats kEmptyStats{};
+    return m_materialPreviewShadows ? m_materialPreviewShadows->lastFrameStats : kEmptyStats;
+}
+
+void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum) {
     // BEFORE every early return. This counter is read by viewport.rt_shadow as
     // "cascade views the ray pass took over THIS frame"; a stale value left
     // behind by a frame that never reached the light loop would report a
@@ -638,6 +841,7 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
     state->shadowedLights = 0;
     state->cpuRecords = {};
     state->deepEnabled = false;
+    state->lastFrameStats = {};
     if (m_viewportMode != ViewportMode::MaterialPreview ||
         ::render_settings.material_preview_lighting_preset != MaterialPreviewLightingPreset::Scene) {
         return;
@@ -728,7 +932,7 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
             const VkDeviceSize bytes = sizeof(state->cpuRecords) + 16u +
                 VkDeviceSize(state->deepSide) * state->deepSide * (state->deepLayers + 2u) * sizeof(float);
             if (state->recordsCapacity < bytes) {
-                drainInteractiveViewportInFlight();
+                drainInteractiveViewportInFlight("shadow_volume_records");
                 VulkanRT::BufferCreateInfo info{};
                 info.size = bytes;
                 info.usage = VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_DST;
@@ -746,7 +950,7 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
             }
             if (state->recordsCapacity >= bytes) {
                 if (state->volumeShadow->bindingsChanged(m_device->m_volumeBuffer.buffer, state->records.buffer)) {
-                    drainInteractiveViewportInFlight();
+                    drainInteractiveViewportInFlight("shadow_volume_bind");
                     state->volumeShadow->bind(m_device->m_volumeBuffer.buffer, state->records.buffer);
                 }
                 state->deepEnabled = true;
@@ -754,7 +958,13 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
         }
     }
 
-    auto addView = [&](ShadowRecordGPU& record, uint32_t face, const Matrix4x4& matrix) {
+    // Influence of the light whose views are being added (set per light in the
+    // loop below; directional lights leave it unbounded).
+    bool currentHasInfluence = false;
+    AABB currentInfluence;
+    bool currentSkipIfCurrent = false;
+    auto addView = [&](ShadowRecordGPU& record, uint32_t face, const Matrix4x4& matrix,
+                       uint32_t lightStatsIndex, bool skipRedraw) {
         const uint32_t tile = nextTile++;
         matrixToGL(matrix, record.viewProj[face]);
         const float scale = static_cast<float>(state->frameTileSize) /
@@ -765,11 +975,25 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
             static_cast<float>(tile / state->frameTilesPerRow) * scale;
         record.atlasRect[face][2] = scale;
         record.atlasRect[face][3] = scale;
-        state->views.push_back({matrix, tile, record.meta[1] != 1u});
+        ShadowView view{matrix, tile, record.meta[1] != 1u, lightStatsIndex, skipRedraw};
+        view.hasInfluence = currentHasInfluence;
+        view.influence = currentInfluence;
+        view.skipIfCurrent = currentSkipIfCurrent;
+        if (view.perspective) {
+            uint64_t faceKey = shadowHashMix(0x51ed270b27a1f3c5ull, &matrix, sizeof(matrix));
+            faceKey = shadowHashMix(faceKey, uint64_t(view.hasInfluence));
+            if (view.hasInfluence) {
+                const float box[6] = {view.influence.min.x, view.influence.min.y, view.influence.min.z,
+                                      view.influence.max.x, view.influence.max.y, view.influence.max.z};
+                faceKey = shadowHashMix(faceKey, box, sizeof(box));
+            }
+            view.scatterFaceKey = faceKey;
+        }
+        state->views.push_back(view);
     };
 
     auto addDirectionalViews = [&](ShadowRecordGPU& record, Vec3 toLight,
-                                   uint32_t cascadeCount) {
+                                   uint32_t cascadeCount, uint32_t lightStatsIndex) {
         toLight = safeDirection(toLight, Vec3(0.0f, 1.0f, 0.0f));
         Vec3 up(0.0f, 1.0f, 0.0f);
         const Vec3 forward = toLight * -1.0f;
@@ -807,16 +1031,72 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
             }
             const float worldTexel = (radius * 2.0f) /
                                      static_cast<float>(state->frameTileSize);
-            const float centerX = Vec3::dot(side, viewCenter);
-            const float centerY = Vec3::dot(cameraUp, viewCenter);
-            const float snappedX = std::floor(centerX / worldTexel) * worldTexel;
-            const float snappedY = std::floor(centerY / worldTexel) * worldTexel;
-            const Vec3 snappedCenter = viewCenter +
-                side * (snappedX - centerX) + cameraUp * (snappedY - centerY);
-            const Vec3 eye = snappedCenter + toLight * radius * 2.0f;
+            // Stable center (middle/far cascades). The desired center follows
+            // the camera's position AND its forward vector, so turning alone
+            // moved it, and its along-light coordinate (not texel-snapped) went
+            // into the eye position: the matrix changed on every camera move.
+            // A kept center keeps the matrix bit-identical until the desired
+            // center drifts past recenter_fraction of the radius. The nearest
+            // cascade re-centers every frame as before (it holds the player).
+            const uint32_t gpuLightIndex =
+                lightStatsIndex < state->lastFrameStats.lights.size()
+                    ? state->lastFrameStats.lights[lightStatsIndex].gpuLightIndex
+                    : lightStatsIndex;
+            const uint32_t anchorKey = gpuLightIndex * 4u + profile;
+            auto& anchor = state->cascadeAnchors[anchorKey];
+            const float recenter = cascade > 0u ? g_shadowCascadeTuning.recenter_fraction : 0.0f;
+            const bool anchorComparable = anchor.radius == radius &&
+                anchor.tileSize == state->frameTileSize &&
+                anchor.toLight.x == toLight.x && anchor.toLight.y == toLight.y &&
+                anchor.toLight.z == toLight.z;
+            bool keep = false;
+            if (anchorComparable && recenter > 0.0f) {
+                const float desired[3] = {Vec3::dot(side, viewCenter), Vec3::dot(cameraUp, viewCenter),
+                                          Vec3::dot(toLight, viewCenter)};
+                const float kept[3] = {Vec3::dot(side, anchor.center), Vec3::dot(cameraUp, anchor.center),
+                                       Vec3::dot(toLight, anchor.center)};
+                const float cameraLs[2] = {Vec3::dot(side, m_camera.origin),
+                                           Vec3::dot(cameraUp, m_camera.origin)};
+                keep = ShadowCascadePolicy::keepCenter(desired, kept, cameraLs, radius, recenter);
+            }
+            Vec3 snappedCenter = anchor.center;
+            if (!keep) {
+                const float centerX = Vec3::dot(side, viewCenter);
+                const float centerY = Vec3::dot(cameraUp, viewCenter);
+                const float snappedX = std::floor(centerX / worldTexel) * worldTexel;
+                const float snappedY = std::floor(centerY / worldTexel) * worldTexel;
+                snappedCenter = viewCenter +
+                    side * (snappedX - centerX) + cameraUp * (snappedY - centerY);
+                if (recenter > 0.0f) {
+                    // Snap the along-light coordinate as well: with a kept XY a
+                    // continuous depth would still move the eye every frame.
+                    const float depth = Vec3::dot(toLight, snappedCenter);
+                    snappedCenter = snappedCenter +
+                        toLight * (std::floor(depth / worldTexel) * worldTexel - depth);
+                }
+                const bool moved = !anchorComparable ||
+                    snappedCenter.x != anchor.center.x || snappedCenter.y != anchor.center.y ||
+                    snappedCenter.z != anchor.center.z;
+                if (moved) ++g_shadowDirtyStats.cascades[profile].recentered;
+                anchor.center = snappedCenter;
+                anchor.toLight = toLight;
+                anchor.radius = radius;
+                anchor.tileSize = state->frameTileSize;
+            }
+            const float reach = SunCasterRange::reach(
+                radius, profile == 2u && m_rasterSceneBoundsValid, snappedCenter,
+                toLight, m_rasterSceneBoundsMin, m_rasterSceneBoundsMax);
+            const Vec3 eye = snappedCenter + toLight * reach;
             const Matrix4x4 view = makeView(eye, snappedCenter, up);
             addView(record, cascade,
-                    makeOrtho(radius, radius, 0.05f, radius * 4.0f) * view);
+                    makeOrtho(radius, radius, 0.05f, reach + 2.0f * radius) * view,
+                    lightStatsIndex, false);
+            auto& added = state->views.back();
+            added.cascade = &g_shadowDirtyStats.cascades[profile];
+            added.period = ShadowCascadePolicy::interval(
+                profile, cascade, g_shadowCascadeTuning.far_update_interval);
+            added.ordinal = cascade;
+            added.texelWorld = worldTexel;
         }
     };
 
@@ -830,14 +1110,10 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
     if (m_rasterShadowCacheDirty) {
         Vec3 lo(1e18f, 1e18f, 1e18f), hi(-1e18f, -1e18f, -1e18f);
         bool valid = false;
-        uint64_t instHash = 1469598103934665603ull;
-        uint64_t visibleCount = 0;
         for (const auto& instance : m_rasterInstances) {
-            if (instance.mask == 0u) continue;
-            ++visibleCount;
-            instHash = shadowHashMix(instHash, instance.meshKey.data(), instance.meshKey.size());
-            instHash = shadowHashMix(instHash, &instance.transform, sizeof(instance.transform));
-            instHash = shadowHashMix(instHash, uint64_t(instance.mask));
+            if (instance.mask == 0u) {
+                continue;
+            }
             if (!instance.worldBBox.is_valid()) continue;
             const AABB& box = instance.worldBBox;
             lo.x = std::min(lo.x, box.min.x); hi.x = std::max(hi.x, box.max.x);
@@ -845,13 +1121,12 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
             lo.z = std::min(lo.z, box.min.z); hi.z = std::max(hi.z, box.max.z);
             valid = true;
         }
-        instHash = shadowHashMix(instHash, visibleCount);
         m_rasterSceneBoundsMin = lo;
         m_rasterSceneBoundsMax = hi;
         m_rasterSceneBoundsValid = valid;
-        m_rasterInstancesShadowHash = instHash;
         m_rasterShadowCacheDirty = false;
         state->cachedMaterialsHashValid = false;
+        state->meshShadowCacheValid = false;
     }
     Vec3 sceneLo = m_rasterSceneBoundsMin;
     Vec3 sceneHi = m_rasterSceneBoundsMax;
@@ -878,16 +1153,63 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
         const float dx = std::max(std::abs(position.x - sceneLo.x), std::abs(position.x - sceneHi.x));
         const float dy = std::max(std::abs(position.y - sceneLo.y), std::abs(position.y - sceneHi.y));
         const float dz = std::max(std::abs(position.z - sceneLo.z), std::abs(position.z - sceneHi.z));
-        return std::clamp(std::sqrt(dx * dx + dy * dy + dz * dz) * 1.05f, 10.0f, 2000.0f);
+        const float distance = std::sqrt(dx * dx + dy * dy + dz * dz) * 1.05f;
+        // Wind can move the outermost scene corner by centimetres each frame.
+        // Round outward so small excursions keep a stable light projection.
+        const float farZ = shadowCacheEnabled() ? std::ceil(distance / 8.0f) * 8.0f : distance;
+        return std::clamp(farZ, 10.0f, 2000.0f);
     };
 
-    for (const auto& light : m_cachedLights) {
-        if (!light || !light->visible) continue;
-        if (gpuLightIndex >= kMaxLights) break;
-        if (!light->cast_shadows) {
-            ++gpuLightIndex;
-            continue;
+    // A point face covers a square pyramid. Its support along a camera plane
+    // is the larger of the apex and the four far corners. Reject only when
+    // the entire pyramid lies outside one plane. Keep the full scene range.
+    auto outsideCamera = [&](const Vec3& pos, const Vec3& dir, const Vec3& up, float farZ) {
+        if (!currentFrustum || !m_rasterFrustumRevision ||
+            state->atlasLayout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+            return false;
         }
+        const Vec3 right = Vec3::cross(dir, up);
+        for (const auto& plane : m_frustumPlanes) {
+            const float extent = Vec3::dot(plane.normal, dir) +
+                                 std::abs(Vec3::dot(plane.normal, up)) +
+                                 std::abs(Vec3::dot(plane.normal, right));
+            if (plane.distanceTo(pos) + farZ * (std::max)(0.0f, extent) < -0.05f) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // Shadow candidates keep their GPU light index (position among visible
+    // lights, the order setLights uploads). The tile budget goes to lights a
+    // visible pixel needed first (LightInfluence.h relevance mask), then the
+    // rest in list order -- it used to be list order alone, so an interior
+    // light behind a wall could take the slot of the one in front.
+    struct ShadowCandidate {
+        const std::shared_ptr<Light>* light;
+        uint32_t gpuIndex;
+        bool relevant;
+    };
+    std::vector<ShadowCandidate> candidates;
+    {
+        uint32_t visibleIndex = 0;
+        for (const auto& light : m_cachedLights) {
+            if (!light || !light->visible) continue;
+            if (visibleIndex >= kMaxLights) break;
+            if (light->cast_shadows) {
+                const bool relevant = light->type() == LightType::Directional ||
+                                      RayFusion::previewLightRelevant(visibleIndex);
+                candidates.push_back({&light, visibleIndex, relevant});
+            }
+            ++visibleIndex;
+        }
+        std::stable_partition(candidates.begin(), candidates.end(),
+                              [](const ShadowCandidate& c) { return c.relevant; });
+    }
+
+    for (const ShadowCandidate& candidate : candidates) {
+        const std::shared_ptr<Light>& light = *candidate.light;
+        gpuLightIndex = candidate.gpuIndex;
         ShadowRecordGPU& record = state->cpuRecords[gpuLightIndex];
         const LightType type = light->type();
         const uint32_t faces = type == LightType::Point ? 6u :
@@ -899,15 +1221,31 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
         if (rayOwnsLight && type == LightType::Directional && gpuLightIndex < kMaxLights &&
             (rayCoverage.sceneLightMask & (1u << gpuLightIndex)) != 0u) {
             m_rtShadowCascadesReplaced += faces;
-            ++gpuLightIndex;
             continue;
         }
         if (state->shadowedLights >= state->frameLightBudget ||
             faces == 0u ||
             nextTile + faces > state->frameTileCapacity) {
-            ++gpuLightIndex;
             continue;
         }
+
+        // Influence bound: far plane, caster rejection, relevance skip.
+        const LightInfluence::Bound influence = LightInfluence::bound(*light);
+        const float influenceFar = LightInfluence::farDistance(influence);
+        currentHasInfluence = influence.bounded;
+        currentInfluence = influence.bounded ? LightInfluence::worldBox(influence) : AABB{};
+        currentSkipIfCurrent = !candidate.relevant && shadowCacheEnabled();
+        // Far plane: the scene corner as before, but never past the influence.
+        // Rounded outward like localLightFarZ so the projection stays stable.
+        auto boundedFarZ = [&](const Vec3& position) {
+            float farZ = localLightFarZ(position);
+            if (influenceFar > 0.0f) {
+                const float rounded = shadowCacheEnabled()
+                    ? std::ceil(influenceFar / 0.5f) * 0.5f : influenceFar;
+                farZ = std::clamp((std::min)(farZ, rounded), 0.5f, 2000.0f);
+            }
+            return farZ;
+        };
 
         record.meta[0] = 1u;
         record.meta[1] = type == LightType::Point ? 0u :
@@ -920,8 +1258,22 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
         record.params[2] = 1.0f / static_cast<float>(state->atlasSize);
         record.params[3] = type == LightType::Area ? 1.75f : 1.0f;
 
+        const uint32_t lightStatsIdx = static_cast<uint32_t>(state->lastFrameStats.lights.size());
+        RasterShadowLightStats lightStats{};
+        lightStats.gpuLightIndex = gpuLightIndex;
+        lightStats.lightType = record.meta[1];
+        lightStats.faces = faces;
+        lightStats.influenceRange = influence.range;
+        lightStats.influenceBox = influence.hasBox;
+        lightStats.relevant = candidate.relevant;
+        lightStats.skippedIrrelevant = currentSkipIfCurrent;
+        if (currentSkipIfCurrent) ++state->lastFrameStats.irrelevantLights;
+
         if (type == LightType::Directional) {
-            addDirectionalViews(record, light->direction * -1.0f, faces);
+            currentHasInfluence = false;
+            currentSkipIfCurrent = false;
+            state->lastFrameStats.lights.push_back(lightStats);
+            addDirectionalViews(record, light->direction * -1.0f, faces, lightStatsIdx);
         } else if (type == LightType::Point) {
             static const Vec3 dirs[6] = {
                 Vec3(1,0,0), Vec3(-1,0,0), Vec3(0,1,0),
@@ -929,11 +1281,21 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
             static const Vec3 ups[6] = {
                 Vec3(0,-1,0), Vec3(0,-1,0), Vec3(0,0,1),
                 Vec3(0,0,-1), Vec3(0,-1,0), Vec3(0,-1,0)};
-            const float farZ = localLightFarZ(light->position);
-            Matrix4x4 proj = makePerspective(90.0f, 1.0f, 0.05f, farZ);
-            for (uint32_t face = 0; face < 6u; ++face)
+            const float farZ = boundedFarZ(light->position);
+            lightStats.farZ = farZ;
+            lightStats.culledByCamera = true;
+            const Matrix4x4 proj = makePerspective(90.0f, 1.0f, 0.05f, farZ);
+            for (uint32_t face = 0; face < 6u; ++face) {
+                const bool skip = shadowCacheEnabled() &&
+                    outsideCamera(light->position, dirs[face], ups[face], farZ);
+                lightStats.culledByCamera &= skip;
                 addView(record, face, proj * makeView(light->position,
-                                                      light->position + dirs[face], ups[face]));
+                        light->position + dirs[face], ups[face]), lightStatsIdx, skip);
+            }
+            if (lightStats.culledByCamera) {
+                ++state->lastFrameStats.culledLights;
+            }
+            state->lastFrameStats.lights.push_back(lightStats);
         } else {
             Vec3 direction = safeDirection(light->direction, Vec3(0.0f, -1.0f, 0.0f));
             float fov = 120.0f;
@@ -945,14 +1307,18 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame() {
                     direction = safeDirection(Vec3::cross(area->getU(), area->getV()),
                                               Vec3(0.0f, -1.0f, 0.0f));
             }
-            const float farZ = localLightFarZ(light->position);
+            const float farZ = boundedFarZ(light->position);
+            lightStats.farZ = farZ;
+            state->lastFrameStats.lights.push_back(lightStats);
             addView(record, 0u,
                     makePerspective(fov, 1.0f, 0.05f, farZ) *
-                    makeView(light->position, light->position + direction, Vec3(0,1,0)));
+                    makeView(light->position, light->position + direction, Vec3(0,1,0)),
+                    lightStatsIdx, false);
         }
         ++state->shadowedLights;
-        ++gpuLightIndex;
     }
+    currentHasInfluence = false;
+    currentSkipIfCurrent = false;
 }
 
 void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
@@ -983,7 +1349,7 @@ void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
                    state->boundLutViews[1] != atmosphereLuts[1].view ||
                    state->boundLutViews[2] != atmosphereLuts[2].view));
     if (descriptorChanged) {
-        drainInteractiveViewportInFlight();
+        drainInteractiveViewportInFlight("shadow_world_bindings");
         VkDescriptorBufferInfo shadowBuffer{};
         shadowBuffer.buffer = state && state->records.buffer
             ? state->records.buffer : m_interactiveViewport.materialPreviewSceneGlobals.buffer;
@@ -1136,7 +1502,14 @@ void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
                         // The buffer carries the body capsule shadow block (BodyCapsuleShadows.h).
                         128u |
                         // Existing scenes retain the diffuse 2D sky fallback.
-                        (m_cachedClouds.raster_dome_enabled ? 0u : 256u);
+                        (m_cachedClouds.raster_dome_enabled ? 0u : 256u) |
+                        // The buffer carries the light influence block after the
+                        // capsules (BodyCapsuleShadows.h). Shaders must not read
+                        // or atomically write it without this bit: an older exe
+                        // sizes the buffer without it.
+                        512u |
+                        // Clustered light mask after the influence block.
+                        1024u;
         globals.shadowedCount = state ? state->shadowedLights : 0u;
         globals.worldMode = static_cast<uint32_t>(m_cachedWorld.mode);
 
@@ -1177,7 +1550,7 @@ void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
         const bool changed = !state || !state->globalsValid ||
             std::memcmp(state->lastGlobals.data(), &globals, sizeof(globals)) != 0;
         if (changed) {
-            drainInteractiveViewportInFlight();
+            drainInteractiveViewportInFlight("shadow_scene_globals");
             std::memcpy(m_interactiveViewport.materialPreviewSceneGlobalsMapped,
                         &globals, sizeof(globals));
             if (state) {
@@ -1303,8 +1676,10 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
     // (see localLightFarZ), and non-scatter meshes are drawn from the full
     // global instance buffer rather than the camera-culled compaction, so a
     // camera move redraws nothing but the directional cascades that follow it.
-    // Scatter pools still draw the camera-culled lists; while any exists the
-    // camera is part of the content and every tile follows it, as before.
+    // Scatter groups draw per-instance subsets from the global buffer on local
+    // faces (ScatterEnvelope); only the directional cascades (and scatter
+    // meshes without a usable envelope) still read the camera-culled lists and
+    // follow the camera.
     const bool gpuCull = m_rasterGpuCullActive && m_rasterGpuCull;
     const bool globalInstances = m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf;
     // True when this mesh's shadow draw reads the camera-culled instance list.
@@ -1313,65 +1688,616 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         return !(globalInstances && !mesh.isScatterGroup && !mesh.isScatterProxy &&
                  mesh.instanceCount > 0u);
     };
-    std::vector<const ShadowView*> dirtyViews;
-    {
-        static const bool cacheEnabled = [] {
-            const char* value = std::getenv("RT_SHADOW_ATLAS_CACHE");
-            return !(value && value[0] == '0');
-        }();
-        uint64_t signature = 1469598103934665603ull;
-        signature = shadowHashMix(signature, state->frameTileSize);
-        signature = shadowHashMix(signature, state->frameTilesPerRow);
-        signature = shadowHashMix(signature, m_rasterBuiltGeometryGeneration);
-        signature = shadowHashMix(signature, m_rasterSkinGeneration);
-        signature = shadowHashMix(signature, gpuCull ? 1u : 0u);
-        signature = shadowHashMix(signature, globalInstances ? 1u : 0u);
-        bool cameraDependent = !globalInstances; // CPU visible sets follow the frustum
+    const uint32_t boundMatCount = m_interactiveViewport.materialPreviewBoundMaterialCount;
+    const bool externalMat = m_interactiveViewport.materialPreviewUsesExternalMaterials;
+    static constexpr size_t kMaxInstancesForBounds = 4096u;
+
+    const bool wasShadowCacheDirty = m_rasterShadowCacheDirty;
+    // Local (perspective) faces are the only readers of the per-instance local
+    // hashes and of the scatter envelopes. Outdoors under the sun alone there
+    // are none, and that work (a second transform hash, an anchor transform
+    // and an envelope test per instance) cost more than the rest of the cache
+    // rebuild for ~30k wind-driven plants, every frame the wind moved them.
+    const bool needLocal = std::any_of(state->views.begin(), state->views.end(),
+                                       [](const ShadowView& view) { return view.perspective; });
+    if (needLocal && state->meshShadowCacheLocalStale) {
+        state->meshShadowCacheValid = false;
+    }
+    // Scatter groups whose local-face draws can come straight from the global
+    // instance buffer (see ScatterEnvelope). Proxies are never drawn there:
+    // the owner draws every in-reach instance at full detail.
+    const bool scatterEnvelopeBuffer = globalInstances && m_rasterGlobalInstBuf->isReady();
+    auto scatterEnvelopeCandidate = [&](const RasterMeshBuffer& mesh) {
+        return scatterEnvelopeBuffer && mesh.isScatterGroup && !mesh.isScatterProxy &&
+               !mesh.hasSkinning && !mesh.instanceIndices.empty() &&
+               mesh.allocatedInstanceSlots == mesh.instanceIndices.size() &&
+               mesh.firstInstance <= m_rasterGlobalInstBuf->capacity() &&
+               mesh.allocatedInstanceSlots <= m_rasterGlobalInstBuf->capacity() - mesh.firstInstance;
+    };
+    auto boxDrawable = [](const AABB& box) {
+        return box.min.x <= box.max.x && box.min.y <= box.max.y && box.min.z <= box.max.z;
+    };
+    auto boxContains = [](const AABB& outer, const AABB& inner) {
+        return inner.min.x >= outer.min.x && inner.min.y >= outer.min.y && inner.min.z >= outer.min.z &&
+               inner.max.x <= outer.max.x && inner.max.y <= outer.max.y && inner.max.z <= outer.max.z;
+    };
+    if (m_rasterShadowCacheDirty || !state->meshShadowCacheValid) {
+        RTPERF_SCOPE("shadow.atlas.caster_cache");
+        // A late edit after prepare must also refresh scene bounds on the next frame.
+        // Entries are overwritten in place (no clear): the map keeps its nodes
+        // and the per-frame rebuild allocates nothing for a stable mesh set.
+        if (needLocal) {
+            for (auto& [envKey, env] : state->scatterEnvelopes) env.seen = false;
+        }
+        size_t liveEntries = 0;
         for (const auto& [meshKey, mesh] : m_rasterMeshes) {
-            if (usesCameraCull(mesh)) {
-                cameraDependent = true;
-                signature = shadowHashMix(signature, mesh.cullDrawSlot);
-                signature = shadowHashMix(signature, mesh.cullOutBase);
-                signature = shadowHashMix(signature, mesh.lastScatterTriangleTarget);
+            // Envelope bookkeeping for local-face per-instance culling. Without
+            // local faces the envelopes are left as they are: they hold the
+            // last state they saw, so the next local frame diffs against it
+            // and bumps generations / local versions for whatever moved since.
+            MaterialPreviewShadowResources::ScatterEnvelope* env = nullptr;
+            bool envStructural = false;
+            bool envMoved = false;
+            bool envLocalChanged = false;
+            AABB envChanged; // union of old + new envelopes of moved instances
+            if (needLocal && scatterEnvelopeCandidate(mesh)) {
+                env = &state->scatterEnvelopes[meshKey];
+                env->seen = true;
+                if (env->keyHash == 0) {
+                    env->keyHash = shadowHashMix(0x2545f4914f6cdd1dull, meshKey.data(), meshKey.size());
+                    if (env->keyHash == 0) env->keyHash = 1;
+                }
+                const size_t n = mesh.instanceIndices.size();
+                envStructural = !env->usable || env->firstInstance != mesh.firstInstance ||
+                                env->indices != mesh.instanceIndices;
+                if (envStructural) {
+                    env->indices = mesh.instanceIndices;
+                    env->firstInstance = mesh.firstInstance;
+                    env->boxes.assign(n, AABB());
+                    env->localHashes.assign(n, 0ull);
+                }
+                env->usable = true;
             }
-            signature = shadowHashMix(signature, meshKey.data(), meshKey.size());
-            signature = shadowHashMix(signature, reinterpret_cast<uint64_t>(mesh.vertexBuffer.buffer));
-            signature = shadowHashMix(signature, reinterpret_cast<uint64_t>(mesh.indexBuffer.buffer));
-            signature = shadowHashMix(signature, reinterpret_cast<uint64_t>(mesh.instanceBuffer.buffer));
-            signature = shadowHashMix(signature, reinterpret_cast<uint64_t>(mesh.matIdBuffer.buffer));
-            signature = shadowHashMix(signature, reinterpret_cast<uint64_t>(mesh.uvBuffer.buffer));
-            signature = shadowHashMix(signature, mesh.vertexCount);
-            signature = shadowHashMix(signature, mesh.indexCount);
-            signature = shadowHashMix(signature, mesh.instanceCount);
-            signature = shadowHashMix(signature, mesh.firstInstance);
-            if (!mesh.matIdsHashValid) {
-                mesh.matIdsHash = shadowHashMix(1469598103934665603ull, mesh.cpuMatIds.data(),
-                                                mesh.cpuMatIds.size() * sizeof(uint32_t));
-                mesh.matIdsHashValid = true;
-            }
-            signature = shadowHashMix(signature, mesh.matIdsHash);
-        }
-        const bool wasShadowCacheDirty = m_rasterShadowCacheDirty;
-        if (m_rasterShadowCacheDirty) {
+            size_t envPosition = 0;
+            MaterialPreviewShadowResources::MeshShadowCacheEntry entry{};
+            // Rigid wind anchor: (transform * sourceTransform^-1).translation.
+            // Only the translation column of the inverse is needed, and all
+            // instances of a scatter group normally share one source
+            // transform: invert once per distinct source, not per instance.
+            // The sum below is the operator* expression for column 3 in the
+            // same order, so the anchor (and its hash) is bit-identical.
+            const Matrix4x4* anchorSource = nullptr;
+            float anchorColumn[4] = {0.0f, 0.0f, 0.0f, 1.0f};
             uint64_t instHash = 1469598103934665603ull;
+            uint64_t localHash = 1469598103934665603ull;
             uint64_t visibleCount = 0;
-            for (const auto& instance : m_rasterInstances) {
-                if (instance.mask == 0u) continue;
-                ++visibleCount;
-                instHash = shadowHashMix(instHash, instance.meshKey.data(), instance.meshKey.size());
-                instHash = shadowHashMix(instHash, &instance.transform, sizeof(instance.transform));
-                instHash = shadowHashMix(instHash, uint64_t(instance.mask));
+            uint64_t localVisible = 0;
+            Vec3 lo(1e18f, 1e18f, 1e18f), hi(-1e18f, -1e18f, -1e18f);
+            bool hasBox = false;
+            // Scatter groups used to be excluded from bounds, so they were
+            // never rejected by a face frustum or a light's influence box and
+            // every local-light face drew the whole (camera-culled) meadow.
+            // Their instance boxes are exact (worldBBox follows the animated
+            // transform), so any size is trusted; non-scatter meshes keep the
+            // instance-count limit.
+            const bool scatterLike = mesh.isScatterGroup || mesh.isScatterProxy;
+            bool trustedBounds = !mesh.instanceIndices.empty() &&
+                                 (scatterLike ||
+                                  mesh.instanceIndices.size() <= kMaxInstancesForBounds);
+            float maxInstanceDiagonal = 0.0f;
+            for (uint32_t instanceIndex : mesh.instanceIndices) {
+                if (instanceIndex >= m_rasterInstances.size()) {
+                    trustedBounds = false;
+                    if (env) env->usable = false;
+                    break;
+                }
+                const auto& ri = m_rasterInstances[instanceIndex];
+                uint64_t instanceLocal = 0ull; // 0 = hidden or Static: never invalidates
+                if (ri.mask != 0u) {
+                    ++visibleCount;
+                    instHash = shadowHashMix(instHash, &ri.transform, sizeof(ri.transform));
+                    instHash = shadowHashMix(instHash, uint64_t(ri.mask));
+
+                    // Local-light view of the same instance. Static: contributes
+                    // nothing. Rigid: wind foliage is identified by its anchor
+                    // and slot only (its transform carries the sway); anything
+                    // else keeps the full transform, so a moved object still
+                    // invalidates. Auto (and an unresolved 0): full transform.
+                    const auto policy =
+                        static_cast<LocalShadowInvalidation::Mode>(ri.localShadowPolicy);
+                    if (needLocal && policy != LocalShadowInvalidation::Mode::Static) {
+                        ++localVisible;
+                        instanceLocal = 1469598103934665603ull;
+                        if (policy == LocalShadowInvalidation::Mode::Rigid &&
+                            ri.shadowWind && !ri.simPoolSlot && ri.scatterGroupId >= 0) {
+                            // The anchor must be the scatter instance's own
+                            // position. ri.transform = visual x sourceToScatter, and
+                            // sourceToScatter usually carries the source mesh's
+                            // pivot offset, so its translation (T + R*S*t_src)
+                            // swings with every wind rotation and made "rigid"
+                            // behave exactly like "auto". Strip the source part:
+                            // wind writes rotation only, so visual T is stable.
+                            if (!anchorSource ||
+                                std::memcmp(anchorSource->m, ri.scatterSourceTransform.m,
+                                            sizeof(anchorSource->m)) != 0) {
+                                const Matrix4x4 inverse = ri.scatterSourceTransform.inverse();
+                                for (int row = 0; row < 4; ++row) anchorColumn[row] = inverse.m[row][3];
+                                anchorSource = &ri.scatterSourceTransform;
+                            }
+                            float xyz[3];
+                            for (int row = 0; row < 3; ++row) {
+                                float sum = 0;
+                                for (int k = 0; k < 4; ++k) sum += ri.transform.m[row][k] * anchorColumn[k];
+                                xyz[row] = sum;
+                            }
+                            instanceLocal = shadowHashMix(instanceLocal, xyz, sizeof(xyz));
+                            instanceLocal = shadowHashMix(instanceLocal, uint64_t(ri.scatterInstanceIndex));
+                        } else {
+                            instanceLocal = shadowHashMix(instanceLocal, &ri.transform, sizeof(ri.transform));
+                        }
+                        instanceLocal = shadowHashMix(instanceLocal, uint64_t(ri.mask));
+                        if (instanceLocal == 0ull) instanceLocal = 1ull;
+                        localHash = shadowHashMix(localHash, instanceLocal);
+                    }
+                }
+                if (env && env->usable) {
+                    const size_t i = envPosition++;
+                    if (env->localHashes[i] != instanceLocal) {
+                        env->localHashes[i] = instanceLocal;
+                        envLocalChanged = true;
+                    }
+                    AABB& envelope = env->boxes[i];
+                    auto addChanged = [&](const AABB& box) {
+                        if (!boxDrawable(box)) return;
+                        if (!boxDrawable(envChanged)) {
+                            envChanged = box;
+                            return;
+                        }
+                        envChanged.min.x = (std::min)(envChanged.min.x, box.min.x);
+                        envChanged.min.y = (std::min)(envChanged.min.y, box.min.y);
+                        envChanged.min.z = (std::min)(envChanged.min.z, box.min.z);
+                        envChanged.max.x = (std::max)(envChanged.max.x, box.max.x);
+                        envChanged.max.y = (std::max)(envChanged.max.y, box.max.y);
+                        envChanged.max.z = (std::max)(envChanged.max.z, box.max.z);
+                    };
+                    if (ri.mask == 0u) {
+                        if (boxDrawable(envelope)) {
+                            addChanged(envelope);
+                            envelope = AABB();
+                            envMoved = true;
+                        }
+                    } else if (ri.simPoolSlot || !ri.worldBBox.is_valid() ||
+                               !boxDrawable(ri.worldBBox)) {
+                        // No trustworthy per-instance box: keep the old path.
+                        env->usable = false;
+                    } else if (!boxDrawable(envelope) || !boxContains(envelope, ri.worldBBox)) {
+                        // (Re)placed or swayed past its pad: new envelope around
+                        // the current box, padded by half its own diagonal.
+                        const AABB& box = ri.worldBBox;
+                        const float dx = box.max.x - box.min.x;
+                        const float dy = box.max.y - box.min.y;
+                        const float dz = box.max.z - box.min.z;
+                        const float pad = 0.5f * std::sqrt(dx * dx + dy * dy + dz * dz);
+                        addChanged(envelope);
+                        envelope = AABB(box.min - Vec3(pad, pad, pad), box.max + Vec3(pad, pad, pad));
+                        addChanged(envelope);
+                        envMoved = true;
+                    }
+                }
+                if (trustedBounds && !mesh.hasSkinning) {
+                    const AABB& box = ri.worldBBox;
+                    if (!box.is_valid() || ri.simPoolSlot) {
+                        trustedBounds = false;
+                        continue;
+                    }
+                    lo.x = std::min(lo.x, box.min.x);
+                    lo.y = std::min(lo.y, box.min.y);
+                    lo.z = std::min(lo.z, box.min.z);
+                    hi.x = std::max(hi.x, box.max.x);
+                    hi.y = std::max(hi.y, box.max.y);
+                    hi.z = std::max(hi.z, box.max.z);
+                    hasBox = true;
+                    {
+                        // Squared here, one sqrt per mesh below.
+                        const float dx = box.max.x - box.min.x;
+                        const float dy = box.max.y - box.min.y;
+                        const float dz = box.max.z - box.min.z;
+                        maxInstanceDiagonal = (std::max)(maxInstanceDiagonal,
+                                                         dx * dx + dy * dy + dz * dz);
+                    }
+                }
             }
-            instHash = shadowHashMix(instHash, visibleCount);
-            m_rasterInstancesShadowHash = instHash;
-            m_rasterShadowCacheDirty = false;
+            if (env && env->usable) {
+                if (envStructural || envMoved) {
+                    env->prevGeneration = envStructural ? 0ull : env->generation;
+                    env->changedRegion = envChanged;
+                    env->changedRegionValid = !envStructural && boxDrawable(envChanged);
+                    env->generation = ++state->scatterEnvelopeSerial;
+                    Vec3 ulo(1e18f, 1e18f, 1e18f), uhi(-1e18f, -1e18f, -1e18f);
+                    bool any = false;
+                    for (const AABB& box : env->boxes) {
+                        if (!boxDrawable(box)) continue;
+                        ulo.x = (std::min)(ulo.x, box.min.x); uhi.x = (std::max)(uhi.x, box.max.x);
+                        ulo.y = (std::min)(ulo.y, box.min.y); uhi.y = (std::max)(uhi.y, box.max.y);
+                        ulo.z = (std::min)(ulo.z, box.min.z); uhi.z = (std::max)(uhi.z, box.max.z);
+                        any = true;
+                    }
+                    env->unionBox = any ? AABB(ulo, uhi) : AABB();
+                    env->unionValid = any;
+                }
+                if (envStructural || envLocalChanged) ++env->localVersion;
+            }
+            entry.instanceHash = shadowHashMix(instHash, visibleCount);
+            entry.localHash = shadowHashMix(localHash, localVisible);
+            maxInstanceDiagonal = std::sqrt(maxInstanceDiagonal);
+            if (trustedBounds && hasBox) {
+                entry.maxInstanceDiagonal = maxInstanceDiagonal;
+                if (scatterLike) {
+                    // Sway margin: a plant may bend past its current box
+                    // before the next transform sync.
+                    const float pad = 0.5f * maxInstanceDiagonal;
+                    lo = lo - Vec3(pad, pad, pad);
+                    hi = hi + Vec3(pad, pad, pad);
+                }
+                entry.bounds = AABB(lo, hi);
+                entry.boundsValid = true;
+            }
+            state->meshShadowCache[meshKey] = entry;
+            ++liveEntries;
         }
-        signature = shadowHashMix(signature, m_rasterInstancesShadowHash);
-        signature = shadowHashMix(signature, static_cast<uint64_t>(m_rasterInstances.size()));
-        if (m_rayFusionSpheres && m_rayFusionSpheres->hasSpheres()) {
-            signature = shadowHashMix(signature, m_rayFusionSpheres->version());
-            signature = shadowHashMix(signature, static_cast<uint64_t>(m_rayFusionSpheres->sphereCount()));
+        if (state->meshShadowCache.size() != liveEntries) {
+            // Meshes were removed: drop their entries (rare, O(entries)).
+            for (auto it = state->meshShadowCache.begin(); it != state->meshShadowCache.end();) {
+                it = m_rasterMeshes.count(it->first) ? std::next(it) : state->meshShadowCache.erase(it);
+            }
         }
+        if (needLocal) {
+            for (auto it = state->scatterEnvelopes.begin(); it != state->scatterEnvelopes.end();) {
+                it = it->second.seen ? std::next(it) : state->scatterEnvelopes.erase(it);
+            }
+        }
+        state->meshShadowCacheValid = true;
+        state->meshShadowCacheLocalStale = !needLocal;
+    }
+
+    // Per-view caster culling + per-caster content hash for static face caching.
+    struct ShadowCaster {
+        const RasterMeshBuffer* mesh = nullptr;
+        const std::string* key = nullptr;
+        bool contentChanged = false; // since the previous frame (instrumentation)
+        AABB bounds;
+        bool cullable = false;
+        bool alpha = false;
+        bool cameraCulled = false;
+        bool dynamic = false;
+        // Scatter bounds are trusted for local-light faces only; directional
+        // cascades keep their own per-instance range culling untouched.
+        bool localOnlyBounds = false;
+        bool localChanged = false;   // local-face content changed since the previous frame
+        uint64_t contentHash = 0;
+        uint64_t localHash = 0;      // content as LOCAL-light faces see it (policy-aware)
+        // Largest instance diagonal (MeshShadowCacheEntry), 0 = unknown.
+        float maxInstanceDiagonal = 0.0f;
+        uint64_t trianglesPerInstance = 0;
+        // Local faces: per-instance subset of a scatter group drawn from the
+        // global instance buffer (no camera-culled list, see ScatterEnvelope).
+        const MaterialPreviewShadowResources::ScatterEnvelope* envelope = nullptr;
+        uint64_t localBase = 0;      // buffers/material part of localHash, without instances
+        bool localSkip = false;      // proxy of an envelope owner: never in a local face
+        // Derived scatter LOD level (LOD1/LOD2/proxy card): its owner. The
+        // level draws the owner's instances that the camera cull put on it.
+        const RasterMeshBuffer* lodOwner = nullptr;
+        ScatterShadowPolicy::Resolved shadowPolicy;
+        bool hasShadowPolicy = false;
+    };
+    std::vector<ShadowCaster> casters;
+    casters.reserve(m_rasterMeshes.size());
+    if (state->motion.size() > 2 * m_rasterMeshes.size()) {
+        state->motion.clear();
+    }
+    RTPERF_SCOPE("shadow.atlas.record");
+    for (const auto& [meshKey, mesh] : m_rasterMeshes) {
+        if (!mesh.vertexBuffer.buffer || mesh.vertexCount == 0u) continue;
+        if (!mesh.matIdsHashValid) {
+            mesh.matIdsHash = shadowHashMix(1469598103934665603ull, mesh.cpuMatIds.data(),
+                                            mesh.cpuMatIds.size() * sizeof(uint32_t));
+            mesh.matIdsHashValid = true;
+        }
+        ShadowCaster caster;
+        caster.mesh = &mesh;
+        caster.key = &meshKey;
+        caster.cameraCulled = usesCameraCull(mesh);
+        caster.trianglesPerInstance =
+            (mesh.indexBuffer.buffer && mesh.indexCount > 0u)
+                ? static_cast<uint64_t>(mesh.indexCount) / 3ull
+                : static_cast<uint64_t>(mesh.vertexCount) / 3ull;
+        caster.alpha = shadowMeshNeedsAlphaTest(
+            mesh.matIdBuffer.buffer != VK_NULL_HANDLE,
+            mesh.materialUsage, mesh.cpuMatIds, mesh.vertexCount,
+            m_cachedGpuMaterials, boundMatCount,
+            m_rasterMaterialPrograms, externalMat);
+
+        uint64_t meshHash = 1469598103934665603ull;
+        meshHash = shadowHashMix(meshHash, meshKey.data(), meshKey.size());
+        meshHash = shadowHashMix(meshHash, reinterpret_cast<uint64_t>(mesh.vertexBuffer.buffer));
+        meshHash = shadowHashMix(meshHash, reinterpret_cast<uint64_t>(mesh.indexBuffer.buffer));
+        meshHash = shadowHashMix(meshHash, reinterpret_cast<uint64_t>(mesh.instanceBuffer.buffer));
+        meshHash = shadowHashMix(meshHash, reinterpret_cast<uint64_t>(mesh.matIdBuffer.buffer));
+        meshHash = shadowHashMix(meshHash, reinterpret_cast<uint64_t>(mesh.uvBuffer.buffer));
+        meshHash = shadowHashMix(meshHash, mesh.vertexCount);
+        meshHash = shadowHashMix(meshHash, mesh.indexCount);
+        meshHash = shadowHashMix(meshHash, mesh.instanceCount);
+        meshHash = shadowHashMix(meshHash, mesh.firstInstance);
+        meshHash = shadowHashMix(meshHash, mesh.matIdsHash);
+        meshHash = shadowHashMix(meshHash, mesh.shadowGeometryRevision);
+        if (mesh.hasSkinning) {
+            const uint64_t generation = mesh.rasterSkinPaletteGeneration
+                ? mesh.rasterSkinPaletteGeneration : m_rasterSkinGeneration;
+            meshHash = shadowHashMix(meshHash, generation);
+            // Never reject a pose from its bind box. Multiple instances and
+            // unavailable bone data fall back to drawing without a bounds test.
+            if (mesh.instanceIndices.size() == 1 && !mesh.isScatterGroup &&
+                !mesh.isScatterProxy && mesh.instanceIndices.front() < m_rasterInstances.size()) {
+                const auto& instance = m_rasterInstances[mesh.instanceIndices.front()];
+                caster.cullable = mesh.shadowSkinWorldBounds(instance.transform, caster.bounds);
+            }
+        }
+        uint64_t localMeshHash = meshHash;
+        caster.localBase = meshHash;
+        if (scatterEnvelopeCandidate(mesh)) {
+            auto envIt = state->scatterEnvelopes.find(meshKey);
+            if (envIt != state->scatterEnvelopes.end() && envIt->second.usable &&
+                envIt->second.firstInstance == mesh.firstInstance &&
+                envIt->second.indices.size() == mesh.instanceIndices.size()) {
+                caster.envelope = &envIt->second;
+            }
+        }
+        auto cacheIt = state->meshShadowCache.find(meshKey);
+        if (cacheIt != state->meshShadowCache.end()) {
+            meshHash = shadowHashMix(meshHash, cacheIt->second.instanceHash);
+            localMeshHash = shadowHashMix(localMeshHash, cacheIt->second.localHash);
+            caster.maxInstanceDiagonal = cacheIt->second.maxInstanceDiagonal;
+            if (cacheIt->second.boundsValid) {
+                caster.bounds = cacheIt->second.bounds;
+                if (mesh.isScatterGroup || mesh.isScatterProxy) {
+                    caster.localOnlyBounds = true;
+                } else {
+                    caster.cullable = true;
+                }
+            }
+        }
+        if (mesh.isScatterGroup && !mesh.isScatterProxy && mesh.scatterGroupId >= 0) {
+            if (const InstanceGroup* group =
+                    InstanceManager::getInstance().getGroup(mesh.scatterGroupId);
+                group && !group->transient) {
+                const float radius =
+                    caster.maxInstanceDiagonal > 0.0f ? (0.5f * caster.maxInstanceDiagonal) : 0.0f;
+                caster.shadowPolicy =
+                    ScatterShadowPolicy::resolve(group->shadow, group->wind_settings.enabled, radius);
+                caster.hasShadowPolicy = true;
+                const uint64_t polSig = ScatterShadowPolicy::signature(0ull, caster.shadowPolicy);
+                meshHash = shadowHashMix(meshHash, polSig);
+                localMeshHash = shadowHashMix(localMeshHash, polSig);
+                caster.localBase = shadowHashMix(caster.localBase, polSig);
+            }
+        }
+        caster.contentHash = shadowHashMix(meshHash, uint64_t(caster.alpha));
+        caster.localHash = shadowHashMix(localMeshHash, uint64_t(caster.alpha));
+        caster.localBase = shadowHashMix(caster.localBase, uint64_t(caster.alpha));
+        {
+            auto [it, inserted] = g_shadowLastCasterContent.try_emplace(&mesh, caster.contentHash);
+            if (!inserted && it->second != caster.contentHash) {
+                caster.contentChanged = true;
+                it->second = caster.contentHash;
+            }
+            auto [lit, linserted] = g_shadowLastCasterLocal.try_emplace(&mesh, caster.localHash);
+            if (!linserted && lit->second != caster.localHash) {
+                caster.localChanged = true;
+                lit->second = caster.localHash;
+            }
+        }
+        caster.dynamic = mesh.hasSkinning || mesh.isScatterGroup || mesh.isScatterProxy ||
+                         caster.cameraCulled || caster.alpha || !globalInstances;
+        if (!caster.dynamic && state->staticDepth.depth.buffer) {
+            // A rigid mesh can start moving at any time. Exclude it immediately
+            // from the static signature, including the tile it just left.
+            auto& motion = state->motion[meshKey];
+            if (motion.lastHash && motion.lastHash != caster.contentHash) {
+                motion.movingFrames = 60;
+            }
+            motion.lastHash = caster.contentHash;
+            if (motion.movingFrames > 0) {
+                --motion.movingFrames;
+                caster.dynamic = true;
+            }
+        }
+        casters.push_back(caster);
+    }
+    {
+        // ★★ Derived LOD levels (LOD1, LOD2, proxy card) own no instances, so
+        //   they have no bounds and no instance diagonal of their own: they
+        //   used to escape the small-caster cull that their owner gets. They
+        //   inherit both from the owner here.
+        std::unordered_map<const RasterMeshBuffer*, const ShadowCaster*> ownerCaster;
+        for (const ShadowCaster& caster : casters) {
+            if (!caster.mesh->isScatterProxy) ownerCaster[caster.mesh] = &caster;
+        }
+        for (ShadowCaster& caster : casters) {
+            const RasterMeshBuffer& m = *caster.mesh;
+            if (!m.isScatterProxy || m.scatterLodOwnerKey.empty()) continue;
+            auto ownerIt = m_rasterMeshes.find(m.scatterLodOwnerKey);
+            if (ownerIt == m_rasterMeshes.end()) continue;
+            caster.lodOwner = &ownerIt->second;
+            auto oc = ownerCaster.find(caster.lodOwner);
+            if (oc == ownerCaster.end()) continue;
+            caster.maxInstanceDiagonal = oc->second->maxInstanceDiagonal;
+            caster.bounds = oc->second->bounds;
+            caster.cullable = oc->second->cullable;
+            caster.localOnlyBounds = oc->second->localOnlyBounds;
+            caster.shadowPolicy = oc->second->shadowPolicy;
+            caster.hasShadowPolicy = oc->second->hasShadowPolicy;
+        }
+        // Owners first: a cascade decides per owner whether it draws its
+        // instances directly (Ranges), and its levels look that decision up.
+        std::stable_partition(casters.begin(), casters.end(),
+                              [](const ShadowCaster& c) { return c.lodOwner == nullptr; });
+    }
+    {
+        // A level's draw list is written by its owner's camera cull. Where the
+        // owner draws its own in-reach instances at full detail, the level
+        // would only add the camera-dependent far instances again.
+        std::unordered_set<const RasterMeshBuffer*> skippedProxies;
+        for (const ShadowCaster& caster : casters) {
+            if (!caster.envelope) continue;
+            const std::string* levelKeys[3] = {&caster.mesh->lodMeshKeys[0],
+                                               &caster.mesh->lodMeshKeys[1],
+                                               &caster.mesh->proxyMeshKey};
+            for (const std::string* levelKey : levelKeys) {
+                if (levelKey->empty()) continue;
+                auto levelIt = m_rasterMeshes.find(*levelKey);
+                if (levelIt != m_rasterMeshes.end()) skippedProxies.insert(&levelIt->second);
+            }
+        }
+        if (!skippedProxies.empty()) {
+            for (ShadowCaster& caster : casters) {
+                caster.localSkip = skippedProxies.count(caster.mesh) != 0;
+            }
+        }
+    }
+
+    const uint64_t shadowFrame = g_shadowDirtyStats.frames + 1; // incremented below, before any use
+    // The scatter subset one local face draws for one envelope caster. Built
+    // only when the face (matrix/influence) or the envelope generation changes;
+    // its content hash is refreshed only when an instance's local hash moved.
+    static constexpr size_t kMaxScatterRuns = 256;
+    auto scatterSubset = [&](const ShadowCaster& caster, const ShadowFrustum& frustum,
+                             const ShadowView& view)
+        -> const MaterialPreviewShadowResources::ScatterFaceSubset* {
+        const auto& env = *caster.envelope;
+        if (!env.unionValid) return nullptr;
+        // Whole group out of reach: no map entry needed.
+        if (frustum.rejects(env.unionBox) ||
+            (view.hasInfluence && !LightInfluence::overlaps(view.influence, env.unionBox))) {
+            return nullptr;
+        }
+        const uint64_t key = shadowHashMix(view.scatterFaceKey, env.keyHash);
+        auto& subset = state->scatterFaces[key];
+        subset.lastUsedFrame = shadowFrame;
+        bool rebuilt = false;
+        if (subset.envelopeGeneration != env.generation) {
+            // Only the previous generation can be carried over: if every
+            // instance that moved (old and new envelope) stays out of this
+            // face's reach, the subset is still exact.
+            bool rebuild = true;
+            if (subset.envelopeGeneration != 0 &&
+                subset.envelopeGeneration == env.prevGeneration && env.changedRegionValid) {
+                const bool touches = !frustum.rejects(env.changedRegion) &&
+                    (!view.hasInfluence || LightInfluence::overlaps(view.influence, env.changedRegion));
+                rebuild = touches;
+            }
+            subset.envelopeGeneration = env.generation;
+            if (rebuild) {
+                rebuilt = true;
+                subset.positions.clear();
+                subset.runs.clear();
+                const uint32_t n = static_cast<uint32_t>(env.boxes.size());
+                for (uint32_t i = 0; i < n; ++i) {
+                    const AABB& box = env.boxes[i];
+                    if (!boxDrawable(box)) continue;
+                    if (view.hasInfluence && !LightInfluence::overlaps(view.influence, box)) continue;
+                    if (frustum.rejects(box)) continue;
+                    subset.positions.push_back(i);
+                    const uint32_t slot = env.firstInstance + i;
+                    if (!subset.runs.empty() &&
+                        subset.runs.back().first + subset.runs.back().count == slot) {
+                        ++subset.runs.back().count;
+                    } else {
+                        subset.runs.push_back({slot, 1u});
+                    }
+                }
+                // Too fragmented for direct draws: one run over the kept span. Extra
+                // instances in it are outside this face's reach (clipped, or outside
+                // the influence box, where they cannot shadow a lit receiver), so the
+                // drawn depth that matters is the same and still camera-independent.
+                if (subset.runs.size() > kMaxScatterRuns) {
+                    const uint32_t first = subset.runs.front().first;
+                    const uint32_t last = subset.runs.back().first + subset.runs.back().count;
+                    subset.runs.assign(1, {first, last - first});
+                }
+            }
+        }
+        if (subset.positions.empty()) {
+            subset.hashValid = false; // not a caster of this face at all
+            return nullptr;
+        }
+        if (rebuilt || !subset.hashValid || subset.hashLocalVersion != env.localVersion) {
+            uint64_t hash = 1469598103934665603ull;
+            for (uint32_t i : subset.positions) {
+                hash = shadowHashMix(hash, uint64_t(i));
+                hash = shadowHashMix(hash, env.localHashes[i]);
+            }
+            hash = shadowHashMix(hash, uint64_t(subset.positions.size()));
+            if (subset.hashValid && hash != subset.hash) subset.changedFrame = shadowFrame;
+            subset.hash = hash;
+            subset.hashValid = true;
+            subset.hashLocalVersion = env.localVersion;
+        }
+        return &subset;
+    };
+    // Per-instance scatter path: local faces only, envelope casters only.
+    auto perInstance = [](const ShadowCaster& caster, const ShadowView& view) {
+        return view.perspective && caster.envelope != nullptr;
+    };
+    // Static/dynamic split membership PER VIEW. A scatter subset on a local
+    // face is identified by subset->hash, which already follows the group's
+    // local-shadow policy (Rigid ignores wind sway), so an unchanged subset is
+    // exactly as cacheable as opaque static depth. It used to stay dynamic
+    // (isScatterGroup), so one animated character inside a spot light redrew
+    // the light's whole meadow every frame: RoadValley, 5 spots dirtied by
+    // NPCs, 24k scatter instances / 13.6M triangles per frame.
+    // Signature pass and draw pass must call this with the same arguments.
+    auto dynamicIn = [&perInstance](const ShadowCaster& caster, const ShadowView& view) {
+        if (!caster.dynamic) return false;
+        return !(perInstance(caster, view) && !caster.mesh->hasSkinning);
+    };
+
+    // Single caster-set test shared by the signature pass and the draw pass, so
+    // what is hashed is exactly what is drawn. Scatter bounds apply to local
+    // (perspective) faces only; directional cascades are left as they were.
+    // Sun cascades after the nearest one: casters too small to resolve
+    // (ShadowCascadeTuning::small_caster_texels). Part of casterRejected, so
+    // the tile signature and the draw agree on the caster set.
+    const float smallCasterTexels = g_shadowCascadeTuning.small_caster_texels;
+    auto smallInCascade = [smallCasterTexels](const ShadowCaster& caster, const ShadowView& view) {
+        return !view.perspective && view.ordinal > 0 &&
+               ShadowCascadePolicy::smallCaster(caster.maxInstanceDiagonal, view.texelWorld,
+                                                smallCasterTexels);
+    };
+    auto casterRejected = [&](const ShadowCaster& caster, const ShadowFrustum& frustum,
+                              const ShadowView& view) {
+        if (caster.hasShadowPolicy &&
+            ScatterShadowPolicy::rejectsView(caster.shadowPolicy, view.perspective, view.ordinal)) {
+            return true;
+        }
+        if (view.perspective && caster.localSkip) return true;
+        if (smallInCascade(caster, view)) return true;
+        if (perInstance(caster, view)) return scatterSubset(caster, frustum, view) == nullptr;
+        if (!(caster.cullable || (caster.localOnlyBounds && view.perspective))) return false;
+        if (frustum.rejects(caster.bounds)) return true;
+        return view.hasInfluence && !LightInfluence::overlaps(view.influence, caster.bounds);
+    };
+
+    struct DirtyShadowView {
+        const ShadowView* view = nullptr;
+        ShadowFrustum frustum;
+        bool split;
+        bool restore;
+    };
+    std::vector<DirtyShadowView> dirtyViews;
+    std::vector<VkBufferImageCopy> stores;
+    std::vector<VkBufferImageCopy> restores;
+    {
+        const bool cacheEnabled = shadowCacheEnabled();
         // Opacity (scalar and textured) decides what the alpha pipeline discards.
         if (!state->cachedMaterialsHashValid ||
             wasShadowCacheDirty ||
@@ -1392,31 +2318,229 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             state->cachedTexArrayLen = m_interactiveViewport.materialPreviewTextureArrayLen;
             state->cachedDescSet = m_interactiveViewport.materialPreviewDescSet;
         }
-        signature = shadowHashMix(signature, state->cachedMaterialsHash);
-        signature = shadowHashMix(signature, m_interactiveViewport.materialPreviewBoundMaterialCount);
-        signature = shadowHashMix(signature, m_interactiveViewport.materialPreviewTextureArrayLen);
-        signature = shadowHashMix(signature,
+
+        uint64_t baseSignature = 1469598103934665603ull;
+        baseSignature = shadowHashMix(baseSignature, state->frameTileSize);
+        baseSignature = shadowHashMix(baseSignature, state->frameTilesPerRow);
+        baseSignature = shadowHashMix(baseSignature, m_rasterBuiltGeometryGeneration);
+        baseSignature = shadowHashMix(baseSignature, gpuCull ? 1u : 0u);
+        baseSignature = shadowHashMix(baseSignature, globalInstances ? 1u : 0u);
+        // Only opaque, direct, global-instance draws enter the depth snapshot.
+        // Their shader reads no material descriptors, camera or compacted lists.
+        const uint64_t staticBase = baseSignature;
+        baseSignature = shadowHashMix(baseSignature, state->cachedMaterialsHash);
+        baseSignature = shadowHashMix(baseSignature, m_interactiveViewport.materialPreviewBoundMaterialCount);
+        baseSignature = shadowHashMix(baseSignature, m_interactiveViewport.materialPreviewTextureArrayLen);
+        baseSignature = shadowHashMix(baseSignature,
             reinterpret_cast<uint64_t>(m_interactiveViewport.materialPreviewDescSet));
 
-        if (cameraDependent) {
-            signature = shadowHashMix(signature, m_rasterFrustumRevision);
-            signature = shadowHashMix(signature, &m_camera.origin, sizeof(m_camera.origin));
-            signature = shadowHashMix(signature, &m_camera.lookAt, sizeof(m_camera.lookAt));
+        // Instrumentation: which base input moved this frame.
+        {
+            const uint64_t descSet = reinterpret_cast<uint64_t>(m_interactiveViewport.materialPreviewDescSet);
+            if (g_shadowLastBaseValid) {
+                if (g_shadowLastMaterialsHash != state->cachedMaterialsHash) ++g_shadowDirtyStats.materialsHashChanges;
+                if (g_shadowLastGeometryGeneration != m_rasterBuiltGeometryGeneration) ++g_shadowDirtyStats.geometryGenerationChanges;
+                if (g_shadowLastDescSet != descSet) ++g_shadowDirtyStats.descSetChanges;
+            }
+            g_shadowLastMaterialsHash = state->cachedMaterialsHash;
+            g_shadowLastGeometryGeneration = m_rasterBuiltGeometryGeneration;
+            g_shadowLastDescSet = descSet;
+            g_shadowLastBaseValid = true;
+            ++g_shadowDirtyStats.frames;
         }
+        std::unordered_set<const std::string*> changedCastersThisFrame;
+        // (gpu light index, caster key) pairs, de-duplicated across the light's faces.
+        std::set<std::pair<uint32_t, const std::string*>> invalidatedByThisFrame;
+        // Scatter instances in each evaluated local light's face subsets.
+        std::unordered_map<uint32_t, uint64_t> scatterInstancesByLight;
 
         // A fresh atlas image holds nothing: forget every tile.
         if (state->atlasLayout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL ||
             state->tileSignatures.size() != state->frameTileCapacity) {
+            g_shadowTileParts.assign(state->frameTileCapacity, ShadowTileParts{});
             state->tileSignatures.assign(state->frameTileCapacity, 0ull);
+            state->tileViewKeys.assign(state->frameTileCapacity, 0ull);
+            state->staticDepth.reset(state->frameTileCapacity, state->frameTileSize);
+            state->cascadePolicy.tiles.assign(state->frameTileCapacity, {});
         }
+
+        const bool hasSpheres = m_rayFusionSpheres && m_rayFusionSpheres->hasSpheres();
+        Vec3 sphereMin, sphereMax;
+        const bool hasSphereBounds = hasSpheres && m_rayFusionSpheres->bounds(sphereMin, sphereMax);
+        const AABB sphereBox = hasSphereBounds ? AABB(sphereMin, sphereMax) : AABB{};
+
         for (const ShadowView& view : state->views) {
+            ++state->lastFrameStats.totalViews;
+            RasterShadowLightStats* lightStats =
+                (view.lightStatsIndex < state->lastFrameStats.lights.size())
+                    ? &state->lastFrameStats.lights[view.lightStatsIndex]
+                    : nullptr;
+            if (view.skipRedraw) {
+                continue;
+            }
             if (view.tile >= state->tileSignatures.size()) continue;
-            uint64_t tileSignature = shadowHashMix(signature, &view.viewProj, sizeof(view.viewProj));
+            // Irrelevant light (no visible pixel inside its influence): leave
+            // the tile alone if it already holds this view. A move of its
+            // casters is caught by the signature once the light matters again.
+            if (view.skipIfCurrent && cacheEnabled &&
+                view.tile < state->tileViewKeys.size() &&
+                state->tileViewKeys[view.tile] == shadowViewKey(view.viewProj, view.tile)) {
+                if (lightStats) ++lightStats->cachedFaces;
+                ++state->lastFrameStats.cachedViews;
+                continue;
+            }
+
+            ShadowFrustum frustum(view.viewProj);
+            uint64_t tileSignature = shadowHashMix(baseSignature, &view.viewProj, sizeof(view.viewProj));
             tileSignature = shadowHashMix(tileSignature, view.tile);
+            bool viewCameraDependent = !globalInstances;
+            uint64_t staticKey = shadowHashMix(staticBase, &view.viewProj, sizeof(view.viewProj));
+            staticKey = shadowHashMix(staticKey, view.tile);
+            bool hasStatic = false;
+            ShadowCascadePolicy::Work staticWork;
+            bool hasDynamic = false;
+            auto& history = state->cascadePolicy.tiles[view.tile];
+            const unsigned period = cacheEnabled ? view.period : 1u;
+            ShadowTileParts parts;
+            parts.valid = true;
+            parts.view = shadowHashMix(1469598103934665603ull, &view.viewProj, sizeof(view.viewProj));
+            parts.base = baseSignature;
+            parts.casterSet = 1469598103934665603ull;
+            parts.casterContent = 1469598103934665603ull;
+            parts.scatter = 1469598103934665603ull;
+            parts.spheres = 1469598103934665603ull;
+            parts.camera = 1469598103934665603ull;
+
+            uint64_t viewScatterInstances = 0;
+            for (const ShadowCaster& caster : casters) {
+                // A caster joins a face's set only if it can touch that face's
+                // frustum (which ends at far_z) AND the light's influence volume.
+                // Scatter groups on local faces: only the instances that can.
+                const bool instanced = perInstance(caster, view);
+                const MaterialPreviewShadowResources::ScatterFaceSubset* subset = nullptr;
+                if (instanced) {
+                    subset = scatterSubset(caster, frustum, view);
+                    if (!subset) continue;
+                    viewScatterInstances += subset->positions.size();
+                } else if (casterRejected(caster, frustum, view)) {
+                    continue;
+                }
+                // Local faces hash the policy-aware content (of the subset for
+                // scatter); sun cascades keep the full content hash.
+                const uint64_t casterHash = instanced
+                    ? shadowHashMix(caster.localBase, subset->hash)
+                    : (view.perspective ? caster.localHash : caster.contentHash);
+                parts.casterSet = shadowHashMix(parts.casterSet, reinterpret_cast<uint64_t>(caster.mesh));
+                parts.casterContent = shadowHashMix(parts.casterContent, casterHash);
+                ShadowCascadePolicy::changed(view.cascade, *caster.mesh, caster.contentChanged);
+                tileSignature = shadowHashMix(tileSignature, casterHash);
+                if (dynamicIn(caster, view)) {
+                    hasDynamic = true;
+                } else {
+                    hasStatic = true;
+                    staticWork.add(caster.trianglesPerInstance, caster.mesh->instanceCount);
+                    staticKey = shadowHashMix(staticKey, casterHash);
+                }
+                // The per-instance subset is drawn from the global buffer: no
+                // camera-culled list, so the face does not follow the camera.
+                if (caster.cameraCulled && !instanced) {
+                    viewCameraDependent = true;
+                    tileSignature = shadowHashMix(tileSignature, caster.mesh->cullDrawSlot);
+                    tileSignature = shadowHashMix(tileSignature, caster.mesh->cullOutBase);
+                    tileSignature = shadowHashMix(tileSignature, caster.mesh->lastScatterTriangleTarget);
+                    parts.scatter = shadowHashMix(parts.scatter, caster.mesh->cullDrawSlot);
+                    parts.scatter = shadowHashMix(parts.scatter, caster.mesh->cullOutBase);
+                    parts.scatter = shadowHashMix(parts.scatter, caster.mesh->lastScatterTriangleTarget);
+                }
+            }
+            if (view.perspective && lightStats) {
+                scatterInstancesByLight[lightStats->gpuLightIndex] += viewScatterInstances;
+            }
+            if (hasSpheres && (!hasSphereBounds ||
+                               (!frustum.rejects(sphereBox) &&
+                                (!view.hasInfluence ||
+                                 LightInfluence::overlaps(view.influence, sphereBox))))) {
+                hasDynamic = true;
+                tileSignature = shadowHashMix(tileSignature, m_rayFusionSpheres->version());
+                tileSignature = shadowHashMix(tileSignature,
+                    static_cast<uint64_t>(m_rayFusionSpheres->sphereCount()));
+                parts.spheres = shadowHashMix(parts.spheres, m_rayFusionSpheres->version());
+                parts.spheres = shadowHashMix(parts.spheres,
+                    static_cast<uint64_t>(m_rayFusionSpheres->sphereCount()));
+            }
+            if (viewCameraDependent) {
+                tileSignature = shadowHashMix(tileSignature, m_rasterFrustumRevision);
+                tileSignature = shadowHashMix(tileSignature, &m_camera.origin, sizeof(m_camera.origin));
+                tileSignature = shadowHashMix(tileSignature, &m_camera.lookAt, sizeof(m_camera.lookAt));
+                parts.camera = shadowHashMix(parts.camera, m_rasterFrustumRevision);
+                parts.camera = shadowHashMix(parts.camera, &m_camera.origin, sizeof(m_camera.origin));
+                parts.camera = shadowHashMix(parts.camera, &m_camera.lookAt, sizeof(m_camera.lookAt));
+            }
             if (tileSignature == 0ull) tileSignature = 1ull; // 0 means "nothing drawn"
-            if (cacheEnabled && state->tileSignatures[view.tile] == tileSignature) continue;
+            const bool exact = cacheEnabled && state->tileSignatures[view.tile] == tileSignature;
+            if (ShadowCascadePolicy::reuse(history, view.cascade, period, g_shadowDirtyStats.frames,
+                                           exact, parts)) {
+                ++state->lastFrameStats.cachedViews;
+                if (lightStats) ++lightStats->cachedFaces;
+                continue;
+            }
             state->tileSignatures[view.tile] = tileSignature;
-            dirtyViews.push_back(&view);
+            if (view.tile < g_shadowTileParts.size()) {
+                countShadowDirtyReasons(g_shadowDirtyStats.all, g_shadowTileParts[view.tile], parts);
+                if (!view.perspective)
+                    countShadowDirtyReasons(g_shadowDirtyStats.directional, g_shadowTileParts[view.tile], parts);
+                g_shadowTileParts[view.tile] = parts;
+                for (const ShadowCaster& caster : casters) {
+                    if (!caster.key) continue;
+                    if (perInstance(caster, view)) {
+                        // Changed = this face's own subset changed this frame.
+                        const auto* subset = scatterSubset(caster, frustum, view);
+                        if (!subset || subset->changedFrame != shadowFrame) continue;
+                    } else {
+                        const bool changed = view.perspective ? caster.localChanged : caster.contentChanged;
+                        if (!changed) continue;
+                        if (casterRejected(caster, frustum, view)) continue;
+                    }
+                    changedCastersThisFrame.insert(caster.key);
+                    if (view.perspective && lightStats) {
+                        invalidatedByThisFrame.emplace(lightStats->gpuLightIndex, caster.key);
+                    }
+                }
+            }
+            if (view.tile < state->tileViewKeys.size())
+                state->tileViewKeys[view.tile] = shadowViewKey(view.viewProj, view.tile);
+            ++state->lastFrameStats.dirtyViews;
+            if (lightStats) ++lightStats->dirtyFaces;
+            const bool split = cacheEnabled && hasStatic && hasDynamic &&
+                view.tile < state->staticDepth.signatures.size() &&
+                (view.perspective || (staticWork.enabled(state->frameTileSize) &&
+                    ShadowCascadePolicy::admit(history, staticKey,
+                                               state->staticDepth.signatures[view.tile])));
+            bool restore = false;
+            if (split) {
+                auto& saved = state->staticDepth.signatures[view.tile];
+                restore = saved != 0 && saved == staticKey;
+                saved = staticKey;
+                auto& copies = restore ? restores : stores;
+                copies.push_back(RasterShadowDepthCache::region(
+                    view.tile, state->frameTileSize, state->frameTilesPerRow));
+            }
+            ShadowCascadePolicy::record(view.cascade, split, restore, state->frameTileSize);
+            dirtyViews.push_back({&view, frustum, split, restore});
+        }
+        for (const std::string* key : changedCastersThisFrame) ++g_shadowChangedCasterCounts[*key];
+        for (const auto& [lightIndex, key] : invalidatedByThisFrame)
+            ++g_shadowLightInvalidatedBy[lightIndex][*key];
+        for (const auto& [lightIndex, count] : scatterInstancesByLight)
+            g_shadowLightScatterInstances[lightIndex] = count;
+        // Forget face subsets of views that no longer exist (moving lights,
+        // removed meshes). An irrelevant light's faces are not evaluated, so
+        // its subsets may be rebuilt once when it matters again.
+        if ((shadowFrame % 64u) == 0u || state->scatterFaces.size() > 8192u) {
+            for (auto it = state->scatterFaces.begin(); it != state->scatterFaces.end();) {
+                it = (it->second.lastUsedFrame + 120u < shadowFrame)
+                    ? state->scatterFaces.erase(it) : std::next(it);
+            }
         }
         if (dirtyViews.empty()) {
             g_shadowAtlasDrawnLastRecord = false;
@@ -1430,7 +2554,8 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
     toDepth.oldLayout = state->atlasLayout;
     toDepth.newLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
     toDepth.srcAccessMask = state->atlasLayout == VK_IMAGE_LAYOUT_GENERAL ? 0u : VK_ACCESS_SHADER_READ_BIT;
-    toDepth.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    toDepth.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                            VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     toDepth.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     toDepth.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     toDepth.image = state->atlas.image;
@@ -1441,57 +2566,10 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         state->atlasLayout == VK_IMAGE_LAYOUT_GENERAL
             ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT
             : VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-    vkCmdPipelineBarrier(cmd, atlasSourceStage,
-                         VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT, 0,
+    constexpr VkPipelineStageFlags depthStages =
+        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    vkCmdPipelineBarrier(cmd, atlasSourceStage, depthStages, 0,
                          0, nullptr, 0, nullptr, 1, &toDepth);
-
-    // Per-view caster culling. Every mesh used to be drawn into every shadow
-    // view, so a point light cost six full scene passes although each face
-    // sees roughly a sixth of it. The union of the instances' world boxes is
-    // built once per frame and tested against each view's clip planes.
-    // Meshes whose box cannot be trusted are always drawn: skinned meshes
-    // (the box is the bind pose), scatter pools/proxies (instances are owned
-    // elsewhere) and anything with a missing or invalid box.
-    struct ShadowCaster {
-        const RasterMeshBuffer* mesh = nullptr;
-        AABB bounds;
-        bool cullable = false;
-        bool alpha = false;
-    };
-    const uint32_t boundMatCount = m_interactiveViewport.materialPreviewBoundMaterialCount;
-    const bool externalMat = m_interactiveViewport.materialPreviewUsesExternalMaterials;
-    static constexpr size_t kMaxInstancesForBounds = 4096u;
-    std::vector<ShadowCaster> casters;
-    casters.reserve(m_rasterMeshes.size());
-    for (const auto& [meshKey, mesh] : m_rasterMeshes) {
-        if (!mesh.vertexBuffer.buffer || mesh.vertexCount == 0u) continue;
-        ShadowCaster caster;
-        caster.mesh = &mesh;
-        caster.alpha = shadowMeshNeedsAlphaTest(
-            mesh.matIdBuffer.buffer != VK_NULL_HANDLE,
-            mesh.materialUsage, mesh.cpuMatIds, mesh.vertexCount,
-            m_cachedGpuMaterials, boundMatCount,
-            m_rasterMaterialPrograms, externalMat);
-        if (!mesh.hasSkinning && !mesh.isScatterGroup && !mesh.isScatterProxy &&
-            !mesh.instanceIndices.empty() &&
-            mesh.instanceIndices.size() <= kMaxInstancesForBounds) {
-            Vec3 lo(1e18f, 1e18f, 1e18f), hi(-1e18f, -1e18f, -1e18f);
-            bool trusted = true;
-            for (uint32_t instanceIndex : mesh.instanceIndices) {
-                if (instanceIndex >= m_rasterInstances.size()) { trusted = false; break; }
-                const AABB& box = m_rasterInstances[instanceIndex].worldBBox;
-                if (!box.is_valid()) { trusted = false; break; }
-                lo.x = std::min(lo.x, box.min.x); hi.x = std::max(hi.x, box.max.x);
-                lo.y = std::min(lo.y, box.min.y); hi.y = std::max(hi.y, box.max.y);
-                lo.z = std::min(lo.z, box.min.z); hi.z = std::max(hi.z, box.max.z);
-            }
-            if (trusted) {
-                caster.bounds = AABB(lo, hi);
-                caster.cullable = true;
-            }
-        }
-        casters.push_back(caster);
-    }
 
     VkClearValue clearValue{};
     clearValue.depthStencil = {1.0f, 0u};
@@ -1499,19 +2577,26 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
     RayFusionDrawPush push{};
     push.materialMeta[0] = boundMatCount;
     push.materialMeta[3] = m_interactiveViewport.materialPreviewTextureArrayLen;
-    for (const ShadowView* dirtyView : dirtyViews) {
-        const ShadowView& shadowView = *dirtyView;
+    auto drawTile = [&](const DirtyShadowView& dirtyEntry, bool overlay) {
+        const ShadowView& shadowView = *dirtyEntry.view;
+        const ShadowFrustum& frustum = dirtyEntry.frustum;
+        RasterShadowLightStats* lightStats =
+            (shadowView.lightStatsIndex < state->lastFrameStats.lights.size())
+                ? &state->lastFrameStats.lights[shadowView.lightStatsIndex]
+                : nullptr;
         const uint32_t tileX = shadowView.tile % state->frameTilesPerRow;
         const uint32_t tileY = shadowView.tile / state->frameTilesPerRow;
         const uint32_t areaX = (std::min)(tileX * state->frameTileSize, state->atlasSize);
         const uint32_t areaY = (std::min)(tileY * state->frameTileSize, state->atlasSize);
         const uint32_t areaW = (std::min)(state->frameTileSize, state->atlasSize - areaX);
         const uint32_t areaH = (std::min)(state->frameTileSize, state->atlasSize - areaY);
-        if (areaW == 0u || areaH == 0u) continue;
+        if (areaW == 0u || areaH == 0u) {
+            return;
+        }
 
         VkRenderPassBeginInfo begin{};
         begin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-        begin.renderPass = state->renderPass;
+        begin.renderPass = overlay ? state->staticDepth.loadPass : state->renderPass;
         begin.framebuffer = state->framebuffer;
         begin.renderArea = {{static_cast<int32_t>(areaX), static_cast<int32_t>(areaY)},
                             {areaW, areaH}};
@@ -1537,18 +2622,134 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
 
         VkPipeline boundPipeline = VK_NULL_HANDLE;
         bool descBound = false;
-        const ShadowFrustum frustum(shadowView.viewProj);
+        auto resolveShadowDrawMesh = [&](const RasterMeshBuffer& owner,
+                                         const ShadowCaster& caster,
+                                         const ShadowView& view) -> const RasterMeshBuffer& {
+            if (!caster.hasShadowPolicy || owner.isScatterProxy) {
+                return owner;
+            }
+            const int targetLevel = ScatterShadowPolicy::targetShadowLodLevel(
+                caster.shadowPolicy, view.perspective, view.ordinal);
+            for (int lv = targetLevel; lv >= 1; --lv) {
+                const std::string& key = owner.lodMeshKeys[static_cast<size_t>(lv - 1)];
+                if (key.empty()) {
+                    continue;
+                }
+                auto it = m_rasterMeshes.find(key);
+                if (it != m_rasterMeshes.end() && it->second.vertexBuffer.buffer &&
+                    it->second.vertexCount > 0u) {
+                    return it->second;
+                }
+            }
+            return owner;
+        };
+        // Owners that drew their instances directly (Ranges) in this cascade.
+        // Their LOD levels must not draw the camera-culled share again.
+        std::unordered_set<const RasterMeshBuffer*> directOwners;
         for (const ShadowCaster& caster : casters) {
-            if (caster.cullable && frustum.rejects(caster.bounds)) continue;
+            const bool casterDynamic = dynamicIn(caster, shadowView);
+            if (dirtyEntry.split && casterDynamic != overlay) {
+                continue;
+            }
+            if (shadowView.cascade && caster.lodOwner &&
+                directOwners.count(caster.lodOwner) != 0) {
+                continue;
+            }
+            if (shadowView.cascade && smallInCascade(caster, shadowView)) {
+                ++shadowView.cascade->skipped_small_casters;
+                shadowView.cascade->skipped_small_instances += caster.mesh->instanceCount;
+                continue;
+            }
+            if (casterRejected(caster, frustum, shadowView)) continue;
             const RasterMeshBuffer& mesh = *caster.mesh;
-            const bool cullDriven = usesCameraCull(mesh);
+            if (perInstance(caster, shadowView)) {
+                // Local face, scatter group: draw the face's instance subset as
+                // runs of global instance slots (camera-independent).
+                const auto* subset = scatterSubset(caster, frustum, shadowView);
+                if (!subset || subset->runs.empty() || !mesh.vertexBuffer.buffer) continue;
+                const RasterMeshBuffer& drawMesh = resolveShadowDrawMesh(mesh, caster, shadowView);
+                const VkBuffer globalBuffer = static_cast<VkBuffer>(m_rasterGlobalInstBuf->vkBuffer());
+                if (!globalBuffer) continue;
+                const VkDeviceSize zeroOffset = 0;
+                const VkPipeline targetPipeline = caster.alpha ? state->alphaPipeline : state->opaquePipeline;
+                if (targetPipeline != boundPipeline) {
+                    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, targetPipeline);
+                    boundPipeline = targetPipeline;
+                }
+                if (caster.alpha) {
+                    if (!descBound) {
+                        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                                m_interactiveViewport.materialPreviewPipelineLayout,
+                                                0, 1, &m_interactiveViewport.materialPreviewDescSet,
+                                                0, nullptr);
+                        descBound = true;
+                    }
+                    const VkBuffer buffers[5] = {
+                        drawMesh.vertexBuffer.buffer,
+                        drawMesh.normalBuffer.buffer ? drawMesh.normalBuffer.buffer : drawMesh.vertexBuffer.buffer,
+                        drawMesh.matIdBuffer.buffer ? drawMesh.matIdBuffer.buffer : drawMesh.vertexBuffer.buffer,
+                        globalBuffer,
+                        drawMesh.uvBuffer.buffer ? drawMesh.uvBuffer.buffer : drawMesh.vertexBuffer.buffer};
+                    const VkDeviceSize offsets[5] = {0, 0, 0, 0, 0};
+                    vkCmdBindVertexBuffers(cmd, 0, 5, buffers, offsets);
+                } else {
+                    vkCmdBindVertexBuffers(cmd, 0, 1, &drawMesh.vertexBuffer.buffer, &zeroOffset);
+                    vkCmdBindVertexBuffers(cmd, 3, 1, &globalBuffer, &zeroOffset);
+                }
+                const bool indexed = drawMesh.indexBuffer.buffer && drawMesh.indexCount > 0u;
+                if (indexed) {
+                    vkCmdBindIndexBuffer(cmd, drawMesh.indexBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
+                }
+                const uint64_t drawTrisPerInstance = indexed
+                    ? static_cast<uint64_t>(drawMesh.indexCount) / 3ull
+                    : static_cast<uint64_t>(drawMesh.vertexCount) / 3ull;
+                uint64_t drawnInstances = 0;
+                for (const auto& run : subset->runs) {
+                    if (indexed) {
+                        vkCmdDrawIndexed(cmd, drawMesh.indexCount, run.count, 0, 0, run.first);
+                    } else {
+                        vkCmdDraw(cmd, drawMesh.vertexCount, run.count, 0, run.first);
+                    }
+                    drawnInstances += run.count;
+                    ShadowCascadePolicy::draw(shadowView.cascade, casterDynamic,
+                                              drawTrisPerInstance * run.count);
+                }
+                const uint32_t draws = static_cast<uint32_t>(subset->runs.size());
+                const uint64_t casterTris = drawTrisPerInstance * drawnInstances;
+                state->lastFrameStats.totalDrawCalls += draws;
+                state->lastFrameStats.totalTriangles += casterTris;
+                if (lightStats) {
+                    lightStats->drawCalls += draws;
+                    lightStats->triangles += casterTris;
+                }
+                continue;
+            }
+            ShadowCascadePolicy::Ranges ranges;
+            // ★★★ No longer gated on the quality preset. Under any non-Full
+            //   preset every cascade used to fall back to the camera-culled
+            //   compaction -- all camera-visible instances in EVERY cascade,
+            //   no light-frustum rejection -- measured as a 3x shadow atlas
+            //   (1.59 -> 4.70 ms, RoadValley 2026-12-14). The owner's direct
+            //   runs are exact; its LOD levels are skipped in this cascade
+            //   (directOwners) while Ranges binds the policy's shadow LOD.
+            const bool direct = shadowView.cascade && caster.cameraCulled && globalInstances &&
+                m_rasterGlobalInstBuf->isReady() &&
+                ranges.select(mesh, m_rasterInstances, frustum, m_rasterGlobalInstBuf->capacity(),
+                              caster.trianglesPerInstance);
+            if (direct) directOwners.insert(caster.mesh);
+            if (direct && !ranges.size) {
+                continue;
+            }
+            const bool cullDriven = caster.cameraCulled && !direct;
+            const RasterMeshBuffer& drawMesh =
+                direct ? resolveShadowDrawMesh(mesh, caster, shadowView) : mesh;
             VkBuffer instanceBuffer = cullDriven
                 ? static_cast<VkBuffer>(m_rasterGpuCull->compactedInstanceBuffer())
                 : ((m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf)
                     ? static_cast<VkBuffer>(m_rasterGlobalInstBuf->vkBuffer())
-                    : mesh.instanceBuffer.buffer);
-            if (!mesh.vertexBuffer.buffer || !instanceBuffer || mesh.vertexCount == 0u) continue;
-            if (!cullDriven && mesh.instanceCount == 0u) continue;
+                    : drawMesh.instanceBuffer.buffer);
+            if (!drawMesh.vertexBuffer.buffer || !instanceBuffer || drawMesh.vertexCount == 0u) continue;
+            if (!direct && !cullDriven && drawMesh.instanceCount == 0u) continue;
             const VkDeviceSize instanceOffset = cullDriven
                 ? static_cast<VkDeviceSize>(mesh.cullOutBase) * 64ull : 0ull;
 
@@ -1567,19 +2768,28 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             }
             if (alpha) {
                 const VkBuffer buffers[5] = {
-                    mesh.vertexBuffer.buffer,
-                    mesh.normalBuffer.buffer ? mesh.normalBuffer.buffer : mesh.vertexBuffer.buffer,
-                    mesh.matIdBuffer.buffer ? mesh.matIdBuffer.buffer : mesh.vertexBuffer.buffer,
+                    drawMesh.vertexBuffer.buffer,
+                    drawMesh.normalBuffer.buffer ? drawMesh.normalBuffer.buffer : drawMesh.vertexBuffer.buffer,
+                    drawMesh.matIdBuffer.buffer ? drawMesh.matIdBuffer.buffer : drawMesh.vertexBuffer.buffer,
                     instanceBuffer,
-                    mesh.uvBuffer.buffer ? mesh.uvBuffer.buffer : mesh.vertexBuffer.buffer};
+                    drawMesh.uvBuffer.buffer ? drawMesh.uvBuffer.buffer : drawMesh.vertexBuffer.buffer};
                 const VkDeviceSize offsets[5] = {0, 0, 0, instanceOffset, 0};
                 vkCmdBindVertexBuffers(cmd, 0, 5, buffers, offsets);
             } else {
                 // opaquePipeline only declares vertex input bindings 0 (position)
                 // and 3 (instance transform).
                 const VkDeviceSize zeroOffset = 0;
-                vkCmdBindVertexBuffers(cmd, 0, 1, &mesh.vertexBuffer.buffer, &zeroOffset);
+                vkCmdBindVertexBuffers(cmd, 0, 1, &drawMesh.vertexBuffer.buffer, &zeroOffset);
                 vkCmdBindVertexBuffers(cmd, 3, 1, &instanceBuffer, &instanceOffset);
+            }
+            if (direct) {
+                const uint64_t drawTrisPerInstance =
+                    (drawMesh.indexBuffer.buffer && drawMesh.indexCount > 0u)
+                        ? static_cast<uint64_t>(drawMesh.indexCount) / 3ull
+                        : static_cast<uint64_t>(drawMesh.vertexCount) / 3ull;
+                ranges.submit(cmd, drawMesh, state->lastFrameStats, lightStats, *shadowView.cascade,
+                              drawTrisPerInstance);
+                continue;
             }
             if (cullDriven) {
                 VkBuffer indirect = static_cast<VkBuffer>(m_rasterGpuCull->commandBuffer());
@@ -1599,11 +2809,24 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                     vkCmdDraw(cmd, mesh.vertexCount, mesh.instanceCount, 0, first);
                 }
             }
+            ++state->lastFrameStats.totalDrawCalls;
+            const uint64_t casterTris = caster.trianglesPerInstance *
+                (cullDriven ? 1ull : static_cast<uint64_t>(mesh.instanceCount));
+            ShadowCascadePolicy::draw(shadowView.cascade, casterDynamic, casterTris);
+            state->lastFrameStats.totalTriangles += casterTris;
+            if (lightStats) {
+                ++lightStats->drawCalls;
+                lightStats->triangles += casterTris;
+            }
         }
-        if (m_rayFusionSpheres && m_rayFusionSpheres->hasSpheres()) {
+        if ((!dirtyEntry.split || overlay) && m_rayFusionSpheres &&
+            m_rayFusionSpheres->hasSpheres()) {
             Vec3 sMin, sMax;
             const bool cullReject = m_rayFusionSpheres->bounds(sMin, sMax) &&
-                                    frustum.rejects(AABB(sMin, sMax));
+                                    (frustum.rejects(AABB(sMin, sMax)) ||
+                                     (shadowView.hasInfluence &&
+                                      !LightInfluence::overlaps(shadowView.influence,
+                                                                AABB(sMin, sMax))));
             if (!cullReject &&
                 m_rayFusionSpheres->ensureShadowAtlasPipeline(
                     *m_device,
@@ -1614,20 +2837,66 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                     cmd,
                     m_interactiveViewport.materialPreviewPipelineLayout,
                     push);
+                ++state->lastFrameStats.totalDrawCalls;
+                ShadowCascadePolicy::draw(shadowView.cascade, true, 0);
+                if (lightStats) ++lightStats->drawCalls;
             }
         }
         vkCmdEndRenderPass(cmd);
+    };
+
+    // Clear and draw either the full tile or its static base. Restored tiles
+    // must not be cleared: their complete base comes from the buffer below.
+    for (const auto& entry : dirtyViews) {
+        if (!entry.restore) {
+            drawTile(entry, false);
+        }
+    }
+    state->staticDepth.transfer(cmd, state->atlas.image, stores, false);
+    state->staticDepth.transfer(cmd, state->atlas.image, restores, true);
+    for (const auto& entry : dirtyViews) {
+        if (entry.split) {
+            drawTile(entry, true);
+        }
     }
 
     VkImageMemoryBarrier toSample = toDepth;
     toSample.oldLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
     toSample.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    toSample.srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    toSample.srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
+                             VK_ACCESS_TRANSFER_WRITE_BIT;
     toSample.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+    vkCmdPipelineBarrier(cmd, depthStages | VK_PIPELINE_STAGE_TRANSFER_BIT,
                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0,
                          0, nullptr, 0, nullptr, 1, &toSample);
     state->atlasLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 }
 
 } // namespace Backend
+
+namespace RayFusion {
+
+ShadowDirtyReasonStats shadowDirtyReasons() {
+    ShadowDirtyReasonStats out = Backend::g_shadowDirtyStats;
+    out.changedCasters.assign(Backend::g_shadowChangedCasterCounts.begin(),
+                              Backend::g_shadowChangedCasterCounts.end());
+    std::sort(out.changedCasters.begin(), out.changedCasters.end(),
+              [](const auto& a, const auto& b) { return a.second > b.second; });
+    if (out.changedCasters.size() > 16) out.changedCasters.resize(16);
+    for (const auto& [lightIndex, casters] : Backend::g_shadowLightInvalidatedBy) {
+        ShadowDirtyReasonStats::LightInvalidation entry;
+        entry.lightIndex = lightIndex;
+        entry.casters.assign(casters.begin(), casters.end());
+        std::sort(entry.casters.begin(), entry.casters.end(),
+                  [](const auto& a, const auto& b) { return a.second > b.second; });
+        if (entry.casters.size() > 8) entry.casters.resize(8);
+        out.invalidatedBy.push_back(std::move(entry));
+    }
+    std::sort(out.invalidatedBy.begin(), out.invalidatedBy.end(),
+              [](const auto& a, const auto& b) { return a.lightIndex < b.lightIndex; });
+    out.scatterInstancesByLight.assign(Backend::g_shadowLightScatterInstances.begin(),
+                                       Backend::g_shadowLightScatterInstances.end());
+    return out;
+}
+
+} // namespace RayFusion

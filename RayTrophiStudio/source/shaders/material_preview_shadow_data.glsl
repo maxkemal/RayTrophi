@@ -36,6 +36,95 @@ float rtDeepShadow(vec4 rect,vec2 uv,float depth){
                mix(rtDeepTexel(clamp(a+ivec2(0,1),lo,hi),depth),rtDeepTexel(clamp(a+ivec2(1),lo,hi),depth),f.x),f.y);
 }
 
+// Ortho X spans 2 radii and the original Z span is 4 radii.
+// Recover the ratio from the matrix so older, local-only atlases still work.
+float sunDepthScale(mat4 m) {
+    vec3 x = vec3(m[0].x, m[1].x, m[2].x);
+    vec3 z = vec3(m[0].z, m[1].z, m[2].z);
+    return min(1.0, 4.0 * length(z) / max(length(x), 1e-10));
+}
+
+#ifdef RT_PREVIEW_SCREEN_SHADOW
+// Pair adjacent comparison weights into one linear hardware lookup. Fractional
+// offsets keep the kernel centred as the receiver crosses atlas texel centres.
+void sunFilterAxis(float f, bool wide, out vec3 offsets, out vec3 weights) {
+    if (wide) {
+        // Separable [1 3 4 3 1], interpolated between neighbouring texels.
+        weights = vec3(4.0 - 3.0*f, 7.0, 1.0 + 3.0*f);
+        offsets = vec3(-2.0, 0.0, 2.0) + vec3(3.0 - 2.0*f, 3.0 + f, f) / weights;
+        weights *= 1.0 / 12.0;
+    } else {
+        // Separable [1 2 1] with four comparisons per receiver.
+        weights = vec3(3.0 - 2.0*f, 1.0 + 2.0*f, 0.0);
+        offsets = vec3(-1.0 + (2.0 - f) / weights.x, 1.0 + f / weights.y, 0.0);
+        weights *= 0.25;
+    }
+}
+
+float sunCascadePcf(vec4 rect, vec2 uv, float refDepth, float texel, bool wide) {
+    vec2 p = (rect.xy + uv * rect.zw) / texel - 0.5;
+    vec2 base = floor(p) + 0.5;
+    vec2 lo = rect.xy + 0.5 * texel;
+    vec2 hi = rect.xy + rect.zw - 0.5 * texel;
+    vec3 x, y, wx, wy;
+    sunFilterAxis(fract(p.x), wide, x, wx);
+    sunFilterAxis(fract(p.y), wide, y, wy);
+    int taps = wide ? 3 : 2;
+    float lit = 0.0;
+    for (int j = 0; j < taps; ++j) {
+        for (int i = 0; i < taps; ++i) {
+            vec2 q = clamp((base + vec2(x[i], y[j])) * texel, lo, hi);
+            lit += wx[i] * wy[j] * textureLod(previewShadowAtlas, vec3(q, refDepth), 0.0);
+        }
+    }
+    return lit;
+}
+
+float sunCascadeVisibility(uint index, uint count, vec3 biased, float bias,
+                           float texel, bool wide) {
+    float remaining = 1.0;
+    float lit = 0.0;
+    if (count == 0u) return 1.0;
+    uint outer = count - 1u;
+    mat4 farView = shadowRecords[index].viewProj[outer];
+    float scale = sunDepthScale(farView);
+    float distant = 1.0;
+    if (scale < 0.999 && outer > 0u) {
+        // Near tiles retain their original precision. Query the far tile
+        // only up to its old light-side plane, excluding local blockers.
+        vec3 farNdc = (farView * vec4(biased, 1.0)).xyz;
+        vec2 farUv = farNdc.xy * 0.5 + 0.5;
+        float cutoff = 1.0 - scale;
+        vec2 border = min(farUv, 1.0 - farUv);
+        float margin = min(border.x, border.y);
+        if (margin > 0.0 && farNdc.z > cutoff) {
+            vec4 tile = shadowRecords[index].atlasRect[outer];
+            distant = mix(1.0, sunCascadePcf(tile, farUv, cutoff, texel, false),
+                          smoothstep(0.0, 0.06, margin));
+        }
+    }
+    for (uint k = 0u; k < count; ++k) {
+        // Directional shadow projections are orthographic (w = 1).
+        vec3 ndc = (shadowRecords[index].viewProj[k] * vec4(biased, 1.0)).xyz;
+        vec2 uv = ndc.xy * 0.5 + 0.5;
+        vec2 margin = min(uv, 1.0 - uv);
+        float zScale = k == outer ? scale : 1.0;
+        float edge = min(min(margin.x, margin.y), min(ndc.z, 1.0 - ndc.z) / zScale);
+        if (edge <= 0.0) continue;
+        vec4 rect = shadowRecords[index].atlasRect[k];
+        // Hand off across the outer 6% of the tile, including depth limits.
+        // Outside the last cascade fade to the existing unshadowed fallback.
+        float weight = smoothstep(0.0, 0.06, edge);
+        float visibility = sunCascadePcf(rect, uv, ndc.z - bias * zScale, texel, wide);
+        if (k != outer) visibility = min(visibility, distant);
+        lit += remaining * weight * visibility * rtDeepShadow(rect, uv, ndc.z);
+        if (weight >= 1.0) return lit;
+        remaining *= 1.0 - weight;
+    }
+    return lit + remaining;
+}
+#endif
+
 float rtPreviewShadow(uint index,vec3 p,vec3 n,vec3 l,vec3 lightPosition,uint quality){
     if((sceneFlags&1u)==0u || index>32u)return 1.0;
     float screenVisibility=1.0;
@@ -59,6 +148,13 @@ float rtPreviewShadow(uint index,vec3 p,vec3 n,vec3 l,vec3 lightPosition,uint qu
         face=a.x>=a.y&&a.x>=a.z?(d.x>=0?0u:1u):(a.y>=a.z?(d.y>=0?2u:3u):(d.z>=0?4u:5u));
     }
     vec3 biased=p+n*shadowRecords[index].params.y;
+#ifdef RT_PREVIEW_SCREEN_SHADOW
+    if (type == 1u && !screenShadow) {
+        vec4 sunParams = shadowRecords[index].params;
+        float sunBias = sunParams.x * max(0.25, 1.0 - max(dot(n, l), 0.0));
+        return sunCascadeVisibility(index, count, biased, sunBias, sunParams.z, quality >= 3u);
+    }
+#endif
     float clipW=0.0;float ndcZ=0.0;vec2 uv=vec2(0);bool found=false;
     for(uint k=0u;k<6u;++k){
         uint f=type==1u?k:face;
@@ -80,6 +176,7 @@ float rtPreviewShadow(uint index,vec3 p,vec3 n,vec3 l,vec3 lightPosition,uint qu
     }
     vec4 params=shadowRecords[index].params;
     float bias=params.x*max(.25,1.0-max(dot(n,l),0.0));
+    if (type == 1u) bias *= sunDepthScale(shadowRecords[index].viewProj[face]);
     float refDepth=ndcZ-bias;
     float texel=params.z;
     float spread=max(params.w,1.0);

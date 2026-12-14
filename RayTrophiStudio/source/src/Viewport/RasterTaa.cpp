@@ -10,6 +10,7 @@
  * =========================================================================
  */
 #include "Backend/VulkanViewportBackend.h"
+#include "FoliageWindSystem.h"
 #include "Viewport/ViewportPipelineCache.h"
 #include "globals.h"
 
@@ -426,7 +427,8 @@ void VulkanViewportBackend::recordRasterTaaPass(VkCommandBuffer cmd,
     }
     const bool hasObjectMotion =
         m_rasterUseGlobalInstBuffer &&
-        (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion());
+        (!m_rasterGlobalInstBuf || m_rasterGlobalInstBuf->hasMotion() ||
+         FoliageWindSystem::isRasterGpuWindEnabled());
     pc.historyFlags = (useColorHistory ? 1u : 0u) |
                       (prevCamera ? 2u : 0u) | (hasObjectMotion ? 4u : 0u);
 

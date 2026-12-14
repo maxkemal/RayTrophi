@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 
 #include <vulkan/vulkan.h>
 
@@ -38,6 +39,10 @@ public:
         std::uint64_t slotWaits = 0;
         std::uint64_t blockingWaits = 0;
         std::uint64_t resourceDrains = 0;
+        double totalResourceDrainWaitMs = 0.0;
+        double lastFrameResourceDrainWaitMs = 0.0;
+        std::uint64_t lastFrameResourceDrains = 0;
+        std::string lastResourceDrainReason;
         // consumeNewestReady son çağrıda kaç kare geriden sunum yaptı.
         std::uint32_t lastPresentLatencyFrames = 0;
     };
@@ -79,10 +84,13 @@ public:
     // paths call this before replacing a buffer referenced by raster draws.
     // countAsResourceDrain=false is used for deliberate presentation seeding so
     // the two very different reasons for blocking stay separable in telemetry.
-    void waitAll(bool countAsResourceDrain = true);
+    void waitAll(bool countAsResourceDrain = true, const char* reason = nullptr);
+    void clearFrameDrainStats();
     void reset();
 
     bool isReady() const;
+    std::uint32_t activeSlot() const;
+    std::uint32_t nextSubmitSlot() const;
     // Exact Vulkan result from the latest begin/submit operation. Callers must
     // distinguish transient slot state from VK_ERROR_DEVICE_LOST before trying
     // a compatibility submit on the same queue.

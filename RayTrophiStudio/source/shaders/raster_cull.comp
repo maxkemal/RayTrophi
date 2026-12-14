@@ -1,5 +1,7 @@
 #version 460
 #extension GL_EXT_scalar_block_layout : require
+#extension GL_GOOGLE_include_directive : require
+#include "foliage_wind.glsl"
 
 // ===========================================================================
 // Raster viewport GPU culling + LOD split.
@@ -39,8 +41,10 @@
 // ===========================================================================
 
 layout(local_size_x = 256) in;
-layout(binding = 8, std430) readonly buffer PreviousMatrices { vec4 previousMat[]; };
-layout(binding = 9, std430) writeonly buffer PreviousCompacted { vec4 previousOut[]; };
+layout(set = 0, binding = 8, std430) readonly buffer PreviousMatrices { vec4 previousMat[]; };
+layout(set = 0, binding = 9, std430) writeonly buffer PreviousCompacted { vec4 previousOut[]; };
+layout(set = 0, binding = 10) uniform sampler2D hiZTex;
+layout(set = 0, binding = 11, std430) readonly buffer ChunkBounds { vec4 chunkBounds[]; };
 
 // --- pass 0 icin mesh basina, pass 1 icin tum mesh'ler uzerinde ------------
 layout(push_constant) uniform PC {
@@ -62,6 +66,23 @@ struct MeshParam {
     uint proxyFlags;           // bit1: proxy indexli cizim
     uint proxyOutBase;         // proxy'nin KENDI cikti bolgesinin tabani
     uint targetShare;          // bu mesh'in sahne hedefinden payi, Q16 kesir
+    // LOD chain (ScatterLod.h, FLAG_SCREEN_LOD). NO_SLOT = level not built.
+    uint lod1DrawSlot;
+    uint lod1ElementCount;
+    uint lod1Flags;
+    uint lod1OutBase;
+    uint lod2DrawSlot;
+    uint lod2ElementCount;
+    uint lod2Flags;
+    uint lod2OutBase;
+    // Projected bounding-sphere diameter thresholds, pixels. 0 = level off.
+    float lod1Px;
+    float lod2Px;
+    float proxyPx;
+    float cullPx;
+    uint  chunkBase;
+    float windStrength;
+    float windSpeed;
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer SrcMatrices { vec4 srcMat[]; };
@@ -81,12 +102,37 @@ layout(set = 0, binding = 6, std430) readonly buffer Globals {
     //   instance basina [0.65x, 1.35x] araliginda dagitilir). 0 = sert
     //   anahtar, yani eski davranis. Gerekce classify() icinde.
     float lodBandWidth;
+    // viewportHeight / (2 tan(vfov/2)); 0 disables the screen-size chain.
+    float lodPixelScale;
+    // Screen-size threshold jitter half-width (ScatterLod::kBandWidth).
+    float screenLodBandWidth;
+    // Hi-Z occlusion culling (previous frame's conservative max-depth pyramid).
+    uint  hiZEnabled;
+    vec4  hiZPrevViewProj[4];
+    vec4  hiZParams; // x = mip0W, y = mip0H, z = maxMip, w = depthBias
+    vec4  windParams; // x = windTime, y = prevWindTime, z = windDirX, w = windDirZ
 } g;
-layout(set = 0, binding = 7, std430) buffer MeshState {
-    // x = lodDistSq (kareler arasi tasinir), y = son tam sayisi,
-    // z = son proxy sayisi, w = son gorunen sayisi
-    vec4 state[];
+struct MeshStateEntry {
+    // a: x = lodDistSq (kareler arasi tasinir), y = son tam sayisi,
+    //    z = son proxy sayisi, w = son gorunen sayisi
+    // b: x = son LOD1 sayisi, y = son LOD2 sayisi
+    vec4 a;
+    vec4 b;
 };
+layout(set = 0, binding = 7, std430) buffer MeshState {
+    MeshStateEntry state[];
+};
+// Per-mesh counters: full, proxy, maxDistSqBits, lod1, lod2, culled, occluded, chunkCulled.
+// Must match kCounterStride in RasterGpuCull.cpp.
+const uint COUNTER_STRIDE = 8u;
+const uint C_FULL = 0u;
+const uint C_PROXY = 1u;
+const uint C_MAXDIST = 2u;
+const uint C_LOD1 = 3u;
+const uint C_LOD2 = 4u;
+const uint C_CULLED = 5u;
+const uint C_OCCLUDED = 6u;
+const uint C_CHUNK_CULLED = 7u;
 
 // ★★★ FLAG_LOD_SPLIT ile FLAG_HAS_PROXY AYRI olmak ZORUNDA.
 //
@@ -99,6 +145,7 @@ layout(set = 0, binding = 7, std430) buffer MeshState {
 const uint FLAG_LOD_SPLIT = 1u;   // butce/mesafe esigi uygulanir
 const uint FLAG_INDEXED   = 2u;
 const uint FLAG_HAS_PROXY = 4u;   // demote edilenler proxy olarak CIZILIR
+const uint FLAG_SCREEN_LOD = 8u;  // ekran boyu LOD zinciri (ScatterLod.h)
 const uint NO_SLOT        = 0xFFFFFFFFu;
 
 // Instance basina KARARLI sozde-rastgele sayi (Lowbias32).
@@ -128,8 +175,73 @@ bool insideFrustum(vec3 center, float radius) {
     return true;
 }
 
+// Conservative previous-frame Hi-Z occlusion test (Standard-Z: 0 = near, 1 = far).
+// Projects the 8 corners of the expanded world AABB through prevViewProj; any
+// corner crossing the previous near plane or outside the previous viewport keeps
+// the instance visible (zero pop-in on fast turns or close objects).
+bool occludedByHiZ(vec3 center, float radius) {
+    if (g.hiZEnabled == 0u || radius <= 0.0) return false;
+    mat4 vp = mat4(g.hiZPrevViewProj[0], g.hiZPrevViewProj[1],
+                   g.hiZPrevViewProj[2], g.hiZPrevViewProj[3]);
+    float r = radius * 1.05;
+    vec3 minNdc = vec3(1e9);
+    vec3 maxNdc = vec3(-1e9);
+    for (int i = 0; i < 8; ++i) {
+        vec3 corner = center + vec3(
+            (i & 1) != 0 ? r : -r,
+            (i & 2) != 0 ? r : -r,
+            (i & 4) != 0 ? r : -r);
+        vec4 clip = vp * vec4(corner, 1.0);
+        if (clip.w <= 0.001) return false;
+        vec3 ndc = clip.xyz / clip.w;
+        minNdc = min(minNdc, ndc);
+        maxNdc = max(maxNdc, ndc);
+    }
+    if (minNdc.x < -1.0 || maxNdc.x > 1.0 || minNdc.y < -1.0 || maxNdc.y > 1.0) {
+        return false;
+    }
+    if (minNdc.z <= 0.0) return false;
+    vec2 uvMin = clamp(minNdc.xy * 0.5 + 0.5, vec2(0.0), vec2(1.0));
+    vec2 uvMax = clamp(maxNdc.xy * 0.5 + 0.5, vec2(0.0), vec2(1.0));
+    vec2 sizePx = (uvMax - uvMin) * g.hiZParams.xy;
+    float maxSpan = max(sizePx.x, sizePx.y);
+    float mip = clamp(ceil(log2(max(maxSpan, 1.0))), 0.0, g.hiZParams.z);
+    float d00 = textureLod(hiZTex, vec2(uvMin.x, uvMin.y), mip).r;
+    float d10 = textureLod(hiZTex, vec2(uvMax.x, uvMin.y), mip).r;
+    float d01 = textureLod(hiZTex, vec2(uvMin.x, uvMax.y), mip).r;
+    float d11 = textureLod(hiZTex, vec2(uvMax.x, uvMax.y), mip).r;
+    float hiZMax = max(max(d00, d10), max(d01, d11));
+    return minNdc.z > hiZMax + g.hiZParams.w;
+}
+
+shared bool s_chunkVisible;
+
 void classify(uint meshIndex) {
     MeshParam p = meshes[meshIndex];
+    // Hierarchical 256-instance workgroup chunk culling (frustum + Hi-Z).
+    if (gl_LocalInvocationID.x == 0u) {
+        bool vis = true;
+        if (p.instanceCount >= 256u) {
+            vec4 cb = chunkBounds[p.chunkBase + gl_WorkGroupID.x];
+            if (cb.w < 0.0) {
+                vis = false;
+            } else if (cb.w > 0.0 && cb.w < 1.0e6) {
+                if (!insideFrustum(cb.xyz, cb.w) || occludedByHiZ(cb.xyz, cb.w)) {
+                    vis = false;
+                }
+            }
+        }
+        s_chunkVisible = vis;
+        if (!vis) {
+            uint wgBase = gl_WorkGroupID.x * 256u;
+            uint rem = p.instanceCount > wgBase ? (p.instanceCount - wgBase) : 0u;
+            uint chunkN = min(256u, rem);
+            atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_CHUNK_CULLED], chunkN);
+        }
+    }
+    barrier();
+    if (!s_chunkVisible) return;
+
     uint local = gl_GlobalInvocationID.x;
     if (local >= p.instanceCount) return;
 
@@ -140,6 +252,10 @@ void classify(uint meshIndex) {
     // dejenere ucgen olarak GPU'ya gonderiliyordu; artik hic gonderilmiyor.
     if (b.w < 0.0) return;
     if (!insideFrustum(b.xyz, b.w)) return;
+    if (occludedByHiZ(b.xyz, b.w)) {
+        atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_OCCLUDED], 1u);
+        return;
+    }
 
     // ★ Gorunen en uzak mesafeyi olc. Bu, LOD esiginin TOHUMDAN kurtulmasini
     //   saglar: esik 1e18 ile basliyor ve butceye yalnizca oranla inseydi
@@ -149,7 +265,31 @@ void classify(uint meshIndex) {
     //   bit deseni uzerinde atomicMax dogru maksimumu verir.
     vec3 dcam = b.xyz - g.cameraPos.xyz;
     float distSq = dot(dcam, dcam);
-    atomicMax(counters[meshIndex * 4u + 2u], floatBitsToUint(distSq));
+    atomicMax(counters[meshIndex * COUNTER_STRIDE + C_MAXDIST], floatBitsToUint(distSq));
+
+    // ★★ Screen-size LOD chain. Metric: projected diameter of the instance's
+    //   world bounding sphere in pixels, compared squared (no sqrt):
+    //     (2 r k)^2 < (px j)^2 d^2   <=>   2 r k / d < px j
+    //   j is a per-instance stable jitter so a level change is a dissolve
+    //   band. The hash input is salted so this band does not line up with
+    //   the budget band below (both would flip the same instances first).
+    uint level = 0u;
+    if ((p.flags & FLAG_SCREEN_LOD) != 0u && g.lodPixelScale > 0.0) {
+        float j = 1.0 + g.screenLodBandWidth * (hash01(src ^ 0x9E3779B9u) * 2.0 - 1.0);
+        float diam = 2.0 * b.w * g.lodPixelScale;
+        float lhs = diam * diam;
+        if (p.cullPx > 0.0 && lhs < (p.cullPx * j) * (p.cullPx * j) * distSq) {
+            atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_CULLED], 1u);
+            return;
+        }
+        if (p.proxyPx > 0.0 && lhs < (p.proxyPx * j) * (p.proxyPx * j) * distSq) {
+            level = 3u;
+        } else if (p.lod2Px > 0.0 && lhs < (p.lod2Px * j) * (p.lod2Px * j) * distSq) {
+            level = 2u;
+        } else if (p.lod1Px > 0.0 && lhs < (p.lod1Px * j) * (p.lod1Px * j) * distSq) {
+            level = 1u;
+        }
+    }
 
     bool toProxy = false;
     if ((p.flags & FLAG_LOD_SPLIT) != 0u) {
@@ -169,8 +309,18 @@ void classify(uint meshIndex) {
         //   yani "sayi ~ lodDistSq" bagintisi beklenen deger olarak aynen
         //   kalir; yalnizca basamak yumusar.
         float jitter = 1.0 + g.lodBandWidth * (hash01(src) * 2.0 - 1.0);
-        toProxy = (distSq > state[meshIndex].x * jitter);
+        toProxy = (distSq > state[meshIndex].a.x * jitter);
     }
+
+    // A screen-size request for a level this source does not have falls back
+    // to the next FINER level: missing LOD data must never hide a plant.
+    // (Only the budget demotion below may drop an instance, as it always did.)
+    if (!toProxy && level == 3u) {
+        if ((p.flags & FLAG_HAS_PROXY) != 0u) toProxy = true;
+        else level = 2u;
+    }
+    if (!toProxy && level == 2u && p.lod2DrawSlot == NO_SLOT) level = 1u;
+    if (!toProxy && level == 1u && p.lod1DrawSlot == NO_SLOT) level = 0u;
 
     // ★★★ Tam ve proxy AYRI cikti bolgelerine, ikisi de ONDEN doldurulur.
     //     Tabanlarin ikisi de CPU'da BILINIR, ve bu bilerek boyle:
@@ -185,23 +335,54 @@ void classify(uint meshIndex) {
         // Demote edilenler her halukarda SAYILIR: kontrolcu ve telemetri bunu
         // gorur. Ama proxy mesh'i yoksa CIZILMEZ -- eski CPU davranisinin
         // aynisi: butce disi instance dusurulur.
-        uint n = atomicAdd(counters[meshIndex * 4u + 1u], 1u);
+        uint n = atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_PROXY], 1u);
         if ((p.flags & FLAG_HAS_PROXY) == 0u) return;
         slot = p.proxyOutBase + n;
+    } else if (level == 2u) {
+        uint n = atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_LOD2], 1u);
+        slot = p.lod2OutBase + n;
+    } else if (level == 1u) {
+        uint n = atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_LOD1], 1u);
+        slot = p.lod1OutBase + n;
     } else {
-        uint n = atomicAdd(counters[meshIndex * 4u + 0u], 1u);
+        uint n = atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_FULL], 1u);
         slot = p.outBase + n;
     }
 
     uint s = src * 4u;
     uint d0 = slot * 4u;
-    dstMat[d0 + 0u] = srcMat[s + 0u];
-    dstMat[d0 + 1u] = srcMat[s + 1u];
-    dstMat[d0 + 2u] = srcMat[s + 2u];
-    dstMat[d0 + 3u] = srcMat[s + 3u];
-    for (uint k = 0u; k < 4u; ++k) {
-        previousOut[d0 + k] = previousMat[s + k];
+    vec4 c0 = srcMat[s + 0u];
+    vec4 c1 = srcMat[s + 1u];
+    vec4 c2 = srcMat[s + 2u];
+    vec4 c3 = srcMat[s + 3u];
+    vec4 p0 = previousMat[s + 0u];
+    vec4 p1 = previousMat[s + 1u];
+    vec4 p2 = previousMat[s + 2u];
+    vec4 p3 = previousMat[s + 3u];
+    if (p.windStrength > 0.0 && p.windSpeed > 0.0) {
+        uint cls = (b.w < 0.7) ? 0u : ((b.w < 2.2) ? 1u : ((b.w < 5.5) ? 2u : 3u));
+        float fadeNearSq = (cls == 0u) ? 900.0 : ((cls == 1u) ? 1600.0 : 4225.0);
+        float fadeFarSq  = (cls == 0u) ? 2025.0 : ((cls == 1u) ? 3600.0 : 9025.0);
+        float distFade   = 1.0 - smoothstep(fadeNearSq, fadeFarSq, distSq);
+        if (distFade > 0.001) {
+            float effStrength = clamp(p.windStrength * distFade, 0.0, 1.0);
+            float spatial = dot(c3.xz, g.windParams.zw) * 0.18 + hash01(src ^ 0x517cc1b7u) * 6.2831853;
+            float invTwoPi = 0.15915494309;
+            float phaseCur01  = fract((g.windParams.x * p.windSpeed + spatial) * invTwoPi);
+            float phasePrev01 = fract((g.windParams.y * p.windSpeed + spatial) * invTwoPi);
+            float angle01     = fract(atan(g.windParams.w, g.windParams.z) * invTwoPi);
+            c3.w = packFoliageWind(phaseCur01, effStrength, angle01, cls);
+            p3.w = packFoliageWind(phasePrev01, effStrength, angle01, cls);
+        }
     }
+    dstMat[d0 + 0u] = c0;
+    dstMat[d0 + 1u] = c1;
+    dstMat[d0 + 2u] = c2;
+    dstMat[d0 + 3u] = c3;
+    previousOut[d0 + 0u] = p0;
+    previousOut[d0 + 1u] = p1;
+    previousOut[d0 + 2u] = p2;
+    previousOut[d0 + 3u] = p3;
 }
 
 // cmds[] tek bir 5-uint kayit dizisidir (20 bayt adim).
@@ -224,19 +405,30 @@ void writeCommand(uint slot, bool indexed, uint elementCount, uint instanceCount
 void finalize(uint meshIndex) {
     MeshParam p = meshes[meshIndex];
 
-    uint full  = counters[meshIndex * 4u + 0u];
-    uint proxy = counters[meshIndex * 4u + 1u];
-    float maxObservedDistSq = uintBitsToFloat(counters[meshIndex * 4u + 2u]);
+    uint base  = meshIndex * COUNTER_STRIDE;
+    uint full  = counters[base + C_FULL];
+    uint proxy = counters[base + C_PROXY];
+    uint lod1  = counters[base + C_LOD1];
+    uint lod2  = counters[base + C_LOD2];
+    uint culled = counters[base + C_CULLED];
+    uint occluded = counters[base + C_OCCLUDED];
+    float maxObservedDistSq = uintBitsToFloat(counters[base + C_MAXDIST]);
 
     writeCommand(p.drawSlot, (p.flags & FLAG_INDEXED) != 0u,
                  p.elementCount, full);
     writeCommand(p.proxyDrawSlot, (p.proxyFlags & FLAG_INDEXED) != 0u,
                  p.proxyElementCount, proxy);
+    writeCommand(p.lod1DrawSlot, (p.lod1Flags & FLAG_INDEXED) != 0u,
+                 p.lod1ElementCount, lod1);
+    writeCommand(p.lod2DrawSlot, (p.lod2Flags & FLAG_INDEXED) != 0u,
+                 p.lod2ElementCount, lod2);
 
-    vec4 st = state[meshIndex];
+    MeshStateEntry entry = state[meshIndex];
+    vec4 st = entry.a;
     st.y = float(full);
     st.z = float(proxy);
-    st.w = float(full + proxy);
+    st.w = float(full + proxy + lod1 + lod2);
+    entry.b = vec4(float(lod1), float(lod2), float(culled), float(occluded));
 
     if ((p.flags & FLAG_LOD_SPLIT) != 0u && p.trianglesPerInstance > 0u) {
         float d = st.x;
@@ -262,9 +454,16 @@ void finalize(uint meshIndex) {
         // Yuzey dagilimi varsayimi (bkz. dosya basi): sayi ~ lodDistSq, yani
         // bu tek adimlik bir cozumdur. Kirpma yalnizca salinimi bastirir.
         float scale = clamp(float(allowed) / float(seen), 0.5, 1.5);
+        // Deadband: a camera move changes `seen` by a few percent every frame,
+        // and following that 1:1 slides the dissolve band back and forth so
+        // instances at the band edge flip between full and proxy mesh while
+        // nothing on screen asked for it (visible as shimmering grass edges).
+        // Within +-10% of the budget the threshold holds still.
+        if (scale > 0.9 && scale < 1.1) scale = 1.0;
         st.x = clamp(d * scale, g.lodMinDistSq, g.lodMaxDistSq);
     }
-    state[meshIndex] = st;
+    entry.a = st;
+    state[meshIndex] = entry;
 }
 
 void main() {

@@ -1375,6 +1375,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   Prefab::resetLinkedPrefabs();
   // Per-object camera/shadow flags are project state, keyed by object name.
   RayVisibility::clear();
+  BoneAttachment::clear();
   // 1. Ensure GPU and active backends are completely idle before clearing
   // resources
   extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
@@ -2101,6 +2102,14 @@ bool ProjectManager::saveProjectImpl(
         for (const auto &[name, f] : flags)
           vis[name] = {{"camera", f.camera}, {"shadow", f.shadow}};
         root["object_ray_visibility"] = std::move(vis);
+      }
+    }
+
+    // Bone socket attachments (object -> character bone). Only written when non-empty.
+    {
+      const auto attachments = BoneAttachment::serialize();
+      if (attachments.is_array() && !attachments.empty()) {
+        root["bone_attachments"] = attachments;
       }
     }
 
@@ -2940,6 +2949,12 @@ bool ProjectManager::openProject(
           if (!entry["shadow"].get(v)) f.shadow = v;
           RayVisibility::set(std::string(field.key), f);
         }
+      }
+
+      BoneAttachment::clear();
+      simdjson::dom::element bone_att_el;
+      if (!root["bone_attachments"].get(bone_att_el)) {
+        BoneAttachment::deserialize(sjsonToNlohmann(bone_att_el));
       }
 
       // Game design: applied by the shared simulation clock on its next
@@ -5080,6 +5095,9 @@ json ProjectManager::serializeLights(
     json l;
 
     l["id"] = i;
+    // deserializeLights reads "name"; without it every save renamed the
+    // lights to Light_<i>, silently breaking rules/zones that address them.
+    l["name"] = light->nodeName;
     l["type"] = static_cast<int>(light->type());
     l["position"] = vec3ToJson(light->position);
     l["direction"] = vec3ToJson(light->direction);
@@ -5088,6 +5106,10 @@ json ProjectManager::serializeLights(
     l["radius"] = light->getRadius();
     l["cast_shadows"] = light->cast_shadows;
     l["distance_falloff"] = light->distance_falloff;
+    l["influence_range"] = light->influence_range;
+    l["influence_box_enabled"] = light->influence_box_enabled;
+    l["influence_box_min"] = vec3ToJson(light->influence_box_min);
+    l["influence_box_max"] = vec3ToJson(light->influence_box_max);
 
     // Spot light specific
     if (light->type() == LightType::Spot) {
@@ -5170,6 +5192,27 @@ void ProjectManager::deserializeLights(
           l.value("name", "Light_" + std::to_string(lights.size()));
       light->cast_shadows = l.value("cast_shadows", true);
       light->distance_falloff = std::clamp(l.value("distance_falloff", 2.0f), 0.0f, 2.0f);
+
+      // Realtime influence bound. Absent in old projects -> defaults (auto range,
+      // no box). Wrong-typed values are ignored: exceptions are disabled, so a
+      // typed json get on the wrong type would abort.
+      if (l.contains("influence_range") && l["influence_range"].is_number()) {
+        const float r = l["influence_range"].get<float>();
+        light->influence_range = (r > 0.0f && std::isfinite(r)) ? r : 0.0f;
+      }
+      if (l.contains("influence_box_enabled") &&
+          l["influence_box_enabled"].is_boolean())
+        light->influence_box_enabled = l["influence_box_enabled"].get<bool>();
+      auto readBoxVec = [&l](const char *key, Vec3 &out) {
+        if (!l.contains(key))
+          return;
+        const json &a = l[key];
+        if (a.is_array() && a.size() >= 3 && a[0].is_number() &&
+            a[1].is_number() && a[2].is_number())
+          out = Vec3(a[0].get<float>(), a[1].get<float>(), a[2].get<float>());
+      };
+      readBoxVec("influence_box_min", light->influence_box_min);
+      readBoxVec("influence_box_max", light->influence_box_max);
       lights.push_back(light);
     }
   }
@@ -6538,6 +6581,13 @@ json ProjectManager::serializeRigidBodies(const SceneData &scene) {
     b["dynamic"] = rb.authoredDynamic();
     b["motion_type"] = rigidBodyMotionTypeToString(rb.authoredMotion());
     b["shape"] = rigidBodyShapeToString(rb.shape);
+    // Collider fit. "collider_fit_rev" marks projects written after the rest-pose
+    // fit fix: older files carry a rest_half_extents captured from the tilted
+    // first-triangle OBB, which must be re-fitted instead of reused.
+    b["collider_fit"] = rb.collider_fit_manual ? "manual" : "auto";
+    b["collider_center"] = vec3ToJson(rb.collider_center);
+    b["collider_half_extents"] = vec3ToJson(rb.collider_half_extents);
+    b["collider_fit_rev"] = 2;
     b["mass"] = rb.mass;
     b["auto_mass_from_density"] = rb.auto_mass_from_density;
     b["density"] = rb.density;
@@ -6742,6 +6792,22 @@ void ProjectManager::deserializeRigidBodies(const json &j, SceneData &scene) {
         "dynamic", rb.motion_type != RayTrophiSim::RigidBodyMotionType::Static);
     rb.shape =
         rigidBodyShapeFromString(item.value("shape", std::string("Box")));
+    {
+      const std::string fit = item.value("collider_fit", std::string("auto"));
+      rb.collider_fit_manual = (fit == "manual");
+      if (item.contains("collider_center"))
+        rb.collider_center = jsonToVec3(item["collider_center"]);
+      if (item.contains("collider_half_extents"))
+        rb.collider_half_extents = jsonToVec3(item["collider_half_extents"]);
+      if (rb.collider_fit_manual &&
+          !(std::isfinite(rb.collider_half_extents.x) && std::isfinite(rb.collider_half_extents.y) &&
+            std::isfinite(rb.collider_half_extents.z) && rb.collider_half_extents.x > 0.0f &&
+            rb.collider_half_extents.y > 0.0f && rb.collider_half_extents.z > 0.0f)) {
+        // Corrupt authored extents: fall back to the automatic fit rather than
+        // build a degenerate body.
+        rb.collider_fit_manual = false;
+      }
+    }
     rb.mass = item.value("mass", rb.mass);
     rb.auto_mass_from_density =
         item.value("auto_mass_from_density", rb.auto_mass_from_density);
@@ -6813,7 +6879,9 @@ void ProjectManager::deserializeRigidBodies(const json &j, SceneData &scene) {
       }
     }
     const bool hasSerializedRest =
-        item.value("rest_captured", false) && item.contains("initial_pivot");
+        item.value("rest_captured", false) && item.contains("initial_pivot") &&
+        (item.value("collider_fit_rev", 0) >= 2 ||
+         rb.shape == RayTrophiSim::RigidBodyShape::Mesh);
     if (hasSerializedRest) {
       rb.rest_captured = true;
       rb.initial_pivot = jsonToMat4(item["initial_pivot"]);

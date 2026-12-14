@@ -114,8 +114,11 @@ def required(method, namespaces):
         return "SceneWrite"
     if method in ("project.open", "scene.load", "scene.import_model", "scene.import_vdb",
                   "terrain.import_heightmap", "paint.import_channel",
-                  "game.load_progress"):
+                  "game.load_progress", "game.dynamic_textures"):
         return "FilesRead|SceneWrite"
+    # One method, `operation` picks save/load: graded for the worst operation.
+    if method == "game.input_record":
+        return "SceneWrite|FilesRead|FilesWrite"
     # Progress saves live in the per-game pref folder, never a caller path.
     if method in ("game.save_progress", "game.delete_progress"):
         return "FilesWrite"

@@ -292,7 +292,12 @@ uint32_t requiredCapabilities(const std::string& method) {
     // and rewrites Blackboard state (and may queue a scene load).
     if (method == "game.save_progress" || method == "game.delete_progress")
         return FilesWrite;
-    if (method == "game.load_progress") return FilesRead | SceneWrite;
+    // Configure reads scene-relative GIF and PNG sources before replacing the display list.
+    if (method == "game.load_progress" || method == "game.dynamic_textures")
+        return FilesRead | SceneWrite;
+    // game.input_record is ONE method whose `operation` field picks save/load, and the
+    // capability is per method: grade the whole method for the worst operation.
+    if (method == "game.input_record") return SceneWrite | FilesRead | FilesWrite;
     if (method == "project.open" || method == "scene.load" || method == "scene.import_model" ||
         method == "scene.import_vdb" ||
         method == "terrain.import_heightmap" || method == "paint.import_channel")

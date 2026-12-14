@@ -3359,6 +3359,9 @@
     <ClCompile Include="source\src\Viewport\MeshletMegaBuffer.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Viewport\MeshletVisibilityBuffer.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Scene\SpatialChunkIndex.cpp">
       <Filter>Kaynak Dosyalar\Scene</Filter>
     </ClCompile>
@@ -4232,7 +4235,13 @@
     <ClCompile Include="source\src\Api\RtIpcBoneAttachment.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcStreaming.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtPythonBoneAttachment.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonStreaming.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\BoneAttachmentUI.cpp">

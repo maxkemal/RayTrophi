@@ -855,8 +855,19 @@ void VulkanBackendAdapter::collectRasterSkinPalette(RasterMeshBuffer& mesh,
             referenced.insert(static_cast<uint32_t>(indices[index]));
         }
     }
+    mesh.shadowSkinBoundsValid = false;
+    mesh.rasterSkinPaletteGeneration = 0;
     mesh.rasterSkinPaletteIndices.assign(referenced.begin(), referenced.end());
     std::sort(mesh.rasterSkinPaletteIndices.begin(), mesh.rasterSkinPaletteIndices.end());
+}
+
+bool VulkanBackendAdapter::RasterMeshBuffer::shadowSkinWorldBounds(
+    const Matrix4x4& transform, AABB& out) const {
+    if (!shadowSkinBoundsValid) {
+        return false;
+    }
+    out = transformBoxAffine(transform, shadowSkinLocalBounds);
+    return finiteBox(out);
 }
 
 void VulkanBackendAdapter::noteSkinnedPose(const std::vector<Matrix4x4>& boneMatrices) {
@@ -893,6 +904,12 @@ void VulkanBackendAdapter::noteSkinnedPose(const std::vector<Matrix4x4>& boneMat
         if (!mesh.rasterSkinPaletteGeneration || mesh.rasterSkinPaletteHash != paletteHash) {
             mesh.rasterSkinPaletteHash = paletteHash;
             mesh.rasterSkinPaletteGeneration = m_rasterSkinGeneration;
+            const auto box = m_rasterMeshBBoxes.find(key);
+            mesh.shadowSkinBoundsValid =
+                box != m_rasterMeshBBoxes.end() &&
+                mesh.rasterSkinPaletteIndices.back() < boneMatrices.size() &&
+                skinnedLocalBound(box->second, mesh.rasterSkinPaletteIndices,
+                                  boneMatrices, mesh.shadowSkinLocalBounds);
         }
     }
 }

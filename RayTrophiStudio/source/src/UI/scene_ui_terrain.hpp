@@ -1975,7 +1975,119 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                             ResetTerrainBackendAccumulation(ctx);
                             g_optix_rebuild_pending = true; // Must ensure this is handled in Main loop!
                         }
-                        
+
+                        {
+                            // Local-light (point/spot) shadow cache policy; the sun
+                            // cascades ignore it. 0 = never authored -> wind default.
+                            const char* const items[] = {"Default", "Auto", "Rigid", "Static"};
+                            int mode = static_cast<int>(group.wind_settings.local_shadow_invalidation);
+                            if (mode < 0 || mode > 3) mode = 0;
+                            if (ImGui::Combo("Local Shadow Invalidation", &mode, items, 4)) {
+                                group.wind_settings.local_shadow_invalidation = static_cast<std::uint8_t>(mode);
+                                ctx.renderer.resetCPUAccumulation();
+                                ResetTerrainBackendAccumulation(ctx);
+                            }
+                            if (ImGui::IsItemHovered()) {
+                                ImGui::SetTooltip("How this group redraws cached point/spot light shadow faces.\n"
+                                                  "Default: Rigid while wind is on, otherwise Auto.\n"
+                                                  "Auto: any animated change redraws. Rigid: only moving the plants does\n"
+                                                  "(wind sway does not). Static: never forces a redraw.");
+                            }
+                        }
+
+                        {
+                            // LOD chain (ScatterLod.h). Panel and script call the SAME
+                            // body (rtapi::setScatterLod), so a keep-fraction edit
+                            // rebuilds the LOD meshes from either side.
+                            ImGui::SeparatorText("LOD Chain");
+                            const bool foliage = !group.transient && group.wind_settings.enabled;
+                            const ScatterLod::Resolved eff = ScatterLod::resolve(group.lod, foliage);
+                            const char* const lodModes[] = {"Auto", "Custom", "Off"};
+                            int lodMode = static_cast<int>(ScatterLod::modeOf(group.lod));
+                            ScatterLod::Settings edit = group.lod;
+                            bool lodChanged = false;
+                            if (ImGui::Combo("LOD Mode", &lodMode, lodModes, 3)) {
+                                edit.mode = static_cast<std::uint8_t>(lodMode);
+                                lodChanged = true;
+                            }
+                            if (ImGui::IsItemHovered()) {
+                                ImGui::SetTooltip("Thinned LOD1/LOD2 meshes and the proxy card, chosen by projected size.\n"
+                                                  "Auto: built-in thresholds; proxy card only for wind foliage.\n"
+                                                  "Custom: the values below. Off: source mesh at every distance.");
+                            }
+                            if (ScatterLod::modeOf(group.lod) == ScatterLod::Mode::Custom) {
+                                lodChanged |= ImGui::DragFloat("LOD1 Below", &edit.lod1_px, 1.0f, 0.0f, 4096.0f, "%.0f px");
+                                lodChanged |= ImGui::DragFloat("LOD2 Below", &edit.lod2_px, 1.0f, 0.0f, 4096.0f, "%.0f px");
+                                lodChanged |= ImGui::DragFloat("Proxy Below", &edit.proxy_px, 0.5f, 0.0f, 4096.0f, "%.0f px");
+                                lodChanged |= ImGui::DragFloat("Cull Below", &edit.cull_px, 0.25f, 0.0f, 4096.0f, "%.1f px");
+                                if (ImGui::IsItemHovered())
+                                    ImGui::SetTooltip("Projected bounding-sphere diameter in pixels of the viewport height. 0 = level off. Cull drops main-view instances without affecting shadows.");
+                                // Keep fractions rebuild the LOD meshes (whole raster
+                                // geometry), so they apply on Enter / step button only.
+                                lodChanged |= ImGui::InputFloat("LOD1 Keep", &edit.lod1_keep, 0.05f, 0.1f, "%.2f",
+                                                                ImGuiInputTextFlags_EnterReturnsTrue);
+                                lodChanged |= ImGui::InputFloat("LOD2 Keep", &edit.lod2_keep, 0.05f, 0.1f, "%.2f",
+                                                                ImGuiInputTextFlags_EnterReturnsTrue);
+                                if (ImGui::IsItemHovered())
+                                    ImGui::SetTooltip("Share of the small pieces' area (or QEM triangles) kept, (0, 1). Rebuilds the LOD meshes.");
+                            }
+                            if (eff.enabled) {
+                                ImGui::TextDisabled("Effective: LOD1 < %.0f px, LOD2 < %.0f px, proxy < %.0f px, cull < %.1f px",
+                                                    eff.lod1_px, eff.lod2_px, eff.proxy_px, eff.cull_px);
+                            } else {
+                                ImGui::TextDisabled("Effective: off (source mesh everywhere)");
+                            }
+                            if (lodChanged) {
+                                rtapi::ScatterLodPatch patch;
+                                patch.mode = ScatterLod::modeName(ScatterLod::modeOf(edit));
+                                patch.lod1_px = edit.lod1_px;
+                                patch.lod2_px = edit.lod2_px;
+                                patch.proxy_px = edit.proxy_px;
+                                patch.cull_px = edit.cull_px;
+                                patch.lod1_keep = edit.lod1_keep;
+                                patch.lod2_keep = edit.lod2_keep;
+                                int lodGroups = 0;
+                                const rtapi::Result r = rtapi::setScatterLod(std::to_string(group.id), patch, lodGroups);
+                                if (!r.ok) SCENE_LOG_WARN("[ScatterLod] panel edit refused: " + r.error);
+                            }
+
+                            ImGui::SeparatorText("Shadow Policy");
+                            const auto effShadow = ScatterShadowPolicy::resolve(group.shadow, foliage);
+                            const char* const shadowModes[] = {"Auto", "None", "Near", "All"};
+                            int shadowMode = static_cast<int>(ScatterShadowPolicy::modeOf(group.shadow));
+                            ScatterShadowPolicy::Settings editShadow = group.shadow;
+                            bool shadowChanged = false;
+                            if (ImGui::Combo("Shadow Mode", &shadowMode, shadowModes, 4)) {
+                                editShadow.mode = static_cast<std::uint8_t>(shadowMode);
+                                shadowChanged = true;
+                            }
+                            if (ImGui::IsItemHovered()) {
+                                ImGui::SetTooltip("Auto: small foliage -> Near + LOD bias 1, trees -> All + bias 1, rocks -> All + bias 0.\n"
+                                                  "None: no shadows. Near: nearest sun cascade only. All: all cascades.");
+                            }
+                            if (ScatterShadowPolicy::modeOf(group.shadow) != ScatterShadowPolicy::Mode::Auto &&
+                                ScatterShadowPolicy::modeOf(group.shadow) != ScatterShadowPolicy::Mode::None) {
+                                shadowChanged |= ImGui::DragFloat("Shadow Distance", &editShadow.distance_m, 1.0f, 0.0f, 10000.0f, "%.0f m");
+                                int bias = static_cast<int>(editShadow.lod_bias);
+                                if (ImGui::SliderInt("Shadow LOD Bias", &bias, 0, ScatterShadowPolicy::kMaxLodBias)) {
+                                    editShadow.lod_bias = static_cast<std::int8_t>(bias);
+                                    shadowChanged = true;
+                                }
+                            }
+                            ImGui::TextDisabled("Effective shadow: %s (bias +%d)",
+                                                ScatterShadowPolicy::modeName(effShadow.effective_mode),
+                                                effShadow.lod_bias);
+                            if (shadowChanged) {
+                                rtapi::ScatterShadowPatch spatch;
+                                spatch.mode = ScatterShadowPolicy::modeName(ScatterShadowPolicy::modeOf(editShadow));
+                                spatch.distance_m = editShadow.distance_m;
+                                spatch.lod_bias = static_cast<int>(editShadow.lod_bias);
+                                int sGroups = 0;
+                                const rtapi::Result sr = rtapi::setScatterShadow(std::to_string(group.id), spatch, sGroups);
+                                if (!sr.ok) SCENE_LOG_WARN("[ScatterShadow] panel edit refused: " + sr.error);
+                            }
+                        }
+
                         if (group.wind_settings.enabled) {
                             bool changed = false;
                             changed |= ImGui::Checkbox("Wind from atmosphere", &group.wind_settings.inherit_atmosphere);
@@ -2003,6 +2115,11 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                             changed |= ImGui::Checkbox("Allow CUDA Deform", &group.wind_settings.allow_gpu_deform);
                             changed |= ImGui::DragFloat("CUDA Max Distance", &group.wind_settings.gpu_deform_max_distance, 0.5f, 1.0f, 500.0f, "%.1f m");
                             changed |= ImGui::DragInt("CUDA Max Instances", &group.wind_settings.gpu_deform_max_instances, 1.0f, 1, 10000);
+                            ImGui::SeparatorText("Wind LOD (CPU)");
+                            changed |= ImGui::DragFloat("LOD Distance", &group.wind_settings.lod_distance, 0.5f, 0.0f, 2000.0f, "%.1f m");
+                            changed |= ImGui::DragFloat("LOD Fade", &group.wind_settings.lod_fade, 0.25f, 0.0f, 500.0f, "%.1f m");
+                            changed |= ImGui::DragFloat("LOD Min Screen Size", &group.wind_settings.lod_min_screen_size, 0.001f, 0.0f, 0.5f, "%.3f");
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Fraction of screen height. Plants smaller than this settle and stop animating. 0 = off. Distance 0 = off.");
                             
                             // Direction Logic
                             float current_angle = atan2(group.wind_settings.direction.z, group.wind_settings.direction.x) * 57.2958f;

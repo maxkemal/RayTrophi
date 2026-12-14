@@ -312,6 +312,48 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
         if ($document.world.advanced.env_overlay_path) {
             Get-ScenePackageReference $src $document.world.advanced.env_overlay_path "$file sky overlay"
         }
+        # HUD icon widgets load scene-relative images at runtime (HudCanvas).
+        foreach ($widget in $document.game_design.hud) {
+            foreach ($icon in @($widget.icon, $widget.empty_icon)) {
+                if ($icon) { Get-ScenePackageReference $src $icon "$file HUD icon / $($widget.id)" }
+            }
+        }
+        # The Player decodes animated emission sources from their original relative paths.
+        foreach ($display in $document.game_design.dynamic_textures) {
+            if (-not $display.type -or $display.type -eq 'oscilloscope') { continue }
+            $label = "$file dynamic texture / $($display.id)"
+            if ($display.type -eq 'camera') { continue }
+            if ($display.type -eq 'png_sequence') {
+                if ($display.paths -isnot [array] -or $display.paths.Count -lt 1 -or
+                    $display.paths.Count -gt 128) {
+                    throw "$label requires an array of 1..128 PNG paths"
+                }
+                $mediaPaths = $display.paths
+            } elseif ($display.type -in @('gif', 'mp4', 'sprite_sheet')) {
+                if ($display.path -isnot [string]) { throw "$label requires a single file path" }
+                $mediaPaths = @($display.path)
+            } else {
+                throw "$label has an unknown source type: $($display.type)"
+            }
+            $extension = switch ($display.type) {
+                'gif' { '.gif'; break }
+                'mp4' { '.mp4'; break }
+                default { '.png' }
+            }
+            foreach ($mediaPath in $mediaPaths) {
+                if ($mediaPath -isnot [string] -or [IO.Path]::GetExtension($mediaPath) -ne $extension -or
+                    [Text.Encoding]::UTF8.GetByteCount($mediaPath) -gt 512 -or
+                    $mediaPath -match '(^|[\\/])\.\.([\\/]|$)') {
+                    throw "$label requires a scene-relative $extension file: $mediaPath"
+                }
+                $mediaReference = Get-ScenePackageReference $src $mediaPath $label
+                $mediaBytes = (Get-Item -LiteralPath $mediaReference.Source).Length
+                if ($mediaBytes -lt 1 -or $mediaBytes -gt 16MB) {
+                    throw "$label requires a nonempty file of at most 16 MiB: $mediaPath"
+                }
+                $mediaReference
+            }
+        }
         foreach ($surface in $document.game_design.wet_paint.surfaces) {
             $picture = $surface.settings.reveal_picture
             if ($picture -and $picture -ne '@base') {

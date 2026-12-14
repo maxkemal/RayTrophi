@@ -353,3 +353,120 @@ Limitation: first person only; third-person hand-bone attachment is future work.
 CharacterVirtual `mMass` / `mMaxStrength`. A prop whose height is <= `step_height` is climbed rather than
 pushed — keep `step_height` below the shortest pushable prop. Measured in the Player before the change:
 walking into an 8 kg, 0.4 m crate for 3 s moved it 0.14 m and lifted the feet to 0.33 m (climbed).
+
+## 14. Animated view-model (G5, 2026-12-11)
+
+The held item can be a SKINNED imported character (arms + weapon) that plays its own clips.
+Generic engine feature: the core knows only the state names, never a game.
+
+JSON `first_person.view_model`:
+- `character` (string): imported character (import name) whose `AnimationController` plays the
+  clips; empty = `view_model.object`. Clip names are exact (the importer prefixes glTF clips
+  with `<importName>_`, names may contain `|`; list them with IPC `anim.clips`).
+- `animations`: object keyed by state `idle|walk|draw|fire|reload|aim_in|aim_out`, each
+  `{clip, speed 0.05..4 (1), blend_s 0..2 (0.1)}`. Unknown state keys are errors.
+- `aim_idle`: optional `{clip, speed, blend_s}` for the held-aim idle loop. It uses the
+  same settings and clip validation as `idle`. A controller with an authored walk
+  clip keeps using it while moving. Aim transitions and action clips return to
+  the base loop for the current aim state.
+- `reticle`: optional `{bone, depth_m}`, with a named view-model bone and a
+  calibration depth of 0.1–2 m. The runtime projects the idle bone's displacement
+  from rest into the HUD reticle. The shot uses the same offset from the steady
+  camera ray. An empty bone disables the effect. IPC `game.input_inject` reports
+  `view_model.reticle_offset` in units of half the viewport height, positive right
+  and up.
+
+Behaviour (`src/Core/ViewModelAnimator.cpp`, ticked from the controller):
+- Playtest start: `draw` once (if authored), then `idle` loop.
+- Every accepted shot restarts `fire` from t=0 (blend 0 when it is already current). Reload input
+  starts `reload` (the animation follows the `character.reload` event, not the rule's outcome:
+  a refused transfer still animates). Aim edge starts `aim_in` / `aim_out`.
+- One-shots clear the clip's `loop` flag, then return to `walk` (grounded, speed > 0.5 m/s,
+  hysteresis 0.2) or `idle` when the clip reaches its end (a timer guard covers clips that never
+  report an end). Priority reload > fire > draw > aim > walk/idle; a lower one-shot never
+  interrupts a higher one. `speed` uses the animator's per-character speed (set at each start).
+- Clip existence is checked at prepare; a missing clip is reported in
+  `status.view_model.animation.error`, the other states still play. Stop restores the loop flags.
+
+Status `view_model.animation {active, character, state, clip, time_s, duration_s, one_shot,
+plays, blending, error}` (clip/time follow the crossfade target). Panel: Game Design > first
+person > View-model > "Animation character" and one clip/speed/blend row per state (combo of
+the character's clips). Round-trips through the RTP (`characterControllerConfigJson`).
+
+Yaw setter: `PlayerCharacterController::setYawPitch(yaw_rad, pitch_rad)` (yaw relative to the
+spawn heading = status `yaw`). Respawn at an objectives checkpoint now applies its `yaw_deg`.
+`checkpointRespawnPlayer` (GameObjectives.cpp) and `game.input_record` replay `align_start`
+could use it too (not changed here).
+
+Tuning by eye (demo asset: Sketchfab export, root rotated +90 deg about X, armature in cm):
+start with `rotation_deg` [-90, 0, 0] or [0, 180, 0] variants, then `offset`, `depth_scale`
+(0.05 default). Skinned vertices stay mesh-local and the object transform is applied once, so
+pivot = the first part's origin: adjust `offset` rather than expecting the grip at the eye.
+`view_model.near_m` is computed from the bind pose, not the animated pose.
+
+Attribution: the demo asset "M4A1 with hands and animations" is CC-BY; keep the author credit
+wherever the demo is shown. It stays a local demo asset, never committed to the repo.
+Test: `scripts/test/rt_view_model_anim_ipc.py` (empty scene, imports the GLB).
+
+## 15. Aimed placement and shot effects
+
+Set `first_person.view_model.presentation.aim_offset` to the absolute camera-space
+position at full aim. It blends from the regular offset using the aim transition
+and works with or without authored `aim_in` and `aim_out` clips. The offset is
+optional, and each component accepts −2 to 2 metres.
+
+`presentation.shot_sockets` holds up to eight named offsets and directions, relative
+to the held model pivot before its display scale. Each accepted shot posts one
+`character.shot_fx` per socket. `target` is the actor, `other` is the socket name,
+and `position` and `normal` are its world-space origin and direction. A socket
+name uses up to 32 lowercase ASCII letters, digits or underscores. Names must
+be unique, offsets use the same ±2 m range, and direction components are within
+±1 and must form a nonzero vector. Directions are normalized. The existing
+`character.fire` and `character.hit` payloads continue to drive gameplay rules.
+
+Match the socket by `other` in Game Design rules, then use `entity.activate` to
+launch a member of an authored pool or `effect.play` for reusable effect presets.
+The view-model's existing flash mesh follows its aim placement. In Studio, edit
+the aim placement and sockets in the first-person view-model controls and apply
+the draft. Scripts use `rt.game.session("controller.configure", config)` and IPC
+uses `game.session` with `operation: "controller.configure"` and `config`.
+
+`aim.dof.near_sharp_m` (0–0.5 m, default 0) keeps the near foreground in focus in
+the Vulkan raster viewport. The far scene continues to use the chosen aim focus
+mode. The foreground interval also excludes its samples from background blur
+gathering.
+
+After rebuilding Studio and Player, open Son Sinyal in Studio with Playtest stopped
+and run `python -B RayTrophiStudio/assets/scenes/son_sinyal/enable_optic_effects.py`
+externally. Run `open_optic_asset.py` from the same directory to open the
+magnifier's baked opaque caps while preserving its skin and clips.
+Reload the resulting RTP in Player. Check the hip/aim transition from
+center and at narrow and wide aspect ratios, and compare the optic view against a
+nearby wall and a distant target. Run `check_optic_effects_live.py` from a fresh
+Player load. Check that an accepted tap or held shot increments
+the flash count and the `spent_cases` pool activation count once per shot, and that
+an empty or blocked attempt increments neither count. The probe checks that a
+case moves under physics, approaches the floor, produces its ejection and impact
+cues, and expires. Verify the original lane and east annex remain traversable.
+
+## Player-selectable fire mode
+
+In Game Design → Player Controller → Fire and aim, set **Automatic by default**
+and optionally enter a **Fire mode variable**. A boolean in scene scope overrides
+the default. `false` fires once per press and `true` repeats while held at
+`fire.cooldown_s`. An unset variable or a value of another type uses the default.
+Names follow the Blackboard name rules. An empty name keeps the fixed mode.
+
+Author a boolean under `game_design.variables.scene`, bind a physical control in
+the Input Map and connect its `input.pressed` event to `var.toggle`. For HUD
+labels, use `scene:<variable>` in `visible_expr`. Studio Apply and Reset Draft
+use the existing controller workflow. Python `rt.game.session` and IPC
+`game.session` use `controller.configure` and `controller.status` with
+`fire {automatic, mode_var, cooldown_s, ...}`. The live `game.input_inject`
+status reports `fire.mode` as `single` or `automatic`.
+
+In Son Sinyal the initial mode is single, `V` or D-pad Up toggles it, and the
+HUD shows the selection above the ammunition panel. Run `check_fire_modes_live.py`
+with the rebuilt Player for the held-trigger behavior and the narrow and wide HUD
+checks. In Studio verify the field and Apply/Reset Draft at narrow and wide
+widths and both UI scales used on the target machine.

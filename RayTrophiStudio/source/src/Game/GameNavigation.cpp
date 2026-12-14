@@ -7,6 +7,7 @@
 #include "../Physics/Jolt/JoltWorld.h"
 #include "Transform.h"
 #include "TriangleMesh.h"
+#include "globals.h"
 #include "scene_data.h"
 
 #include <algorithm>
@@ -14,6 +15,8 @@
 #include <cstdint>
 #include <limits>
 #include <queue>
+#include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace Game {
@@ -22,11 +25,77 @@ namespace {
 constexpr int kMaxGridDim = 256;
 constexpr float kPi = 3.14159265358979323846f;
 
+// Meshes wider than this (metres, in x or z) are treated as possibly hollow
+// shells (room, merged walls) in the Edit-mode fallback: their whole AABB is
+// not an obstacle, only their triangles are.
+constexpr float kLargeMeshExtent = 3.0f;
+
 struct MeshAabb {
     std::string name;
     Vec3 min_pt{0.0f, 0.0f, 0.0f};
     Vec3 max_pt{0.0f, 0.0f, 0.0f};
+    const TriangleMesh* mesh = nullptr;
+    bool large = false;
+    // Lazy per-grid-cell triangle buckets for large meshes (fallback only).
+    bool buckets_built = false;
+    std::vector<std::vector<std::uint32_t>> buckets;
+    std::vector<float> tri_min_y;
+    std::vector<float> tri_max_y;
 };
+
+// Buckets every triangle of a large mesh into the grid cells its xz AABB
+// (grown by `grow`) touches. Triangles are read through geometry->indices.
+void buildTriangleBuckets(MeshAabb& m, const Vec3& grid_min, float cell_size, int w, int d, float grow) {
+    m.buckets_built = true;
+    m.buckets.assign(static_cast<size_t>(w) * static_cast<size_t>(d), {});
+    if (!m.mesh || !m.mesh->geometry) {
+        return;
+    }
+    const auto& geo = *m.mesh->geometry;
+    const size_t vcount = geo.get_positions_orig_count();
+    const Vec3* pos = geo.get_positions_orig();
+    if (!pos || vcount == 0) {
+        return;
+    }
+    const bool indexed = !geo.indices.empty();
+    const size_t tri_count = indexed ? geo.indices.size() / 3 : vcount / 3;
+    const Matrix4x4 world = m.mesh->transform ? m.mesh->transform->getFinal() : Matrix4x4::identity();
+    m.tri_min_y.assign(tri_count, 0.0f);
+    m.tri_max_y.assign(tri_count, 0.0f);
+    for (size_t f = 0; f < tri_count; ++f) {
+        Vec3 p[3];
+        bool ok = true;
+        for (int k = 0; k < 3; ++k) {
+            const size_t vi = indexed ? static_cast<size_t>(geo.indices[3 * f + k]) : 3 * f + static_cast<size_t>(k);
+            if (vi >= vcount) {
+                ok = false;
+                break;
+            }
+            p[k] = world.transform_point(pos[vi]);
+        }
+        if (!ok) {
+            m.tri_min_y[f] = 1.0e30f;
+            m.tri_max_y[f] = -1.0e30f;
+            continue;
+        }
+        const float lx = (std::min)({p[0].x, p[1].x, p[2].x}) - grow;
+        const float hx = (std::max)({p[0].x, p[1].x, p[2].x}) + grow;
+        const float lz = (std::min)({p[0].z, p[1].z, p[2].z}) - grow;
+        const float hz = (std::max)({p[0].z, p[1].z, p[2].z}) + grow;
+        m.tri_min_y[f] = (std::min)({p[0].y, p[1].y, p[2].y});
+        m.tri_max_y[f] = (std::max)({p[0].y, p[1].y, p[2].y});
+        const int x0 = std::clamp(static_cast<int>(std::floor((lx - grid_min.x) / cell_size)), 0, w - 1);
+        const int x1 = std::clamp(static_cast<int>(std::floor((hx - grid_min.x) / cell_size)), 0, w - 1);
+        const int z0 = std::clamp(static_cast<int>(std::floor((lz - grid_min.z) / cell_size)), 0, d - 1);
+        const int z1 = std::clamp(static_cast<int>(std::floor((hz - grid_min.z) / cell_size)), 0, d - 1);
+        for (int z = z0; z <= z1; ++z) {
+            for (int x = x0; x <= x1; ++x) {
+                m.buckets[static_cast<size_t>(z) * static_cast<size_t>(w) + static_cast<size_t>(x)].push_back(
+                    static_cast<std::uint32_t>(f));
+            }
+        }
+    }
+}
 
 bool computeMeshWorldAabb(const TriangleMesh& mesh, Vec3& out_min, Vec3& out_max) {
     if (!mesh.geometry) {
@@ -128,7 +197,13 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
         if (!computeMeshWorldAabb(*mesh, lo, hi)) {
             continue;
         }
-        meshes.push_back(MeshAabb{mesh->nodeName, lo, hi});
+        MeshAabb entry;
+        entry.name = mesh->nodeName;
+        entry.min_pt = lo;
+        entry.max_pt = hi;
+        entry.mesh = mesh.get();
+        entry.large = (hi.x - lo.x) > kLargeMeshExtent || (hi.z - lo.z) > kLargeMeshExtent;
+        meshes.push_back(std::move(entry));
         auto_min.x = (std::min)(auto_min.x, lo.x);
         auto_min.y = (std::min)(auto_min.y, lo.y);
         auto_min.z = (std::min)(auto_min.z, lo.z);
@@ -158,7 +233,11 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     const float span_z = (std::max)(1.0f, resolved.bounds_max.z - resolved.bounds_min.z);
     const float max_span = (std::max)(span_x, span_z);
     if (max_span / resolved.cell_size > static_cast<float>(kMaxGridDim)) {
+        const float requested = resolved.cell_size;
         resolved.cell_size = max_span / static_cast<float>(kMaxGridDim);
+        SCENE_LOG_WARN("[NavGrid] cell_size grown from " + std::to_string(requested) + " to " +
+                       std::to_string(resolved.cell_size) + " m (span " + std::to_string(max_span) +
+                       " m exceeds " + std::to_string(kMaxGridDim) + " cells)");
     }
 
     const int w = std::clamp(static_cast<int>(std::ceil(span_x / resolved.cell_size)), 1, kMaxGridDim);
@@ -168,9 +247,128 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     const float min_normal_y = std::cos(resolved.max_slope_deg * (kPi / 180.0f));
     const float ray_top = resolved.bounds_max.y + 5.0f;
     const float ray_dist = (resolved.bounds_max.y - resolved.bounds_min.y) + 12.0f;
+    const float ray_bottom = ray_top - ray_dist;
 
     RayTrophiSim::JoltIntegration::JoltWorld* jolt =
         scene.rigid_body_system ? scene.rigid_body_system->sharedWorld() : nullptr;
+
+    // Body handle -> "ignored for navigation" (ignore list, NPC and trigger entities).
+    // Untracked bodies (empty source name) are real static colliders and DO block.
+    std::unordered_map<std::uint32_t, bool> body_ignored_cache;
+    auto bodyIgnored = [&](std::uint32_t handle) -> bool {
+        const auto it = body_ignored_cache.find(handle);
+        if (it != body_ignored_cache.end()) {
+            return it->second;
+        }
+        bool skip = false;
+        const std::string name = scene.rigid_body_system->sourceNameForHandle(handle);
+        if (!name.empty()) {
+            if (ignored.count(name) > 0) {
+                skip = true;
+            } else if (const auto* rec = Game::components().find(name)) {
+                skip = rec->trigger_volume.enabled || rec->npc_agent.enabled;
+            }
+        }
+        body_ignored_cache.emplace(handle, skip);
+        return skip;
+    };
+
+    // Collider-geometry headroom test: sphere probes tiling the agent body band
+    // [surface + step, surface + agent_height] at the cell centre. Sensors are
+    // excluded by overlapSphere itself.
+    std::vector<std::uint32_t> overlap_buf;
+    const float band_extent = resolved.agent_height - resolved.max_step_height;
+    const float probe_r_wanted = (std::max)(resolved.cell_size * 0.5f, 0.12f);
+    const int probe_count = (std::max)(1, static_cast<int>(std::ceil(band_extent / (2.0f * probe_r_wanted))));
+    const float probe_r = band_extent / (2.0f * static_cast<float>(probe_count));
+    auto joltBandClear = [&](float wx, float wz, float floor_y) -> bool {
+        const float lo = floor_y + resolved.max_step_height;
+        for (int i = 0; i < probe_count; ++i) {
+            const float cy = lo + probe_r * (2.0f * static_cast<float>(i) + 1.0f);
+            jolt->overlapSphere(Vec3(wx, cy, wz), probe_r, overlap_buf, false);
+            for (const std::uint32_t h : overlap_buf) {
+                if (!bodyIgnored(h)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+
+    // Walks a column downward with repeated raycasts and collects every
+    // upward-facing, non-ignored surface height (descending order).
+    std::vector<float> candidates;
+    auto collectColumn = [&](float wx, float wz, bool& saw_any_hit) {
+        candidates.clear();
+        saw_any_hit = false;
+        float oy = ray_top;
+        float leap = 0.02f;
+        // ★ An ignored body (NPC, trigger) must be TRANSPARENT to the column walk,
+        // not stepped into. Stepping inside it made every following ray start
+        // inside a solid and leap down; an NPC whose box sits 2 cm into the floor
+        // carried the leap past the floor top, the floor was never recorded and the
+        // cell around every NPC baked blocked (Son Sinyal: a 2 x 2 m hole in the
+        // grid that followed the sentry).
+        RayTrophiSim::JoltIntegration::JoltBodyHandle skip_body =
+            RayTrophiSim::JoltIntegration::kInvalidBody;
+        for (int it = 0; it < 64 && oy > ray_bottom + 1.0e-3f; ++it) {
+            RayTrophiSim::JoltIntegration::RaycastHit hit;
+            const Vec3 origin(wx, oy, wz);
+            const bool any = skip_body != RayTrophiSim::JoltIntegration::kInvalidBody
+                ? jolt->raycastIgnoring(origin, Vec3(0.0f, -1.0f, 0.0f), oy - ray_bottom, skip_body, hit)
+                : jolt->raycast(origin, Vec3(0.0f, -1.0f, 0.0f), oy - ray_bottom, hit);
+            if (!any) {
+                break;
+            }
+            if (bodyIgnored(hit.body)) {
+                if (hit.body == skip_body) {
+                    break; // defensive: the filter did not apply
+                }
+                skip_body = hit.body; // recast from the same height through it
+                continue;
+            }
+            if (hit.distance < 1.0e-4f && it > 0) {
+                // Started inside a body (solid convex): leap further down.
+                oy -= leap;
+                leap = (std::min)(leap * 2.0f, 0.64f);
+                continue;
+            }
+            saw_any_hit = true;
+            leap = 0.02f;
+            if (hit.normal.y >= min_normal_y) {
+                candidates.push_back(hit.point.y);
+            }
+            oy = hit.point.y - leap;
+        }
+    };
+
+    // Edit-mode fallback: mesh AABB obstacle test. Large (possibly hollow)
+    // meshes are tested by their triangles instead of their whole AABB.
+    auto meshBlocks = [&](float wx, float wz, int cx, int cz, float floor_y) -> bool {
+        const float band_lo = floor_y + resolved.max_step_height;
+        const float band_hi = floor_y + resolved.agent_height;
+        for (auto& m : meshes) {
+            if (wx < m.min_pt.x || wx > m.max_pt.x || wz < m.min_pt.z || wz > m.max_pt.z) {
+                continue;
+            }
+            if (!(m.max_pt.y > band_lo && m.min_pt.y < band_hi)) {
+                continue;
+            }
+            if (!m.large) {
+                return true;
+            }
+            if (!m.buckets_built) {
+                buildTriangleBuckets(m, resolved.bounds_min, resolved.cell_size, w, d, resolved.agent_radius);
+            }
+            const auto& bucket = m.buckets[static_cast<size_t>(cz) * static_cast<size_t>(w) + static_cast<size_t>(cx)];
+            for (const std::uint32_t f : bucket) {
+                if (m.tri_max_y[f] > band_lo && m.tri_min_y[f] < band_hi) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
 
     for (int cz = 0; cz < d; ++cz) {
         const float wz = resolved.bounds_min.z + (static_cast<float>(cz) + 0.5f) * resolved.cell_size;
@@ -179,6 +377,7 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
             Cell& cell = grid[static_cast<size_t>(cz) * static_cast<size_t>(w) + static_cast<size_t>(cx)];
 
             bool got_surface = false;
+            bool decided = false; // terrain owns this column (walkable or blocked by an obstacle)
             float surface_y = resolved.bounds_min.y;
             std::uint8_t surface_cost = 1;
 
@@ -193,18 +392,10 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
                     const float nlen = n.length();
                     const float ny = nlen > 1e-5f ? (n.y / nlen) : 1.0f;
                     if (!is_water && ny >= min_normal_y) {
-                        bool blocked_by_mesh = false;
-                        for (const auto& m : meshes) {
-                            if (wx < m.min_pt.x || wx > m.max_pt.x || wz < m.min_pt.z || wz > m.max_pt.z) {
-                                continue;
-                            }
-                            if (m.max_pt.y > sample.height + resolved.max_step_height &&
-                                m.min_pt.y < sample.height + resolved.agent_height) {
-                                blocked_by_mesh = true;
-                                break;
-                            }
-                        }
-                        if (!blocked_by_mesh) {
+                        decided = true;
+                        const bool clear = jolt ? joltBandClear(wx, wz, sample.height)
+                                                : !meshBlocks(wx, wz, cx, cz, sample.height);
+                        if (clear) {
                             got_surface = true;
                             surface_y = sample.height;
                             if (sample.material_tag == "mud" || sample.material_tag == "snow" ||
@@ -216,19 +407,31 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
                 }
             }
 
-            if (!got_surface && jolt) {
-                RayTrophiSim::JoltIntegration::RaycastHit hit;
-                if (jolt->raycast(Vec3(wx, ray_top, wz), Vec3(0.0f, -1.0f, 0.0f), ray_dist, hit)) {
-                    const std::string hit_name = scene.rigid_body_system->sourceNameForHandle(hit.body);
-                    if (ignored.count(hit_name) == 0 && hit.normal.y >= min_normal_y) {
-                        got_surface = true;
-                        surface_y = hit.point.y;
+            bool jolt_saw_hit = false;
+            if (!decided && jolt) {
+                collectColumn(wx, wz, jolt_saw_hit);
+                // Lowest upward-facing surface with headroom. After a failed
+                // candidate, only a surface a full two agent heights higher is
+                // considered (separate storey); closer ones are tops of the
+                // very obstacle that blocked the floor (crates, cupboards).
+                float failed_y = std::numeric_limits<float>::lowest();
+                for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
+                    const float y = *it;
+                    if (y < failed_y + 2.0f * resolved.agent_height) {
+                        continue;
                     }
+                    if (joltBandClear(wx, wz, y)) {
+                        got_surface = true;
+                        surface_y = y;
+                        break;
+                    }
+                    failed_y = y;
                 }
             }
 
-            if (!got_surface) {
-                // Fallback to flat TriangleMesh AABB surface + obstacle check (works in Edit mode).
+            // Mesh-AABB path: Edit mode (no Jolt world) or a column with no
+            // collider at all (visual-only meshes).
+            if (!decided && !got_surface && (!jolt || !jolt_saw_hit)) {
                 float best_floor_y = -std::numeric_limits<float>::max();
                 bool has_floor = false;
                 for (const auto& m : meshes) {
@@ -243,22 +446,9 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
                         }
                     }
                 }
-                if (has_floor) {
-                    bool blocked_by_obstacle = false;
-                    for (const auto& m : meshes) {
-                        if (wx < m.min_pt.x || wx > m.max_pt.x || wz < m.min_pt.z || wz > m.max_pt.z) {
-                            continue;
-                        }
-                        if (m.max_pt.y > best_floor_y + resolved.max_step_height &&
-                            m.min_pt.y < best_floor_y + resolved.agent_height) {
-                            blocked_by_obstacle = true;
-                            break;
-                        }
-                    }
-                    if (!blocked_by_obstacle) {
-                        got_surface = true;
-                        surface_y = best_floor_y;
-                    }
+                if (has_floor && !meshBlocks(wx, wz, cx, cz, best_floor_y)) {
+                    got_surface = true;
+                    surface_y = best_floor_y;
                 }
             }
 
@@ -268,10 +458,8 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
         }
     }
 
-    // Dilate obstacles by agent_radius so NPC meshes never clip obstacle corners.
-    const int dilate = (resolved.agent_radius >= 0.4f)
-                           ? (std::max)(1, static_cast<int>(std::floor(resolved.agent_radius / resolved.cell_size + 0.5f)))
-                           : 0;
+    // Dilate obstacles by the true agent clearance: ceil(radius / cell) cells.
+    const int dilate = (std::max)(0, static_cast<int>(std::ceil(resolved.agent_radius / resolved.cell_size - 1.0e-4f)));
     if (dilate > 0) {
         std::vector<Cell> dilated = grid;
         for (int cz = 0; cz < d; ++cz) {

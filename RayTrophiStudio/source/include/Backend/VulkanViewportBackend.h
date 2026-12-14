@@ -193,7 +193,7 @@ protected:
     void destroyInteractiveViewportResourcesImpl(bool keepPipeline = false) override;
     void renderInteractiveViewportImpl(void* outSurface, int width, int height,
                                        void* outFramebuffer, void* outTexture) override;
-    void drainInteractiveViewportInFlight() override;
+    void drainInteractiveViewportInFlight(const char* reason = "unspecified") override;
 
     // ── Realtime post (alan derinligi + goruntuleme donusumu) ───────────────
     // ★★★ Bu iki fonksiyon TEK bir seyin iki yarisidir: kaynak (descriptor) ve

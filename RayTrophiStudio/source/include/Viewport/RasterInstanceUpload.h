@@ -28,6 +28,7 @@ namespace Backend {
 class RasterGlobalInstanceBuffer final {
 public:
     static constexpr uint32_t kInstanceStride = 64; // sizeof(float[16])
+    static constexpr uint32_t kSlotCount = 2;
 
     RasterGlobalInstanceBuffer();
     ~RasterGlobalInstanceBuffer();
@@ -44,8 +45,9 @@ public:
     // must re-upload all instance matrices after a grow.
     bool ensure(VulkanRT::VulkanDevice& device, uint32_t instanceCount);
 
-    // Direct memcpy into the persistently mapped buffer.  No Vulkan API call,
-    // no drain, no staging.  `offset` and `count` are in INSTANCES, not bytes.
+    // Direct memcpy into the CPU shadow buffer. Caller flushes the active
+    // frame-ring slot via flushSlot(slot) after acquiring a free GPU slot.
+    // `offset` and `count` are in INSTANCES, not bytes.
     // Matrices are float[16] column-major (matches existing RasterInstanceGPU).
     void write(uint32_t instanceOffset, const float* matrices4x4, uint32_t count);
 
@@ -53,9 +55,18 @@ public:
     // retained to keep layout stable.
     void zero(uint32_t instanceOffset, uint32_t count);
 
+    // Copy dirty CPU shadow ranges into the specified frame slot's GPU buffer
+    // and select that slot as the active vkBuffer().
+    void flushSlot(uint32_t slot);
+    // Matrix or bounds bytes copied to mapped slots since the last sample.
+    uint64_t takeUploadBytes();
+    void flushAllSlots();
+
     // The underlying VkBuffer (as void* to avoid vulkan.h include here).
     // Cast to VkBuffer at the call site.
     void* vkBuffer() const;
+    void* vkBuffer(uint32_t slot) const;
+    uint32_t activeSlot() const;
     void* previousBuffer() const;
     bool previousValid() const;
     bool hasMotion() const;

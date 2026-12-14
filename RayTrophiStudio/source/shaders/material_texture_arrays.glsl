@@ -111,6 +111,22 @@ vec4 sampleMaterialTextureGrad(uint slot, vec2 uv, vec2 dx, vec2 dy) {
     }
 }
 
+// Texel dimensions of the page backing a slot (all layers of a page share one
+// size). Used to turn UV derivatives into a mip level without a sampler query.
+vec2 materialTextureSizePx(uint slot) {
+    const uint ref = materialTextureRef(slot);
+    switch (ref >> 16u) {
+#ifdef RT_SPEC_HAS_TEX_PAGES
+#define SIZE_PAGE(i) case i: return (uint(i) < RT_SPEC_TEX_PAGES) ? vec2(textureSize(materialTexturePages[i], 0).xy) : vec2(1.0);
+#else
+#define SIZE_PAGE(i) case i: return vec2(textureSize(materialTexturePages[i], 0).xy);
+#endif
+        MATERIAL_TEXTURE_CASES(SIZE_PAGE)
+#undef SIZE_PAGE
+    default: return vec2(1.0);
+    }
+}
+
 vec4 sampleMaterialTexture(uint slot, vec2 uv) {
     // Compute derivatives before branching on a per-invocation page.
     return sampleMaterialTextureGrad(slot, uv, dFdx(uv), dFdy(uv));

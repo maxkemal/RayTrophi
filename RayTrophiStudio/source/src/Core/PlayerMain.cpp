@@ -33,8 +33,10 @@
 #include "Core/RuntimeProjectHost.h"
 #include "Core/RuntimeSceneViewer.h"
 #include "Game/GameDesign.h"
+#include "Game/GameHostRequests.h"
 #include "Game/GameModule.h"
 #include "Game/GameRuntime.h"
+#include "Game/GameStateMachine.h"
 #include "Game/HudCanvas.h"
 #include "Game/InputMap.h"
 #include "PlayerOperatorTouch.h"
@@ -1232,7 +1234,8 @@ int main(int argc, char *argv[]) {
   }
   logAndroidStartup("Player launcher configured");
 #else
-  if (open_library) {
+  // Without a project there is nothing to play: start on the library page.
+  if (open_library || launch_project.empty()) {
     AppRuntime::showPlayerOperator("games");
   }
 #endif
@@ -1269,6 +1272,8 @@ int main(int argc, char *argv[]) {
   };
   bool character_mouse_relative = false;
   bool character_mouse_suppressed = false;
+  // Alt held = free cursor (reach another window / the console) without pausing.
+  bool alt_cursor_held = false;
   bool player_left_pointer_down = false;
   float debug_orbit_x = 0.0f, debug_orbit_y = 0.0f;
   float debug_pan_x = 0.0f, debug_pan_y = 0.0f;
@@ -1338,7 +1343,8 @@ int main(int argc, char *argv[]) {
                                (!player_left_pointer_down || left_is_look ||
                                 left_is_fire ||
                                 profile.reach_distance > 0.f) &&
-                               !character_mouse_suppressed &&
+                               !character_mouse_suppressed && !alt_cursor_held &&
+                               !Game::gameplayFrozen() &&
                                controller.wantsRelativeMouse();
     if (want_relative != character_mouse_relative) {
       if (SDL_SetRelativeMouseMode(want_relative ? SDL_TRUE : SDL_FALSE) == 0) {
@@ -1415,6 +1421,14 @@ int main(int argc, char *argv[]) {
           event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
         frame_cycle.requestRedraw();
       }
+      if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) &&
+          (event.key.keysym.sym == SDLK_LALT || event.key.keysym.sym == SDLK_RALT)) {
+        alt_cursor_held = event.type == SDL_KEYDOWN;
+        updateCharacterMouseCapture();
+      } else if (event.type == SDL_WINDOWEVENT &&
+                 event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+        alt_cursor_held = false; // Alt+Tab: the key-up goes to the other window
+      }
       if (event.type == SDL_MOUSEBUTTONDOWN &&
           event.button.button == SDL_BUTTON_LEFT) {
         player_left_pointer_down = true;
@@ -1442,6 +1456,18 @@ int main(int argc, char *argv[]) {
       if (event.type == SDL_KEYDOWN && !event.key.repeat &&
           event.key.keysym.sym == SDLK_ESCAPE) {
         character_mouse_suppressed = true;
+      }
+      // game_state (G2): when the game authored a game_state section, Esc
+      // toggles pause instead of the legacy fullscreen/operator handling. The
+      // machine is inert (returns false) otherwise, so existing games keep Esc.
+      if (viewer->hasScene() && !debug_camera && !display.resolution_menu &&
+          !AppRuntime::playerOperatorOpen() &&
+          !AppRuntime::playerSceneLoad().busy() &&
+          Game::gameStateRoutePauseKey(event)) {
+        // Leaving pause re-captures the mouse; entering it keeps the release.
+        character_mouse_suppressed = Game::gameplayFrozen();
+        frame_cycle.requestRedraw();
+        continue;
       }
       if (event.type == SDL_KEYDOWN &&
           (!ImGui::GetIO().WantCaptureKeyboard ||
@@ -1651,10 +1677,13 @@ int main(int argc, char *argv[]) {
 #else
         false;
 #endif
-    const bool gameplay_paused = native_pause || hud_modal;
+    const bool gameplay_paused =
+        native_pause || hud_modal || Game::gameplayFrozen();
+    // The operator console only takes local input away (events are not routed to
+    // the controller while it is open); it does not freeze the character, so IPC
+    // input (game.input_inject) keeps driving the game behind it.
     AppRuntime::characterController().setSuspended(
         gameplay_paused || debug_camera || display.resolution_menu ||
-        AppRuntime::playerOperatorOpen() ||
         AppRuntime::playerVideoCardEnabled());
     if (!gameplay_paused && !debug_camera && viewer->hasScene() &&
         state->scene.camera &&
@@ -1681,6 +1710,21 @@ int main(int argc, char *argv[]) {
     }
     breakdown.advance_ms = millisecondsBetween(advance_start, Clock::now());
     display.recordIteration(breakdown.advance_ms);
+    // Rule actions host.fullscreen / host.quit (e.g. pause menu buttons).
+    for (const auto &request : Game::drainHostRequests()) {
+      if (request.type == "fullscreen") {
+        const bool next = request.mode == "toggle" ? !display.fullscreen
+                                                   : request.mode == "on";
+        if (next != display.fullscreen) {
+          display.applyFullscreen(next);
+          frame_cycle.requestRedraw();
+        }
+      } else if (request.type == "quit") {
+        SDL_Event quit{};
+        quit.type = SDL_QUIT;
+        SDL_PushEvent(&quit);
+      }
+    }
     if (display.continuous) {
       viewer->forceRedraw();
     }

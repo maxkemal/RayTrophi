@@ -12,6 +12,7 @@
 #include "Game/GameComponents.h"
 #include "Game/GameEvents.h"
 #include "Game/InputMap.h"
+#include "Game/InputRecorder.h"
 #include "RigidBodySystem.h"
 #include "TerrainManager.h"
 #include "Transform.h"
@@ -68,6 +69,21 @@ bool same(const Matrix4x4& a, const Matrix4x4& b) {
         }
     }
     return true;
+}
+
+nlohmann::json viewModelAnimationsJson(const ViewModelAnimConfig& config) {
+    nlohmann::json out = nlohmann::json::object();
+    for (size_t i = 0; i < config.clips.size(); ++i) {
+        if (i == static_cast<size_t>(ViewModelAnimState::AimIdle)) {
+            continue;
+        }
+        if (!config.clips[i].clip.empty()) {
+            out[viewModelAnimStateNames[i]] = {{"clip", config.clips[i].clip},
+                                               {"speed", config.clips[i].speed},
+                                               {"blend_s", config.clips[i].blend_s}};
+        }
+    }
+    return out;
 }
 
 [[noreturn]] void invalid(const std::string& message) {
@@ -229,11 +245,44 @@ FirstPersonViewConfig parseFirstPersonView(const json& value, float capsule_heig
         m.depth_scale = scalar(vm, "depth_scale", m.depth_scale, .01f, 1.f);
         m.flash_object = text(vm, "flash_object");
         m.flash_duration_s = scalar(vm, "flash_duration_s", m.flash_duration_s, .02f, .3f);
+        m.character = text(vm, "character");
         m.presentation = parseViewModelPresentation(section(vm, "presentation"));
         if (const json& reticle = section(vm, "reticle"); !reticle.is_null()) {
             m.reticle.bone = text(reticle, "bone");
             m.reticle.depth_m = scalar(reticle, "depth_m", m.reticle.depth_m, .1f, 2.f);
         }
+        if (vm.contains("animations") && !vm.at("animations").is_null()) {
+            const json& anims = vm.at("animations");
+            if (!anims.is_object()) {
+                invalid("view_model.animations must be an object keyed by state");
+            }
+            for (const auto& [state_name, entry] : anims.items()) {
+                size_t slot = viewModelAnimStateNames.size();
+                for (size_t i = 0; i < viewModelAnimStateNames.size(); ++i) {
+                    if (state_name == viewModelAnimStateNames[i]) {
+                        slot = i;
+                    }
+                }
+                if (slot == viewModelAnimStateNames.size()) {
+                    invalid("unknown view_model.animations state: " + state_name +
+                            " (idle, walk, draw, fire, reload, aim_in, aim_out, aim_idle)");
+                }
+                if (!entry.is_object()) {
+                    invalid("view_model.animations." + state_name + " must be an object");
+                }
+                ViewModelAnimClip& clip = m.animations.clips[slot];
+                clip.clip = text(entry, "clip");
+                clip.speed = scalar(entry, "speed", 1.f, .05f, 4.f);
+                clip.blend_s = scalar(entry, "blend_s", .1f, 0.f, 2.f);
+            }
+        }
+        if (const json& aim_idle = section(vm, "aim_idle"); !aim_idle.is_null()) {
+            auto& clip = m.animations.clips[static_cast<size_t>(ViewModelAnimState::AimIdle)];
+            clip.clip = text(aim_idle, "clip");
+            clip.speed = scalar(aim_idle, "speed", 1.f, .05f, 4.f);
+            clip.blend_s = scalar(aim_idle, "blend_s", .1f, 0.f, 2.f);
+        }
+        m.animations.character = m.character;
         if (const json& cl = section(vm, "clearance"); !cl.is_null()) {
             auto& c = m.clearance;
             c.length_m = scalar(cl, "length_m", c.length_m, 0.f, 2.f);
@@ -449,6 +498,8 @@ CharacterControllerConfig parseCharacterControllerConfig(const json& value) {
 }
 
 json characterControllerConfigJson(const CharacterControllerConfig& c) {
+    const auto& aim_idle = c.first_person.view_model.animations.clips[
+        static_cast<size_t>(ViewModelAnimState::AimIdle)];
     json clips = json::object();
     for (size_t i = 0; i < characterClipSlots.size(); ++i) {
         if (!c.animation_clips[i].empty()) {
@@ -493,6 +544,12 @@ json characterControllerConfigJson(const CharacterControllerConfig& c) {
                                   {"flash_object", c.first_person.view_model.flash_object},
                                   {"flash_duration_s", c.first_person.view_model.flash_duration_s},
                                   {"depth_scale", c.first_person.view_model.depth_scale},
+                                  {"character", c.first_person.view_model.character},
+                                  {"animations", viewModelAnimationsJson(
+                                      c.first_person.view_model.animations)},
+                                  {"aim_idle", aim_idle.clip.empty() ? json() : json{
+                                      {"clip", aim_idle.clip}, {"speed", aim_idle.speed},
+                                      {"blend_s", aim_idle.blend_s}}},
                                   {"reticle", {{"bone", c.first_person.view_model.reticle.bone},
                                                {"depth_m", c.first_person.view_model.reticle.depth_m}}},
                                   {"presentation", viewModelPresentationJson(
@@ -595,6 +652,7 @@ void PlayerCharacterController::reset() {
         (void)rtapi::setObjectRayVisibility(saved.name, saved.camera, saved.shadow);
     }
     shadow_only_meshes_.clear();
+    view_model_anim_.reset();
     for (const auto& piece : view_model_pieces_) {
         piece.transform->setCurrent(piece.initial_current);
     }
@@ -965,7 +1023,10 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
                 }
             }
         }
-        prepareViewModel(scene);   // a missing object is reported in status, not fatal
+        if (prepareViewModel(scene)) {   // a missing object is reported in status, not fatal
+            const auto& held = config_.first_person.view_model;
+            view_model_anim_.prepare(scene, held.animations, held.object);
+        }
     }
     base_fov_ = current_fov_ = camera.vfov;
     aim_dof_.capture(camera);
@@ -1152,6 +1213,7 @@ bool PlayerCharacterController::updateViewModelFlash() {
 }
 
 void PlayerCharacterController::look(float dx, float dy) {
+    Game::inputRecorderNoteLook(dx, dy);
     const float scale = 1.f + (config_.aim.look_scale - 1.f) * aim_blend_;
     dx *= scale;
     dy *= scale;
@@ -1170,6 +1232,7 @@ bool PlayerCharacterController::requestInteraction() {
         return false;
     }
     interact_pending_ = true;
+    Game::inputRecorderNotePress(static_cast<int>(PlayerInputAction::Interact));
     return true;
 }
 
@@ -1178,6 +1241,7 @@ bool PlayerCharacterController::requestFire() {
         return false;
     }
     fire_pending_ = true;
+    Game::inputRecorderNotePress(static_cast<int>(PlayerInputAction::Fire));
     return true;
 }
 
@@ -1186,6 +1250,8 @@ bool PlayerCharacterController::requestReload() {
         return false;
     }
     post("character.reload", 1.f);
+    view_model_anim_.trigger(ViewModelAnimState::Reload);
+    Game::inputRecorderNotePress(static_cast<int>(PlayerInputAction::Reload));
     return true;
 }
 
@@ -1195,6 +1261,7 @@ bool PlayerCharacterController::requestJump() {
     }
     jump_pending_ = true;
     jump_timer_ = config_.jump_buffer_s;
+    Game::inputRecorderNotePress(static_cast<int>(PlayerInputAction::Jump));
     return true;
 }
 
@@ -1298,6 +1365,7 @@ nlohmann::json PlayerCharacterController::virtualInputStatus() const {
                                    {"remaining_s", view_model_flash_remaining_},
                                    {"pulses", view_model_flash_pulses_}}},
                         {"depth_scale", config_.first_person.view_model.depth_scale},
+                        {"animation", view_model_anim_.status()},
                         {"clearance", {{"obstruction", clearance_obstruction_},
                                        {"target", clearance_target_},
                                        {"hit_distance_m", clearance_hit_distance_},
@@ -1321,6 +1389,9 @@ bool PlayerCharacterController::actionDown(PlayerInputAction action) const {
 bool PlayerCharacterController::handleEvent(const SDL_Event& event, bool ui_captures_input) {
     if (!config_.enabled || !prepared_) {
         return false;
+    }
+    if (Game::inputReplayActive()) {
+        return false;   // a replay owns the input
     }
     if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
         clearInput();
@@ -1540,6 +1611,7 @@ void PlayerCharacterController::updateAim(float dt) {
     if (held != aiming_) {
         aiming_ = held;
         post("character.aim", held ? 1.f : 0.f);
+        view_model_anim_.trigger(held ? ViewModelAnimState::AimIn : ViewModelAnimState::AimOut);
     }
     const float wanted = held ? 1.f : 0.f;
     const float rate = config_.aim.transition_s > 0.f ? dt / config_.aim.transition_s : 1.f;
@@ -1631,6 +1703,7 @@ void PlayerCharacterController::fireShot(const Camera& camera) {
     }
     last_fire_ = record;
     ++shots_;
+    view_model_anim_.trigger(ViewModelAnimState::Fire);
     if (view_model_flash_ready_) {
         view_model_flash_remaining_ = config_.first_person.view_model.flash_duration_s;
         ++view_model_flash_pulses_;
@@ -2104,6 +2177,7 @@ CharacterControllerChanges PlayerCharacterController::tick(float dt, Camera& cam
         return {};
     }
     ++ticks_;
+    dt = Game::inputRecorderBeginTick(*this, dt);   // replay: feeds the recorded frame
     const VirtualInputSample virtual_sample = virtual_input_.sample(dt);
     virtual_sprint_ = virtual_sample.active && virtual_sample.sprint;
     virtual_crouch_ = virtual_sample.active && virtual_sample.crouch;
@@ -2142,6 +2216,26 @@ CharacterControllerChanges PlayerCharacterController::tick(float dt, Camera& cam
                    static_cast<float>(actionDown(PlayerInputAction::Forward) -
                                       actionDown(PlayerInputAction::Back)),
                    -1.f, 1.f));
+    if (Game::inputRecorderActive()) {
+        Game::ResolvedInput resolved;
+        resolved.dt = dt;
+        resolved.move_x = input.x;
+        resolved.move_z = input.z;
+        resolved.lean = std::clamp(
+            static_cast<float>(actionDown(PlayerInputAction::LeanRight)) -
+                static_cast<float>(actionDown(PlayerInputAction::LeanLeft)) + virtual_lean_,
+            -1.f, 1.f);
+        const auto held = [&](PlayerInputAction a, bool on) {
+            return on ? (1u << static_cast<unsigned>(a)) : 0u;
+        };
+        resolved.held_mask =
+            held(PlayerInputAction::Sprint, sprinting()) |
+            held(PlayerInputAction::Crouch, crouchWanted()) |
+            held(PlayerInputAction::Aim, aimHeld()) |
+            held(PlayerInputAction::Fire,
+                 virtual_fire_ || pad_.fire_down || actionDown(PlayerInputAction::Fire));
+        Game::inputRecorderResolved(*this, resolved);
+    }
     accumulator_ = (std::min)(accumulator_ + dt, 4.f * kStep);
     const bool stepping = accumulator_ >= kStep;
     bool moving = false;
@@ -2180,6 +2274,7 @@ CharacterControllerChanges PlayerCharacterController::tick(float dt, Camera& cam
     updateClearance(dt);
     updateViewModelReticle(camera);
     updateFire(dt, camera);  // the steady eye already contains the resolved lean
+    view_model_anim_.tick(dt, horizontal_velocity_.length(), character_on_ground_, aiming_);
     const bool held_moved = updateViewModel(camera);
     const bool flash_changed = updateViewModelFlash();
     return {moved || held_moved || flash_changed, camera_changed, hint_changed};
@@ -2204,6 +2299,22 @@ bool PlayerCharacterController::teleport(const Vec3& feet) {
     character_on_ground_ = jump_pending_ = fire_pending_ = false;
     last_landing_speed_ = 0.f;
     accumulator_ = 0.f;
+    return true;
+}
+
+bool PlayerCharacterController::setYawPitch(float yaw_rad, float pitch_rad) {
+    if (!prepared_ || !std::isfinite(yaw_rad) || !std::isfinite(pitch_rad)) {
+        return false;
+    }
+    yaw_ = std::remainder(yaw_rad, 6.2831853f);
+    pitch_ = firstPerson()
+        ? std::clamp(pitch_rad, config_.first_person.pitch_min_deg * kDegrees,
+                     config_.first_person.pitch_max_deg * kDegrees)
+        : std::clamp(pitch_rad, -.5f, .65f);
+    // The view is not smoothed, so the next camera write already uses the new angles; the
+    // body heading and the orbit rig must not swing from the old ones.
+    facing_ = viewHeading(upAt(feet_));
+    third_person_rig_.initialized = false;
     return true;
 }
 

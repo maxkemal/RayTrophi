@@ -9,6 +9,10 @@
 #include "Input/BodyProxy.h"
 #include "Viewport/BodyCapsuleShadows.h"
 #include "Viewport/RayFusionSphereImpostor.h"
+#include "Viewport/ScatterLod.h"
+#include "Core/ResidencyManager.h"
+#include "FoliageWindSystem.h"
+#include "Atmosphere/AtmosphereClimate.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "SnowPatch.h"
 #include "Viewport/ViewportPipelineCache.h"
@@ -55,6 +59,7 @@
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
+#include "Api/RtApiViewport.h"
 
 extern RenderSettings render_settings;
 extern bool g_vulkan_device_lost;
@@ -62,7 +67,6 @@ extern std::string g_vulkan_device_lost_msg;
 
 namespace Backend {
 // Defined in Viewport/MaterialPreviewShadow.cpp. Declared here instead of in
-#include "Api/RtApiViewport.h"
 // VulkanBackend.h so one instrumentation bit does not rebuild everything.
 bool materialPreviewShadowAtlasDrawnLastRecord();
 namespace {
@@ -341,13 +345,13 @@ VulkanViewportBackend::~VulkanViewportBackend() {
 #endif
 }
 
-void VulkanViewportBackend::drainInteractiveViewportInFlight() {
+void VulkanViewportBackend::drainInteractiveViewportInFlight(const char* reason) {
   // A resource drain, not a presentation stall: the two are counted apart so
   // telemetry can say WHY the host blocked. If resource_drains climbs with
   // frame count, some edit path is mutating a buffer every frame and the
   // frame ring is producing no parallelism at all.
   if (m_rasterFrameRing)
-    m_rasterFrameRing->waitAll(true);
+    m_rasterFrameRing->waitAll(true, reason);
   // ★ Async one-shots too (2026-11-24): the RayFusion TLAS refresh is now
   //   recorded and submitted without a host wait (createTLAS recorded mode),
   //   like the wet-paint texture copies. Every caller of this drain means
@@ -749,8 +753,11 @@ void VulkanBackendAdapter::updateMaterialPreviewSceneLightBindings() {
     //   komut tamponunda vkCmdUpdateBuffer ile yazilir (TRANSFER_DST). Kucuk
     //   kalirsa post alanlari ya da kapsuller buffer'in DISINA duser.
     ci.size = RayFusion::kPreviewSceneGlobalsBufferBytes;
-    ci.usage =
-        VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_DST;
+    // TRANSFER_SRC: the light relevance mask is copied to its per-slot
+    // readback word inside this same buffer (BodyCapsuleShadows.cpp).
+    ci.usage = VulkanRT::BufferUsage::STORAGE |
+               VulkanRT::BufferUsage::TRANSFER_DST |
+               VulkanRT::BufferUsage::TRANSFER_SRC;
     ci.location = VulkanRT::MemoryLocation::CPU_TO_GPU;
     m_interactiveViewport.materialPreviewSceneGlobals =
         m_device->createBuffer(ci);
@@ -815,7 +822,7 @@ void VulkanBackendAdapter::updateMaterialPreviewSceneLightBindings() {
   // Descriptor yazmak da, mapped globals'a yazmak da ucustaki bir karenin
   // okudugu veriyi degistirir. Degisim nadir (isik duzenlemesi), o yuzden
   // drenaj kare basina degil DEGISIM basina odenir.
-  drainInteractiveViewportInFlight();
+  drainInteractiveViewportInFlight("scene_lights");
 
   if (bufferChanged) {
     VkDescriptorBufferInfo lightInfo{};
@@ -1141,6 +1148,21 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(
   if (m_interactiveViewport.depthImage.image) {
     m_device->destroyImage(m_interactiveViewport.depthImage);
   }
+  if (m_rasterHiZ) {
+    if (keepPipeline) {
+      m_rasterHiZ->invalidate();
+    } else {
+      m_rasterHiZ->destroy();
+    }
+  }
+  if (!keepPipeline && m_meshletMegaBuffer) {
+    m_meshletMegaBuffer->destroy();
+  }
+  if (!keepPipeline && m_meshletVisBuffer) {
+    m_meshletVisBuffer->destroy();
+  }
+  m_rasterHiZHasPrev = false;
+  m_rasterHiZActive = false;
   // Selection outline: mask image + framebuffers track the viewport size
   // (destroyed on resize); render passes/pipelines/descriptors follow the
   // other pipelines' keepPipeline lifecycle.
@@ -3910,7 +3932,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           "it "
           "appears just before a project-open crash.");
     }
-    drainInteractiveViewportInFlight();
+    drainInteractiveViewportInFlight("stale_descset");
     m_device->waitIdle();
     destroyInteractiveViewportResourcesImpl(false);
     m_interactiveViewport = {};
@@ -4016,7 +4038,26 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
       t.slot_waits = rs.slotWaits;
       t.blocking_seeds = rs.blockingWaits;
       t.resource_drains = rs.resourceDrains;
+      t.resource_drain_wait_ms = rs.totalResourceDrainWaitMs;
+      t.last_frame_drain_wait_ms = rs.lastFrameResourceDrainWaitMs;
+      t.last_drain_reason = rs.lastResourceDrainReason;
       t.present_latency_frames = rs.lastPresentLatencyFrames;
+      m_rasterFrameRing->clearFrameDrainStats();
+    }
+    t.last_frame_instance_uploads = m_lastFrameInstanceUploadCount;
+    t.last_frame_instance_upload_bytes =
+        (m_rasterGlobalInstBuf ? m_rasterGlobalInstBuf->takeUploadBytes() : 0) +
+        (m_rasterGpuCull ? m_rasterGpuCull->takeUploadBytes() : 0);
+    m_lastFrameInstanceUploadCount = 0;
+    {
+      const RasterShadowFrameStats &ss = materialPreviewShadowStats();
+      t.shadow_views_total = ss.totalViews;
+      t.shadow_views_dirty = ss.dirtyViews;
+      t.shadow_views_cached = ss.cachedViews;
+      t.shadow_draw_calls = ss.totalDrawCalls;
+      t.shadow_triangles = ss.totalTriangles;
+      t.shadow_culled_lights = ss.culledLights;
+      t.shadow_irrelevant_lights = ss.irrelevantLights;
     }
     // Ring kurulmamis olsa bile yayinlanir: teshis sayaci ring'e degil
     // descriptor set'e ait, ve ring cokmeden once de bayat olabilir.
@@ -4041,6 +4082,11 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     t.proxy_triangles = gs.proxy_triangles;
     t.full_instances = gs.full_instances;
     t.proxy_instances = gs.proxy_instances;
+    t.lod_triangles = gs.lod_triangles;
+    t.lod_instances = gs.lod_instances;
+    t.lod_culled_instances = gs.lod_culled_instances;
+    t.hiz_occlusion = gs.hiz_occlusion;
+    t.occluded_instances = gs.occluded_instances;
     t.scatter_triangle_target = gs.scatter_triangle_target;
     m_rasterTelemetry = t;
   };
@@ -4432,7 +4478,12 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   }
 
   // ── Frustum culling ─────────────────────────────────────────────────────
-  extractFrustumPlanes(viewProj);
+  // ★★★ UNJITTERED: the TAA/FSR jitter changes viewProj every frame, and the
+  //   frustum hash feeds m_rasterFrustumRevision, which camera-culled scatter
+  //   casters put into every shadow tile signature -- so with TAA on, a still
+  //   camera redrew every such tile every frame. Culling is conservative by
+  //   far more than the sub-pixel jitter.
+  extractFrustumPlanes(viewProjUnjittered);
 
   // ★★★ Global instance buffer yolunda CPU culling'i ve scatter proxy'sini
   //     uploadVisibleRasterInstances ERKEN DONEREK atliyor. Yani o yol acikken
@@ -4452,8 +4503,15 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     //   ensure() eski buffer'lari yok edip yenisini kurar. Ucustaki bir kare
     //   hala eskilere bakiyor olabilir, o yuzden once bosalt. Bu kosul
     //   sayesinde drenaj kare basina degil, YALNIZCA degisim basina odenir.
+    // ★★★ Preset and per-group LOD settings are baked into the bindings.
+    //   The geometry-generation gate does not see either, so check what the
+    //   bindings were built from (VulkanBackend_ScatterLod.cpp).
+    if (!m_rasterCullBindingsDirty &&
+        rasterCullBindingsSignature() != m_rasterCullBindingsSignature) {
+      m_rasterCullBindingsDirty = true;
+    }
     if (m_rasterCullBindingsDirty) {
-      drainInteractiveViewportInFlight();
+      drainInteractiveViewportInFlight("cull_bindings_dirty");
     }
 
     const uint32_t instanceCapacity =
@@ -4477,9 +4535,49 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
       // pratik tavan (48M) fazlasiyla siginiyor.
       const uint32_t target = static_cast<uint32_t>(
           (std::min)(m_rasterScatterTriangleTarget, uint64_t(0xFFFFFFFFull)));
+      // Screen-size LOD metric: pixels per unit size at unit distance.
+      // Orthographic views have no perspective shrink; the chain is off there.
+      float lodPixelScale = 0.0f;
+      if (!m_camera.orthographic && m_interactiveViewport.height > 0) {
+        const float fovDeg = m_camera.fov > 1.0f ? m_camera.fov : 60.0f;
+        const float tanHalf = std::tan(0.5f * fovDeg * 3.14159265f / 180.0f);
+        if (tanHalf > 1e-4f)
+          lodPixelScale = static_cast<float>(m_interactiveViewport.height) /
+                          (2.0f * tanHalf);
+      }
+      m_rasterHiZActive = false;
+      float prevVpGL[16]{};
+      float hiZMip0W = 0.0f;
+      float hiZMip0H = 0.0f;
+      float hiZMaxMip = 0.0f;
+      if (static_cast<const IBackend*>(this)->rasterHiZOcclusionAllowed() && !m_camera.orthographic &&
+          m_rasterHiZ && m_rasterHiZ->isValid() && m_rasterHiZHasPrev &&
+          m_rasterHiZPrevW == static_cast<uint32_t>(sceneWidth) &&
+          m_rasterHiZPrevH == static_cast<uint32_t>(sceneHeight)) {
+        matrixToGL(m_rasterHiZPrevViewProj, prevVpGL);
+        hiZMip0W = static_cast<float>(m_rasterHiZ->mip0Width());
+        hiZMip0H = static_cast<float>(m_rasterHiZ->mip0Height());
+        hiZMaxMip = static_cast<float>(
+            m_rasterHiZ->mipLevels() > 0u ? (m_rasterHiZ->mipLevels() - 1u) : 0u);
+        m_rasterHiZActive = true;
+      }
+      float windParams[4] = {0.0f, 0.0f, 1.0f, 0.0f};
+      if (FoliageWindSystem::isRasterGpuWindEnabled()) {
+        const float wt = FoliageWindSystem::currentWindTime();
+        const Vec3 aw = atmosphere::ambientWindMps();
+        const float alen = std::sqrt(aw.x * aw.x + aw.z * aw.z);
+        windParams[0] = wt;
+        windParams[1] = m_rasterPrevWindTime;
+        windParams[2] = alen > 1e-4f ? (aw.x / alen) : 1.0f;
+        windParams[3] = alen > 1e-4f ? (aw.z / alen) : 0.0f;
+        m_rasterPrevWindTime = wt;
+      }
       m_rasterGpuCull->setGlobals(
           planes, camPos, target, kRasterLodMinDistanceSq,
-          kRasterLodMaxDistanceSq, m_rasterCullMeshCount, kRasterLodBandWidth);
+          kRasterLodMaxDistanceSq, m_rasterCullMeshCount, kRasterLodBandWidth,
+          lodPixelScale, ScatterLod::kBandWidth,
+          m_rasterHiZActive, m_rasterHiZActive ? prevVpGL : nullptr,
+          hiZMip0W, hiZMip0H, hiZMaxMip, windParams);
       m_rasterGpuCullActive = true;
     } else if (!m_loggedRasterGpuCullFailure) {
       m_loggedRasterGpuCullFailure = true;
@@ -4557,7 +4655,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   m_interactiveViewport.materialPreviewBoundMaterialCount =
       m_externalMaterialBuffer ? m_externalMaterialCount
                                : (m_device ? m_device->m_materialCount : 0u);
-  prepareMaterialPreviewShadowFrame();
+  prepareMaterialPreviewShadowFrame(true);
   updateMaterialPreviewSceneLightBindings();
   updateMaterialPreviewSdfSurfaceBinding();
   updateMaterialPreviewVolumeBinding();
@@ -4625,6 +4723,19 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     m_interactiveViewport.dirty = true;
     return;
   }
+  // Per-slot instance matrices / cull bounds: the acquired slot's fence has
+  // completed, so its copies can be refreshed from the CPU shadow without
+  // waiting on the other in-flight frame.
+  {
+    const uint32_t frameSlot =
+        usingFrameRing ? m_rasterFrameRing->activeSlot() : 0u;
+    if (!usingFrameRing)
+      drainInteractiveViewportInFlight("sync_fallback_flush");
+    if (m_rasterGlobalInstBuf && m_rasterGlobalInstBuf->isReady())
+      m_rasterGlobalInstBuf->flushSlot(frameSlot);
+    if (m_rasterGpuCullActive && m_rasterGpuCull)
+      m_rasterGpuCull->flushSlot(frameSlot);
+  }
   const auto cpuRecordStart = std::chrono::steady_clock::now();
 #ifdef RT_PLAYER
   m_playerDepthCard.prepare(*m_device, m_interactiveViewport.renderPass,
@@ -4643,9 +4754,42 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   // instance buffer'ini ve indirect komutlari uretir. record() sonundaki
   // bariyer COMPUTE -> (DRAW_INDIRECT | VERTEX_INPUT) gecisini kurar.
   if (m_rasterGpuCullActive && m_rasterGpuCull) {
-    m_rasterGpuCull->record(cmd, m_rasterGlobalInstBuf->vkBuffer(),
-                            m_rasterCullMeshCount,
-                            m_rasterGlobalInstBuf->previousBuffer());
+    m_rasterGpuCull->record(
+        cmd, m_rasterGlobalInstBuf->vkBuffer(), m_rasterCullMeshCount,
+        m_rasterGlobalInstBuf->previousBuffer(),
+        (m_rasterHiZActive && m_rasterHiZ) ? m_rasterHiZ->imageView() : nullptr,
+        (m_rasterHiZActive && m_rasterHiZ) ? m_rasterHiZ->sampler() : nullptr);
+  }
+  if (m_meshletMegaBuffer && m_meshletMegaBuffer->stats().resident_meshlets > 0u) {
+    MegaBufferCullParams mp{};
+    for (int i = 0; i < 6; ++i) {
+      mp.planes[i * 4 + 0] = m_frustumPlanes[i].normal.x;
+      mp.planes[i * 4 + 1] = m_frustumPlanes[i].normal.y;
+      mp.planes[i * 4 + 2] = m_frustumPlanes[i].normal.z;
+      mp.planes[i * 4 + 3] = m_frustumPlanes[i].d;
+    }
+    mp.cameraPos[0] = m_camera.origin.x;
+    mp.cameraPos[1] = m_camera.origin.y;
+    mp.cameraPos[2] = m_camera.origin.z;
+    mp.errorThresholdPx = 1.5f;
+    if (!m_camera.orthographic && m_interactiveViewport.height > 0) {
+      const float fovDeg = m_camera.fov > 1.0f ? m_camera.fov : 60.0f;
+      const float tanHalf = std::tan(0.5f * fovDeg * 3.14159265f / 180.0f);
+      if (tanHalf > 1e-4f)
+        mp.lodPixelScale = static_cast<float>(m_interactiveViewport.height) / (2.0f * tanHalf);
+    }
+    mp.hiZEnabled = m_rasterHiZActive;
+    if (m_rasterHiZActive && m_rasterHiZ) {
+      matrixToGL(m_rasterHiZPrevViewProj, mp.hiZPrevViewProj);
+      mp.hiZMip0Width = static_cast<float>(m_rasterHiZ->mip0Width());
+      mp.hiZMip0Height = static_cast<float>(m_rasterHiZ->mip0Height());
+      mp.hiZMaxMip = static_cast<float>(
+          m_rasterHiZ->mipLevels() > 0u ? (m_rasterHiZ->mipLevels() - 1u) : 0u);
+    }
+    m_meshletMegaBuffer->recordCull(
+        cmd, mp,
+        (m_rasterHiZActive && m_rasterHiZ) ? m_rasterHiZ->imageView() : nullptr,
+        (m_rasterHiZActive && m_rasterHiZ) ? m_rasterHiZ->sampler() : nullptr);
   }
   markRasterStage(cmd, RasterStage::GpuCull,
                   m_rasterGpuCullActive && m_rasterGpuCull != nullptr);
@@ -4791,6 +4935,14 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     // Tracked people cast shadows through their body proxy capsules.
     RayFusion::recordBodyCapsuleShadows(
         cmd, m_interactiveViewport.materialPreviewSceneGlobals.buffer);
+    // Light influence bounds + visible-relevance mask (LightInfluence.h). Must
+    // run before the shadow pass records: the atlas skips faces of lights no
+    // visible pixel needed (prepareMaterialPreviewShadowFrame read the mask).
+    RayFusion::recordPreviewLightInfluence(
+        cmd, m_interactiveViewport.materialPreviewSceneGlobals.buffer,
+        m_interactiveViewport.materialPreviewSceneGlobalsMapped,
+        usingFrameRing ? m_rasterFrameRing->activeSlot() : 0u, m_cachedLights,
+        &viewProjUnjittered.m[0][0]);
   }
   recordMaterialPreviewShadowPass(cmd);
   // A cached atlas was not rasterised this frame; report it as not run so
@@ -4866,6 +5018,10 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   uint64_t visibleTriangleTotal = 0;
   uint64_t visibleFullTriangleTotal = 0;
   uint64_t visibleProxyTriangleTotal = 0;
+  uint64_t visibleLodTriangleTotal = 0;
+  uint32_t visibleLodInstanceTotal = 0;
+  uint32_t visibleLodCulledInstanceTotal = 0;
+  uint32_t visibleOccludedInstanceTotal = 0;
   uint64_t maxDrawTriangles = 0;
   uint32_t maxDrawInstances = 0;
   uint32_t visibleFullInstanceTotal = 0;
@@ -4903,6 +5059,8 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   if (!depthPrepassActive) {
     markRasterStage(cmd, RasterStage::DepthPrepass, false);
     markRasterStage(cmd, RasterStage::RtShadow, false);
+    markRasterStage(cmd, RasterStage::ScreenGiTrace, false);
+    markRasterStage(cmd, RasterStage::ScreenGiFilter, false);
   }
 
   if (!m_rasterInstances.empty() || hasRfSpheres) {
@@ -4914,7 +5072,34 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     for (int rasterPass = (depthPrepassActive ? 0 : 1); rasterPass <= 1;
          ++rasterPass) {
       const bool depthOnlyPass = (rasterPass == 0);
+      const bool megaBufferLive =
+          useMaterialPreview && m_meshletMegaBuffer &&
+          m_meshletMegaBuffer->isLiveDrawEnabled() &&
+          m_meshletMegaBuffer->stats().resident_meshlets > 0u;
+      uint32_t megaBufferSkippedLegacy = 0u;
       for (const auto &[meshKey, rmb] : m_rasterMeshes) {
+        if (megaBufferLive && !rmb.isScatterGroup && !rmb.isScatterProxy &&
+            !rmb.hasSkinning && !materialPreviewMeshNeedsTransmission(rmb) &&
+            rmb.instanceCount <= 1u) {
+          static constexpr const char kSoloPrefix[] = "[Raster-Solo]-";
+          std::string candidateKey = meshKey;
+          if (candidateKey.rfind(kSoloPrefix, 0) == 0) {
+            candidateKey = candidateKey.substr(sizeof(kSoloPrefix) - 1u);
+          }
+          std::string bareKey = candidateKey;
+          const size_t hashPos = bareKey.find("#mesh=");
+          if (hashPos != std::string::npos) {
+            bareKey.resize(hashPos);
+          }
+          if (m_meshletMegaBuffer->hasMesh(meshKey) ||
+              m_meshletMegaBuffer->hasMesh(candidateKey) ||
+              (!bareKey.empty() && m_meshletMegaBuffer->hasMesh(bareKey))) {
+            if (!depthOnlyPass) {
+              ++megaBufferSkippedLegacy;
+            }
+            continue;
+          }
+        }
         // GPU culling acikken cizim, compute'un URETTIGI sikistirilmis
         // matris buffer'indan ve indirect komuttan surulur.
         const bool cullDriven = m_rasterGpuCullActive && m_rasterGpuCull &&
@@ -4957,9 +5142,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         if (depthOnlyPass) {
           // sayim yok
         } else if (cullDriven) {
-          // ★ Sayim GPU'dan gelir ve BIR KARE GERIDIR. Proxy mesh'in
-          //   kendi olcumu yoktur; sayisi SAHIBININ sonucunda durur, bu
-          //   yuzden proxy girdileri burada atlanir -- yoksa cift sayilir.
+          // Previous completed use of this slot. Proxy counts belong to the owner.
           if (rmb.cullMeshIndex != UINT32_MAX) {
             RasterGpuCull::MeshResult mr{};
             if (m_rasterGpuCull->readMeshResult(rmb.cullMeshIndex, mr)) {
@@ -4968,10 +5151,31 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
               visibleTriangleTotal += fullTris;
               visibleFullInstanceTotal += mr.fullInstances;
               visibleProxyInstanceTotal += mr.proxyInstances;
+              visibleLodCulledInstanceTotal += mr.culledInstances;
+              visibleOccludedInstanceTotal += mr.occludedInstances;
               if (fullTris > maxDrawTriangles) {
                 maxDrawTriangles = fullTris;
                 maxDrawInstances = mr.fullInstances;
                 maxDrawMeshKey = meshKey;
+              }
+              // Thinned LOD levels (ScatterLod.h): counted by the owner, like
+              // the proxy, from the level mesh's own triangle count.
+              const uint32_t lodInstances[2] = {mr.lod1Instances,
+                                                mr.lod2Instances};
+              for (int lv = 0; lv < 2; ++lv) {
+                if (lodInstances[lv] == 0 || rmb.lodMeshKeys[lv].empty())
+                  continue;
+                auto lvIt = m_rasterMeshes.find(rmb.lodMeshKeys[lv]);
+                if (lvIt == m_rasterMeshes.end())
+                  continue;
+                const auto &lm = lvIt->second;
+                const uint64_t lmTri =
+                    (lm.indexBuffer.buffer && lm.indexCount > 0)
+                        ? (static_cast<uint64_t>(lm.indexCount) / 3ull)
+                        : (static_cast<uint64_t>(lm.vertexCount) / 3ull);
+                visibleLodTriangleTotal += lmTri * lodInstances[lv];
+                visibleTriangleTotal += lmTri * lodInstances[lv];
+                visibleLodInstanceTotal += lodInstances[lv];
               }
               if (mr.proxyInstances > 0 && !rmb.proxyMeshKey.empty()) {
                 auto pxIt = m_rasterMeshes.find(rmb.proxyMeshKey);
@@ -5199,6 +5403,66 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           }
         }
       }
+      if (megaBufferLive) {
+        const bool visHandlesMainShade =
+            !depthOnlyPass && m_meshletVisBuffer && m_meshletVisBuffer->isEnabled() &&
+            hdrPassActive;
+        if (visHandlesMainShade) {
+          m_meshletMegaBuffer->noteLiveFrameStats(megaBufferSkippedLegacy, true);
+        } else {
+        static const RasterMeshBuffer kStaticOpaqueMegaMesh{};
+        VkPipeline megaPipe =
+            depthOnlyPass
+                ? m_interactiveViewport.materialPreviewDepthPrepassPipeline
+                : materialPreviewShadingPipeline(kStaticOpaqueMegaMesh,
+                                                 depthPrepassActive);
+        if (megaPipe != VK_NULL_HANDLE) {
+          vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, megaPipe);
+          vkCmdBindDescriptorSets(
+              cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+              m_interactiveViewport.materialPreviewPipelineLayout, 0, 1,
+              &m_interactiveViewport.materialPreviewDescSet, 0, nullptr);
+          RayFusionDrawPush mpPush{};
+          matrixToGL(viewProj, mpPush.viewProj);
+          mpPush.cameraPos[0] = m_camera.origin.x;
+          mpPush.cameraPos[1] = m_camera.origin.y;
+          mpPush.cameraPos[2] = m_camera.origin.z;
+          mpPush.cameraPos[3] = 1.0f;
+          mpPush.lightDir0[0] = 0.45f;
+          mpPush.lightDir0[1] = 0.8f;
+          mpPush.lightDir0[2] = 0.35f;
+          mpPush.lightDir0[3] = 2.5f;
+          mpPush.lightDir1[0] = -0.6f;
+          mpPush.lightDir1[1] = 0.3f;
+          mpPush.lightDir1[2] = 0.4f;
+          mpPush.lightDir1[3] = 0.8f;
+          const uint32_t materialCount =
+              m_externalMaterialBuffer
+                  ? m_externalMaterialCount
+                  : (m_device ? m_device->m_materialCount : 0u);
+          mpPush.materialMeta[0] = materialCount;
+          mpPush.materialMeta[1] =
+              2u | (m_materialPreviewTransmission ? (1u << 8u) : 0u) |
+              (depthOnlyPass ? (1u << 30u) : 0u);
+          mpPush.materialMeta[2] = static_cast<uint32_t>(
+              ::render_settings.material_preview_lighting_preset);
+          mpPush.materialMeta[3] =
+              m_interactiveViewport.materialPreviewTextureArrayLen;
+          vkCmdPushConstants(
+              cmd, m_interactiveViewport.materialPreviewPipelineLayout,
+              VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+              sizeof(RayFusionDrawPush), &mpPush);
+          m_meshletMegaBuffer->recordDraw(cmd);
+          if (!depthOnlyPass) {
+            ++rasterDrawCalls;
+            m_meshletMegaBuffer->noteLiveFrameStats(megaBufferSkippedLegacy,
+                                                    true);
+          }
+        }
+        }
+      } else if (!depthOnlyPass && m_meshletMegaBuffer) {
+        m_meshletMegaBuffer->noteLiveFrameStats(0u, false);
+      }
       if (drawSnow) {
         float snowView[16];
         matrixToGL(viewProj, snowView);
@@ -5288,8 +5552,15 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         markRasterStage(cmd, RasterStage::DepthPrepass, true);
         if (rtShadowFrame)
           resumeRtShadowShading(cmd, viewProj, renderPassInfo);
-        if (!rtShadowFrame)
+        if (!rtShadowFrame) {
+          // Screen GI is recorded only from the RT shadow resume. Without
+          // these marks the MainPass mark closed the GI stages AFTER the main
+          // draws, so main_pass read 0 ms and screen_gi_trace (frames_ran=0)
+          // carried the whole main pass (measured 2026-12-11, Son Sinyal).
           markRasterStage(cmd, RasterStage::RtShadow, false);
+          markRasterStage(cmd, RasterStage::ScreenGiTrace, false);
+          markRasterStage(cmd, RasterStage::ScreenGiFilter, false);
+        }
       }
     } // rasterPass
     markRasterStage(cmd, RasterStage::MainPass, true);
@@ -5397,6 +5668,32 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   if (hdrPassActive) {
     vkCmdEndRenderPass(cmd);
 
+    // Faz 4B: 64-bit Visibility Buffer + zero-overdraw screen-space resolve pass.
+    const bool runVisBuffer =
+        useMaterialPreview && m_meshletVisBuffer && m_meshletVisBuffer->isEnabled() &&
+        m_meshletMegaBuffer && m_meshletMegaBuffer->isLiveDrawEnabled() &&
+        m_meshletMegaBuffer->stats().resident_meshlets > 0u &&
+        m_interactiveViewport.hdrColorImage.image &&
+        m_interactiveViewport.hdrColorImage.view &&
+        m_interactiveViewport.depthImage.view;
+    if (runVisBuffer &&
+        m_meshletVisBuffer->ensure(
+            *m_device, shaderDir, static_cast<uint32_t>(sceneWidth),
+            static_cast<uint32_t>(sceneHeight),
+            static_cast<uint32_t>(VK_FORMAT_D32_SFLOAT),
+            m_interactiveViewport.depthImage.view)) {
+      float visVp[16];
+      matrixToGL(viewProj, visVp);
+      const float visCam[3] = {m_camera.origin.x, m_camera.origin.y, m_camera.origin.z};
+      m_meshletVisBuffer->recordPass(cmd, *m_meshletMegaBuffer,
+                                     m_interactiveViewport.hdrColorImage.image,
+                                     m_interactiveViewport.hdrColorImage.view,
+                                     visVp, visCam);
+      ++rasterDrawCalls;
+    } else if (m_meshletVisBuffer) {
+      m_meshletVisBuffer->noteInactive();
+    }
+
     // ★★★★★ Yansima TAM BURADA: ana gecis kapandi (G-buffer yazildi) ve
     //   transmission replay henuz kosmadi. Ikisinin arasi zorunlu:
     //   - ONCESI olamaz, cunku G-buffer'i yazan gecis henuz bitmemistir.
@@ -5431,6 +5728,38 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         m_interactiveViewport.depthImage.view, {sceneWidth, sceneHeight},
         VK_FORMAT_R16G16B16A16_SFLOAT, viewProj, m_camera.origin, vfxFrame,
         useRasterFsr || (m_taaEnabled && m_interactiveViewport.taaPipeline != VK_NULL_HANDLE));
+
+    // Build conservative Hi-Z max-depth pyramid for NEXT frame's GPU occlusion culling.
+    if (static_cast<const IBackend*>(this)->rasterHiZOcclusionAllowed() && !m_camera.orthographic &&
+        m_interactiveViewport.depthImage.image && m_interactiveViewport.depthImage.view) {
+      if (!m_rasterHiZ) {
+        m_rasterHiZ = std::make_unique<RasterHiZPyramid>();
+      }
+      if (m_rasterHiZ->ensure(*m_device, shaderDir,
+                              static_cast<uint32_t>(sceneWidth),
+                              static_cast<uint32_t>(sceneHeight))) {
+        m_rasterHiZ->recordBuild(cmd, m_interactiveViewport.depthImage.image,
+                                 m_interactiveViewport.depthImage.view,
+                                 static_cast<uint32_t>(sceneWidth),
+                                 static_cast<uint32_t>(sceneHeight));
+        m_rasterHiZPrevViewProj = viewProjUnjittered;
+        m_rasterHiZPrevW = static_cast<uint32_t>(sceneWidth);
+        m_rasterHiZPrevH = static_cast<uint32_t>(sceneHeight);
+        m_rasterHiZHasPrev = true;
+      }
+    } else if (m_rasterHiZ) {
+      m_rasterHiZ->invalidate();
+      m_rasterHiZHasPrev = false;
+    }
+
+    // Update two-tier spatial residency manager with current camera pose.
+    {
+      static uint64_t s_residencyFrame = 0;
+      const Vec3 fwd = m_camera.lookAt - m_camera.origin;
+      Streaming::ResidencyManager::instance().updateCamera(
+          m_camera.origin.x, m_camera.origin.y, m_camera.origin.z,
+          fwd.x, fwd.y, fwd.z, ++s_residencyFrame);
+    }
 
     // ★★★★★ TAA post'tan ONCE. Sira zorunlu: DoF ve tonemap goruntuyu
     //   bulanistirip sikistirir; gecmis kareyi ondan SONRA hizalamak,
@@ -5621,7 +5950,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
        m_interactiveViewport.gridBuiltSpacing != gridSpacing ||
        m_interactiveViewport.gridBuiltCenterU != fineCenterU ||
        m_interactiveViewport.gridBuiltCenterV != fineCenterV || extentStale)) {
-    drainInteractiveViewportInFlight();
+    drainInteractiveViewportInFlight("grid_rebuild");
     if (m_interactiveViewport.gridVertexBuffer.buffer) {
       m_device->destroyBuffer(m_interactiveViewport.gridVertexBuffer);
       m_interactiveViewport.gridVertexBuffer = {};
@@ -6300,6 +6629,11 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   m_rasterGeometryStats.visible_triangles = visibleTriangleTotal;
   m_rasterGeometryStats.full_triangles = visibleFullTriangleTotal;
   m_rasterGeometryStats.proxy_triangles = visibleProxyTriangleTotal;
+  m_rasterGeometryStats.lod_triangles = visibleLodTriangleTotal;
+  m_rasterGeometryStats.lod_instances = visibleLodInstanceTotal;
+  m_rasterGeometryStats.lod_culled_instances = visibleLodCulledInstanceTotal;
+  m_rasterGeometryStats.hiz_occlusion = m_rasterHiZActive;
+  m_rasterGeometryStats.occluded_instances = visibleOccludedInstanceTotal;
   m_rasterGeometryStats.full_instances = visibleFullInstanceTotal;
   m_rasterGeometryStats.proxy_instances = visibleProxyInstanceTotal;
   m_rasterGeometryStats.scatter_triangle_target = m_rasterScatterTriangleTarget;
@@ -6775,6 +7109,9 @@ bool VulkanViewportBackend::updateRasterMeshFromTriangles(
     }
   }
 
+  ++rmb.shadowGeometryRevision;
+  rmb.shadowSkinBoundsValid = false;
+  markRasterShadowCacheDirty();
   m_interactiveViewport.dirty = true;
   return true;
 }
@@ -7224,6 +7561,9 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
   }
 
   if (!pnRuns.empty() || !uvRuns.empty() || !matRuns.empty()) {
+    ++rmb.shadowGeometryRevision;
+    rmb.shadowSkinBoundsValid = false;
+    markRasterShadowCacheDirty();
     m_interactiveViewport.dirty = true;
   }
   return true;
@@ -7463,6 +7803,9 @@ bool VulkanViewportBackend::patchRasterMeshTriangles(
     }
   }
 
+  ++rmb.shadowGeometryRevision;
+  rmb.shadowSkinBoundsValid = false;
+  markRasterShadowCacheDirty();
   m_interactiveViewport.dirty = true;
   return true;
 }
@@ -8473,6 +8816,9 @@ void VulkanViewportBackend::buildRasterGeometry(
     RasterMeshBuffer proxyMesh;
     proxyMesh.vertexCount = static_cast<uint32_t>(positions.size() / 3);
     proxyMesh.isScatterProxy = true;
+    // Last level of the LOD chain; shadows find the owner through this.
+    proxyMesh.scatterLodLevel = 3;
+    proxyMesh.scatterLodOwnerKey = sourceMeshKey;
 
     // Pozisyon/UV/matId sayilari birebir tutmali. Tutmuyorsa attribute'lari
     // ATIYORUZ: yanlis hizalanmis bir UV dizisi, proxy'yi makul gorunen ama
@@ -9088,10 +9434,18 @@ void VulkanViewportBackend::buildRasterGeometry(
           //   yogun flat scatter'da ucgen butcesinin uygulanacagi ama
           //   demote edilenlerin CIZILMEYECEGI (yani kaybolacagi)
           //   anlamina geliyordu.
-          if (group.transient)
+          if (group.transient) {
             rasterMeshIt->second.scatterLodExempt = true;
-          else
+          } else {
             ensureScatterProxyMesh(meshKey);
+            // The flat raster mesh is welded in geometry order (one mesh per
+            // group key), so its CPU index list IS geometry->indices.
+            // rasterMeshIt may be stale after the inserts above: not used.
+            const auto *geomIdx = mesh->geometry ? &mesh->geometry->indices : nullptr;
+            ensureScatterLodMeshes(meshKey, group,
+                                   geomIdx ? geomIdx->data() : nullptr,
+                                   geomIdx ? geomIdx->size() : 0u);
+          }
           const Matrix4x4 sourceWorld = mesh->transform
                                             ? mesh->transform->getFinal()
                                             : Matrix4x4::identity();
@@ -9203,8 +9557,22 @@ void VulkanViewportBackend::buildRasterGeometry(
     }
     std::vector<RasterInstance> localInstances(offsets.back());
 
+    std::vector<uint8_t> sourceMasks(group.sources.size(), RayVisibility::kMaskBoth);
+    {
+      const bool groupFoliage = !group.transient && group.wind_settings.enabled;
+      const auto shadowPol = ScatterShadowPolicy::resolve(group.shadow, groupFoliage);
+      const bool groupNoShadow = shadowPol.effective_mode == ScatterShadowPolicy::Mode::None;
+      for (size_t s = 0; s < group.sources.size(); ++s) {
+        const RayVisibility::Flags rf = RayVisibility::get(group.sources[s].name);
+        RayVisibility::Flags effective = rf;
+        if (groupNoShadow) {
+          effective.shadow = false;
+        }
+        sourceMasks[s] = RayVisibility::maskFor(effective);
+      }
+    }
     auto fillRange = [&group, &entriesBySrc, &offsets, &localInstances,
-                      keepAllSlots, visualChildren](size_t start, size_t end) {
+                      &sourceMasks, keepAllSlots, visualChildren](size_t start, size_t end) {
       const std::string nodePrefix =
           "_inst_gid" + std::to_string(group.id) + "_";
       for (size_t i = start; i < end; ++i) {
@@ -9236,9 +9604,11 @@ void VulkanViewportBackend::buildRasterGeometry(
             ri.nodeName =
                 nodePrefix + std::to_string(i) + "_c" + std::to_string(child);
             ri.transform = visualTransform.toMatrix() * entry.sourceToScatter;
-            ri.mask = zeroScale ? 0 : 0xFF;
+            ri.mask = zeroScale ? 0 : sourceMasks[srcIdx];
             ri.simPoolSlot = keepAllSlots;
             ri.shadowWind = !group.transient && group.wind_settings.enabled;
+            ri.localShadowPolicy =
+                static_cast<std::uint8_t>(group.localShadowInvalidation());
             ri.scatterGroupId = group.id;
             if (group.point_sphere_mode || !group.point_sphere_ids.empty()) {
               ri.objectRandom =
@@ -9271,8 +9641,22 @@ void VulkanViewportBackend::buildRasterGeometry(
         f.get();
     }
 
-    // Serial compact — preserves instance order so nodeName's encoded index
-    // still matches its position conceptually. Skip invalid slots.
+    // Spatially cluster large non-transient scatter groups (16 m cells) so every
+    // 256-instance GPU workgroup in raster_cull.comp has a tight chunk sphere.
+    if (!group.transient && localInstances.size() >= 512u) {
+      std::sort(localInstances.begin(), localInstances.end(),
+                [](const RasterInstance &a, const RasterInstance &b) {
+                  if (a.meshKey != b.meshKey) return a.meshKey < b.meshKey;
+                  const int32_t ax = static_cast<int32_t>(std::floor(a.transform.m[0][3] * 0.0625f));
+                  const int32_t az = static_cast<int32_t>(std::floor(a.transform.m[2][3] * 0.0625f));
+                  const int32_t bx = static_cast<int32_t>(std::floor(b.transform.m[0][3] * 0.0625f));
+                  const int32_t bz = static_cast<int32_t>(std::floor(b.transform.m[2][3] * 0.0625f));
+                  if (ax != bx) return ax < bx;
+                  return az < bz;
+                });
+    }
+
+    // Serial compact — skip invalid slots.
     for (auto &ri : localInstances) {
       if (ri.meshKey.empty())
         continue;
@@ -9453,6 +9837,15 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
           const auto *group = groupIt->second;
           if (ri.scatterInstanceIndex < group->instances.size()) {
             const auto &inst = group->instances[ri.scatterInstanceIndex];
+            const bool windNow = !group->transient && group->wind_settings.enabled;
+            const std::uint8_t policyNow =
+                static_cast<std::uint8_t>(group->localShadowInvalidation());
+            if (ri.shadowWind != windNow || ri.localShadowPolicy != policyNow) {
+              // The shadow caster hashes read both: rebuild them.
+              localDirty.insert(ri.meshKey);
+            }
+            ri.shadowWind = windNow;
+            ri.localShadowPolicy = policyNow;
             if (ri.simPoolSlot) {
               const uint8_t mask =
                   (inst.scale.x == 0.0f && inst.scale.y == 0.0f &&
@@ -9535,7 +9928,7 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
   if (changed) {
     if (!(m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf &&
           m_rasterGlobalInstBuf->isReady())) {
-      drainInteractiveViewportInFlight();
+      drainInteractiveViewportInFlight("transform_fallback");
     }
     for (const auto &meshKey : dirtyMeshKeys) {
       auto meshIt = m_rasterMeshes.find(meshKey);
@@ -9570,7 +9963,7 @@ void VulkanViewportBackend::syncRasterSkinnedVertices(
     }
     const bool batchOk = dispatchRasterSkinningBatchAsync(
         *m_device, *m_rasterSkinningBatch, m_rasterMeshes, boneMatrices,
-        [this]() { drainInteractiveViewportInFlight(); }, skinnedMeshCount);
+        [this]() { drainInteractiveViewportInFlight("skinning_async"); }, skinnedMeshCount);
     if (batchOk && skinnedMeshCount > 0) {
       if (!loggedGpuViewportSkinning) {
         VK_INFO() << "[ViewportSkinning] Using batched async GPU compute "
@@ -9587,7 +9980,7 @@ void VulkanViewportBackend::syncRasterSkinnedVertices(
     }
   }
 
-  drainInteractiveViewportInFlight();
+  drainInteractiveViewportInFlight("skinning_fallback");
 
   skinnedMeshCount = 0;
   uint32_t gpuDispatchCount = 0;

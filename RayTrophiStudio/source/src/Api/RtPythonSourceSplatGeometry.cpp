@@ -1,4 +1,5 @@
-﻿#include "Fluid/SourceSplatGeometryJson.h"
+﻿#include "Api/RtApiFluid.h"
+#include "Fluid/SourceSplatGeometryJson.h"
 #include "RtPythonSourceSplatGeometry.h"
 #include "Api/SourceSplatGeometryApi.h"
 #include "Api/MatterPhaseOutputApi.h"

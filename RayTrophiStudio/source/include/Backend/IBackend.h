@@ -23,6 +23,8 @@
 #include <functional>
 #include "Hittable.h" // For Hittable definition
 #include "light.h"
+#include "Viewport/MeshletMegaBuffer.h"
+#include "Viewport/MeshletVisibilityBuffer.h"
 #include "Viewport/RasterFrameTelemetry.h"
 #include "Viewport/RasterStageTimings.h"
 class Camera;  // Forward declaration for syncCamera
@@ -358,6 +360,7 @@ struct CameraParams {
     float fov = 60.0f;
     float aperture = 0.0f;
     float focusDistance = 1.0f;
+    float dofNearSharpM = 0.0f;
     float aspectRatio = 1.777f;
 
     // Orthographic / standard-view state (viewport alignment).
@@ -919,6 +922,19 @@ public:
     //   yargilayacak olcumu de oldurur.
     virtual bool setRasterDepthPrepass(bool enabled) { (void)enabled; return false; }
     virtual bool rasterDepthPrepassAllowed() const { return false; }
+    // Hi-Z occlusion culling (previous frame max-depth pyramid in raster_cull.comp).
+    virtual bool setRasterHiZOcclusion(bool enabled) { (void)enabled; return false; }
+    virtual bool rasterHiZOcclusionAllowed() const { return false; }
+    // Faz 3B: Fixed-VRAM Meshlet Mega-Buffer + GPU DAG culling.
+    virtual bool uploadMeshletToMegaBuffer(const std::string& key,
+                                           const MeshletBuilder::DagOutput& dag,
+                                           const float worldMatrix16[16]) {
+        (void)key; (void)dag; (void)worldMatrix16; return false;
+    }
+    virtual bool setMeshletMegaBufferLive(bool enabled) { (void)enabled; return false; }
+    virtual MegaBufferStats meshletMegaBufferStats() const { return {}; }
+    virtual bool setMeshletVisBufferMode(const std::string& mode) { (void)mode; return false; }
+    virtual VisBufferStats meshletVisBufferStats() const { return {}; }
     // Same-frame directional RT shadows with alpha cutouts and cascade fallback.
     virtual bool setRtShadow(bool enabled) { (void)enabled; return false; }
     virtual bool rtShadowAllowed() const { return false; }

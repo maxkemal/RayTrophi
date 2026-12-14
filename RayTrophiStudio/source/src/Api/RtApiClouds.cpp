@@ -29,9 +29,9 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
-
 #include "Api/RtApiScatter.h"
 #include "Api/RtApiRender.h"
+
 extern void markWorldDirty();
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 extern std::unique_ptr<Backend::IBackend> g_backend;

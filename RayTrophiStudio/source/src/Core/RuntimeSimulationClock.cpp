@@ -5,6 +5,7 @@
 #include "Fluid/GasInventoryGpu.h"
 #include "Game/GameModule.h"
 #include "Game/GameRuntime.h"
+#include "Game/GameStateMachine.h"
 #include "Game/HudCanvas.h"
 #include "globals.h"
 #include "PerfProfile.h"
@@ -110,11 +111,21 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
         forced_single_step = true;
     }
 #endif
+    // game_state pause (Game/GameStateMachine.h): gameplay stands still. Only the
+    // frozen game frame runs (HUD + rule event queue, so rules still see
+    // game_state.* events); module live ticks, the simulation step and surfaces
+    // do not. Inert unless a game_state section is authored.
+    if (input.live_mode && !input.ui_editing && Game::gameplayFrozen()) {
+        Game::tickRuntime(scene, input.dt_seconds);
+        return result;
+    }
     const auto demo_frame_start = std::chrono::steady_clock::now();
     if (input.live_mode && !input.ui_editing) {
+        RTPERF_SCOPE("runtime.clock.game_tick");
         Game::tickRuntime(scene, input.dt_seconds);
     }
     if (input.live_mode && !input.ui_editing) {
+        RTPERF_SCOPE("runtime.clock.module_live_tick");
         for (const auto& hooks : Game::registry().hooks()) {
             if (!Game::registry().isModuleEnabled(hooks.module)) continue;
             if (hooks.live_tick) hooks.live_tick(scene, input.dt_seconds);
@@ -134,7 +145,10 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
     ++stats_.ticks;
 
     float dt = std::clamp(input.dt_seconds, 0.0f, 1.0f / 30.0f);
-    RayTrophiSim::DomainScheduler::tick(scene, dt, RayTrophiSim::DomainScheduler::isLiveGameRuntime() && input.live_mode && !input.ui_editing);
+    {
+        RTPERF_SCOPE("runtime.clock.domain_scheduler");
+        RayTrophiSim::DomainScheduler::tick(scene, dt, RayTrophiSim::DomainScheduler::isLiveGameRuntime() && input.live_mode && !input.ui_editing);
+    }
 
     // ---- Fixed-rate live stepping ------------------------------------------
     // Live free-run (not the timeline bake/scrub path, which keeps its own

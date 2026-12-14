@@ -17,8 +17,12 @@ def main():
     sdf = read('shaders/material_preview_sdf_surface.frag')
     assert 'sizeof(RtShadowLight) == 32u' in host
     assert 'sizeof(RtShadowPush) == 128u' in host
-    assert 'VkDescriptorSetLayoutBinding bindings[8]' in host
-    assert 'VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,5' in host
+    assert 'VkDescriptorSetLayoutBinding bindings[10]' in host
+    assert 'VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,7' in host
+    assert 'refTableBinding(8,' in host
+    assert 'sphereWrite.dstBinding = 9' in host
+    assert 'binding = 9, std430) readonly buffer RfSpheres' in shader
+    assert 'extraWrites[2] = {textureWrites[1], sphereWrite}' in host
     assert 'writes[7].pBufferInfo = &lightInfo' in host
     assert 'binding = 7' in shader
     assert 'uvec2 pixels[]' in shader and 'uvec2 rtShadowPixels[]' in consumer

@@ -347,6 +347,10 @@ bool VulkanBackendAdapter::pickObjectAtPixel(int x, int y, ObjectPickResult& out
 
     const bool useGlobal = m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf &&
                            m_rasterGlobalInstBuf->isReady();
+    if (useGlobal) {
+        drainInteractiveViewportInFlight("object_pick");
+        m_rasterGlobalInstBuf->flushSlot(0u);
+    }
     VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
     if (cmd == VK_NULL_HANDLE) { out.reason = "no command buffer"; return false; }
 

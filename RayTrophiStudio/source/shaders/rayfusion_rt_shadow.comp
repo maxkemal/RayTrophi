@@ -30,7 +30,10 @@ layout(set=0,binding=4,std430) readonly buffer Materials { Material materials[];
 #undef MATERIAL_TEXTURE_REF_BINDING
 #include "surface_sdf_shadow_query.glsl"
 #include "include/rayfusion_sphere_query.glsl"
-struct ShadowLight { vec4 positionType; vec4 toLight; };
+// C++ twin: RtShadowLight (MaterialPreviewRtShadow.cpp), 80 bytes. sphere /
+// boxMin / boxMax = LightInfluence::GpuEntry (include/LightInfluence.h).
+struct ShadowLight { vec4 positionType; vec4 toLight; vec4 sphere; vec4 boxMin; vec4 boxMax; };
+#include "preview_light_influence.glsl"
 layout(set = 0, binding = 7, std430) readonly buffer ShadowLights {
     ShadowLight shadowLights[];
 };
@@ -118,6 +121,11 @@ void main(){
         if ((coverage.x & bit) == 0u) continue;
         ShadowLight source = shadowLights[light];
         bool directional = source.positionType.w > 0.5;
+        // Outside the light's influence the fragment shader gives it zero
+        // weight: no ray. (Visibility stays 1 = unblocked; it is multiplied by 0.)
+        if (!directional &&
+            previewLightInfluenceWindow(source.sphere, source.boxMin, source.boxMax, origin) <= 0.0)
+            continue;
         vec3 delta = directional ? source.toLight.xyz : source.positionType.xyz - origin;
         float distance = length(delta);
         if (distance <= 1e-6) continue;

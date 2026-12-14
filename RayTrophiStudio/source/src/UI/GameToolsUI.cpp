@@ -6,6 +6,8 @@
 #include "Api/RtApiGame.h"
 #include "UI/AiActionCardUI.h"
 #include "UI/EntityInspectorPanel.h"
+#include "UI/GameDebugOverlay.h"
+#include "UI/GameDebugUI.h"
 #include "UI/HudCanvasEditorUI.h"
 #include "UI/InputMapPanel.h"
 #include "UI/IntentPaletteUI.h"
@@ -25,6 +27,7 @@ namespace GameToolsUI {
 namespace {
 bool showHud = false;
 bool showDebugger = false;
+bool showGameDebug = false;
 bool showRules = false;
 bool showOutliner = false;
 bool showInspector = false;
@@ -36,7 +39,7 @@ bool showInputMap = false;
 bool workspace_active = false;
 bool context_action_card = false;
 bool reset_workspace_layout = false;
-enum class EditorTab { None, Hud, Rules, Debugger, Prefabs, LinkedPrefabs, MapAi, InputMap, Inspector };
+enum class EditorTab { None, Hud, Rules, Debugger, GameDebug, Prefabs, LinkedPrefabs, MapAi, InputMap, Inspector };
 EditorTab requested_tab = EditorTab::None;
 
 void drawContextTools() {
@@ -148,6 +151,10 @@ void drawGameWorkspace(ImGuiID bottomDockId, ImGuiID rightDockId, ImGuiID docksp
             LiveSimDebuggerUI::draw();
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Game Debug", nullptr, request(EditorTab::GameDebug))) {
+            GameDebugUI::draw();
+            ImGui::EndTabItem();
+        }
         if (ImGui::BeginTabItem("Prefabs & Blueprints", nullptr, request(EditorTab::Prefabs))) {
             PrefabBlueprintPanel::draw();
             ImGui::EndTabItem();
@@ -214,6 +221,7 @@ void drawViewMenu() {
         if (workspace_active) {
             if (ImGui::MenuItem("HUD Canvas")) requested_tab = EditorTab::Hud;
             if (ImGui::MenuItem("Live Game Debugger")) requested_tab = EditorTab::Debugger;
+            if (ImGui::MenuItem("Game Debug")) requested_tab = EditorTab::GameDebug;
             if (ImGui::MenuItem("Gameplay Rules")) requested_tab = EditorTab::Rules;
             if (ImGui::MenuItem("Input Map")) requested_tab = EditorTab::InputMap;
             if (ImGui::MenuItem("Prefabs & Blueprints")) requested_tab = EditorTab::Prefabs;
@@ -233,6 +241,7 @@ void drawViewMenu() {
         } else {
             ImGui::MenuItem("HUD Canvas", nullptr, &showHud);
             ImGui::MenuItem("Live Game Debugger", nullptr, &showDebugger);
+            ImGui::MenuItem("Game Debug", nullptr, &showGameDebug);
             ImGui::MenuItem("Gameplay Rules", nullptr, &showRules);
             ImGui::MenuItem("Input Map", nullptr, &showInputMap);
             ImGui::MenuItem("Prefabs & Blueprints", nullptr, &showPrefabs);
@@ -306,6 +315,7 @@ void drawViewportDebug(const UIContext& context) {
     const auto settings = rtapi::gameDebugOverlaySettings();
     PlaytestDebugOverlay::draw(context, settings.colliders, settings.triggers, settings.domains,
                                settings.paths);
+    GameDebugOverlay::draw(context);
 }
 
 void drawPlaytestHud(unsigned int dockspaceId, float left, float top, float bottom) {
@@ -329,6 +339,7 @@ void draw(unsigned int bottomDockId, unsigned int rightDockId,
     } else {
         drawPanel("HUD Canvas", showHud, bottomDockId, HudCanvasEditorUI::draw);
         drawPanel("Live Game Debugger", showDebugger, bottomDockId, LiveSimDebuggerUI::draw);
+        drawPanel("Game Debug", showGameDebug, bottomDockId, GameDebugUI::draw);
         drawPanel("Gameplay Rules", showRules, bottomDockId, LogicNodeGraphUI::draw);
         drawPanel("Input Map", showInputMap, bottomDockId, InputMapPanel::draw);
         drawPanel("Prefabs & Blueprints", showPrefabs, bottomDockId, PrefabBlueprintPanel::draw);

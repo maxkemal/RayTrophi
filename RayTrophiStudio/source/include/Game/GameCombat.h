@@ -41,6 +41,9 @@ nlohmann::json combatStatus();
 // range and cost; still raycasts). Returns the shot report.
 bool combatFireNow(SceneData &scene, const std::string &npc, nlohmann::json &report,
                    std::string &error);
+// Weapon phase of `npc` for presentation: "idle" | "aiming" | "cooldown" and the game-clock
+// time of its last shot. False when the NPC has no weapon runtime yet.
+bool npcWeaponPhase(const std::string &npc, std::string &state, double &last_fire_time_s);
 // Clears counters, timers and the RNG (reseeded with `seed` when given).
 void combatReset(const unsigned *seed = nullptr);
 

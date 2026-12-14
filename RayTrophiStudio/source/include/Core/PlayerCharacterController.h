@@ -10,6 +10,7 @@
 #include "Core/AimDof.h"
 #include "Core/PlayerInputBindings.h"
 #include "Core/VirtualInputQueue.h"
+#include "Core/ViewModelAnimator.h"
 #include "Core/ViewModelPresentation.h"
 
 #include <SDL.h>
@@ -77,6 +78,10 @@ struct ViewModelConfig {
     float fov_deg = 0.0f;                     // 0 = the camera FOV (zooms with aim); else fixed
     float depth_scale = 0.05f;                // 1 = true size and depth; smaller = nearer the eye
     std::string flash_object;                  // optional, a named view-model piece
+    // Animated view-model (G5): states -> clips of an imported character's own animator.
+    // `animations` all empty = static held object. character "" = `object`.
+    std::string character;
+    ViewModelAnimConfig animations;
     ViewModelPresentation presentation;
     ViewModelReticle reticle;
     float flash_duration_s = 0.075f;
@@ -263,6 +268,10 @@ public:
     // Moves the character to `feet` (respawn): velocity, pending jump/fire and crouch reset.
     // False when not prepared. Does not change the facing.
     bool teleport(const Vec3& feet);
+    // Sets the look orientation (radians): yaw about up, relative to the spawn heading (the
+    // `yaw` of the status), pitch clamped like mouse look. Resets third-person rig smoothing.
+    // False when not prepared.
+    bool setYawPitch(float yaw_rad, float pitch_rad);
     // Queue a jump (jump_speed > 0). It stays queued for jump_buffer_s (at least one fixed
     // step). Returns false when the controller is not ready/suspended or jumping is disabled.
     bool requestJump();
@@ -358,6 +367,7 @@ private:
     float view_model_fov_ratio_ = 1.f;
     Vec3 reticle_offset_{0.f};
     bool prepareViewModel(const SceneData& scene);
+    ViewModelAnimator view_model_anim_;
     bool updateViewModel(const Camera& camera);
     void updateViewModelReticle(const Camera& camera);
     bool updateViewModelFlash();

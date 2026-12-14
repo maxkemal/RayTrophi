@@ -38,6 +38,10 @@ struct TraceFrame {
     bool virtual_input_active = false;
     std::vector<nlohmann::json> events;
     std::vector<std::string> rules;
+    // Rules whose event condition matched but did not run (and failed actions):
+    // {rule, reason}. Reasons: cooldown, once_used, disabled, state_mismatch:<s>,
+    // condition_failed:<path>, action_failed:<type>:<error>.
+    std::vector<nlohmann::json> rejected;
     std::vector<std::string> notes;
 };
 
@@ -55,6 +59,7 @@ public:
     void recordEvent(const Event &event);
     void recordRule(const std::string &rule_id);
     void recordNote(const std::string &note);
+    void recordRejected(const std::string &rule_id, const std::string &reason);
     void endFrame(double time_s, double dt, const Vec3 *player_feet, bool virtual_input_active);
 
 private:

@@ -368,6 +368,14 @@ public:
                     float max_distance, RaycastHit& out) const;
     bool capsuleCast(const Vec3& center, const Vec3& up, float radius, float height,
                      const Vec3& direction, float max_distance, RaycastHit& out) const;
+    // Vertical capsule (axis +Y, `height` end to end, centre at `center`) swept along
+    // `direction` for max_distance, reporting EVERY body it touches except those in
+    // `ignore` (and sensors). A body already overlapping at the start is reported at
+    // distance 0; `normal` points from the body toward the capsule. Returns the count.
+    std::size_t capsuleCastAll(const Vec3& center, float radius, float height,
+                               const Vec3& direction, float max_distance,
+                               const std::vector<JoltBodyHandle>& ignore,
+                               std::vector<RaycastHit>& out) const;
 
     // ---- Kinematic character ---------------------------------------------------
     // Characters are destroyed by clearBodies()/shutdown() (handles become stale).

@@ -189,6 +189,12 @@ layout(set = 0, binding = 5, std430) readonly buffer PreviewLightBuffer {
 // alti yerde yasiyor (iki GLSL, iki C++ struct, uc boyut ifadesi) ve bugun 208
 // bayt, yani cihaz esigi zaten yuksek. Golge/world durumu descriptor-backed
 // kayitlarda tutulur; ana material push ABI'si bu nedenle degismez.
+// ★ Not readonly: lightRelevanceLive below is written (atomicOr) by this shader.
+// ★★ The data block is READONLY: the light loop reads lightInfluence for every
+//   light on every fragment, and a writable declaration keeps those loads off
+//   the read-only cache path (measured 2026-12-13: ~3.6 ms main_pass for 37
+//   rejected lights). The single atomic word is reached through the aliasing
+//   block below instead.
 layout(set = 0, binding = 6, std430) readonly buffer PreviewSceneGlobalsBuffer {
     uint sceneLightCount;
     uint sceneFlags;       // bit0=shadow, bit1=env, bit2=overlay, bit3=atmos LUT, bit4=unused (was sky-sun shadow), bit5=HDRI IBL, bit6=cloud shadow (26/27), bit7=body capsule block present
@@ -210,7 +216,27 @@ layout(set = 0, binding = 6, std430) readonly buffer PreviewSceneGlobalsBuffer {
     // Body proxy capsule shadows (Viewport/BodyCapsuleShadows.h), written per frame with
     // vkCmdUpdateBuffer. Other shaders binding 6 read only the prefix above.
     uvec4 bodyCapsuleMeta; // x = capsule count (0 = nobody tracked)
-    vec4 bodyCapsules[];   // 2 per capsule: (a.xyz, radius), (b.xyz, 0)
+    vec4 bodyCapsules[128]; // 2 per capsule: (a.xyz, radius), (b.xyz, 0); kBodyCapsuleShadowMax = 64
+    // Light influence block (BodyCapsuleShadows.h, LightInfluence.h). Present
+    // only when sceneFlags bit9 (512) is set -- never touch it otherwise: an
+    // older exe sizes the buffer without it.
+    uint lightRelevanceLive;  // bit i: a visible fragment received light i (reset per frame)
+    uint lightRelevanceSlot0; // host readback copies (C++ only)
+    uint lightRelevanceSlot1;
+    uint lightRelevancePad;
+    vec4 lightInfluence[96];  // 3 per light: sphere, boxMin, boxMax
+    // Clustered light mask (BodyCapsuleShadows.h kPreviewLightCluster*),
+    // present only with sceneFlags bit10 (1024).
+    vec4 clusterViewProj[4];  // unjittered viewProj rows
+    uvec4 clusterGrid;        // x, y, z counts; w = lights every cluster gets
+    vec4 clusterDepth;        // x = near w, y = slices / log2(far / near)
+    uint clusterMasks[4608];  // 16 x 9 x 32
+};
+
+// Writable alias of the live relevance word (byte 2208 =
+// kPreviewLightInfluenceOffset: 144 B globals + 16 B meta + 128 x 16 B capsules).
+layout(set = 0, binding = 6, std430) buffer PreviewLightRelevanceWord {
+    layout(offset = 2208) uint lightRelevanceLiveRW;
 };
 
 RtPostParams previewPostParams() {
@@ -346,6 +372,34 @@ float previewCloudShadow(vec3 P) {
     return texture(cloudShadowMap, uv).r;
 }
 
+#include "preview_light_influence.glsl"
+
+// Influence window of scene light idx at P (1 = no bound / block absent).
+float previewSceneLightInfluence(uint idx, vec3 P) {
+    if ((sceneFlags & 512u) == 0u || idx >= 32u) return 1.0;
+    return previewLightInfluenceWindow(lightInfluence[3u * idx],
+                                       lightInfluence[3u * idx + 1u],
+                                       lightInfluence[3u * idx + 2u], P);
+}
+
+// Lights whose influence box can reach P's cluster (screen tile x clip-w
+// slice). Same projection and slice formula as the CPU binning
+// (BodyCapsuleShadows.cpp binLight), so the two agree on which cluster P is in.
+// Without the block every light passes.
+uint previewClusterLightMask(vec3 P) {
+    if ((sceneFlags & 1024u) == 0u) return 0xffffffffu;
+    vec4 p = vec4(P, 1.0);
+    float w = dot(clusterViewProj[3], p);
+    if (w <= clusterDepth.x * 0.5) return 0xffffffffu;
+    vec2 ndc = vec2(dot(clusterViewProj[0], p), dot(clusterViewProj[1], p)) / w;
+    vec2 grid = vec2(clusterGrid.xy);
+    uvec2 tile = uvec2(clamp((ndc * 0.5 + 0.5) * grid, vec2(0.0), grid - 1.0));
+    float s = log2(max(w, clusterDepth.x) / clusterDepth.x) * clusterDepth.y;
+    uint slice = uint(clamp(s, 0.0, float(clusterGrid.z) - 1.0));
+    return clusterMasks[(slice * clusterGrid.y + tile.y) * clusterGrid.x + tile.x] |
+           clusterGrid.w;
+}
+
 bool evalSceneLight(uint idx, vec3 P, out mediump vec3 L, out mediump vec3 radiance, out vec3 lightPos) {
     vec4 posType = sceneLights[idx].position;
     lightPos = posType.xyz;
@@ -358,6 +412,11 @@ bool evalSceneLight(uint idx, vec3 P, out mediump vec3 L, out mediump vec3 radia
         radiance = base * previewCloudShadow(P);
         return true;
     }
+
+    // Outside the light's influence (range / confinement box) it contributes
+    // exactly nothing: reject before any falloff, cone or shadow work.
+    float influence = previewSceneLightInfluence(idx, P);
+    if (influence <= 0.0) return false;
 
     vec3 toLight = lightPos - P;
     float d2 = dot(toLight, toLight);
@@ -392,6 +451,7 @@ bool evalSceneLight(uint idx, vec3 P, out mediump vec3 L, out mediump vec3 radia
         atten *= f;
     }
 
+    atten *= influence;
     if (atten <= 0.0) return false;
     mediump float attenM = atten;
     radiance = base * attenM;
@@ -1513,7 +1573,15 @@ void main() {
     mediump float matClearcoatRoughness = RT_SPEC_CLEARCOAT ? mat.clearcoat_roughness : 0.0;
     bool hasClearcoat = RT_SPEC_CLEARCOAT && matClearcoat > 0.001;
 
+    // Lights that actually reached this fragment (influence + facing). OR-ed
+    // into lightRelevanceLive after the loop; the shadow atlas skips redraws of
+    // lights no visible fragment needed (LightInfluence.h).
+    uint relevanceBits = 0u;
+    // Clustered culling: lights whose box cannot reach this fragment's cluster
+    // are skipped before any light data is fetched.
+    uint clusterMask = (lightingPreset == 3u) ? previewClusterLightMask(vWorldPos) : 0xffffffffu;
     for (int i = 0; i < lightLoopCount; ++i) {
+        if ((clusterMask & (1u << uint(i))) == 0u) continue;
         mediump vec3 L;
         mediump vec3 radiance;
         if (lightingPreset == 3u) {
@@ -1522,6 +1590,10 @@ void main() {
             // NdotL uzerinden hafifce aydinlanirdi.
             vec3 lightPos;
             if (!evalSceneLight(uint(i), vWorldPos, L, radiance, lightPos)) continue;
+            // A light behind the surface adds nothing unless a back-lit lobe
+            // (SSS wrap / translucency) is compiled in: skip its shadow lookup.
+            if (!RT_SPEC_EXT_LOBES && dot(N, L) <= (powder ? -0.32 : 0.0)) continue;
+            relevanceBits |= (1u << uint(i));
             radiance *= evaluatePreviewShadow(uint(i), vWorldPos, N, L, lightPos);
         } else {
             L        = previewRigDir(lightingPreset, i);
@@ -1609,6 +1681,14 @@ void main() {
             sheenLit += evaluateSheen(N, V, L, sheenColor, roughness) *
                         radiance * baseLayerWeight;
         }
+    }
+
+    // Visible-relevance mask. early_fragment_tests is on, so only fragments
+    // that passed depth write; a plain read first keeps the atomics to the few
+    // fragments that add a new bit this frame.
+    if (relevanceBits != 0u && (sceneFlags & 512u) != 0u &&
+        (lightRelevanceLive & relevanceBits) != relevanceBits) {
+        atomicOr(lightRelevanceLiveRW, relevanceBits);
     }
 
     // Lightning flash from the lit cloud base: diffuse lobe only (the disc is

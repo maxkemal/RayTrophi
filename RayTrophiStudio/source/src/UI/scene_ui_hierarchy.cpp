@@ -24,6 +24,7 @@
 #include "scene_data.h"
 #include "Triangle.h"
 #include "PointLight.h"
+#include "UI/LightInfluenceUI.h"
 #include "DirectionalLight.h"
 #include "SpotLight.h"
 #include "AreaLight.h"
@@ -3392,6 +3393,10 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                             new_light->setRadius(radius);
                             new_light->cast_shadows = light.cast_shadows;
                             new_light->distance_falloff = light.distance_falloff;
+                            new_light->influence_range = light.influence_range;
+                            new_light->influence_box_enabled = light.influence_box_enabled;
+                            new_light->influence_box_min = light.influence_box_min;
+                            new_light->influence_box_max = light.influence_box_max;
                             new_light->visible = light.visible;
 
                             // Resolve scene index (selection.light_index may be stale)
@@ -3508,6 +3513,9 @@ void SceneUI::drawSceneHierarchy(UIContext& ctx) {
                         ImGui::SetTooltip(
                             "2.0 = physical inverse-square, 1.0 = linear fill, 0.0 = constant");
                     }
+
+                    // Realtime influence bound (range + optional confinement box).
+                    if (LightInfluenceUI::draw(light)) light_changed = true;
                 }
 
                 if (light_changed) {

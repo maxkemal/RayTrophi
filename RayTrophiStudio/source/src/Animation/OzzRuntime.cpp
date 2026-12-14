@@ -287,11 +287,9 @@ float computeNormalizedRatio(const ozz::animation::Animation& animation, float t
     if (duration <= 0.0f) {
         return 0.0f;
     }
-    float ratio = std::fmod(timeSeconds, duration) / duration;
-    if (ratio < 0.0f) {
-        ratio += 1.0f;
-    }
-    return ratio;
+    // Controller times already include looping. An exact duration belongs
+    // to the terminal key of a one-shot, including a crossfade target.
+    return std::clamp(timeSeconds / duration, 0.0f, 1.0f);
 }
 
 bool sampleAnimationToLocalPose(

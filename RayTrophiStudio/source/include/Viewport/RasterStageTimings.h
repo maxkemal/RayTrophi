@@ -25,6 +25,7 @@
 #include <vector>
 #include "RayFusion/ScreenGi.h"
 #include "RayFusion/Reflection.h"
+#include "Viewport/RasterShadowStats.h"
 
 namespace Backend {
 
@@ -112,6 +113,7 @@ struct RasterStageTimings {
     std::vector<RasterStageSample> stages;
     std::vector<RasterMainPassSample> raster_main_gpu_samples;
     RasterAppliedState applied;
+    RasterShadowFrameStats shadow_stats;
 
     // ★★ The instrument's own reasons to distrust it. Empty is the only clean
     //   result; anything here has to be resolved before the numbers are quoted.

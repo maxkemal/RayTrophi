@@ -12,6 +12,9 @@
 #include "Game/GameFlow.h"
 #include "Game/GameHazards.h"
 #include "Game/DynamicTextures.h"
+#include "Game/GameHostRequests.h"
+#include "Game/InputRecorder.h"
+#include "Game/GameObjectives.h"
 #include "Game/GamePools.h"
 #include "Game/GameRules.h"
 #include "Game/GameRulesV2.h"
@@ -20,6 +23,7 @@
 #include "Game/GameSimBridge.h"
 #include "Game/SurfaceQuery.h"
 #include "FootstepMix.h"
+#include "Game/GameStateMachine.h"
 #include "Game/HudCanvas.h"
 #include "Game/ModuleInspector.h"
 #include "GameDoors.h"
@@ -532,6 +536,9 @@ ModuleRegistry &registry() {
       registerCombatGameModule(value);
       registerHazardsGameModule(value);
       registerDynamicTextures(value);
+      registerInputRecorderGameModule(value);
+      registerGameStateModule(value);
+      registerObjectivesGameModule(value);
       registerPoolsGameModule(value);
       registerAppGameModules(value);
     }
@@ -561,6 +568,33 @@ bool registerAll(ModuleRegistry &registry, const char *module,
   return ok;
 }
 } // namespace
+
+namespace {
+constexpr size_t kMaxPendingHostRequests = 8;
+std::vector<HostRequest> &pendingHostRequests() {
+  static std::vector<HostRequest> pending;
+  return pending;
+}
+unsigned long long g_host_requests_posted = 0;
+} // namespace
+
+void postHostRequest(HostRequest request) {
+  auto &pending = pendingHostRequests();
+  // Bounded: a host that never drains (Studio playtest) must not grow it.
+  if (pending.size() >= kMaxPendingHostRequests) {
+    pending.erase(pending.begin());
+  }
+  pending.push_back(std::move(request));
+  ++g_host_requests_posted;
+}
+
+std::vector<HostRequest> drainHostRequests() {
+  std::vector<HostRequest> out;
+  out.swap(pendingHostRequests());
+  return out;
+}
+
+unsigned long long hostRequestsPosted() { return g_host_requests_posted; }
 
 // Defined in GameCoreActionsWorld.cpp (kept out of this file for size).
 void registerCoreWorldActions(const char *module,
@@ -1222,6 +1256,47 @@ void registerCoreGameModule(ModuleRegistry &registry) {
          return true;
        }});
 
+  // host.fullscreen / host.quit: requests of the HOST app (Player window and
+  // process). Queued, not executed here -- the core has no window. A pause
+  // menu button (HUD `button` widget, event_type "hud.button") is the
+  // intended trigger, so a player who does not know F11 / Alt+F4 can leave
+  // fullscreen or the game.
+  actions.push_back(
+      {"host.fullscreen", kModule,
+       [](nlohmann::json &action, std::string &error) {
+         if (!jsonOnlyKeys(action, {"type", "mode"}, error)) {
+           return false;
+         }
+         if (!action.contains("mode")) {
+           action["mode"] = "toggle";
+         }
+         if (!action["mode"].is_string()) {
+           error = "host_fullscreen_invalid_mode";
+           return false;
+         }
+         const auto &mode = action["mode"].get_ref<const std::string &>();
+         if (mode != "on" && mode != "off" && mode != "toggle") {
+           error = "host_fullscreen_invalid_mode";
+           return false;
+         }
+         return true;
+       },
+       [](ActionContext &context, std::string &) {
+         postHostRequest(
+             {"fullscreen",
+              context.command.action["mode"].get<std::string>()});
+         return true;
+       }});
+  actions.push_back(
+      {"host.quit", kModule,
+       [](nlohmann::json &action, std::string &error) {
+         return jsonOnlyKeys(action, {"type"}, error);
+       },
+       [](ActionContext &, std::string &) {
+         postHostRequest({"quit", ""});
+         return true;
+       }});
+
   // hud.animate: runs a manual animation on a HUD widget (pulse | flash | blink | enter |
   // exit). Runtime state only; the authored HUD is not touched.
   actions.push_back(
@@ -1692,6 +1767,7 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                "input.pressed",
                "input.released",
                "hud.started",
+               "hud.button",
                "game.lose",
                "game.restart",
                "hud.toast",
@@ -1708,6 +1784,8 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                "npc.footstep",
                "npc.lost_target",
                "npc.reached",
+               "npc.heard",
+               "npc.melee",
                "npc.fired",
                "npc.hit",
                "character.jumped",

@@ -261,6 +261,19 @@ static const MethodDescriptor desc_agent_send_prompt = {
 };
 static const MethodRegistration reg_agent_send_prompt(desc_agent_send_prompt);
 
+static const MethodDescriptor desc_anim_attach_to_bone = {
+    "anim.attach_to_bone", "anim",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "anim|attach|to|bone",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_anim_attach_to_bone(desc_anim_attach_to_bone);
+
 static const MethodParam params_anim_bind_clip[] = {
     {"source_character", "string", true, "Imported source rig name", nullptr, nullptr, "string", true},
     {"source_clip", "string", true, "Canonical clip name owned by source_character", nullptr, nullptr, "string", true},
@@ -312,6 +325,19 @@ static const MethodDescriptor desc_anim_characters = {
 };
 static const MethodRegistration reg_anim_characters(desc_anim_characters);
 
+static const MethodDescriptor desc_anim_clear_bone_attachments = {
+    "anim.clear_bone_attachments", "anim",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "anim|clear|bone|attachments",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_anim_clear_bone_attachments(desc_anim_clear_bone_attachments);
+
 static const MethodParam params_anim_clear_external_pose[] = {
     {"character", "string", true, "", nullptr, nullptr, nullptr, true},
 };
@@ -359,6 +385,19 @@ static const MethodDescriptor desc_anim_delete_character = {
     true
 };
 static const MethodRegistration reg_anim_delete_character(desc_anim_delete_character);
+
+static const MethodDescriptor desc_anim_detach_from_bone = {
+    "anim.detach_from_bone", "anim",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "anim|detach|from|bone",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_anim_detach_from_bone(desc_anim_detach_from_bone);
 
 static const MethodDescriptor desc_anim_external_poses = {
     "anim.external_poses", "anim",
@@ -425,6 +464,19 @@ static const MethodDescriptor desc_anim_insert_key = {
     true
 };
 static const MethodRegistration reg_anim_insert_key(desc_anim_insert_key);
+
+static const MethodDescriptor desc_anim_list_bone_attachments = {
+    "anim.list_bone_attachments", "anim",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "anim|list|bone|attachments",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_anim_list_bone_attachments(desc_anim_list_bone_attachments);
 
 static const MethodParam params_anim_list_keys[] = {
     {"object_name", "string", true, "", nullptr, nullptr, "string", false},
@@ -3217,7 +3269,7 @@ static const MethodParam params_game_debug_overlay[] = {
 static const MethodDescriptor desc_game_debug_overlay = {
     "game.debug_overlay", "game",
     "Read or update Studio's Playtest debug overlays",
-    "An empty config reads session-local settings; boolean keys colliders, triggers, domains, paths update them atomically. Pass only collider_object with an enabled rigid body's scene name for a read-only snapshot of the cooked Jolt shape and world-space triangles (pending before creation; truncated above 1024 triangles). Pass only path_object with a flat mesh mover's scene name for its waypoints, active state, segment index, direction, loop and ping_pong.",
+    "An empty config reads session-local settings; boolean keys colliders, triggers, domains, paths update them atomically. Pass only collider_object with an enabled rigid body's scene name for a read-only snapshot of the cooked Jolt shape and world-space triangles (pending before creation; truncated above 1024 triangles). Pass only path_object with a flat mesh mover's scene name for its waypoints, active state, segment index, direction, loop and ping_pong. Gameplay layer (Game/GameDebugState.h): enabled (bool master switch, default false), layers (array of names = replace the set, or object name->bool = partial; names hazards, interactions, npcs, checkpoints, triggers, nav) and watch (array of scope:name Blackboard keys shown in the Studio Game Debug window) are applied atomically with the booleans; every read returns them too ({enabled, layers{...}, watch[...]}). The overlay draws hazard zones, interaction targets/doors with locked/open state, NPC markers + view cones + state labels and the checkpoint.current label from the core status functions; checkpoints read the Blackboard key scene:checkpoint.current only.",
     "write", "SceneWrite", false, "any",
     "game|debug|overlay",
     nullptr,
@@ -3284,7 +3336,7 @@ static const MethodParam params_game_hazards[] = {
 static const MethodDescriptor desc_game_hazards = {
     "game.hazards", "game",
     "Authored hazard zones emitting enter/tick/exit events and periodic damage (game.hazards)",
-    "operation status|set_enabled|reset with config. status -> {count, session_active, zones [{id, shape, object, center, half_extents, radius, damage_per_second, tick_interval_s, enabled, affects, tag_filter, occupants, occupant_count, ticks_applied, damage_dealt}]}. set_enabled {id, enabled} toggles a zone at runtime. reset restores authored enabled states and clears timers. Rule actions: hazard.enable|disable|toggle {id|zone}; events: hazard.enter, hazard.exit, hazard.tick.",
+    "operation status|get_authored|configure|set_enabled|reset with config. get_authored -> {zones:[authored design entries]}; configure {zones:[...]} replaces ALL authored zones (validated like project load, one undo entry, marks the project modified; the Game Design panel Hazards card uses the same call). status -> {count, session_active, zones [{id, shape, object, center, half_extents, radius, damage_per_second, tick_interval_s, enabled, affects, tag_filter, occupants, occupant_count, ticks_applied, damage_dealt}]}. set_enabled {id, enabled} toggles a zone at runtime. reset restores authored enabled states and clears timers. Rule actions: hazard.enable|disable|toggle {id|zone}; events: hazard.enter, hazard.exit, hazard.tick.",
     "write", "SceneWrite", false, "any",
     "game|hazards",
     "game.combat|game.components|game.rules_v2",
@@ -3317,7 +3369,7 @@ static const MethodParam params_game_input_inject[] = {
 static const MethodDescriptor desc_game_input_inject = {
     "game.input_inject", "game",
     "Inject virtual player character input (move, look, action, sprint, crouch, interact, fire, aim, reload, lean) for scripted playtests",
-    "Empty config or status_only=true only returns the virtual input queue status. Otherwise requires the character controller to be ready, no final render job running, and (Studio only) an active game.playtest. Fields: move [x,y] numbers, look_delta [dx,dy] radians (|value| <= 4*pi, larger is rejected: the queue clamp would wrap two full turns to no turn), action string forward|back|left|right|sprint|crouch|interact|fire|aim|reload|jump (sets the matching axis or flag; jump is one-shot, needs jump_speed > 0 and stays queued for jump_buffer_s; crouch needs crouch_height > 0), sprint bool, crouch bool (held for duration_s), interact bool, fire bool (held for duration_s, at least one shot; needs fire.range > 0), aim bool (held), reload bool (one-shot), lean number [-1,1] (held, negative left, nonzero requires first-person lean.distance_m > 0), duration_s number (how long the command holds), clear bool (drop queued input first), replace bool (replace instead of append). Fails when the queue is full. Returns the virtual input status: position (feet), yaw/pitch (rad) and yaw_deg/pitch_deg, on_ground, on_steep, ground_normal, velocity, view, has_character, body_hidden_meshes, body_shadow_only_meshes, view_model{object,active,pieces,camera_only,near_m,fov_ratio,depth_scale,clearance{obstruction,target,hit_distance_m (-1 = no hit),fire_refused},flash{object,ready,active,remaining_s,pulses}}, eye_height and eye [x,y,z] (first_person, null otherwise), crouched, crouch_blocked (stand-up refused under a ceiling), capsule_height, lean {requested,offset_m,blocked}, last_landing_speed (m/s), camera_effects {active, offset (world m added to the eye), steady_eye (pose after collision-limited lean and before bob/shake; fire and interaction use it), bob_weight, land_dip_running, shake}, jump_pending, gamepad_connected, relative_mouse, fire {enabled, held, pending, cooldown_remaining, shots, blocked (shots refused because the fire.cost resource could not pay), cost {entity,resource,amount}, last {hit, object, origin, direction, point, normal, distance} | null}, aim {held, blend, fov_deg, base_fov_deg}. Booleans of the wrong type are rejected, not coerced.",
+    "Empty config or status_only=true only returns the virtual input queue status. Otherwise requires the character controller to be ready, no final render job running, and (Studio only) an active game.playtest. Fields: move [x,y] numbers, look_delta [dx,dy] radians (|value| <= 4*pi, larger is rejected: the queue clamp would wrap two full turns to no turn), action string forward|back|left|right|sprint|crouch|interact|fire|aim|reload|jump (sets the matching axis or flag; jump is one-shot, needs jump_speed > 0 and stays queued for jump_buffer_s; crouch needs crouch_height > 0), sprint bool, crouch bool (held for duration_s), interact bool, fire bool (held for duration_s, at least one shot; needs fire.range > 0), aim bool (held), reload bool (one-shot), lean number [-1,1] (held, negative left, nonzero requires first-person lean.distance_m > 0), duration_s number (how long the command holds), clear bool (drop queued input first), replace bool (replace instead of append). Fails when the queue is full. Returns the virtual input status: position (feet), yaw/pitch (rad) and yaw_deg/pitch_deg, on_ground, on_steep, ground_normal, velocity, view, has_character, body_hidden_meshes, body_shadow_only_meshes, view_model{object,active,pieces,camera_only,near_m,fov_ratio,depth_scale,animation{active,character,state,clip,time_s,duration_s,one_shot,plays,error},clearance{obstruction,target,hit_distance_m (-1 = no hit),fire_refused},flash{object,ready,active,remaining_s,pulses}}, eye_height and eye [x,y,z] (first_person, null otherwise), crouched, crouch_blocked (stand-up refused under a ceiling), capsule_height, lean {requested,offset_m,blocked}, last_landing_speed (m/s), camera_effects {active, offset (world m added to the eye), steady_eye (pose after collision-limited lean and before bob/shake; fire and interaction use it), bob_weight, land_dip_running, shake}, jump_pending, gamepad_connected, relative_mouse, fire {enabled, held, pending, cooldown_remaining, shots, blocked (shots refused because the fire.cost resource could not pay), cost {entity,resource,amount}, last {hit, object, origin, direction, point, normal, distance} | null}, aim {held, blend, fov_deg, base_fov_deg}. Booleans of the wrong type are rejected, not coerced.",
     "write", "SceneWrite", false, "any",
     "game|input|inject|playtest|player|controller|move|look",
     nullptr,
@@ -3343,6 +3395,23 @@ static const MethodDescriptor desc_game_input_map = {
     true
 };
 static const MethodRegistration reg_game_input_map(desc_game_input_map);
+
+static const MethodParam params_game_input_record[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_input_record = {
+    "game.input_record", "game",
+    "Record player input at the controller and replay it through the virtual-input channel with a checkpoint divergence report (game.input_record)",
+    "operation start|stop|status|save|load|replay|replay_stop|replay_status with config. start {watch? [\"scope:name\" Blackboard keys added to checkpoints], checkpoint_every? (ticks, default 30, 0 = none), max_ticks? (0 = unbounded)} needs a possessed Studio Playtest or the Player; frames capture the controller's resolved input per tick (move, look_delta radians, button mask by PlayerInputAction index, lean, dt, sim time) whether real or virtual. stop adds a final checkpoint (tick = frame count). save {path} / load {path} write/read a JSON file {format rt_input_recording, version 1, scene, created, tick_rate_hint, controller_profile_hash, frame_fields, button_names, frames [[tick,time_s,dt,move_x,move_y,look_dx,look_dy,buttons,lean]], checkpoints [{tick,t,data{position,velocity,yaw,pitch,on_ground,entities{id{health,dead,res{}}},bb{}}}]}; the whole method needs SceneWrite+FilesRead+FilesWrite. replay {path? (loads it first, else the in-memory recording), position_tolerance_m (0.05), angle_tolerance_rad (0.02), use_recorded_dt (true), align_start (false: teleport to the first recorded position)} feeds one frame per controller tick with replace semantics and ignores real input; replay_status/status.last_replay -> {active, finished, tick, frames_total, checked, max_position_error_m, max_angle_error_rad, first_divergent_tick, mismatched_total, mismatched [{tick,key,recorded,actual}], diverged, profile_hash_mismatch}. Start the replay from the same state as the recording (restart the Playtest or use align_start; yaw cannot be set). Events input_record.started|stopped (value = frames), input_replay.finished (value = max position error m).",
+    "write", "SceneWrite|FilesRead|FilesWrite", false, "any",
+    "game|input|record",
+    "game.input_inject|game.playtest|game.trace",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_input_record, 2,
+    true
+};
+static const MethodRegistration reg_game_input_record(desc_game_input_record);
 
 static const MethodParam params_game_inspector_workspace[] = {
     {"mode", "string", true, "", nullptr, "['scene_world', 'terrain_environment', 'lookdev_hair_paint', 'sim_physics', 'gameplay_ui']", "string", false},
@@ -3435,6 +3504,23 @@ static const MethodDescriptor desc_game_npc = {
     true
 };
 static const MethodRegistration reg_game_npc(desc_game_npc);
+
+static const MethodParam params_game_objectives[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_objectives = {
+    "game.objectives", "game",
+    "Authored objectives with dependencies and progress, plus checkpoints that become the player respawn point (game.objectives)",
+    "operation status|configure|activate|complete|fail|progress|reset|set_checkpoint|respawn with config. status -> {count, checkpoint_count, session_active, complete_when, completed, required_count, completed_count, active_checkpoint, current {id,text,progress,count}|null, items [{id, text, state inactive|active|completed|failed, progress, count, auto_start, after, hidden, optional}], checkpoints [{id, position, yaw_deg, object, radius_m, active}]}. configure {items, checkpoints, complete_when} replaces game_design.objectives (Studio only, Playtest stopped, strictly validated, undoable; {} clears): items[] {id (<=64, letters digits _ - .), text (<=256), count 1..1000000 (1), auto_start (false), after [item ids; acyclic], hidden, optional}, checkpoints[] {id, position [x,y,z] feet, yaw_deg, object (position becomes object-local), radius_m (0 = no trigger volume)}, complete_when all_required|any_required. Runtime ops need a running Playtest (or the Player) and return status plus changed (false = accepted, nothing to do). An item activates by itself when auto_start (no after) or every after item is completed; progress counts only while active and completes at count. activate {id}, complete {id}, fail {id}, progress {id, amount? 1..1000000}, reset {id?} (no id: all items and the active checkpoint return to the authored start), set_checkpoint {id}, respawn teleports the player to the active checkpoint. Rule actions objective.activate|complete|fail|progress {id, amount?}|reset {id?}, checkpoint.set {id}, checkpoint.respawn; id accepts $target/$other. Events objective.activated|progressed|completed|failed (target = id, value = progress), objectives.completed (value = completed required count), checkpoint.reached (target = id; also fired when the player enters radius_m). entity.respawn for the player without at uses the active checkpoint before the controller spawn (yaw_deg is stored and reported but the controller cannot set facing yet). Blackboard scene scope: objective.<id>.state|progress|count|text, objective.current.text|progress|count (first active non-hidden required item), objective.completed_count, objective.required_count, checkpoint.current. Playtest start and stop return everything to the authored start.",
+    "write", "SceneWrite", false, "any",
+    "game|objectives",
+    "game.rules_v2|game.combat|game.hazards|game.blackboard",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_objectives, 2,
+    true
+};
+static const MethodRegistration reg_game_objectives(desc_game_objectives);
 
 static const MethodParam params_game_player_camera[] = {
     {"config", "any", false, "", nullptr, nullptr, nullptr, false},
@@ -3602,7 +3688,7 @@ static const MethodParam params_game_session[] = {
 static const MethodDescriptor desc_game_session = {
     "game.session", "game",
     "Control game sessions and edit project module Inspector settings",
-    "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), goal null or {metric: module metric name <=64, at_least: finite number} (null: duration only; reaching it posts goal.reached target=metric and ends play), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play, resource.add {entity,resource,delta}, resource.set {entity,resource,value?,max?}, resource.transfer {entity,from,to,amount?,duration_s?} (entity accepts $target; same semantics as game.components resource_*), sim.emit_burst and light.set accept position \"$position\", direction \"$normal\" and normal_offset (m along the event normal), camera.shake {amplitude_m, angle_deg, duration_s, frequency_hz, value_scale (>0: scale by event.value*value_scale, clamped 0..4)}. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only. module_inspector.status takes an empty config and lists enabled Inspector modules with id, label, typed fields, available, values and message. Studio module_inspector.configure takes {module,values} and atomically applies a validated patch of module-defined fields, with undo/redo and persistence through the module's existing RTP sections. Player supports status only for Inspector operations. Player profile: operation controller.status returns {character_controller} (RTP game_design.character_controller, renamed from third_person_controller 2026-12-08); controller.configure takes the same object: enabled, view third_person|first_person, character (optional for first_person), spawn, colliders, move_speed, run_speed, third_person{distance,height,shoulder,smoothing}, first_person{eye_height,crouch_eye_height,fov_deg (0 keeps camera),pitch_min_deg,pitch_max_deg,body hidden|visible|shadow_only (shadow_only: camera-blind, shadow kept; scene.set_ray_visibility), head_bob{amplitude m (0 off),sway m,cycle_length m}, land_dip{per_speed m per m/s (0 off),max m,recover_s}, view_model{object scene object name (\"\" = off),offset [x,y,z] camera space m each +-2 (x right, y up, z back),rotation_deg [x,y,z] each +-360,fov_deg (0 = camera FOV, else 10..150),depth_scale 0.01..1 (default 0.05; pulls the item toward the eye),clearance{length_m 0..2 (0 = off; true-scale probe reach from the steady eye),radius_m 0.005..0.3,raise_deg 0..80 (muzzle-up tilt),retract_m 0..2 (0 = 60% of length_m),response_s 0..1,fire_block 0..1.01 (obstruction >= this refuses fire with character.fire_blocked other=clearance; >1 = never)},flash_object scene object shown during a shot (\"\" = none),flash_duration_s},lean{distance_m (0 = lean off),transition_s,roll_deg,clearance_m}}, gamepad{enabled,deadzone,look_speed_deg,response_exponent,invert_y}, fire{range m 0..1000 (0 = fire off),cooldown_s 0..10 (0.15),automatic bool (false),cost{entity (empty = shooter),resource (empty = free fire),amount (default 1)}} (fire.ammunition was removed and is now an error; a shot the resource cannot pay posts character.fire_blocked target=shooter other=resource; reload input posts character.reload, and reloading is a rule: character.reload -> resource.transfer), aim{fov_deg 0 or 5..150 (0 = no zoom),transition_s 0..2 (0.12),look_scale 0.05..2 (1)}, input_bindings (actions forward|back|left|right|sprint|interact|jump|crouch|fire|aim|reload; fire_mouse/aim_mouse none|left|middle|right, default none; reload default key R; gamepad RT fire, LT aim, X reload), mouse_*, reach_*, capsule_radius/height, jump_speed, gravity, max_slope_deg, step_height (a prop this tall is climbed, not pushed), mass_kg (70), push_strength_n (100; max force for shoving dynamic bodies, 0 = none), colliders (array of mesh names = include list, or {mode: list|all_static, include, exclude}; all_static makes every visible mesh without a rigid body a static collider except exclude, the view-model and the character body, include still forces names in, authored doors must be in exclude; unlisted meshes in list mode have NO physics), ground_snap, ground_accel/ground_decel (0 = instant), air_control, coyote_time_s, jump_buffer_s, crouch_height (0 = off), crouch_speed, crouch_toggle, crouch_transition_s, footstep_stride, world_center. Events: character.jumped, character.landed (value = fall speed m/s), character.crouched (value 1/0), character.footstep (value = speed). Fire ray from the steady eye vs. Jolt colliders (controller colliders, one body per object, plus scene rigid bodies): character.fire (target = shooter, other = hit object, value 1 hit / 0 miss), character.hit (target = hit object name, other = shooter, value = distance, position/normal = hit), character.aim (value 1/0), character.reload. Flat camera_distance/height/shoulder/smoothing are rejected.",
+    "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), goal null or {metric: module metric name <=64, at_least: finite number} (null: duration only; reaching it posts goal.reached target=metric and ends play), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play, resource.add {entity,resource,delta}, resource.set {entity,resource,value?,max?}, resource.transfer {entity,from,to,amount?,duration_s?} (entity accepts $target; same semantics as game.components resource_*), sim.emit_burst and light.set accept position \"$position\", direction \"$normal\" and normal_offset (m along the event normal), camera.shake {amplitude_m, angle_deg, duration_s, frequency_hz, value_scale (>0: scale by event.value*value_scale, clamped 0..4)}. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only. module_inspector.status takes an empty config and lists enabled Inspector modules with id, label, typed fields, available, values and message. Studio module_inspector.configure takes {module,values} and atomically applies a validated patch of module-defined fields, with undo/redo and persistence through the module's existing RTP sections. Player supports status only for Inspector operations. Player profile: operation controller.status returns {character_controller} (RTP game_design.character_controller, renamed from third_person_controller 2026-12-08); controller.configure takes the same object: enabled, view third_person|first_person, character (optional for first_person), spawn, colliders, move_speed, run_speed, third_person{distance,height,shoulder,smoothing}, first_person{eye_height,crouch_eye_height,fov_deg (0 keeps camera),pitch_min_deg,pitch_max_deg,body hidden|visible|shadow_only (shadow_only: camera-blind, shadow kept; scene.set_ray_visibility), head_bob{amplitude m (0 off),sway m,cycle_length m}, land_dip{per_speed m per m/s (0 off),max m,recover_s}, view_model{object scene object name (\"\" = off),offset [x,y,z] camera space m each +-2 (x right, y up, z back),rotation_deg [x,y,z] each +-360,fov_deg (0 = camera FOV, else 10..150),depth_scale 0.01..1 (default 0.05; pulls the item toward the eye),clearance{length_m 0..2 (0 = off; true-scale probe reach from the steady eye),radius_m 0.005..0.3,raise_deg 0..80 (muzzle-up tilt),retract_m 0..2 (0 = 60% of length_m),response_s 0..1,fire_block 0..1.01 (obstruction >= this refuses fire with character.fire_blocked other=clearance; >1 = never)},flash_object scene object shown during a shot (\"\" = none),flash_duration_s,character (imported character whose animator plays the view-model clips; \"\" = object),animations{state idle|walk|draw|fire|reload|aim_in|aim_out -> {clip exact clip name,speed 0.05..4 (1),blend_s 0..2 (0.1)}; draw/fire/reload/aim_* are one-shots that return to idle/walk, fire restarts each shot, priority reload>fire>draw>aim>walk/idle; unknown state keys are errors, clip existence is checked at Playtest start and reported in status}},lean{distance_m (0 = lean off),transition_s,roll_deg,clearance_m}}, gamepad{enabled,deadzone,look_speed_deg,response_exponent,invert_y}, fire{range m 0..1000 (0 = fire off),cooldown_s 0..10 (0.15),automatic bool (false),mode_var optional scene boolean name (true = held repeat, false = single, unset or non-boolean uses automatic),cost{entity (empty = shooter),resource (empty = free fire),amount (default 1)}} (fire.ammunition was removed and is now an error; a shot the resource cannot pay posts character.fire_blocked target=shooter other=resource; reload input posts character.reload, and reloading is a rule: character.reload -> resource.transfer), aim{fov_deg 0 or 5..150 (0 = no zoom),transition_s 0..2 (0.12),look_scale 0.05..2 (1)}, input_bindings (actions forward|back|left|right|sprint|interact|jump|crouch|fire|aim|reload; fire_mouse/aim_mouse none|left|middle|right, default none; reload default key R; gamepad RT fire, LT aim, X reload), mouse_*, reach_*, capsule_radius/height, jump_speed, gravity, max_slope_deg, step_height (a prop this tall is climbed, not pushed), mass_kg (70), push_strength_n (100; max force for shoving dynamic bodies, 0 = none), colliders (array of mesh names = include list, or {mode: list|all_static, include, exclude}; all_static makes every visible mesh without a rigid body a static collider except exclude, the view-model and the character body, include still forces names in, authored doors must be in exclude; unlisted meshes in list mode have NO physics), ground_snap, ground_accel/ground_decel (0 = instant), air_control, coyote_time_s, jump_buffer_s, crouch_height (0 = off), crouch_speed, crouch_toggle, crouch_transition_s, footstep_stride, world_center. Events: character.jumped, character.landed (value = fall speed m/s), character.crouched (value 1/0), character.footstep (value = speed). Fire ray from the steady eye vs. Jolt colliders (controller colliders, one body per object, plus scene rigid bodies): character.fire (target = shooter, other = hit object, value 1 hit / 0 miss), character.hit (target = hit object name, other = shooter, value = distance, position/normal = hit), character.aim (value 1/0), character.reload. Flat camera_distance/height/shoulder/smoothing are rejected.",
     "write", "SceneWrite", false, "any",
     "game|session",
     "game.rules|game.post_event|input.set_body_poses|paint.wet_coverage",
@@ -3629,6 +3715,23 @@ static const MethodDescriptor desc_game_set_module_enabled = {
 };
 static const MethodRegistration reg_game_set_module_enabled(desc_game_set_module_enabled);
 
+static const MethodParam params_game_state[] = {
+    {"config", "object", false, "", nullptr, nullptr, nullptr, false},
+    {"operation", "string", false, "", "status", nullptr, "string", false},
+};
+static const MethodDescriptor desc_game_state = {
+    "game.state", "game",
+    "Game state machine: title / playing / paused / won / lost with pause and restart (game.state)",
+    "operation status|get_authored|configure|set|pause|resume|restart|win|lose with config. Inert unless game_design.game_state is authored: {initial, states[], pause_freezes_simulation, restart reload_scene|reset_modules, allow_pause_in[], freeze_in[] (default paused), pause_on_escape}. status -> {configured, session_active, frozen, current, previous, time_in_state_s, lose_reason, states, can_pause, transitions, restart_pending, last_restart_kind}. configure {game_state: {...}|null} replaces the authored section (one undo entry). set {state}; pause/resume (pause only in allow_pause_in); restart: Player reload_scene queues the scene load, Studio and reset_modules do a soft reset on the next frame (Playtest snapshot restore, module playtest hooks, player teleported to spawn); win/lose {reason?}. Mutating operations need a live session (Studio Playtest or the Player). While frozen the simulation clock, NPCs, rule timers, module live ticks and the character controller stop; HUD and the rule event queue keep running. Blackboard (scene): game_state.current, game_state.previous, game_state.time_in_state, game_state.lose_reason. Rule actions: game_state.set|pause|resume|toggle_pause|restart|win|lose; events: game_state.entered, game_state.exited (target = state, other = counterpart state). Player Esc toggles pause only when a game_state section is authored.",
+    "write", "SceneWrite", false, "any",
+    "game|state",
+    "game.rules_v2|game.playtest|game.objectives",
+    nullptr, nullptr, nullptr, nullptr,
+    params_game_state, 2,
+    true
+};
+static const MethodRegistration reg_game_state(desc_game_state);
+
 static const MethodDescriptor desc_game_surface_query = {
     "game.surface_query", "game",
     nullptr,
@@ -3645,7 +3748,7 @@ static const MethodRegistration reg_game_surface_query(desc_game_surface_query);
 static const MethodDescriptor desc_game_trace = {
     "game.trace", "game",
     "Record and read a per-frame playtest trace (player pos/vel, events consumed, Rules v2 rules fired)",
-    "op start|stop|status|read (default status). start: max_frames 1..20000 (600) ring buffer, clears the old trace. read: since (cursor from the previous read, 0), limit 1..20000 (2000); returns {records[{frame,t,dt,player{pos,vel},input{virtual_active},events[{type,target,other}],rules[id],notes}],cursor,dropped,active}. dropped counts records the ring overwrote before you read them. Recorded by the game frame loop (Game::tickRuntime) in Studio Playtest and Player alike; this call never steps frames, so pair it with game.input_inject (duration_s) and wait. player.vel is the finite difference of positions; there is no grounded flag (the controller exposes none). Events are the ones the rule engine consumed: with no rules, components or timers configured the engine does not drain the queue and events stay absent. Authority: SceneWrite (start/stop change recorder state; one method name cannot split read ops).",
+    "op start|stop|status|read (default status). start: max_frames 1..20000 (600) ring buffer, clears the old trace. read: since (cursor from the previous read, 0), limit 1..20000 (2000); returns {records[{frame,t,dt,player{pos,vel},input{virtual_active},events[{type,target,other}],rules[id],rejected[{rule,reason}],notes}],cursor,dropped,active}. dropped counts records the ring overwrote before you read them. rejected lists rules whose event condition named an arriving event but did not run: reason is disabled, once_used, cooldown, state_mismatch:<state> or condition_failed:<path to the first failing leaf, e.g. all>var:scene:keys >= 1 (actual 0)>; a failed rule action appears with an empty rule and reason action_failed:<type>:<error>. game.rules_v2 status carries the always-on rejected_count and last_rejected_reason per rule. Recorded by the game frame loop (Game::tickRuntime) in Studio Playtest and Player alike; this call never steps frames, so pair it with game.input_inject (duration_s) and wait. player.vel is the finite difference of positions; there is no grounded flag (the controller exposes none). Events are the ones the rule engine consumed: with no rules, components or timers configured the engine does not drain the queue and events stay absent. Authority: SceneWrite (start/stop change recorder state; one method name cannot split read ops).",
     "write", "SceneWrite", false, "any",
     "game|trace|playtest|qa|bot|events|rules",
     nullptr,
@@ -4957,6 +5060,26 @@ static const MethodDescriptor desc_lights_set_distance_falloff = {
 };
 static const MethodRegistration reg_lights_set_distance_falloff(desc_lights_set_distance_falloff);
 
+static const MethodParam params_lights_set_influence[] = {
+    {"index", "int", true, "Light index into scene.lights", nullptr, nullptr, "number", false},
+    {"range", "float", false, "Influence range in metres, >= 0; 0 = automatic", nullptr, nullptr, "number", false},
+    {"box_enabled", "bool", false, "Confine the light to box_min..box_max (world space)", nullptr, nullptr, "bool", false},
+    {"box_min", "vec3", false, "Box minimum corner [x,y,z]", nullptr, nullptr, "vec3", false},
+    {"box_max", "vec3", false, "Box maximum corner [x,y,z]", nullptr, nullptr, "vec3", false},
+};
+static const MethodDescriptor desc_lights_set_influence = {
+    "lights.set_influence", "lights",
+    "Set a light's realtime influence range and/or world-space confinement box; returns the light as lights.get",
+    "Realtime raster viewport / Player only (the path tracer ignores it). range is metres, >= 0, 0 = automatic (lights.get influence_range_auto); lights.get influence_range_effective is what is actually used, 0 = unbounded (directional lights, or no distance falloff). Outside the sphere/box the light contributes exactly zero and its shadow redraw can be skipped (see viewport.light_relevance). A box that ends up enabled needs box_max > box_min on every axis, otherwise the call fails and NOTHING changes. All keys optional but at least one is required. Undoable.",
+    "write", "SceneWrite", false, "any",
+    "lights|set|influence|lighting|range|box|culling|performance|shadow",
+    "lights.get|viewport.light_relevance|viewport.frame_timings",
+    nullptr, nullptr, "lights.get", nullptr,
+    params_lights_set_influence, 5,
+    true
+};
+static const MethodRegistration reg_lights_set_influence(desc_lights_set_influence);
+
 static const MethodParam params_lights_set_intensity[] = {
     {"index", "int", true, "", nullptr, nullptr, "number", false},
     {"intensity", "float", true, "", nullptr, nullptr, "number", false},
@@ -4975,7 +5098,7 @@ static const MethodDescriptor desc_lights_set_intensity = {
 static const MethodRegistration reg_lights_set_intensity(desc_lights_set_intensity);
 
 static const MethodParam params_lights_set_param[] = {
-    {"param", "string", true, "Which light property to set. Not every key applies to every light type - a key the light does not have is refused, not ignored.", nullptr, "intensity|radius|width|height|spot_angle|spot_falloff", "string", false},
+    {"param", "string", true, "Which light property to set. Not every key applies to every light type - a key the light does not have is refused, not ignored.", nullptr, "intensity|radius|width|height|spot_angle|spot_falloff|influence_range", "string", false},
     {"index", "int", true, "", nullptr, nullptr, "number", false},
     {"value", "float", true, "", nullptr, nullptr, "number", false},
 };
@@ -5159,7 +5282,7 @@ static const MethodDescriptor desc_material_of_object = {
 static const MethodRegistration reg_material_of_object(desc_material_of_object);
 
 static const MethodParam params_material_set[] = {
-    {"param", "string", true, "Which Principled BSDF property to set. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
+    {"param", "string", true, "Which Principled BSDF property to set. micro_detail_strength [0,1], micro_detail_scale [0.1,10]. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|micro_detail_scale|micro_detail_strength|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
     {"object_name", "string", true, "", nullptr, nullptr, "string", false},
     {"value", "float", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -5177,7 +5300,7 @@ static const MethodDescriptor desc_material_set = {
 static const MethodRegistration reg_material_set(desc_material_set);
 
 static const MethodParam params_material_set_param[] = {
-    {"param", "string", true, "Which Principled BSDF property to set. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
+    {"param", "string", true, "Which Principled BSDF property to set. micro_detail_strength [0,1], micro_detail_scale [0.1,10]. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|micro_detail_scale|micro_detail_strength|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
     {"material_name", "string", true, "", nullptr, nullptr, "string", false},
     {"value", "float", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -7674,6 +7797,9 @@ static const MethodParam params_physics_add_body[] = {
     {"motion_type", "string", false, "dynamic, kinematic or static", "dynamic", nullptr, "string", false},
     {"mass", "float", false, "Mass in kilograms", "1.0", nullptr, "number", false},
     {"shape", "string", false, "Collision shape, e.g. box, sphere, mesh", "box", nullptr, "string", false},
+    {"collider_fit", "string", false, "auto (default): box/sphere/capsule fitted to the mesh rest-pose bounds in the object's own axes; manual: use collider_center and collider_half_extents", "auto", nullptr, "string", false},
+    {"collider_center", "vec3", false, "Manual fit centre [x,y,z] in object space", nullptr, nullptr, "vec3", false},
+    {"collider_half_extents", "vec3", false, "Manual fit half extents [x,y,z] in object space, all > 0", nullptr, nullptr, "vec3", false},
     {"render_writeback", "string", false, "", "bake", nullptr, "string", false},
 };
 static const MethodDescriptor desc_physics_add_body = {
@@ -7684,7 +7810,7 @@ static const MethodDescriptor desc_physics_add_body = {
     "physics|add|body|simulation|rigid|collision|gravity|mass",
     "physics.set_gravity|physics.get_body|physics.step",
     nullptr, nullptr, nullptr, nullptr,
-    params_physics_add_body, 6,
+    params_physics_add_body, 9,
     true
 };
 static const MethodRegistration reg_physics_add_body(desc_physics_add_body);
@@ -8004,10 +8130,10 @@ static const MethodParam params_physics_get_body[] = {
 };
 static const MethodDescriptor desc_physics_get_body = {
     "physics.get_body", "physics",
-    "Return a rigid body's mass, damping, friction, restitution and motion type",
-    nullptr,
+    "Return a rigid body's mass, damping, friction, restitution, motion type and collider fit",
+    "collider_fit/collider_center/collider_half_extents are the authored values (object space). resolved_center, resolved_half_extents and resolved_aabb_min/max are what the engine builds right now in world space (oriented box, plus its world AABB), whichever fit mode is active: compare resolved_aabb against the mesh bounds to verify a fit.",
     "read", "Read", false, "any",
-    "physics|get|body|simulation|rigid",
+    "physics|get|body|simulation|rigid|collider|bounds",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
     params_physics_get_body, 1,
@@ -8146,6 +8272,25 @@ static const MethodDescriptor desc_physics_reset = {
     true
 };
 static const MethodRegistration reg_physics_reset(desc_physics_reset);
+
+static const MethodParam params_physics_set_collider_fit[] = {
+    {"object", "string", true, "", nullptr, nullptr, "string", false},
+    {"collider_center", "vec3", false, "", nullptr, nullptr, "vec3", false},
+    {"collider_fit", "string", false, "", "auto", nullptr, "string", false},
+    {"collider_half_extents", "vec3", false, "", nullptr, nullptr, "vec3", false},
+};
+static const MethodDescriptor desc_physics_set_collider_fit = {
+    "physics.set_collider_fit", "physics",
+    "Switch a rigid body's collider between the automatic rest-pose fit and a manual box/sphere/capsule",
+    "auto fits the mesh rest pose (P_orig, never the skinned pose) in the object's own axes with the box on the bounds centre. manual uses collider_center / collider_half_extents in object space, scaled by the object's transform. Rebuilds the body, so a one-shot runtime state is reset. Returns the same collider block as physics.get_body.",
+    "write", "SceneWrite", false, "any",
+    "physics|set|collider|fit|simulation|rigid|bounds",
+    "physics.get_body|physics.add_body",
+    nullptr, nullptr, nullptr, nullptr,
+    params_physics_set_collider_fit, 4,
+    true
+};
+static const MethodRegistration reg_physics_set_collider_fit(desc_physics_set_collider_fit);
 
 static const MethodParam params_physics_set_constraint_motor[] = {
     {"id", "string", true, "Constraint id", nullptr, nullptr, nullptr, false},
@@ -11376,13 +11521,45 @@ static const MethodDescriptor desc_scatter_fill = {
 };
 static const MethodRegistration reg_scatter_fill(desc_scatter_fill);
 
+static const MethodParam params_scatter_get_lod[] = {
+    {"group", "string", true, "Scatter group id or name", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_scatter_get_lod = {
+    "scatter.get_lod", "scatter",
+    "Return a scatter group's LOD chain settings (authored and effective thresholds, keep fractions)",
+    "Thresholds are projected bounding-sphere DIAMETERS in pixels of the viewport height: below lod1_px an instance draws the component-thinned LOD1, below lod2_px LOD2, below proxy_px the cross-ribbon card. effective_* is what the GPU applies (mode auto = defaults, proxy card only for wind foliage; off = source mesh everywhere). Independent of viewport.set_quality, which only drives the triangle-target budget. Which sources actually got LOD meshes (and why not) is in the log lines tagged [ScatterLod]; the visible result is viewport.frame_telemetry lod_triangles/lod_instances.",
+    "read", "Read", false, "any",
+    "scatter|get|lod|foliage|performance",
+    "scatter.set_lod|viewport.frame_telemetry|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    params_scatter_get_lod, 1,
+    true
+};
+static const MethodRegistration reg_scatter_get_lod(desc_scatter_get_lod);
+
+static const MethodParam params_scatter_get_shadow[] = {
+    {"group", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_scatter_get_shadow = {
+    "scatter.get_shadow", "scatter",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "scatter|get|shadow",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_scatter_get_shadow, 1,
+    false
+};
+static const MethodRegistration reg_scatter_get_shadow(desc_scatter_get_shadow);
+
 static const MethodParam params_scatter_get_wind[] = {
     {"group", "string", true, "Scatter group id or name", nullptr, nullptr, "string", false},
 };
 static const MethodDescriptor desc_scatter_get_wind = {
     "scatter.get_wind", "scatter",
     "Return a scatter group's wind animation settings and the wind it actually runs with",
-    "With inherit_atmosphere the direction is the climate's and speed/strength are the group's RESPONSE at reference_wind_mps (sway speed x v/v_ref, bend x (v/v_ref)^2); effective_* is what the animation uses. A calm world leaves an inheriting group still. wind_source says 'atmosphere' or 'local'.",
+    "With inherit_atmosphere the direction is the climate's and speed/strength are the group's RESPONSE at reference_wind_mps (sway speed x v/v_ref, bend x (v/v_ref)^2); effective_* is what the animation uses. A calm world leaves an inheriting group still. wind_source says 'atmosphere' or 'local'. local_shadow_invalidation is the RESOLVED local-light shadow cache policy (auto|rigid|static); local_shadow_invalidation_source says whether it was 'authored' or the wind 'default' (wind foliage -> rigid).",
     "read", "Read", false, "any",
     "scatter|get|wind|foliage|atmosphere",
     "scatter.set_wind|world.set_climate",
@@ -11418,6 +11595,29 @@ static const MethodDescriptor desc_scatter_list_groups = {
 };
 static const MethodRegistration reg_scatter_list_groups(desc_scatter_list_groups);
 
+static const MethodParam params_scatter_set_lod[] = {
+    {"group", "string", true, "Scatter group id or name, or '*' for all", nullptr, nullptr, "string", false},
+    {"mode", "string", false, "auto | custom | off", nullptr, nullptr, "string", false},
+    {"lod1_px", "float", false, "LOD1 below this projected diameter in px (custom; default 160; 0 = off)", nullptr, nullptr, "number", false},
+    {"lod2_px", "float", false, "LOD2 below this projected diameter in px (custom; default 64; 0 = off)", nullptr, nullptr, "number", false},
+    {"proxy_px", "float", false, "Proxy card below this projected diameter in px (custom; default 16; 0 = off)", nullptr, nullptr, "number", false},
+    {"lod1_keep", "float", false, "Area fraction kept in LOD1, (0,1) (custom; default 0.5; rebuilds meshes)", nullptr, nullptr, "number", false},
+    {"lod2_keep", "float", false, "Area fraction kept in LOD2, (0,1) (custom; default 0.2; rebuilds meshes)", nullptr, nullptr, "number", false},
+    {"cull_px", "float", false, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_scatter_set_lod = {
+    "scatter.set_lod", "scatter",
+    "Set a scatter group's LOD chain (mode auto|custom|off, lod1_px, lod2_px, proxy_px, lod1_keep, lod2_keep); group '*' = every non-transient group",
+    "Partial update; a rejected call changes nothing. Pixel values apply in mode custom only and are projected bounding-sphere diameters (0 = level off). Threshold/mode edits take effect next frame (cull bindings rebuild). lod1_keep/lod2_keep are the share of the thinnable components' AREA kept and are baked into the LOD meshes, so changing them rebuilds the raster geometry. A/B: set_lod group='*' mode='off' vs 'auto', then read viewport.frame_telemetry visible_triangles/lod_triangles and viewport.frame_timings. Returns changed_groups.",
+    "write", "SceneWrite", false, "any",
+    "scatter|set|lod|foliage|performance",
+    "scatter.get_lod|viewport.frame_telemetry",
+    nullptr, nullptr, "scatter.get_lod", nullptr,
+    params_scatter_set_lod, 8,
+    true
+};
+static const MethodRegistration reg_scatter_set_lod(desc_scatter_set_lod);
+
 static const MethodParam params_scatter_set_settings[] = {
     {"group", "string", true, "Scatter group id or name", nullptr, nullptr, "string", false},
     {"target_count", "int", false, "How many instances to aim for on the next fill", nullptr, nullptr, "number", false},
@@ -11447,8 +11647,31 @@ static const MethodDescriptor desc_scatter_set_settings = {
 };
 static const MethodRegistration reg_scatter_set_settings(desc_scatter_set_settings);
 
+static const MethodParam params_scatter_set_shadow[] = {
+    {"group", "string", true, "", nullptr, nullptr, "string", false},
+    {"distance_m", "float", false, "", nullptr, nullptr, "number", false},
+    {"lod_bias", "int", false, "", nullptr, nullptr, "number", false},
+    {"mode", "string", false, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_scatter_set_shadow = {
+    "scatter.set_shadow", "scatter",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "scatter|set|shadow",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_scatter_set_shadow, 4,
+    false
+};
+static const MethodRegistration reg_scatter_set_shadow(desc_scatter_set_shadow);
+
 static const MethodParam params_scatter_set_wind[] = {
     {"group", "string", true, "Scatter group id or name", nullptr, nullptr, "string", false},
+    {"local_shadow_invalidation", "string", false, "Local-light shadow cache policy: auto | rigid | static", nullptr, nullptr, "string", false},
+    {"lod_distance", "float", false, "Wind LOD distance in metres (default 35; 0 disables)", nullptr, nullptr, "number", false},
+    {"lod_fade", "float", false, "Fade band in metres beyond lod_distance (default 10)", nullptr, nullptr, "number", false},
+    {"lod_min_screen_size", "float", false, "Minimum projected height as fraction of screen height, 0..1 (default 0.01; 0 disables)", nullptr, nullptr, "number", false},
     {"direction", "vec3", false, "", nullptr, nullptr, "vec3", false},
     {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
     {"inherit_atmosphere", "bool", false, "", nullptr, nullptr, "bool", false},
@@ -11459,13 +11682,13 @@ static const MethodParam params_scatter_set_wind[] = {
 };
 static const MethodDescriptor desc_scatter_set_wind = {
     "scatter.set_wind", "scatter",
-    "Set a scatter group's wind animation (enabled, inherit_atmosphere, speed, strength, turbulence, wave_size, direction)",
-    "Partial update: omitted keys are left alone; a rejected call changes nothing. Disabling wind restores the rest pose. direction uses its horizontal (x/z) part and is ignored while inherit_atmosphere is on.",
+    "Set a scatter group's wind animation (enabled, inherit_atmosphere, speed, strength, turbulence, wave_size, direction) its wind LOD (lod_distance, lod_fade, lod_min_screen_size) and its local-light shadow cache policy (local_shadow_invalidation)",
+    "Partial update: omitted keys are left alone; a rejected call changes nothing. Disabling wind restores the rest pose. direction uses its horizontal (x/z) part and is ignored while inherit_atmosphere is on. local_shadow_invalidation (Unreal-style shadow cache invalidation, point/spot/area faces only; the sun cascades ignore it): 'auto' = any animated content redraws cached faces; 'rigid' = only a change of the object's placement does (wind sway does not); 'static' = never forces a redraw. Never authored: wind-enabled groups resolve to 'rigid', others to 'auto'; get_wind reports the resolved value and local_shadow_invalidation_source ('default'|'authored'). Verify with viewport.frame_timings shadow_lights[].dirty_faces/cached_faces/invalidated_by. Wind LOD: plants farther than lod_distance (m) fade to rest over lod_fade (m), and plants smaller than lod_min_screen_size (fraction of screen height) do too; a rested gated plant is no longer rewritten, so it stops invalidating shadow caches. Distance/size only, never the frustum, so turning the camera cannot pop. 0 disables that gate. Verify with perf.list foliage_wind.plants_animated/plants_skipped/plants_written (counts stored in the ms slot).",
     "write", "SceneWrite", false, "any",
-    "scatter|set|wind|foliage|atmosphere",
-    "scatter.get_wind",
-    nullptr, nullptr, nullptr, nullptr,
-    params_scatter_set_wind, 8,
+    "scatter|set|wind|foliage|atmosphere|shadow",
+    "scatter.get_wind|viewport.frame_timings",
+    nullptr, nullptr, "scatter.get_wind", nullptr,
+    params_scatter_set_wind, 12,
     true
 };
 static const MethodRegistration reg_scatter_set_wind(desc_scatter_set_wind);
@@ -14220,6 +14443,29 @@ static const MethodDescriptor desc_viewport_capture = {
 };
 static const MethodRegistration reg_viewport_capture(desc_viewport_capture);
 
+static const MethodParam params_viewport_configure_streaming[] = {
+    {"cell_size_m", "float", false, "", nullptr, nullptr, "number", false},
+    {"coarse_radius_m", "float", false, "", nullptr, nullptr, "number", false},
+    {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"evict_radius_m", "float", false, "", nullptr, nullptr, "number", false},
+    {"fine_radius_m", "float", false, "", nullptr, nullptr, "number", false},
+    {"forward_bias_m", "float", false, "", nullptr, nullptr, "number", false},
+    {"ram_budget_mb", "int", false, "", nullptr, nullptr, "number", false},
+    {"vram_budget_mb", "int", false, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_viewport_configure_streaming = {
+    "viewport.configure_streaming", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|configure|streaming",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_configure_streaming, 8,
+    false
+};
+static const MethodRegistration reg_viewport_configure_streaming(desc_viewport_configure_streaming);
+
 static const MethodDescriptor desc_viewport_device_recovery_status = {
     "viewport.device_recovery_status", "viewport",
     "Whether the Vulkan viewport came back after a TDR, and why it has not yet.",
@@ -14323,6 +14569,90 @@ static const MethodDescriptor desc_viewport_get_screenshot = {
     true
 };
 static const MethodRegistration reg_viewport_get_screenshot(desc_viewport_get_screenshot);
+
+static const MethodDescriptor desc_viewport_gpu_wind = {
+    "viewport.gpu_wind", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|gpu|wind",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_gpu_wind(desc_viewport_gpu_wind);
+
+static const MethodDescriptor desc_viewport_hiz_occlusion = {
+    "viewport.hiz_occlusion", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|hiz|occlusion",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_hiz_occlusion(desc_viewport_hiz_occlusion);
+
+static const MethodDescriptor desc_viewport_light_relevance = {
+    "viewport.light_relevance", "viewport",
+    "Per-light visible-relevance mask of the raster viewport (which lights some visible pixel is inside)",
+    "gpu_index is the position among scene lights with visible == true, in scene order, capped at 32 (the order the viewport backend uploads them); a hidden light has no entry. 'relevant' is hysteresis-filtered (relevant if seen in any of the last hold_readbacks readbacks) and is what the shadow pass uses; 'seen_last' is the raw bit of the newest completed readback. The mask is ~2 frames old. known=false means no readback yet, the light set changed, or the active path records no mask: every light then counts as relevant -- that is NOT a measurement of 'all relevant'. Produce raster frames (drive the camera) before reading.",
+    "render", "Render", false, "known, last_mask, relevant_mask, light_count, readbacks, hold_readbacks, lights[]",
+    "viewport|light|relevance|lighting|influence|shadow|culling|measure",
+    "lights.set_influence|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_viewport_light_relevance(desc_viewport_light_relevance);
+
+static const MethodDescriptor desc_viewport_mega_buffer_stats = {
+    "viewport.mega_buffer_stats", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|mega|buffer|stats",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_mega_buffer_stats(desc_viewport_mega_buffer_stats);
+
+static const MethodParam params_viewport_mega_buffer_upload[] = {
+    {"object", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_viewport_mega_buffer_upload = {
+    "viewport.mega_buffer_upload", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|mega|buffer|upload",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_mega_buffer_upload, 1,
+    false
+};
+static const MethodRegistration reg_viewport_mega_buffer_upload(desc_viewport_mega_buffer_upload);
+
+static const MethodParam params_viewport_meshlet_stats[] = {
+    {"object", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_viewport_meshlet_stats = {
+    "viewport.meshlet_stats", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|meshlet|stats",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_meshlet_stats, 1,
+    false
+};
+static const MethodRegistration reg_viewport_meshlet_stats(desc_viewport_meshlet_stats);
 
 static const MethodDescriptor desc_viewport_preview_lighting = {
     "viewport.preview_lighting", "viewport",
@@ -14500,6 +14830,38 @@ static const MethodDescriptor desc_viewport_set_gizmo_occlusion = {
     true
 };
 static const MethodRegistration reg_viewport_set_gizmo_occlusion(desc_viewport_set_gizmo_occlusion);
+
+static const MethodParam params_viewport_set_gpu_wind[] = {
+    {"enabled", "bool", true, "", nullptr, nullptr, "bool", false},
+};
+static const MethodDescriptor desc_viewport_set_gpu_wind = {
+    "viewport.set_gpu_wind", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|set|gpu|wind",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_gpu_wind, 1,
+    false
+};
+static const MethodRegistration reg_viewport_set_gpu_wind(desc_viewport_set_gpu_wind);
+
+static const MethodParam params_viewport_set_hiz_occlusion[] = {
+    {"enabled", "bool", true, "", nullptr, nullptr, "bool", false},
+};
+static const MethodDescriptor desc_viewport_set_hiz_occlusion = {
+    "viewport.set_hiz_occlusion", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|set|hiz|occlusion",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_hiz_occlusion, 1,
+    false
+};
+static const MethodRegistration reg_viewport_set_hiz_occlusion(desc_viewport_set_hiz_occlusion);
 
 static const MethodParam params_viewport_set_presentation_tier[] = {
     {"tier", "string", true, "", nullptr, "automatic|fast_raster|hybrid_rayfusion_rt|full_vulkan_rt", "string", true},
@@ -14689,6 +15051,19 @@ static const MethodDescriptor desc_viewport_status = {
     true
 };
 static const MethodRegistration reg_viewport_status(desc_viewport_status);
+
+static const MethodDescriptor desc_viewport_streaming_status = {
+    "viewport.streaming_status", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|streaming|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_streaming_status(desc_viewport_streaming_status);
 
 static const MethodDescriptor desc_viewport_taa = {
     "viewport.taa", "viewport",

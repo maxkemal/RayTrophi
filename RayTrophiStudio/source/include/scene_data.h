@@ -63,6 +63,7 @@ inline std::atomic<int> g_active_sdf_bakes{0};
 #include "globals.h"
 #include "SurfaceMeshCache.h"
 #include "PerfProfile.h"
+#include "Physics/ColliderPerf.h"
 #include "HittableInstance.h"
 #include "ColliderMeshBVH.h"
 #include "KinematicColliderSource.h"
@@ -176,6 +177,15 @@ struct SceneData {
     // step. On a high-poly mesh_sdf collider that was a steady ~8 ms/step
     // inside sim.fluid.voxelize_colliders even with the voxel cache hitting.
     mutable std::unordered_map<std::string, RayTrophiSim::ParticleColliderOBB> sim_obb_memo_;
+    // Surface-cache entries built from a flat mesh's REST pose (P_orig x final
+    // matrix). For these the world surface is a pure function of the mesh's final
+    // matrix, so a rigid move only re-poses it: resolveObjectOBBForSimulation
+    // carries its memo across with the matrix delta instead of rebuilding.
+    struct SurfaceCacheRestBuild {
+        std::weak_ptr<TriangleMesh> mesh;
+        Matrix4x4 final_matrix;
+    };
+    mutable std::unordered_map<std::string, SurfaceCacheRestBuild> surface_cache_rest_build_;
     struct SimulationLocalBounds {
         Vec3 min = Vec3(0.0f);
         Vec3 max = Vec3(0.0f);
@@ -1269,6 +1279,142 @@ struct SceneData {
         }
     }
 
+    // Builds a body pose + half extents from an OBJECT-SPACE box (centre + half
+    // extents) and the object's world matrix. The pose keeps only the rotation
+    // of the matrix (columns normalised); the matrix scale is folded into the
+    // half extents / centre so the result is a rigid frame Jolt can consume.
+    static bool objectSpaceBoxToWorld(const Matrix4x4& object_to_world,
+                                      const Vec3& local_center,
+                                      const Vec3& local_half,
+                                      Matrix4x4& out_pose,
+                                      Vec3& out_half) {
+        Vec3 axis[3];
+        float scale[3];
+        for (int c = 0; c < 3; ++c) {
+            const Vec3 col(object_to_world.m[0][c], object_to_world.m[1][c], object_to_world.m[2][c]);
+            scale[c] = col.length();
+            if (!(scale[c] > 1e-8f)) return false;
+            axis[c] = col * (1.0f / scale[c]);
+        }
+        const Vec3 center_world = object_to_world.transform_point(local_center);
+        out_pose = Matrix4x4::identity();
+        for (int c = 0; c < 3; ++c) {
+            out_pose.m[0][c] = axis[c].x;
+            out_pose.m[1][c] = axis[c].y;
+            out_pose.m[2][c] = axis[c].z;
+        }
+        out_pose.m[0][3] = center_world.x;
+        out_pose.m[1][3] = center_world.y;
+        out_pose.m[2][3] = center_world.z;
+        out_half = Vec3(std::fabs(local_half.x) * scale[0],
+                        std::fabs(local_half.y) * scale[1],
+                        std::fabs(local_half.z) * scale[2]);
+        return true;
+    }
+
+    // ★ Rest-pose, object-axis-aligned fit for a flat (SoA) mesh.
+    //
+    // The old auto fit (resolveObjectOBBForSimulation) derives its box frame
+    // from the FIRST non-degenerate triangle's normal. That frame has nothing to
+    // do with the object's axes: on an asymmetric imported mesh (a skinned robot,
+    // arms out) it is an arbitrary tilt, and an OBB tilted around an asymmetric
+    // shape is strictly larger than the bounds and offset from them. Measured on
+    // the Son Sinyal sentry: rest bounds y -0.019..1.475 became a world AABB of
+    // y -0.25..1.5. This path takes the bounds straight from P_orig (the rest
+    // pose, never the skinned/animated P) in the object's own axes.
+    bool resolveRestPoseBoxForRigidBody(const std::string& node_name,
+                                        Matrix4x4& out_pose,
+                                        Vec3& out_half) const {
+        bool flat = false;
+        for (const auto& obj : world.objects) {
+            auto tm = std::dynamic_pointer_cast<TriangleMesh>(obj);
+            if (tm && tm->nodeName == node_name && tm->geometry) { flat = true; break; }
+        }
+        if (!flat) return false;
+        RayTrophiSim::ParticleColliderOBB bounds;
+        if (!resolveLightweightObjectOBBForSimulation(node_name, bounds)) return false;
+        const Vec3 mn = bounds.local_bounds_min;
+        const Vec3 mx = bounds.local_bounds_max;
+        return objectSpaceBoxToWorld(bounds.local_to_world, (mn + mx) * 0.5f,
+                                     (mx - mn) * 0.5f, out_pose, out_half);
+    }
+
+    // Manual collider: exactly rb.collider_center / collider_half_extents in the
+    // object's local space.
+    bool resolveManualColliderForRigidBody(const RayTrophiSim::RigidBodyObject& rb,
+                                           Matrix4x4& out_pose,
+                                           Vec3& out_half) const {
+        Matrix4x4 object_to_world;
+        if (!resolveObjectTransformForSimulation(rb.source_name, object_to_world, false)) return false;
+        return objectSpaceBoxToWorld(object_to_world, rb.collider_center,
+                                     rb.collider_half_extents, out_pose, out_half);
+    }
+
+    // Full shape resolution used by the Jolt resolver and by rest capture:
+    // authored collider > manual fit > rest-pose fit (flat mesh) > legacy OBB.
+    bool resolveRigidBodyShapeForSimulation(const RayTrophiSim::RigidBodyObject& rb,
+                                            Matrix4x4& out_box_pose,
+                                            Vec3& out_half,
+                                            RayTrophiSim::RigidBodyShape& out_shape) const {
+        const float kMinHalf = 0.025f;
+        if (rb.collider_fit_manual && rb.shape != RayTrophiSim::RigidBodyShape::Mesh) {
+            if (!resolveManualColliderForRigidBody(rb, out_box_pose, out_half)) return false;
+            out_shape = rb.shape;
+            out_half.x = std::max(out_half.x, kMinHalf);
+            out_half.y = std::max(out_half.y, kMinHalf);
+            out_half.z = std::max(out_half.z, kMinHalf);
+            return true;
+        }
+        if (resolveRigidBodyColliderShape(rb, out_box_pose, out_half, out_shape)) {
+            // Authored ObjectOBB box: swap the first-triangle frame for the
+            // rest-pose, object-axis fit when the source is a flat mesh.
+            const auto* collider = findAuthoredColliderForRigidBody(rb);
+            if (collider &&
+                collider->source_mode == RayTrophiSim::ParticleColliderSourceMode::ObjectOBB &&
+                out_shape == RayTrophiSim::RigidBodyShape::Box) {
+                Matrix4x4 pose;
+                Vec3 half;
+                if (resolveRestPoseBoxForRigidBody(collider->source_name, pose, half)) {
+                    out_box_pose = pose;
+                    out_half = Vec3(std::max(half.x, kMinHalf), std::max(half.y, kMinHalf),
+                                    std::max(half.z, kMinHalf));
+                }
+            }
+            return true;
+        }
+        if (rb.shape != RayTrophiSim::RigidBodyShape::Mesh) {
+            Matrix4x4 pose;
+            Vec3 half;
+            if (resolveRestPoseBoxForRigidBody(rb.source_name, pose, half)) {
+                out_shape = rb.shape;
+                out_box_pose = pose;
+                out_half = Vec3(std::max(half.x, kMinHalf), std::max(half.y, kMinHalf),
+                                std::max(half.z, kMinHalf));
+                return true;
+            }
+        }
+
+        RayTrophiSim::ParticleColliderOBB obb;
+        if (!resolveObjectOBBForSimulation(rb.source_name, obb)) return false;
+        out_shape = rb.shape;
+        const Vec3 mn = obb.local_bounds_min;
+        const Vec3 mx = obb.local_bounds_max;
+        out_half = (mx - mn) * 0.5f;
+        // Clamp thin axes: a flat ground plane has ~0 thickness, which would make a
+        // degenerate 2D box the rigid body tunnels through.
+        out_half.x = std::max(out_half.x, kMinHalf);
+        out_half.y = std::max(out_half.y, kMinHalf);
+        out_half.z = std::max(out_half.z, kMinHalf);
+        // POINT transform (include centroid translation); see the note in
+        // resolveRigidBodyColliderShape.
+        const Vec3 center_world = obb.local_to_world.transform_point((mn + mx) * 0.5f);
+        out_box_pose = obb.local_to_world;
+        out_box_pose.m[0][3] = center_world.x;
+        out_box_pose.m[1][3] = center_world.y;
+        out_box_pose.m[2][3] = center_world.z;
+        return true;
+    }
+
     bool captureRigidBodyRestPose(RayTrophiSim::RigidBodyObject& rb) {
         if (rb.source_name.empty()) return false;
 
@@ -1296,11 +1442,7 @@ struct SceneData {
         Matrix4x4 body_pose = Matrix4x4::identity();
         Vec3 half;
         RayTrophiSim::RigidBodyShape resolved_shape = rb.shape;
-        if (!resolveRigidBodyColliderShape(rb, body_pose, half, resolved_shape)) {
-            RayTrophiSim::ParticleColliderOBB obb;
-            if (!resolveObjectOBBForSimulation(rb.source_name, obb)) return false;
-            half = (obb.local_bounds_max - obb.local_bounds_min) * 0.5f;
-        }
+        if (!resolveRigidBodyShapeForSimulation(rb, body_pose, half, resolved_shape)) return false;
         const float kMinHalf = 0.025f;
         half.x = std::max(half.x, kMinHalf);
         half.y = std::max(half.y, kMinHalf);
@@ -1343,35 +1485,7 @@ struct SceneData {
                        Matrix4x4& out_box_pose,
                        Vec3& out_half,
                        RayTrophiSim::RigidBodyShape& out_shape) -> bool {
-                    if (resolveRigidBodyColliderShape(rb, out_box_pose, out_half, out_shape)) {
-                        return true;
-                    }
-
-                    RayTrophiSim::ParticleColliderOBB obb;
-                    const std::string& node = rb.source_name;
-                    if (!resolveObjectOBBForSimulation(node, obb)) return false;
-                    out_shape = rb.shape;
-                    const Vec3 mn = obb.local_bounds_min;
-                    const Vec3 mx = obb.local_bounds_max;
-                    out_half = (mx - mn) * 0.5f;
-                    // Clamp thin axes: a flat ground plane has ~0 thickness, which
-                    // would make a degenerate 2D box the rigid body tunnels through.
-                    // A solid slab (min 2.5cm half-thickness) blocks reliably.
-                    const float kMinHalf = 0.025f;
-                    out_half.x = std::max(out_half.x, kMinHalf);
-                    out_half.y = std::max(out_half.y, kMinHalf);
-                    out_half.z = std::max(out_half.z, kMinHalf);
-                    const Vec3 c_local = (mn + mx) * 0.5f;
-                    // POINT transform (include centroid translation). operator* is a
-                    // vector transform that DROPS translation, which put the box
-                    // centre at ~world origin → the body swung around the origin as
-                    // soon as it rotated (rotated source "jumped to -Y" then rose).
-                    const Vec3 center_world = obb.local_to_world.transform_point(c_local);
-                    out_box_pose = obb.local_to_world;  // keep orthonormal rotation columns
-                    out_box_pose.m[0][3] = center_world.x;
-                    out_box_pose.m[1][3] = center_world.y;
-                    out_box_pose.m[2][3] = center_world.z;
-                    return true;
+                    return resolveRigidBodyShapeForSimulation(rb, out_box_pose, out_half, out_shape);
                 });
 
             rigid_body_system->setPivotGetter(
@@ -8969,6 +9083,9 @@ public:
         if (node_name.empty() || isEditorPendingDeleteObjectName(node_name)) {
             return false;
         }
+        if (ColliderPerf::liveFlatMesh(world.objects, node_name)) {
+            return true;
+        }
         for (const auto& obj : world.objects) {
             if (auto tri = std::dynamic_pointer_cast<Triangle>(obj)) {
                 if (tri->getNodeName() == node_name) return true;
@@ -8977,7 +9094,10 @@ public:
                 // Without this gate the whole collider/OBB/surface-cache resolution returned null for
                 // a flat mesh, so a flat STATIC body's collision shape was never built and cloth /
                 // particles / rigid bodies fell straight through it (collision "didn't see" flat).
-                if (tm->nodeName == node_name) return true;
+                if (tm->nodeName == node_name) {
+                    ColliderPerf::slotHint(node_name) = &obj - world.objects.data();
+                    return true;
+                }
             }
         }
         return false;
@@ -9108,16 +9228,20 @@ public:
     }
 
     void invalidateSurfaceMeshCache(const std::string& node_name = std::string()) const {
+        ColliderPerf::count(node_name, node_name.empty() ? "sim.collider.invalidate_all"
+                                                        : "sim.collider.invalidate_node");
         if (node_name.empty()) {
             surface_mesh_cache.clear();
             surface_cache_source_matrix_.clear();
             sim_obb_memo_.clear();
+            surface_cache_rest_build_.clear();
             simulation_local_bounds_.clear();
             last_sim_pose_applied_.clear();  // drop stale sim-pose memo on full reset/reload
         } else {
             surface_mesh_cache.erase(node_name);
             surface_cache_source_matrix_.erase(node_name);
             sim_obb_memo_.erase(node_name);
+            surface_cache_rest_build_.erase(node_name);
             simulation_local_bounds_.erase(node_name);
             last_sim_pose_applied_.erase(node_name);
         }
@@ -9212,6 +9336,7 @@ public:
         if (refresh) {
             const uint64_t gen = g_scene_geometry_generation.load(std::memory_order_acquire);
             if (gen != surface_cache_epoch_gen_) {
+                ColliderPerf::count(node_name, "sim.collider.epoch_change");
                 surface_cache_epoch_gen_ = gen;
                 surface_cache_epoch_done_.clear();
             }
@@ -9228,7 +9353,11 @@ public:
                     simSourceMatrixEqual(live_matrix, built_from->second)) {
                     return &existing->second; // already rebuilt this epoch, same pose
                 }
+                ColliderPerf::count(node_name, "sim.collider.pose_or_handle_miss");
                 surface_cache_epoch_done_.erase(node_name);
+            } else {
+                ColliderPerf::count(node_name, existing == surface_mesh_cache.end()
+                    ? "sim.collider.entry_missing" : "sim.collider.epoch_or_pose_refresh");
             }
         }
 
@@ -9247,6 +9376,7 @@ public:
         // the old triangles is stale.
         RTPERF_FRAME_SCOPE("sim.collider.surface_cache_rebuild");
         sim_obb_memo_.erase(node_name);
+        surface_cache_rest_build_.erase(node_name);
         std::vector<std::shared_ptr<Triangle>> triangles;
         for (const auto& obj : world.objects) {
             auto tri = std::dynamic_pointer_cast<Triangle>(obj);
@@ -9284,6 +9414,7 @@ public:
                     const std::size_t vertex_count = g->get_vertex_count();
                     transformed_positions.resize(vertex_count);
                     const Matrix4x4 final_transform = tm->transform->getFinal();
+                    surface_cache_rest_build_[node_name] = SurfaceCacheRestBuild{tm, final_transform};
                     for (std::size_t i = 0; i < vertex_count; ++i) {
                         transformed_positions[i] =
                             final_transform.transform_point(P_orig[i]);
@@ -9300,6 +9431,7 @@ public:
         }
 
         if (triangles.empty()) {
+            ColliderPerf::count(node_name, "sim.collider.source_missing");
             surface_mesh_cache.erase(node_name);
             return nullptr;
         }
@@ -9563,6 +9695,40 @@ public:
     bool resolveObjectOBBForSimulation(const std::string& node_name,
                                        RayTrophiSim::ParticleColliderOBB& out_obb) const {
         RTPERF_FRAME_SCOPE("sim.collider.obb_resolve");
+        // Rigid re-pose of a rest-built flat mesh: the box derived below is
+        // equivariant under a rigid motion (frame from the first triangle,
+        // centroid, extents in that frame), so the memo moved by the matrix delta
+        // IS the box a rebuild would produce, without re-transforming every vertex.
+        // Moving NPCs rebuilt their 35k-triangle surface every tick here (Son
+        // Sinyal: ~2 ms/tick for two sentries). This does not read live vertices
+        // through the transform handle (see the regression guard below): the
+        // cache this memo came from was itself defined as P_orig x final matrix.
+        if (auto memo = sim_obb_memo_.find(node_name); memo != sim_obb_memo_.end()) {
+            const auto rest = surface_cache_rest_build_.find(node_name);
+            const uint64_t gen = g_scene_geometry_generation.load(std::memory_order_acquire);
+            if (rest != surface_cache_rest_build_.end() && gen == surface_cache_epoch_gen_ &&
+                surface_cache_epoch_done_.count(node_name) > 0) {
+                if (const auto mesh = rest->second.mesh.lock(); mesh && mesh->transform) {
+                    const Matrix4x4 live = mesh->transform->getFinal();
+                    const Matrix4x4 delta = live * rest->second.final_matrix.inverse();
+                    bool rigid = std::fabs(delta.m[3][0]) < 1e-5f && std::fabs(delta.m[3][1]) < 1e-5f &&
+                                 std::fabs(delta.m[3][2]) < 1e-5f && std::fabs(delta.m[3][3] - 1.0f) < 1e-5f;
+                    for (int a = 0; rigid && a < 3; ++a) {
+                        for (int b = a; rigid && b < 3; ++b) {
+                            const float d = delta.m[0][a] * delta.m[0][b] + delta.m[1][a] * delta.m[1][b] +
+                                            delta.m[2][a] * delta.m[2][b];
+                            rigid = std::fabs(d - (a == b ? 1.0f : 0.0f)) < 1e-4f;
+                        }
+                    }
+                    if (rigid) {
+                        ColliderPerf::count(node_name, "sim.collider.obb_rigid_reuse");
+                        out_obb = memo->second;
+                        out_obb.local_to_world = delta * memo->second.local_to_world;
+                        return true;
+                    }
+                }
+            }
+        }
         const auto* surface_cache = getSurfaceMeshCacheForObject(node_name);
         if (!surface_cache) {
             return false;
@@ -9570,6 +9736,7 @@ public:
         // getSurfaceMeshCacheForObject drops the memo whenever it rebuilds the
         // entry, so a hit here was derived from exactly these triangles.
         if (auto memo = sim_obb_memo_.find(node_name); memo != sim_obb_memo_.end()) {
+            ColliderPerf::count(node_name, "sim.collider.obb_hit");
             out_obb = memo->second;
             return true;
         }
@@ -9735,6 +9902,28 @@ public:
                          collider.source_mode != RayTrophiSim::ParticleColliderSourceMode::Capsule) ||
                         collider.source_name.empty()) {
                         return false;
+                    }
+                    // An OBB collider's bounds ARE the world AABB of its box.
+                    // Deriving them from the OBB keeps a moving collider on the
+                    // rigid-reuse path in resolveObjectOBBForSimulation; asking
+                    // the surface cache for exact mesh bounds rebuilt a moving
+                    // mesh's whole surface every tick (and dropped the OBB memo).
+                    if (collider.source_mode == RayTrophiSim::ParticleColliderSourceMode::ObjectOBB) {
+                        RayTrophiSim::ParticleColliderOBB obb;
+                        if (resolveObjectOBBForSimulation(collider.source_name, obb)) {
+                            const Vec3& a = obb.local_bounds_min;
+                            const Vec3& b = obb.local_bounds_max;
+                            out_min = Vec3(std::numeric_limits<float>::max());
+                            out_max = Vec3(-std::numeric_limits<float>::max());
+                            for (int c = 0; c < 8; ++c) {
+                                const Vec3 corner((c & 1) ? b.x : a.x, (c & 2) ? b.y : a.y,
+                                                  (c & 4) ? b.z : a.z);
+                                const Vec3 w = obb.local_to_world.transform_point(corner);
+                                out_min = Vec3::min(out_min, w);
+                                out_max = Vec3::max(out_max, w);
+                            }
+                            return true;
+                        }
                     }
                     return resolveObjectBoundsForSimulation(collider.source_name, out_min, out_max);
                 });

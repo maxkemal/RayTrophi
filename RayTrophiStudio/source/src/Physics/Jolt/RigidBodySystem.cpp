@@ -149,6 +149,9 @@ void RigidBodySystem::ensureBodyCreated(RigidBodyObject& rb) {
     if (!rb.rest_captured) {
         rb.rest_half_extents = half_extents;
         rb.rest_captured = true;
+    } else if (rb.collider_fit_manual) {
+        // Authored extents always win over a previously captured rest value.
+        rb.rest_half_extents = half_extents;
     } else {
         half_extents = rb.rest_half_extents;
     }
@@ -1055,6 +1058,9 @@ RigidBodyObject::RigidBodyObject(const RigidBodyObject& other) {
     dynamic = other.dynamic;
     motion_type = other.motion_type;
     shape = other.shape;
+    collider_fit_manual = other.collider_fit_manual;
+    collider_center = other.collider_center;
+    collider_half_extents = other.collider_half_extents;
     mass = other.mass;
     auto_mass_from_density = other.auto_mass_from_density;
     density = other.density;
@@ -1122,6 +1128,9 @@ RigidBodyObject& RigidBodyObject::operator=(const RigidBodyObject& other) {
         dynamic = other.dynamic;
         motion_type = other.motion_type;
         shape = other.shape;
+        collider_fit_manual = other.collider_fit_manual;
+        collider_center = other.collider_center;
+        collider_half_extents = other.collider_half_extents;
         mass = other.mass;
         auto_mass_from_density = other.auto_mass_from_density;
         density = other.density;

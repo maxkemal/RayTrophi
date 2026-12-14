@@ -48,7 +48,7 @@ namespace Backend {
 class RasterGpuCull final {
 public:
     // `raster_cull.comp` icindeki MeshParam ile BIREBIR ayni duzen (std430,
-    // hepsi uint => dizi adimi 52 bayt). Buradaki bir alani degistirirsen
+    // hepsi 4 baytlik skaler => dizi adimi 112 bayt). Buradaki bir alani degistirirsen
     // shader'daki karsiligini da degistir; static_assert yalnizca boyutu
     // korur, SIRAYI koruyamaz.
     struct MeshBinding {
@@ -83,9 +83,37 @@ public:
         //   (m_rasterScatterTriangleTarget) her kare adapte oluyor ama bu
         //   binding yalnizca layout degisince yeniden kuruluyor.
         uint32_t targetShare          = 0;
+
+        // ★★ LOD chain (ScatterLod.h), active when kFlagScreenLod is set.
+        //   Thinned LOD1/LOD2 draw slots + output regions; kNoSlot = level not
+        //   built for this source (the shader then falls back to the next
+        //   FINER level, never drops the instance). The proxy card is the
+        //   existing proxy* fields above.
+        uint32_t lod1DrawSlot         = kNoSlot;
+        uint32_t lod1ElementCount     = 0;
+        uint32_t lod1Flags            = 0;  // FLAG_INDEXED
+        uint32_t lod1OutBase          = 0;
+        uint32_t lod2DrawSlot         = kNoSlot;
+        uint32_t lod2ElementCount     = 0;
+        uint32_t lod2Flags            = 0;
+        uint32_t lod2OutBase          = 0;
+        // Thresholds: projected bounding-sphere DIAMETER in pixels of the
+        // viewport height; below it the instance draws that level. 0 = off.
+        float    lod1Px               = 0.0f;
+        float    lod2Px               = 0.0f;
+        float    proxyPx              = 0.0f;
+        // Level 4: projected diameter below cullPx drops the instance from
+        // main view + depth prepass (shadows unaffected). 0 = off.
+        float    cullPx               = 0.0f;
+        // Base index in ChunkBounds[] for 256-instance workgroup chunk culling.
+        uint32_t chunkBase            = 0;
+        // GPU compute wind (Faz 2C): 0 = rigid/no GPU wind.
+        float    windStrength         = 0.0f;
+        float    windSpeed            = 0.0f;
     };
 
     static constexpr uint32_t kNoSlot       = 0xFFFFFFFFu;
+    static constexpr uint32_t kSlotCount    = 2u;
     // ★★★ Ikisi AYRI olmak zorunda: butcenin uygulanmasi, proxy mesh'in var
     //   olmasina bagli DEGILDIR. Proxy yoksa butce disi instance CIZILMEZ --
     //   eski CPU davranisinin aynisi. Ikisini birlestirmek, proxy'si olmayan
@@ -94,16 +122,20 @@ public:
     static constexpr uint32_t kFlagLodSplit = 1u;  // butce/mesafe esigi uygulanir
     static constexpr uint32_t kFlagIndexed  = 2u;
     static constexpr uint32_t kFlagHasProxy = 4u;  // demote edilenler cizilir
+    static constexpr uint32_t kFlagScreenLod = 8u; // ekran boyu LOD zinciri
     // cmds[] tek bir 5-uint kayit dizisidir; hem VkDrawIndirectCommand hem
     // VkDrawIndexedIndirectCommand bu kaydin BASINDAN itibaren okunur.
     static constexpr uint32_t kCommandStride = 20;
 
-    // Bir mesh'in gecen karede olculen sonucu. state buffer'i HOST_VISIBLE
-    // oldugu icin bu okuma bedavadir -- ama BIR KARE GERIDIR.
+    // Snapshot from the previous completed use of this frame slot.
     struct MeshResult {
         float    lodDistanceSq = 0.0f;
         uint32_t fullInstances = 0;
         uint32_t proxyInstances = 0;
+        uint32_t lod1Instances = 0;
+        uint32_t lod2Instances = 0;
+        uint32_t culledInstances = 0;
+        uint32_t occludedInstances = 0;
     };
 
     RasterGpuCull();
@@ -141,14 +173,33 @@ public:
                     uint32_t meshCount,
                     // Gecis bandinin yari genisligi, esigin carpani olarak.
                     // 0 => sert anahtar. Bkz. raster_cull.comp classify().
-                    float lodBandWidth);
+                    float lodBandWidth,
+                    // viewportHeight / (2 tan(vfov/2)): pixels per unit of
+                    // size at unit distance. 0 disables the screen-size chain.
+                    float lodPixelScale,
+                    // Screen-size threshold jitter half-width (ScatterLod::kBandWidth).
+                    float screenLodBandWidth,
+                    // Optional previous-frame Hi-Z occlusion culling params.
+                    bool hiZEnabled = false,
+                    const float* hiZPrevViewProj16 = nullptr,
+                    float hiZMip0Width = 0.0f,
+                    float hiZMip0Height = 0.0f,
+                    float hiZMaxMip = 0.0f,
+                    const float* windParams4 = nullptr);
 
     void setMeshBindings(const std::vector<MeshBinding>& bindings);
 
     // Instance basina dunya uzayi sinirlayici kure: (cx, cy, cz, radius).
     // ★ radius < 0 => GIZLI instance; shader onu hic gondermez. Eskiden gizli
     //   instance sifir matrisle dejenere ucgen olarak yine cizilirdi.
+    // Writes into CPU shadow; call flushSlot(slot) after acquiring an idle frame slot.
     void setBounds(uint32_t firstInstance, const float* centerRadius4, uint32_t count);
+
+    // Flushes dirty CPU shadow bounds + globals into the selected frame slot.
+    void flushSlot(uint32_t slot);
+    // Matrix or bounds bytes copied to mapped slots since the last sample.
+    uint64_t takeUploadBytes();
+    void flushAllSlots();
 
     // --- kayit -------------------------------------------------------------
 
@@ -156,7 +207,8 @@ public:
     // ayni olmayabilir (buyume ile yeniden olusur), degistiginde descriptor
     // kendiliginden guncellenir.
     void record(void* commandBuffer, void* srcInstanceBuffer, uint32_t meshCount,
-                void* previousInstanceBuffer = nullptr);
+                void* previousInstanceBuffer = nullptr,
+                void* hiZImageView = nullptr, void* hiZSampler = nullptr);
 
     // --- cizim tarafinin ihtiyaci -----------------------------------------
 
@@ -167,8 +219,8 @@ public:
         return static_cast<uint64_t>(drawSlot) * kCommandStride;
     }
 
-    // Gecen karenin sonucu (telemetri icin). Bir kare geridir; yoklugu
-    // sifir DEGILDIR -- false donerse hic olcum yok demektir.
+    // Only during recording, after slot acquisition and before submission.
+    // False means this slot has no result for the current mesh layout yet.
     bool readMeshResult(uint32_t meshIndex, MeshResult& out) const;
 
     void destroy();
