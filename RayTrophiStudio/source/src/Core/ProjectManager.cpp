@@ -1,4 +1,8 @@
 #include "ProjectManager.h"
+#include "Core/AnimationBinaryCodec.h"
+#include "Core/FastEmbeddedTextureCache.h"
+#include "Core/MappedReadOnlyFile.h"
+#include "Viewport/ShadowDirtyReasons.h"
 #include "Prefab/PrefabSource.h"
 #include "Prefab/LinkedPrefab.h"
 #include "Animation/AnimationData.h"
@@ -1206,7 +1210,10 @@ sjsonToMat4(simdjson::simdjson_result<simdjson::dom::element> res) {
 namespace {
 class MemReadBuf : public std::streambuf {
 public:
-  MemReadBuf(char *data, size_t size) { setg(data, data, data + size); }
+  MemReadBuf(const char *data, size_t size) {
+    char *base = const_cast<char *>(data);
+    setg(base, base, base + size);
+  }
 
 protected:
   pos_type seekoff(off_type off, std::ios_base::seekdir dir,
@@ -1406,6 +1413,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   g_project.clear();
   m_package_files.clear();
   clearEmbeddedTextureCache();
+  RayTrophi::Core::clearEmbeddedTextureViews();
   {
     // A new project starts from the built-ins only.
     std::string substance_error;
@@ -1984,76 +1992,88 @@ bool ProjectManager::saveProjectImpl(
       root["boneData"] = j_bones;
     }
 
-    // AnimationData (bone animation keyframes)
+    // AnimationData (bone animation keyframes) — compact binary RTAN + miniz in .rtp.bin
     if (progress_callback)
       progress_callback(83, "Saving animation data...");
     {
-      json j_animations = json::array();
+      ScopedPerfTimer timer("saveProject serialize animationDataList");
+      if (scene.animationDataList.empty()) {
+        root["animationDataList"] = json::array();
+      } else {
+        json j_anim_bin;
+        std::string anim_err;
+        bool wrote_binary = false;
+        measureBinarySection("animations", [&]() {
+          wrote_binary = RayTrophi::Core::writeAnimationDataListBinary(
+              out_bin, scene.animationDataList, j_anim_bin, anim_err);
+        });
+        if (wrote_binary) {
+          root["animationDataListBinary"] = std::move(j_anim_bin);
+          SCENE_LOG_INFO("[ProjectManager] Saved " +
+                         std::to_string(scene.animationDataList.size()) +
+                         " animation clips to binary sidecar.");
+        } else {
+          SCENE_LOG_WARN("[ProjectManager] Binary animation write failed (" +
+                         anim_err + "), falling back to JSON.");
+          json j_animations = json::array();
+          for (const auto &anim : scene.animationDataList) {
+            if (!anim)
+              continue;
+            json j_anim;
+            j_anim["name"] = anim->name;
+            j_anim["modelName"] = anim->modelName;
+            j_anim["rigAuthoring"] = anim->rigAuthoring;
+            j_anim["ikChannels"] =
+                RigAuthoring::serializeIKChannels(anim->ikChannels);
+            j_anim["duration"] = anim->duration;
+            j_anim["ticksPerSecond"] = anim->ticksPerSecond;
+            j_anim["startFrame"] = anim->startFrame;
+            j_anim["endFrame"] = anim->endFrame;
 
-      for (const auto &anim : scene.animationDataList) {
-        if (!anim)
-          continue;
-        json j_anim;
-        j_anim["name"] = anim->name;
-        j_anim["modelName"] = anim->modelName;
-        j_anim["rigAuthoring"] = anim->rigAuthoring;
-        j_anim["ikChannels"] =
-            RigAuthoring::serializeIKChannels(anim->ikChannels);
-        j_anim["duration"] = anim->duration;
-        j_anim["ticksPerSecond"] = anim->ticksPerSecond;
-        j_anim["startFrame"] = anim->startFrame;
-        j_anim["endFrame"] = anim->endFrame;
+            json j_pos_keys = json::object();
+            for (const auto &[nodeName, keys] : anim->positionKeys) {
+              json j_keys = json::array();
+              for (const auto &key : keys) {
+                j_keys.push_back({{"time", key.time},
+                                  {"x", key.value.x},
+                                  {"y", key.value.y},
+                                  {"z", key.value.z}});
+              }
+              j_pos_keys[nodeName] = j_keys;
+            }
+            j_anim["positionKeys"] = j_pos_keys;
 
-        // Position keys
-        json j_pos_keys = json::object();
-        for (const auto &[nodeName, keys] : anim->positionKeys) {
-          json j_keys = json::array();
-          for (const auto &key : keys) {
-            j_keys.push_back({{"time", key.time},
-                              {"x", key.value.x},
-                              {"y", key.value.y},
-                              {"z", key.value.z}});
+            json j_rot_keys = json::object();
+            for (const auto &[nodeName, keys] : anim->rotationKeys) {
+              json j_keys = json::array();
+              for (const auto &key : keys) {
+                j_keys.push_back({{"time", key.time},
+                                  {"w", key.value.w},
+                                  {"x", key.value.x},
+                                  {"y", key.value.y},
+                                  {"z", key.value.z}});
+              }
+              j_rot_keys[nodeName] = j_keys;
+            }
+            j_anim["rotationKeys"] = j_rot_keys;
+
+            json j_scale_keys = json::object();
+            for (const auto &[nodeName, keys] : anim->scalingKeys) {
+              json j_keys = json::array();
+              for (const auto &key : keys) {
+                j_keys.push_back({{"time", key.time},
+                                  {"x", key.value.x},
+                                  {"y", key.value.y},
+                                  {"z", key.value.z}});
+              }
+              j_scale_keys[nodeName] = j_keys;
+            }
+            j_anim["scalingKeys"] = j_scale_keys;
+            j_animations.push_back(j_anim);
           }
-          j_pos_keys[nodeName] = j_keys;
+          root["animationDataList"] = j_animations;
         }
-        j_anim["positionKeys"] = j_pos_keys;
-
-        // Rotation keys
-        json j_rot_keys = json::object();
-        for (const auto &[nodeName, keys] : anim->rotationKeys) {
-          json j_keys = json::array();
-          for (const auto &key : keys) {
-            j_keys.push_back({{"time", key.time},
-                              {"w", key.value.w},
-                              {"x", key.value.x},
-                              {"y", key.value.y},
-                              {"z", key.value.z}});
-          }
-          j_rot_keys[nodeName] = j_keys;
-        }
-        j_anim["rotationKeys"] = j_rot_keys;
-
-        // Scaling keys
-        json j_scale_keys = json::object();
-        for (const auto &[nodeName, keys] : anim->scalingKeys) {
-          json j_keys = json::array();
-          for (const auto &key : keys) {
-            j_keys.push_back({{"time", key.time},
-                              {"x", key.value.x},
-                              {"y", key.value.y},
-                              {"z", key.value.z}});
-          }
-          j_scale_keys[nodeName] = j_keys;
-        }
-        j_anim["scalingKeys"] = j_scale_keys;
-
-        j_animations.push_back(j_anim);
       }
-
-      root["animationDataList"] = j_animations;
-      SCENE_LOG_INFO("[ProjectManager] Saved " +
-                     std::to_string(scene.animationDataList.size()) +
-                     " animation clips.");
     }
 
     // Animation Graphs (Visual Scripting)
@@ -2559,40 +2579,56 @@ bool ProjectManager::openProject(
     }
   }
 
-  // 2. Prepare Binary Stream
+  // 2. Prepare Binary Stream (zero-copy mmap first, fallback to RAM slurp / ifstream)
   fs::path bin_path = pathFromUtf8(filepath);
   bin_path += ".bin";
-  std::ifstream bin_file(bin_path, std::ios::binary);
-  bool has_binary = bin_file.is_open();
-
-  // Fast path: slurp the whole .bin into RAM and parse from a memory stream.
-  // The skin-weight / standalone-triangle readers do per-element read() calls
-  // (10+ per triangle); against the file stream those dominate load time.
-  // Size-gated so a pathologically large .bin falls back to the file stream
-  // instead of doubling peak RSS.
+  RayTrophi::Core::MappedReadOnlyFile mapped_bin;
+  std::ifstream bin_file;
   std::vector<char> bin_data;
   std::unique_ptr<MemReadBuf> bin_membuf;
   std::unique_ptr<std::istream> bin_memstream;
-  if (has_binary) {
-    std::error_code size_ec;
-    const uintmax_t bin_size = fs::file_size(bin_path, size_ec);
-    constexpr uintmax_t kMaxInMemoryBin = 1ull << 30; // 1 GB
-    if (!size_ec && bin_size > 0 && bin_size <= kMaxInMemoryBin) {
-      ScopedPerfTimer timer("openProject slurp .bin");
-      bin_data.resize(static_cast<size_t>(bin_size));
-      if (bin_file.read(bin_data.data(),
-                        static_cast<std::streamsize>(bin_size))) {
-        bin_membuf =
-            std::make_unique<MemReadBuf>(bin_data.data(), bin_data.size());
-        bin_memstream = std::make_unique<std::istream>(bin_membuf.get());
-      } else {
-        bin_data.clear();
-        bin_data.shrink_to_fit();
-        bin_file.clear();
-        bin_file.seekg(0, std::ios::beg);
+  const char *active_bin_data = nullptr;
+  size_t active_bin_size = 0;
+  bool has_binary = false;
+
+  {
+    ScopedPerfTimer timer("openProject map/slurp .bin");
+    if (mapped_bin.open(bin_path)) {
+      active_bin_data = mapped_bin.data();
+      active_bin_size = mapped_bin.size();
+      bin_membuf =
+          std::make_unique<MemReadBuf>(active_bin_data, active_bin_size);
+      bin_memstream = std::make_unique<std::istream>(bin_membuf.get());
+      has_binary = true;
+    } else {
+      bin_file.open(bin_path, std::ios::binary);
+      has_binary = bin_file.is_open();
+      if (has_binary) {
+        std::error_code size_ec;
+        const uintmax_t bin_size = fs::file_size(bin_path, size_ec);
+        constexpr uintmax_t kMaxInMemoryBin = 1ull << 30; // 1 GB
+        if (!size_ec && bin_size > 0 && bin_size <= kMaxInMemoryBin) {
+          bin_data.resize(static_cast<size_t>(bin_size));
+          if (bin_file.read(bin_data.data(),
+                            static_cast<std::streamsize>(bin_size))) {
+            active_bin_data = bin_data.data();
+            active_bin_size = bin_data.size();
+            bin_membuf =
+                std::make_unique<MemReadBuf>(active_bin_data, active_bin_size);
+            bin_memstream = std::make_unique<std::istream>(bin_membuf.get());
+          } else {
+            bin_data.clear();
+            bin_data.shrink_to_fit();
+            bin_file.clear();
+            bin_file.seekg(0, std::ios::beg);
+          }
+        }
       }
     }
   }
+  struct EmbeddedViewScopeGuard {
+    ~EmbeddedViewScopeGuard() { RayTrophi::Core::clearEmbeddedTextureViews(); }
+  } embedded_view_guard;
   std::istream &in_bin =
       bin_memstream ? *bin_memstream : static_cast<std::istream &>(bin_file);
 
@@ -2823,8 +2859,81 @@ bool ProjectManager::openProject(
         if (progress_callback)
           progress_callback(35, "Restoring textures...");
         ScopedPerfTimer timer("openProject deserializeTextures");
-        deserializeTextures(sjsonToNlohmann(tex_el), in_bin,
-                            project_folder.string());
+        simdjson::dom::array tex_arr;
+        if (active_bin_data != nullptr && !tex_el.get(tex_arr)) {
+          m_embedded_texture_cache.clear();
+          m_texture_path_remap.clear();
+          RayTrophi::Core::clearEmbeddedTextureViews();
+          for (simdjson::dom::element entry_el : tex_arr) {
+            simdjson::dom::object entry;
+            if (entry_el.get(entry))
+              continue;
+            std::string_view mode_sv = "path";
+            entry["mode"].get(mode_sv);
+            if (mode_sv == "embed") {
+              int64_t offset_i = 0;
+              uint64_t size_u = 0;
+              std::string_view orig_sv;
+              std::string_view usage_sv = "albedo";
+              entry["offset"].get(offset_i);
+              if (entry["size"].get(size_u)) {
+                int64_t size_i = 0;
+                if (!entry["size"].get(size_i) && size_i > 0)
+                  size_u = static_cast<uint64_t>(size_i);
+              }
+              entry["original_name"].get(orig_sv);
+              entry["usage"].get(usage_sv);
+              if (offset_i >= 0 && size_u > 0 && !orig_sv.empty() &&
+                  static_cast<uint64_t>(offset_i) <= active_bin_size &&
+                  size_u <= active_bin_size - static_cast<uint64_t>(offset_i)) {
+                TextureType texType = TextureType::Albedo;
+                if (usage_sv == "normal")
+                  texType = TextureType::Normal;
+                else if (usage_sv == "roughness")
+                  texType = TextureType::Roughness;
+                else if (usage_sv == "metallic")
+                  texType = TextureType::Metallic;
+                else if (usage_sv == "specular")
+                  texType = TextureType::Specular;
+                else if (usage_sv == "emission")
+                  texType = TextureType::Emission;
+                else if (usage_sv == "height")
+                  texType = TextureType::Unknown;
+                else if (usage_sv == "opacity")
+                  texType = TextureType::Opacity;
+                else if (usage_sv == "transmission")
+                  texType = TextureType::Transmission;
+                RayTrophi::Core::registerEmbeddedTextureView(
+                    std::string(orig_sv), active_bin_data + offset_i,
+                    static_cast<size_t>(size_u), texType);
+              }
+            } else {
+              std::string_view path_sv;
+              std::string_view orig_sv;
+              entry["path"].get(path_sv);
+              entry["original_name"].get(orig_sv);
+              if (!orig_sv.empty() && !path_sv.empty() && orig_sv != path_sv) {
+                std::string full_path(path_sv);
+                if (!fs::path(full_path).is_absolute() &&
+                    !project_folder.empty()) {
+                  full_path = (project_folder / full_path).generic_string();
+                }
+                if (fs::exists(full_path)) {
+                  m_texture_path_remap[std::string(orig_sv)] =
+                      std::move(full_path);
+                }
+              }
+            }
+          }
+          SCENE_LOG_INFO(
+              "[ProjectManager] Registered " +
+              std::to_string(RayTrophi::Core::embeddedTextureViewCount()) +
+              " zero-copy embedded texture views, " +
+              std::to_string(m_texture_path_remap.size()) + " path remaps.");
+        } else {
+          deserializeTextures(sjsonToNlohmann(tex_el), in_bin,
+                              project_folder.string());
+        }
       }
 
       // Materials
@@ -3573,83 +3682,28 @@ bool ProjectManager::openProject(
         }
       }
 
-      // Animation Data List
-      simdjson::dom::array adl_arr;
-      if (!root["animationDataList"].get(adl_arr)) {
-        scene.animationDataList.clear();
-        for (auto j_anim_el : adl_arr) {
-          auto j_anim = sjsonToNlohmann(j_anim_el);
-          AnimationData anim;
-          anim.name = j_anim.value("name", "");
-          anim.modelName = j_anim.value("modelName", "");
-          anim.rigAuthoring = j_anim.value("rigAuthoring", false);
-          if (j_anim.contains("ikChannels")) {
-            std::string error;
-            if (!RigAuthoring::deserializeIKChannels(j_anim["ikChannels"],
-                                                     anim.ikChannels, error))
-              throw std::runtime_error(error);
+      // Animation Data List (binary RTAN + miniz fast path, or direct simdjson legacy)
+      {
+        ScopedPerfTimer timer("openProject animationDataList");
+        simdjson::dom::object adl_bin_obj;
+        simdjson::dom::array adl_arr;
+        std::string anim_err;
+        if (!root["animationDataListBinary"].get(adl_bin_obj)) {
+          if (!RayTrophi::Core::readAnimationDataListBinary(
+                  active_bin_data, active_bin_size, in_bin, adl_bin_obj, scene,
+                  scene.animationDataList, anim_err)) {
+            throw std::runtime_error(anim_err);
           }
-          anim.duration = j_anim.value("duration", 0.0);
-          anim.ticksPerSecond = j_anim.value("ticksPerSecond", 24.0);
-          anim.startFrame = j_anim.value("startFrame", 0);
-          anim.endFrame = j_anim.value("endFrame", 0);
-
-          if (j_anim.contains("positionKeys")) {
-            for (auto &[nodeName, j_keys] : j_anim["positionKeys"].items()) {
-              // ★ The .rtp key SCHEMA is unchanged (time/x/y/z):
-              // Faz 0 swapped the in-memory type, not the file
-              // format, so old projects load unchanged.
-              RayTrophi::VectorKeys keys;
-              keys.reserve(j_keys.size());
-              for (const auto &k : j_keys) {
-                keys.emplace_back(k.value("time", 0.0),
-                                  Vec3(k.value("x", 0.0f), k.value("y", 0.0f),
-                                       k.value("z", 0.0f)));
-              }
-              anim.positionKeys[nodeName] = std::move(keys);
-            }
+        } else if (!root["animationDataList"].get(adl_arr)) {
+          if (!RayTrophi::Core::readAnimationDataListLegacySimdJson(
+                  adl_arr, scene, scene.animationDataList, anim_err)) {
+            throw std::runtime_error(anim_err);
           }
-          if (j_anim.contains("rotationKeys")) {
-            for (auto &[nodeName, j_keys] : j_anim["rotationKeys"].items()) {
-              RayTrophi::QuatKeys keys;
-              keys.reserve(j_keys.size());
-              for (const auto &k : j_keys) {
-                // Quaternion's constructor is (w, x, y, z) - the
-                // same order the file stores.
-                keys.emplace_back(
-                    k.value("time", 0.0),
-                    Quaternion(k.value("w", 1.0f), k.value("x", 0.0f),
-                               k.value("y", 0.0f), k.value("z", 0.0f)));
-              }
-              anim.rotationKeys[nodeName] = std::move(keys);
-            }
-          }
-          if (j_anim.contains("scalingKeys")) {
-            for (auto &[nodeName, j_keys] : j_anim["scalingKeys"].items()) {
-              RayTrophi::VectorKeys keys;
-              keys.reserve(j_keys.size());
-              for (const auto &k : j_keys) {
-                // Scale defaults to 1, not 0 - a missing component
-                // here must not collapse the node.
-                keys.emplace_back(k.value("time", 0.0),
-                                  Vec3(k.value("x", 1.0f), k.value("y", 1.0f),
-                                       k.value("z", 1.0f)));
-              }
-              anim.scalingKeys[nodeName] = std::move(keys);
-            }
-          }
-
-          {
-            std::string error;
-            if (!RigAuthoring::validateIKClipChannels(scene, anim, error))
-              throw std::runtime_error(error);
-          }
-          scene.animationDataList.push_back(
-              std::make_shared<AnimationData>(anim));
         }
       }
 
       clearEmbeddedTextureCache();
+      RayTrophi::Core::clearEmbeddedTextureViews();
     } else {
       SCENE_LOG_ERROR(
           "Project file is in legacy format. Please re-import your models.");
@@ -3661,10 +3715,12 @@ bool ProjectManager::openProject(
     return false;
   }
 
+  RayTrophi::Core::clearEmbeddedTextureViews();
   if (bin_file.is_open())
     bin_file.close();
   bin_memstream.reset();
   bin_membuf.reset();
+  mapped_bin.close();
   bin_data.clear();
   bin_data.shrink_to_fit();
 
@@ -5393,6 +5449,15 @@ json ProjectManager::serializeRenderSettings(const RenderSettings &settings) {
   j["raster_viewport_quality_preset"] =
       static_cast<int>(settings.raster_viewport_quality_preset);
   j["viewport_automatic_cutout"] = settings.viewport_automatic_cutout;
+  {
+    // Sun shadow cascade knobs (rtapi::setSunShadowCascades). Engine-wide
+    // state, saved with the scene it was tuned for.
+    const RayFusion::ShadowCascadeTuning t = RayFusion::shadowCascadeTuning();
+    j["shadow_cascade_distance_m"] = t.sun_shadow_distance_m;
+    j["shadow_cascade_small_caster_texels"] = t.small_caster_texels;
+    j["shadow_cascade_far_update_interval"] = t.far_update_interval;
+    j["shadow_cascade_recenter_fraction"] = t.recenter_fraction;
+  }
   j["material_preview_lighting_preset"] =
       static_cast<int>(settings.material_preview_lighting_preset);
   j["grid_fade_distance"] = settings.grid_fade_distance;
@@ -5481,6 +5546,19 @@ void ProjectManager::deserializeRenderSettings(const json &j,
   {
     settings.viewport_automatic_cutout =
         j.value("viewport_automatic_cutout", true);
+    // Missing keys = defaults, so a project never inherits the previous
+    // project's cascade tuning. setShadowCascadeTuning clamps.
+    RayFusion::ShadowCascadeTuning t;
+    auto num = [&j](const char* key, float fallback) {
+      const auto it = j.find(key);
+      return (it != j.end() && it->is_number()) ? it->get<float>() : fallback;
+    };
+    t.sun_shadow_distance_m = num("shadow_cascade_distance_m", t.sun_shadow_distance_m);
+    t.small_caster_texels = num("shadow_cascade_small_caster_texels", t.small_caster_texels);
+    t.far_update_interval = static_cast<int>(
+        num("shadow_cascade_far_update_interval", static_cast<float>(t.far_update_interval)));
+    t.recenter_fraction = num("shadow_cascade_recenter_fraction", t.recenter_fraction);
+    RayFusion::setShadowCascadeTuning(t);
     const int rq = j.value("raster_viewport_quality_preset",
                            static_cast<int>(RasterViewportQualityPreset::Auto));
     settings.raster_viewport_quality_preset =
@@ -6247,11 +6325,16 @@ resolveEmbeddedProjectTexture(const std::string &name) {
   }
 
   auto &pm = ProjectManager::getInstance();
-  const ProjectManager::EmbeddedTextureData *embedded =
-      pm.getEmbeddedTexture(name);
   std::shared_ptr<Texture> tex;
-  if (embedded && !embedded->data.empty()) {
-    tex = std::make_shared<Texture>(embedded->data, embedded->type, name);
+  RayTrophi::Core::EmbeddedTextureView embedded_view;
+  if (RayTrophi::Core::findEmbeddedTextureView(name, embedded_view)) {
+    tex = RayTrophi::Core::decodeTextureFromMemoryFast(
+        embedded_view.data, embedded_view.size, embedded_view.type, name);
+  } else if (const ProjectManager::EmbeddedTextureData *embedded =
+                 pm.getEmbeddedTexture(name);
+             embedded && !embedded->data.empty()) {
+    tex = RayTrophi::Core::decodeTextureFromMemoryFast(
+        embedded->data.data(), embedded->data.size(), embedded->type, name);
   } else if (const std::string *remapped = pm.getTexturePathRemap(name)) {
     // Saved as a project-local file under a new path; the graph still stores
     // the original name.

@@ -76,10 +76,17 @@ struct ShadowCascadeTuning {
     // stays inside the tile), so walking or turning does not change the view
     // matrix every frame. 0 = re-center (texel-snapped) every frame.
     float recenter_fraction = 0.1f;
+    // How far ahead of a perspective camera the sun cascades reach (m). The
+    // cascades used to be sized from the orbit distance (camera to look-at),
+    // which is ~1 m for a first-person camera: the far cascade ended ~30 m
+    // ahead and half of it lay behind the player. Larger = farther shadows,
+    // coarser middle/far texels and more casters per far tile.
+    float sun_shadow_distance_m = 80.0f;
 };
 ShadowCascadeTuning shadowCascadeTuning();
 // Clamps: small_caster_texels 0..64, far_update_interval 1..8,
-// recenter_fraction 0..0.25. Returns the stored (clamped) value.
+// recenter_fraction 0..0.25, sun_shadow_distance_m 20..500. Returns the
+// stored (clamped) value.
 ShadowCascadeTuning setShadowCascadeTuning(const ShadowCascadeTuning& tuning);
 
 struct ShadowDirtyReasonStats {

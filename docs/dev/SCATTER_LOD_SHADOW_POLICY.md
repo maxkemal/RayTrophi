@@ -203,6 +203,11 @@ Küme/meshlet LOD'u, hiyerarşik culling ve GPU rüzgârı sonraki yollar (bkz. 
   ağaç/kaya `all`, bias 0. Eski RTP'de alan yoksa bu varsayılanlar (alan adı yeni).
 - Gölge geçişi seviyeyi kendi seçer: kamera seviyesi + `lod_bias`, kaskad
   çözünürlüğüne göre texel boyu ölçütüyle.
+- ★ **2026-12-15: kademe başına LOD adımı SÖKÜLDÜ.** Gölge LOD'u bir verici için bütün
+  görünümlerde `lod_bias`'tır. Eskiden kademe sırası kadar adım ekleniyordu (yakın LOD1, ötesi LOD2).
+  FPS kamerada yakın kademe ~5 m olduğundan ağaç tacı oyuncunun çevresinde sıklaşıyor,
+  zemindeki güneş lekeleri yaklaştıkça kapanıyordu (RoadValley ladin). Fark haritası değişimin
+  yalnız yakın kademede olduğunu gösterdi. Maliyet: ladin bias 2/1/0 = gölge atlası 1,47 / 1,72 / 1,94 ms.
 - Nesne `shadow` görünürlük biti scatter instance maskesine de uygulanır.
 
 ### Yüzeyler (kural §1)

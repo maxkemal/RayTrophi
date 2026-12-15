@@ -2120,6 +2120,13 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                             changed |= ImGui::DragFloat("LOD Fade", &group.wind_settings.lod_fade, 0.25f, 0.0f, 500.0f, "%.1f m");
                             changed |= ImGui::DragFloat("LOD Min Screen Size", &group.wind_settings.lod_min_screen_size, 0.001f, 0.0f, 0.5f, "%.3f");
                             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Fraction of screen height. Plants smaller than this settle and stop animating. 0 = off. Distance 0 = off.");
+                            ImGui::SeparatorText("Tree / Bush Response (GPU)");
+                            changed |= ImGui::DragFloat("Trunk Bend", &group.wind_settings.trunk_bend, 0.01f, 0.0f, 5.0f, "%.2f");
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("How far the crown's wind load bends the trunk. 1 = default.");
+                            changed |= ImGui::DragFloat("Branch Bend", &group.wind_settings.branch_bend, 0.01f, 0.0f, 5.0f, "%.2f");
+                            changed |= ImGui::DragFloat("Leaf Flutter", &group.wind_settings.leaf_flutter, 0.01f, 0.0f, 5.0f, "%.2f");
+                            changed |= ImGui::DragFloat("Sway Frequency", &group.wind_settings.sway_frequency, 0.01f, 0.1f, 5.0f, "%.2f");
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Scales the trunk's natural frequency and the branch/leaf rhythm. Plants under 1.2 m use the grass sway and ignore this section.");
                             
                             // Direction Logic
                             float current_angle = atan2(group.wind_settings.direction.z, group.wind_settings.direction.x) * 57.2958f;

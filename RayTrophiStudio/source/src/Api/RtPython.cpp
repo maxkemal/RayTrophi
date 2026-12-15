@@ -1303,6 +1303,59 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     }, py::arg("surface"),
        "Keywords: inherit_atmosphere, speed_mps, direction_degrees. Omitted keys are left alone.");
 
+    scatter.def("wind_hierarchy", []() {
+        Backend::FoliageWindStats s;
+        requireResult(rtapi::getScatterWindHierarchy(s));
+        py::dict d;
+        d["gpu_wind"] = s.gpu_wind;
+        d["active"] = s.active;
+        d["plants"] = s.plants;
+        d["grass_instances"] = s.grass_instances;
+        d["groups"] = s.groups;
+        d["records"] = s.records;
+        d["header_only_records"] = s.header_only_records;
+        d["static_bytes"] = s.static_bytes;
+        py::list sources;
+        for (const auto& x : s.sources) {
+            py::dict e;
+            e["group"] = x.group; e["group_id"] = x.group_id; e["source"] = x.source;
+            e["mode"] = x.mode; e["meshes"] = x.meshes; e["vertices"] = x.vertices;
+            e["islands"] = x.islands; e["leaf_islands"] = x.leaf_islands;
+            e["wood_islands"] = x.wood_islands; e["branches"] = x.branches;
+            e["synthetic_branches"] = x.synthetic_branches;
+            e["trunk_vertices"] = x.trunk_vertices; e["branch_vertices"] = x.branch_vertices;
+            e["leaf_vertices"] = x.leaf_vertices; e["lod_records"] = x.lod_records;
+            e["height"] = x.height; e["trunk_radius"] = x.trunk_radius;
+            e["canopy_factor"] = x.canopy_factor; e["build_ms"] = x.build_ms; e["cached"] = x.cached;
+            sources.append(e);
+        }
+        d["sources"] = sources;
+        return d;
+    }, "Bake report of the hierarchical bush/tree wind (trunk/branch/leaf split per scatter source).");
+    scatter.def("wind_probe", [](const std::string& group, int instance, int plant_first, int count) {
+        rtapi::ScatterWindProbeResult res;
+        requireResult(rtapi::probeScatterWind(group, instance, plant_first, count, res));
+        py::dict d;
+        d["armed"] = res.armed;
+        d["armed_first"] = res.armed_first;
+        d["armed_count"] = res.armed_count;
+        py::list samples;
+        for (const auto& p : res.samples) {
+            py::dict e;
+            e["plant"] = p.plant; e["group_id"] = p.group_id; e["instance"] = p.instance;
+            e["theta"] = py::make_tuple(p.theta[0], p.theta[1]);
+            e["omega"] = py::make_tuple(p.omega[0], p.omega[1]);
+            e["load"] = p.load; e["phase"] = p.phase; e["gust"] = p.gust; e["cross_gust"] = p.cross_gust;
+            e["force_dir"] = py::make_tuple(p.force_dir[0], p.force_dir[1]);
+            e["last_time"] = p.last_time; e["initialized"] = p.initialized;
+            e["height"] = p.height; e["natural_hz"] = p.natural_hz; e["compliance"] = p.compliance;
+            samples.append(e);
+        }
+        d["samples"] = samples;
+        return d;
+    }, py::arg("group") = std::string(), py::arg("instance") = 0, py::arg("plant_first") = -1,
+       py::arg("count") = 1,
+       "Arms a plant spring readback and returns the last completed one (a frame or two old).");
     scatter.def("get_wind", [](const std::string& group) {
         rtapi::ScatterWindInfo w;
         requireResult(rtapi::getScatterWind(group, w));
@@ -1324,6 +1377,10 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         d["lod_distance"] = w.lod_distance;
         d["lod_fade"] = w.lod_fade;
         d["lod_min_screen_size"] = w.lod_min_screen_size;
+        d["trunk_bend"] = w.trunk_bend;
+        d["branch_bend"] = w.branch_bend;
+        d["leaf_flutter"] = w.leaf_flutter;
+        d["sway_frequency"] = w.sway_frequency;
         return d;
     }, py::arg("group"));
     scatter.def("set_wind", [](const std::string& group, const py::kwargs& kwargs) {
@@ -1345,10 +1402,15 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         if (kwargs.contains("lod_fade")) patch.lod_fade = py::cast<float>(kwargs["lod_fade"]);
         if (kwargs.contains("lod_min_screen_size"))
             patch.lod_min_screen_size = py::cast<float>(kwargs["lod_min_screen_size"]);
+        readFloat("trunk_bend", patch.trunk_bend);
+        readFloat("branch_bend", patch.branch_bend);
+        readFloat("leaf_flutter", patch.leaf_flutter);
+        readFloat("sway_frequency", patch.sway_frequency);
         requireResult(rtapi::setScatterWind(group, patch));
     }, py::arg("group"),
        "Keywords: enabled, inherit_atmosphere, speed, strength, turbulence, wave_size, "
-       "direction, local_shadow_invalidation ('auto'|'rigid'|'static'), lod_distance, lod_fade, lod_min_screen_size (wind LOD; 0 disables a gate). Omitted keys are left alone.");
+       "direction, local_shadow_invalidation ('auto'|'rigid'|'static'), lod_distance, lod_fade, lod_min_screen_size (wind LOD; 0 disables a gate), "
+       "trunk_bend, branch_bend, leaf_flutter, sway_frequency (bush/tree GPU wind response, 1 = default). Omitted keys are left alone.");
 
     scatter.def("get_lod", [](const std::string& group) {
         rtapi::ScatterLodInfo l;
@@ -7936,6 +7998,50 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         requireResult(rtapi::setRasterHiZOcclusion(enabled));
     }, py::arg("enabled"),
        "Enable/disable previous-frame Hi-Z occlusion culling in raster_cull.comp.");
+
+    viewport.def("shadow_cascades", []() {
+        const auto c = rtapi::sunShadowCascades();
+        py::dict d;
+        d["distance_m"] = c.distance_m;
+        d["small_caster_texels"] = c.small_caster_texels;
+        d["far_update_interval"] = c.far_update_interval;
+        d["recenter_fraction"] = c.recenter_fraction;
+        return d;
+    }, "Sun shadow cascade reach (distance_m) and cost knobs.");
+
+    viewport.def("set_shadow_cascades", [](py::object distance_m, py::object small_caster_texels,
+                                           py::object far_update_interval, py::object recenter_fraction) {
+        rtapi::SunShadowCascadesPatch patch;
+        if (!distance_m.is_none()) patch.distance_m = distance_m.cast<float>();
+        if (!small_caster_texels.is_none()) patch.small_caster_texels = small_caster_texels.cast<float>();
+        if (!far_update_interval.is_none()) patch.far_update_interval = far_update_interval.cast<int>();
+        if (!recenter_fraction.is_none()) patch.recenter_fraction = recenter_fraction.cast<float>();
+        rtapi::SunShadowCascadesInfo c;
+        requireResult(rtapi::setSunShadowCascades(patch, c));
+        py::dict d;
+        d["distance_m"] = c.distance_m;
+        d["small_caster_texels"] = c.small_caster_texels;
+        d["far_update_interval"] = c.far_update_interval;
+        d["recenter_fraction"] = c.recenter_fraction;
+        return d;
+    }, py::arg("distance_m") = py::none(), py::arg("small_caster_texels") = py::none(),
+       py::arg("far_update_interval") = py::none(), py::arg("recenter_fraction") = py::none(),
+       "Set sun shadow cascade reach/cost knobs (clamped); returns the stored values.");
+
+    viewport.def("reload_shaders", [](py::object names) {
+        std::vector<std::string> list;
+        if (!names.is_none()) list = names.cast<std::vector<std::string>>();
+        rtapi::ShaderReloadInfo info;
+        requireResult(rtapi::reloadShaders(list, info));
+        py::dict d;
+        d["reloaded"] = info.reloaded;
+        d["skipped"] = info.skipped;
+        d["reloadable"] = info.reloadable;
+        d["directory"] = info.directory;
+        d["devices"] = info.devices;
+        return d;
+    }, py::arg("names") = py::none(),
+       "Rebuild compute pipelines from the shader directory (same-session shader A/B).");
 
     viewport.def("hiz_occlusion", []() {
         const auto t = rtapi::viewportFrameTelemetry();

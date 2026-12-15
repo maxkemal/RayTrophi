@@ -39,6 +39,9 @@ class PreparedAudioCues {
         int lastVariant = -1;
         std::uint64_t played = 0;
         std::uint64_t dropped = 0;
+        float minDistance = 1.f;
+        float maxDistance = 40.f;
+        float rolloff = 1.f;
     };
 
     std::map<std::string, Cue, std::less<>> cues_;
@@ -86,9 +89,24 @@ public:
             }
 
             Cue cue;
+            if (descriptor.contains("min_distance")) {
+                cue.minDistance = scalar(descriptor, "min_distance", .1f, 200.f, 1.f);
+            }
+            if (descriptor.contains("max_distance")) {
+                cue.maxDistance = scalar(descriptor, "max_distance", 1.f, 500.f, 40.f);
+            }
+            if (cue.maxDistance < cue.minDistance) {
+                cue.maxDistance = cue.minDistance;
+            }
+            if (descriptor.contains("rolloff")) {
+                cue.rolloff = scalar(descriptor, "rolloff", 0.f, 10.f, 1.f);
+            }
             Json recipe = descriptor;
             recipe.erase("id");
             recipe.erase("variants");
+            recipe.erase("min_distance");
+            recipe.erase("max_distance");
+            recipe.erase("rolloff");
             cue.variants.reserve(variants.get<unsigned>());
             for (unsigned index = 0; index < variants.get<unsigned>(); ++index) {
                 recipe["seed"] = seed.get<std::uint32_t>() + std::uint32_t{0x9e3779b9} * index;
@@ -119,7 +137,10 @@ public:
             dropped += cue.dropped;
             cues.push_back({{"id", id}, {"variants", cue.variants.size()}, {"bytes", cue.bytes},
                             {"played", cue.played}, {"dropped", cue.dropped},
-                            {"last_variant", cue.lastVariant}});
+                            {"last_variant", cue.lastVariant},
+                            {"min_distance", cue.minDistance},
+                            {"max_distance", cue.maxDistance},
+                            {"rolloff", cue.rolloff}});
         }
         return {{"ready", !cues_.empty()}, {"cues", std::move(cues)}, {"bytes", bytes_},
                 {"played", played}, {"dropped", dropped}};
@@ -156,6 +177,12 @@ public:
         };
         const float gain = scalar(params, "gain", 0, 4);
         const float pitch = scalar(params, "pitch", .25f, 4);
+        const float minDistance =
+            scalar(params, "min_distance", .1f, 200.f, cue.minDistance);
+        const float maxDistance =
+            (std::max)(minDistance, scalar(params, "max_distance", 1.f, 500.f, cue.maxDistance));
+        const float rolloff =
+            scalar(params, "rolloff", 0.f, 10.f, cue.rolloff);
         if (state.preview || state.designer.playing() || state.arrangement.playing()) {
             return drop("asset_preview_active");
         }
@@ -196,9 +223,9 @@ public:
         ma_sound_set_pitch(sound.get(), pitch);
         ma_sound_set_spatialization_enabled(sound.get(), true);
         ma_sound_set_position(sound.get(), position[0], position[1], position[2]);
-        ma_sound_set_min_distance(sound.get(), 1.f);
-        ma_sound_set_max_distance(sound.get(), 40.f);
-        ma_sound_set_rolloff(sound.get(), 1.f);
+        ma_sound_set_min_distance(sound.get(), minDistance);
+        ma_sound_set_max_distance(sound.get(), maxDistance);
+        ma_sound_set_rolloff(sound.get(), rolloff);
         if (ma_sound_start(sound.get()) != MA_SUCCESS) {
             ma_sound_uninit(sound.get());
             return drop("cue_voice_start_failed");
@@ -211,8 +238,9 @@ public:
     }
 
 private:
-    static float scalar(const Json& params, const char* field, float minimum, float maximum) {
-        const auto value = params.value(field, Json(1.0));
+    static float scalar(const Json& params, const char* field, float minimum, float maximum,
+                        float fallback = 1.f) {
+        const auto value = params.value(field, Json(static_cast<double>(fallback)));
         if (!value.is_number() || !std::isfinite(value.get<double>()) ||
             value.get<double>() < minimum || value.get<double>() > maximum) {
             throw std::invalid_argument(std::string("Invalid cue ") + field);

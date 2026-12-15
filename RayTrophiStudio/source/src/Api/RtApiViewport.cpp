@@ -57,11 +57,16 @@
 #include <vector>
 #include "stb_image_write.h"
 #include "Api/RtApiViewport.h"
+#include "Viewport/ShadowDirtyReasons.h"
+#include "ProjectManager.h"
 #include "Api/RtApiRender.h"
+#include "Backend/CloudShaderReload.h"
+#include "Viewport/RayFusionViewportPasses.h"
 
 // The interactive raster viewport. Owned by the UI layer; declared there as a
 // file-local extern, so it is re-declared rather than pulled from a header.
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
+extern std::unique_ptr<Backend::IBackend> g_backend;
 
 // scene_ui.h'deki sahne-yukleme kalkani. Basligi cekmek yerine burada
 // bildiriliyor: RtApiViewport.cpp UI basliklarina bagli degil ve oyle kalmali.
@@ -869,6 +874,50 @@ Result setViewportQuality(const std::string& preset) {
     g_ctx->renderer.resetCPUAccumulation();
     if (g_ctx->backend_ptr) g_ctx->backend_ptr->resetAccumulation();
     return Result::success();
+}
+
+SunShadowCascadesInfo sunShadowCascades() {
+    const RayFusion::ShadowCascadeTuning t = RayFusion::shadowCascadeTuning();
+    SunShadowCascadesInfo out;
+    out.distance_m = t.sun_shadow_distance_m;
+    out.small_caster_texels = t.small_caster_texels;
+    out.far_update_interval = t.far_update_interval;
+    out.recenter_fraction = t.recenter_fraction;
+    return out;
+}
+
+Result setSunShadowCascades(const SunShadowCascadesPatch& patch, SunShadowCascadesInfo& out) {
+    RayFusion::ShadowCascadeTuning t = RayFusion::shadowCascadeTuning();
+    const RayFusion::ShadowCascadeTuning before = t;
+    if (patch.distance_m) t.sun_shadow_distance_m = *patch.distance_m;
+    if (patch.small_caster_texels) t.small_caster_texels = *patch.small_caster_texels;
+    if (patch.far_update_interval) t.far_update_interval = *patch.far_update_interval;
+    if (patch.recenter_fraction) t.recenter_fraction = *patch.recenter_fraction;
+    t = RayFusion::setShadowCascadeTuning(t);
+    if (t.sun_shadow_distance_m != before.sun_shadow_distance_m ||
+        t.small_caster_texels != before.small_caster_texels ||
+        t.far_update_interval != before.far_update_interval ||
+        t.recenter_fraction != before.recenter_fraction) {
+        ProjectManager::getInstance().markModified();
+    }
+    out = sunShadowCascades();
+    return Result::success();
+}
+
+Result reloadShaders(const std::vector<std::string>& names, ShaderReloadInfo& out) {
+    out = {};
+    out.reloadable = Backend::cloudReloadableShaders();
+    out.directory = Backend::resolveRayFusionShaderDirectory();
+    std::vector<Backend::IBackend*> backends = {::g_backend.get(), ::g_viewport_backend.get()};
+    if (g_ctx) backends.push_back(g_ctx->backend_ptr);
+    Backend::CloudShaderReloadReport report;
+    std::string error;
+    const bool ok = Backend::reloadCloudShaders(
+        backends, out.directory, names.empty() ? out.reloadable : names, report, error);
+    out.reloaded = std::move(report.reloaded);
+    out.skipped = std::move(report.skipped);
+    out.devices = report.devices;
+    return ok ? Result::success() : Result::fail(error);
 }
 
 Result setViewportDepthOfField(bool enabled, float max_coc_pixels, int max_taps) {

@@ -827,6 +827,17 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
     // Update each model context independently
     for (size_t index = 0; index < scene.importedModelContexts.size(); ++index) {
         auto& ctx = scene.importedModelContexts[index];
+        // Per model: runtime.step.animation (0.77 ms per frame on RoadValley)
+        // had no breakdown. RAII because the body leaves through continue.
+        struct ModelTimer {
+            const std::string& name;
+            std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+            ~ModelTimer() {
+                rtperf::recordFast("anim.model." + name,
+                    std::chrono::duration<double, std::milli>(
+                        std::chrono::steady_clock::now() - start).count());
+            }
+        } model_timer{ctx.importName};
         // Per-model bone matrices for isolated skinning
         std::vector<Matrix4x4> modelBoneMatrices;
         bool modelChanged = false;
@@ -1175,8 +1186,11 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
         }
     }
 
-    if (BoneAttachment::apply(scene)) {
-        anyChanged = true;
+    {
+        RTPERF_SCOPE("anim.bone_attachment");
+        if (BoneAttachment::apply(scene)) {
+            anyChanged = true;
+        }
     }
 
     if (!anyChanged && !this->finalBoneMatrices.empty()) {
@@ -8350,6 +8364,10 @@ void Renderer::updateBackendMaterial(SceneData& scene, uint16_t material_id, Bac
     }
 
     if (!backend->updateMaterial(material_id, data)) {
+        // A single-slot update the backend refused re-uploads EVERY material.
+        // Counted so a per-tick fallback (e.g. a dynamic texture that is not
+        // resident yet) cannot hide inside its caller's time.
+        RTPERF_FRAME_SCOPE("renderer.material_update_fallback_all");
         updateBackendMaterials(scene, backend);
     }
 }

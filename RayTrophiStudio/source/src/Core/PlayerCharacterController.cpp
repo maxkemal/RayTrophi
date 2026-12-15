@@ -6,6 +6,7 @@
 #include "AnimationController.h"
 #include "Camera.h"
 #include "Core/FireCadence.h"
+#include "Animation/PhysicalAnimation.h"
 #include "Core/FireMode.h"
 #include "PosedNpcContact.h"
 #include "Game/CameraShake.h"
@@ -1026,6 +1027,26 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
         if (prepareViewModel(scene)) {   // a missing object is reported in status, not fatal
             const auto& held = config_.first_person.view_model;
             view_model_anim_.prepare(scene, held.animations, held.object);
+        }
+    }
+    {
+        const std::string rig_char = firstPerson()
+            ? (!config_.first_person.view_model.character.empty()
+                   ? config_.first_person.view_model.character
+                   : config_.first_person.view_model.object)
+            : config_.character;
+        if (!rig_char.empty()) {
+            nlohmann::json phys_out;
+            std::string phys_err;
+            (void)PhysicalAnimation::command(
+                scene, "configure",
+                {{"character", rig_char},
+                 {"target", playerName()},
+                 {"max_deg", 16.0f},
+                 {"frequency_hz", 4.2f},
+                 {"propagation", 0.45f},
+                 {"event_strength", 0.70f}},
+                phys_out, phys_err);
         }
     }
     base_fov_ = current_fov_ = camera.vfov;

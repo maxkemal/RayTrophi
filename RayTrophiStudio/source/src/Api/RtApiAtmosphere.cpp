@@ -27,6 +27,7 @@
 #include "ProjectManager.h"
 #include "WaterSystem.h"
 #include "Api/RtApiScatter.h"
+#include "Backend/IBackend.h"
 #include "Api/RtApiRender.h"
 
 namespace rtapi {
@@ -55,9 +56,48 @@ Result getScatterWind(const std::string& group_id_or_name, ScatterWindInfo& out)
     out.lod_distance = w.lod_distance;
     out.lod_fade = w.lod_fade;
     out.lod_min_screen_size = w.lod_min_screen_size;
+    out.trunk_bend = w.trunk_bend;
+    out.branch_bend = w.branch_bend;
+    out.leaf_flutter = w.leaf_flutter;
+    out.sway_frequency = w.sway_frequency;
     out.local_shadow_invalidation = LocalShadowInvalidation::name(group->localShadowInvalidation());
     out.local_shadow_invalidation_source =
         w.local_shadow_invalidation != 0 ? "authored" : "default";
+    return Result::success();
+}
+
+Result getScatterWindHierarchy(Backend::FoliageWindStats& out) {
+    if (!g_ctx) return notBound();
+    out = g_ctx->backend_ptr ? g_ctx->backend_ptr->foliageWindStats() : Backend::FoliageWindStats{};
+    return Result::success();
+}
+
+Result probeScatterWind(const std::string& group_id_or_name, int instance, int plant_first,
+                        int count, ScatterWindProbeResult& out) {
+    if (!g_ctx) return notBound();
+    out = ScatterWindProbeResult{};
+    if (!g_ctx->backend_ptr) return Result::fail("no render backend");
+    if (count < 0 || count > 64) return Result::fail("count must be in [0, 64]");
+    if (count > 0) {
+        uint32_t first = 0;
+        if (!group_id_or_name.empty()) {
+            const InstanceGroup* group = findScatterGroupHelper(group_id_or_name);
+            if (!group) return Result::fail("scatter group not found: " + group_id_or_name);
+            if (instance < 0) return Result::fail("instance must be >= 0");
+            if (!g_ctx->backend_ptr->foliageWindPlant(group->id, static_cast<uint32_t>(instance), first))
+                return Result::fail("instance " + std::to_string(instance) +
+                                    " is not a hierarchical wind plant (grass-height, culled from the "
+                                    "tables, wind off, or not the Vulkan raster viewport)");
+        } else {
+            if (plant_first < 0) return Result::fail("give group+instance or plant_first");
+            first = static_cast<uint32_t>(plant_first);
+        }
+        g_ctx->backend_ptr->setFoliageWindProbe(first, static_cast<uint32_t>(count));
+        out.armed = true;
+        out.armed_first = first;
+        out.armed_count = static_cast<uint32_t>(count);
+    }
+    g_ctx->backend_ptr->readFoliageWindProbe(out.samples);
     return Result::success();
 }
 
@@ -82,6 +122,13 @@ Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatc
         !(std::isfinite(*patch.lod_min_screen_size) && *patch.lod_min_screen_size >= 0.0f &&
           *patch.lod_min_screen_size <= 1.0f))
         return Result::fail("lod_min_screen_size must be in [0, 1] (0 = off)");
+    const auto inRange = [](const std::optional<float>& v, float lo, float hi) {
+        return !v || (std::isfinite(*v) && *v >= lo && *v <= hi);
+    };
+    if (!inRange(patch.trunk_bend, 0.0f, 5.0f)) return Result::fail("trunk_bend must be in [0, 5]");
+    if (!inRange(patch.branch_bend, 0.0f, 5.0f)) return Result::fail("branch_bend must be in [0, 5]");
+    if (!inRange(patch.leaf_flutter, 0.0f, 5.0f)) return Result::fail("leaf_flutter must be in [0, 5]");
+    if (!inRange(patch.sway_frequency, 0.1f, 5.0f)) return Result::fail("sway_frequency must be in [0.1, 5]");
     LocalShadowInvalidation::Mode shadowInvalidation = LocalShadowInvalidation::Mode::Unset;
     if (patch.local_shadow_invalidation &&
         !LocalShadowInvalidation::parse(*patch.local_shadow_invalidation, shadowInvalidation))
@@ -106,6 +153,10 @@ Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatc
     if (patch.lod_distance) w.lod_distance = *patch.lod_distance;
     if (patch.lod_fade) w.lod_fade = *patch.lod_fade;
     if (patch.lod_min_screen_size) w.lod_min_screen_size = *patch.lod_min_screen_size;
+    if (patch.trunk_bend) w.trunk_bend = *patch.trunk_bend;
+    if (patch.branch_bend) w.branch_bend = *patch.branch_bend;
+    if (patch.leaf_flutter) w.leaf_flutter = *patch.leaf_flutter;
+    if (patch.sway_frequency) w.sway_frequency = *patch.sway_frequency;
     if (patch.local_shadow_invalidation)
         w.local_shadow_invalidation = static_cast<std::uint8_t>(shadowInvalidation);
 

@@ -1,5 +1,6 @@
 #include "Game/GameCombat.h"
 
+#include "Animation/BoneAttachment.h"
 #include "Core/PlayerCharacterController.h"
 #include "Game/GameComponents.h"
 #include "Game/GameEvents.h"
@@ -50,10 +51,18 @@ struct WeaponParams {
     float aim_time_s = 0.45f;
     float cooldown_s = 0.85f;
     float spread_deg = 3.5f;
+    float move_inaccuracy_deg = 2.5f;
+    float bloom_per_shot_deg = 1.0f;
+    float max_bloom_deg = 5.0f;
+    float bloom_decay_deg_s = 3.5f;
+    float whiz_radius_m = 2.4f;
     float muzzle_height = 1.35f;
     // Horizontal muzzle offset in the agent's local frame (x = mesh local +X, z = forward).
     float muzzle_x = 0.0f;
     float muzzle_z = 0.0f;
+    std::string muzzle_object;
+    Vec3 muzzle_local_offset{0.0f, 0.0f, 0.0f};
+    bool has_muzzle_local_offset = false;
     float target_height = 1.1f;
     int ray_count = 1;
     bool has_cost = false;
@@ -68,6 +77,10 @@ struct WeaponRuntime {
     std::uint64_t hits = 0;
     bool last_hit = false;
     double last_fire_time_s = -1e9;
+    float bloom_deg = 0.0f;
+    Vec3 last_target_pos{0.0f};
+    bool has_last_target = false;
+    float target_speed_mps = 0.0f;
     std::string state = "idle"; // "idle" | "aiming" | "cooldown"
 };
 
@@ -104,11 +117,25 @@ WeaponParams readWeaponParams(const nlohmann::json &spec) {
     p.aim_time_s = spec.value("aim_time_s", p.aim_time_s);
     p.cooldown_s = spec.value("cooldown_s", p.cooldown_s);
     p.spread_deg = spec.value("spread_deg", p.spread_deg);
+    p.move_inaccuracy_deg = spec.value("move_inaccuracy_deg", p.move_inaccuracy_deg);
+    p.bloom_per_shot_deg = spec.value("bloom_per_shot_deg", p.bloom_per_shot_deg);
+    p.max_bloom_deg = spec.value("max_bloom_deg", p.max_bloom_deg);
+    p.bloom_decay_deg_s = spec.value("bloom_decay_deg_s", p.bloom_decay_deg_s);
+    p.whiz_radius_m = spec.value("whiz_radius_m", p.whiz_radius_m);
     p.muzzle_height = spec.value("muzzle_height", p.muzzle_height);
     if (const auto xz = spec.find("muzzle_xz"); xz != spec.end() && xz->is_array() &&
                                                xz->size() == 2) {
         p.muzzle_x = (*xz)[0].get<float>();
         p.muzzle_z = (*xz)[1].get<float>();
+    }
+    if (const auto mo = spec.find("muzzle_object"); mo != spec.end() && mo->is_string()) {
+        p.muzzle_object = mo->get<std::string>();
+    }
+    if (const auto mlo = spec.find("muzzle_local_offset");
+        mlo != spec.end() && mlo->is_array() && mlo->size() == 3) {
+        p.muzzle_local_offset = Vec3(
+            (*mlo)[0].get<float>(), (*mlo)[1].get<float>(), (*mlo)[2].get<float>());
+        p.has_muzzle_local_offset = true;
     }
     p.target_height = spec.value("target_height", p.target_height);
     p.ray_count = spec.value("ray_count", p.ray_count);
@@ -435,6 +462,110 @@ Vec3 muzzlePoint(const WeaponParams &wp, const Vec3 &npc_feet, float npc_yaw) {
                            -sn * wp.muzzle_x + c * wp.muzzle_z);
 }
 
+// Resolves the live world-space barrel tip from an attached weapon mesh (BoneAttachment)
+// when present, so muzzle flash, light pulse, and bullet rays track crouch/strafe/recoil
+// animations instead of staying fixed at a static offset. Falls back to muzzlePoint().
+Vec3 resolveLiveMuzzlePoint(SceneData &scene,
+                            const EntityRecord *source,
+                            const WeaponParams &wp,
+                            const Vec3 &npc_feet,
+                            float npc_yaw) {
+    const Vec3 fallback = muzzlePoint(wp, npc_feet, npc_yaw);
+    if (!source || source->npc_agent.character.empty()) {
+        return fallback;
+    }
+    std::string weapon_obj = wp.muzzle_object;
+    if (weapon_obj.empty()) {
+        const auto attachments = BoneAttachment::list(source->npc_agent.character);
+        for (const auto &att : attachments) {
+            if (att.enabled && !att.object_name.empty()) {
+                weapon_obj = att.object_name;
+                break;
+            }
+        }
+    }
+    if (weapon_obj.empty()) {
+        return fallback;
+    }
+    TriangleMesh *mesh = scene.getFlatNodeMesh(weapon_obj);
+    if (!mesh || !mesh->transform) {
+        return fallback;
+    }
+    const Matrix4x4 world = mesh->transform->getFinal();
+    if (wp.has_muzzle_local_offset) {
+        const Vec3 tip = world.transform_point(wp.muzzle_local_offset);
+        if (std::isfinite(tip.x) && std::isfinite(tip.y) && std::isfinite(tip.z)) {
+            return tip;
+        }
+        return fallback;
+    }
+    if (!mesh->geometry) {
+        return fallback;
+    }
+    const size_t n = mesh->geometry->get_positions_orig_count();
+    const Vec3 *pts = mesh->geometry->get_positions_orig();
+    if (n == 0 || !pts) {
+        return fallback;
+    }
+    struct LocalAabbCache {
+        size_t count = 0;
+        Vec3 lo{0.0f, 0.0f, 0.0f};
+        Vec3 hi{0.0f, 0.0f, 0.0f};
+    };
+    static std::map<const TriangleMesh *, LocalAabbCache> s_weapon_aabb_cache;
+    auto &cached = s_weapon_aabb_cache[mesh];
+    if (cached.count != n) {
+        Vec3 lo = pts[0];
+        Vec3 hi = pts[0];
+        for (size_t i = 1; i < n; ++i) {
+            lo.x = (std::min)(lo.x, pts[i].x);
+            lo.y = (std::min)(lo.y, pts[i].y);
+            lo.z = (std::min)(lo.z, pts[i].z);
+            hi.x = (std::max)(hi.x, pts[i].x);
+            hi.y = (std::max)(hi.y, pts[i].y);
+            hi.z = (std::max)(hi.z, pts[i].z);
+        }
+        cached.count = n;
+        cached.lo = lo;
+        cached.hi = hi;
+    }
+    const Vec3 &lo = cached.lo;
+    const Vec3 &hi = cached.hi;
+    const Vec3 fwd(std::sin(npc_yaw), 0.0f, std::cos(npc_yaw));
+    Vec3 corners[8];
+    float proj[8];
+    float max_proj = -1e30f;
+    float min_proj = 1e30f;
+    for (int i = 0; i < 8; ++i) {
+        const Vec3 local(
+            (i & 1) ? hi.x : lo.x,
+            (i & 2) ? hi.y : lo.y,
+            (i & 4) ? hi.z : lo.z);
+        corners[i] = world.transform_point(local);
+        proj[i] = Vec3::dot(corners[i] - npc_feet, fwd);
+        max_proj = (std::max)(max_proj, proj[i]);
+        min_proj = (std::min)(min_proj, proj[i]);
+    }
+    const float span = (std::max)(0.05f, max_proj - min_proj);
+    const float cutoff = max_proj - span * 0.18f;
+    Vec3 sum(0.0f, 0.0f, 0.0f);
+    int count = 0;
+    for (int i = 0; i < 8; ++i) {
+        if (proj[i] >= cutoff) {
+            sum = sum + corners[i];
+            ++count;
+        }
+    }
+    if (count > 0) {
+        const Vec3 tip = sum * (1.0f / static_cast<float>(count));
+        if (std::isfinite(tip.x) && std::isfinite(tip.y) && std::isfinite(tip.z) &&
+            (tip - npc_feet).length() < 3.0f) {
+            return tip;
+        }
+    }
+    return fallback;
+}
+
 bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponParams &wp,
                     const Vec3 &npc_feet, float npc_yaw, const std::string &target_id,
                     const TargetShape &target, bool ignore_range, nlohmann::json &report) {
@@ -444,7 +575,7 @@ bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponPar
     }
     CombatState &s = state();
     WeaponRuntime &rt = s.weapons[npc_id];
-    const Vec3 muzzle = muzzlePoint(wp, npc_feet, npc_yaw);
+    const Vec3 muzzle = resolveLiveMuzzlePoint(scene, source, wp, npc_feet, npc_yaw);
     Vec3 aim_delta = target.aim_point - muzzle;
     const float aim_len = aim_delta.length();
     const Vec3 aim_dir =
@@ -459,7 +590,16 @@ bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponPar
     Vec3 best_hit_point = target.aim_point;
     std::string first_occluder;
 
-    const float effective_spread = wp.spread_deg + cachedNpcAtmosphere(npc_id).spread_add_deg;
+    const float move_spread =
+        std::clamp(rt.target_speed_mps / 3.5f, 0.0f, 1.5f) * wp.move_inaccuracy_deg;
+    const float effective_spread =
+        wp.spread_deg + move_spread + rt.bloom_deg + cachedNpcAtmosphere(npc_id).spread_add_deg;
+    const Vec3 listener_pos =
+        target.feet + Vec3(0.0f, target.is_capsule ? target.height * 0.85f : wp.target_height, 0.0f);
+    bool has_whiz = false;
+    float best_whiz_dist = wp.whiz_radius_m;
+    Vec3 best_whiz_point = listener_pos;
+    Vec3 best_whiz_dir = aim_dir;
     for (int i = 0; i < wp.ray_count; ++i) {
         const Vec3 ray_dir = sampleConeDirection(aim_dir, effective_spread, s.rng);
         float world_dist = 0.0f;
@@ -510,6 +650,19 @@ bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponPar
                 best_hit_dist = hit_dist;
                 best_hit_point = hit_point;
             }
+        } else if (wp.whiz_radius_m > 0.05f) {
+            const float max_t = world_hit ? world_dist : cast_range;
+            const float closest_t = Vec3::dot(listener_pos - muzzle, ray_dir);
+            if (closest_t > 0.5f && closest_t < max_t) {
+                const Vec3 closest_pt = muzzle + ray_dir * closest_t;
+                const float whiz_dist = (listener_pos - closest_pt).length();
+                if (whiz_dist <= best_whiz_dist) {
+                    has_whiz = true;
+                    best_whiz_dist = whiz_dist;
+                    best_whiz_point = closest_pt;
+                    best_whiz_dir = ray_dir;
+                }
+            }
         }
     }
 
@@ -524,6 +677,7 @@ bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponPar
     rt.last_fire_time_s = now;
     rt.cooldown_remaining_s = wp.cooldown_s;
     rt.aim_elapsed_s = 0.0f;
+    rt.bloom_deg = (std::min)(wp.max_bloom_deg, rt.bloom_deg + wp.bloom_per_shot_deg);
     rt.state = "cooldown";
 
     postCombatEvent("npc.fired", npc_id, target_id, muzzle, any_hit ? 1.0f : 0.0f, now, &aim_dir);
@@ -543,6 +697,10 @@ bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponPar
                 postEvent(std::move(ev));
             }
         }
+    } else if (has_whiz && wp.whiz_radius_m > 0.05f) {
+        const float intensity = std::clamp(1.0f - (best_whiz_dist / wp.whiz_radius_m), 0.1f, 1.0f);
+        postCombatEvent("npc.bullet_whiz", target_id, npc_id, best_whiz_point, intensity, now,
+                        &best_whiz_dir);
     }
 
     report = nlohmann::json{
@@ -724,14 +882,24 @@ void tick(SceneData &scene, float dt) {
         }
 
         const WeaponParams wp = readWeaponParams(npc.weapon);
+        rt.bloom_deg = (std::max)(0.0f, rt.bloom_deg - wp.bloom_decay_deg_s * step);
         const TargetShape target = resolveTargetShape(scene, target_id, wp.target_height);
         if (!target.valid) {
             rt.aim_elapsed_s = 0.0f;
+            rt.has_last_target = false;
+            rt.target_speed_mps = 0.0f;
             rt.state = rt.cooldown_remaining_s > 0.0f ? "cooldown" : "idle";
             continue;
         }
+        if (rt.has_last_target && step > 1e-4f) {
+            const float inst_speed = std::hypot(target.feet.x - rt.last_target_pos.x,
+                                                target.feet.z - rt.last_target_pos.z) / step;
+            rt.target_speed_mps = rt.target_speed_mps * 0.7f + (std::min)(inst_speed, 12.0f) * 0.3f;
+        }
+        rt.last_target_pos = target.feet;
+        rt.has_last_target = true;
 
-        const Vec3 muzzle = muzzlePoint(wp, npc_feet, npc_yaw);
+        const Vec3 muzzle = resolveLiveMuzzlePoint(scene, rec, wp, npc_feet, npc_yaw);
         const Vec3 delta = target.aim_point - muzzle;
         const float dist_to_target = delta.length();
         // Alignment is the BODY facing the target (the controller turns the body, from
@@ -870,6 +1038,8 @@ bool normalizeNpcWeaponJson(const std::string &entity_id, const nlohmann::json &
 
     static constexpr const char *kAllowedKeys[] = {
         "damage", "range", "aim_time_s", "cooldown_s", "spread_deg",
+        "move_inaccuracy_deg", "bloom_per_shot_deg", "max_bloom_deg",
+        "bloom_decay_deg_s", "whiz_radius_m",
         "muzzle_height", "muzzle_xz", "target_height", "ray_count", "cost"};
     for (const auto &item : spec.items()) {
         bool known = false;
@@ -912,6 +1082,11 @@ bool normalizeNpcWeaponJson(const std::string &entity_id, const nlohmann::json &
     float aim_time_s = 0.45f;
     float cooldown_s = 0.85f;
     float spread_deg = 3.5f;
+    float move_inaccuracy_deg = 2.5f;
+    float bloom_per_shot_deg = 1.0f;
+    float max_bloom_deg = 5.0f;
+    float bloom_decay_deg_s = 3.5f;
+    float whiz_radius_m = 2.4f;
     float muzzle_height = 1.35f;
     float target_height = 1.1f;
     if (!readScalar("damage", 10.0, 0.0, 1e6, true, damage) ||
@@ -919,6 +1094,11 @@ bool normalizeNpcWeaponJson(const std::string &entity_id, const nlohmann::json &
         !readScalar("aim_time_s", 0.45, 0.0, 60.0, false, aim_time_s) ||
         !readScalar("cooldown_s", 0.85, 0.01, 60.0, false, cooldown_s) ||
         !readScalar("spread_deg", 3.5, 0.0, 45.0, false, spread_deg) ||
+        !readScalar("move_inaccuracy_deg", 2.5, 0.0, 45.0, false, move_inaccuracy_deg) ||
+        !readScalar("bloom_per_shot_deg", 1.0, 0.0, 30.0, false, bloom_per_shot_deg) ||
+        !readScalar("max_bloom_deg", 5.0, 0.0, 45.0, false, max_bloom_deg) ||
+        !readScalar("bloom_decay_deg_s", 3.5, 0.0, 60.0, false, bloom_decay_deg_s) ||
+        !readScalar("whiz_radius_m", 2.4, 0.0, 15.0, false, whiz_radius_m) ||
         !readScalar("muzzle_height", 1.35, 0.0, 10.0, false, muzzle_height) ||
         !readScalar("target_height", 1.1, 0.0, 10.0, false, target_height)) {
         return false;
@@ -935,6 +1115,29 @@ bool normalizeNpcWeaponJson(const std::string &entity_id, const nlohmann::json &
         }
         muzzle_xz[0] = (*it)[0].get<float>();
         muzzle_xz[1] = (*it)[1].get<float>();
+    }
+
+    std::string muzzle_object;
+    if (const auto it = spec.find("muzzle_object"); it != spec.end() && !it->is_null()) {
+        if (!it->is_string() || it->get_ref<const std::string &>().size() > 256) {
+            error = "invalid_npc_weapon_muzzle_object: " + entity_id;
+            return false;
+        }
+        muzzle_object = it->get<std::string>();
+    }
+
+    float muzzle_local_offset[3] = {0.0f, 0.0f, 0.0f};
+    bool has_muzzle_local_offset = false;
+    if (const auto it = spec.find("muzzle_local_offset"); it != spec.end() && !it->is_null()) {
+        if (!it->is_array() || it->size() != 3 || !(*it)[0].is_number() ||
+            !(*it)[1].is_number() || !(*it)[2].is_number()) {
+            error = "invalid_npc_weapon_muzzle_local_offset: " + entity_id;
+            return false;
+        }
+        muzzle_local_offset[0] = (*it)[0].get<float>();
+        muzzle_local_offset[1] = (*it)[1].get<float>();
+        muzzle_local_offset[2] = (*it)[2].get<float>();
+        has_muzzle_local_offset = true;
     }
 
     int ray_count = 1;
@@ -989,9 +1192,31 @@ bool normalizeNpcWeaponJson(const std::string &entity_id, const nlohmann::json &
     normalized["aim_time_s"] = aim_time_s;
     normalized["cooldown_s"] = cooldown_s;
     normalized["spread_deg"] = spread_deg;
+    if (spec.contains("move_inaccuracy_deg")) {
+        normalized["move_inaccuracy_deg"] = move_inaccuracy_deg;
+    }
+    if (spec.contains("bloom_per_shot_deg")) {
+        normalized["bloom_per_shot_deg"] = bloom_per_shot_deg;
+    }
+    if (spec.contains("max_bloom_deg")) {
+        normalized["max_bloom_deg"] = max_bloom_deg;
+    }
+    if (spec.contains("bloom_decay_deg_s")) {
+        normalized["bloom_decay_deg_s"] = bloom_decay_deg_s;
+    }
+    if (spec.contains("whiz_radius_m")) {
+        normalized["whiz_radius_m"] = whiz_radius_m;
+    }
     normalized["muzzle_height"] = muzzle_height;
     if (muzzle_xz[0] != 0.0f || muzzle_xz[1] != 0.0f) {
         normalized["muzzle_xz"] = {muzzle_xz[0], muzzle_xz[1]};
+    }
+    if (!muzzle_object.empty()) {
+        normalized["muzzle_object"] = muzzle_object;
+    }
+    if (has_muzzle_local_offset) {
+        normalized["muzzle_local_offset"] = {
+            muzzle_local_offset[0], muzzle_local_offset[1], muzzle_local_offset[2]};
     }
     normalized["target_height"] = target_height;
     normalized["ray_count"] = ray_count;
@@ -1133,8 +1358,8 @@ void combatReset(const unsigned *seed) {
 
 void registerCombatGameModule(ModuleRegistry &registry) {
     std::string error;
-    for (const char *type : {"npc.fired", "npc.hit", "entity.damaged", "entity.died",
-                             "entity.respawned"}) {
+    for (const char *type : {"npc.fired", "npc.hit", "npc.bullet_whiz", "entity.damaged",
+                             "entity.died", "entity.respawned"}) {
         if (!registry.hasEventType(type) &&
             !registry.registerEventType(type, kModule, error)) {
             SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + error);

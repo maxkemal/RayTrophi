@@ -5,7 +5,9 @@
 #include "material_gpu.h"
 #include "globals.h"
 #include "ProjectManager.h"
+#include "Core/FastEmbeddedTextureCache.h"
 #include "Paint/WetPaintGpu.h"
+#include <atomic>
 #include <iostream>
 #include <chrono>
 #include <filesystem>
@@ -74,7 +76,11 @@ static void collectTextureRequest(const json& propertyJson,
     req.type = texType;
 
     auto& pm = ProjectManager::getInstance();
-    if (const auto* embedded = pm.getEmbeddedTexture(texPath)) {
+    RayTrophi::Core::EmbeddedTextureView embedded_view;
+    if (RayTrophi::Core::findEmbeddedTextureView(texPath, embedded_view)) {
+        req.is_embedded = true;
+        req.estimated_cost = embedded_view.size;
+    } else if (const auto* embedded = pm.getEmbeddedTexture(texPath)) {
         req.is_embedded = true;
         req.estimated_cost = embedded->data.size();
     }
@@ -92,23 +98,6 @@ static void collectTextureRequest(const json& propertyJson,
 
     if (req.is_embedded || std::filesystem::exists(req.full_path)) {
         requests.emplace(cacheKey, std::move(req));
-    }
-}
-
-static void finalizeTextureFuture(std::future<TextureLoadResult>& future,
-                                  std::unordered_map<std::string, std::shared_ptr<Texture>>& textureCache,
-                                  DeserializeTextureStats& stats) {
-    TextureLoadResult result = future.get();
-    if (result.texture) {
-        textureCache.emplace(result.request.cache_key, result.texture);
-    }
-
-    if (result.request.is_embedded) {
-        ++stats.embedded_hits;
-        stats.embedded_construct_ms += result.elapsed_ms;
-    } else {
-        ++stats.disk_hits;
-        stats.disk_construct_ms += result.elapsed_ms;
     }
 }
 
@@ -135,25 +124,40 @@ static void preloadTexturesParallel(const std::unordered_map<std::string, Textur
                   return a.estimated_cost > b.estimated_cost;
               });
 
-    // Full hardware width: stb decode is pure CPU work and this pool runs only during
-    // project load (nothing else competes). The old cap of 8 left half a 16-thread
-    // machine idle and made texture decode the single largest block of openProject
-    // (931 ms of the 1336 ms bedroom load — 3.8 s of decode squeezed through 8 threads).
+    // Full hardware width with a fixed work-stealing thread pool: eliminates both
+    // per-texture std::async spawn overhead and the head-of-line blocking caused by
+    // waiting on the largest texture in a FIFO deque while other cores sit idle.
     const unsigned hw_threads = std::max(1u, std::thread::hardware_concurrency());
-    const size_t max_parallel = std::max<size_t>(1, static_cast<size_t>(hw_threads));
+    const size_t worker_count = std::min<size_t>(
+        std::max<size_t>(1, static_cast<size_t>(hw_threads)),
+        ordered_requests.size());
 
-    std::deque<std::future<TextureLoadResult>> active_jobs;
+    std::vector<TextureLoadResult> results(ordered_requests.size());
+    std::atomic<size_t> next_index{0};
 
-    for (const auto& request : ordered_requests) {
-        active_jobs.emplace_back(std::async(std::launch::async, [request]() -> TextureLoadResult {
+    auto worker_fn = [&]() {
+        auto& pm = ProjectManager::getInstance();
+        while (true) {
+            const size_t idx = next_index.fetch_add(1, std::memory_order_relaxed);
+            if (idx >= ordered_requests.size()) {
+                break;
+            }
+            const auto& request = ordered_requests[idx];
             TextureLoadResult result;
             result.request = request;
 
             const auto start = std::chrono::steady_clock::now();
             if (request.is_embedded) {
-                auto& pm = ProjectManager::getInstance();
-                if (const auto* embedded = pm.getEmbeddedTexture(request.texture_path)) {
-                    result.texture = std::make_shared<Texture>(embedded->data, request.type, request.texture_path);
+                RayTrophi::Core::EmbeddedTextureView view;
+                if (RayTrophi::Core::findEmbeddedTextureView(request.texture_path, view)) {
+                    result.texture = RayTrophi::Core::decodeTextureFromMemoryFast(
+                        view.data, view.size, request.type, request.texture_path);
+                } else if (const auto* embedded = pm.getEmbeddedTexture(request.texture_path)) {
+                    result.texture = RayTrophi::Core::decodeTextureFromMemoryFast(
+                        embedded->data.data(),
+                        embedded->data.size(),
+                        request.type,
+                        request.texture_path);
                 }
             } else if (!request.full_path.empty() && std::filesystem::exists(request.full_path)) {
                 result.texture = std::make_shared<Texture>(request.full_path, request.type);
@@ -161,18 +165,36 @@ static void preloadTexturesParallel(const std::unordered_map<std::string, Textur
             result.elapsed_ms = static_cast<size_t>(
                 std::chrono::duration_cast<std::chrono::milliseconds>(
                     std::chrono::steady_clock::now() - start).count());
-            return result;
-        }));
+            results[idx] = std::move(result);
+        }
+    };
 
-        if (active_jobs.size() >= max_parallel) {
-            finalizeTextureFuture(active_jobs.front(), textureCache, stats);
-            active_jobs.pop_front();
+    if (worker_count <= 1) {
+        worker_fn();
+    } else {
+        std::vector<std::thread> workers;
+        workers.reserve(worker_count);
+        for (size_t w = 0; w < worker_count; ++w) {
+            workers.emplace_back(worker_fn);
+        }
+        for (auto& t : workers) {
+            if (t.joinable()) {
+                t.join();
+            }
         }
     }
 
-    while (!active_jobs.empty()) {
-        finalizeTextureFuture(active_jobs.front(), textureCache, stats);
-        active_jobs.pop_front();
+    for (auto& result : results) {
+        if (result.texture) {
+            textureCache.emplace(result.request.cache_key, std::move(result.texture));
+        }
+        if (result.request.is_embedded) {
+            ++stats.embedded_hits;
+            stats.embedded_construct_ms += result.elapsed_ms;
+        } else {
+            ++stats.disk_hits;
+            stats.disk_construct_ms += result.elapsed_ms;
+        }
     }
 }
 }
@@ -260,13 +282,30 @@ static void deserializeProperty(MaterialProperty& prop, const json& j, const std
             }
         }
         
-        // FIRST: Check embedded texture cache (memory-based, no disk I/O)
+        // FIRST: Check zero-copy embedded texture view cache, then legacy blob cache
         auto& pm = ProjectManager::getInstance();
+        RayTrophi::Core::EmbeddedTextureView embedded_view;
+        if (RayTrophi::Core::findEmbeddedTextureView(texPath, embedded_view)) {
+            const auto start = std::chrono::steady_clock::now();
+            prop.texture = RayTrophi::Core::decodeTextureFromMemoryFast(
+                embedded_view.data, embedded_view.size, embedded_view.type, texPath);
+            if (stats) {
+                ++stats->embedded_hits;
+                stats->embedded_construct_ms += static_cast<size_t>(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - start).count());
+            }
+            if (textureCache && prop.texture) {
+                textureCache->emplace(cacheKey, prop.texture);
+            }
+            return;
+        }
         auto* embedded = pm.getEmbeddedTexture(texPath);
         if (embedded) {
             // Load directly from memory buffer - fast and no temp files!
             const auto start = std::chrono::steady_clock::now();
-            prop.texture = std::make_shared<Texture>(embedded->data, embedded->type, texPath);
+            prop.texture = RayTrophi::Core::decodeTextureFromMemoryFast(
+                embedded->data.data(), embedded->data.size(), embedded->type, texPath);
             if (stats) {
                 ++stats->embedded_hits;
                 stats->embedded_construct_ms += static_cast<size_t>(

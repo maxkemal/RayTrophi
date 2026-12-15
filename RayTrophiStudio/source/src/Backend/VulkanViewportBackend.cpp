@@ -13,6 +13,7 @@
 #include "Core/ResidencyManager.h"
 #include "FoliageWindSystem.h"
 #include "Atmosphere/AtmosphereClimate.h"
+#include "Viewport/LowPowerGpuPolicy.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "SnowPatch.h"
 #include "Viewport/ViewportPipelineCache.h"
@@ -60,6 +61,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include "Api/RtApiViewport.h"
+#include "Viewport/ShadowCasterDirty.h"
 
 extern RenderSettings render_settings;
 extern bool g_vulkan_device_lost;
@@ -1868,6 +1870,15 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
       vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(), &mpDevProps);
     }
     const uint32_t mpMaxPushBytes = mpDevProps.limits.maxPushConstantsSize;
+    LowPowerGpuPolicy::instance().noteDeviceLimits(mpMaxPushBytes);
+    if (LowPowerGpuPolicy::instance().isCompatActive()) {
+      SCENE_LOG_WARN(
+          "[LowPowerCompat] Legacy/low-power GPU detected (" +
+          std::string(mpDevProps.deviceName) + ", maxPushConstantsSize=" +
+          std::to_string(mpMaxPushBytes) +
+          "): volumetric clouds, aerial froxel, lens weather and Hi-Z are "
+          "bypassed for stability.");
+    }
 #ifdef RT_PLAYER
     SCENE_LOG_INFO(
         std::string("[RayFusion] Adapter ") + mpDevProps.deviceName +
@@ -1962,7 +1973,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
               m_device &&
               m_device->getCapabilities().supportsDescriptorIndexing;
 
-          VkDescriptorSetLayoutBinding mpDslBindings[30]{};
+          VkDescriptorSetLayoutBinding mpDslBindings[32]{};
           mpDslBindings[0].binding = 0;
           mpDslBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
           mpDslBindings[0].descriptorCount = 1;
@@ -2084,10 +2095,19 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
 
           mpDslBindings[29] = Backend::MaterialTextureBinding::refTableBinding(
               29, VK_SHADER_STAGE_FRAGMENT_BIT);
+          // 30/31: hierarchical foliage wind, read by the VERTEX stage
+          // (foliage_wind.glsl): plant spring state + baked pivot tables,
+          // both owned by RasterGpuCull (ensureFoliageWindDescriptors).
+          for (uint32_t binding = 30; binding <= 31; ++binding) {
+              mpDslBindings[binding].binding = binding;
+              mpDslBindings[binding].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+              mpDslBindings[binding].descriptorCount = 1;
+              mpDslBindings[binding].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+          }
           // The page count is fixed; only check that the whole layout fits
           // the device limits (0 = it does not).
           const uint32_t mpFit = rayFusionMaterialTextureCapacity(
-              mpDevProps.limits, mpDslBindings, 30,
+              mpDevProps.limits, mpDslBindings, 32,
               Backend::MaterialTextureBinding::kPageCount);
           const uint32_t mpTextureArrayLen =
               (mpFit >= Backend::MaterialTextureBinding::kPageCount)
@@ -2098,19 +2118,19 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
 
           VkDescriptorSetLayoutCreateInfo mpDslci{};
           mpDslci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-          mpDslci.bindingCount = 30;
+          mpDslci.bindingCount = 32;
           mpDslci.pBindings = mpDslBindings;
 
           // Binding 1 (pages) is always fully written: dummy page for unused
           // slots, so it needs no flag.
-          VkDescriptorBindingFlags mpBindingFlags[30] = {};
+          VkDescriptorBindingFlags mpBindingFlags[32] = {};
           mpBindingFlags[25] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
           mpBindingFlags[26] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
           mpBindingFlags[27] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
           VkDescriptorSetLayoutBindingFlagsCreateInfo mpBindingFlagsCI{};
           mpBindingFlagsCI.sType =
               VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
-          mpBindingFlagsCI.bindingCount = 30;
+          mpBindingFlagsCI.bindingCount = 32;
           mpBindingFlagsCI.pBindingFlags = mpBindingFlags;
           if (hasDescIdx) {
             mpDslci.pNext = &mpBindingFlagsCI;
@@ -2147,7 +2167,8 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
             // + 7 (shadow records) + 16 (material graph program)
             // + 20 (volume table) + 21/22 (RayFusion probe alani + izgara)
             // + 29 (material texture slot->ref table)
-            mpPoolSizes[0].descriptorCount = 14;
+            // + 30/31 (foliage wind state + static tables)
+            mpPoolSizes[0].descriptorCount = 16;
             // +2 for the 2 env map slots at binding 2
             mpPoolSizes[1] =
                 Backend::MaterialTextureBinding::pagesPoolSize(14u);
@@ -2563,6 +2584,9 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
                     vkDevice, &mpDsai,
                     &m_interactiveViewport.materialPreviewDescSet));
             updateMaterialPreviewProgramBinding();
+            // Bindings 30/31 are read by every material preview vertex
+            // shader: a fresh set must never draw with them unwritten.
+            ensureFoliageWindDescriptors(true, true);
             /* SCENE_LOG_INFO(std::string("[MP-init] step=allocDescSet result=")
                + std::to_string((int)mpAllocRes) + " descSet=" +
                std::to_string((uintptr_t)m_interactiveViewport.materialPreviewDescSet));*/
@@ -3539,6 +3563,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
   // SCENE_LOG_INFO("[MP-init] step=postAllPipelines");
   if (m_interactiveViewport.materialPreviewDescSet != VK_NULL_HANDLE) {
     ensureMaterialPreviewFrameUniform();
+    ensureFoliageWindDescriptors(false);
     ensureMaterialPreviewIblResources(shaderDir);
     ensureMaterialPreviewShadowResources(shaderDir);
 #ifdef RT_PLAYER
@@ -4521,6 +4546,8 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
                                 m_rasterCullDrawSlotCount)) {
       if (m_rasterCullBindingsDirty)
         rebuildRasterCullBindings();
+      // Rebinds 30/31 only when the wind buffers changed (drains then).
+      ensureFoliageWindDescriptors(false);
 
       float planes[24];
       for (int i = 0; i < 6; ++i) {
@@ -4572,6 +4599,8 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         windParams[3] = alen > 1e-4f ? (aw.z / alen) : 0.0f;
         m_rasterPrevWindTime = wt;
       }
+      // Effective wind of each wind group, every frame (no rebind on edits).
+      updateFoliageWindGroups();
       m_rasterGpuCull->setGlobals(
           planes, camPos, target, kRasterLodMinDistanceSq,
           kRasterLodMaxDistanceSq, m_rasterCullMeshCount, kRasterLodBandWidth,
@@ -4951,9 +4980,12 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
       shadowAtlasRan && materialPreviewShadowAtlasDrawnLastRecord();
   markRasterStage(cmd, RasterStage::ShadowAtlas, shadowAtlasRan);
   // Clouds (Faz 3c): compute, so before the render pass; the sky pass
-  // composites the result.
-  recordCloudRasterPass(cmd, sceneWidth, sceneHeight);
-  markRasterStage(cmd, RasterStage::CloudRaster, cloudRasterWritten());
+  // composites the result. Bypassed when low-power compatibility gate is active.
+  const bool lowPowerCompat = LowPowerGpuPolicy::instance().isCompatActive();
+  if (!lowPowerCompat) {
+    recordCloudRasterPass(cmd, sceneWidth, sceneHeight);
+  }
+  markRasterStage(cmd, RasterStage::CloudRaster, !lowPowerCompat && cloudRasterWritten());
   const bool drawSnow = useMaterialPreview && m_snowColor && cloudRasterWritten() &&
                         m_cloudShadowBound && m_cloudBoundPreviewSet ==
                             m_interactiveViewport.materialPreviewDescSet && snowPatch::active();
@@ -5730,7 +5762,13 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         useRasterFsr || (m_taaEnabled && m_interactiveViewport.taaPipeline != VK_NULL_HANDLE));
 
     // Build conservative Hi-Z max-depth pyramid for NEXT frame's GPU occlusion culling.
-    if (static_cast<const IBackend*>(this)->rasterHiZOcclusionAllowed() && !m_camera.orthographic &&
+    const uint32_t megaMeshlets =
+        m_meshletMegaBuffer ? m_meshletMegaBuffer->stats().resident_meshlets : 0u;
+    const bool hizPolicyAllows =
+        LowPowerGpuPolicy::instance().shouldBuildHiZ(m_rasterInstances.size(), megaMeshlets);
+    LowPowerGpuPolicy::instance().noteHiZSkipped(!hizPolicyAllows);
+    if (hizPolicyAllows &&
+        static_cast<const IBackend*>(this)->rasterHiZOcclusionAllowed() && !m_camera.orthographic &&
         m_interactiveViewport.depthImage.image && m_interactiveViewport.depthImage.view) {
       if (!m_rasterHiZ) {
         m_rasterHiZ = std::make_unique<RasterHiZPyramid>();
@@ -5793,12 +5831,13 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     // formula (AerialFroxelParams.h), recorded here so the post pass below
     // reads this frame's atlas and the previous frame's reads are fenced.
     m_aerialFroxelActive = false;
-    if (!m_camera.orthographic) {
+    if (!m_camera.orthographic && !LowPowerGpuPolicy::instance().isCompatActive()) {
       const CameraImagePlane plane =
           makeCameraImagePlane(m_camera, (float)width / (float)height, 1.0f);
       if (syncAerialFroxel(plane, /*world_buffer_reads_flag=*/false))
         m_device->recordAerialFroxelPass(cmd);
     }
+    markRasterStage(cmd, RasterStage::AerialFroxel, m_aerialFroxelActive);
     if (particlesCompacted) {
       makeParticleBillboardCompactionVisible(cmd);
     }
@@ -7111,7 +7150,7 @@ bool VulkanViewportBackend::updateRasterMeshFromTriangles(
 
   ++rmb.shadowGeometryRevision;
   rmb.shadowSkinBoundsValid = false;
-  markRasterShadowCacheDirty();
+  RayFusion::shadowCasterDirty(&m_rasterShadowCacheDirty).markMesh(&rmb);
   m_interactiveViewport.dirty = true;
   return true;
 }
@@ -7563,7 +7602,7 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
   if (!pnRuns.empty() || !uvRuns.empty() || !matRuns.empty()) {
     ++rmb.shadowGeometryRevision;
     rmb.shadowSkinBoundsValid = false;
-    markRasterShadowCacheDirty();
+    RayFusion::shadowCasterDirty(&m_rasterShadowCacheDirty).markMesh(&rmb);
     m_interactiveViewport.dirty = true;
   }
   return true;
@@ -7805,7 +7844,7 @@ bool VulkanViewportBackend::patchRasterMeshTriangles(
 
   ++rmb.shadowGeometryRevision;
   rmb.shadowSkinBoundsValid = false;
-  markRasterShadowCacheDirty();
+  RayFusion::shadowCasterDirty(&m_rasterShadowCacheDirty).markMesh(&rmb);
   m_interactiveViewport.dirty = true;
   return true;
 }
@@ -9418,6 +9457,7 @@ void VulkanViewportBackend::buildRasterGeometry(
     for (size_t si = 0; si < group.sources.size(); ++si) {
       const auto &source = group.sources[si];
       if (!source.flat_meshes.empty()) {
+        std::vector<FoliageWindSourceMesh> windMeshes;
         for (const auto &mesh : source.flat_meshes) {
           if (!mesh)
             continue;
@@ -9449,10 +9489,23 @@ void VulkanViewportBackend::buildRasterGeometry(
           const Matrix4x4 sourceWorld = mesh->transform
                                             ? mesh->transform->getFinal()
                                             : Matrix4x4::identity();
-          meta.entriesBySrc[si].push_back(
-              {meshKey,
-               Matrix4x4::translation(-source.mesh_center) * sourceWorld});
+          const Matrix4x4 toPlant =
+              Matrix4x4::translation(-source.mesh_center) * sourceWorld;
+          if (!group.transient) {
+            FoliageWindSourceMesh wm;
+            wm.meshKey = meshKey;
+            wm.toPlant = toPlant;
+            if (mesh->geometry) {
+              wm.indices = mesh->geometry->indices.data();
+              wm.indexCount = mesh->geometry->indices.size();
+            }
+            windMeshes.push_back(std::move(wm));
+          }
+          meta.entriesBySrc[si].push_back({meshKey, toPlant});
         }
+        // Hierarchical wind skeleton of the whole source (bark + leaf meshes
+        // together), after its LOD meshes exist. No-op unless wind foliage.
+        bakeFoliageWindSource(group, si, windMeshes);
         continue;
       }
       const auto *triSource = source.centered_triangles_ptr
@@ -9936,7 +9989,7 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
         uploadRasterInstanceBuffer(meshIt->second);
       }
     }
-    markRasterShadowCacheDirty();
+    // uploadRasterInstanceBuffer marked each dirty mesh for the shadow cache.
     m_interactiveViewport.dirty = true;
   }
 }
@@ -10605,8 +10658,10 @@ void VulkanBackendAdapter::setRasterInstanceTransformsForNodes(
       // Next uploadVisibleRasterInstances re-uploads just this mesh's
       // instance buffer — the depth prepass then sees the fresh pose.
       meshIt->second.visibleInstancesDirty = true;
+      RayFusion::shadowCasterDirty(&m_rasterShadowCacheDirty).markMesh(&meshIt->second);
+    } else {
+      markRasterShadowCacheDirty();
     }
-    markRasterShadowCacheDirty();
   };
 
   for (const auto &node : nodes) {
@@ -11022,6 +11077,7 @@ bool VulkanViewportBackend::recordRasterPostPass(VkCommandBuffer cmd,
   pc.fogDistance = m_cachedWorld.nishita.fog_distance;
 
   const bool lensWeatherActive =
+      !LowPowerGpuPolicy::instance().isCompatActive() &&
       m_device && m_device->m_lensWeatherCamera.settings.enabled;
   const bool canUseFastFrag =
       !dofUsable && pc.aerialEnabled == 0u && !lensWeatherActive &&
@@ -11092,6 +11148,7 @@ bool VulkanViewportBackend::recordRasterPostPass(VkCommandBuffer cmd,
       VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
 
   recordCloudScenePass(cmd, width, height, pc.depthA, pc.depthB, pc.depthC);
+  markRasterStage(cmd, RasterStage::CloudScene, m_cloudRtRendering);
 
   m_device->recordLensWeather(cmd, m_interactiveViewport.postPipelineLayout,
                               width, height);

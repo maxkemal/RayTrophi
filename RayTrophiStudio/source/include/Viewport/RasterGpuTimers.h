@@ -75,6 +75,12 @@ enum class RasterStage : std::uint32_t {
     //   Ayrica TAA yakinsarken viewport HER KARE cizer: o donemin bedelini
     //   gormeden "TAA bedava" demek, bu deponun defalarca odedigi hata.
     Taa,
+    // ★ 2026-12-15: split out of Post. Rain put 4 ms into "post" (RoadValley,
+    //   48.6 mm/h) and the stage could not say whether the froxel build, the
+    //   cloud/precipitation transport over opaque pixels, or the display
+    //   transform itself paid it.
+    AerialFroxel,      // aerial perspective + height fog froxel build
+    CloudScene,        // cloud_scene.comp: clouds, rain curtain, near drops over opaque pixels
     Post,              // HDR -> LDR display transform + DoF
     Overlay,           // LDR pass: grid, gizmos, hair, particles, edit overlay
     Count

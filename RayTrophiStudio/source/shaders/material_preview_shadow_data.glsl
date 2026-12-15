@@ -88,8 +88,13 @@ float sunCascadeVisibility(uint index, uint count, vec3 biased, float bias,
     uint outer = count - 1u;
     mat4 farView = shadowRecords[index].viewProj[outer];
     float scale = sunDepthScale(farView);
+    // Every tile extruded toward the sun (2026-12-15) carries its own distant
+    // casters; the far-tile query below is only for a nearer tile that was
+    // NOT extruded (older host builds).
+    bool nearExtruded = outer == 0u ||
+        sunDepthScale(shadowRecords[index].viewProj[0]) < 0.999;
     float distant = 1.0;
-    if (scale < 0.999 && outer > 0u) {
+    if (!nearExtruded && scale < 0.999 && outer > 0u) {
         // Near tiles retain their original precision. Query the far tile
         // only up to its old light-side plane, excluding local blockers.
         vec3 farNdc = (farView * vec4(biased, 1.0)).xyz;
@@ -108,7 +113,9 @@ float sunCascadeVisibility(uint index, uint count, vec3 biased, float bias,
         vec3 ndc = (shadowRecords[index].viewProj[k] * vec4(biased, 1.0)).xyz;
         vec2 uv = ndc.xy * 0.5 + 0.5;
         vec2 margin = min(uv, 1.0 - uv);
-        float zScale = k == outer ? scale : 1.0;
+        // Depth bias and the depth fade are per tile: an extruded tile keeps
+        // the same world-space bias as an unextruded one.
+        float zScale = sunDepthScale(shadowRecords[index].viewProj[k]);
         float edge = min(min(margin.x, margin.y), min(ndc.z, 1.0 - ndc.z) / zScale);
         if (edge <= 0.0) continue;
         vec4 rect = shadowRecords[index].atlasRect[k];

@@ -15,6 +15,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #define CLOUD_SCENE_FOG_MIDPOINT
 #define CLOUD_FOG_TERRAIN
 #define CLOUD_NEAR_SHELTER
+#define CLOUD_PRECIP_SHORT_SEGMENT
 #include "cloud_rt.glsl"
 #include "raster_sky_history.glsl"
 
@@ -99,89 +100,100 @@ vec3 snowLampLight(vec3 p) {
 #define NEAR_PRECIP_DRAW
 #include "near_precip.glsl"
 
-shared float anchorDepth[16];
-shared vec4 anchorFog[16];
-
+// One thread per 2x2 pixel quad (the group covers 16x16 pixels; the host
+// dispatches ceil(size / 16)). The quad's top-left pixel marches; the other
+// three reuse its fog/curtain scaled by their own depth unless they sit
+// across a depth discontinuity, are sky behind a surface, or lightning is
+// live.
+// ★ 2026-12-15: replaces "the first 16 lanes of an 8x8 group are anchors".
+//   That packed a full march into half of every 32-lane warp (all of a
+//   64-lane wave), so the other lanes waited on it and reuse saved at most
+//   half: rain cost 3.96 ms in this pass (RoadValley, 720p, 48.6 mm/h).
+//   Every lane is an anchor now.
+// Old hosts dispatch ceil(size / 8) groups: the extra groups fall outside
+// the image and return; nothing is skipped.
 void main() {
     if (!cloudRtEnabled()) return;
-    // Pack the 4x4 half-resolution grid into the first 16 lanes. Other
-    // lanes march independently across discontinuities and during rain.
-    int lane = int(gl_LocalInvocationIndex);
-    int cell = lane % 16;
-    ivec2 base = ivec2(cell % 4, cell / 4) * 2;
-    ivec2 px = ivec2(gl_WorkGroupID.xy) * 8 + base + ivec2((lane / 16) % 2, lane / 32);
-    bool valid = px.x < int(pc.width) && px.y < int(pc.height);
+    ivec2 quad = ivec2(gl_GlobalInvocationID.xy) * 2;
+    if (quad.x >= int(pc.width) || quad.y >= int(pc.height)) return;
     bool hasLightning = cloudParams.lightning[0].start.w > 0.0 ||
                         cloudParams.lightning[1].start.w > 0.0 ||
                         cloudParams.lightning[2].start.w > 0.0 ||
                         cloudParams.lightning[3].start.w > 0.0;
     bool hasNearPrecip = cloudNearPrecipRange() > 0.0 &&
                          cloudParams.nearState.state[0].x > 0.0;
-    float depth = valid ? texelFetch(sceneDepth, px, 0).r : 1.0;
-    bool skyPixel = depth >= 1.0;
-    // TAA already mixed in the clouded sky. Only the foreground fraction
-    // needs finite transport, even on frames where D32 sampled the sky.
-    vec4 surface = valid ? imageLoad(sceneHDR, px) : vec4(0.0);
-    float foreground = 1.0;
-    if (surface.a > 1.0) {
-        SkyHistory history = readSkyHistory(surface.a);
-        foreground = 1.0 - history.coverage;
-        skyPixel = foreground <= 0.0;
-        depth = history.surface;
-    }
-    vec2 ndc = (vec2(px) + vec2(0.5)) / vec2(pc.width, pc.height) * 2.0 - 1.0;
+    // Within a camera's first ~240 m the rain curtain carries no fine detail
+    // and its quadrature is deterministic (cloudPrecipMarch), so a neighbour
+    // at the same depth sees the same medium; near drops stay per pixel.
+    bool smoothMedium = cloudFogActive() || cloudParams.precip.x > 0.0;
     float tanH = worldData.camPos.w;
-    vec3 direction = normalize(worldData.camFwd.xyz +
-        worldData.camRight.xyz * (ndc.x * worldData.camRight.w * tanH) -
-        worldData.camUp.xyz * (ndc.y * tanH));
-    float distance = CLOUD_RT_MAX_DIST;
-    if (!skyPixel) {
-        float denominator = depth * pc.depthB + pc.depthC;
-        valid = valid && denominator > 0.0;
-        float viewDepth = pc.depthA / max(denominator, 1e-12);
-        distance = min(viewDepth / max(dot(direction, worldData.camFwd.xyz), 1e-4),
-                       CLOUD_RT_MAX_DIST);
+    float ref = -1.0;
+    vec4 refFog = vec4(0.0, 0.0, 0.0, 1.0);
+    for (int k = 0; k < 4; ++k) {
+        ivec2 px = quad + ivec2(k & 1, k >> 1);
+        bool valid = px.x < int(pc.width) && px.y < int(pc.height);
+        if (!valid) continue;
+        float depth = texelFetch(sceneDepth, px, 0).r;
+        bool skyPixel = depth >= 1.0;
+        // TAA already mixed in the clouded sky. Only the foreground fraction
+        // needs finite transport, even on frames where D32 sampled the sky.
+        vec4 surface = imageLoad(sceneHDR, px);
+        float foreground = 1.0;
+        if (surface.a > 1.0) {
+            SkyHistory history = readSkyHistory(surface.a);
+            foreground = 1.0 - history.coverage;
+            skyPixel = foreground <= 0.0;
+            depth = history.surface;
+        }
+        vec2 ndc = (vec2(px) + vec2(0.5)) / vec2(pc.width, pc.height) * 2.0 - 1.0;
+        vec3 direction = normalize(worldData.camFwd.xyz +
+            worldData.camRight.xyz * (ndc.x * worldData.camRight.w * tanH) -
+            worldData.camUp.xyz * (ndc.y * tanH));
+        float distance = CLOUD_RT_MAX_DIST;
+        if (!skyPixel) {
+            float denominator = depth * pc.depthB + pc.depthC;
+            valid = denominator > 0.0;
+            float viewDepth = pc.depthA / max(denominator, 1e-12);
+            distance = min(viewDepth / max(dot(direction, worldData.camFwd.xyz), 1e-4),
+                           CLOUD_RT_MAX_DIST);
+        }
+        vec3 inscatter = vec3(0.0);
+        float T = 1.0, cloudDepth = -1.0;
+        bool reuse = k > 0 && smoothMedium && !hasLightning && ref > 0.0 &&
+                     valid && !skyPixel && abs(distance - ref) < max(0.05, 0.025 * ref);
+        if (reuse) {
+            T = pow(max(refFog.a, 1e-7), distance / ref);
+            inscatter = refFog.rgb * (refFog.a < 0.9999 ?
+                (1.0 - T) / (1.0 - refFog.a) : 1.0);
+        } else if (valid && !skyPixel &&
+                   cloudSegmentMayContain(worldData.camPos.xyz, direction, distance)) {
+            // Stable per-pixel stratification. This pass precedes post/DoF,
+            // not the sky temporal history; a changing seed would flicker on
+            // opaque surfaces.
+            uint seed = uint(px.x) * 1973u ^ uint(px.y) * 9277u ^ 0x68bc21ebu;
+            cloudMarchLimited(worldData.camPos.xyz, direction, distance, int(pc.steps), seed,
+                              inscatter, T, cloudDepth);
+        }
+        if (k == 0) {
+            ref = valid && !skyPixel ? distance : -1.0;
+            refFog = vec4(inscatter, T);
+        }
+        if (!valid || (skyPixel && !hasLightning && !hasNearPrecip)) continue;
+        bool cloudHit = T < 1.0 || any(notEqual(inscatter, vec3(0.0)));
+        if (!cloudHit && !hasLightning && !hasNearPrecip) continue;
+        vec3 color = mix(surface.rgb, surface.rgb * T + inscatter, foreground);
+        if (hasLightning) {
+            color = cloudApplyLightning(color, worldData.camPos.xyz, direction, distance);
+        }
+        // Near-camera drops (docs/dev/ATMOSPHERE_NEAR_PRECIP.md), the same
+        // function as RT; the curtain above started at their range.
+        if (hasNearPrecip) {
+            vec3 nearIn;
+            float nearT;
+            float pixelAngle = 2.0 * tanH / float(pc.height);
+            nearPrecipComposite(worldData.camPos.xyz, direction, distance, pixelAngle, nearIn, nearT);
+            color = nearIn + nearT * color;
+        }
+        imageStore(sceneHDR, px, vec4(color, surface.a));
     }
-    vec3 inscatter = vec3(0.0);
-    float T = 1.0, cloudDepth = -1.0;
-    // Stable per-pixel stratification. This pass precedes post/DoF, not the
-    // sky temporal history; a changing seed would flicker on opaque surfaces.
-    uint seed = uint(px.x) * 1973u ^ uint(px.y) * 9277u ^ 0x68bc21ebu;
-    bool leader = lane < 16;
-    if (leader) anchorDepth[cell] = valid && !skyPixel ? distance : -1.0;
-    barrier();
-    float ref = anchorDepth[cell];
-    bool reuse = !leader && cloudFogActive() && !hasLightning && !hasNearPrecip &&
-                 cloudParams.precip.x <= 0.0 && ref > 0.0 &&
-                 abs(distance - ref) < max(0.05, 0.025 * ref);
-    if (valid && !skyPixel && !reuse &&
-        cloudSegmentMayContain(worldData.camPos.xyz, direction, distance)) {
-        cloudMarchLimited(worldData.camPos.xyz, direction, distance, int(pc.steps), seed,
-                          inscatter, T, cloudDepth);
-    }
-    if (leader) anchorFog[cell] = vec4(inscatter, T);
-    barrier();
-    if (!valid || (skyPixel && !hasLightning && !hasNearPrecip)) return;
-    if (reuse && !skyPixel) {
-        vec4 sampleFog = anchorFog[cell];
-        T = pow(max(sampleFog.a, 1e-7), distance / ref);
-        inscatter = sampleFog.rgb * (sampleFog.a < 0.9999 ?
-            (1.0 - T) / (1.0 - sampleFog.a) : 1.0);
-    }
-    bool cloudHit = T < 1.0 || any(notEqual(inscatter, vec3(0.0)));
-    if (!cloudHit && !hasLightning && !hasNearPrecip) return;
-    vec3 color = mix(surface.rgb, surface.rgb * T + inscatter, foreground);
-    if (hasLightning) {
-        color = cloudApplyLightning(color, worldData.camPos.xyz, direction, distance);
-    }
-    // Near-camera drops (docs/dev/ATMOSPHERE_NEAR_PRECIP.md), the same
-    // function as RT; the curtain above started at their range.
-    if (hasNearPrecip) {
-        vec3 nearIn;
-        float nearT;
-        float pixelAngle = 2.0 * tanH / float(pc.height);
-        nearPrecipComposite(worldData.camPos.xyz, direction, distance, pixelAngle, nearIn, nearT);
-        color = nearIn + nearT * color;
-    }
-    imageStore(sceneHDR, px, vec4(color, surface.a));
 }

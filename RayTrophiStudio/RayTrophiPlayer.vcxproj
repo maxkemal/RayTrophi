@@ -2080,7 +2080,6 @@
     <ClCompile Include="source\src\Api\RtIpcAudit.cpp" />
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtIpcBoneAttachment.cpp" />
-    <ClCompile Include="source\src\Api\RtIpcStreaming.cpp" />
     <ClCompile Include="source\src\Api\RtIpcClipBinding.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -2157,6 +2156,7 @@
     <ClCompile Include="source\src\Api\RtIpcSimRuntime.cpp" />
     <ClCompile Include="source\src\Api\RtIpcSimulationTransport.cpp" />
     <ClCompile Include="source\src\Api\RtIpcSourceSplatGeometry.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcStreaming.cpp" />
     <ClCompile Include="source\src\Api\RtIpcTransportLocal.cpp" />
     <ClCompile Include="source\src\Api\RtIpcTransportTls.cpp" />
     <ClCompile Include="source\src\Api\RtIpcUpscale.cpp" />
@@ -2243,6 +2243,7 @@
     <ClCompile Include="source\src\Backend\SceneTextureManager.cpp" />
     <ClCompile Include="source\src\Backend\TransientVfxRaster.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanBackend_FoliageWind.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Pose.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -2337,6 +2338,9 @@
     </ClCompile>
     <ClCompile Include="source\src\Core\ProjectManager.cpp" />
     <ClCompile Include="source\src\Core\ProjectRigidConstraints.cpp" />
+    <ClCompile Include="source\src\Core\MappedReadOnlyFile.cpp" />
+    <ClCompile Include="source\src\Core\FastEmbeddedTextureCache.cpp" />
+    <ClCompile Include="source\src\Core\AnimationBinaryCodec.cpp" />
     <ClCompile Include="source\src\Core\ProjectTimelineReset.cpp" />
     <ClCompile Include="source\src\Core\RenderStateManager.cpp" />
     <ClCompile Include="source\src\Core\ResidencyManager.cpp" />
@@ -2373,6 +2377,7 @@
     <ClCompile Include="source\src\Game\GameModule.cpp" />
     <ClCompile Include="source\src\Game\GameNavigation.cpp" />
     <ClCompile Include="source\src\Game\GameNpc.cpp" />
+    <ClCompile Include="source\src\Game\GameNpcLocomotion.cpp" />
     <ClCompile Include="source\src\Game\GameNpcPerception.cpp" />
     <ClCompile Include="source\src\Game\GameNpcTactics.cpp" />
     <ClCompile Include="source\src\Game\GameObjectives.cpp" />
@@ -3285,6 +3290,7 @@
     </ClCompile>
     <ClCompile Include="source\src\Viewport\BodyCapsuleShadows.cpp" />
     <ClCompile Include="source\src\Viewport\DirectRtBillboards.cpp" />
+    <ClCompile Include="source\src\Viewport\FoliageWindBake.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewCoverage.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewIbl.cpp" />
     <ClCompile Include="source\src\Viewport\MaterialPreviewProbeField.cpp" />

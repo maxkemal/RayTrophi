@@ -51,8 +51,9 @@ void tickCloudThunder(UIContext& ctx) {
     }
     if (!reset && time > previousTime && period > 0 && clouds.lightning.enabled &&
         world.data.mode == WORLD_MODE_NISHITA && !rtapi::renderOutputPending()) {
-        const auto config = service->snapshot().at("thunder");
-        if (config.at("enabled").get<bool>()) {
+        // A full snapshot() here deep-copied all emitters every tick while
+        // lightning was enabled: 0.76 ms per tick (RoadValley 2026-12-15).
+        if (service->document().at("thunder").at("enabled").get<bool>()) {
             const auto camera = ctx.scene.camera->lookfrom;
             const auto wind = world.cloudWindVelocity();
             for (int lane = 0; lane < Backend::kCloudLightningEvents; ++lane) {

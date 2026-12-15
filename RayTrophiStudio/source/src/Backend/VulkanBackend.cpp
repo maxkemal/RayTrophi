@@ -8835,6 +8835,10 @@ void VulkanBackendAdapter::shutdown() {
 
     destroyInteractiveViewportResources(false);
     destroyAllRasterMeshes();
+    if (m_foliageWindDummy.buffer) m_device->destroyBuffer(m_foliageWindDummy);
+    m_foliageWindDummy = {};
+    m_foliageWindBoundState = m_foliageWindBoundStatic = VK_NULL_HANDLE;
+    m_foliageWindBoundSet = VK_NULL_HANDLE;
 
     // Destroy physical images while this VkDevice is still valid. Merely
     // clearing shared-manager records loses their destroy callbacks and leaves
@@ -15243,10 +15247,12 @@ bool VulkanBackendAdapter::updateTexture2DInPlace(int64_t textureID, const void*
     }
     if (img.format != fmt) return false;
 
-    m_device->waitIdle();
-
-    // Staging buffer -> existing VkImage. Same pattern as uploadTexture2D but
-    // without creating a new ImageHandle, sampler, descriptor slot, or id.
+    // Non-blocking, like updateTexture2DRegion (Faz 4A): one command buffer,
+    // queue-ordered barriers, staging retired by fence. The old waitIdle +
+    // three synchronous submits stalled the CPU for the whole in-flight GPU
+    // frame on every call: a 512x256 dynamic texture (oscilloscope, 30 fps)
+    // cost 10.6 ms per upload in the Player (RoadValley 2026-12-15), and it
+    // grew with GPU load (storm clouds +5 ms) because it waited for them.
     VulkanRT::BufferCreateInfo ci;
     ci.size = (uint64_t)width * height * bpp;
     ci.usage = VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_SRC;
@@ -15256,41 +15262,60 @@ bool VulkanBackendAdapter::updateTexture2DInPlace(int64_t textureID, const void*
     if (!staging.buffer) return false;
     m_device->uploadBuffer(staging, data, ci.size);
 
-    // Transition SHADER_READ_ONLY_OPTIMAL -> GENERAL for the copy, then back.
-    // copyBufferToImage uses GENERAL layout (see VulkanDevice::copyBufferToImage),
-    // so we match that instead of TRANSFER_DST_OPTIMAL.
-    VkCommandBuffer cmdPre = m_device->beginSingleTimeCommands();
-    if (cmdPre == VK_NULL_HANDLE) {
+    VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
+    if (cmd == VK_NULL_HANDLE) {
         m_device->destroyBuffer(staging);
         return false;
     }
-    m_device->transitionImageLayout(cmdPre, img.image,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, img.arrayLayer);
-    m_device->endSingleTimeCommands(cmdPre);
 
-    m_device->copyBufferToImage(staging, img, img.arrayLayer);
+    const VkPipelineStageFlags shaderStages = m_device->hasHardwareRT()
+        ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
+        : (VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
 
-    VkCommandBuffer cmdPost = m_device->beginSingleTimeCommands();
-    if (cmdPost == VK_NULL_HANDLE) {
-        m_device->destroyBuffer(staging);
-        return false;
-    }
+    // Frames queued earlier may still sample this image: the barrier's first
+    // scope (every earlier submission on the queue) replaces the waitIdle.
+    VkImageMemoryBarrier toGeneral{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    toGeneral.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    toGeneral.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    toGeneral.srcAccessMask = 0; // write-after-read execution dependency
+    toGeneral.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    toGeneral.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toGeneral.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toGeneral.image = img.image;
+    toGeneral.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, img.arrayLayer, 1};
+    vkCmdPipelineBarrier(cmd, shaderStages, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 0, nullptr, 0, nullptr, 1, &toGeneral);
+
+    VkBufferImageCopy region{};
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.mipLevel = 0;
+    region.imageSubresource.baseArrayLayer = img.arrayLayer;
+    region.imageSubresource.layerCount = 1;
+    region.imageOffset = {0, 0, 0};
+    region.imageExtent = {width, height, 1};
+    vkCmdCopyBufferToImage(cmd, staging.buffer, img.image,
+                           VK_IMAGE_LAYOUT_GENERAL, 1, &region);
+
     if (img.mipLevels > 1) {
-        // Image was created with a mip chain (asset-style upload). Mip 0 just
-        // received the new pixels; mips 1..N still hold whatever they were
-        // last blitted from — typically the canvas's *initial* white fill
-        // when this is a paint texture. Regenerate the chain from mip 0 so
-        // the raster Material Preview viewport doesn't surface that stale
-        // content as soon as the camera moves a step away. Single-mip
-        // images skip this entirely (no behaviour change for them).
-        regenerateMipChainAfterPartialUpdate(cmdPost, img);
+        // Mip 0 just received the new pixels; the upper mips still hold the
+        // previous content (for a paint texture, its initial fill). Rebuild
+        // the whole chain from mip 0.
+        Backend::regenerateMipChainRegion(cmd, img, 0, 0,
+                                          static_cast<int32_t>(width),
+                                          static_cast<int32_t>(height));
     } else {
-        m_device->transitionImageLayout(cmdPost, img.image,
-            VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, img.arrayLayer);
+        VkImageMemoryBarrier toRead = toGeneral;
+        toRead.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+        toRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        toRead.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        toRead.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, shaderStages,
+                             0, 0, nullptr, 0, nullptr, 1, &toRead);
     }
-    m_device->endSingleTimeCommands(cmdPost);
 
-    m_device->destroyBuffer(staging);
+    if (!m_device->endSingleTimeCommandsAsync(cmd, staging)) {
+        return false;
+    }
     // The VkImage / view / sampler are unchanged, so no descriptor rewrite is
     // needed on either the RT pipeline or the material-preview raster pipeline.
     // But the cached raster framebuffer in m_interactiveViewport is now stale —
@@ -15522,6 +15547,48 @@ void VulkanBackendAdapter::endDeviceTextureCopies() {
     m_device->endSingleTimeCommandsAsync(cmd);
 }
 
+namespace {
+// In-place, non-blocking light buffer update (same pattern as
+// updateTexture2DRegion / Faz 4A): staging -> device-local buffer in one
+// command buffer, ordered by barriers against every earlier submission on the
+// queue, staging retired by fence. False when the buffer is too small (the
+// caller re-creates it synchronously) or no command buffer is available.
+bool uploadLightsAsyncImpl(VulkanRT::VulkanDevice& dev, const void* data,
+                           uint64_t bytes, uint32_t count) {
+    if (!dev.m_lightBuffer.buffer || dev.m_lightBuffer.size < bytes || bytes == 0) return false;
+    VulkanRT::BufferCreateInfo ci;
+    ci.size = bytes;
+    ci.usage = VulkanRT::BufferUsage::TRANSFER_SRC;
+    ci.location = VulkanRT::MemoryLocation::CPU_TO_GPU;
+    ci.initialData = data;
+    VulkanRT::BufferHandle staging = dev.createBuffer(ci);
+    if (!staging.buffer) return false;
+    VkCommandBuffer cmd = dev.beginSingleTimeCommands();
+    if (cmd == VK_NULL_HANDLE) {
+        dev.destroyBuffer(staging);
+        return false;
+    }
+    // Earlier frames may still read the lights: write-after-read execution
+    // dependency on everything submitted before.
+    VkMemoryBarrier before{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    before.srcAccessMask = 0;
+    before.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 1, &before, 0, nullptr, 0, nullptr);
+    VkBufferCopy region{};
+    region.size = bytes;
+    vkCmdCopyBuffer(cmd, staging.buffer, dev.m_lightBuffer.buffer, 1, &region);
+    VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    after.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    after.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                         0, 1, &after, 0, nullptr, 0, nullptr);
+    if (!dev.endSingleTimeCommandsAsync(cmd, staging)) return false;
+    dev.m_lightCount = count;
+    return true;
+}
+} // namespace
+
 void VulkanBackendAdapter::setLights(const std::vector<std::shared_ptr<Light>>& lights) {
     if (!m_device || !m_device->isInitialized()) {
         m_cachedLights = lights;
@@ -15529,9 +15596,13 @@ void VulkanBackendAdapter::setLights(const std::vector<std::shared_ptr<Light>>& 
     }
     
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    m_device->waitIdle();
+    // No waitIdle here: the upload below orders itself against in-flight frames
+    // with a barrier and only waits when the buffer has to be re-created. The
+    // waitIdle stalled the CPU for the whole GPU frame on every light change
+    // (Player, muzzle flashes: 7-9 ms per call, longer with storm clouds).
 
     if (lights.empty()) {
+        m_device->waitIdle();  // rare: clear path keeps the old behaviour
         // Upload zero-sized light buffer / set light count to 0 to clear GPU lights
         VK_INFO() << "[VulkanBackendAdapter] Clearing GPU lights (no lights in scene)" << std::endl;
         m_device->updateLightBuffer(nullptr, 0, 0);
@@ -15624,10 +15695,17 @@ void VulkanBackendAdapter::setLights(const std::vector<std::shared_ptr<Light>>& 
     m_cachedLights = lights;
 
     if (!gpuLights.empty()) {
-        // Upload packed lights to GPU
-        m_device->updateLightBuffer(gpuLights.data(), gpuLights.size() * sizeof(::VulkanRT::VkGpuLight), (uint32_t)gpuLights.size());
+        const uint64_t bytes = gpuLights.size() * sizeof(::VulkanRT::VkGpuLight);
+        if (!uploadLightsAsyncImpl(*m_device, gpuLights.data(), bytes,
+                                   static_cast<uint32_t>(gpuLights.size()))) {
+            // Growth (re-created buffer + descriptor rewrite) or no command
+            // buffer: the old synchronous path, behind a full idle.
+            m_device->waitIdle();
+            m_device->updateLightBuffer(gpuLights.data(), bytes, (uint32_t)gpuLights.size());
+        }
         resetAccumulation();
     } else {
+        m_device->waitIdle();
         // ★★★ Burasi eskiden BOSTU. Sahnedeki butun isiklar silindiginde (ya da
         //   hepsi gizlendiginde) m_lightCount ESKI degerinde kaliyordu ve
         //   sahne SILINMIS isiklarla aydinlatilmaya devam ediyordu. Kimse bunu
@@ -17973,7 +18051,7 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                 if (mpVertModule && mpFragModule) {
                     VkPhysicalDeviceProperties mpDevProps{};
                     vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(), &mpDevProps);
-                    VkDescriptorSetLayoutBinding mpDslBindings[30]{};
+                    VkDescriptorSetLayoutBinding mpDslBindings[32]{};
                     mpDslBindings[0].binding = 0;
                     mpDslBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
                     mpDslBindings[0].descriptorCount = 1;
@@ -18082,8 +18160,17 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                         VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
                     mpDslBindings[29] = Backend::MaterialTextureBinding::refTableBinding(
                         29, VK_SHADER_STAGE_FRAGMENT_BIT);
+                    // 30/31: hierarchical foliage wind, read by the VERTEX stage
+                    // (foliage_wind.glsl): plant spring state + baked pivot tables,
+                    // both owned by RasterGpuCull (ensureFoliageWindDescriptors).
+                    for (uint32_t binding = 30; binding <= 31; ++binding) {
+                        mpDslBindings[binding].binding = binding;
+                        mpDslBindings[binding].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                        mpDslBindings[binding].descriptorCount = 1;
+                        mpDslBindings[binding].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+                    }
                     const uint32_t mpFit = rayFusionMaterialTextureCapacity(
-                        mpDevProps.limits, mpDslBindings, 30,
+                        mpDevProps.limits, mpDslBindings, 32,
                         Backend::MaterialTextureBinding::kPageCount);
                     const uint32_t mpTextureArrayLen =
                         (mpFit >= Backend::MaterialTextureBinding::kPageCount)
@@ -18104,17 +18191,17 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
 
                     VkDescriptorSetLayoutCreateInfo mpDslci{};
                     mpDslci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-                    mpDslci.bindingCount = 30;
+                    mpDslci.bindingCount = 32;
                     mpDslci.pBindings = mpDslBindings;
                     // Binding 1 (pages) is always fully written; only 25-27 keep the
                     // optional partially-bound flag (this path requires indexing anyway).
-                    VkDescriptorBindingFlags mpBindingFlags[30] = {};
+                    VkDescriptorBindingFlags mpBindingFlags[32] = {};
                     mpBindingFlags[25] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
                     mpBindingFlags[26] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
                     mpBindingFlags[27] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
                     VkDescriptorSetLayoutBindingFlagsCreateInfo mpBindingFlagsCI{};
                     mpBindingFlagsCI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
-                    mpBindingFlagsCI.bindingCount = 30;
+                    mpBindingFlagsCI.bindingCount = 32;
                     mpBindingFlagsCI.pBindingFlags = mpBindingFlags;
                     mpDslci.pNext = &mpBindingFlagsCI;
                     if (mpPushOk && mpTextureArrayLen > 0) {
@@ -18129,7 +18216,7 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                     // + 5 (sahne isiklari) + 6 (onizleme sahne globalleri)
                     // + 7 (shadow records) + 16 (material graph program)
                     // + 20 (volume table) + 21/22 (RayFusion probe alani + izgara)
-                    mpPoolSizes[0].descriptorCount = 14;   // + slot->ref table (29)
+                    mpPoolSizes[0].descriptorCount = 16;   // + slot->ref table (29) + foliage wind (30, 31)
                     mpPoolSizes[1] = Backend::MaterialTextureBinding::pagesPoolSize(14u);
                     mpPoolSizes[2].type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
                     mpPoolSizes[2].descriptorCount = 1;
@@ -18280,6 +18367,7 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                         mpDsai.pSetLayouts = &m_interactiveViewport.materialPreviewDescLayout;
                         vkAllocateDescriptorSets(vkDevice, &mpDsai, &m_interactiveViewport.materialPreviewDescSet);
                         updateMaterialPreviewProgramBinding();
+                        ensureFoliageWindDescriptors(true, true);
 
                         if (m_device->m_materialBuffer.buffer && m_interactiveViewport.materialPreviewDescSet) {
                             VkDescriptorBufferInfo matBufInfo{};

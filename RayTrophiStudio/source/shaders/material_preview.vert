@@ -1,5 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
+#define RT_FOLIAGE_WIND_VERTEX 1
 #include "foliage_wind.glsl"
 
 // Per-vertex attributes
@@ -72,7 +73,12 @@ void main() {
     float packedWind = modelCol3.w;
     modelCol3.w = 1.0;
     mat4 model = mat4(modelCol0, modelCol1, modelCol2, modelCol3);
-    vec3 windPos = applyFoliageWind(inPosition, modelCol3.xyz, packedWind);
+    // Grass (analytic) and hierarchical (baked pivots + plant spring) wind;
+    // each returns its input unchanged unless the payload is its own kind.
+    vec3 hierNormal = inNormal;
+    vec3 windPos = applyFoliageHier(applyFoliageWind(inPosition, packedWind),
+                                    uint(gl_VertexIndex), mat3(model), packedWind, false,
+                                    hierNormal);
     vec4 worldPos = model * vec4(windPos, 1.0);
     gl_Position = pc.viewProj * worldPos;
     if (inModelCol1.w > 0.5) {
@@ -93,7 +99,10 @@ void main() {
 #else
     vec3 previousPosition = inPosition;
 #endif
-    vec3 prevWindPos = applyFoliageWind(previousPosition, previous3.xyz, prevPackedWind);
+    vec3 prevHierNormal = inNormal;
+    vec3 prevWindPos = applyFoliageHier(applyFoliageWind(previousPosition, prevPackedWind),
+                                        uint(gl_VertexIndex), mat3(previousModel),
+                                        prevPackedWind, true, prevHierNormal);
     vPreviousClip = (pc.cameraPos.w > 0.5 && rayFusionFrame.motionMeta.x > 0.5)
         ? (rayFusionFrame.prevViewProj * (previousModel * vec4(prevWindPos, 1.0)))
         : vec4(0.0);
@@ -101,7 +110,7 @@ void main() {
 
     mat3 worldToObject = inverse(mat3(model));
     mat3 normalMatrix = transpose(worldToObject);
-    vec3 worldNormal = normalMatrix * inNormal;
+    vec3 worldNormal = normalMatrix * hierNormal;
     float nlen = length(worldNormal);
     if (nlen < 1e-5) {
         worldNormal = vec3(0.0, 1.0, 0.0);

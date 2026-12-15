@@ -5282,7 +5282,7 @@ static const MethodDescriptor desc_material_of_object = {
 static const MethodRegistration reg_material_of_object(desc_material_of_object);
 
 static const MethodParam params_material_set[] = {
-    {"param", "string", true, "Which Principled BSDF property to set. micro_detail_strength [0,1], micro_detail_scale [0.1,10]. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|micro_detail_scale|micro_detail_strength|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
+    {"param", "string", true, "Which Principled BSDF property to set. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
     {"object_name", "string", true, "", nullptr, nullptr, "string", false},
     {"value", "float", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -5300,7 +5300,7 @@ static const MethodDescriptor desc_material_set = {
 static const MethodRegistration reg_material_set(desc_material_set);
 
 static const MethodParam params_material_set_param[] = {
-    {"param", "string", true, "Which Principled BSDF property to set. micro_detail_strength [0,1], micro_detail_scale [0.1,10]. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|micro_detail_scale|micro_detail_strength|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
+    {"param", "string", true, "Which Principled BSDF property to set. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
     {"material_name", "string", true, "", nullptr, nullptr, "string", false},
     {"value", "float", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -11672,6 +11672,10 @@ static const MethodParam params_scatter_set_wind[] = {
     {"lod_distance", "float", false, "Wind LOD distance in metres (default 35; 0 disables)", nullptr, nullptr, "number", false},
     {"lod_fade", "float", false, "Fade band in metres beyond lod_distance (default 10)", nullptr, nullptr, "number", false},
     {"lod_min_screen_size", "float", false, "Minimum projected height as fraction of screen height, 0..1 (default 0.01; 0 disables)", nullptr, nullptr, "number", false},
+    {"trunk_bend", "float", false, "Bush/tree trunk bend multiplier, 0..5 (default 1)", nullptr, nullptr, "number", false},
+    {"branch_bend", "float", false, "Bush/tree branch bend multiplier, 0..5 (default 1)", nullptr, nullptr, "number", false},
+    {"leaf_flutter", "float", false, "Bush/tree leaf flutter multiplier, 0..5 (default 1)", nullptr, nullptr, "number", false},
+    {"sway_frequency", "float", false, "Bush/tree sway frequency multiplier, 0.1..5 (default 1)", nullptr, nullptr, "number", false},
     {"direction", "vec3", false, "", nullptr, nullptr, "vec3", false},
     {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
     {"inherit_atmosphere", "bool", false, "", nullptr, nullptr, "bool", false},
@@ -11686,12 +11690,44 @@ static const MethodDescriptor desc_scatter_set_wind = {
     "Partial update: omitted keys are left alone; a rejected call changes nothing. Disabling wind restores the rest pose. direction uses its horizontal (x/z) part and is ignored while inherit_atmosphere is on. local_shadow_invalidation (Unreal-style shadow cache invalidation, point/spot/area faces only; the sun cascades ignore it): 'auto' = any animated content redraws cached faces; 'rigid' = only a change of the object's placement does (wind sway does not); 'static' = never forces a redraw. Never authored: wind-enabled groups resolve to 'rigid', others to 'auto'; get_wind reports the resolved value and local_shadow_invalidation_source ('default'|'authored'). Verify with viewport.frame_timings shadow_lights[].dirty_faces/cached_faces/invalidated_by. Wind LOD: plants farther than lod_distance (m) fade to rest over lod_fade (m), and plants smaller than lod_min_screen_size (fraction of screen height) do too; a rested gated plant is no longer rewritten, so it stops invalidating shadow caches. Distance/size only, never the frustum, so turning the camera cannot pop. 0 disables that gate. Verify with perf.list foliage_wind.plants_animated/plants_skipped/plants_written (counts stored in the ms slot).",
     "write", "SceneWrite", false, "any",
     "scatter|set|wind|foliage|atmosphere|shadow",
-    "scatter.get_wind|viewport.frame_timings",
+    "scatter.get_wind|viewport.frame_timings|scatter.wind_probe|scatter.wind_hierarchy",
     nullptr, nullptr, "scatter.get_wind", nullptr,
-    params_scatter_set_wind, 12,
+    params_scatter_set_wind, 16,
     true
 };
 static const MethodRegistration reg_scatter_set_wind(desc_scatter_set_wind);
+
+static const MethodDescriptor desc_scatter_wind_hierarchy = {
+    "scatter.wind_hierarchy", "scatter",
+    "Bake report of the hierarchical bush/tree wind: per scatter source the trunk/branch/leaf vertex split, branch count, mode, height, canopy factor; plus plant and table counts",
+    "Vulkan raster viewport only; empty until the raster scene was built with raster GPU wind on. mode: topology = branches found from mesh connectivity, mixed = some leaves on synthetic branches, synthetic = no wood branches (leaf cards only), trunk_only = no leaves or branches (the plant sways as one), invalid = bake failed. plants = instances on the spring path (world height >= 1.2 m); grass_instances = analytic path. header_only_records = LOD/proxy/legacy meshes that move with the trunk only. active false with plants > 0 means the tables were not uploaded. cached = skeleton reused (same mesh + source transform). Log tag [FoliageWind].",
+    "read", "Read", false, "any",
+    "scatter|wind|hierarchy|foliage|diagnostics",
+    "scatter.wind_probe|scatter.set_wind",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_scatter_wind_hierarchy(desc_scatter_wind_hierarchy);
+
+static const MethodParam params_scatter_wind_probe[] = {
+    {"group", "string", false, "Scatter group id or name (optional; else plant_first)", nullptr, nullptr, "string", false},
+    {"instance", "int", false, "Scatter instance index in the group (default 0)", "0", nullptr, "number", false},
+    {"plant_first", "int", false, "First plant id when group is omitted", "-1", nullptr, "number", false},
+    {"count", "int", false, "Plants to read, 0..64 (default 1; 0 = read only)", "1", nullptr, "number", false},
+};
+static const MethodDescriptor desc_scatter_wind_probe = {
+    "scatter.wind_probe", "scatter",
+    "Read back plant wind spring state (trunk tilt theta, angular velocity, load, gust, phase) of up to 64 plants",
+    "Arms a GPU copy of count plants starting at the plant of (group, instance) or at plant_first, and returns the LAST completed readback, one or two frames old: call, let a frame pass, call again (count 0 = read only). theta is the world xz tilt vector in rad (theta_deg its magnitude); load = strength x (1 + 0.6 gust)^2 capped at 2; equilibrium tilt = load x compliance x trunk_bend. initialized false = the spring was just reset (table rebuild). Fails if the instance is not a hierarchical plant (under 1.2 m, wind off, or not the Vulkan raster viewport).",
+    "read", "Read", false, "any",
+    "scatter|wind|probe|foliage|diagnostics",
+    "scatter.wind_hierarchy|scatter.set_wind",
+    nullptr, nullptr, nullptr, nullptr,
+    params_scatter_wind_probe, 4,
+    true
+};
+static const MethodRegistration reg_scatter_wind_probe(desc_scatter_wind_probe);
 
 static const MethodParam params_scene_add_primitive[] = {
     {"type", "string", true, "Primitive shape", nullptr, "cube|sphere|plane|cylinder|torus", "string", false},
@@ -14444,14 +14480,14 @@ static const MethodDescriptor desc_viewport_capture = {
 static const MethodRegistration reg_viewport_capture(desc_viewport_capture);
 
 static const MethodParam params_viewport_configure_streaming[] = {
-    {"cell_size_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"coarse_radius_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
-    {"evict_radius_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"fine_radius_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"forward_bias_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"ram_budget_mb", "int", false, "", nullptr, nullptr, "number", false},
-    {"vram_budget_mb", "int", false, "", nullptr, nullptr, "number", false},
+    {"cell_size_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"coarse_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"enabled", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"evict_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"fine_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"forward_bias_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"ram_budget_mb", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"vram_budget_mb", "any", false, "", nullptr, nullptr, nullptr, false},
 };
 static const MethodDescriptor desc_viewport_configure_streaming = {
     "viewport.configure_streaming", "viewport",
@@ -14465,6 +14501,29 @@ static const MethodDescriptor desc_viewport_configure_streaming = {
     false
 };
 static const MethodRegistration reg_viewport_configure_streaming(desc_viewport_configure_streaming);
+
+static const MethodParam params_viewport_configure_texture_streaming[] = {
+    {"base_mip_size", "float", false, "", nullptr, nullptr, "number", false},
+    {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"high_watermark_pct", "float", false, "", nullptr, nullptr, "number", false},
+    {"impact_pool_capacity", "float", false, "", nullptr, nullptr, "number", false},
+    {"impact_pool_lru_recycle", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"low_watermark_pct", "float", false, "", nullptr, nullptr, "number", false},
+    {"max_upload_mb_per_frame", "float", false, "", nullptr, nullptr, "number", false},
+    {"vram_budget_mb", "float", false, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_viewport_configure_texture_streaming = {
+    "viewport.configure_texture_streaming", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|configure|texture|streaming",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_configure_texture_streaming, 8,
+    false
+};
+static const MethodRegistration reg_viewport_configure_texture_streaming(desc_viewport_configure_texture_streaming);
 
 static const MethodDescriptor desc_viewport_device_recovery_status = {
     "viewport.device_recovery_status", "viewport",
@@ -14609,6 +14668,19 @@ static const MethodDescriptor desc_viewport_light_relevance = {
 };
 static const MethodRegistration reg_viewport_light_relevance(desc_viewport_light_relevance);
 
+static const MethodDescriptor desc_viewport_low_power_compat = {
+    "viewport.low_power_compat", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|low|power|compat",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_low_power_compat(desc_viewport_low_power_compat);
+
 static const MethodDescriptor desc_viewport_mega_buffer_stats = {
     "viewport.mega_buffer_stats", "viewport",
     nullptr,
@@ -14622,9 +14694,24 @@ static const MethodDescriptor desc_viewport_mega_buffer_stats = {
 };
 static const MethodRegistration reg_viewport_mega_buffer_stats(desc_viewport_mega_buffer_stats);
 
-static const MethodParam params_viewport_mega_buffer_upload[] = {
-    {"object", "string", true, "", nullptr, nullptr, "string", false},
+static const MethodParam params_viewport_mega_buffer_sync_scene[] = {
+    {"enable_live", "bool", false, "", "true", nullptr, "bool", false},
+    {"max_meshes", "any", false, "", nullptr, nullptr, "number", false},
+    {"min_triangles", "any", false, "", nullptr, nullptr, "number", false},
 };
+static const MethodDescriptor desc_viewport_mega_buffer_sync_scene = {
+    "viewport.mega_buffer_sync_scene", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|mega|buffer|sync|scene",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_mega_buffer_sync_scene, 3,
+    false
+};
+static const MethodRegistration reg_viewport_mega_buffer_sync_scene(desc_viewport_mega_buffer_sync_scene);
+
 static const MethodDescriptor desc_viewport_mega_buffer_upload = {
     "viewport.mega_buffer_upload", "viewport",
     nullptr,
@@ -14633,14 +14720,11 @@ static const MethodDescriptor desc_viewport_mega_buffer_upload = {
     "viewport|mega|buffer|upload",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_viewport_mega_buffer_upload, 1,
+    nullptr, 0,
     false
 };
 static const MethodRegistration reg_viewport_mega_buffer_upload(desc_viewport_mega_buffer_upload);
 
-static const MethodParam params_viewport_meshlet_stats[] = {
-    {"object", "string", true, "", nullptr, nullptr, "string", false},
-};
 static const MethodDescriptor desc_viewport_meshlet_stats = {
     "viewport.meshlet_stats", "viewport",
     nullptr,
@@ -14649,7 +14733,7 @@ static const MethodDescriptor desc_viewport_meshlet_stats = {
     "viewport|meshlet|stats",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_viewport_meshlet_stats, 1,
+    nullptr, 0,
     false
 };
 static const MethodRegistration reg_viewport_meshlet_stats(desc_viewport_meshlet_stats);
@@ -14692,6 +14776,22 @@ static const MethodDescriptor desc_viewport_raster_depth_prepass = {
     true
 };
 static const MethodRegistration reg_viewport_raster_depth_prepass(desc_viewport_raster_depth_prepass);
+
+static const MethodParam params_viewport_reload_shaders[] = {
+    {"names", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_viewport_reload_shaders = {
+    "viewport.reload_shaders", "viewport",
+    "Rebuild cloud compute pipelines (cloud_scene, cloud_raster, cloud_resolve, cloud_shadow, cloud_cells, cloud_volume_gen) from the shader directory without restarting; names=[] reloads all.",
+    "For same-session shader A/B: weather advects, so before/after across a restart measures a different sky. The new .spv must keep bindings and push constants. Waits for the device to go idle.",
+    "render", "Render", false, "any",
+    "viewport|reload|shaders",
+    "viewport.frame_timings|viewport.reset_frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_reload_shaders, 1,
+    true
+};
+static const MethodRegistration reg_viewport_reload_shaders(desc_viewport_reload_shaders);
 
 static const MethodParam params_viewport_render_frames[] = {
     {"count", "int", true, "", nullptr, nullptr, "number", false},
@@ -14831,9 +14931,6 @@ static const MethodDescriptor desc_viewport_set_gizmo_occlusion = {
 };
 static const MethodRegistration reg_viewport_set_gizmo_occlusion(desc_viewport_set_gizmo_occlusion);
 
-static const MethodParam params_viewport_set_gpu_wind[] = {
-    {"enabled", "bool", true, "", nullptr, nullptr, "bool", false},
-};
 static const MethodDescriptor desc_viewport_set_gpu_wind = {
     "viewport.set_gpu_wind", "viewport",
     nullptr,
@@ -14842,7 +14939,7 @@ static const MethodDescriptor desc_viewport_set_gpu_wind = {
     "viewport|set|gpu|wind",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_viewport_set_gpu_wind, 1,
+    nullptr, 0,
     false
 };
 static const MethodRegistration reg_viewport_set_gpu_wind(desc_viewport_set_gpu_wind);
@@ -14862,6 +14959,39 @@ static const MethodDescriptor desc_viewport_set_hiz_occlusion = {
     false
 };
 static const MethodRegistration reg_viewport_set_hiz_occlusion(desc_viewport_set_hiz_occlusion);
+
+static const MethodParam params_viewport_set_low_power_compat[] = {
+    {"hiz_min_instances", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_viewport_set_low_power_compat = {
+    "viewport.set_low_power_compat", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|set|low|power|compat",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_low_power_compat, 2,
+    false
+};
+static const MethodRegistration reg_viewport_set_low_power_compat(desc_viewport_set_low_power_compat);
+
+static const MethodParam params_viewport_set_mega_buffer_live[] = {
+    {"enabled", "bool", false, "", "true", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_viewport_set_mega_buffer_live = {
+    "viewport.set_mega_buffer_live", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|set|mega|buffer|live",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_mega_buffer_live, 1,
+    false
+};
+static const MethodRegistration reg_viewport_set_mega_buffer_live(desc_viewport_set_mega_buffer_live);
 
 static const MethodParam params_viewport_set_presentation_tier[] = {
     {"tier", "string", true, "", nullptr, "automatic|fast_raster|hybrid_rayfusion_rt|full_vulkan_rt", "string", true},
@@ -14992,6 +15122,25 @@ static const MethodDescriptor desc_viewport_set_shading = {
 };
 static const MethodRegistration reg_viewport_set_shading(desc_viewport_set_shading);
 
+static const MethodParam params_viewport_set_shadow_cascades[] = {
+    {"distance_m", "float", false, "", nullptr, nullptr, "number", false},
+    {"far_update_interval", "int", false, "", nullptr, nullptr, "number", false},
+    {"recenter_fraction", "float", false, "", nullptr, nullptr, "number", false},
+    {"small_caster_texels", "float", false, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_viewport_set_shadow_cascades = {
+    "viewport.set_shadow_cascades", "viewport",
+    "Set the sun shadow cascade reach and cost knobs (clamped); returns the stored values",
+    "Clamps: distance_m 20..500, small_caster_texels 0..64, far_update_interval 1..8, recenter_fraction 0..0.25. A larger distance_m shadows farther objects at the cost of coarser middle/far texels and more casters in the far tile; measure shadow_atlas in viewport.frame_timings. Marks the project modified.",
+    "render", "Render", false, "any",
+    "viewport|set|shadow|cascades|sun|cascade|quality",
+    "viewport.shadow_cascades|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_shadow_cascades, 4,
+    true
+};
+static const MethodRegistration reg_viewport_set_shadow_cascades(desc_viewport_set_shadow_cascades);
+
 static const MethodParam params_viewport_set_skinned_as_policy[] = {
     {"max_defer_frames", "float", false, "", nullptr, nullptr, "number", false},
     {"min_screen_px", "float", false, "", nullptr, nullptr, "number", false},
@@ -15026,6 +15175,22 @@ static const MethodDescriptor desc_viewport_set_taa = {
 };
 static const MethodRegistration reg_viewport_set_taa(desc_viewport_set_taa);
 
+static const MethodParam params_viewport_set_vis_buffer[] = {
+    {"mode", "string", false, "", "shaded", nullptr, "string", false},
+};
+static const MethodDescriptor desc_viewport_set_vis_buffer = {
+    "viewport.set_vis_buffer", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|set|vis|buffer",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_vis_buffer, 1,
+    false
+};
+static const MethodRegistration reg_viewport_set_vis_buffer(desc_viewport_set_vis_buffer);
+
 static const MethodDescriptor desc_viewport_shading = {
     "viewport.shading", "viewport",
     "Report which viewport shading mode is on screen and whether the interactive raster viewport exists",
@@ -15038,6 +15203,19 @@ static const MethodDescriptor desc_viewport_shading = {
     true
 };
 static const MethodRegistration reg_viewport_shading(desc_viewport_shading);
+
+static const MethodDescriptor desc_viewport_shadow_cascades = {
+    "viewport.shadow_cascades", "viewport",
+    "Read the sun shadow cascade reach (distance_m) and cost knobs",
+    "distance_m = how far ahead of a perspective camera the sun cascades reach (far tile front edge); small_caster_texels, far_update_interval and recenter_fraction are middle/far tile cost knobs. Engine-wide, saved in the project as shadow_cascade_*.",
+    "render", "Render", false, "any",
+    "viewport|shadow|cascades|sun|cascade|quality",
+    "viewport.set_shadow_cascades|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_viewport_shadow_cascades(desc_viewport_shadow_cascades);
 
 static const MethodDescriptor desc_viewport_status = {
     "viewport.status", "viewport",
@@ -15077,6 +15255,32 @@ static const MethodDescriptor desc_viewport_taa = {
     true
 };
 static const MethodRegistration reg_viewport_taa(desc_viewport_taa);
+
+static const MethodDescriptor desc_viewport_texture_streaming_status = {
+    "viewport.texture_streaming_status", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|texture|streaming|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_texture_streaming_status(desc_viewport_texture_streaming_status);
+
+static const MethodDescriptor desc_viewport_vis_buffer_stats = {
+    "viewport.vis_buffer_stats", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|vis|buffer|stats",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_vis_buffer_stats(desc_viewport_vis_buffer_stats);
 
 static const MethodParam params_water_get_wind[] = {
     {"surface", "string", true, "Water surface id or name", nullptr, nullptr, "string", false},

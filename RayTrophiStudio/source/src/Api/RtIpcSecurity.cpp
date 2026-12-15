@@ -589,6 +589,9 @@ uint32_t requiredCapabilities(const std::string& method) {
     // Writes a JPEG to the caller's path, so it carries FilesWrite like render.start.
     if (method == "observe.snapshot") return Read | FilesWrite;
     if (method == "sim.domain_snapshot") return SceneWrite | FilesRead | FilesWrite;
+    // Foliage wind diagnostics: bake report and plant spring readback. The
+    // probe only arms a GPU copy (no scene state), so both are Read.
+    if (method == "scatter.wind_hierarchy" || method == "scatter.wind_probe") return Read;
     const bool read_method = method == "version" || method == "project.path" ||
         method == "undo_description" || method == "redo_description" ||
         method.find(".get") != std::string::npos || method.find(".list") != std::string::npos ||

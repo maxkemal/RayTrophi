@@ -305,7 +305,6 @@ void cloudMaterialToJson(const CloudMaterial& m, nlohmann::json& j) {
 }
 
 void cloudsToJson(const CloudState& c, nlohmann::json& j) {
-    j["raster_dome_enabled"] = c.raster_dome_enabled;
     j["shelter_material_id"] = c.shelter_material_id;
     cloudMaterialToJson(c.material, j["material"]);
     const CloudLightning& lightning = c.lightning;
@@ -455,10 +454,6 @@ bool cloudsFromJson(const nlohmann::json& j, CloudState& out, std::string* error
         }
         c.shelter_material_id = id.get<int>();
     }
-    if (j.contains("raster_dome_enabled") && !j["raster_dome_enabled"].is_boolean()) {
-        return fail(error, "raster_dome_enabled must be a boolean");
-    }
-    c.raster_dome_enabled = j.value("raster_dome_enabled", c.raster_dome_enabled);
     if (j.contains("material") &&
         !cloudMaterialFromJson(j["material"], c.material, error)) {
         return false;
@@ -729,7 +724,6 @@ CloudMaterial lerpCloudMaterial(const CloudMaterial& a, const CloudMaterial& b, 
 CloudState lerpClouds(const CloudState& a, const CloudState& b, float t) {
     CloudState r = a;
     r.shelter_material_id = t < 1.0f ? a.shelter_material_id : b.shelter_material_id;
-    r.raster_dome_enabled = t < 1.0f ? a.raster_dome_enabled : b.raster_dome_enabled;
     r.material = lerpCloudMaterial(a.material, b.material, t);
     for (int i = 0; i < kMaxCloudLayers; ++i) {
         const CloudLayer& la = a.layers[i];

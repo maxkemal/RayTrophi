@@ -35,8 +35,37 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 | Ajan | Dosya(lar) | Amaç | Tarih |
 |---|---|---|---|
 | Codex (fault_timing) | `author_wide_rooms.py` | Doğu odası arızalı ışık zamanlaması | 2026-12-11 |
-| Claude (sun_cascade_cost) | `MaterialPreviewShadow.cpp`, `ShadowCascadePolicy.h`, `ShadowDirtyReasons.h`, `RtApiViewport.cpp` (+RtApi.h/RtIpc.cpp/RtPython.cpp viewport.shadow_cascades blokları, ProjectManager/scene_ui küçük ekler) | Güneş kaskadı CPU/GPU maliyeti (rüzgârlı bitki) | 2026-12-13 |
 ## 2. Arayüz değişiklikleri (diğer ajanı ilgilendirebilir)
+
+- 2026-12-15 Antigravity (npc_loco_lod) — **NPC 3-Kademeli Önem LOD (`Full`/`Reduced`/`Sleep`) + Gerçek Hız/Stuck Algılama + Whisker Sakınma + Bölgesel İnce NavGrid (`Game/GameNpcLocomotion.{h,cpp}`, `GameNpc.cpp`, `GameNavigation.{h,cpp}`, `RtApiGame.cpp`) — ARTIMLI DERLEME (`GameNpc.h`, `scene_data.h`, `RtApi*.h` ve shader ABI DEĞİŞMEDİ; yalnız `GameNavigation.h` ~8 TU + 4 `.cpp`):**
+  - Yeni modül `Game/GameNpcLocomotion.{h,cpp}` (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `player_sources.cmake` kayıtlı): 3 kademeli önem seviyesi (`Full` ≤28 m her tick, `Reduced` 28–75 m faz-kaydırmalı 6 Hz + kaba NavGrid vekili + seyrek animasyon, `Sleep` >75 m sıfır maliyet + uyanınca analitik devriye/`move_to` ileri sarma), önbellekli mesh/collider tutamaçları, gerçek hız EMA eşiği (milimetrik teğet kaymada yürüme klibi ve adım sesi kesilir), takılma (stuck) penceresi ve tepkisel ±30°/60°/90° whisker kapsül sakınma (kısa süreli yön taahhüdüyle salınım önleme).
+  - `GameNavigation.{h,cpp}`: A* arama tamponları nesil-damgalı yeniden kullanılır (sorgu başına 0 heap ayırması); `NavigationGrid::findLocalFinePath` kaba haritalarda (`cell_size > 0.35 m`) takılan `Full` NPC'ler için isteğe bağlı 16×16 m / 0,25 m (64×64) LRU bölgesel ince karo pişirir; `statusJson()` +`regional_tiles`.
+  - IPC/Python (`game.npc`): yeni işlemler `sim_status` ve `configure_sim`, ayrıca `game.npc status` içine `sim_lod` özeti ve her ajana `locomotion` (`tier`, `speed_mps`, `moving`, `stuck`, `stuck_count`, `avoid_side`, `player_dist_m`) eklendi. `rtapi_include_map.py` PASS, `audit_player_includes.py` `838/838` temiz.
+
+- 2026-12-15 Antigravity (rtp_load_opt) — **RTP açılış hızlandırması (`MappedReadOnlyFile`, `FastEmbeddedTextureCache`, `AnimationBinaryCodec`) — ARTIMLI DERLEME (`ProjectManager.h`, `Texture.h`, `scene_data.h`, `RtApi*.h` ve shader ABI DEĞİŞMEDİ):**
+  - `.rtp.bin` açılışta `CreateFileMapping`/`mmap` ile sıfır-kopya eşlenir (fallback: mevcut RAM slurp/ifstream); gömülü dokular `deserializeTextures` sırasında 474 MB kopyalanmadan doğrudan mmap görünümünden okunur.
+  - `MaterialManager::deserialize` doku decode havuzu baş-sıra bloklayan FIFO `std::deque<std::future>` yerine sabit iş-çalan `std::thread` havuzu + `memcpy` + kanal-duyarlı erken çıkışlı alfa/gri taramasına geçti.
+  - `animationDataList` kaydederken `.rtp.bin` içine `RTAN` v1 + `miniz` (`MZ_BEST_SPEED` zlib) ikili blok olarak yazılır ve `.rtp` JSON'ında yalnız `animationDataListBinary` meta nesnesi saklanır (RoadValley `.rtp` 32,15 MB → ~1,5 MB; ikili blok ~1,88 MB). Eski `animationDataList` JSON'lı projeler doğrudan `simdjson` ile (`sjsonToNlohmann` olmadan) geriye uyumlu okunur. Not: Yeni Studio ile kaydedilen `.rtp` dosyaları `animationDataListBinary` içerir — eski Player ile açmayın.
+
+- 2026-12-15 Antigravity (combat_feel_ai) — **Genel 3B ses cue mesafe profili, NPC işitme/alarm/NavGrid, balistik yayılım + `npc.bullet_whiz`, yönlü `camera.hit_punch` ve anatomik `PhysicalAnimation` (ARTIMLI DERLEME; shader/GPU ABI, `scene_data.h`, `World.h`, `RtApi*` başlıkları değişmedi):**
+  - `AudioPreparedCues.h` + `GameModule.cpp`: `audio_cues` ve `audio.cue` kural aksiyonu isteğe bağlı `min_distance`, `max_distance`, `rolloff` alır.
+  - `GameSession.cpp` + `GameNpc.{h,cpp}` + `GameNpcPerception.{h,cpp}` + `GameNavigation.cpp`: `GameSession::tick` zaman damgasız olaylara `time_` basar; `NpcAgentComponent` isteğe bağlı `alert_duration_s`, `alert_share_radius` aldı; alarmda geniş FOV, ses yönüne dönme ve komşu NPC'lere `propagateNpcAlert`; `NavigationGrid::bake` `>250 m` dev arka plan mesh'lerini `auto_bounds`'dan hariç tutar.
+  - `GameCombat.cpp`: `npc_agent.weapon` isteğe bağlı `move_inaccuracy_deg`, `bloom_per_shot_deg`, `max_bloom_deg`, `bloom_decay_deg_s`, `whiz_radius_m` alır; ıskalayan yakın mermiler için yeni çekirdek olay `"npc.bullet_whiz"` yayınlanır.
+  - `CameraShake.h` + `GameModule.cpp` + `RtApiGame.cpp`: yönlü isabet sarsıntısı (`camera.hit_punch` kural aksiyonu + `game.camera_shake` `operation="hit_punch"` IPC/Python). `PhysicalAnimation.{h,cpp}` + `PhysicalPose.h` + `PosedNpcContact.h` + `PlayerCharacterController.cpp` + `GameNpcTactics.cpp`: çoklu-mesh iskeletli NPC ışın teması (kafa/alt-mesh'ler ana NPC'ye eşlenir), `classifyHitRegion` (`head`/`torso`/`arm`/`leg`), `entity.damage` isteğe bağlı `region_multipliers`, bacak/kafa taktik tepkisi, oyuncu+NPC iskelet darbe toparlanma dinamiği (`recovery` + `npc.hit`/`entity.damaged` dinleme).
+  - `Son_Sinyal_Highlands_RoadValley.rtp` + `swat_rifle.glb` (16 klip) + `assets/ui/{health_icon,ammo_icon}.png`: gerçek tüfek/vızlama WAV'ları, bölgesel hasar çarpanları, tek-köşe kompakt ikon HUD (`ss_status_cluster`, büyük yarı şeffaf kutular kaldırıldı). `audit_player_includes.py` `834/834` temiz, `rtapi_include_map.py` PASS. Artımlı Studio + Player derlemesi sonrası açın.
+
+- ★★ 2026-12-15 Claude (weather_cost) — **`RasterStage` enum'ına Taa ile Post arasına `AerialFroxel`, `CloudScene` eklendi (`kStageCount` 18→20); `CloudState::raster_dome_enabled` ve SceneGlobals bayrağı 256 söküldü.** Aşama indeksine sayıyla bağlanan kod varsa kayar. Eski .obj ile link etme.
+- ★★ 2026-12-15 Claude (foliage_hier_wind) — **material preview set 0: 30 → 32 binding; raster_cull ABI.**
+  1. Set 0 binding 30 (`FoliagePlantState`, vec4[]) ve 31 (`FoliageWindStatic`, uint[]) **VERTEX** aşaması,
+     iki oluşturma yerinde (`VulkanBackend.cpp` + `VulkanViewportBackend.cpp`), havuz storage 14 → 16.
+     Set'i kullanan yeni bir pipeline yazarsan bir şey yapman gerekmez. Yeni bir **vertex shader**
+     `foliage_wind.glsl`'i `RT_FOLIAGE_WIND_VERTEX` ile içerirse 30/31'i okur; set her zaman yazılı (dummy).
+  2. `raster_cull.comp`: `MeshParam.windStrength/windSpeed` → `uint windGroup, windReserved` (boyut 112 aynı);
+     yeni binding 12–14 (bitki durumu rw, statik tablo, grup tablosu); `pass 2` = bitki yayı.
+  3. `applyFoliageWind(pos, packed)` **2 argüman** (eski cls/analitik ağaç yolu söküldü);
+     `packFoliageWind` açı 6 bit. `c3.w` işaret biti 1 + üs 0x81..0xFE = hiyerarşik yük.
+  4. `InstanceGroup::WindSettings` + 4 float (`trunk_bend, branch_bend, leaf_flutter, sway_frequency`) →
+     `InstanceGroup.h` içeren her şey yeniden derlenir; `IBackend.h` + `VulkanBackend.h` üye eklendi (geniş derleme).
 
 - ★★★ 2026-12-14 Claude (rtapi_split) — **YENİ DERLEME SİSTEMİ CANLI + HERKES KENDİ COMMIT'İNİ YAPSIN.**
   Studio + Player TAM derleme 0 hata (kullanıcı derledi). Ne değişti, ne yapmalısın:
@@ -1192,6 +1221,19 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 3. Derleme bekleyen işler
 
+- 2026-12-15 Antigravity (npc_loco_lod) — **Studio + Player x64 Release ARTIMLI (dalga 2: iç duvar/zemin + canlı namlu + atmosfer-duyarlı görev AI; shader/ABI/RtApi* değişmedi):**
+  - **Mimari not (diğer ajanlar için):** NPC hareket/çarpışma/önem katmanı artık `Game/GameNpcLocomotion.{h,cpp}` üzerinden çalışır (`GameNpc.cpp` bunu çağırır; yeni NPC hareket/algı/animasyon kodu eklerken her tick Jolt kapsül veya `scene.world.objects` taraması EKLEMEYİN, mevcut 3 kademeli önem hattına uyun):
+    1. `Full` (≤36 m, histerezis +4 m; çatışma/alarm/görüş varsa otomatik `Full`): her tick tam algı + Jolt kapsül + anlamlı teğet kayma (`≥%35`) + tepkisel ±30°/60°/90° whisker sakınma + hedef-ilerleme (`orbiting_goal`) salınım algılama + kardeş iskeletli mesh (`Soldier_head`) bit-kilitli transform.
+    2. `Reduced` (36–85 m): faz-kaydırmalı 10 Hz mantık, O(1) `NavigationGrid` yüzey vekili + kaba/iç hücrede tek ucuz Jolt yatay duvar & zemin ışını (duvar/zemin gömülmesi önlendi), seyrek animasyon (`shouldUpdateNpcAnimation`), 1,0 s repath.
+    3. `Sleep` (>85 m ve sessiz): sıfır tick maliyeti; uyanınca `fastForwardSleepingNpc` geçen süre kadar devriye çokgeni / `move_to` analitik ileri sarma + zemin hizalama yapar.
+    4. **Canlı Namlu Takibi (`GameCombat.cpp`):** `resolveLiveMuzzlePoint` bağlı `BoneAttachment` silah mesh'inin önbellekli yerel AABB'sinden (8 köşe, O(1)) canlı dünya namlu ucunu (veya isteğe bağlı `muzzle_object`/`muzzle_local_offset`) okur; namlu alevi/ışığı/mermi ışını eğilme/geri tepme/yan adımda silahı takip eder.
+    5. **Atmosfer-Duyarlı Akıllı Devriye (`GameNpcPerception.{h,cpp}` + `GameNpcLocomotion.{h,cpp}`):** `evaluateNpcAtmosphere` NPC başına **2 Hz** önbellekli çalışır (`Sleep`'te 0 Hz); yağmur, fırtına, kar, dolu (`hail`), sıcaklık (`temperature_c`), gece/gündüz ve yerel ışık (`daylight`) durumlarına göre `shelter_urgency`, `dwell_scale` ve `weather_behavior` üretir. Devriye noktalarında doğal tarama beklemesi (`patrol_dwell_s`), şiddetli havada barınaklı waypoint önceliği (önbellekli tek seferlik tavan kontrolü) ve uzun barınak beklemesi uygulanır; çatışma/alarmda anında iptal olur.
+  - **IPC/Python:** `game.npc` → `sim_status`, `configure_sim` (+`weather_duty_enabled`, `patrol_dwell_s`), `status` (+`sim_lod`, +`agents[id].locomotion`, +`agents[id].atmosphere.{snow,hail,storm_intensity,temperature_c,daylight,shelter_urgency,dwell_scale,weather_behavior}`); `game.navigation` `status` (+`regional_tiles`). `rtapi_include_map.py --check` PASS, `audit_player_includes.py` `838/838` temiz.
+
+
+- 2026-12-15 Antigravity (rtp_load_opt) — Studio + Player x64 Release **ARTIMLI** derleme bekliyor (sadece `ProjectManager.cpp`, `MaterialManager.cpp`, `HairBSDF.cpp`, `GameDesign.cpp` + 3 yeni `Core/` modülü; yaygın başlık yok). `GameDesign.cpp` artık Farklı Kaydet (Save As) sırasında `game_design.hud[].icon` göreceli ikonlarını (`assets/ui/*`) kaynak klasörden hedef proje klasörüne otomatik kopyalar. `rtapi_include_map.py --check` PASS, `audit_player_includes.py` `837/837` temiz, RoadValley 53 klip `RTAN` v1 round-trip bit-exact PASS (`0.00e+00`). Derleme sonrası kontrol: `Son_Sinyal_Highlands_RoadValley.rtp` açılışında `[Perf] openProject map/slurp .bin`, `deserializeTextures`, `deserialize materials` ve `animationDataList` sürelerini ölç; ardından bir kopya/save ile `animationDataListBinary` yeniden açılışını doğrula.
+
+- 2026-12-15 Claude (foliage_hier_wind) — Studio + **Player** x64 Release derleme bekliyor (geniş: IBackend.h, VulkanBackend.h, InstanceGroup.h). Studio ajan derlemesi 0 hata. Shader'lar dağıtıldı. Kontrol: `NEXT_BUILD_CHECKS.md` üst bölüm, test `rt_foliage_hier_wind_live.py --player`.
 
 - 2026-12-14 Codex (detail_light) — Studio + Player x64 Release artımlı. RtApiInternal.h enum nedeniyle API tarafında geniş derleme olabilir. Game kamera spotu, ImpactPaintProfile 27–29, mikro detay; son 7 shader doğrulandı ve dağıtıldı. RoadValley T feneri, 17 malzeme. Üç çevrimdışı test geçti. Canlı kontrol: docs/dev/INTERIOR_FINISH.md. Önceki derleme sırasında dosyalar değişti.
 

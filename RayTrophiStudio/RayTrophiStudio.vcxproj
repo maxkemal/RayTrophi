@@ -519,6 +519,9 @@
     <ClInclude Include="source\include\KinematicColliderVoxelizer.h" />
     <ClInclude Include="source\include\UI\RigidConstraintsPanel.h" />
     <ClInclude Include="source\include\ProjectRigidConstraints.h" />
+    <ClInclude Include="source\include\Core\MappedReadOnlyFile.h" />
+    <ClInclude Include="source\include\Core\FastEmbeddedTextureCache.h" />
+    <ClInclude Include="source\include\Core\AnimationBinaryCodec.h" />
     <ClInclude Include="source\include\UI\KinematicColliderAuthoringUI.h" />
     <ClInclude Include="source\include\UI\KinematicColliderOverlay.h" />
     <ClInclude Include="source\include\UI\GizmoOcclusion.h" />
@@ -575,6 +578,7 @@
     <ClInclude Include="source\include\Viewport\RasterHiZPyramid.h" />
     <ClInclude Include="source\include\Viewport\MeshletBuilder.h" />
     <ClInclude Include="source\include\Viewport\MeshletCache.h" />
+    <ClInclude Include="source\include\Viewport\LowPowerGpuPolicy.h" />
     <ClInclude Include="source\include\Viewport\MeshletMegaBuffer.h" />
     <ClInclude Include="source\include\Viewport\MeshletVisibilityBuffer.h" />
     <ClInclude Include="source\include\Viewport\TextureMipStreamer.h" />
@@ -583,9 +587,12 @@
     <ClInclude Include="source\include\Core\ResidencyManager.h" />
     <ClInclude Include="source\include\Viewport\ScatterLod.h" />
     <ClInclude Include="source\include\Viewport\ScatterLodBuilder.h" />
+    <ClInclude Include="source\include\Viewport\FoliageWindBake.h" />
+    <ClInclude Include="source\include\Viewport\FoliageWindStats.h" />
     <ClInclude Include="source\include\Viewport\ScatterLodSimplifier.h" />
     <ClInclude Include="source\include\Viewport\ScatterLodCache.h" />
     <ClInclude Include="source\include\Viewport\ScatterShadowPolicy.h" />
+    <ClInclude Include="source\include\Viewport\ShadowCasterDirty.h" />
     <ClInclude Include="source\include\Viewport\RasterInstanceUpload.h" />
     <ClInclude Include="source\include\Viewport\RasterViewportFrameRing.h" />
     <ClInclude Include="source\include\Viewport\PlayerSwapchainPresenter.h" />
@@ -2332,6 +2339,7 @@
     <ClCompile Include="source\src\Backend\VulkanBackend.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Raster.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_ScatterLod.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanBackend_FoliageWind.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBufferAddressLedger.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Spheres.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Pose.cpp">
@@ -2396,6 +2404,7 @@
     <ClCompile Include="source\src\Core\ResidencyManager.cpp" />
     <ClCompile Include="source\src\Api\RtApiStreaming.cpp" />
     <ClCompile Include="source\src\Viewport\ScatterLodBuilder.cpp" />
+    <ClCompile Include="source\src\Viewport\FoliageWindBake.cpp" />
     <ClCompile Include="source\src\Viewport\ScatterLodSimplifier.cpp" />
     <ClCompile Include="source\src\Viewport\ScatterLodCache.cpp" />
     <ClCompile Include="source\src\Viewport\RasterGpuTimers.cpp" />
@@ -2799,6 +2808,9 @@
     <ClCompile Include="source\src\Physics\KinematicColliderVoxelizer.cpp" />
     <ClCompile Include="source\src\UI\RigidConstraintsPanel.cpp" />
     <ClCompile Include="source\src\Core\ProjectRigidConstraints.cpp" />
+    <ClCompile Include="source\src\Core\MappedReadOnlyFile.cpp" />
+    <ClCompile Include="source\src\Core\FastEmbeddedTextureCache.cpp" />
+    <ClCompile Include="source\src\Core\AnimationBinaryCodec.cpp" />
     <ClCompile Include="source\src\UI\KinematicColliderAuthoringUI.cpp" />
     <ClCompile Include="source\src\UI\KinematicColliderOverlay.cpp" />
     <ClCompile Include="source\src\UI\GizmoOcclusion.cpp" />
@@ -2839,6 +2851,7 @@
     <ClInclude Include="source\src\Api\RtPythonExternalBody.h" />
     <ClInclude Include="source\include\Game\GameNavigation.h" />
     <ClInclude Include="source\include\Game\GameNpc.h" />
+    <ClInclude Include="source\include\Game\GameNpcLocomotion.h" />
     <ClInclude Include="source\include\Game\GameNpcPerception.h" />
     <ClInclude Include="source\include\Game\GameNpcTactics.h" />
     <ClInclude Include="source\include\Game\GameRl.h" />
@@ -2848,6 +2861,7 @@
     <ClCompile Include="source\src\Game\GameComponents.cpp" />
     <ClCompile Include="source\src\Game\GameNavigation.cpp" />
     <ClCompile Include="source\src\Game\GameNpc.cpp" />
+    <ClCompile Include="source\src\Game\GameNpcLocomotion.cpp" />
     <ClCompile Include="source\src\Game\GameNpcPerception.cpp" />
     <ClCompile Include="source\src\Game\GameNpcTactics.cpp" />
     <ClCompile Include="source\src\Game\GameRl.cpp" />

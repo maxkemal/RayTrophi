@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -30,10 +31,18 @@ public:
                   const Vec3& goal,
                   std::vector<Vec3>& out_path,
                   std::string& error) const;
+    // On-demand fine (0.25 m) local sub-grid pathfinder for tight obstacles/doorways
+    // when the global NavGrid cell_size is coarse. Tiles are LRU-cached by region.
+    bool findLocalFinePath(const SceneData& scene,
+                           const Vec3& start,
+                           const Vec3& goal,
+                           std::vector<Vec3>& out_path,
+                           std::string& error);
     bool sampleHeight(float x, float z, float& out_y) const;
     bool tryMoveAlongSurface(Vec3& position, float next_x, float next_z) const;
     bool isWalkable(float x, float z) const;
     bool isBaked() const { return baked_; }
+    float cellSize() const { return config_.cell_size; }
     std::uint64_t revision() const { return revision_; }
     void visitCells(
         const std::function<void(const Vec3& center, float cell_size, bool walkable, std::uint8_t cost)>& visit,
@@ -67,6 +76,21 @@ private:
     int blocked_count_ = 0;
     NavGridConfig config_{};
     std::vector<Cell> cells_;
+
+    // Reusable A* scratch buffers (generation-stamped to avoid per-query allocations).
+    mutable std::uint32_t astar_gen_ = 0;
+    mutable std::vector<std::uint32_t> astar_seen_;
+    mutable std::vector<std::uint32_t> astar_closed_;
+    mutable std::vector<float> astar_g_;
+    mutable std::vector<int> astar_came_from_;
+
+    struct RegionalTile {
+        std::int64_t key = 0;
+        std::uint64_t last_use = 0;
+        std::unique_ptr<NavigationGrid> grid;
+    };
+    std::uint64_t regional_use_clock_ = 0;
+    std::vector<RegionalTile> regional_tiles_;
 };
 
 NavigationGrid& navigation();

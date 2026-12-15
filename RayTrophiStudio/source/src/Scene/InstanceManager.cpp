@@ -766,7 +766,11 @@ json InstanceManager::serialize(std::ostream* binaryOut) {
             {"inherit_atmosphere", group.wind_settings.inherit_atmosphere},
             {"lod_distance", group.wind_settings.lod_distance},
             {"lod_fade", group.wind_settings.lod_fade},
-            {"lod_min_screen_size", group.wind_settings.lod_min_screen_size}
+            {"lod_min_screen_size", group.wind_settings.lod_min_screen_size},
+            {"trunk_bend", group.wind_settings.trunk_bend},
+            {"branch_bend", group.wind_settings.branch_bend},
+            {"leaf_flutter", group.wind_settings.leaf_flutter},
+            {"sway_frequency", group.wind_settings.sway_frequency}
         };
         // Only an authored policy is saved: an absent key keeps resolving
         // through the wind default (LocalShadowInvalidation::resolve).
@@ -1022,6 +1026,10 @@ void InstanceManager::deserialize(const json& j, SceneData& scene) {
             group.wind_settings.lod_distance = w.value("lod_distance", 35.0f);
             group.wind_settings.lod_fade = w.value("lod_fade", 10.0f);
             group.wind_settings.lod_min_screen_size = w.value("lod_min_screen_size", 0.01f);
+            group.wind_settings.trunk_bend = w.value("trunk_bend", 1.0f);
+            group.wind_settings.branch_bend = w.value("branch_bend", 1.0f);
+            group.wind_settings.leaf_flutter = w.value("leaf_flutter", 1.0f);
+            group.wind_settings.sway_frequency = w.value("sway_frequency", 1.0f);
             if (w.contains("local_shadow_invalidation") && w["local_shadow_invalidation"].is_string()) {
                 LocalShadowInvalidation::Mode mode;
                 if (LocalShadowInvalidation::parse(w["local_shadow_invalidation"].get<std::string>(), mode))
@@ -1277,6 +1285,10 @@ void InstanceManager::deserializeFast(simdjson::dom::element el, SceneData& scen
             if (!w_el["lod_distance"].get(v)) ws.lod_distance = (float)sj_double(v, 35.0);
             if (!w_el["lod_fade"].get(v)) ws.lod_fade = (float)sj_double(v, 10.0);
             if (!w_el["lod_min_screen_size"].get(v)) ws.lod_min_screen_size = (float)sj_double(v, 0.01);
+            if (!w_el["trunk_bend"].get(v)) ws.trunk_bend = (float)sj_double(v, 1.0);
+            if (!w_el["branch_bend"].get(v)) ws.branch_bend = (float)sj_double(v, 1.0);
+            if (!w_el["leaf_flutter"].get(v)) ws.leaf_flutter = (float)sj_double(v, 1.0);
+            if (!w_el["sway_frequency"].get(v)) ws.sway_frequency = (float)sj_double(v, 1.0);
             if (!w_el["local_shadow_invalidation"].get(v)) {
                 LocalShadowInvalidation::Mode mode;
                 if (LocalShadowInvalidation::parse(sj_str(v), mode))

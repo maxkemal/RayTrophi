@@ -3,11 +3,9 @@
 Park bulutları 3B mesh nesneleridir. Dünya konumundaki soldan sağa rota, mevcut `components.<nesne>.mover` bileşeniyle tanımlanır. İki hedef, `loop: true` ve `ping_pong: false` kullanıldığında mevcut nesne sağ uçtan sol başlangıca döner. Her iki uç da park kamerasının dışına yerleştirilir.
 
 `park-agac-balonlari-kurtarilan/park.rtp` kopyasında mesh bulutları %25 daha
-yavaş ilerler. `world.atmosphere.clouds.raster_dome_enabled` kapalıdır.
-Bu ayar, hacimsel katman çizilmediğinde kullanılan 2B gök bulutlarını kontrol
-eder. Python'da `rt.world.set_clouds(raster_dome_enabled=False)` ve
-IPC'de `world.set_clouds` aynı alanı düzenler. `world.get_clouds` kaydedilen
-değeri döndürür.
+yavaş ilerler. 2B gök bulutu yedeği (`raster_dome_enabled`) 2026-12-15'te
+söküldü: hacimsel katman çizilmediğinde gökyüzü artık bulutsuz kalır. Eski RTP'deki
+anahtar yok sayılır.
 
 `game_design.balloon_clouds` bölümünde `{"nodes": ["HD_SkyCloud_01"]}` görünüm tepkisi için hedefleri belirtir. `paint.wet_demo` IPC ve `rt.paint.wet_demo` Python çağrısında `clouds` işlemi, boş yapılandırmayla `nodes`, `pulsing` ve `pulses` alanlarını okur. `{"nodes": [...]}` en fazla sekiz ayrı mesh transformu alır. Boş bir `nodes` listesi tepkiyi kapatır. Rota `game.components` üzerinden düzenlenir.
 

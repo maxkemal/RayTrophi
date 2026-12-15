@@ -119,6 +119,22 @@ inline void DrawRealtimeQualitySettingsSection(UIContext& ctx, int shadingMode) 
         ImGui::TextDisabled("Directional CSM");
         ImGui::SameLine(150.0f);
         ImGui::Text("%d cascades", quality.directional_shadow_cascades);
+        {
+            // Same rtapi call as IPC viewport.set_shadow_cascades.
+            const rtapi::SunShadowCascadesInfo cascades = rtapi::sunShadowCascades();
+            float distance = cascades.distance_m;
+            ImGui::SetNextItemWidth(180.0f);
+            if (ImGui::SliderFloat("Sun shadow distance", &distance, 20.0f, 500.0f, "%.0f m",
+                                   ImGuiSliderFlags_Logarithmic)) {
+                rtapi::SunShadowCascadesPatch patch;
+                patch.distance_m = distance;
+                rtapi::SunShadowCascadesInfo stored;
+                rtapi::setSunShadowCascades(patch, stored);
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("How far ahead of the camera the sun casts shadows.\n"
+                                  "Farther = coarser middle/far shadows and more casters.");
+        }
 
         // ── Uyarılar ─────────────────────────────────────────────────────────
         // ★ Bu üç uyarı yalnızca kaldırılan overlay'de vardı. Hepsi "istediğin

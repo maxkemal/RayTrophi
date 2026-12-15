@@ -641,14 +641,22 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         return;
     }
 #ifdef RT_PLAYER
-    tickPlayerAtmosphere(context_, dt_seconds);
+    {
+        // Every block of advanceRuntime carries a scope: the Player HUD "sim"
+        // figure is this whole function, and 10 ms of it was unattributed.
+        RTPERF_FRAME_SCOPE("player.advance.atmosphere");
+        tickPlayerAtmosphere(context_, dt_seconds);
+    }
 #endif
     // Publish the same scene grading/exposure state as Studio. The existing
     // raster post pass consumes it directly; no CPU pixel processing is needed.
     const bool post_requested = context_.apply_tonemap;
     const float previous_exposure = g_display_post.exposure;
     const float previous_camera_exposure = g_display_post.camera_exposure;
-    rtpost::tick(context_);
+    {
+        RTPERF_FRAME_SCOPE("player.advance.post_tick");
+        rtpost::tick(context_);
+    }
     // Studio's tick also requests frames merely while the HDR meter is enabled.
     // Raster does not produce that meter: only an actual gain change or an API
     // edit should wake an otherwise settled Player scene.
@@ -798,6 +806,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     bool rt_refit = false;
 
     if (g_geometry_deform_pending) {
+        RTPERF_FRAME_SCOPE("player.advance.deform_refit");
         g_geometry_deform_pending = false;
         const auto nodes = scene.takePendingDeformNodes();
         if (rendered && !direct_rt_geometry_dirty_) {
@@ -826,6 +835,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     if (rendered && !direct_rt_geometry_dirty_ && (transformsChanged || animated || rt_refit)) {
         // One TLAS refresh for the updated bounds and all live transforms.
         // This path also refreshes the procedural sphere cloud without remapping instances.
+        RTPERF_FRAME_SCOPE("player.advance.rt_scene_geometry");
         backend_->updateSceneGeometry(scene.world.objects, context_.renderer.finalBoneMatrices);
         ++direct_rt_transform_batches_;
         backend_->resetAccumulation();
@@ -837,6 +847,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         g_viewport_raster_rebuild_pending = false;
         g_gpu_refit_pending = false;
     } else if (g_viewport_raster_rebuild_pending) {
+        RTPERF_FRAME_SCOPE("player.advance.raster_rebuild");
         buildRasterScene(*backend_, scene, context_.renderer);
         g_viewport_raster_rebuild_pending = false;
         g_gpu_refit_pending = false;  // a full build carries the current transforms
@@ -855,6 +866,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // cannot substitute for skinning (FBX bind vertices may still be centimetres).
     // This is the same bind buffers + bone matrices service Studio uses.
     if (animated && !rendered) {
+        RTPERF_FRAME_SCOPE("player.advance.skinned_vertices");
         backend_->syncRasterSkinnedVertices(
             scene.world.objects, context_.renderer.finalBoneMatrices);
         ++animation_skin_sync_calls_;
@@ -863,6 +875,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // Billboards face the camera, so a system with live particles still updates
     // even when frozen; idle frames with zero live particles/domains are skipped.
     if (!scene.particle_systems.empty() && should_upload_billboards) {
+        RTPERF_FRAME_SCOPE("player.advance.particle_upload");
         if (auto* vulkan = dynamic_cast<Backend::VulkanBackendAdapter*>(backend_)) {
             particle_draws_ = uploadParticleBillboards(*vulkan, scene, false);
             ++particle_uploads_;
@@ -883,6 +896,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // Scatter edited at runtime: same raster refresh Studio's frame tail runs;
     // a refused refresh falls back to the full raster build next iteration.
     if (g_viewport_raster_scatter_update_pending) {
+        RTPERF_FRAME_SCOPE("player.advance.scatter_refresh");
         g_viewport_raster_scatter_update_pending = false;
         if (rendered) {
             direct_rt_geometry_dirty_ = true;
@@ -909,6 +923,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     const bool audio_scene_changed =
         (cache.last_audio_scene_rev != scene_revision_) || (audio_ticks_ == 0);
     if (audio_scene_changed || cache.audio_tick_accum >= (1.0f / 60.0f)) {
+        RTPERF_FRAME_SCOPE("player.advance.audio");
         audio::tickRuntime(context_, audio_time_s_, true);
         ++audio_ticks_;
         cache.audio_tick_accum = 0.0f;
@@ -929,6 +944,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         cache.last_cloudless_backend != backend_ ||
         cloud_pushes_ == 0;
     if (should_push_clouds) {
+        RTPERF_FRAME_SCOPE("player.advance.cloud_push");
         if (pushCloudState(context_.renderer.world, scene, cloud_time_s_,
                            scene.camera ? scene.camera->lookfrom : Vec3(0.0f), cloud_push_,
                            nullptr, backend_)) {
@@ -945,6 +961,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     }
     // Sky / atmosphere / sun edits: same world sync Studio's dirty servicing runs.
     if (g_world_dirty || g_viewport_world_dirty) {
+        RTPERF_FRAME_SCOPE("player.advance.world_sync");
         auto world_data = context_.renderer.world.getGPUData();
         syncVulkanWorld(dynamic_cast<Backend::VulkanBackendAdapter*>(backend_),
                         context_.renderer.world, world_data);
@@ -957,6 +974,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // Volume edits (VDB transform/shader, gas settings): Studio services the same
     // flag with syncVDBVolumesToGPU + updateBackendGasVolumes.
     if (g_gas_volumes_dirty) {
+        RTPERF_FRAME_SCOPE("player.advance.gas_volumes");
         publishVolumes(scene, context_.renderer, nullptr, backend_);
         context_.renderer.updateBackendGasVolumes(scene);
         g_gas_volumes_dirty = false;
@@ -966,6 +984,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // Bulk material / texture-pool changes (per-slot edits already upload through
     // Renderer::updateBackendMaterial). Same call as Studio's dirty servicing.
     if (g_materials_dirty || g_texture_pool_dirty) {
+        RTPERF_FRAME_SCOPE("player.advance.materials");
         context_.renderer.updateBackendMaterials(scene, backend_);
         g_materials_dirty = false;
         g_texture_pool_dirty = false;
@@ -975,22 +994,41 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // ticked them above; after the material sync so a freshly bound texture is
     // resident before the device copy.
     {
+        RTPERF_FRAME_SCOPE("player.advance.module_publish");
         std::vector<std::uint16_t> published_materials;
         bool published = false;
         for (const auto& hooks : Game::registry().hooks()) {
             if (!Game::registry().isModuleEnabled(hooks.module)) continue;
-            if (hooks.publish && hooks.publish(backend_, published_materials)) published = true;
+            if (!hooks.publish) continue;
+            // Per module: module_publish reached 11 ms with no way to tell
+            // which module (or which material re-sync) owned it.
+            const auto hook_start = std::chrono::steady_clock::now();
+            const std::size_t before = published_materials.size();
+            if (hooks.publish(backend_, published_materials)) published = true;
+            rtperf::recordFast("player.advance.publish." + std::string(hooks.module),
+                               std::chrono::duration<double, std::milli>(
+                                   std::chrono::steady_clock::now() - hook_start).count());
+            for (std::size_t m = before; m < published_materials.size(); ++m) {
+                rtperf::recordFast("player.advance.publish_material_from." +
+                                       std::string(hooks.module), 0.0);
+            }
         }
         if (published) {
             // Per-publish sync: only the materials the module reports changed.
+            RTPERF_FRAME_SCOPE("player.advance.publish_material_sync");
             for (const std::uint16_t material_id : published_materials) {
+                const auto sync_start = std::chrono::steady_clock::now();
                 context_.renderer.updateBackendMaterial(scene, material_id, backend_);
+                rtperf::recordFast("player.advance.publish_material." + std::to_string(material_id),
+                                   std::chrono::duration<double, std::milli>(
+                                       std::chrono::steady_clock::now() - sync_start).count());
             }
             ++module_publishes_;
             changed = true;
         }
     }
     if (g_lights_dirty) {
+        RTPERF_FRAME_SCOPE("player.advance.lights");
         backend_->setLights(scene.lights);
         g_lights_dirty = false;
         changed = true;

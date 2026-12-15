@@ -1,4 +1,4 @@
-﻿/*
+/*
  * =========================================================================
  * Project:       RayTrophi Studio
  * File:          HairBSDF.cpp
@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <filesystem>
 #include "ProjectManager.h"
+#include "Core/FastEmbeddedTextureCache.h"
 
 namespace Hair {
 
@@ -609,11 +610,18 @@ float HairBSDF::pdf(
             if (j.contains(key) && !j[key].get<std::string>().empty()) {
                 std::string path = j[key].get<std::string>();
                 
-                // 1. Check embedded
+                // 1. Check embedded (zero-copy view first, then legacy cache)
                 auto& pm = ProjectManager::getInstance();
+                RayTrophi::Core::EmbeddedTextureView embedded_view;
+                if (RayTrophi::Core::findEmbeddedTextureView(path, embedded_view)) {
+                    tex = RayTrophi::Core::decodeTextureFromMemoryFast(
+                        embedded_view.data, embedded_view.size, type, path);
+                    return;
+                }
                 auto* embedded = pm.getEmbeddedTexture(path);
                 if (embedded) {
-                    tex = std::make_shared<Texture>(embedded->data, type, path);
+                    tex = RayTrophi::Core::decodeTextureFromMemoryFast(
+                        embedded->data.data(), embedded->data.size(), type, path);
                     return;
                 }
                 

@@ -3484,6 +3484,59 @@ json dispatchMethod(const std::string& method, const json& params) {
             return rtapi::setWaterWind(surface, patch);
         });
     }
+    if (method == "scatter.wind_hierarchy") {
+        return enqueueQuery([](UIContext&) {
+            Backend::FoliageWindStats s;
+            rtapi::Result r = rtapi::getScatterWindHierarchy(s);
+            if (!r.ok) return json{{"__error", r.error}};
+            json sources = json::array();
+            for (const auto& x : s.sources) {
+                sources.push_back({{"group", x.group}, {"group_id", x.group_id}, {"source", x.source},
+                                   {"mode", x.mode}, {"meshes", x.meshes}, {"vertices", x.vertices},
+                                   {"islands", x.islands}, {"leaf_islands", x.leaf_islands},
+                                   {"wood_islands", x.wood_islands}, {"branches", x.branches},
+                                   {"synthetic_branches", x.synthetic_branches},
+                                   {"trunk_vertices", x.trunk_vertices},
+                                   {"branch_vertices", x.branch_vertices},
+                                   {"leaf_vertices", x.leaf_vertices}, {"lod_records", x.lod_records},
+                                   {"height", x.height}, {"trunk_radius", x.trunk_radius},
+                                   {"canopy_factor", x.canopy_factor}, {"build_ms", x.build_ms},
+                                   {"cached", x.cached}});
+            }
+            return json{{"gpu_wind", s.gpu_wind}, {"active", s.active}, {"plants", s.plants},
+                        {"grass_instances", s.grass_instances}, {"groups", s.groups},
+                        {"records", s.records}, {"header_only_records", s.header_only_records},
+                        {"static_bytes", s.static_bytes}, {"sources", sources}};
+        });
+    }
+    if (method == "scatter.wind_probe") {
+        const std::string group = params.contains("group") && params["group"].is_string()
+                                      ? params["group"].get<std::string>() : std::string();
+        const int instance = params.value("instance", 0);
+        const int plantFirst = params.value("plant_first", -1);
+        const int count = params.value("count", 1);
+        return enqueueQuery([group, instance, plantFirst, count](UIContext&) {
+            rtapi::ScatterWindProbeResult res;
+            rtapi::Result r = rtapi::probeScatterWind(group, instance, plantFirst, count, res);
+            if (!r.ok) return json{{"__error", r.error}};
+            json samples = json::array();
+            for (const auto& p : res.samples) {
+                samples.push_back({{"plant", p.plant}, {"group_id", p.group_id},
+                                   {"instance", p.instance},
+                                   {"theta", {p.theta[0], p.theta[1]}},
+                                   {"theta_deg", std::sqrt(p.theta[0] * p.theta[0] + p.theta[1] * p.theta[1]) * 57.29578f},
+                                   {"omega", {p.omega[0], p.omega[1]}},
+                                   {"load", p.load}, {"phase", p.phase}, {"gust", p.gust},
+                                   {"cross_gust", p.cross_gust},
+                                   {"force_dir", {p.force_dir[0], p.force_dir[1]}},
+                                   {"last_time", p.last_time}, {"initialized", p.initialized},
+                                   {"height", p.height}, {"natural_hz", p.natural_hz},
+                                   {"compliance", p.compliance}});
+            }
+            return json{{"armed", res.armed}, {"armed_first", res.armed_first},
+                        {"armed_count", res.armed_count}, {"samples", samples}};
+        });
+    }
     if (method == "scatter.get_wind") {
         std::string group = requireString(params, "group");
         return enqueueQuery([group](UIContext&) {
@@ -3503,7 +3556,9 @@ json dispatchMethod(const std::string& method, const json& params) {
                         {"local_shadow_invalidation", w.local_shadow_invalidation},
                         {"local_shadow_invalidation_source", w.local_shadow_invalidation_source},
                         {"lod_distance", w.lod_distance}, {"lod_fade", w.lod_fade},
-                        {"lod_min_screen_size", w.lod_min_screen_size}};
+                        {"lod_min_screen_size", w.lod_min_screen_size},
+                        {"trunk_bend", w.trunk_bend}, {"branch_bend", w.branch_bend},
+                        {"leaf_flutter", w.leaf_flutter}, {"sway_frequency", w.sway_frequency}};
         });
     }
     if (method == "scatter.set_wind") {
@@ -3521,6 +3576,10 @@ json dispatchMethod(const std::string& method, const json& params) {
         if (params.contains("lod_distance"))        patch.lod_distance = params["lod_distance"].get<float>();
         if (params.contains("lod_fade"))            patch.lod_fade = params["lod_fade"].get<float>();
         if (params.contains("lod_min_screen_size")) patch.lod_min_screen_size = params["lod_min_screen_size"].get<float>();
+        if (params.contains("trunk_bend"))          patch.trunk_bend = params["trunk_bend"].get<float>();
+        if (params.contains("branch_bend"))         patch.branch_bend = params["branch_bend"].get<float>();
+        if (params.contains("leaf_flutter"))        patch.leaf_flutter = params["leaf_flutter"].get<float>();
+        if (params.contains("sway_frequency"))      patch.sway_frequency = params["sway_frequency"].get<float>();
         return enqueueResult([group, patch](UIContext&) {
             return rtapi::setScatterWind(group, patch);
         });
@@ -7192,6 +7251,56 @@ json dispatchMethod(const std::string& method, const json& params) {
         const bool enabled = requireBool(params, "enabled");
         return enqueueResult([enabled](UIContext&) {
             return rtapi::setRasterHiZOcclusion(enabled);
+        });
+    }
+    if (method == "viewport.shadow_cascades") {
+        return enqueueQuery([](UIContext&) {
+            const auto c = rtapi::sunShadowCascades();
+            return json{{"distance_m", c.distance_m},
+                        {"small_caster_texels", c.small_caster_texels},
+                        {"far_update_interval", c.far_update_interval},
+                        {"recenter_fraction", c.recenter_fraction}};
+        });
+    }
+    if (method == "viewport.set_shadow_cascades") {
+        rtapi::SunShadowCascadesPatch patch;
+        if (params.contains("distance_m")) patch.distance_m = requireFloat(params, "distance_m");
+        if (params.contains("small_caster_texels"))
+            patch.small_caster_texels = requireFloat(params, "small_caster_texels");
+        if (params.contains("far_update_interval"))
+            patch.far_update_interval = requireInt(params, "far_update_interval");
+        if (params.contains("recenter_fraction"))
+            patch.recenter_fraction = requireFloat(params, "recenter_fraction");
+        return enqueueQuery([patch](UIContext&) {
+            rtapi::SunShadowCascadesInfo c;
+            rtapi::Result r = rtapi::setSunShadowCascades(patch, c);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"distance_m", c.distance_m},
+                        {"small_caster_texels", c.small_caster_texels},
+                        {"far_update_interval", c.far_update_interval},
+                        {"recenter_fraction", c.recenter_fraction}};
+        });
+    }
+    if (method == "viewport.reload_shaders") {
+        std::vector<std::string> names;
+        if (params.contains("names")) {
+            const json& list = params["names"];
+            if (!list.is_array())
+                throw std::invalid_argument("names must be an array of shader names");
+            for (const auto& n : list) {
+                if (!n.is_string())
+                    throw std::invalid_argument("names must be an array of shader names");
+                names.push_back(n.get<std::string>());
+            }
+        }
+        return enqueueQuery([names](UIContext&) {
+            rtapi::ShaderReloadInfo info;
+            rtapi::Result r = rtapi::reloadShaders(names, info);
+            json out{{"reloaded", info.reloaded}, {"skipped", info.skipped},
+                     {"reloadable", info.reloadable}, {"directory", info.directory},
+                     {"devices", info.devices}};
+            if (!r.ok) out["__error"] = r.error;
+            return out;
         });
     }
     if (method == "viewport.hiz_occlusion") {

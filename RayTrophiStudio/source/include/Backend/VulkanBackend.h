@@ -3996,6 +3996,10 @@ private:
     VisBufferStats meshletVisBufferStats() const override {
         return m_meshletVisBuffer ? m_meshletVisBuffer->stats() : VisBufferStats{};
     }
+    FoliageWindStats foliageWindStats() const override;
+    void setFoliageWindProbe(uint32_t first, uint32_t count) override;
+    bool readFoliageWindProbe(std::vector<FoliageWindProbe>& out) const override;
+    bool foliageWindPlant(int groupId, uint32_t instance, uint32_t& outPlant) const override;
     // ★★★★ VARSAYILAN KAPALI, ve bu bir OLCUM sonucudur (2026-09-08).
     //   Orman sahnesinde dort turda: KAPALI 323,5/323,7/324,4/324,1 ms,
     //   ACIK 339,0/366,8/337,4/340,9 -- yani on gecis ~22 ms (%7) EKLIYOR ve
@@ -4413,6 +4417,53 @@ private:
                                 const uint32_t* indices, size_t indexCount);
     // Fills one owner binding's LOD-chain fields (VulkanBackend_ScatterLod.cpp).
     void fillScatterLodBinding(const RasterMeshBuffer& owner, RasterGpuCull::MeshBinding& b) const;
+
+    // ---- hierarchical foliage wind (VulkanBackend_FoliageWind.cpp) ---------
+    // One scatter source's raster meshes and their vertex -> plant transforms.
+    struct FoliageWindSourceMesh {
+        std::string meshKey;
+        Matrix4x4 toPlant = Matrix4x4::identity();
+        const uint32_t* indices = nullptr;   // CPU index list of an indexed raster mesh
+        size_t indexCount = 0;
+    };
+    // Bakes (or reuses) the source skeleton and writes the records of its
+    // owner meshes, their LOD levels and proxy card. Call after the LOD
+    // meshes of every mesh in `meshes` exist.
+    void bakeFoliageWindSource(const InstanceGroup& group, size_t sourceIndex,
+                               const std::vector<FoliageWindSourceMesh>& meshes);
+    // Fills windGroup on the bindings and builds the static table (plants,
+    // src -> plant, mesh -> records). Called by rebuildRasterCullBindings
+    // AFTER it drained; uploads and rebinds the vertex-stage descriptors.
+    void buildFoliageWindTables(std::vector<RasterGpuCull::MeshBinding>& bindings);
+    void uploadFoliageWindTables();
+    // Per-frame wind group table (effective settings of each wind group).
+    void updateFoliageWindGroups();
+    // Material preview set bindings 30/31. `drained` = caller already waited;
+    // `newSet` = the set was just allocated (always written, never drained).
+    void ensureFoliageWindDescriptors(bool drained, bool newSet = false);
+    struct FoliageWindLodGeometry {
+        std::vector<float> positions;
+        std::vector<uint32_t> indices;
+    };
+    struct FoliageWindSkeletonEntry;
+    std::unordered_map<std::string, std::shared_ptr<FoliageWindSkeletonEntry>> m_foliageWindSkeletons;
+    std::unordered_map<std::string, std::vector<uint32_t>> m_foliageWindRecords;  // raster mesh key
+    std::unordered_map<std::string, FoliageWindLodGeometry> m_foliageWindLodGeometry;
+    std::vector<FoliageWindSourceStats> m_foliageWindSourceStats;
+    std::vector<int> m_foliageWindGroupIds;            // wind group table order
+    std::vector<std::pair<int, uint32_t>> m_foliageWindPlantKeys; // plant -> (group, instance)
+    std::unordered_map<uint64_t, uint32_t> m_foliageWindPlantOf;  // (group<<32|instance) -> plant
+    std::vector<float> m_foliageWindPlantInfo;         // per plant: H, natural Hz, compliance
+    std::vector<uint32_t> m_foliageWindStaticWords;
+    uint32_t m_foliageWindPlantCount = 0;
+    uint32_t m_foliageWindGrassInstances = 0;
+    uint32_t m_foliageWindRecordCount = 0;
+    uint32_t m_foliageWindHeaderOnlyRecords = 0;
+    bool m_foliageWindTablesDirty = false;
+    VulkanRT::BufferHandle m_foliageWindDummy;
+    VkBuffer m_foliageWindBoundState = VK_NULL_HANDLE;
+    VkBuffer m_foliageWindBoundStatic = VK_NULL_HANDLE;
+    VkDescriptorSet m_foliageWindBoundSet = VK_NULL_HANDLE;
 
     // Selection outline internals shared by the raster-mode composite path
     // and the Rendered-mode mask readback. Caller must hold m_mutex.

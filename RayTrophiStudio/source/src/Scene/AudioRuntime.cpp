@@ -8,6 +8,7 @@
 #include "Camera.h"
 #include "UIContext.h"
 #include "scene_data.h"
+#include "PerfProfile.h"
 
 namespace audio {
 
@@ -15,20 +16,41 @@ void tickRuntime(UIContext& ctx, double transport_seconds, bool playing) {
     if (!ctx.scene.audio) {
         return;
     }
-    ctx.scene.audio->syncTransport(transport_seconds, playing);
-    syncScene(ctx);
+    // Per phase: player.advance.audio was 3.3 ms per call with no breakdown.
+    {
+        RTPERF_FRAME_SCOPE("audio.tick.transport");
+        ctx.scene.audio->syncTransport(transport_seconds, playing);
+    }
+    {
+        RTPERF_FRAME_SCOPE("audio.tick.sync_scene");
+        syncScene(ctx);
+    }
     if (!ctx.scene.camera) {
-        tickSceneAcoustics(ctx);
+        {
+            RTPERF_FRAME_SCOPE("audio.tick.acoustics");
+            tickSceneAcoustics(ctx);
+        }
+        RTPERF_FRAME_SCOPE("audio.tick.thunder");
         tickCloudThunder(ctx);
         return;
     }
     const auto& camera = *ctx.scene.camera;
     const Vec3 direction = camera.lookat - camera.lookfrom;
-    ctx.scene.audio->listener(camera.lookfrom.x, camera.lookfrom.y, camera.lookfrom.z,
-                              direction.x, direction.y, direction.z,
-                              camera.vup.x, camera.vup.y, camera.vup.z);
-    tickWeatherReactions(ctx);
-    tickSceneAcoustics(ctx);
+    {
+        RTPERF_FRAME_SCOPE("audio.tick.listener");
+        ctx.scene.audio->listener(camera.lookfrom.x, camera.lookfrom.y, camera.lookfrom.z,
+                                  direction.x, direction.y, direction.z,
+                                  camera.vup.x, camera.vup.y, camera.vup.z);
+    }
+    {
+        RTPERF_FRAME_SCOPE("audio.tick.weather_reactions");
+        tickWeatherReactions(ctx);
+    }
+    {
+        RTPERF_FRAME_SCOPE("audio.tick.acoustics");
+        tickSceneAcoustics(ctx);
+    }
+    RTPERF_FRAME_SCOPE("audio.tick.thunder");
     tickCloudThunder(ctx);
 }
 

@@ -576,6 +576,16 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
 #endif
     uint rng = cloudSeed(seed ^ 0x51ed270bu, o + d);
     vec4 lightningActivity = cloudLightningActivities();
+#ifdef CLOUD_FOG_TERRAIN
+    // Per MARCH, not per invocation: cloud_scene.comp marches up to four
+    // pixels per thread (2x2 quad), and a pixel whose fog interval does not
+    // start inside the near range would otherwise composite its rain behind
+    // the previous pixel's fog (2026-12-15).
+    frontFog = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef CLOUD_SEPARATE_FLASH_HISTORY
+    frontFogFlash = vec3(0.0);
+#endif
+#endif
     inscatter = vec3(0.0);
     T = 1.0;
     depth = -1.0;
@@ -1088,6 +1098,11 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
     // curtain starts where they end -- counted once.
     if (cloudMarchLod == 0 && !fromAbove) t0 = max(t0, cloudNearPrecipRange());
     if (tEnd <= t0) return;
+#ifdef CLOUD_FOG_TERRAIN
+    // From below the curtain is composited behind the camera-side fog
+    // (frontFog.a); behind an opaque bank it adds < 1 %: skip the march.
+    if (!fromAbove && frontFog.a < 0.01) return;
+#endif
 
     uint rng = cloudSeed(seed ^ 0x2c1b3c6du, o + d * 3.0);
     vec3 sunDir = normalize(worldData.w.sunDir);
@@ -1110,7 +1125,17 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
     // samples as a 40 km sky ray (2026-10-14, storm scene at 178 mm/h:
     // the curtain was ~210 of 340 ms per RayFusion frame).
     float len = tEnd - t0;
-    int n = secondary ? 8 : clamp(int(ceil(len / 80.0)), 6, clamp(steps / 3, 16, 48));
+#ifdef CLOUD_PRECIP_SHORT_SEGMENT
+    // Raster opaque pixels (cloud_scene.comp): a camera -> ground segment
+    // shorter than ~600 m lies where `detail` is 0 (smoothstep from 240 m),
+    // so the curtain there is the smooth shaft envelope; the 6-sample floor
+    // re-evaluated it six times per anchor (2026-12-15: ~2.7 ms of rain at
+    // 720p, RoadValley 48.6 mm/h). One sample per 80 m, at least 2.
+    int minSamples = len < 600.0 ? 2 : 6;
+#else
+    int minSamples = 6;
+#endif
+    int n = secondary ? 8 : clamp(int(ceil(len / 80.0)), minSamples, clamp(steps / 3, 16, 48));
     // Lit cloud bases light the curtain during a flash.
     vec4 flashActivity = cloudFlashAny() ? cloudLightningActivities() : vec4(0.0);
     bool flashOn = any(greaterThan(flashActivity, vec4(0.0)));

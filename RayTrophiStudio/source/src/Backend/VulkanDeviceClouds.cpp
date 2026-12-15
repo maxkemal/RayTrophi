@@ -13,6 +13,10 @@
 #include "PerfProfile.h"
 #include "Atmosphere/AtmosphereLocalWeather.h"
 #include "SimFrameCompress.h"
+#include "Backend/CloudShaderReload.h"
+
+#include <filesystem>
+#include <fstream>
 
 #include <algorithm>
 #include <cmath>
@@ -1491,7 +1495,8 @@ void VulkanDevice::recordCloudScene(VkCommandBuffer cmd, VkImageView hdr, VkImag
                             0, 1, &m_cloudSceneSet, 0, nullptr);
     vkCmdPushConstants(cmd, m_cloudRasterLayout, VK_SHADER_STAGE_COMPUTE_BIT,
                        0, sizeof(push), &push);
-    vkCmdDispatch(cmd, (width + 7u) / 8u, (height + 7u) / 8u, 1);
+    // 8x8 threads, one 2x2 pixel quad each: a group covers 16x16 pixels.
+    vkCmdDispatch(cmd, (width + 15u) / 16u, (height + 15u) / 16u, 1);
     barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
     barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
@@ -1795,3 +1800,92 @@ void VulkanDevice::recordCloudRaster(VkCommandBuffer cmd, const Backend::CloudRa
 }
 
 } // namespace VulkanRT
+
+namespace Backend {
+
+const std::vector<std::string>& cloudReloadableShaders() {
+    static const std::vector<std::string> names = {
+        "cloud_scene", "cloud_raster", "cloud_resolve", "cloud_shadow", "cloud_cells", "cloud_volume_gen"};
+    return names;
+}
+
+namespace {
+struct ReloadSlot {
+    VkPipeline* pipeline;
+    VkPipelineLayout layout;
+};
+
+bool cloudReloadSlot(VulkanRT::VulkanDevice& d, const std::string& name, ReloadSlot& slot) {
+    if (name == "cloud_scene")      slot = {&d.m_cloudScenePipeline, d.m_cloudRasterLayout};
+    else if (name == "cloud_raster")  slot = {&d.m_cloudRasterPipeline, d.m_cloudRasterLayout};
+    else if (name == "cloud_resolve") slot = {&d.m_cloudResolvePipeline, d.m_cloudRasterLayout};
+    else if (name == "cloud_shadow")  slot = {&d.m_cloudShadowPipeline, d.m_cloudRasterLayout};
+    else if (name == "cloud_cells")   slot = {&d.m_cloudCellsPipeline, d.m_cloudCellsLayout};
+    else if (name == "cloud_volume_gen") slot = {&d.m_cloudVolumePipeline, d.m_cloudVolumeLayout};
+    else return false;
+    return true;
+}
+
+bool readSpv(const std::string& path, std::vector<uint32_t>& out) {
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    if (!f) return false;
+    const std::streamsize bytes = f.tellg();
+    if (bytes <= 0 || bytes % 4 != 0) return false;
+    out.resize(static_cast<size_t>(bytes / 4));
+    f.seekg(0);
+    return static_cast<bool>(f.read(reinterpret_cast<char*>(out.data()), bytes));
+}
+} // namespace
+
+bool reloadCloudShaders(const std::vector<IBackend*>& backends, const std::string& shaderDir,
+                        const std::vector<std::string>& names, CloudShaderReloadReport& out,
+                        std::string& error) {
+    out = {};
+    const auto& known = cloudReloadableShaders();
+    std::vector<std::vector<uint32_t>> modules(names.size());
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (std::find(known.begin(), known.end(), names[i]) == known.end()) {
+            error = "not reloadable: " + names[i];
+            return false;
+        }
+        const std::string path = (std::filesystem::path(shaderDir) / (names[i] + ".spv")).string();
+        if (!readSpv(path, modules[i])) {
+            error = "cannot read " + path;
+            return false;
+        }
+    }
+    std::vector<VulkanRT::VulkanDevice*> seen;
+    for (IBackend* b : backends) {
+        auto* vk = dynamic_cast<VulkanBackendAdapter*>(b);
+        VulkanRT::VulkanDevice* d = vk ? vk->getVulkanDevice() : nullptr;
+        if (!d || !d->getDevice() || std::find(seen.begin(), seen.end(), d) != seen.end()) continue;
+        seen.push_back(d);
+        // The old pipeline may be referenced by a frame still in flight.
+        d->waitIdle();
+        for (size_t i = 0; i < names.size(); ++i) {
+            ReloadSlot slot{};
+            cloudReloadSlot(*d, names[i], slot);
+            if (*slot.pipeline == VK_NULL_HANDLE || slot.layout == VK_NULL_HANDLE) {
+                out.skipped.push_back(names[i] + ": pipeline not created on this device");
+                continue;
+            }
+            VkPipeline fresh = VK_NULL_HANDLE;
+            if (!VulkanRT::makeComputePipeline(d->getDevice(), modules[i], slot.layout, fresh)) {
+                error = "pipeline creation failed for " + names[i] + " (old pipeline kept)";
+                out.devices = static_cast<int>(seen.size());
+                return false;
+            }
+            vkDestroyPipeline(d->getDevice(), *slot.pipeline, nullptr);
+            *slot.pipeline = fresh;
+            out.reloaded.push_back(names[i]);
+        }
+    }
+    out.devices = static_cast<int>(seen.size());
+    if (seen.empty()) {
+        error = "no Vulkan device";
+        return false;
+    }
+    return true;
+}
+
+} // namespace Backend

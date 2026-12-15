@@ -118,6 +118,32 @@ vec3 clipHistory(vec3 history, vec3 lo, vec3 hi, float still) {
     return max(yCoCgToRgb(clipped), vec3(0.0));
 }
 
+// 5-tap Catmull-Rom history fetch (bilinear taps on the LINEAR sampler).
+// A plain bilinear fetch re-filters the history every frame the content
+// moves, so swaying near foliage converged to a soft average of itself.
+// Catmull-Rom keeps the texel's own value at integer offsets; its slight
+// overshoot is removed by the box clamp (clipHistory) further down.
+vec3 sampleHistoryCatmullRom(vec2 uv, vec2 size) {
+    vec2 samplePos = uv * size;
+    vec2 texPos1 = floor(samplePos - 0.5) + 0.5;
+    vec2 f = samplePos - texPos1;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2;
+    vec2 texPos0 = (texPos1 - 1.0) / size;
+    vec2 texPos3 = (texPos1 + 2.0) / size;
+    vec2 texPos12 = (texPos1 + w2 / w12) / size;
+    vec3 r = texture(inHistory, vec2(texPos12.x, texPos0.y)).rgb * (w12.x * w0.y)
+           + texture(inHistory, vec2(texPos0.x, texPos12.y)).rgb * (w0.x * w12.y)
+           + texture(inHistory, texPos12).rgb * (w12.x * w12.y)
+           + texture(inHistory, vec2(texPos3.x, texPos12.y)).rgb * (w3.x * w12.y)
+           + texture(inHistory, vec2(texPos12.x, texPos3.y)).rgb * (w12.x * w3.y);
+    float wsum = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    return max(r / max(wsum, 1e-6), vec3(0.0));
+}
+
 void main() {
     const ivec2 p = ivec2(gl_GlobalInvocationID.xy);
     if (p.x >= int(pc.width) || p.y >= int(pc.height)) return;
@@ -166,6 +192,10 @@ void main() {
     // Current 3x3 depth range: used below to ask whether the surface stored in
     // the history still exists anywhere in this footprint (wake test).
     float zNear = 1.0, zFar = 0.0;
+    // Shift in nine samples. Opposite samples have indices i and 8-i.
+    // A blade exposes background on both sides, a wall edge on just one.
+    uint behind = 0u;
+    float depthGap = 1.0 - currentDepth;
     for (int dy = -1; dy <= 1; ++dy) {
         for (int dx = -1; dx <= 1; ++dx) {
             vec3 s = rgbToYCoCg(max(texture(inHDR, uv + vec2(dx, dy) * texel).rgb, vec3(0.0)));
@@ -177,6 +207,7 @@ void main() {
                 ivec2(pc.width, pc.height) - 1), 0).r;
             zNear = min(zNear, zq);
             zFar = max(zFar, zq);
+            behind = (behind << 1u) | uint(zq - currentDepth > 0.06 * depthGap);
         }
     }
 
@@ -238,7 +269,10 @@ void main() {
     vec2 cameraDelta = (cameraClip.xy / max(cameraClip.w, 1e-9)) * 0.5 + 0.5 - uv;
     float relativeSpeed = length((delta - cameraDelta) * size);
     float objectWeight = smoothstep(0.08, 0.7, relativeSpeed);
-    vec3 hist = max(texture(inHistory, prevUv).rgb, vec3(0.0));
+    // Bilinear copy kept for the unclamped mixed-sky retention below, where
+    // Catmull-Rom overshoot against an HDR sky would not be clamped away.
+    vec3 histLinear = max(texture(inHistory, prevUv).rgb, vec3(0.0));
+    vec3 hist = sampleHistoryCatmullRom(prevUv, size);
     // A turning silhouette can uncover a background in the same depth bin.
     // Only inspect motion around pixels whose colour is changing.
     float change = abs(rgbToYCoCg(hist).x - rgbToYCoCg(current).x);
@@ -337,8 +371,15 @@ void main() {
         uint code = uint(clamp(round(bin), 0.0, 111.0)) << 7u;
         skyDepth = unpackHalf2x16(0x4000u + code).x;
     }
+    vec3 center = current;
     float fine = still * detail;
-    current = mix(current, max(yCoCgToRgb(sum / 9.0), vec3(0.0)), 0.45 * fine);
+    // Near content keeps its own detail: the 3x3 pre-blur that calms
+    // sub-pixel shimmer at distance erased needles and thin leaves within a
+    // few metres. depthGap = 1 - depth with the 0.01 m raster near plane:
+    // full detail within 10 m, the old blur again past 25 m.
+    float nearDetail = smoothstep(0.0004, 0.001, depthGap);
+    current = mix(current, max(yCoCgToRgb(sum / 9.0), vec3(0.0)),
+                  mix(0.45, 0.12, nearDetail) * fine);
     float stableEdge = still * smoothstep(0.20, 0.65, contrast);
     float blend = mix(pc.blend, min(pc.blend, 1.0 / 16.0), stableEdge);
     blend = mix(blend, min(blend, 1.0 / 24.0), fine);
@@ -374,7 +415,7 @@ void main() {
     float mixedSky = max(split, float(prevAlpha >= 2.0 || layerChanged) * still);
     vec3 bounded = clipHistory(hist, boxMin, boxMax, still);
     float mismatch = abs(rgbToYCoCg(hist).x - rgbToYCoCg(bounded).x);
-    hist = mix(bounded, hist, 0.94 * mixedSky);
+    hist = mix(bounded, histLinear, 0.94 * mixedSky);
     blend = mix(blend, min(blend, 1.0 / 32.0), mixedSky);
     // Reproject coherent motion over several frames. Retain a faster
     // response where the previous colour falls outside the local range.
@@ -382,10 +423,33 @@ void main() {
     blend = max(blend, mix(0.20, 0.55, reactive) * objectWeight);
     blend = max(blend, 0.62 * boundary);
     current = mix(current, max(yCoCgToRgb(sum / 9.0), vec3(0.0)),
-        0.34 * max(objectWeight, boundary) * smoothstep(0.12, 0.55, contrast));
+        mix(0.34, 0.10, nearDetail) * max(objectWeight, boundary) *
+        smoothstep(0.12, 0.55, contrast));
 
+    // Keep the original Karis weights even when restoring a bright tip.
+    // Otherwise the brighter current sample could give history MORE weight.
     const float wc = karisWeight(current);
     const float wh = karisWeight(hist);
+    uint pairs = behind & (bitfieldReverse(behind) >> 23u) & 15u;
+    // With the raster near plane at 0.01, fade from 10 to 25 metres.
+    // Require two opposing gaps and weak net gradient. No extra texture reads.
+    float thin = float(bitCount(pairs) >= 2) * detail
+               * smoothstep(0.0004, 0.001, depthGap);
+    if (thin > 0.0) {
+        // Never weaken the wake, disocclusion or mixed-sky response.
+        float motion = max(objectWeight, moving);
+        blend = max(blend, thin * motion * mix(0.32, 0.62, reactive));
+        // Restore part of the current tap before accumulation. Limit sharpening
+        // to stable interiors. The sharpening kernel only sees this frame.
+        float safe = (1.0 - boundary) * (1.0 - mixedSky);
+        float restore = thin * safe;
+        current = mix(current, center, 0.72 * restore);
+        float y = rgbToYCoCg(current).x;
+        float boost = 0.08 * restore * still * (y - sum.x / 9.0);
+        float limit = 0.04 * y;
+        float target = clamp(y + clamp(boost, -limit, limit), boxMin.x, boxMax.x);
+        current *= 1.0 + (target - y) / max(y, 0.001);
+    }
     // Limit a dark needle's weight against an HDR sky during convergence.
     const float a = blend * mix(wc, min(wc, 2.0 * wh), mixedSky);
     const float b = (1.0 - blend) * wh;

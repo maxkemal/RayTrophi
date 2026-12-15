@@ -52,13 +52,48 @@ void resolvePosedContact(const SceneData* scene, RayTrophiSim::JoltIntegration::
     if (!scene) {
         return;
     }
+    auto resolveSkinnedNpcEntity = [&](const TriangleMesh* mesh) -> std::string {
+        if (!mesh || mesh->nodeName.empty()) {
+            return {};
+        }
+        if (const auto* actor = Game::components().find(mesh->nodeName)) {
+            if (actor->npc_agent.enabled) {
+                return actor->entity_id;
+            }
+        }
+        // Multi-mesh skinned characters (e.g. separate head/helmet mesh) belong to the
+        // NPC agent whose `character` importName owns this mesh.
+        std::string found_owner;
+        Game::components().visitNpcAgents([&](const Game::EntityRecord& rec) {
+            if (!found_owner.empty() || !rec.npc_agent.enabled || rec.npc_agent.character.empty()) {
+                return;
+            }
+            const std::string prefix = rec.npc_agent.character + "_";
+            if (mesh->nodeName.rfind(prefix, 0) == 0) {
+                found_owner = rec.entity_id;
+                return;
+            }
+            for (const auto& ctx : scene->importedModelContexts) {
+                if (ctx.importName != rec.npc_agent.character) {
+                    continue;
+                }
+                for (const auto& member : ctx.members) {
+                    if (member.get() == mesh) {
+                        found_owner = rec.entity_id;
+                        return;
+                    }
+                }
+            }
+        });
+        return found_owner;
+    };
     for (const auto& item : scene->world.objects) {
         auto* mesh = dynamic_cast<TriangleMesh*>(item.get());
         if (!mesh || !mesh->visible || !mesh->hasSkinWeights()) {
             continue;
         }
-        const auto* actor = Game::components().find(mesh->nodeName);
-        if (!actor || !actor->npc_agent.enabled) {
+        const std::string owner_entity = resolveSkinnedNpcEntity(mesh);
+        if (owner_entity.empty()) {
             continue;
         }
         ContactPoseScope::sync(*mesh);
@@ -77,7 +112,7 @@ void resolvePosedContact(const SceneData* scene, RayTrophiSim::JoltIntegration::
         HitRecord hit;
         if (mesh->hit(ray, 0.001f, record.distance, hit)) {
             record.hit = true;
-            record.object = mesh->nodeName;
+            record.object = owner_entity;
             record.point = hit.point;
             record.normal = hit.normal;
             record.distance = hit.t;

@@ -5145,7 +5145,7 @@
     "summary": "Set a scatter group's wind animation (enabled, inherit_atmosphere, speed, strength, turbulence, wave_size, direction) its wind LOD (lod_distance, lod_fade, lod_min_screen_size) and its local-light shadow cache policy (local_shadow_invalidation)",
     "notes": "Partial update: omitted keys are left alone; a rejected call changes nothing. Disabling wind restores the rest pose. direction uses its horizontal (x/z) part and is ignored while inherit_atmosphere is on. local_shadow_invalidation (Unreal-style shadow cache invalidation, point/spot/area faces only; the sun cascades ignore it): 'auto' = any animated content redraws cached faces; 'rigid' = only a change of the object's placement does (wind sway does not); 'static' = never forces a redraw. Never authored: wind-enabled groups resolve to 'rigid', others to 'auto'; get_wind reports the resolved value and local_shadow_invalidation_source ('default'|'authored'). Verify with viewport.frame_timings shadow_lights[].dirty_faces/cached_faces/invalidated_by. Wind LOD: plants farther than lod_distance (m) fade to rest over lod_fade (m), and plants smaller than lod_min_screen_size (fraction of screen height) do too; a rested gated plant is no longer rewritten, so it stops invalidating shadow caches. Distance/size only, never the frustum, so turning the camera cannot pop. 0 disables that gate. Verify with perf.list foliage_wind.plants_animated/plants_skipped/plants_written (counts stored in the ms slot).",
     "tags": "foliage|scatter|wind|atmosphere|shadow",
-    "related": "scatter.get_wind|viewport.frame_timings",
+    "related": "scatter.get_wind|viewport.frame_timings|scatter.wind_probe|scatter.wind_hierarchy",
     "verify_with": "scatter.get_wind",
     "params": {
       "group": {
@@ -5162,6 +5162,18 @@
       },
       "lod_min_screen_size": {
         "description": "Minimum projected height as fraction of screen height, 0..1 (default 0.01; 0 disables)"
+      },
+      "trunk_bend": {
+        "description": "Bush/tree trunk bend multiplier, 0..5 (default 1)"
+      },
+      "branch_bend": {
+        "description": "Bush/tree branch bend multiplier, 0..5 (default 1)"
+      },
+      "leaf_flutter": {
+        "description": "Bush/tree leaf flutter multiplier, 0..5 (default 1)"
+      },
+      "sway_frequency": {
+        "description": "Bush/tree sway frequency multiplier, 0.1..5 (default 1)"
       }
     }
   },
@@ -9206,5 +9218,49 @@
     "notes": "params widget (id), anim pulse|flash|blink|enter|exit, optional duration_s (0.05..60, default = authored/default). Uses the widget's authored anim block, else defaults. Does not edit the authored HUD (no undo entry, project not marked modified). An exit keeps the widget hidden until a manual enter or the next visibility edge (reported as held_hidden in hud.status animations). Also the rule action hud.animate {widget, anim, duration_s}. Blocked while a final render job is active.",
     "tags": "hud|animation|widget|game|feedback",
     "related": "hud.status|hud.set_widget|game.rules_v2"
+  },
+  "scatter.wind_hierarchy": {
+    "summary": "Bake report of the hierarchical bush/tree wind: per scatter source the trunk/branch/leaf vertex split, branch count, mode, height, canopy factor; plus plant and table counts",
+    "notes": "Vulkan raster viewport only; empty until the raster scene was built with raster GPU wind on. mode: topology = branches found from mesh connectivity, mixed = some leaves on synthetic branches, synthetic = no wood branches (leaf cards only), trunk_only = no leaves or branches (the plant sways as one), invalid = bake failed. plants = instances on the spring path (world height >= 1.2 m); grass_instances = analytic path. header_only_records = LOD/proxy/legacy meshes that move with the trunk only. active false with plants > 0 means the tables were not uploaded. cached = skeleton reused (same mesh + source transform). Log tag [FoliageWind].",
+    "tags": "foliage|scatter|wind|diagnostics",
+    "related": "scatter.wind_probe|scatter.set_wind",
+    "params": {}
+  },
+  "viewport.shadow_cascades": {
+    "summary": "Read the sun shadow cascade reach (distance_m) and cost knobs",
+    "notes": "distance_m = how far ahead of a perspective camera the sun cascades reach (far tile front edge); small_caster_texels, far_update_interval and recenter_fraction are middle/far tile cost knobs. Engine-wide, saved in the project as shadow_cascade_*.",
+    "tags": "shadow|sun|cascade|quality",
+    "related": "viewport.set_shadow_cascades|viewport.frame_timings"
+  },
+  "viewport.set_shadow_cascades": {
+    "summary": "Set the sun shadow cascade reach and cost knobs (clamped); returns the stored values",
+    "notes": "Clamps: distance_m 20..500, small_caster_texels 0..64, far_update_interval 1..8, recenter_fraction 0..0.25. A larger distance_m shadows farther objects at the cost of coarser middle/far texels and more casters in the far tile; measure shadow_atlas in viewport.frame_timings. Marks the project modified.",
+    "tags": "shadow|sun|cascade|quality",
+    "related": "viewport.shadow_cascades|viewport.frame_timings"
+  },
+  "scatter.wind_probe": {
+    "summary": "Read back plant wind spring state (trunk tilt theta, angular velocity, load, gust, phase) of up to 64 plants",
+    "notes": "Arms a GPU copy of count plants starting at the plant of (group, instance) or at plant_first, and returns the LAST completed readback, one or two frames old: call, let a frame pass, call again (count 0 = read only). theta is the world xz tilt vector in rad (theta_deg its magnitude); load = strength x (1 + 0.6 gust)^2 capped at 2; equilibrium tilt = load x compliance x trunk_bend. initialized false = the spring was just reset (table rebuild). Fails if the instance is not a hierarchical plant (under 1.2 m, wind off, or not the Vulkan raster viewport).",
+    "tags": "foliage|scatter|wind|diagnostics",
+    "related": "scatter.wind_hierarchy|scatter.set_wind",
+    "params": {
+      "group": {
+        "description": "Scatter group id or name (optional; else plant_first)"
+      },
+      "instance": {
+        "description": "Scatter instance index in the group (default 0)"
+      },
+      "plant_first": {
+        "description": "First plant id when group is omitted"
+      },
+      "count": {
+        "description": "Plants to read, 0..64 (default 1; 0 = read only)"
+      }
+    }
+  },
+  "viewport.reload_shaders": {
+    "summary": "Rebuild cloud compute pipelines (cloud_scene, cloud_raster, cloud_resolve, cloud_shadow, cloud_cells, cloud_volume_gen) from the shader directory without restarting; names=[] reloads all.",
+    "notes": "For same-session shader A/B: weather advects, so before/after across a restart measures a different sky. The new .spv must keep bindings and push constants. Waits for the device to go idle.",
+    "related": "viewport.frame_timings|viewport.reset_frame_timings"
   }
 }

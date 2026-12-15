@@ -1117,9 +1117,6 @@
     <ClCompile Include="source\src\Api\RtIpcBoneAttachment.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Api\RtIpcStreaming.cpp">
-      <Filter>source\src\Api</Filter>
-    </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcClipBinding.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1237,6 +1234,9 @@
     <ClCompile Include="source\src\Api\RtIpcSourceSplatGeometry.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcStreaming.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcTransportLocal.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1322,6 +1322,9 @@
       <Filter>source\src\Backend</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_FoliageWind.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_Pose.cpp">
@@ -1495,6 +1498,15 @@
     <ClCompile Include="source\src\Core\ProjectRigidConstraints.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\MappedReadOnlyFile.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\FastEmbeddedTextureCache.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\AnimationBinaryCodec.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\ProjectTimelineReset.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1598,6 +1610,9 @@
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameNpcPerception.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameNpcLocomotion.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameNpcTactics.cpp">
@@ -2942,6 +2957,9 @@
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\DirectRtBillboards.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\FoliageWindBake.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\MaterialPreviewCoverage.cpp">

@@ -25,6 +25,7 @@
 #include "light.h"
 #include "Viewport/MeshletMegaBuffer.h"
 #include "Viewport/MeshletVisibilityBuffer.h"
+#include "Viewport/FoliageWindStats.h"
 #include "Viewport/RasterFrameTelemetry.h"
 #include "Viewport/RasterStageTimings.h"
 class Camera;  // Forward declaration for syncCamera
@@ -935,6 +936,15 @@ public:
     virtual MegaBufferStats meshletMegaBufferStats() const { return {}; }
     virtual bool setMeshletVisBufferMode(const std::string& mode) { (void)mode; return false; }
     virtual VisBufferStats meshletVisBufferStats() const { return {}; }
+    // Hierarchical foliage wind (Viewport/FoliageWindBake.h, raster_cull.comp).
+    virtual FoliageWindStats foliageWindStats() const { return {}; }
+    // Arms a readback of plants [first, first+count); results arrive a frame
+    // or two later (readFoliageWindProbe). Plant ids from foliageWindPlant.
+    virtual void setFoliageWindProbe(uint32_t first, uint32_t count) { (void)first; (void)count; }
+    virtual bool readFoliageWindProbe(std::vector<FoliageWindProbe>& out) const { out.clear(); return false; }
+    virtual bool foliageWindPlant(int groupId, uint32_t instance, uint32_t& outPlant) const {
+        (void)groupId; (void)instance; (void)outPlant; return false;
+    }
     // Same-frame directional RT shadows with alpha cutouts and cascade fallback.
     virtual bool setRtShadow(bool enabled) { (void)enabled; return false; }
     virtual bool rtShadowAllowed() const { return false; }

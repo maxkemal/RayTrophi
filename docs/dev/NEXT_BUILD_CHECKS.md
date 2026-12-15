@@ -1,5 +1,853 @@
 # Sıradaki derleme kontrolleri
 
+## ★★ TAA yakın detay: Catmull-Rom geçmiş + yakında hafif ön bulanıklık (2026-12-15, yalnız `raster_taa.comp`)
+
+Değişiklik (C++ yok, shader derlendi):
+- Geçmiş okuması bilinear yerine 5 dokunuşlu Catmull-Rom. Sallanan yakın yaprak her kare yeniden süzülüp yumuşamıyor.
+- 3x3 ön bulanıklık 10 m içinde 0.45 → 0.12, hareketli kenarda 0.34 → 0.10; 25 m ötesi eskisi gibi.
+- Karışık gök (mixedSky) tutma yolu bilinear kopyayı kullanmaya devam ediyor (HDR gökte aşmayı önlemek için).
+
+Sırayla bak:
+1. Yakın köknar iğneleri/ince otlar TAA açıkken TAA kapalıya yakın keskin mi? Bozuksa: değişiklik yüklenmemiş (Player yeniden başlatılmadı).
+2. Gökyüzü önünde ince dal kenarında parlak/koyu hale (halo) var mı? Varsa: Catmull-Rom aşması kırpılmıyor.
+3. ★ Sinsi olan: durgun kamerada yakın yapraklarda ince 'kaynama' (piksel pırıltısı) geri gelmesi. Keskin görünür, ilk bakışta iyileşme sanılır. Varsa 0.12 katsayısını yükselt.
+
+---
+
+## ★★★ Ders: gölge/prepass shader'ı `compile_shaders.ps1`'deki bayraklarla derlenmeli (2026-12-15)
+
+Ne oldu:
+- `material_preview_shadow.vert` elle `-O` olmadan ve yanlış hedefle derlendi.
+- Aynı kaynaktan üretilen `material_preview_depth_prepass.spv`, ana geçişle (`material_preview.vert`, `-O`) son bitlerde farklı derinlik yazdı. `invariant gl_Position` ancak aynı optimizasyonla tutuyor.
+- Belirti: ince köknar iğnelerinde benekli, ani beyaz/gri parlama. TAA açıkken azalıyor; gölge sanılıyor.
+
+Doğru bayraklar:
+- `material_preview_shadow` ve `material_preview_shadow_opaque`: `--target-env=vulkan1.3 -O`.
+- `material_preview_depth_prepass`: `--target-env=vulkan1.2 -O -DRT_DEPTH_PREPASS=1`.
+- `shaders_vk11` (Android): aynı bayraklar, `--target-env=vulkan1.1` ile.
+
+Hepsi yeniden derlendi. Player yeniden başlatılınca beneklerin kaybolması gerekiyor.
+
+---
+
+## ★★ Ağaç gölgeleri rüzgârda sallanmıyordu (2026-12-15, Claude — C++ DERLEME: `MaterialPreviewShadow.cpp`; shader'lar DERLENDİ)
+
+Neden (bugünkü gölge önbelleği değişikliğinden bağımsız):
+1. 2026-12-14'ten beri sun kaskadları scatter'ı doğrudan global örnek tamponundan çiziyor. Rüzgâr paketi (`col3.w`) ise yalnız `raster_cull.comp`'un sıkıştırılmış kopyasına yazılıyor; yani gölgede rüzgâr yoktu.
+2. Opak gölge shader'ı rüzgârı hiç uygulamıyordu (gövdeler).
+3. Karo imzasında rüzgâr saati yoktu: sahnede başka bir şey değişmezse gölge karosu yeniden çizilmiyordu.
+
+Değişiklik:
+- Rüzgârlı scatter caster'ı (`windSway`) alfa (rüzgârlı) pipeline'dan çiziliyor.
+- Doğrudan çizimde `materialMeta.z` = LOD seviyesi + 1. Shader paketi `gl_InstanceIndex*4+seviye` ile kuruyor.
+- Rüzgâr saati karo imzasına eklendi.
+- (Opak shader'daki `col3.w = 1` değişikliği GERİ ALINDI: eski exe ile çalışınca rüzgârlı gövde/yaprak gölgelerini dinlenik pozda çizdirdi; yapraklarda hızlı yanıp sönme oldu. Yeni C++ rüzgârlı caster'ı zaten alfa yoluna gönderiyor.)
+
+Sıra:
+1. Rüzgârda ağaç gölgeleri yakında sallanmalı. Orta/uzak kaskadda daha düşük hızla sallanır; bu beklenen.
+2. `viewport.frame_timings`: `shadow_atlas` GPU süresi bir miktar artar (rüzgârlı karolar her kare çiziliyor). 1 ms'den fazla artarsa haber ver.
+3. ★ Sinsi durum: gölge sallanıyor ama gövdeden kopuk ya da ağaçla senkron değilse, LOD seviyesi yanlış eşleniyor demektir. Gölge ağaçla aynı yöne ve aynı anda eğilmeli.
+
+---
+
+## ✔ Toplu CPU partisi CANLI (exe 15:38) + osiloskop iç döngüsü (C++ DERLEME bekliyor: yalnız `DynamicTextures.cpp`)
+
+Ölçüm, fırtına açık:
+- HUD sim 6,7 → 3,75 ms; fps 53.
+- Player işlemi tek çekirdeğin %56'sından %45'ine indi.
+- `shadow.atlas.caster_cache` 1,4 ms/kare → listede yok. Kare başına `caster_cache_partial` ~1, `_full` 0.
+- `player.advance.audio` 2,0 → 0,35 ms (`weather_reactions` 0,14 ms; `thunder` listede yok).
+- Yeni zamanlayıcılar (kare başına):
+  - `live_tick.game.dynamic_textures` 0,42 ms: osiloskobu CPU'da çiziyor, 131k piksel × 30 fps. Ayrıca yükleme `publish_material.114` 0,51 ms/çağrı.
+  - `live_tick.game.combat` 0,07 ms.
+  - `anim.model.5/10/12` 0,16–0,20 ms (NPC'ler); `anim.model.8/9` ~0,07 ms; `anim.bone_attachment` 0,02 ms.
+- Yükselenler (sonraki adaylar):
+  - `simulation.timeline` 0,24 → 0,56 ms.
+  - `shadow.atlas.record` 0,70 → 0,92 ms.
+
+Bu derleme:
+- `drawScope` iç döngüsü: sütun terimleri önceden hesaplanıyor; gürültü sıfırken rastgele sayı yok.
+- Beklenen: `live_tick.game.dynamic_textures` 0,42 → ~0,15 ms.
+- Görsel: Relay 07 osiloskobu aynı görünmeli: ızgara, tarama çizgisi, ışın.
+
+---
+
+## ★★★ Toplu CPU partisi: ses 2 + gölge önbelleği kısmi + modül/animasyon ölçümü (2026-12-15, Claude — TEK DERLEME)
+
+Bu derlemeye girenler:
+- Ses 2. partisi (aşağıdaki bölüm).
+- Gölge caster önbelleği hedefli güncelleme.
+- Tehlike bölgesi kancasındaki kopya.
+- Modül kancaları ve animasyon için model başına zamanlayıcılar.
+
+Değişiklikler:
+1. **Gölge caster önbelleği**: yeni başlık `include/Viewport/ShadowCasterDirty.h` (vcxproj'a eklendi).
+   - Neden: dönen taret ve NPC'ler her kare `markRasterShadowCacheDirty()` çağırıyordu. Her kare bütün mesh'ler ve bütün örnekler geziliyordu (1,4 ms/kare), ayrıca sahne sınırları ve materyal özeti yeniden hesaplanıyordu.
+   - Artık hangi mesh'in değiştiğini bilen dört yol yalnız o mesh'i işaretliyor: `uploadRasterInstanceBuffer`, `setRasterInstanceTransformsForNodes`, refit, patch/update triangles.
+   - Önbellek yalnız o girdileri yeniliyor. Sahne sınırları yalnız büyüyor.
+   - Tam yeniden kurulum şu durumlarda sürüyor: yapısal değişiklik, mesh sayısı değişimi, bayat yerel özetler.
+   - `VulkanBackend.h` DEĞİŞMEDİ.
+2. **Tehlike bölgeleri** (`GameHazards.cpp`): her tick alınan `components().snapshot()` kaldırıldı; yerine kayıt revizyonuna bağlı bir kimlik listesi var.
+   - `addTag` yeni varlık oluşturunca artık revizyonu da artırıyor.
+3. **Zamanlayıcılar**:
+   - `runtime.clock.live_tick.<modül>`
+   - `anim.model.<model>`
+   - `anim.bone_attachment`
+   - `shadow.atlas.caster_cache_full` / `_partial` sayaçları.
+
+Sıra:
+1. `perf.list`: `shadow.atlas.caster_cache_partial` kare başına ~1 olmalı; `_full` ~0 olmalı. `shadow.atlas.caster_cache` 1,4 ms'den belirgin düşmeli.
+   - `_full` hâlâ her kare artıyorsa başka bir yol tam işaret koyuyor demektir. Önce `syncRayFusionSpheresFromGroups` ve `refreshRasterScatterInstances`'a bak.
+2. `audio.tick.weather_reactions` ve `audio.tick.thunder` ~0,1 ms altına inmeli (ses 2. partisi).
+3. `runtime.clock.live_tick.*` ve `anim.model.*`: hangi modül ve hangi modelin pahalı olduğunu oku. Bu bir sonraki partinin hedefi.
+4. Görsel: taret dönerken gölgesi de dönmeli; NPC yürürken gölgesi onu izlemeli; dönen taretin yakınındaki çimen gölgesi bozulmamalı.
+5. ★ Sinsi durum: hareket eden nesnenin GÖLGESİ eski yerinde donup kalırsa hedefli işaret o mesh'e ulaşmıyor demektir.
+   - Nesnenin kendisi doğru yerde çizilir, yalnız gölgesi kalır. Uzaktan bakınca "gölge biraz geride" gibi makul görünür.
+   - Taret dönerken gölgesi de dönmeli; bunu yakından kontrol et.
+
+---
+
+## Ölçüm: Player CPU envanteri, toplu optimizasyon için (2026-12-15, exe 14:33)
+
+İşlem toplamı 16 çekirdeğin %3,5'i, yani tek çekirdeğin %56'sı.
+- Ana iş parçacığı %42,5.
+- Kalan ~%14 yaklaşık 60 işçi iş parçacığına dağılmış; her biri ≤%1.
+- Ana iş parçacığı, `perf.list` 5 s penceresi (ms/s ≈ binde bir çekirdek; ~52 kare/s):
+
+| Kalem | ms/s | Kare başına | Not |
+|---|---|---|---|
+| `player.advance.audio` | 103 | 2,0 ms | Ses 2. partisi derlenince ~10 bekleniyor |
+| `shadow.atlas.caster_cache` + `record` | 72 + 38 | 2,1 ms | Önbellek HER KARE kirli sayılıyor: dönen taret ve NPC'ler; bütün mesh ve scatter örnekleri baştan geziliyor |
+| `runtime.step.animation` | 40 | 0,77 ms | NPC iskelet animasyonu |
+| `player.advance.raster_transform_sync` | 30 | 0,59 ms | |
+| `runtime.clock.module_live_tick` | 29 | 0,55 ms | Oyun modülü kancaları; hangi modül olduğu henüz ayrılmadı |
+| osiloskop dokusu (`publish_material.114`) | 16 | 0,31 ms | 30 fps, 512×256 |
+| `skinned_vertices` | 15 | 0,30 ms | |
+| `simulation.timeline` | 12 | 0,24 ms | |
+| Jolt | 6 | 0,12 ms | |
+
+- Ana iş parçacığının geri kalanı GPU'yu bekliyor: sahne GPU'ya bağlı, GPU karesi 13,8–18,3 ms.
+- Toplu turda öncelik sırası: gölge caster önbelleğinin kısmi güncellenmesi (yalnız hareket edenler) → modül kancalarının ayrıştırılması → animasyon.
+
+---
+
+## Ölçüm: fırtınanın maliyeti artık yalnız GPU'da (2026-12-15, exe 14:33; ses 2. partisi bu exe'de YOK)
+
+`viewport.frame_timings`, 5 s pencere, fırtına açık | kapalı:
+- GPU karesi 18,33 | 13,80 ms (+4,5 ms); CPU karesi 3,43 | 3,25 ms.
+- `cloud_scene` 5,81 | 2,41 ms (+3,4); `cloud_raster` 1,97 | 0,84 ms (+1,1). Diğer aşamaların hepsi ±0,02 ms.
+- CPU tarafında fırtına çağrı başına hiçbir kalemi büyütmüyor. `player.advance.audio` iki durumda da 2,8–3,3 ms; HUD sim 6,5 | 5,9 ms.
+
+Sonraki aday: `cloud_scene` içinde fırtına hücresinin hacim adımlaması. Ölçmek için `viewport.reload_shaders` ile shader A/B yapılabilir.
+
+---
+
+## ★★ Ses: tepki döngüsü + tick başına belge kopyaları (2026-12-15, Claude — C++ DERLEME: `AudioService.h` → ~52 TU)
+
+Ölçüm (14:25 exe): `audio.tick.weather_reactions` 1,34 ms, `audio.tick.thunder` 0,76 ms.
+
+Değişiklik:
+1. `AudioService::tickReactions`: belge revizyonu değişince bir atlama listesi kuruluyor.
+   - "Boşta" yayıcı: sürücüsü manual, otomatik değil, fiziksel üretici değil. RoadValley'de 125 yayıcının 123'ü böyle.
+   - Boşta yayıcının kontrolü ve zarf sıfırlaması yalnız bir kez yapılıyor (eski `evaluate` de her tick bunu yapıyordu).
+   - Sesi çalan veya yönetilen boşta yayıcı yine tam yoldan geçiyor (`apply`, durdurma).
+2. `AudioService::document()`: canlı belgeye salt-okur başvuru.
+   - `tickCloudThunder` (şimşek açıkken her tick) ve `tickDomainAudioInputs` (her tick) artık `snapshot()` ile bütün belgeyi kopyalamıyor.
+
+Sıra:
+1. `perf.list`: `audio.tick.weather_reactions` ve `audio.tick.thunder` ~0,1 ms altına inmeli; `player.advance.audio` 0,5 ms altına.
+2. Manuel bir sesi IPC ile çal (`audio play`): ses çalarken gain/konum güncellenmeli, durdurunca susmalı.
+   - Çalmıyorsa ya da donuk kalıyorsa atlama listesi sesli yayıcıyı da atlıyor demektir.
+3. Fırtınada şimşekten sonra gök gürültüsü gelmeli.
+4. ★ Sinsi durum: bir yayıcının sürücüsü IPC ile manual'dan wind'e çevrilince rüzgârla tepki vermeye başlamalı.
+   - Başlamıyorsa revizyon artmamış ve yayıcı boşta listesinde kalmış demektir. Hata vermez; ses sadece sessiz kalır.
+
+---
+
+## ✔ Ses syncScene düzeltmesi CANLI (exe 14:25)
+
+- `player.advance.audio` 3,3 → 2,3 ms/çağrı; `audio.tick.sync_scene` 0,20 ms.
+- HUD sim 5,6 ms; fırtına açıkken fps 52,9.
+- Kalan ses maliyeti:
+  - `weather_reactions` 1,34 ms/çağrı: `AudioService::tickReactions` her tick 250 yayıcının hepsini geziyor (string kopyası, `reactions.evaluate`, JSON okumaları), otomatik olmayan ve çalmayan yayıcılar dahil.
+  - `thunder` 0,76 ms/çağrı.
+- Görsel/işitsel kontroller (taret sesi yönü, IPC ile bağlı yayıcı konumu) kullanıcıda.
+
+---
+
+## ★★ Ses tick'i: bağlı yayıcı varken her tick 250 yayıcı yeniden yayınlanıyordu (2026-12-15, Claude — C++ DERLEME: `AudioService.h` → ~52 TU)
+
+Ölçüm: `player.advance.audio` 3,3 ms/çağrı, 0,6–1/tick. Artık en büyük CPU kalemi.
+
+Kök neden (kod okuması; bu partideki zamanlayıcılar doğrulayacak):
+- `audio::syncScene` için bir yayıcının nesneye bağlı olması yetiyor (RoadValley'de taretlere bağlı olanlar var). O andan itibaren her tick:
+  - `snapshot()` bütün ses belgesinin derin kopyasını çıkarıyor: 250 yayıcı, `generator_history` dahil;
+  - HER yayıcı için `resolvedPose` çağrılıyor. Her çağrı JSON yazıyor ve yayıcıyı doğrusal olarak arıyor (`find("emitters", id)`): toplam O(n²).
+
+Değişiklik:
+1. `AudioService::documentRevision()`: her authoring işleminde (`isAuthoring`), ayrıca restore ve clear'da artıyor.
+   - `generation()` kasıtlı olarak değişmedi; bake ve history işleri onunla anahtarlı.
+2. `syncScene`: tam geçiş yalnız revizyon değişince, ya da Studio'da bir ses kaynağı seçiliyken çalışıyor.
+   - Aradaki tick'lerde yalnız bağlı yayıcılara bakılıyor; ebeveyn matrisi değişmediyse yayın atlanıyor.
+3. `audio::tickRuntime` adım zamanlayıcıları: `audio.tick.{transport,sync_scene,listener,weather_reactions,acoustics,thunder}`.
+
+Sıra:
+1. `perf.list` → `audio.tick.sync_scene` ~0,05 ms altına inmeli; `player.advance.audio` ise kalan adımların toplamı olmalı.
+   - Hâlâ büyükse `weather_reactions` adayı: `tickReactions` her tick 250 yayıcıyı geziyor.
+   - `acoustics` adayı: 250 ms'de bir çalışan GPU akustik sorgusu.
+2. Taret dönerken ona bağlı ses (rifle-shot vb.) yönüyle birlikte dönmeli.
+   - Ses eski yönden geliyorsa matris karşılaştırması yanlış atlıyor.
+3. ★ Sinsi durum: bağlı bir yayıcının yerel konumu IPC ile (`audio update`) değiştirilince ses yeni yere geçmeli.
+   - Geçmiyorsa revizyon artmıyor ve önbellek eski konumu kullanıyor. Hiçbir hata vermez; ses sadece biraz yanlış yerden gelir.
+
+---
+
+## ✔ Player "sim" zinciri CANLI ölçüldü (2026-12-15 14:05 exe)
+
+| | Başlangıç | Şimdi (fırtına açık / kapalı) |
+|---|---|---|
+| HUD sim | 18–19,5 ms | 6,7 / 5,5 ms |
+| fps | ~45 | 53 / 59 |
+| simulation_tick | 11,6 ms | 2,2 / 2,1 ms |
+| lights | 9,1 ms/çağrı | 0,17 ms/çağrı |
+| osiloskop dokusu | 10,6 ms/çağrı | 0,50 ms/çağrı |
+| surface_cache_rebuild | 1,95–2,9/tick | 0 |
+
+- `bounds_rigid_reuse` 15/tick ve `obb_rigid_reuse` 25/tick; ikisi de bedava.
+- Fırtına artık yalnız GPU'da maliyetli: fps farkı 53 → 59.
+- Görsel kontroller (kullanıcıda bekliyor): namlu ışığı zamanında ve doğru yerde mi? Kıvılcımlar dönen taretin doğru noktasından mı çıkıyor? Osiloskop akıyor mu?
+
+Açık:
+- `player.advance.audio` 3,3 ms/çağrı (0,6–1/tick): en büyük CPU kalemi.
+- Taret ölçek kayması.
+- Fırtınanın GPU maliyeti: cloud_scene ve cloud_raster.
+
+---
+
+## ★★★ Işık yüklemesi beklemesiz + bounds için rigid yeniden kullanım (2026-12-15, Claude — C++ DERLEME: `VulkanBackend.cpp` + `scene_data.h` GENİŞ)
+
+Önceki parti CANLI ve ölçüldü (exe 13:44):
+- `publish_material.114` 10,6 → 0,49 ms/çağrı; `module_publish` 7,5 → 0,3 ms/tick.
+- HUD sim 19,5 → 13,2 ms (fırtına açık) / 11,7 ms (kapalı). Fps 50 / 55.
+
+Bu partide:
+1. `VulkanBackendAdapter::setLights` artık `waitIdle` yapmıyor.
+   - Önce: 0,28 çağrı/tick, 9,1 ms/çağrı fırtına açıkken, 7,4 ms kapalıyken; GPU yüküyle uzuyordu.
+   - Şimdi: ışık tamponu yerinde ve beklemesiz güncelleniyor (`uploadLightsAsyncImpl`). Staging'den kopya, önceki tüm gönderimlere karşı bariyer, fence ile serbest bırakma.
+   - Yalnız tampon büyümek zorundaysa ya da tüm ışıklar silindiyse eski senkron yol çalışıyor.
+   - `VulkanBackend.h` DEĞİŞMEDİ.
+2. `resolveObjectBoundsForSimulation`: düğüm matrisi önbellek kurulduğundan beri katı biçimde değiştiyse önbellekteki kutunun 8 köşesi yeni poza taşınıyor.
+   - Merkez tam korunuyor; kutu muhafazakâr, yani gerçek sınırdan hiç küçük değil.
+   - Yeni sayaçlar: `sim.collider.bounds_rigid_reuse` ve `bounds_reuse_not_rigid`.
+   - Önce: `rebuild_by.bounds` 1,25/tick, çağrı başına ~1,1 ms; aynı istek OBB önbelleğini de siliyordu (`obb_skip_no_memo` 1,1/tick).
+
+Sıra:
+1. `player.advance.lights` ms/çağrı: 7–9 → <0,5.
+   - Bozuksa: ateş sırasında namlu ışığı bir kare geç ya da yanlış yerde görünebilir. Bu bir sıralama sorunu demektir; ışık tamponu bu bariyerle örtülmeyen başka bir kuyrukta okunuyor olabilir.
+2. `sim.collider.surface_cache_rebuild` ~0/tick; `bounds_rigid_reuse` ~1,25/tick; `obb_skip_no_memo` ~0.
+   - `bounds_reuse_not_rigid` çıkıyorsa kaynak ölçekleniyor ya da eğiliyor.
+3. Fırtına aç/kapa: HUD sim'in iki durumda eşit olması beklenir.
+4. Görsel kontrol: taret ateş ederken kıvılcım ve namlu efekti, dönen taretle birlikte doğru yerden çıkmalı.
+   - Efekt taretin eski yönünde kalıyorsa yayıcı konumu bounds'tan okunuyor ve delta ters tarafta.
+5. ★ Sinsi durum: muhafazakâr kutu döndükçe biraz büyür; yalnız 45°'de belirgin. Bu kutuyu SINIR olarak kullanan bir tüketici (ör. bir domain kutusu) dönen kaynakta biraz geniş olur. Bu bir HATA DEĞİL, ama görsel bir "şişme" olarak raporlanabilir.
+
+Açık: ses 3,4 ms/çağrı (0,8/tick); taret ölçek kayması.
+
+---
+
+## ★★★ Dinamik doku yüklemesi GPU'yu BEKLİYORDU + yüzey yeniden kurulumunun tüketicisi (2026-12-15, Claude — C++ DERLEME: `VulkanBackend.cpp` + `scene_data.h` GENİŞ)
+
+Ölçüm (exe 13:18 + yayın ölçümleri):
+- `module_publish` 7,5 ms/tick. Tamamı TEK malzemeden: `publish_material.114`, 0,7/tick × 10,6 ms/çağrı.
+  - Kaynak Dynamic Textures: `relay_scope`, 512×256 osiloskop, 30 fps.
+  - Tümünü yeniden yükleme yolu (`renderer.material_update_fallback_all`) TETİKLENMEDİ.
+- Kök neden: `VulkanBackendAdapter::updateTexture2DInPlace` → `m_device->waitIdle()` + üç senkron submit. CPU her doku karesinde bütün GPU karesini bekliyordu.
+  - Fırtına "sim" süresine +5 ms ekliyordu çünkü bekleme GPU işiyle birlikte uzuyor.
+  - Kullanıcının "NPC'ler ölünce 50 fps" gözlemi muhtemelen osiloskop girişinin (`ss_relay_channel`) ya da ateşin durmasıyla ilgili. Bu derlemeden sonra doğrulanacak.
+
+Düzeltme:
+- `updateTexture2DInPlace` artık `updateTexture2DRegion` (Faz 4A) deseninde:
+  - tek komut tamponu, sırayla bariyerler, mip zinciri `regenerateMipChainRegion`;
+  - `endSingleTimeCommandsAsync(cmd, staging)`; `waitIdle` YOK.
+- Ayrıca `getSurfaceMeshCacheForObject` artık çağıranı etiketliyor: `sim.collider.rebuild_by.{obb,bounds,surface_sample,mesh_resolver,mesh_volume,sdf_bake,other}`.
+  - Gerekçe: yeniden kurulum 2,86/tick ama yalnız 1,64'ü OBB yolundan. Ötekini başka bir tüketici yapıyor ve OBB önbelleğini de siliyor.
+
+Sıra:
+1. `publish_material.114` ms/çağrı: 10,6 → ~0,3 ms (paketleme + staging yazımı); `module_publish` ~0,3 ms/tick.
+   - Bozuksa: `material_update_fallback_all` > 0 ise `updateTexture2DInPlace` false dönüyor demektir (format/boyut uyuşmazlığı).
+2. Görsel kontrol: Relay 07 osiloskop ekranı akmaya devam etmeli.
+   - Donuk görünüyorsa yükleme sıralanmıyor.
+   - Uzaktan bakınca eski görüntü görünüyorsa mip zinciri yeniden üretilmiyor.
+3. Fırtına aç/kapa: paneldeki "sim" artık fırtınayla değişmemeli.
+   - Değişiyorsa başka bir CPU→GPU beklemesi var. Bilinen biri: `setLights` da `waitIdle` yapıyor, çağrı başına ~2,9 ms, 0,3/tick.
+4. `sim.collider.rebuild_by.*`: obb dışında ~1,2/tick çıkan etiket ikinci tüketicidir.
+5. ★ Sinsi durum: kare süresi düzelir ama osiloskop yüklemesi bir kare geç görünebilir. Bu beklenen bir durum, hata değil.
+
+Açık: `setLights` `waitIdle`; ses 3,9 ms/çağrı; taretlerin ölçek kayması.
+
+---
+
+## ★★ `module_publish` 11 ms → modül ve malzeme başına ölçüm (2026-12-15, Claude — C++ DERLEME: yalnız `RuntimeSceneViewer.cpp` + `Renderer.cpp`)
+
+Taret düzeltmesi CANLIDA ÇALIŞTI (exe 13:18):
+- `surface_cache_rebuild` 1,95 → 0,2/tick; `obb_resolve` 4,0 → 0,4 ms; `simulation_tick` 11,6 → 3,1 ms.
+- Kalan 0,2/tick `obb_skip_no_memo`: ilk derleme ya da başka bir tüketici. Küçük, ayrıca bakılmadı.
+
+Yeni en büyük kalem: `player.advance.module_publish` 10,6–11 ms/tick (önceki ölçümlerde 1,3–2,8).
+- Islak boya boşta (`paint.wet_status`: host download 0, yeni kopya yok). Kalan yayıncılar Dynamic Textures ve LightEmission.
+- İkisi de yalnız malzeme kimliği listeliyor. Maliyet `Renderer::updateBackendMaterial` içinde olmalı.
+- Bu fonksiyon `backend->updateMaterial` reddederse BÜTÜN malzemeleri yeniden yüklüyor (`updateBackendMaterials`).
+- Kullanıcı: NPC'ler ölünce fps 50'ye çıkıyor. Taret/NPC ateşi (namlu alevi, ışık yayımı) her tick malzeme ve ışık güncellemesi üretiyor olabilir.
+- `player.advance.lights` ayrıca çağrı başına ~3,7 ms (0,32 çağrı/tick).
+
+Ölçüm eklendi:
+- `player.advance.publish.<modül>`: hook süresi.
+- `player.advance.publish_material_from.<modül>`: modülün tick başına bildirdiği malzeme sayısı.
+- `player.advance.publish_material_sync` ve `player.advance.publish_material.<id>`: malzeme başına senkron süresi.
+- `renderer.material_update_fallback_all`: tüm malzemeleri yeniden yükleme yolu.
+
+Sıra:
+1. NPC'ler canlıyken `perf.list`: hangi `publish_material.<id>` her tick, kaç ms? `material_update_fallback_all` sayımı > 0 mı?
+   - fallback ≈ tick sayısı ise: bir malzemenin tekil güncellemesi her tick reddediliyor ve hepsi yeniden yükleniyor. Asıl düzeltme, reddin nedeni.
+2. NPC'leri öldür, tekrar ölç. 11 ms kaybolmalı; kaybolmazsa kaynak NPC değil.
+3. ★ Sinsi durum: `publish_material.<id>` toplamı küçük ama `module_publish` büyükse, maliyet hook'un kendisinde (Dynamic Textures `collect` / kamera kaynağı).
+
+---
+
+## ★★ Taret düzeltmesi 1. tur ETKİSİZ çıktı → atlama dalları sayaçlandı (2026-12-15, Claude — `scene_data.h`, GENİŞ yeniden derleme)
+
+Derleme sonrası ölçüm (exe 12:54, header 12:31; düzeltme içinde): `surface_cache_rebuild` hâlâ 1,95/tick, 4,66 ms; `pose_or_handle_miss` 1,95/tick.
+Yeni `obb_node_rigid_reuse` ve `obb_reuse_not_rigid` sayaçlarının HİÇBİRİ çıkmadı. Yani taret çağrıları yeniden kullanım bloğuna ya hiç girmiyor ya da sessizce atlıyor.
+
+Bu turda:
+- Bloktan her çıkış sayaçlı:
+  - `sim.collider.obb_skip_no_memo`: OBB önbelleği yok. Başka bir çağıran yüzeyi kurup önbelleği silmiş olabilir.
+  - `obb_skip_epoch`
+  - `obb_rest_expired`
+  - `obb_skip_no_source_matrix`
+  - `obb_skip_transform_unresolved`
+  - `sim.collider.build_transform_unresolved`: yeniden kurulumda düğüm matrisi çözülemedi.
+- Dinlenik poz kaydı bozuksa artık düğüm matrisine düşülüyor.
+
+Sıra:
+1. Taretler dönerken `perf.list` → `sim.collider.*` sayaçlarına bak.
+   - Beklenen: `obb_node_rigid_reuse` ~1,9/tick, rebuild ~0.
+   - Değilse tick başına ~1,9 çıkan `obb_skip_*` sayacı nedeni söyler:
+     - `no_memo` → yüzeyi doğrudan isteyen başka bir tüketici var.
+     - `no_source_matrix` / `build_transform_unresolved` → `resolveObjectTransformForSimulation` taret düğümünü bulamıyor.
+2. Önceki bölümdeki görsel kontrol ve ölçek kayması notu geçerli.
+
+---
+
+## ★★ Taret çarpıştırıcısı her tick yüzey kuruyordu (2026-12-15, Claude — C++ DERLEME, `scene_data.h` → GENİŞ yeniden derleme)
+
+Ölçüm, RoadValley Player, yeni `player.advance.*` zamanlayıcılarıyla:
+- HUD "sim" 18 ms; bölümlerin toplamı artık bunu karşılıyor.
+  - `simulation_tick` 11 ms. Bunun 8,3 ms'si: `sim.collider.surface_cache_rebuild` 4,6 + `obb_resolve` 3,7.
+  - `player.advance.audio` 3,6 ms.
+  - `player.advance.module_publish` 1,3–2,3 ms.
+- Fırtına açık/kapalı bu ölçümde fark yaratmadı (18,1 / 18,4 ms).
+
+Kök neden:
+- Üç parçacık sistemi (kıvılcım, atış efekti, toz) aynı 42 ObjectOBB çarpıştırıcıyı kullanıyor; ikisi taret: `ss_sentry` ve `ss_sentry_east`.
+- Taretler içe aktarılmış modelin DÜĞÜMÜ; düz mesh değiller, facade üçgenlerinden okunuyorlar.
+- Hızlı yol (`obb_rigid_reuse`) yalnız düz mesh'in dinlenik poz kaydıyla çalışıyordu.
+- Taret döndükçe `pose_or_handle_miss` 1,9/tick → 35 bin üçgen her tick yeniden kuruluyordu.
+- Aralıklı görünmesinin nedeni: taretler yalnız nişan alırken dönüyor.
+
+Düzeltme: `resolveObjectOBBForSimulation`. Dinlenik poz kaydı yoksa, önbelleğin kurulduğu andaki düğüm matrisi (`surface_cache_source_matrix_`) ile canlı düğüm matrisi arasındaki katı fark OBB'yi yeni poza taşıyor. Yeni sayaçlar: `sim.collider.obb_node_rigid_reuse` ve `sim.collider.obb_reuse_not_rigid`.
+
+Sıra:
+1. Taretler dönerken `perf.list` → `surface_cache_rebuild` ~0/tick olmalı; `obb_node_rigid_reuse` ~1,9/tick; `simulation_tick` ~2,5 ms; HUD sim ~10 ms düşmeli.
+   - Bozuksa: `obb_reuse_not_rigid` artıyorsa delta katı değil (ölçek ya da eğim). `pose_or_handle_miss` sürüyorsa memo ya da epoch düşüyor.
+2. Kıvılcım/atış görsel kontrolü: kıvılcımlar dönmüş taretin gövdesinden sekmeli. Taretin eski yönünde, havada sekiyorsa delta yanlış tarafta çarpılıyor demektir.
+3. ★ Sinsi durum: taretlerin ölçeği yavaşça küçülüyor (x/z 0,999928 → 0,999926, 3 saniyede). Yaw dönüşü muhtemelen matrisi yeniden normalize etmeden biriktiriyor. Bu düzeltme bundan etkilenmez: ölçek farkı eşiği aşınca tek bir yeniden kurulum olur. Ama taret saatler içinde gözle görülmeden küçülür. Kaynağı ayrıca bulunmalı.
+
+Sıradaki CPU kalemleri: `player.advance.audio` 3,6 ms (sahnede 250 ses yayıcısı var) ve `module_publish` 1,3–2,3 ms.
+
+---
+
+## ★ Player HUD "sim" süresinin ölçülmeyen ~10 ms'si (2026-12-15, Claude — C++ DERLEME GEREKİR)
+
+Ölçüm, RoadValley, aynı oturum:
+- HUD "sim" değeri `advance_ms_avg`, yani bütün `RuntimeSceneViewer::advanceRuntime`.
+  - Fırtına kapalı: 13 ms. Fırtına açık: 18 ms.
+- İçindeki `player.advance.simulation_tick` yalnız 2,4–2,6 ms. Kalan ~10,5 ms'nin zamanlayıcısı yoktu.
+- Fırtınayla gelen +5 ms, GPU'daki cloud_scene + cloud_raster artışıyla aynı büyüklükte. Bu, advance içinde bir GPU beklemesine işaret ediyor.
+- Kullanıcının "fırtına kapanınca sim yarıya iniyor" gözlemi bundan geliyor. Fırtına CPU işi eklemiyor.
+
+Değişiklik: `src/Core/RuntimeSceneViewer.cpp` `advanceRuntime` içindeki her bloğa `RTPERF_FRAME_SCOPE("player.advance.*")` eklendi:
+- atmosphere, post_tick, deform_refit, rt_scene_geometry, raster_rebuild, skinned_vertices
+- particle_upload, scatter_refresh, audio, cloud_push, world_sync, gas_volumes
+- materials, module_publish, lights
+- Yalnız ölçüm; davranış değişmedi.
+
+Sıra:
+1. `perf.list` → `player.advance.*` toplamı, `player.display` `frame.advance_ms_avg` değerine ±1 ms yaklaşmalı.
+   - Hâlâ büyük bir boşluk varsa bekleme `advanceRuntime` dışında, ya da zamanlayıcısı olmayan bir yerde (sinyal/önbellek döngüsü).
+2. Fırtına aç/kapa. ~5 ms oynayan bölüm, GPU'yu bekleyen yerdir.
+3. ★ Sinsi durum: bir bölümün ms'i büyük ama çağrı sayısı tick başına <1 ise ortalama yanıltır. ms/tick ile çağrı/tick'e birlikte bak.
+
+Ayrı ve aralıklı bulgu: bir dönem `sim.timeline` 9 ms/tick ölçüldü (`sim.collider.surface_cache_rebuild` 4,6 + `obb_resolve` 4,0); kendiliğinden geçti. Hangi düğüm olduğu açık; bu derlemede ele alınmadı.
+
+---
+
+## ★ `viewport.reload_shaders`: shader sıcak yeniden yükleme (2026-12-15, Claude — C++ DERLEME GEREKİR)
+
+Gerekçe: hava rüzgârla sürükleniyor, bu yüzden Player yeniden açılışları arası shader A/B'si farklı bir gökyüzünü ölçüyordu (aynı durum 1,06 ve 2,72 ms). Önce/sonra AYNI oturumda ölçülmeli.
+
+Dosyalar:
+- `Backend/CloudShaderReload.h`: yeni başlık.
+- `VulkanDeviceClouds.cpp`: uygulama. İki projede de derleniyor; yeni .cpp yok, vcxproj değişmedi.
+- `RtApiViewport.h/.cpp`: `reloadShaders`.
+- `RtIpc.cpp`, `RtPython.cpp`: `viewport.reload_shaders` ve `rt.viewport.reload_shaders(names=None)`.
+- `RtPlayerIpcPolicy.h`: Player izni.
+- Overlay girdisi ve yeniden üretilmiş descriptor'lar. Audit OK.
+
+Kapsam: `cloud_scene`, `cloud_raster`, `cloud_resolve`, `cloud_shadow`, `cloud_cells`, `cloud_volume_gen`.
+- Bunların layout'ları ve descriptor set'leri modülden ayrı kuruluyor; pipeline yerinde değiştirilebiliyor.
+- Yeni .spv aynı bağlamaları ve push bloğunu korumalı.
+- Yükleme öncesi cihaz `waitIdle` ile boşa alınıyor.
+- Bilinmeyen ad ya da okunamayan dosya, hiçbir cihaza dokunmadan reddediliyor.
+- Derlenemeyen modül eski pipeline'ı bırakıyor ve çağrı başarısız dönüyor.
+
+Sıra:
+1. `viewport.reload_shaders {}` → `reloaded` altı adı içermeli, `devices` ≥ 1.
+   - Bulutsuz sahnede pipeline'lar kurulmamış olabilir; o durumda adlar `skipped`'te görünür. Bu bir hata DEĞİL.
+2. `names:["cloud_scene"]` ile çağır. Görüntü ve `frame_timings` değişmemeli.
+   - Bozuksa: siyah ya da bozuk bulut görürsen pipeline yanlış layout'la kuruluyor demektir.
+3. `names:["yok"]` → hata: `not reloadable: yok`.
+4. ★ Sinsi durum: Player `x64/Release/shaders`'tan okur. Dosyayı yalnız `source/shaders`'a koyarsan yeniden yükleme başarılı döner ama ESKİ .spv'yi yükler. Yanıttaki `directory` alanına bak.
+
+✔ CANLI DOĞRULANDI (derleme sonrası): `{}` → 6/6 reloaded, devices 1, directory `shaders`; `names:["cloud_scene"]` → yalnız o; `names:["yok"]` → hata.
+
+Fırtına ve sim (CPU) ölçümü, aynı oturum:
+- `storm_enabled` açma/kapama CPU bölümlerinde FARK YARATMIYOR. Sim/tick: kapalı 2,25 ms, açık 2,6 ms. Çarpıştırıcı yeniden kurulumu: 0.
+- Kare hızı: kapalı ~61 tick/s, açık ~45 tick/s. Fark GPU'dan: cloud_scene 2,2 → 5,5–6,2 ms, cloud_raster 0,7 → 1,9–2,2 ms.
+- ★ Asıl CPU yükü ARALIKLI ve fırtınadan BAĞIMSIZ. Bir dönem sim 11–13 ms/tick ölçüldü. Kaynağı `sim.timeline`, 9,1 ms:
+  - `sim.collider.surface_cache_rebuild`: 4,6 ms, tick başına 1,9 kez.
+  - `sim.collider.obb_resolve`: 4,0 ms.
+- Dakikalar sonra kendiliğinden kayboldu. Muhtemel neden: hareket eden bir çarpıştırıcı (NPC?) her tick yüzey önbelleğini yeniden kuruyor.
+- Kullanıcının "fırtına kapanınca sim yarıya iniyor" gözlemi muhtemelen bu aralıklı yükle çakıştı.
+- Sıradaki adım: hangi düğüm? Player'ı `RT_PERF_COLLIDER_NODE=<ad>` ile aç; ya da düğüm başına sayaç ekle.
+
+---
+
+## ★ "post" GPU aşaması üçe bölündü (2026-12-15, Claude — C++ DERLEME GEREKİR)
+
+`RasterStage` enum'ına Taa ile Post arasına iki aşama eklendi. `viewport.frame_timings` artık bunları ayrı satır olarak veriyor:
+- `aerial_froxel`: froxel inşası
+- `cloud_scene`: bulut, yağmur perdesi ve kamera önü damlaların opak piksellere uygulanması
+- `post`: yalnız HDR→LDR dönüşümü ve DoF
+
+Dosyalar:
+- `RasterGpuTimers.h`: enum
+- `RasterStageTimings.h`: `kStageCount` 18→20
+- `RasterGpuTimers.cpp`: aşama adları
+- `RasterStageInstrumentation.cpp`: render pass dışı aşama listesi
+- `VulkanViewportBackend.cpp`: iki yeni işaret
+
+⚠ Başlık değişikliği: `RasterStageTimings.h` `IBackend.h` içinden dahil ediliyor; geniş bir yeniden derleme bekle. Eski .obj'lerle karışık link edilirse dizi boyutları uyuşmaz, bu yüzden temiz artımlı derleme gerekir.
+
+**Canlı sonuç (derlendi, 2026-12-15):**
+
+| durum | cloud_scene | post | aerial_froxel |
+|---|---|---|---|
+| hava kapalı | 0 | 0,09 | 0 |
+| bulut 0,84 | 0,96 | 0,09 | 0 |
+| yağmur 48,6 | **3,96** | 0,10 | 0 |
+| yağmur, kamera önü damla kapalı | 3,54 | 0,09 | 0 |
+| sahnenin tüm havası | 6,27 | 0,09 | 0 |
+
+Sonuç: yağmur maliyetinin tamamı `cloud_scene`'de. Kamera önü damlalar ~0,4 ms, perde ~3 ms. Post ve froxel maliyetsiz.
+
+**Kök sebep ve düzeltme (shader dağıtıldı, C++ gönderimi derleme bekliyor):**
+- Eski düzende 8×8 grubun ilk 16 iş parçacığı çapaydı. Bu, uzun march'ı her 32'li warp'ın yarısına (64'lü wave'in tamamına) koyuyordu; diğer iş parçacıkları onu bekliyordu. Yeniden kullanım işi en fazla yarıya indirebiliyordu.
+- Yeni düzende her iş parçacığı bir 2×2 bloğa sahip ve bloğun sol üst pikseli çapa. Bütün iş parçacıkları çapa, paylaşımlı bellek ve barrier yok.
+- Gönderim: `VulkanDeviceClouds.cpp` artık `(w+15)/16` grup açıyor.
+- Yeni shader eski exe ile de doğru çalışır (fazla gruplar hemen çıkar).
+- ★ Tersi güvenli değil: yeni exe eski `cloud_scene.spv` ile ekranın yalnız ¼'ünü kaplar. Sol üst çeyrek dışında bulut ya da yağmur yoksa spv eski demektir.
+
+**2×2 blok düzeni canlı (derlendi):**
+- Görüntü tam ekran, blok ya da hale yok.
+- Kamera bir önceki ölçümden farklı (main_pass 4,1 → 5,3 ms); oranlar yine de anlamlı.
+
+| durum | cloud_scene önce | sonra |
+|---|---|---|
+| yalnız bulut | 0,96 | **0,45** |
+| yağmur | 3,96 | 3,50 |
+| yağmur, kamera önü damla kapalı | 3,54 | 2,67 |
+| sahnenin tüm havası | 6,27 | 6,26 |
+
+Sonuç:
+- İş parçacığı doluluğu bulutta maliyeti yarıya indirdi, yağmurda indirmedi.
+- Yağmurda kalan ~2,7 ms, çapa başına perde hesabının kendisi: en az 6 yoğunluk örneği, 1 güneş optik derinliği (4 adım) ve gök ambiyansı.
+- Kamera önü damlalar ~0,8 ms ve her pikselde hesaplanıyor.
+- Sonraki adayları ölçmeden sıralamıyorum. Seçenekler: perdeyi ¼ çözünürlüğe indirmek ya da zamansal biriktirme; perdede örnek sayısının alt sınırı (6); damlaların çapa ile paylaşılması.
+
+**★★ ÖLÇÜM GEÇERSİZLİĞİ (2026-12-15, son):**
+
+Bulutlar rüzgârla (8,8 m/s) sürükleniyor. Yağmur yalnız yoğun taban izinin altına düşüyor (`cloudPrecipSampleForm` footprint), bu yüzden kameranın üstündeki yağmur alanı dakikalar içinde değişiyor.
+
+Kanıt: aynı "fırtına kapalı, yağmur" durumu bir Player açılışında 1,06 ms, sonrakinde 2,72 ms ölçüldü; ikinci karede yağmur görünür biçimde zayıftı.
+
+Sonuç: Player YENİDEN AÇILIŞLARI arasındaki shader karşılaştırmaları güvenilir DEĞİL. Bu oturumdaki şu kazançlar bu yüzden kesinleşmedi:
+- 2×2 düzeni (bulut 0,96→0,45; yağmur 3,96→3,50)
+- kısa segment 6→2 örnek (3,50→3,12)
+
+Aynı oturum içindeki A/B'ler (fırtına açık/kapalı/uzak) geçerli. Fırtına hücresi `cloud_scene`'de yerel, `cloud_raster`'da küresel maliyet.
+
+Son deney (240 m altı 1 örnek + 2 adım gölge) ölçülebilir kazanç göstermedi ve görsel riski vardı: GERİ ALINDI.
+
+Doğru yöntem iki seçenekten biri:
+- Rüzgârı (`wind_mps 0`) ve saati dondurup aynı kareyi ölçmek,
+- daha iyisi, Player'da shader'ı yeniden yükleyen bir IPC ile önce/sonrayı aynı oturumda ölçmek.
+
+**Fırtına maliyetinin yeri (2026-12-15):**
+
+Ölçüm (yağmur 48,6, sis yok, şimşek 0):
+
+| durum | cloud_scene | cloud_raster |
+|---|---|---|
+| hücre kameranın üstünde | 3,19 | 1,71 |
+| hücre 200 km uzakta | 1,07 | 1,75 |
+| fırtına kapalı | 1,06 | 0,69 |
+
+- `cloud_scene` maliyeti YEREL (+2,1 ms).
+- `cloud_raster` maliyeti KÜRESEL (+1 ms, hücre nerede olursa olsun). Ayrı konu, incelenmedi.
+
+Kod:
+- `cloudPrecipSampleForm` her perde örneğinde `cloudLayerDensityResolved(0, ...)` çağırıyor (footprint).
+- Hücre dışında potansiyel 0 olduğu için fonksiyon erken çıkıyor. Hücre içinde her örnek fırtına bölgesinin ağır yoğunluk yolunu çalıştırıyor.
+- Çapa başına 2–4 perde örneği ve 4 adımlık güneş gölgesi, yani 6–8 fırtına yoğunluğu.
+
+Değişiklik (yalnız `cloud_scene`, `CLOUD_PRECIP_SHORT_SEGMENT`; shader dağıtıldı):
+- 240 m'den kısa segment 1 örnek.
+- 600 m'den kısa segmentte güneş gölgesi 2 adım (eskiden 4).
+
+Kontrol:
+1. Fırtına içinde yağmurda `cloud_scene` 3,2 ms'den belirgin biçimde düşmeli.
+2. ★ Sinsi durum: perdenin parlaklığı fırtına altında biraz değişebilir (gölge 2 adım). Düz bir ton farkı kimsenin hata diye raporlamayacağı türden; önce/sonra karesini aynı açıdan karşılaştır.
+
+**★ ASIL KAYNAK: fırtına hücresi (kullanıcının sorusuyla bulundu, 2026-12-15):**
+
+Sahnede `storm_enabled` açık: yarıçap 3,5 km, merkez 0,0, şiddet 0,59, dakikada 4 şimşek.
+
+| durum | cloud_scene | cloud_raster | kare GPU |
+|---|---|---|---|
+| yağmur, fırtına açık | 3,46 | 2,10 | 16,0 |
+| yağmur, fırtına kapalı | **1,23** | 0,84 | 12,6 |
+| sis + yağmur, fırtına açık | 6,07 | 2,09 | 18,7 |
+| sis + yağmur, fırtına kapalı | **2,20** | 0,77 | 13,5 |
+| sis + yağmur, fırtına açık, şimşek 0/dk | 5,58 | 1,76 | 17,8 |
+| aynısı, şiddet 0,2 | 4,99 | 1,77 | 17,1 |
+
+- "Sis + yağmur toplamsal değil" bulgusu aslında fırtına hücresinin bedeliydi. Fırtına kapalıyken sis + yağmur, ikisinin toplamından AZ tutuyor (1,51 + 1,23 > 2,20).
+- Şimşek ~0,5 ms. Hücrenin kendisi `cloud_scene`'de ~3,4 ms, `cloud_raster`'da ~1,3 ms.
+- Önceki iki deney (opak sis kısayolu, sis ışığında yağmur önbelleği) yanlış yeri hedefliyordu. Önbellek geri alındı, opak sis kısayolu kaldı.
+- Sıradaki adım: fırtına hücresinin `cloud_scene`'de piksel başına ne eklediğini bulmak (aralıklar? perde yoğunluğu? hücre sütunu?).
+
+**Sis+yağmur deneyi + 2×2 düzeltmesi (yalnız shader: `cloud_scene.spv`, `cloud_raster.spv`, vk1.2 + vk11 dağıtıldı):**
+- ★ HATA DÜZELTMESİ: global `frontFog`, march başında sıfırlanmıyordu.
+  - 2×2 blok düzeninde bir iş parçacığı dört piksel march edebiliyor. Kenardaki ikinci piksel, sis aralığı yakın menzilde başlamıyorsa, yağmuru önceki pikselin sisinin arkasına yerleştiriyordu.
+  - Belirti yalnız nesne kenarlarında ve sis + yağmur birlikteyken görülür. Sessiz bir hata: "kenarda hafif ton farkı".
+  - Artık `cloudMarchLimited` başında sıfırlanıyor (`CLOUD_FOG_TERRAIN`).
+- Deney: önündeki sis %99'dan fazla opaksa (`frontFog.a < 0.01`) perde march'ı atlanıyor. Katkısı %1'in altında olduğu için görsel değişiklik beklenmiyor.
+
+**Canlı sonuç:**
+
+| durum | cloud_scene |
+|---|---|
+| sis | 1,50 ms |
+| yağmur | 3,06 ms |
+| sis + yağmur | **6,18 ms** (değişmedi) |
+
+- Opak sis kısayolu etkisiz: vadi sisi bu sahnede opak değil. Kod doğru olduğu ve zararı olmadığı için yerinde kaldı.
+- Sisli yağmurda görüntü temiz: kenarda ton farkı ya da hale yok.
+- Toplamsal olmayan pay şimdi ~1,6 ms. Sebebi DOĞRULANMADI.
+- Sıradaki aday: sis örneklerinin güneş ışığı. Yağmur varken her yenilemede yağmur yoğunluğu ve `fogTerrainSun` hesaplanıyor; yenileme aralığı `max(150, 0,05·t)`.
+
+Kontrol (Player yeniden açıldıktan sonra, aynı kamera):
+1. Sis + yağmur durumunda `cloud_scene` 6,13 ms'den düşmeli.
+   - Düşmezse: ek pay perdede değil, sis ışığının yağmur örneğinde ya da başka bir yerde.
+2. Görsel: sisli yağmurda nesne kenarlarında ton farkı ya da hale olmamalı. Gökyüzü bulutu eskisi gibi görünmeli (cloud_raster de yeniden derlendi).
+
+**Tüm havanın ayrımı (`cloud_scene`, ms; aynı kamera, her durum hava kapalıdan kuruldu):**
+
+| durum | cloud_scene | cloud_raster | kare GPU |
+|---|---|---|---|
+| vadi sisi 0,68 | 1,56 | 0,11 | 11,4 |
+| bulut 0,84 | 0,19 | 1,59 | 11,7 |
+| yağmur 48,6 (+bulut 0,84) | 3,44 | 1,95 | 15,9 |
+| sis + bulut | 1,93 | 1,69 | 13,6 |
+| sis + yağmur (+bulut 0,84) | **6,13** | 2,01 | 18,6 |
+| sis + yağmur, bulut 0,45 | 5,60 | 1,35 | 17,1 |
+
+Sonuçlar:
+- Sis ve yağmur birlikteyken, tek tek toplamlarından (5,0 ms) ~1,1 ms FAZLA tutuyor.
+- Sis + bulut neredeyse toplamsal (+0,2 ms).
+- Koddaki iki ortak yol bunu açıklamaya yetmiyor gibi görünüyor:
+  - sis güneş ışığı yenilemesinde bir perde yoğunluğu örneği (`cloud_rt.glsl` ~906);
+  - perdenin, önündeki opak sise rağmen hesaplanması (`cloudPrecipMarch` yalnız `fromAbove && T<0.01` iken çıkıyor).
+- Sebep doğrulanmadı. Player'da shader yeniden yükleme yolu yok, her deney bir yeniden açılış gerektiriyor.
+
+**Kısa segment örnek tabanı (yalnız raster `cloud_scene`, `#define CLOUD_PRECIP_SHORT_SEGMENT`, canlı):**
+- 600 m'den kısa perde segmentlerinde en az 6 yerine en az 2 örnek. RT shader'ları değişmedi.
+- Yağmurda `cloud_scene` 3,50 → **3,12 ms**. Toplam yağmur kazancı 3,96 → 3,12 ms (−%21); bulutta 0,96 → 0,45 ms.
+- Görüntüde fark yok; kullanıcı da görmedi.
+- Sahnenin tüm havası (bulut 0,84 + yağmur + vadi sisi) hâlâ ~6,3 ms. Kalan pay sisle yağmurun birlikte march'ında; ayrı ölçülmedi.
+
+Kontrol (Player yeniden açıldıktan sonra):
+1. Yağmurda `cloud_scene` 3,96 ms'den belirgin biçimde, ~1,5–2 ms'ye inmeli.
+2. Görsel: ekranın tamamında yağmur perdesi ve bulut. 2×2 blok ya da kenar halesi olmamalı.
+3. Şimşek anında her piksel kendi march'ını yapar (eskisi gibi).
+
+Sıra:
+1. **`frame_timings` aşama listesi:** `aerial_froxel` ve `cloud_scene` görünmeli; toplam kare süresi önceki derlemeyle aynı kalmalı.
+   - Bozuksa: liste boş ya da tüm aşamalar 0 ise işaret sırası enum'la çelişiyor demektir (`mark` geriye gidince o karenin ölçümünü düşürür).
+2. **Hava kapalı:** `cloud_scene` ≈0 ve ran=false olmalı. `aerial_froxel` küçük ama sıfırdan büyük olmalı (Nishita).
+3. **Yağmur 48,6 mm/sa:** üçünün toplamı ~3,45 ms olmalı (eski post değeri). Asıl soru, bunun hangisinde olduğu.
+   - Beklenen: büyük kısmı `cloud_scene`'de. `post`'ta kalıyorsa yavaş post hattı (aerial açıkken fast-frag kapanıyor) sorumludur.
+   - ★ Sinsi durum: `cloud_scene` 0 ama `post` hâlâ ~3,4 ms ise işaret yanlış yerde, bir koşullu yolda atlanıyor demektir. Bunu bulgu sanma.
+
+---
+
+## ★ 2B gök bulutu yedeği SÖKÜLDÜ + hava maliyeti ölçümü (2026-12-15, Claude)
+
+Kullanıcı: "bulutu sıfırlayınca 2D basit bulut devreye giriyor, olmamalı".
+Kök sebep: `CloudState::raster_dome_enabled` varsayılanı `true` idi (2026-12-09'da eklenmişti). Hiçbir hacimsel katman çizilmeyince
+`material_preview_sky.frag` stilize 2B kubbe bulutu çiziyordu. Sıfırlama varsayılana döndüğü için bulut "sızıyordu".
+
+Sökülenler:
+- shader: `compositeStylizedDomeClouds` ve gürültü yardımcıları
+- `SceneGlobals` bayrağı 256 (artık boş)
+- gökyüzü saatinin `lightDir1.x` push değeri
+- `CloudState::raster_dome_enabled`: JSON, lerp, `applyCloudPreset`, panel
+
+Ek temizlik:
+- Eski RTP'deki `raster_dome_enabled` anahtarı yok sayılır, çünkü `cloudsFromJson` bilinmeyen anahtarı reddetmez.
+- `scripts/son_sinyal/exterior_weather.py` (iki kopya) ve `BALLOON_CLOUDS.md` güncellendi.
+
+Shader `material_preview_sky.spv` (vk1.2 + vk11) dağıtıldı. Shader tek başına yeterli: Player/Studio yeniden açılınca 2B bulut gider,
+C++ derlemesi yalnız alanı söker. `AtmosphereClouds.h` struct'ı değişti, içeren ~11 dosya yeniden derlenir.
+
+Sıra:
+1. **Görsel:** Bulut katmanlarını kapat ya da sıfırla. Gökyüzü düz, bulutsuz kalmalı.
+   - Bozuksa: hâlâ 2B bulut varsa eski `material_preview_sky.spv` yükleniyor (exe yeniden başlatılmadı).
+2. **Hacimsel bulut:** Bir bulut ön ayarı uygula. Hacimsel katman eskisi gibi çizilmeli.
+   - Bozuksa: `pc.materialMeta.x` dalı etkilenmiş demektir.
+3. **IPC:** `world.get_clouds` çıktısında `raster_dome_enabled` artık yok. `world.set_clouds raster_dome_enabled=true` hata vermemeli (yok sayılır).
+
+**Yağmur post maliyeti (yalnız shader, `cloud_scene.spv` vk1.2 + vk11 dağıtıldı, ölçüm bekliyor):**
+
+- "post" ölçüm bölümü froxel (ucuz, 32×32), `cloud_scene.comp` ve post geçişini birlikte sayıyor.
+- `cloud_scene.comp` normalde her 8×8 grupta 16 yarı çözünürlüklü çapa pikseli ray-march ediyor; diğer pikseller çapanın sonucunu derinliğe göre ölçekliyor.
+- Bu yeniden kullanım yalnız `cloudFogActive()` iken açıktı, `precip.x > 0` ya da kamera önü yağmur açıkken açıkça kapatılıyordu. Yağmurda her piksel perdeyi tam march ediyordu.
+- Düzeltme: sis VEYA yağış varken yeniden kullanım açık. Şimşek ve derinlik süreksizliği istisnası kaldı.
+- Kamera önü damlalar her piksel için ayrıca hesaplanmaya devam ediyor.
+
+**Canlı ölçüm (2026-12-15, Player 10:02'de yeni spv ile açıldı, aynı kamera):**
+
+| durum | post | kare GPU |
+|---|---|---|
+| hava kapalı | 0,11 ms | 8,4 ms |
+| bulut 0,84 | 0,28 ms | 10,1 ms |
+| yağmur 48,6 mm/sa (önce 4,15) | **3,45–3,51 ms** | 11,4–11,6 ms |
+| sahnenin tüm havası (önce 6,54) | 5,81 ms | 16,0 ms |
+
+Sonuç: yeniden kullanım yalnız ~0,7 ms kazandırdı. Görüntüde blok ya da hale yok, saklanabilir.
+
+Kalan ~3,2 ms yağmura özgü. Elenenler:
+- Bulut tek başına post'a yalnız 0,17 ms ekliyor.
+- Lens hava efekti zaten kapalı.
+- `steps` 32→16 etkisiz, çünkü perde örnek sayısı 16'da sabitleniyor.
+- `near_rain false` etkisiz.
+
+Sıradaki adım: "post" bölümünü üçe bölen GPU zaman damgaları (froxel / cloud_scene / post), sonra çapa march'ının iç maliyeti.
+Dikkat: yağmur uygulanınca örtü kendiliğinden 0,45'e çıkıyor. Ayrıca `atmosphere.undo` tek adımlık; iç içe apply'ı geri alamaz.
+
+Kontrol (Player'ı yeniden aç, pencere önde, kamera sabit):
+1. Yağmur 48,6 mm/sa açıkken `post` önceden 4,15 ms. ~1–1,5 ms'ye inmeli.
+   - Bozuksa: hâlâ ~4 ms ise eski spv yükleniyor ya da maliyet kamera önü damlalarında (`near_rain false` ile ayır).
+2. Görsel: zeminde/dağda yağmur perdesi blok blok (2×2) görünmemeli. Nesne kenarlarında hale olmamalı (derinlik eşiği %2,5).
+   - Bozuksa: kenarda hale varsa eşik gevşek demektir.
+
+**Hava maliyeti (Player, RoadValley, 720p).** Kullanıcının ayarı tek tek açılıp geri alınarak ölçüldü; `atmosphere.apply` ve `atmosphere.undo`, durum geri yüklendi.
+
+| durum | FPS | kare GPU | belirgin geçiş |
+|---|---|---|---|
+| şu an (bulut/sis/yağmur kapalı) | 71 | 7,2 ms | main 4,5 · prepass 1,3 · shadow 0,8 |
+| + bulut örtüsü 0,84 | 66 | 9,5 ms | cloud_raster 1,4 · shadow +0,4 |
+| + yağmur 48,6 mm/sa | 57 | 12,7 ms | **post 4,15** · cloud_raster 1,2 |
+| + ıslak zemin | 71 | 7,1 ms | **maliyetsiz** |
+| + vadi sisi 0,68 | 75 | 9,1 ms | post 1,7 |
+| sahnenin tüm havası | 48 | 16,9 ms | post 6,5 · main 5,3 · cloud 2,0 |
+
+Sonuçlar:
+- Zemin kuruması FPS'i etkilemiyor.
+- Sıçramanın kaynağı GPU'daki hava geçişleri, en büyüğü yağmurun post'taki 4,15 ms'si.
+- Hava kapalıyken kare CPU'ya bağlı: `simulation_tick` 7,4 ms, bunun içinde `game_tick` 5,7 ms ve ~4 ms'si adlandırılmamış. 70 FPS tavanı bu.
+
+---
+
+## ★★ YENİ C++ (derleme bekliyor): güneş gölgesi menzili — `sun_shadow_distance_m` (2026-12-15, Claude)
+
+✔ **DERLENDİ + CANLI (Player 02:31, RoadValley):**
+- Kullanıcı: gölge sınırı artık görünmüyor.
+- IPC çalışıyor: `distance_m 80`; 1000 istenince 500'e kırpılıyor.
+- Maliyet, serpiştirilmiş A/B (4 tur, sıra her turda ters, sabit kamera; atmosfer kayması dağılıyor):
+
+| distance_m | shadow_atlas | kare GPU |
+|---|---|---|
+| 30 | 0,81 ms | 9,80 ms |
+| 40 | 0,81 ms | 9,81 ms |
+| 80 (varsayılan) | 0,99 ms | 9,98 ms |
+| 150 | 1,31 ms | 10,31 ms |
+
+- Tur içi yayılma ≤0,02 ms.
+- 30 ile 40 m aynı, çünkü uzak kademenin 30 m'lik taban yarıçapı baskın.
+- main_pass ve prepass mesafeden etkilenmiyor (6,26 / 2,00 ms).
+- 80 m'nin bedeli **+0,18 ms**.
+
+Kullanıcı: "30–40 m ilerideki ağaçlara gölge düşmüyor, yaklaşınca belirgin gölge oluşuyor."
+Ölçüm: FPS kamerada kameradan bakış noktasına uzaklık 1,0 m. Kademeler bu orbit uzaklığından boyutlanıyordu: yarıçaplar 5 / 12 / 30 m,
+uzak kademenin merkezi yalnız 1,5 m ileride. Gölge kameranın ~31 m önünde bitiyordu ve kapsamın yarısı oyuncunun arkasındaydı.
+
+Değişiklik:
+- `ShadowCascadeTuning::sun_shadow_distance_m`, varsayılan 80 m (20..500).
+- Perspektif kamerada orta kademe yarıçapı ≥ 0,2·D ve merkezi yarıçap/2 ileride.
+- Uzak kademe yarıçapı ≥ 0,6·D ve ön kenarı D'de (D=80: orta 16 m → 24 m'ye kadar, uzak 48 m → 80 m'ye kadar).
+- Yakın kademe değişmedi (merkezi 2,5 m ileride).
+- Ortografik kamera ve editör orbit davranışı aynı kaldı: büyük orbit uzaklığında eski formül baskın.
+- ★ `shadowCascadeTuning()` / `setShadowCascadeTuning()` başlıkta bildirilmiş ama hiç TANIMLANMAMIŞTI. Yorum IPC/panel/RTP diyordu, yoktu. Şimdi tanımlı ve dört katmana açık:
+  - `viewport.shadow_cascades` / `viewport.set_shadow_cascades` (Studio + Player)
+  - Python `rt.viewport.shadow_cascades` / `set_shadow_cascades`
+  - Viewport > Quality'de "Sun shadow distance" kaydırıcısı
+  - RTP anahtarları `shadow_cascade_*`
+
+Değişen dosyalar:
+- `ShadowDirtyReasons.h` (struct'a alan eklendi; içeren dosyalar yeniden derlenir)
+- `MaterialPreviewShadow.cpp`, `RtApiViewport.h/.cpp`, `RtIpc.cpp`, `RtPython.cpp`, `RtPlayerIpcPolicy.h`
+- `viewport_realtime_quality_panel.hpp`, `ProjectManager.cpp`
+- overlay ve üretilmiş descriptor tablosu
+
+Sıra:
+1. **IPC:** Player'da `viewport.shadow_cascades` → `distance_m 80`. `set_shadow_cascades distance_m=1000` → `500` dönmeli (kırpma).
+   - Bozuksa: `unsupported_in_player` dönüyorsa Player politikası eski exe'de.
+2. **Görsel (asıl kontrol):** RoadValley'de 30–60 m ilerideki ağaçlar gölgeli olmalı. Yaklaşınca gölge "belirmemeli", yalnız keskinleşmeli.
+   - Bozuksa: 30 m'de hâlâ kesiliyorsa kamera ortografik ya da exe eski.
+3. **Maliyet (kullanıcının önceliği):** `viewport.frame_timings` içinde `shadow_atlas` değerini `distance_m` 40 / 80 / 150 için ölç. Önceki değer ~1,7–1,9 ms.
+   - Bozuksa: 80 m'de belirgin artış varsa (>1 ms), 50–60 m dene. Ayar projeye kaydolur.
+4. **Yakın gölge keskinliği:** yakın kademe değişmediği için oyuncunun hemen önündeki gölgeler aynı netlikte olmalı.
+   - Bozuksa: 10–25 m'de gölge yumuşadıysa, orta kademe texel'i büyüdü demektir (D=80'de 3,1 cm, önceden 2,3 cm).
+5. **Kayıt:** ayarı değiştir, projeyi kaydet, yeniden aç → aynı değer.
+   - Bozuksa: başka bir projeyi açmak değeri taşıyorsa, yükleme varsayılana dönmüyor demektir.
+
+★ Sinsi başarısızlık: uzak kademe büyüdüğü için 40–80 m'deki gölgeler biraz bulanık. Bu hata değil, 9 cm texel'in sonucu.
+Sertleştirmek için `distance_m`'yi düşür; kademe sayısı sabit (3).
+
+---
+
+## ★★ YENİ C++ (derleme bekliyor): yaklaşınca yamaç güneşleniyor + ağaç gölgesi LOD (2026-12-15, Claude)
+
+Değişen C++: `MaterialPreviewShadow.cpp` (tek satır menzil), `SunCasterRange.h` (parametre adı), `ScatterShadowPolicy.h` (inline).
+Shader: `material_preview_shadow_data.glsl`. Beş varyant (`material_preview_frag`, `_sphere_frag`, `_covered`, `_sdf_surface`, `_volume`)
+vk1.2 + vk11 derlenip dağıtıldı. Shader eski exe ile önceki davranışı korur; düzeltme exe ile birlikte devreye girer.
+
+**A. Arazi gölgesi (kullanıcının asıl gördüğü):** yakın kademe (~5 m yarıçap) ve orta kademe güneşe doğru yalnız 2 × yarıçap uzanıyordu,
+derinlik kenetleme (depth clamp) de yok. Güneş alçakken daha uzaktaki sırt ön düzlemde kırpılıyordu: yaklaşınca gölgeli yamaç
+güneşleniyor, geri çekilince yine gölgeleniyordu. Artık bütün kademeler sahne sınırına uzanıyor (önceden yalnız uzak kademe);
+sapma her kademede `sunDepthScale` ile dünya biriminde sabit.
+
+**B. Ağaç gölgesi LOD'u:** kademe başına LOD adımı söküldü (yakın LOD1, ötesi LOD2 → her yerde `lod_bias`).
+
+Sıra:
+1. **Görsel (asıl kontrol):** RoadValley'de alçak güneşte gölgeli bir yamaca yürü ve geri çekil.
+   - Gereken: gölge yaklaşınca da yerinde kalmalı.
+   - Bozuksa: hâlâ güneşleniyorsa eski exe çalışıyordur, ya da verici sahne sınırı dışındadır (`m_rasterSceneBoundsValid`).
+2. **Acne / peter-panning:** yakın zeminde benekli öz-gölge (acne) ya da gövde dibinden kopuk gölge olmamalı.
+   - Bozuksa: sapma ölçeği kademe başına uygulanmamış demektir (shader eski).
+3. **Ağaçlar:** ladinlerin arasında güneş lekeleri yaklaşınca kapanmamalı. `scatter.get_shadow group=ss_hl_fir` → `effective_lod_bias 1`.
+4. **Maliyet:** `shadow_atlas` önce ~1,7 ms. Yakın kademeler artık güneş yönündeki bir şeridi de çiziyor, ağaç LOD1 her yerde: birkaç 0,1 ms artış beklenir.
+   - Bozuksa: ms'lerce artış varsa, menzil kovası (2'nin kuvveti, ≤1024 m) çok fazla verici çekiyordur.
+
+★ Sinsi başarısızlık: gölge kaybolmaz ama **kayar**. Sapma yanlış ölçeklenirse gölgeler birkaç cm–dm vericisinden ayrılır;
+uzaktan doğru görünür, ağaç dibinde ve duvar köşesinde görülür.
+
+---
+
+## ★★ Hiyerarşik çalı/ağaç rüzgârı (2026-12-15, Claude) — Studio + Player derleme
+
+Not: [FOLIAGE_HIERARCHICAL_WIND.md](FOLIAGE_HIERARCHICAL_WIND.md). Shader'lar derlendi ve dağıtıldı
+(`raster_cull`, `material_preview`, `_shadow`, `_depth_prepass`, `_skinned_motion`; vk1.2 + `shaders_vk11`).
+Studio derlemesi ajan tarafında **0 hata** geçti, ama exe proje klasörüne düştü (`RayTrophiStudio/x64/Release`)
+ve köke kopyalandı. **Player derlenmedi.** `IBackend.h`, `VulkanBackend.h` ve `InstanceGroup.h` değişti, bu yüzden
+derleme geniş. Yeni `.cpp`: `Backend/VulkanBackend_FoliageWind.cpp`, `Viewport/FoliageWindBake.cpp` (Player vcxproj
+yeniden üretildi, Android cmake'e eklendi).
+
+✔ **STUDIO CANLI PASS (01:4x, ajan, RoadValley):** `rt_foliage_hier_wind_live.py` 11/11.
+- 637 hiyerarşik bitki, 29.674 çim instance'ı, 15 grup, 140 kayıt (35'i yalnız başlık), statik tablo 1,5 MB.
+- Ladin (H 29,7 m): `synthetic` modda, 24 sentetik dal (dal yaprak kartlarının içinde). Şimşir, gelincik, buğday: `topology`.
+- Gövde eğikliği, güç 5° → 25° ile ortalama 2,02° → 10,19° (beklenen 2,07° / 10,6°), en çok 15,2°. `trunk_bend 0` ile 0,01°.
+- Rüzgâr düzenlemelerinde yaylar hiç sıfırlanmadı.
+- `gpu_cull`: GPU rüzgârı açık ya da kapalı aynı (~1,07 ms, Studio tabanı). Maliyet Player'da ölçülecek.
+
+✔ **PLAYER KABUL PASS (kullanıcı derlemesi 01:40, RoadValley 720p):** pasif mod (Player'da `scatter.get/set_wind` politika dışı).
+- Sahne rüzgârında yük 0,72–0,82, yay saati ilerliyor, eğiklik zamanla değişiyor.
+- Maliyet (rüzgâr açık − kapalı): `gpu_cull` +0,013 ms, `depth_prepass` +0,15 ms, `main_pass` +1,2 ms.
+  `shadow_atlas` A/B'de gürültülü, çünkü geçiş gölge önbelleğini bozuyor.
+★ **Kullanıcı gözlemi → kalibrasyon (yalnız shader, dağıtıldı):** ağaçlar çimden çok etkileniyor, dallar çok hızlı titriyordu.
+- Ölçüm: 30 m ladin 8–12° eğiliyordu.
+- Faz hızı rüzgâr hızından geliyordu (~1,5 Hz); dal ×2 ve yaprak ×7 çarpanıyla 3–12 Hz'e çıkıyordu.
+- Düzeltme:
+  - gövde uyumu ×0,4: ladin artık ortalama 3–3,5°, en çok 5°
+  - ritim 0,35–0,9 Hz
+  - küçük dal ×1,45 (oktav değil)
+  - yaprak 2,5–4,1× ve genlik 0,4–4 cm
+  - dal açısı ≤ 0,30 rad, genlik 0,30 → 0,10
+  - atalet terimi 0,20 → 0,06 ve kırpılmış
+- **Görsel ritim onayı kullanıcıda.** Hâlâ hızlıysa: `sway_frequency`; hâlâ çoksa: `trunk_bend` / `branch_bend`.
+  (Player'da şu an yalnız RTP/panelden ayarlanıyor, IPC politikası kapalı.)
+
+★ **Kullanıcı gözlemi 2 → eşzamanlı "dönüş" (yalnız shader, dağıtıldı):** bazı ağaçlarda dallar aynı anda ani bir pozisyona sıçrayıp sonra normal salınıma dönüyordu.
+- Kök sebep: faz 2π'de sarıyordu, ama tepe şader'ı fazı tam sayı olmayan çarpanlarla (1,45 / 2,5 / 4,1) kullanıyor. `sin(faz·1,45)` her turda süreksiz sıçrar. Aynı rüzgâr hızındaki bütün ağaçlar aynı fazda olduğu için hepsi birlikte sıçrıyor.
+- Düzeltme: faz 20·2π'de sarıyor (`RT_HWIND_PHASE_PERIOD`). Bütün çarpanlar 0,05'in katı (kural shader'da yorum olarak duruyor). Probe ile ölçüldü: faz 125,35'e çıkıp sarıyor.
+- Aynı turda iki ek kapanış:
+  - 0,25 s'yi aşan takılma artık yayları sıfırlamıyor; adım kırpılıyor. Eskiden bütün bitkiler aynı karede dengeye ve başlangıç fazına atlıyordu.
+  - Yük tavanı `min(..,2)` yerine `2·tanh(güç/50·u²)`. Fırtınada bütün ağaçlar sabit eğiklikte kilitleniyordu (ölçüm: 3 s boyunca 8,47–8,50°).
+- Doğrulama: Player kabul PASS. Sahne rüzgârında ladin ortalama 3,0°, en çok 4,7°. Görsel onay kullanıcıda.
+
+★ **Testte bulunup düzeltilen birim hatası (yalnız shader):** `strength` bir **derece** açısı (CPU yolu onu
+rotasyona ekliyor, CUDA yolu 25'e bölüyor). Yay onu boyutsuz yük sanıyordu, bu yüzden yük hep 2 tavanında
+kalıyordu. Artık yük = strength/25. Yeni `raster_cull.spv` vk1.2 ve vk11 olarak dağıtıldı. C++ değişmedi.
+
+Not: Studio'da rüzgâr yalnız zaman çizelgesi oynarken ilerler. Test bunu kendisi oynatır ve aralığı geçici olarak uzatıp geri yükler.
+
+Sıra:
+1. **Açılış, çökme yok:** RoadValley (Player `--project ... --width 1280 --height 720 --continuous`).
+   Bozuksa: material preview set'i 32 binding'e çıktı. Bir yerde set 30/31 yazılmadan çiziliyorsa
+   validasyon hatası ya da device lost görülür. Önce `[FoliageWind]` ve `[RasterCull]` log satırlarına bak.
+2. **Bake raporu:** `scatter.wind_hierarchy`. `plants > 0`, `active=true` olmalı, ağaç kaynakları `topology` ya da
+   `mixed` modda, `branches > 0`. Bütün kaynaklar `synthetic` ise dal ayrımı tutmadı (odun adası eşiği). Bütün
+   kaynaklar `trunk_only` ise yaprak bulunamadı. Bu durumda yalnız gövde sallanır.
+3. **Tek komut test:** `python -B scripts/test/rt_foliage_hier_wind_live.py --player`. Beklenen:
+   - güç 0,2 → 1,0 ile `theta_deg` en az 2,5 kat artar
+   - `trunk_bend 0` ile eğiklik ~0 olur
+   - `all_initialized` hep true kalır (rüzgâr düzenlemesi bağlamayı yeniden kurmaz)
+4. **Görsel:** güçlü rüzgârda (strength ~1) gövde taçla birlikte eğilmeli, dallar ayrı salınmalı, yapraklar çırpınmalı.
+   Çim eskisi gibi olmalı ama artık grubun yönüne uymalı.
+5. **Maliyet:** `viewport.frame_timings` → `gpu_cull`'a bitki başına pass 2 eklendi (~17k bitki, birkaç
+   on µs beklenir). `depth_prepass` ve `main_pass`, vertex başına bir tablo okuması kadar artar.
+   **Ani sıçrama** görürsen: shader vertex yolu her vertex için çalışıyor, bu da `vcount` kontrolünün tutmadığı
+   anlamına gelir.
+6. **Gölge/ön geçiş eşleşmesi:** ağaç kenarında titreşen z-fighting ya da "delik" görürsen ana geçişle ön geçiş
+   konumları ayrışmış demektir. `invariant` yol ve iki vertex shader aynı çağrıyı yapıyor olmalı.
+
+★ **Sinsi başarısızlık:** her şey çalışıyor görünür ama ağaçlar **eskisi gibi** tek parça kayar. Bu,
+`wind_hierarchy` boş ya da `active=false` demektir: tablo yüklenmedi ve shader sessizce çim/sıfır yoluna düştü.
+Görsel olarak "biraz sallanıyor" diye kabul edilir. Madde 2'yi atlama.
+
+
 **14 Aralık · Gölge ve scatter ölçümleri için** [RoadValley gece sonuçları](SON_SINYAL_ROADMAP.md#roadvalley-perf-1214).
 Yakın kar denemesinde ana çizim ve derinlik sabit kalırken post süresi değişti.
 İlk obje karı aç/kapat farkı yaklaşık +0,19 ms GPU. Yeni kontur ve rüzgâr

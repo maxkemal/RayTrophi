@@ -7,13 +7,13 @@
 
 namespace Backend::SunCasterRange {
 
-// Only extrude the last tile toward the sun. Keep its XY texel density
+// Extrude a sun tile toward the sun (every cascade since 2026-12-15). Keep its XY texel density
 // and the receiver-side clipping plane unchanged. Bucket the reach so
 // small camera translations don't continuously resize the projection.
-inline float reach(float radius, bool outer, const Vec3& center, const Vec3& sun,
+inline float reach(float radius, bool extrude, const Vec3& center, const Vec3& sun,
                    const Vec3& lo, const Vec3& hi) {
     const float local = 2.0f * radius;
-    if (!outer || !(local > 0.0f)) {
+    if (!extrude || !(local > 0.0f)) {
         return local;
     }
     const Vec3 extreme(sun.x >= 0.0f ? hi.x : lo.x,

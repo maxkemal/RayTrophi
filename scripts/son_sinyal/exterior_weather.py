@@ -10,7 +10,7 @@ def atmosphere(root, assets, directory):
     air["climate"].update(surface_relative_humidity=.82, surface_temperature_k=284.,
                           wind_speed_mps=4.2, instability=.58)
     clouds = air["clouds"]
-    clouds.update(derive_from_climate=False, raster_dome_enabled=True, shutter_s=.026)
+    clouds.update(derive_from_climate=False, shutter_s=.026)
     clouds["layers"][0].update(enabled=True, coverage=.34, base_altitude_m=1050.,
                                 thickness_m=1360., type=.57, cell_size_m=1400.)
     clouds["quality"].update(realtime_steps=32, realtime_resolution_divisor=4,

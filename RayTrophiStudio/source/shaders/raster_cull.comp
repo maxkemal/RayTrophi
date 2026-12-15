@@ -45,10 +45,18 @@ layout(set = 0, binding = 8, std430) readonly buffer PreviousMatrices { vec4 pre
 layout(set = 0, binding = 9, std430) writeonly buffer PreviousCompacted { vec4 previousOut[]; };
 layout(set = 0, binding = 10) uniform sampler2D hiZTex;
 layout(set = 0, binding = 11, std430) readonly buffer ChunkBounds { vec4 chunkBounds[]; };
+// Hierarchical foliage wind (foliage_wind.glsl, Viewport/FoliageWindBake.h).
+//   12: per-plant spring state, RT_HWIND_STATE_VEC4 vec4 per plant (persistent)
+//   13: static tables -- plant descriptors, src -> plant, mesh -> records
+//   14: per-frame wind groups, 3 vec4 per group (RasterGpuCull::WindGroupGPU)
+layout(set = 0, binding = 12, std430) buffer PlantStateRW { vec4 plantState[]; };
+layout(set = 0, binding = 13, std430) readonly buffer WindStaticRO { uint ws[]; };
+layout(set = 0, binding = 14, std430) readonly buffer WindGroups { vec4 windGroups[]; };
 
 // --- pass 0 icin mesh basina, pass 1 icin tum mesh'ler uzerinde ------------
 layout(push_constant) uniform PC {
-    uint pass;       // 0 = classify+compact, 1 = finalize commands + LOD state
+    uint pass;       // 0 = classify+compact, 1 = finalize commands + LOD state,
+                     // 2 = integrate plant wind springs (before pass 0)
     uint meshIndex;  // pass 0 icin gecerli
 } pc;
 
@@ -81,8 +89,8 @@ struct MeshParam {
     float proxyPx;
     float cullPx;
     uint  chunkBase;
-    float windStrength;
-    float windSpeed;
+    uint  windGroup;           // index into windGroups[] (NO_SLOT = no wind)
+    uint  windReserved;
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer SrcMatrices { vec4 srcMat[]; };
@@ -359,20 +367,40 @@ void classify(uint meshIndex) {
     vec4 p1 = previousMat[s + 1u];
     vec4 p2 = previousMat[s + 2u];
     vec4 p3 = previousMat[s + 3u];
-    if (p.windStrength > 0.0 && p.windSpeed > 0.0) {
-        uint cls = (b.w < 0.7) ? 0u : ((b.w < 2.2) ? 1u : ((b.w < 5.5) ? 2u : 3u));
-        float fadeNearSq = (cls == 0u) ? 900.0 : ((cls == 1u) ? 1600.0 : 4225.0);
-        float fadeFarSq  = (cls == 0u) ? 2025.0 : ((cls == 1u) ? 3600.0 : 9025.0);
-        float distFade   = 1.0 - smoothstep(fadeNearSq, fadeFarSq, distSq);
-        if (distFade > 0.001) {
-            float effStrength = clamp(p.windStrength * distFade, 0.0, 1.0);
-            float spatial = dot(c3.xz, g.windParams.zw) * 0.18 + hash01(src ^ 0x517cc1b7u) * 6.2831853;
-            float invTwoPi = 0.15915494309;
-            float phaseCur01  = fract((g.windParams.x * p.windSpeed + spatial) * invTwoPi);
-            float phasePrev01 = fract((g.windParams.y * p.windSpeed + spatial) * invTwoPi);
-            float angle01     = fract(atan(g.windParams.w, g.windParams.z) * invTwoPi);
-            c3.w = packFoliageWind(phaseCur01, effStrength, angle01, cls);
-            p3.w = packFoliageWind(phasePrev01, effStrength, angle01, cls);
+    if (p.windGroup != NO_SLOT) {
+        uint plant = NO_SLOT;
+        if (src < ws[3]) plant = ws[ws[2] + src * 2u];
+        uint drawLevel = toProxy ? 3u : level;
+        if (plant != NO_SLOT && plant < ws[0] &&
+            ws[ws[4] + pc.meshIndex * 4u + drawLevel] != NO_SLOT) {
+            // Bush / tree: the vertex shader reads the plant spring + baked
+            // pivots. Same payload in both streams; `prev` picks the state.
+            float hw = packHierWind(src * 4u + drawLevel);
+            c3.w = hw;
+            p3.w = hw;
+        } else if (plant == NO_SLOT) {
+            // Grass: analytic, stateless; strength rides the shared gust field.
+            vec4 G0 = windGroups[p.windGroup * 3u];
+            vec4 G1 = windGroups[p.windGroup * 3u + 1u];
+            float distFade = 1.0 - smoothstep(900.0, 2025.0, distSq);
+            if (distFade > 0.001 && G0.z > 0.0 && G0.w > 0.0) {
+                vec2 dir = G0.xy;
+                float wave = max(G1.y, 0.1);
+                float amount = min(G1.x, 1.0);
+                float along = dot(c3.xz, dir) / wave;
+                float across = dot(c3.xz, vec2(-dir.y, dir.x)) / wave;
+                float trav = min(G0.w, 5.0) * 0.38;
+                float uCur = max(0.0, 1.0 + 0.6 * amount * rtGustNoise(along - g.windParams.x * trav, across));
+                float uPrev = max(0.0, 1.0 + 0.6 * amount * rtGustNoise(along - g.windParams.y * trav, across));
+                float spatial = dot(c3.xz, dir) * 0.18 + hash01(src ^ 0x517cc1b7u) * 6.2831853;
+                float invTwoPi = 0.15915494309;
+                float speed = min(G0.w, 6.0);
+                float angle01 = fract(atan(dir.y, dir.x) * invTwoPi);
+                c3.w = packFoliageWind(fract((g.windParams.x * speed + spatial) * invTwoPi),
+                                       clamp(G0.z * distFade * uCur * uCur, 0.0, 1.0), angle01);
+                p3.w = packFoliageWind(fract((g.windParams.y * speed + spatial) * invTwoPi),
+                                       clamp(G0.z * distFade * uPrev * uPrev, 0.0, 1.0), angle01);
+            }
         }
     }
     dstMat[d0 + 0u] = c0;
@@ -466,8 +494,131 @@ void finalize(uint meshIndex) {
     state[meshIndex] = entry;
 }
 
+// ---------------------------------------------------------------------------
+// Plant wind spring (pass 2). One thread per plant, ALL plants every frame --
+// visible or not -- so a plant turning into view, or casting a shadow from
+// behind the camera, is never a reset. Bark and leaf meshes of one plant read
+// the SAME state, so they cannot drift apart.
+//
+//   theta'' = w0^2 (theta_eq - theta) - 2 zeta w0 theta'
+//   theta_eq = forceDir * load * compliance       (load = strength * u^2:
+//                                                   drag goes with v^2)
+// compliance folds in the baked canopy factor: the trunk is bent by what the
+// crown catches. Branches (vertex shader) trail theta' -- the inertia that
+// makes a gust read as a gust.
+// ---------------------------------------------------------------------------
+void integratePlant(uint i) {
+    if (i >= ws[0]) return;
+    uint pd = ws[1] + i * RT_HWIND_PLANT_DESC_WORDS;
+    vec2 pos = vec2(uintBitsToFloat(ws[pd]), uintBitsToFloat(ws[pd + 1u]));
+    uint grp = ws[pd + 3u];
+    float omega0 = uintBitsToFloat(ws[pd + 4u]);
+    float compliance = uintBitsToFloat(ws[pd + 5u]);
+    float rphase = uintBitsToFloat(ws[pd + 7u]);
+    vec4 G0 = windGroups[grp * 3u];
+    vec4 G1 = windGroups[grp * 3u + 1u];
+    vec4 G2 = windGroups[grp * 3u + 2u];
+
+    uint s = i * RT_HWIND_STATE_VEC4;
+    vec4 A = plantState[s];
+    vec4 B = plantState[s + 1u];
+    vec4 C = plantState[s + 2u];
+    vec4 D = plantState[s + 3u];
+    vec4 E = plantState[s + 4u];
+
+    float t = g.windParams.x;
+    bool init = E.y > 0.5;
+    float dt = t - E.x;
+    if (init && dt == 0.0) {
+        // Same time again (second record this frame, or paused): no step.
+        // Paused -> previous == current, so motion vectors read zero.
+        if (g.windParams.x == g.windParams.y) {
+            plantState[s + 1u] = A;
+            plantState[s + 2u] = vec4(C.x, C.x, C.z, C.z);
+            plantState[s + 3u] = vec4(D.xy, D.xy);
+        }
+        return;
+    }
+
+    vec2 dir = G0.xy;
+    float strength = G0.z;
+    float speed = G0.w;
+    vec2 perp = vec2(-dir.y, dir.x);
+    float wave = max(G1.y, 0.1);
+    float amount = min(G1.x, 1.0);
+    float along = dot(pos, dir) / wave;
+    float across = dot(pos, perp) / wave;
+    float trav = t * min(speed, 5.0) * 0.38;
+    float gust = amount * rtGustNoise(along - trav, across);
+    float crossG = amount * rtGustNoise(1.7 * (along - trav) + 8.3, 1.7 * across - 3.6);
+    float u = max(0.0, 1.0 + 0.6 * gust);
+    // ★ strength is a bend ANGLE in degrees (the CPU path adds it to the
+    //   rotation, the CUDA path divides by 25) -- not a load. Same reference
+    //   as CUDA: 25 deg of authored bend = load 1 on the spring at u = 1.
+    // Soft saturation, not min(.., 2): a hard cap pinned every tree at
+    // the same tilt in a storm and the gusts stopped reaching the trunk
+    // (RoadValley: 8.47..8.50 deg over 3 s). ~linear below 1.
+    float L = 2.0 * tanh(strength * (1.0 / 50.0) * u * u);
+    vec2 fdirRaw = dir + perp * (0.35 * crossG);
+    vec2 fdir = dot(fdirRaw, fdirRaw) > 1e-12 ? normalize(fdirRaw) : dir;
+    // Calibrated on RoadValley (2026-12-15): the baked compliance alone bent a
+    // 30 m fir 8-12 deg at the scene's load 0.78 -- a big tree in a breeze
+    // leans a few degrees. 0.4 brings it to ~3-5 deg.
+    vec2 thetaEq = fdir * (L * compliance * 0.4 * G2.x);
+    float w0 = omega0 * max(G2.w, 0.05);
+    float zeta = 0.10 + 0.15 * min(L, 1.0);
+    // Branch/leaf rhythm in Hz, NOT the wind speed in rad/s: the old rate
+    // (6 sqrt(speed)) ran ~1.5 Hz and the branch/leaf multiples made it
+    // 3-12 Hz flicker. Real branches sway ~0.4-1 Hz, leaves a few Hz.
+    float swayHz = clamp(0.35 + 0.15 * sqrt(max(speed, 0.0)), 0.35, 0.9);
+    float phaseRate = 6.28318530718 * swayHz * (0.85 + 0.15 * u) * max(G2.w, 0.05);
+
+    vec4 nA, nB, nC, nD;
+    if (!init || dt < 0.0) {
+        // First sight or time going backwards: start AT equilibrium -- a
+        // spring released from rest would visibly swing in.
+        // ★ A forward hitch does NOT reset (it used to above 0.25 s): every
+        //   plant then snapped to rest and to its start phase in the same
+        //   frame. The step is clamped instead and motion just continues.
+        nA = vec4(thetaEq, 0.0, 0.0);
+        nB = nA;
+        nC = vec4(L, L, rphase, rphase);
+        nD = vec4(fdir, fdir);
+    } else {
+        dt = min(dt, 0.25);
+        int n = int(clamp(ceil(dt * w0 / 0.25), 1.0, 8.0));
+        float h = dt / float(n);
+        vec2 th = A.xy;
+        vec2 om = A.zw;
+        for (int k = 0; k < n; ++k) {
+            vec2 acc = (w0 * w0) * (thetaEq - th) - (2.0 * zeta * w0) * om;
+            om += acc * h;
+            th += om * h;
+        }
+        float m = length(th);
+        if (m > 0.6) th *= 0.6 / m;
+        nA = vec4(th, om);
+        nB = A;
+        // ★ Wrap at 20 x 2pi, not 2pi: the vertex shader uses NON-integer
+        //   multiples of this phase (1.45, 1.95, 2.5, 4.1), and sin(phase * 1.45)
+        //   jumps when phase wraps at 2pi -- branches visibly snapped to a
+        //   different pose once per cycle. Every multiple is a multiple of
+        //   0.05, so all of them complete whole turns over 20 x 2pi.
+        nC = vec4(L, C.x, mod(C.z + phaseRate * dt, RT_HWIND_PHASE_PERIOD), C.z);
+        nD = vec4(fdir, D.xy);
+    }
+    plantState[s] = nA;
+    plantState[s + 1u] = nB;
+    plantState[s + 2u] = nC;
+    plantState[s + 3u] = nD;
+    plantState[s + 4u] = vec4(t, 1.0, G2.y, G2.z);
+    plantState[s + 5u] = vec4(gust, crossG, L, 0.0);
+}
+
 void main() {
-    if (pc.pass == 0u) {
+    if (pc.pass == 2u) {
+        integratePlant(gl_GlobalInvocationID.x);
+    } else if (pc.pass == 0u) {
         classify(pc.meshIndex);
     } else {
         uint i = gl_GlobalInvocationID.x;

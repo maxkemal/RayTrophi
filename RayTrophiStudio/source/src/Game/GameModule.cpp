@@ -1,3 +1,4 @@
+#include "Animation/PhysicalAnimation.h"
 #include "Atmosphere/LensWeatherState.h"
 #include "Camera.h"
 #include "Game/GameModule.h"
@@ -609,7 +610,8 @@ void registerCoreGameModule(ModuleRegistry &registry) {
               action,
               cue ? std::initializer_list<std::string_view>{"type", "id",
                                                             "gain", "pitch", "surface_cues",
-                                                            "npc_gain"}
+                                                            "npc_gain", "min_distance",
+                                                            "max_distance", "rolloff"}
                   : std::initializer_list<std::string_view>{"type", "id"},
               error)) {
         return false;
@@ -623,8 +625,14 @@ void registerCoreGameModule(ModuleRegistry &registry) {
           ((action.contains("gain") && !jsonScalar(action["gain"], 0, 4)) ||
            (action.contains("npc_gain") && !jsonScalar(action["npc_gain"], 0, 4)) ||
            (action.contains("pitch") &&
-            !jsonScalar(action["pitch"], .25, 4)))) {
-        error = "invalid_audio_cue_gain_or_pitch";
+            !jsonScalar(action["pitch"], .25, 4)) ||
+           (action.contains("min_distance") &&
+            !jsonScalar(action["min_distance"], .1, 200)) ||
+           (action.contains("max_distance") &&
+            !jsonScalar(action["max_distance"], 1, 500)) ||
+           (action.contains("rolloff") &&
+            !jsonScalar(action["rolloff"], 0, 10)))) {
+        error = "invalid_audio_cue_parameters";
         return false;
       }
       return !cue || validateSurfaceCues(action, error);
@@ -667,11 +675,24 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                                               event.target);
             selectSurfaceCue(contact, action, npc, event.value, id, gain, pitch);
         }
+        nlohmann::json cue_args = {
+            {"id", id},
+            {"position", {point[0], point[1], point[2]}},
+            {"gain", gain},
+            {"pitch", pitch}};
+        if (cue) {
+          if (action.contains("min_distance")) {
+            cue_args["min_distance"] = action["min_distance"];
+          }
+          if (action.contains("max_distance")) {
+            cue_args["max_distance"] = action["max_distance"];
+          }
+          if (action.contains("rolloff")) {
+            cue_args["rolloff"] = action["rolloff"];
+          }
+        }
         const auto result =
-            cue ? context.scene.audio->invoke(
-                      "cue_play", {{"id", id},
-                                   {"position", {point[0], point[1], point[2]}},
-                                   {"gain", gain}, {"pitch", pitch}})
+            cue ? context.scene.audio->invoke("cue_play", cue_args)
                 : context.scene.audio->invoke("play", {{"id", action["id"]}});
         if (result.contains("__error") || result.contains("error")) {
           error = result.dump();
@@ -748,6 +769,68 @@ void registerCoreGameModule(ModuleRegistry &registry) {
          }
          if (!CameraShake::trigger(params)) {
            error = "camera_shake_rejected";
+           return false;
+         }
+         return true;
+       }});
+
+  // camera.hit_punch: directional camera flinch oriented from the event hit point
+  // relative to the active camera basis (left/right roll+yaw, high/low pitch).
+  actions.push_back(
+      {"camera.hit_punch", kModule,
+       [](nlohmann::json &action, std::string &error) {
+         if (!jsonOnlyKeys(action,
+                           {"type", "strength", "duration_s", "value_scale"},
+                           error)) {
+           return false;
+         }
+         const struct {
+           const char *key;
+           double low, high, fallback;
+         } fields[] = {{"strength", 0.01, 4.0, 1.0},
+                       {"duration_s", 0.04, 2.0, 0.28},
+                       {"value_scale", 0.0, 1.0, 0.0}};
+         for (const auto &field : fields) {
+           if (!action.contains(field.key)) {
+             action[field.key] = field.fallback;
+           } else if (!jsonScalar(action[field.key], field.low, field.high)) {
+             error = std::string("invalid_camera_hit_punch_") + field.key;
+             return false;
+           }
+         }
+         return true;
+       },
+       [](ActionContext &context, std::string &error) {
+         const auto &action = context.command.action;
+         float strength = action.value("strength", 1.0f);
+         const float duration_s = action.value("duration_s", 0.28f);
+         const float value_scale = action.value("value_scale", 0.0f);
+         if (value_scale > 0.0f) {
+           strength = std::clamp(
+               strength * std::clamp(static_cast<float>(context.command.event.value) * value_scale,
+                                     0.25f, 3.0f),
+               0.01f, 4.0f);
+         }
+         const auto &pt = context.command.event.position;
+         if (context.scene.camera) {
+           const auto &cam = *context.scene.camera;
+           const Vec3 fwd = (cam.lookat - cam.lookfrom).normalize();
+           const Vec3 right = Vec3::cross(fwd, cam.vup).normalize();
+           const Vec3 up = Vec3::cross(right, fwd).normalize();
+           if (!CameraShake::triggerHitPunchFromWorld(
+                   pt[0], pt[1], pt[2], cam.lookfrom.x, cam.lookfrom.y,
+                   cam.lookfrom.z, fwd.x, fwd.y, fwd.z, right.x, right.y,
+                   right.z, up.x, up.y, up.z, strength, duration_s)) {
+             error = "camera_hit_punch_rejected";
+             return false;
+           }
+           return true;
+         }
+         CameraShake::HitPunchParams fallback;
+         fallback.strength = strength;
+         fallback.duration_s = duration_s;
+         if (!CameraShake::triggerHitPunch(fallback)) {
+           error = "camera_hit_punch_rejected";
            return false;
          }
          return true;
@@ -1015,7 +1098,9 @@ void registerCoreGameModule(ModuleRegistry &registry) {
   actions.push_back(
       {"entity.damage", kModule,
        [](nlohmann::json &action, std::string &error) {
-         if (!jsonOnlyKeys(action, {"type", "entity", "amount"}, error)) {
+         if (!jsonOnlyKeys(action,
+                           {"type", "entity", "amount", "region_multipliers"},
+                           error)) {
            return false;
          }
          if (!action.contains("entity") || !action["entity"].is_string() ||
@@ -1024,25 +1109,53 @@ void registerCoreGameModule(ModuleRegistry &registry) {
            error = "entity_damage_requires_entity_and_amount";
            return false;
          }
+         if (action.contains("region_multipliers")) {
+           const auto &rm = action["region_multipliers"];
+           if (!rm.is_object()) {
+             error = "invalid_entity_damage_region_multipliers";
+             return false;
+           }
+           for (const auto &[k, v] : rm.items()) {
+             if ((k != "head" && k != "torso" && k != "arm" && k != "leg") ||
+                 !jsonScalar(v, 0, 20)) {
+               error = "invalid_entity_damage_region_multipliers";
+               return false;
+             }
+           }
+         }
          return true;
        },
        [resolveEntity](ActionContext &context, std::string &error) {
          const auto &a = context.command.action;
          const std::string ent =
              resolveEntity(context, a["entity"].get<std::string>());
+         const auto &source = context.command.event;
+         float amount = a["amount"].get<float>();
+         std::string region;
+         if (source.target == ent) {
+           const Vec3 hit_pt(source.position[0], source.position[1],
+                             source.position[2]);
+           region = PhysicalAnimation::classifyHitRegion(context.scene, ent,
+                                                         hit_pt);
+           if (!region.empty() && a.contains("region_multipliers") &&
+               a["region_multipliers"].contains(region)) {
+             amount *= a["region_multipliers"][region].get<float>();
+           }
+         }
          std::vector<Event> emitted;
-         if (!components().applyDamage(ent, a["amount"].get<float>(),
-                                       context.command.event.time_s, emitted,
+         if (!components().applyDamage(ent, amount, source.time_s, emitted,
                                        error)) {
            return false;
          }
          for (auto &ev : emitted) {
-            // Preserve the point on this entity, never a different rule target's location.
-            const auto& source = context.command.event;
-            if (source.target == ent) {
-                std::copy_n(source.position, 3, ev.position);
-                std::copy_n(source.normal, 3, ev.normal);
-            }
+           // Preserve the point on this entity, never a different rule target's location.
+           if (source.target == ent) {
+             std::copy_n(source.position, 3, ev.position);
+             std::copy_n(source.normal, 3, ev.normal);
+             if (!region.empty() && ev.other.empty()) {
+               ev.other = region;
+             }
+           }
            postEvent(std::move(ev));
          }
          return true;

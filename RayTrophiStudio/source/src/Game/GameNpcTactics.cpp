@@ -19,6 +19,7 @@ constexpr double kManeuverPeriodS = 2.4;
 
 struct TacticalRuntime {
     double hit_until_s = -1e9;
+    double leg_cripple_until_s = -1e9;
     double melee_until_s = -1e9;
     double next_melee_s = -1e9;
     double under_fire_until_s = -1e9;
@@ -58,12 +59,18 @@ void observeNpcTacticsEvent(const Event& event) {
     }
 
     const double now = event.time_s;
-    const float hitHold = poseHoldSeconds(
+    float hitHold = poseHoldSeconds(
         rec->npc_agent, "hit", static_cast<float>(kDefaultHitHoldS));
+    if (event.other == "head") {
+        hitHold *= 1.35f;
+    }
 
     std::lock_guard<std::mutex> lock(g_tactics_mutex);
     TacticalRuntime& rt = g_tactics[event.target];
     rt.hit_until_s = (std::max)(rt.hit_until_s, now + static_cast<double>(hitHold));
+    if (event.other == "leg") {
+        rt.leg_cripple_until_s = (std::max)(rt.leg_cripple_until_s, now + 2.5);
+    }
     rt.under_fire_until_s = now + kUnderFireDurationS;
     rt.strafe_dir = -rt.strafe_dir;
     rt.next_maneuver_s = now + 0.35;
@@ -195,12 +202,13 @@ NpcTacticalDecision evaluateNpcTactics(const std::string& entity_id,
         const Vec3 right(to_target.z * static_cast<float>(rt.strafe_dir),
                          0.0f,
                          -to_target.x * static_cast<float>(rt.strafe_dir));
-        rt.mode = "strafe";
+        const bool crippled = current_time_s < rt.leg_cripple_until_s;
+        rt.mode = crippled ? "limp_strafe" : "strafe";
         out.active = true;
         out.override_move = true;
         out.face_target = true;
         out.desired_move_dir = right;
-        out.speed_scale = 0.65f;
+        out.speed_scale = crippled ? 0.36f : 0.65f;
         out.pose_override = "strafe";
         return out;
     }

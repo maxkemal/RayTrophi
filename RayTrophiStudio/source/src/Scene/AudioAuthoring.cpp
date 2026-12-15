@@ -14,6 +14,8 @@
 #include "Camera.h"
 #include <cmath>
 #include <cstdint>
+#include <string>
+#include <vector>
 #include <stdexcept>
 
 namespace audio {
@@ -60,27 +62,72 @@ nlohmann::json localPosition(UIContext&, const nlohmann::json& emitter,
 
 void syncScene(UIContext& ctx) {
     syncDomainAudioTelemetry(ctx);
+    // A parented emitter follows its parent, so its pose must be refreshed
+    // every tick; nothing else changes without a generation bump. The old
+    // loop took a deep copy of the whole audio document (snapshot(), every
+    // emitter with its generator history) and re-published EVERY emitter's
+    // pose each tick as soon as one emitter was parented: ~250 emitters,
+    // each resolvedPose a linear emitter lookup, 3.3 ms per tick in the
+    // Player (RoadValley 2026-12-15). Now the full pass runs on a generation
+    // change only; between them just the parented emitters are visited, and
+    // only one whose parent matrix moved is re-published.
+    struct Parented {
+        std::string id;
+        nlohmann::json emitter;  // parent, position, direction
+        Matrix4x4 last;
+        bool have_last = false;
+    };
     struct SyncCache {
         const AudioService* service = nullptr;
         std::uint64_t gen = 0;
         bool has_parented = false;
+        std::vector<Parented> parented;
     };
     static SyncCache cache;
     AudioService* service = ctx.scene.audio.get();
     if (!service) {
         return;
     }
-    const std::uint64_t gen = service->generation();
-    if (service == cache.service && gen == cache.gen && !cache.has_parented &&
-        ctx.selection.selected.type != SelectableType::AudioSource) {
+    const std::uint64_t gen = service->documentRevision();
+    const bool selecting = ctx.selection.selected.type == SelectableType::AudioSource;
+    if (service == cache.service && gen == cache.gen && !selecting) {
+        for (auto& p : cache.parented) {
+            Matrix4x4 matrix;
+            const std::string parent = p.emitter.value("parent", std::string());
+            if (rtapi::getObjectWorldTransform(parent, matrix).ok && p.have_last) {
+                bool same = true;
+                for (int r = 0; same && r < 4; ++r)
+                    for (int c = 0; same && c < 4; ++c)
+                        same = matrix.m[r][c] == p.last.m[r][c];
+                if (same) continue;
+            }
+            try {
+                const auto pose = worldPose(ctx, p.emitter);
+                service->resolvedPose(p.id, pose.at("position"), pose.at("direction"), true);
+                p.last = matrix;
+                p.have_last = true;
+            } catch (const std::exception&) {
+                service->resolvedPose(p.id, p.emitter.at("position"), p.emitter.at("direction"), false);
+                p.have_last = false;
+            }
+        }
         return;
     }
     const auto data = service->snapshot();
     bool selectionExists = false;
     bool hasParented = false;
+    std::vector<Parented> parented;
     for (const auto& emitter : data.at("emitters")) {
         if (!emitter.value("parent", std::string()).empty()) {
             hasParented = true;
+            Parented p;
+            p.id = emitter.at("id").get<std::string>();
+            p.emitter = {{"parent", emitter.at("parent")},
+                         {"position", emitter.at("position")},
+                         {"direction", emitter.at("direction")}};
+            if (rtapi::getObjectWorldTransform(emitter.at("parent").get<std::string>(), p.last).ok)
+                p.have_last = true;
+            parented.push_back(std::move(p));
         }
         selectionExists = selectionExists || emitter.at("id") == ctx.selection.selected.audio_source_id;
         try {
@@ -98,6 +145,7 @@ void syncScene(UIContext& ctx) {
     cache.service = service;
     cache.gen = gen;
     cache.has_parented = hasParented;
+    cache.parented = std::move(parented);
 }
 
 namespace {

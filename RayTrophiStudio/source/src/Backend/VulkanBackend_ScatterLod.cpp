@@ -53,15 +53,10 @@ uint64_t VulkanBackendAdapter::rasterCullBindingsSignature() const {
         if (group.transient) continue;
         h = ScatterLod::bindingSignature(h, group.id,
                                          ScatterLod::resolve(group.lod, isFoliage(group)));
-        if (FoliageWindSystem::isRasterGpuWindEnabled() && isFoliage(group)) {
-            const auto w = FoliageWindSystem::effectiveSettings(group.wind_settings);
-            // Quantize to 0.002 so tiny floating noise does not rebind every frame,
-            // while real climate/panel wind edits (e.g. 15 -> 0.8 m/s) update immediately.
-            const uint32_t qStr = static_cast<uint32_t>(std::lround((std::max)(0.0f, w.strength) * 500.0f));
-            const uint32_t qSpd = static_cast<uint32_t>(std::lround((std::max)(0.0f, w.speed) * 500.0f));
-            h = (h ^ qStr) * 1099511628211ull;
-            h = (h ^ qSpd) * 1099511628211ull;
-        }
+        // Wind values are NOT hashed: the wind group table is uploaded every
+        // frame (updateFoliageWindGroups), so a wind edit never rebinds. Only
+        // which groups are wind foliage changes the tables.
+        h = (h ^ (isFoliage(group) ? 2ull : 0ull)) * 1099511628211ull;
     }
     return h;
 }
@@ -198,6 +193,10 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         const std::string key = sourceMeshKey + "::lod" + std::to_string(level);
         m_rasterMeshBBoxes[key] = AABB(lo, hi);
         m_rasterMeshes[key] = std::move(m);
+        // The wind bake reads the thinned geometry once (nearest-vertex
+        // transfer of the owner's skeleton), then drops it.
+        if (isFoliage(group))
+            m_foliageWindLodGeometry[key] = FoliageWindLodGeometry{out.positions, out.indices};
         builtKeys[level - 1] = key;
         previousTris = out.triangles;
 
@@ -262,11 +261,7 @@ void VulkanBackendAdapter::fillScatterLodBinding(const RasterMeshBuffer& owner,
     // usable (cheaper) proxy; rebuildRasterCullBindings decided that.
     b.proxyPx = (b.flags & RasterGpuCull::kFlagHasProxy) ? lod.proxy_px : 0.0f;
     b.cullPx = lod.cull_px;
-    if (FoliageWindSystem::isRasterGpuWindEnabled() && isFoliage(*group)) {
-        const auto w = FoliageWindSystem::effectiveSettings(group->wind_settings);
-        b.windStrength = (std::min)(1.0f, (std::max)(0.0f, w.strength));
-        b.windSpeed = (std::min)(6.0f, (std::max)(0.0f, w.speed));
-    }
+    // windGroup is assigned by buildFoliageWindTables, independent of LOD.
 }
 
 bool VulkanBackendAdapter::uploadMeshletToMegaBuffer(const std::string& key,

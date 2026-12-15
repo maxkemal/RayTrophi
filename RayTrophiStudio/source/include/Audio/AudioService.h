@@ -23,6 +23,11 @@ public:
     nlohmann::json invoke(const std::string& operation, const nlohmann::json& params);
     bool hasPreparedCue(std::string_view id) const noexcept;
     nlohmann::json snapshot() const;
+    // Read-only view of the live document, for per-tick readers that would
+    // otherwise deep-copy everything (snapshot()) to look at one section.
+    // Valid only until the next invoke/restore/clear: do not hold it across
+    // a call that may author the document.
+    const nlohmann::json& document() const;
     void restore(const nlohmann::json& data, const std::filesystem::path& base = {});
     nlohmann::json save(const std::filesystem::path& project) const;
     void clear();
@@ -38,6 +43,11 @@ public:
     void resetThunder();
     void invalidateSignal(const std::string& key);
     std::uint64_t generation() const;
+    // Bumped by every authoring operation (isAuthoring), restore and clear:
+    // "the document may differ from what you last read". generation() only
+    // moves on restore/clear and also keys bakes and history jobs, so per-tick
+    // consumers that cache document content must watch this one instead.
+    std::uint64_t documentRevision() const;
     static bool isAuthoring(const std::string& operation);
     static const std::vector<std::string>& operations();
     static std::vector<std::string> parameters(const std::string& operation);

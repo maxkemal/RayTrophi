@@ -107,9 +107,41 @@ public:
         float    cullPx               = 0.0f;
         // Base index in ChunkBounds[] for 256-instance workgroup chunk culling.
         uint32_t chunkBase            = 0;
-        // GPU compute wind (Faz 2C): 0 = rigid/no GPU wind.
-        float    windStrength         = 0.0f;
-        float    windSpeed            = 0.0f;
+        // GPU wind group (index into setWindGroups' table); kNoSlot = no wind.
+        // Grass reads its strength/speed/direction from the group EVERY frame,
+        // so a wind edit no longer rebuilds (and drains) the bindings.
+        uint32_t windGroup            = kNoSlot;
+        uint32_t windReserved         = 0;
+    };
+
+    // ---- hierarchical foliage wind (foliage_wind.glsl) ---------------------
+    // Per-frame wind group, 3 vec4 (raster_cull.comp windGroups[]).
+    struct WindGroupGPU {
+        float dirX = 1.0f, dirZ = 0.0f;   // horizontal unit direction (world)
+        float strength = 0.0f;            // effective bend strength (load at u = 1)
+        float speed = 0.0f;               // effective sway speed
+        float turbulence = 0.0f;          // gust amount (clamped to 1 on GPU)
+        float waveSize = 50.0f;           // gust field scale, m
+        float pad0 = 0.0f, pad1 = 0.0f;
+        float trunkScale = 1.0f;          // InstanceGroup::WindSettings response scales
+        float branchScale = 1.0f;
+        float leafScale = 1.0f;
+        float frequencyScale = 1.0f;
+    };
+    // Static table header word offsets (foliage_wind.glsl).
+    static constexpr uint32_t kWindStaticHeaderWords = 8;
+    static constexpr uint32_t kWindPlantDescWords = 8;
+    static constexpr uint32_t kPlantStateVec4 = 6;
+    static constexpr uint32_t kMaxWindProbe = 64;
+    struct WindProbeSample {
+        uint32_t plant = 0;
+        float theta[2]{}, omega[2]{};
+        float load = 0, phase = 0;
+        float forceDir[2]{};
+        float lastTime = 0;
+        bool initialized = false;
+        float branchScale = 0, leafScale = 0;
+        float gust = 0, crossGust = 0;
     };
 
     static constexpr uint32_t kNoSlot       = 0xFFFFFFFFu;
@@ -188,6 +220,24 @@ public:
                     const float* windParams4 = nullptr);
 
     void setMeshBindings(const std::vector<MeshBinding>& bindings);
+
+    // Hierarchical wind static tables (plant descriptors, src -> plant,
+    // mesh -> baked records). GPU_ONLY upload; the CALLER must have drained
+    // in-flight frames (the vertex stage reads this buffer through the
+    // material preview set, binding 31). Plant springs restart at equilibrium.
+    bool setWindStatic(const std::vector<uint32_t>& words, uint32_t plantCount);
+    // Per-frame group table (host write into the active slot at flushSlot).
+    void setWindGroups(const std::vector<WindGroupGPU>& groups);
+    // Readback window into the plant state (IPC scatter.wind_probe); the copy
+    // lands in the slot and is read when that slot comes round again.
+    void setWindProbe(uint32_t firstPlant, uint32_t count);
+    bool readWindProbe(std::vector<WindProbeSample>& out) const;
+    uint32_t windPlantCount() const;
+    // For the material preview set (bindings 30/31). They change only inside
+    // setWindStatic / the first ensure(); generation counts those changes.
+    void* windPlantStateBuffer() const;
+    void* windStaticBuffer() const;
+    uint64_t windBufferGeneration() const;
 
     // Instance basina dunya uzayi sinirlayici kure: (cx, cy, cz, radius).
     // ★ radius < 0 => GIZLI instance; shader onu hic gondermez. Eskiden gizli

@@ -701,7 +701,10 @@ bool EntityComponentRegistry::addTag(const std::string &entity_id, const std::st
     }
     auto &rec = entities_[entity_id];
     if (rec.entity_id.empty()) {
+        // A tag can create the entity: per-tick readers key their id caches
+        // on revision(), so a new id must bump it like setEntity does.
         rec.entity_id = entity_id;
+        ++revision_;
     }
     if (std::find(rec.tags.begin(), rec.tags.end(), tag) != rec.tags.end()) {
         return true;
