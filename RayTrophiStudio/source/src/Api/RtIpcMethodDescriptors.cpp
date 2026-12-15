@@ -15122,6 +15122,22 @@ static const MethodDescriptor desc_viewport_set_shading = {
 };
 static const MethodRegistration reg_viewport_set_shading(desc_viewport_set_shading);
 
+static const MethodParam params_viewport_set_shading_profile[] = {
+    {"off", "any", false, "Array of block names to compile out; [] or omitted = production shader", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_viewport_set_shading_profile = {
+    "viewport.set_shading_profile", "viewport",
+    "MEASUREMENT ONLY: compile named blocks out of the raster material shader to read each block's cost",
+    "off = list of block names (viewport.shading_profile 'available'): light_loop, shadows, ambient, normal_map, textures, terrain, weather, ext_lobes, opt_tex, clearcoat, graph, rayfusion_gi. The material pipeline is rebuilt on the next frame with those blocks specialized away (spec constant 13 + forced-off scene feature constants), so the block's cost reads as the main_pass delta in viewport.frame_timings: reset_frame_timings after shading_profile reports applied=true. The image is INTENTIONALLY WRONG while any block is off (e.g. light_loop = no direct light, ambient = no IBL); off=[] restores the production shader. Process-wide, never saved with the project. Unknown names fail the whole call. Does not touch the depth prepass or shadow atlas passes: 'shadows' removes only the shadow LOOKUP in the main pass.",
+    "render", "Render", false, "any",
+    "viewport|set|shading|profile|performance|measure",
+    "viewport.shading_profile|viewport.frame_timings|viewport.reset_frame_timings",
+    nullptr, nullptr, "viewport.shading_profile", nullptr,
+    params_viewport_set_shading_profile, 1,
+    true
+};
+static const MethodRegistration reg_viewport_set_shading_profile(desc_viewport_set_shading_profile);
+
 static const MethodParam params_viewport_set_shadow_cascades[] = {
     {"distance_m", "float", false, "", nullptr, nullptr, "number", false},
     {"far_update_interval", "int", false, "", nullptr, nullptr, "number", false},
@@ -15203,6 +15219,19 @@ static const MethodDescriptor desc_viewport_shading = {
     true
 };
 static const MethodRegistration reg_viewport_shading(desc_viewport_shading);
+
+static const MethodDescriptor desc_viewport_shading_profile = {
+    "viewport.shading_profile", "viewport",
+    "Report the raster material shader's measurement profile: blocks off, accepted names, applied",
+    nullptr,
+    "render", "Render", false, "off[], available[], applied (true once the material pipeline was rebuilt with the request)",
+    "viewport|shading|profile|performance|measure",
+    "viewport.set_shading_profile|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_viewport_shading_profile(desc_viewport_shading_profile);
 
 static const MethodDescriptor desc_viewport_shadow_cascades = {
     "viewport.shadow_cascades", "viewport",

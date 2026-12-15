@@ -62,6 +62,7 @@
 #include "Api/RtApiRender.h"
 #include "Backend/CloudShaderReload.h"
 #include "Viewport/RayFusionViewportPasses.h"
+#include "Viewport/MaterialPreviewProfile.h"
 
 // The interactive raster viewport. Owned by the UI layer; declared there as a
 // file-local extern, so it is re-declared rather than pulled from a header.
@@ -718,6 +719,38 @@ Result setRasterDepthPrepass(bool enabled) {
         SCENE_LOG_INFO("[Viewport] Derinlik on gecisi ACIK.");
     }
     return Result::success();
+}
+
+Result setShadingProfile(const std::vector<std::string>& off) {
+    uint32_t shaderOff = 0u, specOff = 0u;
+    for (const std::string& name : off) {
+        bool known = false;
+        for (const auto& block : MaterialPreviewProfile::kBlocks) {
+            if (name != block.name) continue;
+            (block.spec ? specOff : shaderOff) |= block.bit;
+            known = true;
+        }
+        if (!known)
+            return Result::fail("unknown shading profile block: " + name +
+                                " (see viewport.shading_profile available)");
+    }
+    MaterialPreviewProfile::set(shaderOff, specOff);
+    SCENE_LOG_INFO("[Viewport] Shading profile shader_off=" + std::to_string(shaderOff) +
+                   " spec_off=" + std::to_string(specOff) +
+                   (shaderOff | specOff ? " (MEASUREMENT: image is intentionally wrong)" : " (production)"));
+    return Result::success();
+}
+
+ShadingProfileState shadingProfile() {
+    ShadingProfileState state;
+    const uint32_t shaderOff = MaterialPreviewProfile::shaderOff();
+    const uint32_t specOff = MaterialPreviewProfile::specOff();
+    for (const auto& block : MaterialPreviewProfile::kBlocks) {
+        state.available.emplace_back(block.name);
+        if ((block.spec ? specOff : shaderOff) & block.bit) state.off.emplace_back(block.name);
+    }
+    state.applied = MaterialPreviewProfile::appliedKey() == MaterialPreviewProfile::currentKey();
+    return state;
 }
 
 bool rasterDepthPrepass() {

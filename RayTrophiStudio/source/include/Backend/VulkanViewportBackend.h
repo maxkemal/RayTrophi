@@ -117,7 +117,7 @@ public:
                                                      kMpSpecRayFusionGi | kMpSpecOptTex |
                                                      kMpSpecClearcoat | kMpSpecPaintCanvas |
                                                      kMpSpecClearcoatIrid;
-    static constexpr uint32_t kMpSpecCount         = 13; // 0..9 bool, 10 uint texPages, 11..12 bool
+    static constexpr uint32_t kMpSpecCount         = 14; // 0..9 bool, 10 uint texPages, 11..12 bool, 13 uint profile
     struct MaterialPreviewSpecStorage {
         VkSpecializationMapEntry entries[kMpSpecCount]{};
         uint32_t values[kMpSpecCount]{};

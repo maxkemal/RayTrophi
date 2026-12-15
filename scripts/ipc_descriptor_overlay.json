@@ -7030,6 +7030,24 @@
     "summary": "Turn the alpha-tested depth prepass in the raster viewport on or off",
     "notes": "ON by default. The prepass does two jobs: early-Z rejects hidden fragments before the 1562-line scene shader runs, and it writes the per-pixel depth a ray-traced shadow pass needs as its ray origin. Measured motivation on a forest scene: fusion 427.6 ms/frame vs solid 17.5 ms at 2.6x MORE triangles, i.e. ~98% of the frame was fragment shading times 18.4 triangles per pixel. Switchable on purpose - a fix that cannot be turned off kills the measurement that would judge it. Read viewport.frame_telemetry depth_prepass for what ACTUALLY ran; the lever is only the request."
   },
+  "viewport.set_shading_profile": {
+    "summary": "MEASUREMENT ONLY: compile named blocks out of the raster material shader to read each block's cost",
+    "notes": "off = list of block names (viewport.shading_profile 'available'): light_loop, shadows, ambient, normal_map, textures, terrain, weather, ext_lobes, opt_tex, clearcoat, graph, rayfusion_gi. The material pipeline is rebuilt on the next frame with those blocks specialized away (spec constant 13 + forced-off scene feature constants), so the block's cost reads as the main_pass delta in viewport.frame_timings: reset_frame_timings after shading_profile reports applied=true. The image is INTENTIONALLY WRONG while any block is off (e.g. light_loop = no direct light, ambient = no IBL); off=[] restores the production shader. Process-wide, never saved with the project. Unknown names fail the whole call. Does not touch the depth prepass or shadow atlas passes: 'shadows' removes only the shadow LOOKUP in the main pass.",
+    "tags": "viewport|shading|performance|measure|profile",
+    "related": "viewport.shading_profile|viewport.frame_timings|viewport.reset_frame_timings",
+    "verify_with": "viewport.shading_profile",
+    "params": {
+      "off": {
+        "description": "Array of block names to compile out; [] or omitted = production shader"
+      }
+    }
+  },
+  "viewport.shading_profile": {
+    "summary": "Report the raster material shader's measurement profile: blocks off, accepted names, applied",
+    "returns": "off[], available[], applied (true once the material pipeline was rebuilt with the request)",
+    "tags": "viewport|shading|performance|measure|profile",
+    "related": "viewport.set_shading_profile|viewport.frame_timings"
+  },
   "viewport.set_rt_shadow": {
     "summary": "Turn the screen-space RT shadow mask pass on or off",
     "notes": "OFF by default; turn it on wherever ray query is supported. The mask is consumed by the raster MESH shader (rtPreviewShadow returns the screen visibility for the covered light), and the cascade views for that light are then NOT drawn at all - read 'cascades_replaced' from viewport.rt_shadow to confirm the handoff happened. Exactly ONE light is covered: the first visible directional light, else the Nishita world sun. Point, spot and area lights keep their cascades, which is why they look identical with this on and off. WHAT IS GIVEN UP: fragments the screen mask declines - impostors, transparent replay, and any fragment whose depth does not match the prepass - lose that light's shadow instead of falling back to the atlas. WHEN NOTHING IS SAVED: with volumes in the scene the cascades stay up, because the SDF surface shader, the volume shader and the deep transmittance atlas read the atlas and have no screen mask. Motivation: the cascade shadow term measured 113 ms/frame, while a ray budget on this scene's own TLAS gave >=334 Mrays/s - about 5 ms for one ray per pixel at 1680x945. In a foliage scene the cascade cost is dominated by the alpha pipeline: one opacity texture fetch and discard per leaf fragment, per cascade. Requires a depth prepass and turns one on."

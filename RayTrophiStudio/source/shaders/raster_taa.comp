@@ -376,10 +376,11 @@ void main() {
     // Near content keeps its own detail: the 3x3 pre-blur that calms
     // sub-pixel shimmer at distance erased needles and thin leaves within a
     // few metres. depthGap = 1 - depth with the 0.01 m raster near plane:
-    // full detail within 10 m, the old blur again past 25 m.
+    // no pre-blur within 10 m, 0.18 past 25 m. It was 0.45 while viewport
+    // textures had no mips; with mips it only crushed real highlights.
     float nearDetail = smoothstep(0.0004, 0.001, depthGap);
     current = mix(current, max(yCoCgToRgb(sum / 9.0), vec3(0.0)),
-                  mix(0.45, 0.12, nearDetail) * fine);
+                  mix(0.18, 0.0, nearDetail) * fine);
     float stableEdge = still * smoothstep(0.20, 0.65, contrast);
     float blend = mix(pc.blend, min(pc.blend, 1.0 / 16.0), stableEdge);
     blend = mix(blend, min(blend, 1.0 / 24.0), fine);
@@ -422,8 +423,13 @@ void main() {
     float reactive = smoothstep(0.01, 0.1, mismatch);
     blend = max(blend, mix(0.20, 0.55, reactive) * objectWeight);
     blend = max(blend, 0.62 * boundary);
+    // Swaying near foliage moves only a fraction of a pixel per frame, below
+    // objectWeight's ramp, so it accumulated ~16-24 frames of slightly
+    // misregistered history: dry grass blades read soft. Within 10 m keep
+    // roughly the last 4-5 frames once the surface moves relative to the camera.
+    blend = max(blend, 0.22 * nearDetail * smoothstep(0.02, 0.25, relativeSpeed));
     current = mix(current, max(yCoCgToRgb(sum / 9.0), vec3(0.0)),
-        mix(0.34, 0.10, nearDetail) * max(objectWeight, boundary) *
+        mix(0.15, 0.0, nearDetail) * max(objectWeight, boundary) *
         smoothstep(0.12, 0.55, contrast));
 
     // Keep the original Karis weights even when restoring a bright tip.

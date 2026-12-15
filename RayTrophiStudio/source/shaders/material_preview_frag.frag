@@ -50,6 +50,17 @@ layout(constant_id = 11) const bool RT_SPEC_PAINT_CANVAS  = true;
 // Clearcoat thin-film iridescence tint. Off when no clearcoated material sets
 // clearcoat_iridescence > 0.001.
 layout(constant_id = 12) const bool RT_SPEC_CLEARCOAT_IRID = true;
+// Shading cost profile (measurement only, viewport.set_shading_profile): each
+// set bit REMOVES one block so its GPU time can be read as a main_pass delta.
+// 0 = production shader. The image is intentionally wrong while a bit is set.
+// Host mirror: include/Viewport/MaterialPreviewProfile.h (kMpProf*).
+layout(constant_id = 13) const uint RT_SPEC_PROFILE_OFF = 0u;
+const uint MP_PROF_NORMAL_MAP = 1u;   // tangent-space normal map fetch + apply
+const uint MP_PROF_TEXTURES   = 2u;   // albedo + roughness texture fetches
+const uint MP_PROF_LIGHT_LOOP = 4u;   // whole scene/rig direct light loop
+const uint MP_PROF_SHADOWS    = 8u;   // shadow atlas / RT / capsule visibility
+const uint MP_PROF_AMBIENT    = 16u;  // IBL irradiance + prefiltered specular
+bool mpProfileOff(uint bit) { return (RT_SPEC_PROFILE_OFF & bit) != 0u; }
 #include "procedural_detail.glsl"
 #include "SurfaceFinishDetail.glsl"
 #include "pbr_texture_policy.glsl"
@@ -1189,7 +1200,7 @@ void main() {
         albedo = terrainAlbedo;
     } else {
         uint albedoTex = mat.albedo_tex;
-        if (validTexture(albedoTex)) {
+        if (validTexture(albedoTex) && !mpProfileOff(MP_PROF_TEXTURES)) {
             mediump vec4 texAlbedo = sampleMaterialTextureGrad(albedoTex, uv, uvDx, uvDy);
             if (RT_SPEC_PAINT_CANVAS && paintCanvas) {
                 uint paintBaseTex = mat.paint_base_tex;
@@ -1220,7 +1231,7 @@ void main() {
     // ── Normal map ──
     if (!(RT_SPEC_TERRAIN && terrainOverridden)) {
         uint normalTex = mat.normal_tex;
-        if (validTexture(normalTex)) {
+        if (validTexture(normalTex) && !mpProfileOff(MP_PROF_NORMAL_MAP)) {
             mediump vec3 nmSample = sampleMaterialTextureGrad(normalTex, uv, uvDx, uvDy).rgb;
             float nStr = mat.normal_strength;
             float strength = (nStr > 0.0) ? nStr : 1.0;
@@ -1234,7 +1245,7 @@ void main() {
         roughness = clamp(terrainRoughness, 0.04, 1.0);
     } else {
         uint roughTex = mat.roughness_tex;
-        if (validTexture(roughTex)) {
+        if (validTexture(roughTex) && !mpProfileOff(MP_PROF_TEXTURES)) {
             roughness = samplePackedRoughness(
                 sampleMaterialTextureGrad(roughTex, uv, uvDx, uvDy), 0.04, matFlags);
         } else {
@@ -1580,6 +1591,7 @@ void main() {
     // Clustered culling: lights whose box cannot reach this fragment's cluster
     // are skipped before any light data is fetched.
     uint clusterMask = (lightingPreset == 3u) ? previewClusterLightMask(vWorldPos) : 0xffffffffu;
+    if (mpProfileOff(MP_PROF_LIGHT_LOOP)) lightLoopCount = 0;
     for (int i = 0; i < lightLoopCount; ++i) {
         if ((clusterMask & (1u << uint(i))) == 0u) continue;
         mediump vec3 L;
@@ -1594,7 +1606,8 @@ void main() {
             // (SSS wrap / translucency) is compiled in: skip its shadow lookup.
             if (!RT_SPEC_EXT_LOBES && dot(N, L) <= (powder ? -0.32 : 0.0)) continue;
             relevanceBits |= (1u << uint(i));
-            radiance *= evaluatePreviewShadow(uint(i), vWorldPos, N, L, lightPos);
+            if (!mpProfileOff(MP_PROF_SHADOWS))
+                radiance *= evaluatePreviewShadow(uint(i), vWorldPos, N, L, lightPos);
         } else {
             L        = previewRigDir(lightingPreset, i);
             radiance = previewRigColor(lightingPreset, i) * previewRigIntensity(lightingPreset, i);
@@ -1712,7 +1725,7 @@ void main() {
     mediump vec3 ambient = vec3(0.0);
     mediump vec3 envSpecular = vec3(0.0);
     mediump vec3 rfEnvSpecularWeight = vec3(0.0);
-    if (lightingPreset == 3u) {
+    if (lightingPreset == 3u && !mpProfileOff(MP_PROF_AMBIENT)) {
         mediump vec3 R = reflect(-V, N);
         if (!RT_SPEC_FALLBACK_SKY || (sceneFlags & 32u) != 0u) {
             mediump float intensity = worldMode == 1u ? max(worldParams.y, 0.0) : 1.0;

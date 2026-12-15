@@ -14669,13 +14669,12 @@ int64_t VulkanBackendAdapter::uploadTexture2D(const void* data, uint32_t width, 
     if (canGenerateMips) {
         const uint32_t fullMips = calcMipLevels(width, height);
         const uint64_t dedicatedVRAM = m_device->getCapabilities().dedicatedVRAM;
-        if (isViewportTextureOwner(sceneTextureOwnerScope())) {
-            // Material Preview must prioritize stable paint/opacity masks. Camera
-            // movement changes implicit LOD; for layered masks that can expose
-            // lower mip levels that do not match the freshly composited base level.
-            // Keep the viewport preview on mip 0 and let render backends use mips.
-            mipLevels = 1;
-        } else if (m_sceneTextureManager && dedicatedVRAM > 0) {
+        // The raster viewport (and the Player) gets the full chain too. It was
+        // held at mip 0 for painted masks, but updateTexture2DInPlace and
+        // updateTexture2DRegion now rebuild the chain from mip 0 after each
+        // stroke. Without mips every distant albedo/normal texel aliased into
+        // single-pixel speckle that only TAA could hide (RoadValley, 2026-12-15).
+        if (m_sceneTextureManager && dedicatedVRAM > 0) {
             const float pressure = static_cast<float>(m_sceneTextureManager->totalResidentTextureBytes())
                                  / static_cast<float>(dedicatedVRAM);
             if (pressure < 0.50f) {

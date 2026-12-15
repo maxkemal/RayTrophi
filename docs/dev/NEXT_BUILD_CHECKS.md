@@ -1,16 +1,128 @@
 # Sıradaki derleme kontrolleri
 
+## Alçak güneşte zemin şeritleri — eğime bağlı güneş gölge sapması — 2026-12-15 (YALNIZ SHADER, Player yeniden açılınca)
+
+Belirti (RoadValley, saat ~17.3, güneş ~11°): bozuk lamba (`ss_valley_pole_2`) sönünce kar zemininde
+düzenli şeritler. Lamba şeritleri ÜRETMİYOR, yanınca ÖRTÜYORDU. Güneş gölgesi kapalıyken şeritler yok
+→ zeminin kendini gölgelemesi (acne): sabit ~6 cm derinlik sapması bu açıda yetmiyor.
+Değişiklik: `material_preview_shadow_data.glsl::sunCascadeVisibility` — kademenin dünya texeli cinsinden
+normal ofseti (x sinθ) + eğim derinlik sapması (x tanθ, en çok 4). Dağıtılan spv (+vk11):
+material_preview_frag, _sphere_frag, _covered, _sdf_surface, _volume.
+★★ SONUÇ (Player yeniden açıldı): şeritler SÜRÜYOR. shading profile shadows=off → yok, rayfusion_gi=off → var;
+yani kaynak kademe gölgesi ama acne DEĞİL. Aday: güneş ~11°de uzak sırtın gölge sınırı düz zemini
+sıyırıyor; sırt siluetinin texel basamakları zemine şerit olarak uzanıyor. Açık.
+★★★ GÜNCEL (dik güneş, bulutlu, kuru zemin): şeritler EKRANDA YATAY, her lamba geçişinde (açılış ve
+kapanış) ~2 karede tepe, ~8 karede sönüm — güneş gölgesi KAPALIYKEN DE aynı. Yani güneş gölgesi
+DEĞİL; 8 kare = 0,125 zamansal karışım. FSR kapalı; TAA zaten her kare sürekli kipte. Aday: aralıklı
+(interleave) çalışan bulut/atmosfer sahne katmanının geçmişi her ışık değişiminde (setLights →
+resetAccumulation) sıfırlanıyor. Eğim sapması değişikliği bu hatayla İLGİSİZ çıktı. ★ Malzeme shader'ı canlı yeniden
+yüklenmiyor — Player'ı yeniden aç.
+
+1. Aynı yerde (kamera ~28, 1.4, 40; akşam güneşi) lamba sönükken zemin şeritsiz.
+2. Ağaç/direk gölgeleri zemine hâlâ değiyor. Kopuksa normal ofset fazla.
+3. ★ Sinsi: öğlen güneşinde fark OLMAMALI. Öğlen gölgeleri incelip kaybolduysa texelWorld hesabı yanlış
+   (atlasRect.z'nin uv genişliği olduğu varsayımı).
+
+
+## Yağmur şiddetine bağlı damla menzili — 2026-12-15 (YALNIZ SHADER, CANLI, ÖLÇÜLEMEDİ)
+
+`cloud_common.glsl::cloudNearPrecipRange()`: yağmur/çiselemede menzil = near_range_m x
+mix(0.3, 1, smoothstep(1, 8 mm/sa, kameradaki şiddet)), en az 2 m; kar tam menzil. Damla
+alanı VE perde başlangıcı aynı fonksiyondan okur, aradaki metreler perdeye geçer.
+Gerekçe: damla ızgarası şiddetten bağımsız ~4 ms (1080p) ödüyordu; hafif yağmurda görünmüyor.
+Dağıtılan spv: cloud_scene, cloud_raster, cloud_sample (+vk11), raygen. ★ cloud_callable,
+hair_closesthit, miss, volume_closesthit spv'leri bu değişiklikten ÖNCE de kaynaktan eskiydi;
+dokunulmadı — RT yolunda bir sonraki toplu shader derlemesinde gelir.
+
+1. Kamera hafif yağmurun (<2 mm/sa) altındayken damla katmanı maliyeti ~4 ms'den belirgin
+   düşmeli (A/B: near_rain açık/kapalı farkı). Şiddetli yağmurda (>8) fark olmamalı.
+2. Hafif yağmurda 2–3 m sonrası tek damla çizgileri yerine perde sisi; sınırda "duvar" yok.
+3. ★ Sinsi: kar/karla karışık yağışta menzil KISALMAMALI (form id kontrolü). Kar alanı
+   kısaldıysa form id okunuşu yanlış (state[0].y).
+
+
+## cloud_scene yarım çözünürlük + derinliğe duyarlı paylaşım — 2026-12-15 (YALNIZ SHADER, CANLI)
+
+`cloud_scene.comp`: her 2x2 bloğun sol üst pikseli çapa, çapalar grup içi paylaşımlı
+bellekte; diğer pikseller kendi/sağ/alt/çapraz çapadan mesafesi en yakın olanı seçip
+geçirgenliği kendi mesafesine ölçekler; %25'ten uzak (siluet) ise kendisi hesaplar.
+C++ değişmedi. `viewport.reload_shaders` ile aynı oturumda A/B (kalabalık RoadValley,
+1080p, fırtına): cloud_scene 15,85/13,59 → 11,44/11,90 ms. Tolerans sonsuz (salt çapa)
+8,19 ms = bu yolun tabanı; kalan ~3,5 ms siluet pikselleri.
+Ayrıca `material_preview_frag.spv` vulkan1.2 ile yeniden derlendi (betikteki regex; önceki
+partide yanlışlıkla 1.3 verilmişti).
+
+1. Yağmurlu sahnede yol/arazi üstündeki sis/perde blok blok değil, düz görünmeli.
+   2x2 blok deseni = çapa seçimi yanlış (sAnchorDistance indeksi).
+2. Ağaç silueti ile arkasındaki uzak dağ arasında hale/ışıma OLMAMALI. Varsa tolerans
+   (CLOUD_SCENE_REUSE_TOLERANCE 0.25) siluetten geçiriyor; 0.1'e indir.
+3. ★ Sinsi: şimşek anında paylaşım kapalı (her piksel hesaplar) — flaş karelerinde
+   kısa süreli kare düşüşü bu yüzden; hata değil.
+
+
+## Ana geçiş gölgelendirme profili (viewport.set_shading_profile) — 2026-12-15
+
+Kalabalık RoadValley 1080p: main_pass 13,6 ms. Ne LOD (proxy 32 px dahil) ne ışık
+(three_point −1,5 ms) açıkladı; yük malzeme shader'ının içinde. Ölçüm için shader'a
+spec sabiti 13 (`RT_SPEC_PROFILE_OFF`) + mevcut sahne özellik sabitlerini zorla kapatma
+eklendi. Dosyalar: `material_preview_frag.frag` (+ .spv, covered, sphere, vk11),
+`include/Viewport/MaterialPreviewProfile.h` (YENİ, yalnız header),
+`MaterialPreviewCoverage.cpp`, `VulkanViewportBackend.h` (**kMpSpecCount 13→14 —
+struct düzeni değişti, eski .obj riski: SnowPatch/VulkanViewportBackend/Coverage aynı
+derlemede**), `RtApiViewport.{h,cpp}`, `RtIpc.cpp`, `RtPython.cpp`, `RtPlayerIpcPolicy.h`,
+overlay + üretilmiş descriptor.
+
+1. **Player açılışı normal görünmeli.** Profil varsayılanı 0 = üretim shader'ı. Açılışta
+   ek bir `[MaterialSpec] rebuilt` satırı OLMAMALI (applied başlangıcı 0). Görüntü farklıysa
+   spec 13 yanlış okunuyor (entries[13] boyutu/offset).
+2. `viewport.shading_profile` → `available` 12 ad, `off` [], `applied` true.
+   Reddediliyorsa Player politika listesi (`RtPlayerIpcPolicy.h`) eksik.
+3. `viewport.set_shading_profile off=['light_loop']` → bir kare içinde görüntü
+   doğrudan ışıksız (yalnız ambient), log'da `rebuilt`, `applied` true. Sonra `off=[]` →
+   görüntü birebir geri döner.
+4. Ölçüm: `python scripts/test/measure_shading_profile.py --player` — her blok için
+   main_pass farkı. Toplam "fark"ların main_pass'i aşması normal (bloklar örtüşür).
+5. ★ **Sinsi başarısızlık:** bir bloğu kapatınca main_pass HİÇ değişmiyor ve görüntü de
+   değişmiyorsa pipeline yeniden kurulmamıştır (`applied` false kalır veya
+   `m_mpSpecFailed` — log'da `[MaterialSpec] Pipeline state not capturable`). Görüntü
+   değişip süre değişmiyorsa o blok gerçekten ucuzdur; ikisini karıştırma.
+6. Betik bitince `viewport.shading_profile` off=[] olmalı; kalırsa sahne yanlış
+   aydınlanmış görünür ama hata vermez (profil kaydedilmez, Player yeniden açılınca sıfırlanır).
+
+
+## ★★★ Raster/Player dokuları MİPSİZDİ → benekli yüzey, TAA'ya mahkûm (2026-12-15, yalnız `VulkanBackend.cpp`)
+
+Bulgu (TAA kapalı, RoadValley, IPC ekran görüntüsü):
+- Yolda ve karlı yamaçta dünyaya sabit tek piksellik koyu benekler vardı: 600x260'lık yol alanında ~3400 piksel. Benekler kareden kareye %97 aynı yerde kaldı.
+- Ot gölgesi, ot kümesi gizleme, depth prepass ve kalite modu benek sayısını DEĞİŞTİRMEDİ.
+- Kök sebep: `uploadTexture2D`, `VulkanViewportBackend` sahibi için `mipLevels = 1` yapıyordu. Yani raster görüntünün bütün albedo ve normal dokuları uzakta mip 0'dan okunuyordu.
+- Gerekçe boyanan maskelerdi, ama yerinde ve bölge güncellemeleri artık mip zincirini yeniden üretiyor.
+
+Değişiklik: viewport sahibi de tam mip zinciri alıyor (VRAM baskısı kademesi aynı). Mip > 1 olunca anizotropik filtre de kendiliğinden açılıyor.
+
+✔ 2026-12-15 kullanıcı gözle doğruladı: benekler gitti. `resident_vram_mb` 3190'da kaldı; bu sayaç mip'leri saymıyor, VRAM artışını ölçmez. Ölçüm (TAA kapalı, sürekli mod): GPU karesi 7,80 ms (p95 8,77): main_pass 5,13, depth_prepass 1,42, shadow_atlas 0,80. Player sürecinin GPU belleği (Windows sayacı, ayrılmış) 3842 MB / 12288 MB. Mipsiz eski exe ile A/B yapılmadı.
+
+Sırayla bak:
+1. TAA KAPALI iken yol, kar ve iç mekân duvarında benek kayboldu mu? Kaybolmadıysa: exe eski ya da doku önbelleği eski oturumdan.
+2. `viewport.texture_streaming_status` → `resident_vram_mb` yaklaşık 3190 → ~4250 (+%33) beklenir. Çok daha fazlaysa VRAM baskısı kademesine bak.
+3. Boyama odası: fırça darbesi uzaktan bakınca da görünüyor mu? Görünmüyorsa: bir boyama yolu mip zincirini yeniden üretmiyor.
+4. ★ Sinsi olan: geç yüklenen dokular VRAM baskısı yüzünden 4 mip'e kırpılabilir. Uzakta yine hafif benek görünür ve yarım düzelme sanılır.
+
+---
+
 ## ★★ TAA yakın detay: Catmull-Rom geçmiş + yakında hafif ön bulanıklık (2026-12-15, yalnız `raster_taa.comp`)
 
 Değişiklik (C++ yok, shader derlendi):
 - Geçmiş okuması bilinear yerine 5 dokunuşlu Catmull-Rom. Sallanan yakın yaprak her kare yeniden süzülüp yumuşamıyor.
-- 3x3 ön bulanıklık 10 m içinde 0.45 → 0.12, hareketli kenarda 0.34 → 0.10; 25 m ötesi eskisi gibi.
+- 3x3 ön bulanıklık 10 m içinde KAPALI (0.45 → 0, hareketli kenarda 0.34 → 0); 10–25 m kademeli, 25 m ötesi eskisi gibi.
+- Uzak (25 m+) ön bulanıklık 0.45 → 0.18, hareketli kenar 0.34 → 0.15: mip'ler gelince yalnız gerçek parıltıları eziyordu. Bozuksa: uzak yamaçta piksel kaynaması geri gelir.
+- 10 m içinde kameraya göre hareket eden (sallanan) piksellerde blend tabanı 0.22: geçmiş ~4–5 kare. Kuru ot sallanırken yumuşamasın diye. Bedeli: sallanan yakın otta biraz daha alias/pırıltı; durgun içerik etkilenmez.
 - Karışık gök (mixedSky) tutma yolu bilinear kopyayı kullanmaya devam ediyor (HDR gökte aşmayı önlemek için).
 
 Sırayla bak:
 1. Yakın köknar iğneleri/ince otlar TAA açıkken TAA kapalıya yakın keskin mi? Bozuksa: değişiklik yüklenmemiş (Player yeniden başlatılmadı).
 2. Gökyüzü önünde ince dal kenarında parlak/koyu hale (halo) var mı? Varsa: Catmull-Rom aşması kırpılmıyor.
-3. ★ Sinsi olan: durgun kamerada yakın yapraklarda ince 'kaynama' (piksel pırıltısı) geri gelmesi. Keskin görünür, ilk bakışta iyileşme sanılır. Varsa 0.12 katsayısını yükselt.
+3. ★ Sinsi olan: durgun kamerada yakın yapraklarda ince 'kaynama' (piksel pırıltısı) geri gelmesi. Keskin görünür, ilk bakışta iyileşme sanılır. Varsa yakın katsayıyı 0 → 0.12'ye geri al (önceki onaylı değer).
 
 ---
 

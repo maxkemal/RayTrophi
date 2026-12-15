@@ -7242,6 +7242,32 @@ json dispatchMethod(const std::string& method, const json& params) {
             return rtapi::setRasterDepthPrepass(enabled);
         });
     }
+    if (method == "viewport.set_shading_profile") {
+        std::vector<std::string> off;
+        const auto it = params.find("off");
+        if (it != params.end()) {
+            if (!it->is_array())
+                throw std::invalid_argument("'off' must be an array of block names");
+            for (const auto& entry : *it) {
+                if (!entry.is_string())
+                    throw std::invalid_argument("'off' entries must be strings");
+                off.push_back(entry.get<std::string>());
+            }
+        }
+        return enqueueResult([off](UIContext&) {
+            return rtapi::setShadingProfile(off);
+        });
+    }
+    if (method == "viewport.shading_profile") {
+        return enqueueQuery([](UIContext&) {
+            const rtapi::ShadingProfileState state = rtapi::shadingProfile();
+            json out;
+            out["off"] = state.off;
+            out["available"] = state.available;
+            out["applied"] = state.applied;
+            return out;
+        });
+    }
     if (method == "viewport.raster_depth_prepass") {
         return enqueueQuery([](UIContext&) {
             return rasterDepthPrepassDictionary<json>();

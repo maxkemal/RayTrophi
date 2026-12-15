@@ -85,6 +85,9 @@ inline bool supportsMethod(const std::string &method) {
          // (workshop measured 13.4 ms without, 6.3 ms with).
          method == "viewport.raster_depth_prepass" ||
          method == "viewport.set_raster_depth_prepass" ||
+         // Material shader cost profile (measurement only, not saved).
+         method == "viewport.shading_profile" ||
+         method == "viewport.set_shading_profile" ||
          method == "viewport.hiz_occlusion" ||
          method == "viewport.shadow_cascades" ||
          method == "viewport.set_shadow_cascades" ||

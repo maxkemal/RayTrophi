@@ -193,6 +193,17 @@ Result setRasterGpuInstancing(bool enabled);
 // ve RT golge isininin cikis noktasi olan derinligi uretir.
 Result setRasterDepthPrepass(bool enabled);
 bool rasterDepthPrepass();
+// Shading cost profile of the raster material shader (measurement only):
+// every named block is compiled out so its cost reads as a main_pass delta in
+// viewport.frame_timings. Empty list = production shader. Not saved; the image
+// is knowingly wrong while any block is off. Unknown names fail the call.
+Result setShadingProfile(const std::vector<std::string>& off);
+struct ShadingProfileState {
+    std::vector<std::string> off;        // blocks currently requested off
+    std::vector<std::string> available;  // every accepted block name
+    bool applied = false;                // material pipeline built with this request
+};
+ShadingProfileState shadingProfile();
 // Hi-Z occlusion culling (previous frame conservative max-depth pyramid).
 Result setRasterHiZOcclusion(bool enabled);
 bool rasterHiZOcclusion();

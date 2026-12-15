@@ -7977,6 +7977,24 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         requireResult(rtapi::resetRasterTimings());
     }, "Clear the per-pass timing window before a measured run.");
 
+    viewport.def("set_shading_profile", [](const std::vector<std::string>& off) {
+        requireResult(rtapi::setShadingProfile(off));
+    }, py::arg("off") = std::vector<std::string>{},
+       "Measurement only: compile the named blocks out of the raster material "
+       "shader (light_loop, shadows, ambient, normal_map, textures, terrain, "
+       "weather, ext_lobes, opt_tex, clearcoat, graph, rayfusion_gi) so each "
+       "block's cost reads as a main_pass delta in frame_timings. [] restores "
+       "the production shader. The image is intentionally wrong meanwhile.");
+    viewport.def("shading_profile", []() {
+        const rtapi::ShadingProfileState state = rtapi::shadingProfile();
+        py::dict d;
+        d["off"] = state.off;
+        d["available"] = state.available;
+        d["applied"] = state.applied;
+        return d;
+    }, "Requested-off shading blocks, accepted names, and whether the material "
+       "pipeline has been rebuilt with that request (applied).");
+
     viewport.def("set_raster_depth_prepass", [](bool enabled) {
         requireResult(rtapi::setRasterDepthPrepass(enabled));
     }, py::arg("enabled"),
