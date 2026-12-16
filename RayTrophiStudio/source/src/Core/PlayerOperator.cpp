@@ -9,6 +9,8 @@
 #include "Game/GameModule.h"
 #include "Core/RuntimeProjectHost.h"
 #include "Game/GameFlow.h"
+#include "Game/GameStateMachine.h"
+#include "Game/HudCanvas.h"
 #include "Api/RtApiPlayerOperator.h"
 #include "UI/PlayerOperatorUI.h"
 #include "Api/RtApiWorld.h"
@@ -340,6 +342,8 @@ struct State {
     std::future<ScanResult> scanning;
     PlayerCamera camera;
     std::string pending_open;
+    std::string active_async_open_path;
+    std::optional<Game::SceneLoadRequest> active_scene_request;
     bool close_console_on_open = false; // set by library.open: the pick starts play
     std::string current_project;
     std::string error;
@@ -1229,6 +1233,30 @@ void tickPlayerOperator() {
         s.smart_tick = 0;
         applySmartRender(s, false);
     }
+    const auto finishOpen = [&](const std::string &path, const rtapi::Result &loaded,
+                                std::optional<Game::SceneLoadRequest> &req) {
+        if (req) {
+            Game::finishSceneLoad(*req, loaded.ok);
+            req.reset();
+        }
+        const bool close_console = std::exchange(s.close_console_on_open, false);
+        if (loaded.ok) {
+            s.current_project = pathKey(projectPathFromUtf8(path));
+            if (close_console) {
+                closePlayerOperator();
+            }
+        } else {
+            s.error = loaded.error;
+        }
+    };
+    if (asyncRuntimeProjectInFlight()) {
+        rtapi::Result finished;
+        if (!pollAsyncRuntimeProject(&finished)) {
+            const auto path = std::exchange(s.active_async_open_path, std::string());
+            finishOpen(path, finished, s.active_scene_request);
+        }
+        return;
+    }
     // Game-requested level transition (rules `scene.load`, IPC `game.load_progress`).
     // Consumed here, between frames, never inside the rule that asked for it. The
     // Blackboard persistent scope is kept: only scene/entity scopes are reset by a
@@ -1243,18 +1271,19 @@ void tickPlayerOperator() {
     }
     if (!s.pending_open.empty()) {
         const auto path = std::exchange(s.pending_open, std::string());
-        const auto loaded = rtapi::openProject(path);
-        if (sceneRequest) {
-            Game::finishSceneLoad(*sceneRequest, loaded.ok);
-        }
-        const bool close_console = std::exchange(s.close_console_on_open, false);
-        if (loaded.ok) {
-            s.current_project = pathKey(projectPathFromUtf8(path));
-            if (close_console) {
-                closePlayerOperator();
+        const auto started = tryBeginAsyncRuntimeProject(path);
+        if (started.has_value()) {
+            if (!started->ok) {
+                finishOpen(path, *started, sceneRequest);
+            } else if (asyncRuntimeProjectInFlight()) {
+                s.active_async_open_path = path;
+                s.active_scene_request = std::move(sceneRequest);
+            } else {
+                finishOpen(path, *started, sceneRequest);
             }
         } else {
-            s.error = loaded.error;
+            const auto loaded = rtapi::openProject(path);
+            finishOpen(path, loaded, sceneRequest);
         }
     }
 }
@@ -1443,9 +1472,14 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             output["monitors"] = json::array();
             for (int index = 0; index < SDL_GetNumVideoDisplays(); ++index) {
                 const auto *name = SDL_GetDisplayName(index);
+                SDL_DisplayMode dm{};
+                const bool has_mode = SDL_GetDesktopDisplayMode(index, &dm) == 0;
                 output["monitors"].push_back(
                     {{"index", index},
                      {"name", name ? name : "Display"},
+                     {"width", has_mode ? dm.w : 0},
+                     {"height", has_mode ? dm.h : 0},
+                     {"refresh_rate", has_mode ? dm.refresh_rate : 0},
                      {"selected", SDL_GetWindowDisplayIndex(window) == index}});
             }
             if (context.scene.audio) {
@@ -1947,6 +1981,11 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             s.preferences["appearance"] = "camera";
             setRuntimeDisplay({{"video_card", true}});
             s.save();
+        } else if (operation == "game.pause" || operation == "game.resume") {
+            keys(config, {});
+            const bool pause = operation == "game.pause";
+            Game::setRuntimePaused(pause);
+            output = {{"ok", true}, {"paused", pause}, {"frozen", Game::gameplayFrozen()}};
         } else if (operation == "game.start" || operation == "game.stop" ||
                    operation == "game.reset") {
             keys(config, {});
@@ -1982,7 +2021,19 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                         }
                     }
                 } else {
-                    output = {{"ok", true}, {"mode", "scene_viewer"}};
+                    if (command == "stop") {
+                        Game::setRuntimeStopped(true);
+                    } else if (command == "reset") {
+                        Game::requestRuntimeSoftRestart();
+                        Game::hudCanvas().closeMenu();
+                    } else if (command == "start") {
+                        Game::setRuntimePaused(false);
+                        Game::hudCanvas().closeMenu();
+                    }
+                    output = {{"ok", true},
+                              {"mode", "runtime_control"},
+                              {"command", command},
+                              {"frozen", Game::gameplayFrozen()}};
                 }
             }
         } else {

@@ -1,4 +1,5 @@
 #include "PlayerOperatorWidgets.h"
+#include "PlayerOperatorDisplayVisualUI.h"
 #include "Api/RtApiScene.h"
 #include "Api/RtApiPresentationTier.h"
 #include "Core/RuntimeFrameStep.h"
@@ -565,94 +566,32 @@ void display() {
         }
         if (ImGui::BeginTabItem(trId("player.tab_screen_resolution", "Screen & Resolution"))) {
             ImGui::Spacing();
-            label(tr("common.language", "Language / Dil"));
-            languagePicker(230);
-            const auto locale_error = ui.status.value("language", json::object()).value("error", "");
-            if (!locale_error.empty()) {
-                ImGui::TextWrapped("%s", translatedMessage(locale_error).c_str());
-            }
-            ImGui::TextWrapped("%s", tr("common.language_help",
-                                        "The interface language changes immediately and is remembered."));
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-            label(tr("player.monitors_section", "MONITORS"), mint);
-            for (const auto &monitor : ui.status.value("monitors", json::array())) {
-                const int index = monitor["index"];
-                const auto title =
-                    std::string(tr("player.screen", "Screen ")) + std::to_string(index + 1) +
-                    " / " + monitor.value("name", tr("player.display", "Display")) +
-                    (monitor.value("selected", false) ? tr("player.active", "  / Active") : "");
-                if (action((title + "###monitor." + std::to_string(index)).c_str(),
-                           ImVec2(-1, 38))) {
-                    call("display.monitor", {{"index", index}});
-                }
-            }
-            ImGui::Spacing();
-            bool fullscreen = status.value("fullscreen", false);
-            if (ImGui::Checkbox(trId("player.fullscreen_presentation", "Fullscreen presentation"),
-                                &fullscreen)) {
-                call("display.configure", {{"fullscreen", fullscreen}});
-            }
-            const auto size = status.value("render_base", json::array({0, 0}));
-            const auto title =
-                std::to_string(size[0].get<int>()) + " x " + std::to_string(size[1].get<int>());
-            ImGui::SetNextItemWidth(std::min(S(260), ImGui::GetContentRegionAvail().x));
-            if (ImGui::BeginCombo(trId("player.game_resolution", "Game resolution"),
-                                  title.c_str())) {
-                for (const auto &mode : status.value("resolutions", json::array())) {
-                    const auto name = std::to_string(mode[0].get<int>()) + " x " +
-                                      std::to_string(mode[1].get<int>());
-                    if (ImGui::Selectable(name.c_str(), mode == size)) {
-                        call("display.configure",
-                             {{"render_width", mode[0]}, {"render_height", mode[1]}});
-                    }
-                }
-                ImGui::EndCombo();
-            }
-            float scale = status.value("render_scale", 1.0f);
-            ImGui::SetNextItemWidth(std::min(S(260), ImGui::GetContentRegionAvail().x));
-            if (ImGui::SliderFloat(trId("player.render_scale", "Render scale"), &scale, .25f, 1,
-                                   "%.2f")) {
-                call("display.configure", {{"render_scale", scale}});
-            }
-            const int pacing = status.value("pacing_hz", 60);
-            ImGui::SetNextItemWidth(std::min(S(260), ImGui::GetContentRegionAvail().x));
-            if (ImGui::BeginCombo(trId("player.frame_pacing", "Frame pacing"),
-                                  pacing ? (std::to_string(pacing) + " Hz").c_str()
-                                         : tr("player.uncapped", "Uncapped"))) {
-                for (int hz : {30, 60, 120, 0}) {
-                    const auto name =
-                        hz ? std::to_string(hz) + " Hz" : tr("player.uncapped", "Uncapped");
-                    if (ImGui::Selectable(name.c_str(), hz == pacing)) {
-                        call("display.configure", {{"pacing_hz", hz}});
-                    }
-                }
-                ImGui::EndCombo();
-            }
-            bool hud = status.value("hud", true);
-            if (ImGui::Checkbox(trId("player.developer_performance_hud",
-                                     "Developer performance HUD"),
-                                &hud)) {
-                call("display.configure", {{"hud", hud}});
-            }
-            label(tr("player.window_resizing_keeps_the_chosen_game_resolution",
-                     "Window resizing keeps the chosen game resolution."),
-                  muted);
+            drawVisualScreenResolution(status);
             ImGui::EndTabItem();
         }
         if (hasRender &&
             ImGui::BeginTabItem(trId("player.tab_color_lights", "Color & Lights"))) {
             ImGui::Spacing();
-            toneMapping(ui.status["render"].value("tone_mapping", json::object()));
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-            advancedColor(ui.status["render"]);
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-            sceneLightsTab();
+            drawVisualColorPresets(ui.status["render"]);
+            static bool showAdvancedColor = false;
+            const char *advColorLabel = showAdvancedColor
+                ? tr("player.hide_advanced_color", "Hide advanced color & lights")
+                : tr("player.show_advanced_color", "Advanced color & scene lights");
+            if (action(advColorLabel, ImVec2(-1, 34), showAdvancedColor)) {
+                showAdvancedColor = !showAdvancedColor;
+            }
+            if (showAdvancedColor) {
+                ImGui::Spacing();
+                toneMapping(ui.status["render"].value("tone_mapping", json::object()));
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+                advancedColor(ui.status["render"]);
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+                sceneLightsTab();
+            }
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();

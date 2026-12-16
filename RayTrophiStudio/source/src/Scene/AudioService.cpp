@@ -1073,6 +1073,11 @@ json AudioService::invoke(const std::string& op, const json& p) {
         s.preparedCues.prewarmDevice(s);
         return s.preparedCues.status();
     }
+    if (op == "cue_ensure") {
+        s.preparedCues.ensureCue(p.at("id").get<std::string>(), p.at("recipe"));
+        s.preparedCues.prewarmDevice(s);
+        return s.preparedCues.status();
+    }
     if (op == "cue_play") {
         return s.preparedCues.play(s, p, validateAudioVector(p, "position", json::array({0, 0, 0})));
     }

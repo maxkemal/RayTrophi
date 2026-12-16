@@ -82,9 +82,9 @@ struct State {
     std::string event_target;
 };
 
-constexpr const char *menu_page_ids[] = {"gameplay", "main", "pause", "settings"};
-constexpr const char *menu_page_labels[] = {"Gameplay", "Main menu", "Pause", "Settings"};
-constexpr const char *menu_primary_actions[] = {"pause", "start", "resume", "back"};
+constexpr const char *menu_page_ids[] = {"gameplay", "main", "pause", "settings", "lost"};
+constexpr const char *menu_page_labels[] = {"Gameplay", "Main menu", "Pause", "Settings", "Death / Lost"};
+constexpr const char *menu_primary_actions[] = {"pause", "start", "resume", "back", "respawn_checkpoint"};
 
 State &state() {
     static State value;

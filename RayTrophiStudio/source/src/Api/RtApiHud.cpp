@@ -4,6 +4,7 @@
 #include "Game/GameDesignEditCommand.h"
 #include "Game/GameModule.h"
 #include "Game/GameRuntime.h"
+#include "Game/HudBriefing.h"
 #include "Game/HudCanvas.h"
 #include "RtApiInternal.h"
 #ifndef RT_PLAYER
@@ -65,12 +66,13 @@ Result hudCommand(const std::string &operation, const nlohmann::json &config,
             std::string preview_page;
             if (page != config.end()) {
                 if (!page->is_string()) {
-                    return Result::fail("menu_page must be gameplay, main, pause or settings");
+                    return Result::fail("menu_page must be gameplay, main, pause, settings or lost");
                 }
                 preview_page = page->get<std::string>();
                 if (preview_page != "gameplay" && preview_page != "main" &&
-                    preview_page != "pause" && preview_page != "settings") {
-                    return Result::fail("menu_page must be gameplay, main, pause or settings");
+                    preview_page != "pause" && preview_page != "settings" &&
+                    preview_page != "lost") {
+                    return Result::fail("menu_page must be gameplay, main, pause, settings or lost");
                 }
             }
             float message_time_s = -1.0f;
@@ -89,6 +91,30 @@ Result hudCommand(const std::string &operation, const nlohmann::json &config,
                 return Result::fail(error);
             }
             output["safe_rect"] = Game::HudCanvas::safeRect(width, height, insets);
+            return Result::success();
+        }
+        if (operation == "briefing") {
+            const std::string action = config.value("operation", std::string("start"));
+            auto &briefing = Game::hudBriefing();
+            if (action == "status") {
+                output = briefing.status();
+                return Result::success();
+            }
+            if (action == "advance") {
+                briefing.advance();
+            } else if (action == "skip") {
+                briefing.skip();
+            } else if (action == "stop") {
+                briefing.stop();
+            } else if (action == "start") {
+                if (!briefing.start(config, error)) {
+                    return Result::fail(error);
+                }
+            } else {
+                return Result::fail("hud.briefing operation must be start, advance, skip, stop or status");
+            }
+            g_ctx->start_render = true;
+            output = briefing.status();
             return Result::success();
         }
         if (operation == "menu") {

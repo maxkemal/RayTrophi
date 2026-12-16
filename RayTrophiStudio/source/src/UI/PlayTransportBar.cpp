@@ -204,6 +204,11 @@ void draw() {
         }
         ImGui::EndDisabled();
 
+        transportButton("Restart###playtest_restart", "restart", &colors.accent, lastError);
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Restart Playtest from the initial snapshot without leaving Play mode");
+        }
+
         if (AppRuntime::characterController().ready()) {
             const ImVec4* ejectTint = state.ejected ? &colors.accent : nullptr;
             transportButton(state.ejected ? "Possess###playtest_eject" : "Eject###playtest_eject",

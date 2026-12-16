@@ -62,12 +62,25 @@ bool gameStateSet(const std::string &state, std::string &error);
 bool gameStatePause(std::string &error);
 bool gameStateResume(std::string &error);
 bool gameStateTogglePause(std::string &error);
+bool gameStateStop(std::string &error);
 bool gameStateWin(std::string &error);
 bool gameStateLose(const std::string &reason, std::string &error);
 // reload_scene: queues the scene load in the Player; Studio never reloads, so it (and the
 // reset_modules mode) performs a soft reset on the next frame: Playtest snapshot restore,
 // module playtest_stop/start hooks, player teleported to the controller spawn.
 bool gameStateRestart(std::string &error);
+
+// Universal runtime pause/stop/restart controls (work even when no game_state section is
+// authored, keeping Player Game Menu and runtime freeze consistent across every .rtp project).
+bool runtimePaused();
+bool runtimeStopped();
+void setRuntimePaused(bool paused);
+void setRuntimeStopped(bool stopped);
+void requestRuntimeSoftRestart();
+// Restores the last Checkpoint Snapshot if one was captured, otherwise falls back
+// to a full soft restart from the initial baseline snapshot.
+void requestRuntimeCheckpointRespawn();
+void clearRuntimeControlState();
 
 // Authored section (empty object when none). setGameStateAuthored validates strictly; null
 // clears the section and resets the runtime to the initial state. On error nothing changes.

@@ -1,6 +1,7 @@
 // Objectives and checkpoints (module "game.objectives"). See Game/GameObjectives.h.
 
 #include "Game/GameObjectives.h"
+#include "Game/PlaytestSnapshot.h"
 
 #include "Core/PlayerCharacterController.h"
 #include "Game/GameBlackboard.h"
@@ -280,6 +281,7 @@ void resetRuntime(State &s) {
     }
     s.active_checkpoint.clear();
     s.inside_checkpoints.clear();
+    checkpointSnapshot().clear();
     s.completed_posted = false;
     s.dirty = true;
 }
@@ -677,7 +679,13 @@ void tickCheckpointTriggers(SceneData &scene, State &s) {
     s.inside_checkpoints = std::move(inside_now);
     if (entered && entered->id != s.active_checkpoint) {
         std::string ignored;
-        setActiveCheckpoint(s, entered->id, ignored);
+        if (setActiveCheckpoint(s, entered->id, ignored)) {
+            if (const auto pose = activeCheckpointPose(scene)) {
+                constexpr float kDegToRad = 0.01745329252f;
+                checkpointSnapshot().capture(scene, &pose->position,
+                                             pose->yaw_deg * kDegToRad, true);
+            }
+        }
     }
 }
 

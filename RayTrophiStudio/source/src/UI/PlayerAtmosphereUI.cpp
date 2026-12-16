@@ -701,7 +701,7 @@ void persistence(Panel& p) {
         } else if (action(tr("player.atm.confirm", "Confirm"), ImVec2(-1, 38), true)) {
             if (projectSave) {
                 run("atmosphere.project_save", {{"project", p.target}, {"confirm", true},
-                    {"replace_playback", playback}}, tr("player.atm.wrote", "Startup atmosphere saved. The previous RTP is in the backup."));
+                    {"replace_playback", playback}}, tr("player.atm.wrote", "Startup atmosphere saved."));
             } else if (deleting) {
                 run("atmosphere.profile_delete", {{"name", p.target}}, tr("player.atm.removed", "Profile deleted."));
             } else {
@@ -717,7 +717,7 @@ void persistence(Panel& p) {
     columns([&] {
         label(tr("player.atm.start", "PROJECT STARTUP"), mint);
         wrapped(project.c_str());
-        wrapped(tr("player.atm.projectnote", "Save the current sky and weather as the startup atmosphere. The previous RTP is backed up as .atmosphere.bak."));
+        wrapped(tr("player.atm.projectnote", "Save the current sky and weather as the startup atmosphere."));
         if (action(tr("player.atm.saveproject", "Save to project"), ImVec2(-1, 40), true)) {
             p.pending = "atmosphere.project_save";
             p.target = project;
@@ -797,8 +797,101 @@ void quality(Panel& p) {
 }
 } // namespace
 
+void visualMoodPresets(Panel& page, std::string& activePreset) {
+    struct MoodPreset {
+        const char* id;
+        const char* key;
+        const char* fallback;
+        ImU32 skyTop;
+        ImU32 skyBottom;
+        ImU32 accent;
+        int glyph; // 0=sun, 1=sunset, 2=partly, 3=fog, 4=overcast, 5=rain, 6=storm, 7=night
+    };
+    static constexpr MoodPreset kPresets[] = {
+        {"clear", "player.atm.preset_clear", "Clear Day",
+         IM_COL32(42, 108, 196, 255), IM_COL32(138, 196, 240, 255), IM_COL32(255, 226, 130, 255), 0},
+        {"golden_hour", "player.atm.preset_golden", "Golden Hour",
+         IM_COL32(62, 68, 132, 255), IM_COL32(236, 146, 86, 255), IM_COL32(255, 196, 110, 255), 1},
+        {"scattered", "player.atm.preset_scattered", "Scattered",
+         IM_COL32(54, 104, 168, 255), IM_COL32(156, 188, 214, 255), IM_COL32(232, 240, 248, 255), 2},
+        {"misty_valley", "player.atm.preset_misty", "Misty Valley",
+         IM_COL32(72, 92, 116, 255), IM_COL32(174, 190, 202, 255), IM_COL32(204, 224, 232, 255), 3},
+        {"overcast", "player.atm.preset_overcast", "Overcast",
+         IM_COL32(66, 76, 92, 255), IM_COL32(124, 136, 150, 255), IM_COL32(188, 198, 212, 255), 4},
+        {"rainy", "player.atm.preset_rainy", "Rainy",
+         IM_COL32(42, 56, 78, 255), IM_COL32(84, 108, 132, 255), IM_COL32(126, 198, 255, 255), 5},
+        {"storm", "player.atm.preset_storm", "Storm",
+         IM_COL32(28, 32, 54, 255), IM_COL32(64, 60, 96, 255), IM_COL32(216, 186, 255, 255), 6},
+        {"clear_night", "player.atm.preset_night", "Clear Night",
+         IM_COL32(12, 18, 38, 255), IM_COL32(30, 46, 82, 255), IM_COL32(218, 232, 255, 255), 7},
+    };
+    const float avail = ImGui::GetContentRegionAvail().x;
+    const int cols = avail >= S(540) ? 4 : (avail >= S(260) ? 2 : 1);
+    const float cardH = S(58);
+    label(tr("player.atm.mood_presets", "ATMOSPHERE PRESETS"), mint);
+    if (ImGui::BeginTable("##atm_mood_cards", cols, ImGuiTableFlags_SizingStretchSame)) {
+        for (const auto& preset : kPresets) {
+            ImGui::TableNextColumn();
+            const ImVec2 pos = ImGui::GetCursorScreenPos();
+            const float w = std::max(S(96), ImGui::GetContentRegionAvail().x);
+            const std::string btnId = std::string("##mood_") + preset.id;
+            if (ImGui::InvisibleButton(btnId.c_str(), ImVec2(w, cardH), ImGuiButtonFlags_EnableNav)) {
+                page.patch = {{"name", preset.id}};
+                if (page.invoke("atmosphere.preset")) {
+                    activePreset = preset.id;
+                }
+            }
+            const bool active = activePreset == preset.id;
+            const bool hovered = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+            auto* draw = ImGui::GetWindowDrawList();
+            const ImVec2 end = add(pos, w, cardH);
+            draw->AddRectFilled(pos, end, panel, S(10));
+            // Left visual sky gradient swatch
+            const float swatchW = S(36);
+            const ImVec2 sw0 = add(pos, S(6), S(6));
+            const ImVec2 sw1 = add(pos, S(6) + swatchW, cardH - S(6));
+            draw->AddRectFilledMultiColor(sw0, sw1, preset.skyTop, preset.skyTop,
+                                          preset.skyBottom, preset.skyBottom);
+            draw->AddRect(sw0, sw1, IM_COL32(255, 255, 255, 36), S(5), 0, 1.0f);
+            // Tiny weather glyph inside swatch
+            const ImVec2 gc = ImVec2((sw0.x + sw1.x) * 0.5f, (sw0.y + sw1.y) * 0.5f);
+            if (preset.glyph == 0 || preset.glyph == 1) {
+                draw->AddCircleFilled(gc, S(6.5f), preset.accent, 18);
+            } else if (preset.glyph == 7) {
+                draw->AddCircleFilled(gc, S(6.0f), preset.accent, 18);
+                draw->AddCircleFilled(add(gc, S(2.8f), -S(1.8f)), S(5.0f), preset.skyTop, 18);
+            } else if (preset.glyph == 3) {
+                for (int i = -1; i <= 1; ++i) {
+                    draw->AddLine(add(gc, -S(9), i * S(4.5f)), add(gc, S(9), i * S(4.5f)),
+                                  preset.accent, S(2.0f));
+                }
+            } else {
+                draw->AddCircleFilled(add(gc, -S(4), -S(1)), S(5.5f), preset.accent, 14);
+                draw->AddCircleFilled(add(gc, S(3.5f), -S(2.5f)), S(6.0f), preset.accent, 14);
+                draw->AddRectFilled(add(gc, -S(8), -S(1)), add(gc, S(8), S(4.5f)), preset.accent, S(3));
+                if (preset.glyph == 5) {
+                    draw->AddLine(add(gc, -S(4), S(6)), add(gc, -S(6), S(12)), IM_COL32(130, 210, 255, 240), S(1.6f));
+                    draw->AddLine(add(gc, S(2), S(6)), add(gc, 0, S(12)), IM_COL32(130, 210, 255, 240), S(1.6f));
+                } else if (preset.glyph == 6) {
+                    draw->AddLine(add(gc, S(1), S(4)), add(gc, -S(3), S(10)), IM_COL32(255, 232, 130, 255), S(2.0f));
+                    draw->AddLine(add(gc, -S(3), S(10)), add(gc, S(2), S(15)), IM_COL32(255, 232, 130, 255), S(2.0f));
+                }
+            }
+            const char* title = tr(preset.key, preset.fallback);
+            draw->AddText(add(pos, S(14) + swatchW, (cardH - ImGui::GetFontSize()) * 0.5f),
+                          active ? mint : ink, title);
+            draw->AddRect(pos, end, active ? mint : (hovered ? violet : border),
+                          S(10), 0, active ? 1.8f : 1.0f);
+        }
+        ImGui::EndTable();
+    }
+    ImGui::Spacing();
+}
+
 void atmospherePanel() {
     static Panel page;
+    static std::string activePreset;
+    static bool showAdvanced = false;
     const auto project = ui.status.value("project", "");
     if (project.empty() || AppRuntime::playerSceneLoad().presenting()) {
         wrapped(tr("player.atm.open", "Open a game to adjust its atmosphere."));
@@ -813,6 +906,7 @@ void atmospherePanel() {
             page.pending.clear();
             page.feedback.clear();
             page.profile[0] = 0;
+            activePreset.clear();
         }
         if (!page.invoke("atmosphere.status")) {
             return;
@@ -820,58 +914,76 @@ void atmospherePanel() {
         page.project = project;
     }
     heading(tr("player.atm.title", "Atmosphere"),
-            tr("player.atm.help", "Use Save & profiles to keep changes. Ctrl-click a slider for precise input."));
+            tr("player.atm.help", "Drag the sky dial or pick a mood card. Open Advanced for detailed controls."));
     if (!page.values["warning"].get_ref<const std::string&>().empty()) {
         wrapped(page.values["warning"].get_ref<const std::string&>().c_str());
     }
     skyDial(page);
-    const bool wide = ImGui::GetContentRegionAvail().x >= S(360);
+    visualMoodPresets(page, activePreset);
+    const bool wide = ImGui::GetContentRegionAvail().x >= S(420);
     ImGui::BeginDisabled(!page.values["can_undo"].get<bool>());
     if (action(tr("player.atm.undo", "Undo"), ImVec2(wide ? 112.f : -1.f, 36))) {
         page.invoke("atmosphere.undo");
+        activePreset.clear();
     }
     ImGui::EndDisabled();
     if (wide) {
         ImGui::SameLine();
     }
-    if (action(tr("player.atm.reset", "Restore scene"), ImVec2(-1, 36))) {
+    if (action(tr("player.atm.reset", "Restore scene"), ImVec2(wide ? 148.f : -1.f, 36))) {
         page.invoke("atmosphere.reset");
+        activePreset.clear();
     }
-    if (ImGui::BeginTabBar("##atmosphere_tabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
-        if (ImGui::BeginTabItem(tr("player.atm.time", "Sun & time"))) {
-            sunlight(page);
-            ImGui::EndTabItem();
+    if (wide) {
+        ImGui::SameLine();
+    }
+    const char* advLabel = showAdvanced
+        ? tr("player.atm.hide_advanced", "Hide advanced details")
+        : tr("player.atm.show_advanced", "Advanced details (7 tabs)");
+    if (action(advLabel, ImVec2(-1, 36), showAdvanced)) {
+        showAdvanced = !showAdvanced;
+    }
+    if (showAdvanced) {
+        ImGui::Spacing();
+        if (ImGui::BeginTabBar("##atmosphere_tabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
+            if (ImGui::BeginTabItem(tr("player.atm.time", "Sun & time"))) {
+                sunlight(page);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem(tr("player.atm.weather", "Weather"))) {
+                weather(page);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem(tr("player.atm.lens", "Lens"))) {
+                lensWeather(page);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem(tr("player.atm.clouds", "Clouds & fog"))) {
+                layers(page);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem(tr("player.atm.lightning", "Storm"))) {
+                storm(page);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem(tr("player.atm.quality", "Quality"))) {
+                quality(page);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem(tr("player.atm.files", "Save & profiles"))) {
+                persistence(page);
+                ImGui::EndTabItem();
+            } else {
+                page.pending.clear();
+            }
+            ImGui::EndTabBar();
         }
-        if (ImGui::BeginTabItem(tr("player.atm.weather", "Weather"))) {
-            weather(page);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem(tr("player.atm.lens", "Lens"))) {
-            lensWeather(page);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem(tr("player.atm.clouds", "Clouds & fog"))) {
-            layers(page);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem(tr("player.atm.lightning", "Storm"))) {
-            storm(page);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem(tr("player.atm.quality", "Quality"))) {
-            quality(page);
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem(tr("player.atm.files", "Save & profiles"))) {
-            persistence(page);
-            ImGui::EndTabItem();
-        } else {
-            page.pending.clear();
-        }
-        ImGui::EndTabBar();
+    } else {
+        page.pending.clear();
     }
     if (!page.patch.empty()) {
         ui.error.clear();
+        activePreset.clear();
         page.invoke("atmosphere.apply");
     }
 }

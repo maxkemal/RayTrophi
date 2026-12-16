@@ -184,7 +184,8 @@ inline bool supportsMethod(const std::string &method) {
          method == "hud.configure" || method == "hud.menu" ||
          method == "hud.set_widget" || method == "hud.remove_widget" ||
          method == "hud.clear" || method == "hud.toast" ||
-         method == "hud.animate" || method == "anim.set_external_pose" ||
+         method == "hud.animate" || method == "hud.briefing" ||
+         method == "anim.set_external_pose" ||
          method == "anim.external_poses" ||
          method == "anim.clear_external_pose" || method == "anim.characters" ||
          method == "anim.character" || method == "rig.list_bones" ||

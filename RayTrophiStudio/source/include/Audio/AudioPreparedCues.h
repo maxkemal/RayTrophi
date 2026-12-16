@@ -53,6 +53,34 @@ public:
         return cues_.find(id) != cues_.end();
     }
 
+    // Registers a single synthetic cue if it does not already exist, without touching
+    // any authored cues (used for built-in UI/HUD electronic blips).
+    void ensureCue(const std::string& id, const Json& recipe_params) {
+        if (id.empty() || id.size() > 64 || cues_.find(id) != cues_.end() ||
+            cues_.size() >= 32) {
+            return;
+        }
+        Cue cue;
+        cue.variants.reserve(3);
+        for (unsigned v = 0; v < 3; ++v) {
+            Json recipe = recipe_params;
+            recipe["seed"] = recipe_params.value("seed", 101u) + v * 37u;
+            auto pcm = std::make_shared<AudioPcm>(renderSyntheticAudio(recipe));
+            if (pcm->channels != 1 || pcm->sample_rate != 48000 || pcm->frames() == 0 ||
+                pcm->frames() > 48000) {
+                return;
+            }
+            const auto bytes = pcm->samples.size() * sizeof(float);
+            if (bytes_ + bytes > 4 * 1024 * 1024) {
+                return;
+            }
+            bytes_ += bytes;
+            cue.bytes += bytes;
+            cue.variants.push_back(std::move(pcm));
+        }
+        cues_.emplace(id, std::move(cue));
+    }
+
     void prepare(const Json& descriptors) {
         if (!descriptors.is_array() || descriptors.size() > 32) {
             throw std::invalid_argument("cue_prepare expects at most 32 cues");
