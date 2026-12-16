@@ -194,6 +194,20 @@ bool rasterGpuWind() {
     return FoliageWindSystem::isRasterGpuWindEnabled();
 }
 
+Result setHierarchicalWindMinHeight(float min_height_m) {
+    if (!std::isfinite(min_height_m) || min_height_m < 0.0f) {
+        return Result::fail("min_hierarchical_height must be a finite number >= 0.0");
+    }
+    FoliageWindSystem::setHierarchicalWindMinHeight(min_height_m);
+    SCENE_LOG_INFO("[Viewport] Hierarchical GPU wind min height = " +
+                   std::to_string(min_height_m) + " m.");
+    return Result::success();
+}
+
+float hierarchicalWindMinHeight() {
+    return FoliageWindSystem::hierarchicalWindMinHeight();
+}
+
 namespace {
 
 MegaBufferStatsInfo toApiStats(const Backend::MegaBufferStats& s) {
@@ -395,6 +409,25 @@ Result syncSceneToMegaBuffer(uint32_t min_triangles,
 
 namespace {
 
+constexpr uint32_t kImpactPoolMinCapacity = 8u;
+constexpr uint32_t kImpactPoolMaxCapacity = 128u;
+constexpr uint32_t kImpactPoolMinBudgetMb = 32u;
+constexpr uint32_t kImpactPoolMaxBudgetMb = 2048u;
+
+Result validateImpactPoolPatch(const TextureStreamingConfigPatch& patch) {
+    if (patch.impact_pool_capacity.has_value() &&
+        (*patch.impact_pool_capacity < kImpactPoolMinCapacity ||
+         *patch.impact_pool_capacity > kImpactPoolMaxCapacity)) {
+        return Result::fail("impact_pool_capacity must be in range 8..128");
+    }
+    if (patch.impact_pool_budget_mb.has_value() &&
+        (*patch.impact_pool_budget_mb < kImpactPoolMinBudgetMb ||
+         *patch.impact_pool_budget_mb > kImpactPoolMaxBudgetMb)) {
+        return Result::fail("impact_pool_budget_mb must be in range 32..2048 MiB");
+    }
+    return Result::success();
+}
+
 TextureStreamingStatusInfo buildTextureStreamingStatus() {
     static uint64_t s_evalFrame = 0u;
     float camPos[3] = {0.0f, 0.0f, 0.0f};
@@ -425,12 +458,18 @@ TextureStreamingStatusInfo buildTextureStreamingStatus() {
     out.demotions = ts.demotions;
     out.pending_promotions = ts.pending_promotions;
     out.impact_pool_capacity = ps.capacity;
+    out.impact_pool_budget_mb = ps.budget_mb;
     out.impact_pool_active = ps.active_slots;
     out.impact_pool_pinned = ps.pinned_slots;
     out.impact_pool_recycled = ps.recycled_count;
     out.impact_pool_hits = ps.total_hits;
     out.impact_pool_vram_mb = ps.estimated_vram_mb;
     out.impact_pool_lru_recycle = ps.lru_recycle;
+    out.impact_pool_registered = ps.registered_slots;
+    out.impact_pool_frozen = ps.frozen_slots;
+    out.impact_pool_pending_hits = ps.pending_hits;
+    out.impact_pool_restored = ps.restored_count;
+    out.impact_pool_deferred = ps.deferred_count;
     return out;
 }
 
@@ -445,6 +484,8 @@ Result getTextureStreamingStatus(TextureStreamingStatusInfo& out) {
 Result configureTextureStreaming(const TextureStreamingConfigPatch& patch,
                                  TextureStreamingStatusInfo& out) {
     if (!g_ctx) return notBound();
+    const Result poolValidation = validateImpactPoolPatch(patch);
+    if (!poolValidation.ok) return poolValidation;
     auto& streamer = Backend::TextureMipStreamer::instance();
     auto cfg = streamer.config();
     if (patch.enabled.has_value()) cfg.enabled = *patch.enabled;
@@ -457,11 +498,13 @@ Result configureTextureStreaming(const TextureStreamingConfigPatch& patch,
     }
     streamer.configure(cfg);
 
-    if (patch.impact_pool_capacity.has_value() || patch.impact_pool_lru_recycle.has_value()) {
+    if (patch.impact_pool_capacity.has_value() || patch.impact_pool_budget_mb.has_value() ||
+        patch.impact_pool_lru_recycle.has_value()) {
         const auto ps = Paint::ImpactPaintPool::instance().stats();
         const uint32_t cap = patch.impact_pool_capacity.value_or(ps.capacity);
         const bool lru = patch.impact_pool_lru_recycle.value_or(ps.lru_recycle);
-        Paint::ImpactPaintPool::instance().configure(cap, lru);
+        const uint32_t budget = patch.impact_pool_budget_mb.value_or(ps.budget_mb);
+        Paint::ImpactPaintPool::instance().configure(cap, lru, budget);
     }
     out = buildTextureStreamingStatus();
     return Result::success();

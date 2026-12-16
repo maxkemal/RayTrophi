@@ -373,11 +373,18 @@ void classify(uint meshIndex) {
         uint drawLevel = toProxy ? 3u : level;
         if (plant != NO_SLOT && plant < ws[0] &&
             ws[ws[4] + pc.meshIndex * 4u + drawLevel] != NO_SLOT) {
-            // Bush / tree: the vertex shader reads the plant spring + baked
-            // pivots. Same payload in both streams; `prev` picks the state.
-            float hw = packHierWind(src * 4u + drawLevel);
-            c3.w = hw;
-            p3.w = hw;
+            // Short plants (< 1.2 m): skip hierarchical vertex work beyond 42 m.
+            // integratePlant() smoothly fades aerodynamic load over 26..38 m so
+            // crossing 42 m has zero visual pop and zero TAA ghosting.
+            uint pd = ws[1] + plant * RT_HWIND_PLANT_DESC_WORDS;
+            float plantH = uintBitsToFloat(ws[pd + 2u]);
+            if (plantH >= 1.2 || distSq < 1764.0) {
+                // Bush / tree (or nearby plant): the vertex shader reads the plant
+                // spring + baked pivots. Same payload in both streams; `prev` picks the state.
+                float hw = packHierWind(src * 4u + drawLevel);
+                c3.w = hw;
+                p3.w = hw;
+            }
         } else if (plant == NO_SLOT) {
             // Grass: analytic, stateless; strength rides the shared gust field.
             vec4 G0 = windGroups[p.windGroup * 3u];
@@ -511,6 +518,7 @@ void integratePlant(uint i) {
     if (i >= ws[0]) return;
     uint pd = ws[1] + i * RT_HWIND_PLANT_DESC_WORDS;
     vec2 pos = vec2(uintBitsToFloat(ws[pd]), uintBitsToFloat(ws[pd + 1u]));
+    float plantH = uintBitsToFloat(ws[pd + 2u]);
     uint grp = ws[pd + 3u];
     float omega0 = uintBitsToFloat(ws[pd + 4u]);
     float compliance = uintBitsToFloat(ws[pd + 5u]);
@@ -528,6 +536,24 @@ void integratePlant(uint i) {
 
     float t = g.windParams.x;
     bool init = E.y > 0.5;
+    float shortDistFade = 1.0;
+    if (plantH < 1.2) {
+        vec2 dCam = pos - g.cameraPos.xz;
+        float camDistSq = dot(dCam, dCam);
+        if (camDistSq > 1936.0) {
+            // Beyond 44 m: short plant is untagged by classify() and stays at rest.
+            if (!init || dot(A, A) > 0.0 || C.x > 0.0 || C.y > 0.0) {
+                plantState[s] = vec4(0.0);
+                plantState[s + 1u] = vec4(0.0);
+                plantState[s + 2u] = vec4(0.0, 0.0, rphase, rphase);
+                plantState[s + 3u] = vec4(1.0, 0.0, 1.0, 0.0);
+                plantState[s + 4u] = vec4(t, 1.0, G2.y, G2.z);
+                plantState[s + 5u] = vec4(0.0);
+            }
+            return;
+        }
+        shortDistFade = 1.0 - smoothstep(676.0, 1444.0, camDistSq);
+    }
     float dt = t - E.x;
     if (init && dt == 0.0) {
         // Same time again (second record this frame, or paused): no step.
@@ -558,7 +584,7 @@ void integratePlant(uint i) {
     // Soft saturation, not min(.., 2): a hard cap pinned every tree at
     // the same tilt in a storm and the gusts stopped reaching the trunk
     // (RoadValley: 8.47..8.50 deg over 3 s). ~linear below 1.
-    float L = 2.0 * tanh(strength * (1.0 / 50.0) * u * u);
+    float L = 2.0 * tanh(strength * (1.0 / 50.0) * u * u) * shortDistFade;
     vec2 fdirRaw = dir + perp * (0.35 * crossG);
     vec2 fdir = dot(fdirRaw, fdirRaw) > 1e-12 ? normalize(fdirRaw) : dir;
     // Calibrated on RoadValley (2026-12-15): the baked compliance alone bent a

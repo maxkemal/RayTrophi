@@ -1,6 +1,7 @@
 #include "FoliageWindSystem.h"
 
 #include "Backend/IBackend.h"
+#include "Viewport/LowPowerGpuPolicy.h"
 #include "HittableInstance.h"
 #include "InstanceManager.h"
 #include "globals.h"
@@ -368,6 +369,12 @@ namespace {
 
 std::atomic<bool> g_rasterGpuWindEnabled{true};
 std::atomic<float> g_rasterGpuWindTime{0.0f};
+#ifdef __ANDROID__
+std::atomic<float> g_hierarchicalWindMinHeight{1.2f};
+#else
+std::atomic<float> g_hierarchicalWindMinHeight{0.0f};
+#endif
+std::atomic<bool> g_hierarchicalWindMinHeightOverride{false};
 
 } // namespace
 
@@ -377,6 +384,22 @@ void FoliageWindSystem::setRasterGpuWindEnabled(bool enabled) {
 
 bool FoliageWindSystem::isRasterGpuWindEnabled() {
     return g_rasterGpuWindEnabled.load(std::memory_order_acquire);
+}
+
+void FoliageWindSystem::setHierarchicalWindMinHeight(float minHeightMeters) {
+    if (!std::isfinite(minHeightMeters) || minHeightMeters < 0.0f) {
+        minHeightMeters = 0.0f;
+    }
+    g_hierarchicalWindMinHeight.store(minHeightMeters, std::memory_order_release);
+    g_hierarchicalWindMinHeightOverride.store(true, std::memory_order_release);
+}
+
+float FoliageWindSystem::hierarchicalWindMinHeight() {
+    if (!g_hierarchicalWindMinHeightOverride.load(std::memory_order_acquire) &&
+        Backend::LowPowerGpuPolicy::instance().isCompatActive()) {
+        return 1.2f;
+    }
+    return g_hierarchicalWindMinHeight.load(std::memory_order_acquire);
 }
 
 float FoliageWindSystem::currentWindTime() {

@@ -31,8 +31,7 @@ struct VulkanBackendAdapter::FoliageWindSkeletonEntry {
 namespace {
 
 constexpr uint32_t kNone = 0xFFFFFFFFu;
-// Plants shorter than this (world metres) stay on the analytic grass path.
-constexpr float kMinHierarchicalHeight = 1.2f;
+// Default height threshold lives in FoliageWindSystem::hierarchicalWindMinHeight() (1.2 m).
 
 bool isWindFoliage(const InstanceGroup& g) {
     return !g.transient && g.wind_settings.enabled;
@@ -279,6 +278,7 @@ void VulkanBackendAdapter::buildFoliageWindTables(std::vector<RasterGpuCull::Mes
         const Vec3 upL(ffrom((*ownerRec)[5]), ffrom((*ownerRec)[6]), ffrom((*ownerRec)[7]));
         float canopy = ffrom((*ownerRec)[11]);
         if (!(canopy > 0.0f)) canopy = 1.0f;
+        const float minHierHeight = FoliageWindSystem::hierarchicalWindMinHeight();
         for (size_t i = 0; i < mesh.instanceIndices.size(); ++i) {
             const uint32_t src = mesh.firstInstance + static_cast<uint32_t>(i);
             if (src >= srcCount) break;
@@ -291,7 +291,7 @@ void VulkanBackendAdapter::buildFoliageWindTables(std::vector<RasterGpuCull::Mes
                            M.m[1][0] * upL.x + M.m[1][1] * upL.y + M.m[1][2] * upL.z,
                            M.m[2][0] * upL.x + M.m[2][1] * upL.y + M.m[2][2] * upL.z);
             const float Hw = upW.length() * Hl;
-            if (!(Hw >= kMinHierarchicalHeight)) { ++m_foliageWindGrassInstances; continue; }
+            if (!(Hw >= minHierHeight)) { ++m_foliageWindGrassInstances; continue; }
             const uint64_t pkey = ri.scatterInstanceIndex != UINT32_MAX
                 ? ((uint64_t(uint32_t(ri.scatterGroupId)) << 32) | ri.scatterInstanceIndex)
                 : ((1ull << 63) | src);
@@ -306,9 +306,10 @@ void VulkanBackendAdapter::buildFoliageWindTables(std::vector<RasterGpuCull::Mes
                 // Natural sway frequency falls with height (tall tree ~0.3 Hz,
                 // shrub ~1.3 Hz); compliance = trunk tilt at load 1, smaller
                 // for tall trees, scaled by how much the crown catches.
-                const float hz = (std::min)(1.8f, (std::max)(0.25f, 1.6f / std::pow(Hw, 0.6f)));
+                const float safeH = (std::max)(Hw, 0.05f);
+                const float hz = (std::min)(1.8f, (std::max)(0.25f, 1.6f / std::pow(safeH, 0.6f)));
                 const float compliance =
-                    0.22f * (std::min)(1.6f, (std::max)(0.6f, 4.0f / Hw)) * canopy;
+                    0.22f * (std::min)(1.6f, (std::max)(0.6f, 4.0f / safeH)) * canopy;
                 const float rphase = static_cast<float>(hash32(plant * 747796405u + 1u) >> 8) *
                                      (6.2831853f / 16777216.0f);
                 const uint32_t d[8] = {fbits(bx), fbits(bz), fbits(Hw), gs->second,

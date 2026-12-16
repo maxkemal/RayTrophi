@@ -1,5 +1,7 @@
 # Ajan koordinasyonu (Claude ↔ Codex)
 
+> **Tüm ajanlara · Kullanıcı kararı (2026-12-16)** Son Sinyal ve oyun motoru çalışmalarında varsayılan geliştirme ve test projemiz [RoadValley.rtp](../../RayTrophiStudio/assets/scenes/son_sinyal_roadwalley/RoadValley.rtp). Kullanıcı başka bir proje belirtmedikçe bu sahneyi esas alın.
+
 > **Durum:** CANLI — 2026-11-10: aynı çalışma ağacında paralel çalışan ajanların ortak panosu. Her ajan ortak dosyaya dokunmadan ÖNCE okur, işi başlarken ve bitirirken günceller.
 
 > Biten satırlar `AJAN_KOORDINASYON_ARSIV.md` dosyasına taşındı (2026-11-29); geçmiş orada.
@@ -30,12 +32,89 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 8. **Ticari marka temizliği (Kullanıcı talimatı, 2026-12-14):** Başka şirketlere ait tescilli motor/özellik adları (üçüncü parti küme-geometri ticari markası dahil) kodda, yorumlarda, dosya adlarında, belgelerde, UI metinlerinde ve commit mesajlarında **HİÇBİR YERDE** kullanılmaz. Bunun yerine RayTrophi'ye özgü nötr terimler kullanılır: `Meshlet`, `Küme DAG` (`Cluster DAG`), `Sanal Geometri` (`Virtual Geometry`), `MESHLET_STREAMING_ROADMAP.md`.
 
+9. **Yerel ağaç modelleri (`RayTrophiStudio/assets/vegetation/trees/`, Kullanıcı talimatı, 2026-12-15):** Bu klasördeki `.glb` / `.jpg` / `.asset.json` ağaç modelleri **yalnızca yerelde kalacak** — `.gitignore` ile git'ten hariç tutuldu (yalnız `.gitkeep` izlenir). **ASLA git'e eklemeyin ve ASLA yerelden silmeyin/temizlemeyin!**
+
 ## 1. Şu an çalışılan dosyalar
 
 | Ajan | Dosya(lar) | Amaç | Tarih |
 |---|---|---|---|
 | Codex (fault_timing) | `author_wide_rooms.py` | Doğu odası arızalı ışık zamanlaması | 2026-12-11 |
 ## 2. Arayüz değişiklikleri (diğer ajanı ilgilendirebilir)
+
+- 2026-12-16 Codex · RoadValley ss_crate artık ilk doğuş yönünde (3.62, 3.29, 119). İstasyon zeminine is kuralı kaldırıldı. PC transient VFX alan ve fragment shader'ları güncellendi. Binding ve push constant aynı. SPV yayımlandı. Açık Player'da önceki pipeline önbellekte kalabilir.
+
+- 2026-12-16 Antigravity (plant_hier_wind_gate) — **ARTIMLI DERLEME (`VulkanBackend.h`, `IBackend.h`, `InstanceGroup.h` ve shader ABI DEĞİŞMEDİ):**
+  - `FoliageWindSystem::{setHierarchicalWindMinHeight, hierarchicalWindMinHeight}` eklendi (varsayılan PC `0.0 m`, Android ve `LowPowerGpuPolicy` etkin iGPU'larda `1.2 m`); `VulkanBackend_FoliageWind.cpp` sabit `kMinHierarchicalHeight` yerine bunu okur (`safeH = max(Hw, 0.05f)` korumalı) ve `VulkanBackend_ScatterLod.cpp::rasterCullBindingsSignature` değişikliği otomatik yakalayıp tabloyu yeniden kurar.
+  - `raster_cull.comp`: kısa bitkiler (`Hw < 1.2 m`) için `integratePlant` 26–38 m arasında yumuşak yük sönümü + >44 m erken çıkış, `classify` ise >42 m'de `packHierWind` atlaması yapar (binding/push ABI aynı). `raster_cull.spv` (vk1.2 + vk1.1) derlendi, `spirv-val` PASS ve `source/shaders`, `x64/Release/shaders`, `x64/Release/shaders_vk11` altına kopyalandı. `RoadValley.rtp` canlı A/B ölçümü (35.698 bitki): toplam GPU `+1,351 ms → +0,221 ms (+%1,5)` (`gpu_cull +0,014 ms`, `depth_prepass +0,019 ms`, `main_pass +0,201 ms`).
+  - `viewport.gpu_wind` artık `min_hierarchical_height` döner; `viewport.set_gpu_wind` isteğe bağlı `enabled` ve/veya `min_hierarchical_height` kabul eder (IPC + Python + Player politikası hazır). `rtapi_include_map.py --check` PASS, `audit_player_includes.py` `843/843` temiz.
+
+- 2026-12-16 Codex · RoadValley yerel ss_crate artık 6 sabit parça, kırılınca dinamik. Eski itme testi bu kasaya uygulanamaz. game.effects status vfx.capacity PC toplamı 16, shared_capacity 12, fracture_reserve 4. Android 12+0. replaced_total ve rejected_total süreç sayaçları.
+
+- 2026-12-16 Codex - SimulationPipelineCache::open adds defaulted compatible_seed_limit. Recompile callers. Desktop viewport only allows bounded driver-validated seed reuse. GPU and IPC layouts unchanged.
+
+- 2026-12-16 Codex - VulkanMaterialTextureStorage.h Page now has paint reservation indices. Rebuild storage consumers together. GPU layouts, shader descriptors and IPC schema unchanged.
+
+- 2026-12-16 Codex - RoadValley.rtp now binds dead_prone, dead_moving and dead_crouch. Older binaries reject these poses. game.npc status exposes animation.limping and retreating. See NPC_INJURY.md.
+
+- 2026-12-16 Codex - RoadValley.rtp uses flash_duration_s=0 to hide the legacy mesh while preserving shot sockets. Rebuild before opening with Player or Studio. Older versions reject zero. Blocked manual NPC actions return combat_path_blocked before resource cost.
+
+- 2026-12-16 Codex · RoadValley.rtp game_design.breathing içinde enabled=true, vapor=false. Nefes sesi korunuyor. Kullanıcı isteğiyle buhar bu sahnede kapalı kalacak.
+
+- 2026-12-16 Codex · Bundan sonra tek aktif proje son_sinyal_roadwalley/RoadValley.rtp. Son NPC10 sürümü bin/shared ile bu ada geçti. Eski adı açmayın, klon üreticisini ana proje üzerinde çalıştırmayın. Nefes kazancı 0,10. Eski setler local_assets/RoadValley_archive_20261216 içinde.
+
+- 2026-12-16 Codex · TransientVfx::Instance sonuna viewModelScale eklendi. reportGpu üçüncü varsayılan cached parametresini aldı. game.effects status vfx.gpu_cached, nefes aralarında boşta ayrılmış alanı belirtir. control.z üst 16 bit FPS model derinlik ölçeği. Push boyutu ve descriptor aynı. Dört frag SPV doğrulandı ve Release'e kopyalandı.
+
+- 2026-12-16 Codex · NPC10 brifinglerinde when.type=event, actions ve max_triggers=1 kullanıldı. do / once biçimi geçersizdi ve 390 kuralın yüklenmesini engelliyordu. Açık turda IPC ile kurallar geri yüklendi. audio_asset_178 süresi ve frames dosyada düzeltildi. Yeniden üretimde python -B scripts/test/roadvalley_npc_entry.py ile doğrula.
+
+- 2026-12-16 Antigravity (hud_briefing_v2) — **ARTIMLI DERLEME (`HudBriefing.{h,cpp}`, `GameModule.cpp`):** `hud.briefing` artık `rules_v2` kural aksiyonu + `hud.briefing_finished` olayı olarak kayıtlı (`blackboard().formatTemplate` destekli). `HudBriefing::playBlip` artık `cue_play`'e aktif kamera konumu + `rolloff: 0` geçiriyor (elektronik yazı sesi duyulabilir); metin boyutu ve 8 yönlü 2px koyu kontur/gölge ile kutusuz okunurluk güçlendirildi. `RoadValley_NPC10.rtp` içine `ss_intro_briefing` ve `ss_objective_briefing_periodic` kuralları eklendi, sabit `ss_objective_plate` gizlendi.
+
+- 2026-12-16 Codex · NPC10 yol başlangıcı değişti. game.combat status içine series ve pending_repeats eklendi. npc_cadence:varied etiketli NPC için elle tetiklenen olay da kaynak tüketir. PC nefesinin dahili shader kodu 7, eski analitik yol 6. Binding ve push değişmedi. Altı SPV doğrulandı ve Release'e kopyalandı.
+
+- 2026-12-16 Codex · Ortak game_design.breathing profili ve game.session breathing.status, breathing.configure, breathing.preview eklendi. Eski breathing etiketi profil yoksa çalışır. game.session tanımı üreticiyle kontrol edildi. Katalog genelinde başka elle değişmiş tanımlar var, tam üretim yapılmadı.
+
+- 2026-12-16 Antigravity (hud_briefing_typewriter) — **ARTIMLI DERLEME (shader/GPU ABI değişmedi):**
+  - Yeni modül `Game/HudBriefing.{h,cpp}` (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `player_sources.cmake` kayıtlı): kutusuz ve mavi şeritsiz, yüksek kontrastlı gölgeli/konturlu UTF-8 güvenli harf harf yazan (typewriter) görev brifingi ve taktik HUD akışı (`anchor: top_right|top_left|center|bottom_center`, `pause_mode: live_locked|frozen|none`, `Space`/`Enter` ilerletme, `Esc` atlama, bitişte `hud.briefing_finished` olayı).
+  - `AudioPreparedCues.h` + `AudioService.cpp`: mevcut ses cue'larına dokunmadan yerleşik elektronik tık (`hud_typewriter_blip`) üreten `cue_ensure` eklendi.
+  - `HudMenuDefaults.cpp`: Masaüstü PC'de sürekli görünen sağ üst `Pause` butonu kaldırıldı (yalnız `#ifdef __ANDROID__` dokunmatikte görünür; PC'de `Esc` menüyü açar).
+  - Yeni IPC/Python/Player yüzeyi: `hud.briefing` (`start|advance|skip|stop|status`). `rtapi_include_map.py --check` PASS, `audit_player_includes.py` `843/843` temiz.
+
+- 2026-12-16 Codex · character.breath normal alanı soluk yönü, game.effects preview aynı olayı kabul ediyor. Steam nefesi raster içinde 6 kodunu kullanıyor. Push ve binding düzeni değişmedi. Dört frag SPV doğrulandı ve x64/Release/shaders altına kopyalandı.
+
+- 2026-12-16 Codex · NPC10 artık character.breath olayı ve breath ses önayarını gerektiriyor. Eski Player ile yeniden açmadan önce derle. game.session status içine breathing, game.npc status içine animation.prone_eligible eklendi. ROADVALLEY_NPC_PLANI §12.
+
+- 2026-12-16 Codex · Açık npc_duty:patrol artık grup içindeki üyeyi rotada tutar, set_goal istisnadır. game.npc status içinde decision.team.route_only, defending ve player_rejected_probes alanları eklendi.
+
+- 2026-12-16 Codex · NPC animations içine opsiyonel prone_enter ve prone_exit, game.npc status içine animation.transition_progress eklendi. Üç NPC10 sahnesi için yeni Player gerekli.
+
+- 2026-12-16 Antigravity (async_player_load) — **ARTIMLI DERLEME (shader/GPU ABI ve ortak büyük başlıklar değişmedi):**
+  - `PlayerSceneLoad.h`: `std::mutex` + `std::atomic<bool>` (`busy_`, `presenting_`) ve işçi-thread güvenli `checkpointAsync()` eklendi (`stage()` artık değer döndürür).
+  - `RuntimeProjectHost.{h,cpp}` + `RuntimeSceneViewer.{h,cpp}` + `ProjectManager.cpp`: `beginOpenProjectAsync` / `pollAsyncOpenProject` — eski sahne/Vulkan temizliği ana thread'de, ağır `.rtp`/geometri/doku/materyal CPU okuması `std::thread` üzerinde (0 Vulkan çağrısı), GPU upload & sahne hazırlığı ana thread'de yapılır.
+  - Yeni modül `UI/PlayerOperatorLoadingUI.{h,cpp}` (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `player_sources.cmake` kayıtlı): 60 FPS akıcı animasyonlu spinner, yumuşak ilerleme çubuğu, canlı aşama metni ve süre göstergesi. `PlayerOperator.cpp` + `PlayerMain.cpp` sürükle-bırak, kütüphane açılışı ve `scene.load` için asenkron yolu kullanır. `rtapi_include_map.py --check` PASS, `audit_player_includes.py` `842/842` temiz.
+
+- 2026-12-16 Codex · game.npc status için tactics.safety eklendi. NPC10 ve sound gömülü doku adresleri ve başlangıç dönüşümleri doğrulandı.
+
+- 2026-12-16 Antigravity (death_checkpoint_drop) — **ARTIMLI DERLEME (NPC dosyalarına ve `RoadValley*.rtp`'ye dokunulmadı; shader/GPU ABI değişmedi):**
+  - `HudCanvas` + `HudMenuDefaults` + `RtApiHud` + `HudCanvasEditorUI`: yeni **`lost`** (Ölüm/Kayıp) HUD menü sayfası ve **`respawn_checkpoint`** aksiyonu eklendi; `HudCanvas::openMenuPage()` açıldı.
+  - `PlaytestSnapshot` + `GameObjectives`: `checkpointSnapshot()` ve oyuncu konum/yaw yakalama-geri yükleme eklendi (checkpoint'e ulaşıldığında o anın dünya snapshot'ı alınır).
+  - `GameStateMachine`: isteğe bağlı `on_player_death` (`"lost_menu" | "checkpoint_reload" | "restart" | "custom"`, Player varsayılanı `"lost_menu"`) + `death_delay_s` (varsayılan `1.2s`) + `requestRuntimeCheckpointRespawn()` (checkpoint yoksa başlangıç snapshot'ına temiz dönüş).
+  - `PlayerMain`: `.rtp` sürükle-bırak (`SDL_DROPFILE`) ile açılan projeler sahneyi arkada yükleyip doğrudan başlatmak yerine HUD **`main`** menüsünde (`Play / Continue / Select Scene / Settings / Exit`) duraklatılmış olarak bekler (CLI açılışı değişmedi). `rtapi_include_map.py --check` PASS, `audit_player_includes.py` `841/841` temiz.
+
+- 2026-12-16 Antigravity (game_controls_visual_ui) — **ARTIMLI DERLEME (`scene_data.h`, `World.h`, `VulkanBackend.h`, `RtApi*.h` ve shader ABI DEĞİŞMEDİ):**
+  - Yeni modüller: `Game/HudMenuDefaults.{h,cpp}` (üreticinin Studio HUD Editor ile özelleştirebileceği varsayılan modern `main`/`pause`/`settings` HUD menü şablonu + `restart`/`stop`/`select_game`/`open_display`/`open_atmosphere`/`quit` aksiyonları; özel menüsü olmayan `.rtp` sahnelerde Player açılışta bellekte varsayılan menüyü ekler, oyun oynanabilir başlar, `Esc`/`Start` Pause menüsünü açar) ve `UI/PlayerOperatorDisplayVisualUI.{h,cpp}` (görsel monitör kartları, Tam Ekran/Pencere kartları, çözünürlük + canlı iç piksel önizlemeli render scale, FPS kartları ve görsel renk/ton kartları).
+  - `PlaytestSnapshot::restore(scene, keep_snapshot)` Player'da da etkin (`RuntimeSceneViewer` açılışta yakalar); `GameStateMachine` (`game.state` IPC/Python +`toggle_pause`/`stop`, evrensel `setRuntimePaused`/`setRuntimeStopped`/`requestRuntimeSoftRestart`); `PlayerMain` duraklatmada `advanceRuntime` dondurur ve `host.operator` isteklerini işler; `game.playtest` +`restart` (`PlayTransportBar` + `IntentPaletteUI`); `PlayerAtmosphere` +`atmosphere.preset` (8 görsel hava kartı + varsayılan kapalı 7 sekmeli Gelişmiş çekmece); `PlayerOperator` `monitors[]` +`width`/`height`/`refresh_rate` ve `game.pause`/`game.resume`/`game.stop`/`game.reset`/`game.start` çekirdek bağlantısı. `gen_player_vcxproj.py`, `gen_player_android_cmake.py`, `rtapi_include_map.py --check` PASS, `audit_player_includes.py` `841/841` temiz.
+
+- 2026-12-16 Codex · JoltWorld::syncSuspendedAgents ölü kinematik NPC gövdelerini geçici olarak çıkarır. game.npc status içine decision.team, locomotion.start_status, animation.speed ve blend_s eklendi. Grup etiketleri doğrulanıyor.
+
+- 2026-12-16 Codex (davranis) — NPC Inspector artık doğrudan Tags kartı düzenlemeleri ile Team & Assignment kısayollarını ayırıyor: doğrudan tag değişikliği `NpcGroupTags` önbelleğini senkronlar, yalnız özel alan değişikliği yönetilen dört tag’i yeniden yazar. Böylece diğer tag’ler ve doğrudan silinen grup tag’leri geri eklenmez.
+
+- 2026-12-16 Codex (davranis) — Entity Inspector NPC card now edits `npc_group`, `npc_rank`, `npc_leader`, `npc_duty` through the shared `NpcGroupTags` tag helper; unrelated tags remain in the authored component patch. Map & NPC AI roster shows `decision.team` group/leader/duty read-only. No runtime/GPU/IPC ABI changed.
+
+- 2026-12-16 Codex · Dinamik isabet boyası için `WetPaintGpu`, `ImpactPaintPoolStats`, `TextureStreamingStatusInfo` ve `TextureStreamingConfigPatch` değişti. IPC ve Python üzerinden `viewport.configure_texture_streaming` kapasite 8–128 ve bütçe 32–2048 MiB kabul eder. PC başlangıcı 128 ve 384 MiB. Kayıtlı yüzey ile etkin simülasyon sayfası ayrıldı. Shader arayüzü değişmedi.
+- 2026-12-16 Codex · NPC10 test kopyalarının üçünde de altı iç mekân yüzeyi geri açıldı. 46 kayıt ve on ayrı dış nöbetçi haritası var. Eski Player 40 üstünde tüm isabet boyasını reddeder. Yeni derleme ile açılmalı. Ana RoadValley değişmedi.
+
+- 2026-12-16 Codex · NPC hareket ve atmosfer durumuna kalabalık ve iz sayaçları eklendi. `SnowTrail::Contact` CPU tarafında NPC sahipliği tutuyor. GPU paketi ve kayıt biçimi aynı. [Alanlar ve test](ROADVALLEY_NPC_PLANI.md).
+
+- 2026-12-16 Codex · NPC A+B. `game.npc status` / Python `agents[id].decision` eklendi. `npc_group:<ad>` etiketi ses araştırmasını paylaştırır. Yeni poz anahtarları `aim_walk`, `prone`, `prone_fire`, `crouch_fire`. **RoadValley_NPC10_AB.rtp eski Player/Studio ile açılmamalı**. Ana RoadValley değişmedi. [Kabul notları](ROADVALLEY_NPC_PLANI.md).
 
 - 2026-12-15 Antigravity (npc_loco_lod) — **NPC 3-Kademeli Önem LOD (`Full`/`Reduced`/`Sleep`) + Gerçek Hız/Stuck Algılama + Whisker Sakınma + Bölgesel İnce NavGrid (`Game/GameNpcLocomotion.{h,cpp}`, `GameNpc.cpp`, `GameNavigation.{h,cpp}`, `RtApiGame.cpp`) — ARTIMLI DERLEME (`GameNpc.h`, `scene_data.h`, `RtApi*.h` ve shader ABI DEĞİŞMEDİ; yalnız `GameNavigation.h` ~8 TU + 4 `.cpp`):**
   - Yeni modül `Game/GameNpcLocomotion.{h,cpp}` (`RayTrophiStudio.vcxproj`, `RayTrophiPlayer.vcxproj`, `player_sources.cmake` kayıtlı): 3 kademeli önem seviyesi (`Full` ≤28 m her tick, `Reduced` 28–75 m faz-kaydırmalı 6 Hz + kaba NavGrid vekili + seyrek animasyon, `Sleep` >75 m sıfır maliyet + uyanınca analitik devriye/`move_to` ileri sarma), önbellekli mesh/collider tutamaçları, gerçek hız EMA eşiği (milimetrik teğet kaymada yürüme klibi ve adım sesi kesilir), takılma (stuck) penceresi ve tepkisel ±30°/60°/90° whisker kapsül sakınma (kısa süreli yön taahhüdüyle salınım önleme).
@@ -1221,6 +1300,54 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 
 ## 3. Derleme bekleyen işler
 
+- 2026-12-16 Codex · RoadValley F0–F3, Studio ve Player x64 Release artımlı TransientVfx.cpp. Shader değişmedi. Kırılma, sıfırlama, GPU/CPU karşılaştırması ve kabul adımları [ROADVALLEY_CRATE.md](ROADVALLEY_CRATE.md).
+
+- 2026-12-16 Codex - x64 Release Studio + Player incremental. Test game Save As assets/i18n and preserve edits, package project catalogs, early Exit audio mute and [CloudScene] drain vs [PlayerShutdown] viewer on warm/cold runs. No shader changes.
+
+- 2026-12-16 Codex - Player x64 Release incremental: atmosphere.project_save no longer writes .atmosphere.bak. Check save and reopen on a test copy. Refresh en/tr catalogs.
+
+- 2026-12-16 Codex - Deferred cloud scene pipeline and dedicated cache require x64 Release Player + Studio incremental builds. See docs/dev/FIRST_FRAME_PROFILE.md. Test clear, active, warm and close during compilation.
+
+- 2026-12-16 Codex - Parallel Player viewport pipeline setup and wet paint upload batching require x64 Release Player + Studio. See docs/dev/FIRST_FRAME_PROFILE.md. Previous RoadValley startup 57.733 s, first_frame 48.969 s.
+
+- 2026-12-16 Codex - Resident paint layers require x64 Release Player + Studio incremental rebuild. Use a fresh RoadValley.rtp session and python -B scripts/test/check_resident_materials.py --live. Inspect material.paint_pool.upload, no misses or repacks, compare first and repeated timings.
+
+- 2026-12-16 Codex (resident materials) - Player verified. Studio preview verification pending. Cold paint still incurs material.pages.repack (119-297 ms in two isolated samples).
+
+- 2026-12-16 Codex - NPC injury, posed contact bounds and impact restore worker require x64 Release Player + Studio incremental builds. Run scripts/test/check_roadvalley_injury.py --live after starting the rebuilt scene.
+
+- 2026-12-16 Codex (injury) - GameNpc.cpp için x64 Release Player ve Studio artımlı derleme. RoadValley'de yatay pozdan ölüm ve ayakta ölüm ayrı doğrulanmalı.
+
+- 2026-12-16 Codex - RoadValley: x64 Release Player + Studio incremental build for GameCombat, GameNpc, PlayerCharacterController and FirstPersonEffectsUI. Eight raster shaders deployed. Verify closed wall, open doorway, indoor lightning and particle flash.
+
+- 2026-12-16 Codex · TransientVfx.h, TransientVfx.cpp, TransientVfxRaster.cpp, PlayerBreathing.h için x64 Release Player ve Studio artımlı derleme. Yeni Player için probe_breath_frames.py --verify, ROADVALLEY_NPC_PLANI §15.
+
+- 2026-12-16 Codex · GameModule.cpp çift hud.briefing kaydı kaldırıldı. GameRulesV2.cpp koşul ve aksiyon hatalarına kural kimliği eklendi. Bu iki kaynak değişikliği sonraki artımlı derlemeye dahil. NPC10 sahne onarımı derleme gerektirmez.
+
+- 2026-12-16 Codex · GameCombat.cpp, AudioSynthesis.cpp, TransientVfxRaster.cpp için x64 Release Player ve Studio artımlı derleme gerekli. ROADVALLEY_NPC_PLANI §14. Mevcut Player yol ve 13 kaynak yükleme testini geçti.
+
+- 2026-12-16 Codex · Player Breathing kartı, RTP ve hareket tepkisi için Studio ve Player x64 Release artımlı derleme gerekiyor. ROADVALLEY_NPC_PLANI §13 kabul adımları ve rt_breathing_ipc.py hazır. Yeni shader değişikliği yok.
+
+- 2026-12-16 Codex · Rüzgârlı nefes için x64 Release Player artımlı derleme gerekli. PlayerBreathing.h, TransientVfx.cpp ve TransientVfxRaster.cpp. NPC10 sonrasında python -B scripts/test/roadvalley_npc_audio.py --plume.
+
+- 2026-12-16 Codex · NPC devriye mesafesi, duruş, nefes ve sentez için x64 Release Player, aynı sahneyi düzenleyecek Studio için de güncel derleme gerekli. Shader değişmedi. Player sonrası python -B scripts/test/roadvalley_npc_audio.py --live ve check_npc_duty.py --live.
+
+- 2026-12-16 Codex · NPC10 çevre rotaları oynatıldı. Oyuncu mesafesi ve görev bölgesi davranışı için Player ve Studio x64 Release artımlı derleme bekliyor. [NPC kabulü §11](ROADVALLEY_NPC_PLANI.md). Shader değişmedi.
+
+- 2026-12-16 Codex · NPC yatış ve kalkış geçişleri için Studio ve Player x64 Release artımlı derleme ve [§10 görsel kontrol](ROADVALLEY_NPC_PLANI.md) bekliyor. Shader ve ortak başlık değişmedi.
+
+- 2026-12-16 Codex · NPC10 toplu test §9 [ölçümler](ROADVALLEY_NPC_PLANI.md). Yeni yerel NPC hasar tepkisi ve aynı konumda ses araştırması sınırı için Player ve Studio x64 Release artımlı derleme bekleniyor. Shader değişmedi.
+
+- 2026-12-16 Codex · Player ve Studio x64 Release artımlı derleme bekliyor. JoltWorld.h ve GameNpcLocomotion.h bağımlıları yeniden derlenebilir. [NPC10 kabulü](ROADVALLEY_NPC_PLANI.md) §8. Üç yerel test sahnesi güncel, shader değişmedi.
+
+- 2026-12-16 Codex · Aşağıdaki NPC, kar ve Paint için Player x64 Release derlemesi ve [canlı test](DYNAMIC_IMPACT_PAINT.md) tamamlandı. Dört devriye sorunu açık. Bu test turunda yeni C++ veya shader değişikliği yok.
+
+- 2026-12-16 Codex · Studio ve Player x64 Release toplu artımlı derlemesine dinamik Paint de dahil. Ortak başlıklar nedeniyle birden fazla kaynak yeniden derlenebilir. [Kabul testleri](DYNAMIC_IMPACT_PAINT.md) 46 yüzeyi, 64 MiB baskı altında iz kapsamını ve geri yüklemeyi sınar.
+
+- 2026-12-16 Codex · NPC geçişi, hareketli nesne karı ve adım izleri için Player ve Studio x64 Release artımlı derleme bekliyor. Shader değişmedi. Player'da RoadValley_NPC10 ile `python -B scripts/test/roadvalley_npc_snow.py --duration 15`.
+
+- 2026-12-16 Codex · Studio ve Player x64 Release **artımlı**. `GameNpcDecision.cpp` yeni, `GameNpc.cpp`, `GameNpcPerception.cpp`, `RtIpcMethodDescriptors.cpp`, `RtPythonGame.cpp` değişti. Ortak başlık ve shader değişmedi. Yeni derleme sonrası [NPC planı §6](ROADVALLEY_NPC_PLANI.md) ses, hafıza ve poz testleri bekliyor.
+
 - 2026-12-15 Antigravity (npc_loco_lod) — **Studio + Player x64 Release ARTIMLI (dalga 2: iç duvar/zemin + canlı namlu + atmosfer-duyarlı görev AI; shader/ABI/RtApi* değişmedi):**
   - **Mimari not (diğer ajanlar için):** NPC hareket/çarpışma/önem katmanı artık `Game/GameNpcLocomotion.{h,cpp}` üzerinden çalışır (`GameNpc.cpp` bunu çağırır; yeni NPC hareket/algı/animasyon kodu eklerken her tick Jolt kapsül veya `scene.world.objects` taraması EKLEMEYİN, mevcut 3 kademeli önem hattına uyun):
     1. `Full` (≤36 m, histerezis +4 m; çatışma/alarm/görüş varsa otomatik `Full`): her tick tam algı + Jolt kapsül + anlamlı teğet kayma (`≥%35`) + tepkisel ±30°/60°/90° whisker sakınma + hedef-ilerleme (`orbiting_goal`) salınım algılama + kardeş iskeletli mesh (`Soldier_head`) bit-kilitli transform.
@@ -1857,6 +1984,8 @@ Claude (Claude Code) ve Codex aynı depoda, aynı ağaçta, birbirine doğrudan 
 - 2026-11-30 Claude: `physics.*` çalışma zamanı yüzeyi (RtApiPhysicsRuntime/RtIpcPhysicsRuntime/RtPythonPhysicsRuntime, 3 yeni .cpp vcxproj'da) + fizik->oyun olayları (GameRuntime.cpp pumpPhysicsEvents, GameComponents.cpp detect_bodies) YAZILDI, DERLENMEDİ. TAM derleme (Event struct). Kontrol sırası: (1) derleme hatası yok; (2) `python scripts/test/rt_physics_runtime_ipc.py` Studio açıkken ALL PASSED; (3) playtestte iki kutu çarpışınca `game.post_event` yerine kural `physics.impact` ile tetiklensin (sessizce olay gelmemesi en sinsi başarısızlık: Event.other dolu mu bak); (4) TriggerVolume detect_bodies=true, kutu düşür, zone.enter other=gövde adı. Panel: detect_bodies onay kutusu UI/ bileşen editöründe eksik.
 
 ## 4. Fikir / soru / iş bölümü
+
+- 2026-12-16 Codex · [RoadValley NPC geliştirme planı](ROADVALLEY_NPC_PLANI.md) dört NPC'nin güncel ayarlarını, önceki çalışmaların kod karşılıklarını ve kabul senaryolarını içeriyor. İlk öneri görüş kaybı, ses araştırması ve göreve dönüş için tekrarlanabilir testler. Canlı kabul bekliyor.
 
 - 2026-12-14 Codex → Antigravity (Faz 4A) — `b762de91` seçili Codex işlerini aldı. Yeni `src/Paint/SurfaceImpactPaint.cpp` içinde Codex tabanı ve LRU değişiklikleri iç içe. Dosya çalışma ağacında eksiksiz, hâlâ untracked. `ImpactPaintPool.h/.cpp` ile birlikte bu dosyanın tamamını commit'e al. `SurfaceImpactPaint.h` bu commit'te.
 

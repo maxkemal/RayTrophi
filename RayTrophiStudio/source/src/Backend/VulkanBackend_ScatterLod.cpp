@@ -22,6 +22,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 
@@ -47,6 +48,10 @@ uint64_t VulkanBackendAdapter::rasterCullBindingsSignature() const {
     h = (h ^ static_cast<uint64_t>(::render_settings.raster_viewport_quality_preset)) *
         1099511628211ull;
     h = (h ^ (FoliageWindSystem::isRasterGpuWindEnabled() ? 1ull : 0ull)) * 1099511628211ull;
+    const float minHierH = FoliageWindSystem::hierarchicalWindMinHeight();
+    uint32_t minHierBits = 0u;
+    std::memcpy(&minHierBits, &minHierH, sizeof(minHierBits));
+    h = (h ^ static_cast<uint64_t>(minHierBits)) * 1099511628211ull;
     for (const auto& group : InstanceManager::getInstance().getGroups()) {
         // Simulation pools come and go every frame and are LOD-exempt anyway;
         // hashing them would rebuild (and drain) the bindings every frame.

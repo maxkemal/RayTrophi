@@ -253,9 +253,11 @@ Result getStreamingStatus(StreamingStatusInfo& out);
 Result configureStreaming(const StreamingConfigPatch& patch);
 Result buildMeshletStats(const std::string& object_name, MeshletStatsInfo& out);
 
-// Faz 2C: GPU compute foliage wind toggle (raster_cull.comp).
+// Faz 2C: GPU compute foliage wind toggle (raster_cull.comp) + hierarchical wind height gate.
 Result setRasterGpuWind(bool enabled);
 bool rasterGpuWind();
+Result setHierarchicalWindMinHeight(float min_height_m);
+float hierarchicalWindMinHeight();
 
 // Faz 3B: Fixed-VRAM Meshlet Mega-Buffer + GPU DAG culling stats & live scene sync.
 struct MegaBufferStatsInfo {
@@ -302,13 +304,19 @@ struct TextureStreamingStatusInfo {
     uint64_t promotions = 0u;
     uint64_t demotions = 0u;
     uint32_t pending_promotions = 0u;
-    uint32_t impact_pool_capacity = 40u;
+    uint32_t impact_pool_capacity = 128u;
+    uint32_t impact_pool_budget_mb = 384u;
     uint32_t impact_pool_active = 0u;
     uint32_t impact_pool_pinned = 0u;
     uint64_t impact_pool_recycled = 0u;
     uint64_t impact_pool_hits = 0u;
     float    impact_pool_vram_mb = 0.0f;
     bool     impact_pool_lru_recycle = true;
+    uint32_t impact_pool_registered = 0u;
+    uint32_t impact_pool_frozen = 0u;
+    uint32_t impact_pool_pending_hits = 0u;
+    uint64_t impact_pool_restored = 0u;
+    uint64_t impact_pool_deferred = 0u;
 };
 struct TextureStreamingConfigPatch {
     std::optional<bool>     enabled;
@@ -318,6 +326,7 @@ struct TextureStreamingConfigPatch {
     std::optional<float>    low_watermark_pct;
     std::optional<uint32_t> max_upload_mb_per_frame;
     std::optional<uint32_t> impact_pool_capacity;
+    std::optional<uint32_t> impact_pool_budget_mb;
     std::optional<bool>     impact_pool_lru_recycle;
 };
 Result getTextureStreamingStatus(TextureStreamingStatusInfo& out);
