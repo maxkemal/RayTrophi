@@ -2694,7 +2694,7 @@ void OptixAccelManager::applyWindDeformation(int mesh_id, const Vec3& direction,
         
         // Launch Config
         int blockSize = 256;
-        int numBlocks = (blas.vertex_count + blockSize - 1) / blockSize;
+        int numBlocks = static_cast<int>((blas.vertex_count + blockSize - 1) / blockSize);
         
         CUresult res = cuLaunchKernel(
             foliage_kernel,

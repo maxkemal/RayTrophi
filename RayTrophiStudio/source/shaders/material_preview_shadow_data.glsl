@@ -80,16 +80,30 @@ float sunCascadePcf(vec4 rect, vec2 uv, float refDepth, float texel, bool wide) 
     return lit;
 }
 
-float sunCascadeVisibility(uint index, uint count, vec3 biased, float bias,
-                           float texel, bool wide) {
+float sunCascadeVisibility(uint index, uint count, vec3 biased, vec3 n, float ndl,
+                           float bias, float texel, bool wide) {
+    // Receiver slope (2026-12-15). A low sun (~11 deg, RoadValley evening)
+    // made flat ground shadow itself in regular bands: across one cascade
+    // texel the ground's light-space depth changes by texel / tan(elevation)
+    // (10-25 cm), far above the fixed ~6 cm depth bias. Both the normal
+    // offset and the extra depth bias below are in units of the cascade's
+    // own world texel, so the near cascade keeps its contact shadows.
+    float sinT = sqrt(max(1.0 - ndl * ndl, 0.0));
+    float tanT = min(sinT / max(ndl, 0.05), 4.0);
+    float kernel = wide ? 1.5 : 1.0;
     float remaining = 1.0;
     float lit = 0.0;
     if (count == 0u) return 1.0;
     uint outer = count - 1u;
     mat4 farView = shadowRecords[index].viewProj[outer];
     float scale = sunDepthScale(farView);
+    // Every tile extruded toward the sun (2026-12-15) carries its own distant
+    // casters; the far-tile query below is only for a nearer tile that was
+    // NOT extruded (older host builds).
+    bool nearExtruded = outer == 0u ||
+        sunDepthScale(shadowRecords[index].viewProj[0]) < 0.999;
     float distant = 1.0;
-    if (scale < 0.999 && outer > 0u) {
+    if (!nearExtruded && scale < 0.999 && outer > 0u) {
         // Near tiles retain their original precision. Query the far tile
         // only up to its old light-side plane, excluding local blockers.
         vec3 farNdc = (farView * vec4(biased, 1.0)).xyz;
@@ -105,17 +119,27 @@ float sunCascadeVisibility(uint index, uint count, vec3 biased, float bias,
     }
     for (uint k = 0u; k < count; ++k) {
         // Directional shadow projections are orthographic (w = 1).
-        vec3 ndc = (shadowRecords[index].viewProj[k] * vec4(biased, 1.0)).xyz;
+        mat4 m = shadowRecords[index].viewProj[k];
+        vec4 rect = shadowRecords[index].atlasRect[k];
+        float perMetreX = length(vec3(m[0].x, m[1].x, m[2].x));
+        float perMetreZ = length(vec3(m[0].z, m[1].z, m[2].z));
+        // World size of one texel of this tile: the tile spans 2 / perMetreX
+        // metres over rect.z / texel texels.
+        float texelWorld = 2.0 * texel / max(perMetreX * rect.z, 1e-10);
+        vec3 receiver = biased + n * (texelWorld * kernel * sinT);
+        vec3 ndc = (m * vec4(receiver, 1.0)).xyz;
+        float slopeBias = texelWorld * kernel * 0.5 * tanT * perMetreZ;
         vec2 uv = ndc.xy * 0.5 + 0.5;
         vec2 margin = min(uv, 1.0 - uv);
-        float zScale = k == outer ? scale : 1.0;
+        // Depth bias and the depth fade are per tile: an extruded tile keeps
+        // the same world-space bias as an unextruded one.
+        float zScale = sunDepthScale(m);
         float edge = min(min(margin.x, margin.y), min(ndc.z, 1.0 - ndc.z) / zScale);
         if (edge <= 0.0) continue;
-        vec4 rect = shadowRecords[index].atlasRect[k];
         // Hand off across the outer 6% of the tile, including depth limits.
         // Outside the last cascade fade to the existing unshadowed fallback.
         float weight = smoothstep(0.0, 0.06, edge);
-        float visibility = sunCascadePcf(rect, uv, ndc.z - bias * zScale, texel, wide);
+        float visibility = sunCascadePcf(rect, uv, ndc.z - bias * zScale - slopeBias, texel, wide);
         if (k != outer) visibility = min(visibility, distant);
         lit += remaining * weight * visibility * rtDeepShadow(rect, uv, ndc.z);
         if (weight >= 1.0) return lit;
@@ -152,7 +176,8 @@ float rtPreviewShadow(uint index,vec3 p,vec3 n,vec3 l,vec3 lightPosition,uint qu
     if (type == 1u && !screenShadow) {
         vec4 sunParams = shadowRecords[index].params;
         float sunBias = sunParams.x * max(0.25, 1.0 - max(dot(n, l), 0.0));
-        return sunCascadeVisibility(index, count, biased, sunBias, sunParams.z, quality >= 3u);
+        return sunCascadeVisibility(index, count, biased, n, max(dot(n, l), 0.0), sunBias,
+                                    sunParams.z, quality >= 3u);
     }
 #endif
     float clipW=0.0;float ndcZ=0.0;vec2 uv=vec2(0);bool found=false;

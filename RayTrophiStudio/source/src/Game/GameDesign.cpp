@@ -12,6 +12,7 @@
 #include "Game/GameRuntime.h"
 #include "Game/GameScript.h"
 #include "Game/HudCanvas.h"
+#include "Game/HudMenuDefaults.h"
 #include "Game/InputMap.h"
 #include "globals.h"
 #include "scene_data.h"
@@ -43,6 +44,77 @@ std::uint64_t authored_interaction_revision = 0;
 std::uint64_t checked_interaction_geometry = 0;
 constexpr size_t kMaxInteractionTargets = 128;
 std::string apply_status; // generic sections only; modules keep their own
+
+void copyAuthoredHudAssets(const json &hud,
+                           const std::string &project_filepath,
+                           const std::string &source_project_filepath) {
+    if (!hud.is_array() || project_filepath.empty() || source_project_filepath.empty()) {
+        return;
+    }
+
+    namespace fs = std::filesystem;
+    const fs::path src_dir = fs::path(source_project_filepath).parent_path();
+    const fs::path dst_dir = fs::path(project_filepath).parent_path();
+    if (src_dir.empty() || dst_dir.empty()) {
+        return;
+    }
+
+    std::error_code ec;
+    if (fs::equivalent(src_dir, dst_dir, ec) && !ec) {
+        return;
+    }
+
+    for (const auto &item : hud) {
+        if (!item.is_object() || !item.contains("icon") || !item["icon"].is_string()) {
+            continue;
+        }
+        const std::string icon_str = item["icon"].get<std::string>();
+        if (icon_str.empty()) {
+            continue;
+        }
+
+        const fs::path rel_path(icon_str);
+        if (rel_path.is_absolute()) {
+            continue;
+        }
+        bool escapes_root = false;
+        for (const auto &part : rel_path) {
+            if (part == "..") {
+                escapes_root = true;
+                break;
+            }
+        }
+        if (escapes_root) {
+            continue;
+        }
+
+        const fs::path src_file = src_dir / rel_path;
+        const fs::path dst_file = dst_dir / rel_path;
+        ec.clear();
+        if (!fs::is_regular_file(src_file, ec) || ec) {
+            continue;
+        }
+        ec.clear();
+        if (fs::exists(dst_file, ec) && !ec) {
+            continue;
+        }
+
+        ec.clear();
+        fs::create_directories(dst_file.parent_path(), ec);
+        if (ec) {
+            SCENE_LOG_WARN("[GameDesign] Failed to create HUD asset directory: " +
+                           dst_file.parent_path().string() + " (" + ec.message() + ")");
+            continue;
+        }
+
+        ec.clear();
+        fs::copy_file(src_file, dst_file, fs::copy_options::overwrite_existing, ec);
+        if (ec) {
+            SCENE_LOG_WARN("[GameDesign] Failed to copy HUD icon '" + icon_str + "': " +
+                           ec.message());
+        }
+    }
+}
 
 } // namespace
 
@@ -107,6 +179,7 @@ json saveGameDesign(const std::string &project_filepath,
     design["rules_v2"] = authored_rules_v2;
   }
   if (!authored_hud.empty()) {
+    copyAuthoredHudAssets(authored_hud, project_filepath, source_project_filepath);
     design["hud"] = authored_hud;
   }
   if (!authored_gameplay_script.is_null()) {
@@ -357,12 +430,18 @@ bool setAuthoredHud(const json &hud, std::string &error) {
   if (hud.is_null()) {
     authored_hud = json::array();
     hudCanvas().clear();
+#ifdef RT_PLAYER
+    ensureDefaultPlayerMenu(hudCanvas());
+#endif
     return true;
   }
   if (!hudCanvas().configureFromJson(hud, error)) {
     return false;
   }
   authored_hud = hudCanvas().toAuthoredJson();
+#ifdef RT_PLAYER
+  ensureDefaultPlayerMenu(hudCanvas());
+#endif
   return true;
 }
 

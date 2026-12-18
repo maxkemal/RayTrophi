@@ -3,6 +3,7 @@
 #include "Api/RtApiViewport.h"
 
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -116,15 +117,44 @@ bool dispatchStreamingIpc(const std::string& method,
         return true;
     }
     if (method == "viewport.set_gpu_wind") {
-        const bool enabled = reqBool(params, "enabled");
-        output = enqueueResult([enabled](UIContext&) {
-            return rtapi::setRasterGpuWind(enabled);
+        std::optional<bool> enabled;
+        std::optional<float> minHeight;
+        if (params.contains("enabled")) {
+            if (!params["enabled"].is_boolean()) {
+                throw std::runtime_error("invalid boolean param: enabled");
+            }
+            enabled = params["enabled"].get<bool>();
+        }
+        if (params.contains("min_hierarchical_height")) {
+            if (!params["min_hierarchical_height"].is_number()) {
+                throw std::runtime_error("invalid number param: min_hierarchical_height");
+            }
+            minHeight = params["min_hierarchical_height"].get<float>();
+        }
+        if (!enabled.has_value() && !minHeight.has_value()) {
+            throw std::runtime_error("missing param: enabled or min_hierarchical_height");
+        }
+        output = enqueueResult([enabled, minHeight](UIContext&) {
+            if (enabled.has_value()) {
+                rtapi::Result r = rtapi::setRasterGpuWind(*enabled);
+                if (!r.ok) {
+                    return r;
+                }
+            }
+            if (minHeight.has_value()) {
+                rtapi::Result r = rtapi::setHierarchicalWindMinHeight(*minHeight);
+                if (!r.ok) {
+                    return r;
+                }
+            }
+            return rtapi::Result::success();
         });
         return true;
     }
     if (method == "viewport.gpu_wind") {
         output = enqueueQuery([](UIContext&) {
-            return json{{"enabled", rtapi::rasterGpuWind()}};
+            return json{{"enabled", rtapi::rasterGpuWind()},
+                        {"min_hierarchical_height", rtapi::hierarchicalWindMinHeight()}};
         });
         return true;
     }
@@ -225,12 +255,18 @@ bool dispatchStreamingIpc(const std::string& method,
                         {"pending_promotions", s.pending_promotions},
                         {"impact_paint_pool", {
                             {"capacity", s.impact_pool_capacity},
+                            {"budget_mb", s.impact_pool_budget_mb},
                             {"active_slots", s.impact_pool_active},
                             {"pinned_slots", s.impact_pool_pinned},
                             {"recycled_count", s.impact_pool_recycled},
                             {"total_hits", s.impact_pool_hits},
                             {"estimated_vram_mb", s.impact_pool_vram_mb},
-                            {"lru_recycle", s.impact_pool_lru_recycle}
+                            {"lru_recycle", s.impact_pool_lru_recycle},
+                            {"registered_slots", s.impact_pool_registered},
+                            {"frozen_slots", s.impact_pool_frozen},
+                            {"pending_hits", s.impact_pool_pending_hits},
+                            {"restored_count", s.impact_pool_restored},
+                            {"deferred_count", s.impact_pool_deferred}
                         }}};
         });
         return true;
@@ -247,6 +283,9 @@ bool dispatchStreamingIpc(const std::string& method,
         }
         if (params.contains("impact_pool_capacity")) {
             patch.impact_pool_capacity = params["impact_pool_capacity"].get<uint32_t>();
+        }
+        if (params.contains("impact_pool_budget_mb")) {
+            patch.impact_pool_budget_mb = params["impact_pool_budget_mb"].get<uint32_t>();
         }
         if (params.contains("impact_pool_lru_recycle")) {
             patch.impact_pool_lru_recycle = params["impact_pool_lru_recycle"].get<bool>();
@@ -267,6 +306,7 @@ bool dispatchStreamingIpc(const std::string& method,
                         {"promotions", s.promotions},
                         {"demotions", s.demotions},
                         {"impact_pool_capacity", s.impact_pool_capacity},
+                        {"impact_pool_budget_mb", s.impact_pool_budget_mb},
                         {"impact_pool_lru_recycle", s.impact_pool_lru_recycle}};
         });
         return true;
@@ -287,6 +327,40 @@ bool dispatchStreamingIpc(const std::string& method,
             rtapi::Result r = rtapi::setVisBufferMode(mode, s);
             if (!r.ok) return json{{"__error", r.error}};
             return visStatsJson(s);
+        });
+        return true;
+    }
+    if (method == "viewport.low_power_compat") {
+        output = enqueueQuery([](UIContext&) {
+            rtapi::LowPowerCompatInfo s;
+            rtapi::Result r = rtapi::getLowPowerCompatStatus(s);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"mode", s.mode},
+                        {"low_power_gpu", s.low_power_gpu},
+                        {"max_push_constants", s.max_push_constants},
+                        {"compat_active", s.compat_active},
+                        {"hiz_min_instances", s.hiz_min_instances},
+                        {"hiz_skipped_last_frame", s.hiz_skipped_last_frame}};
+        });
+        return true;
+    }
+    if (method == "viewport.set_low_power_compat") {
+        std::optional<std::string> mode;
+        std::optional<uint32_t> hizMin;
+        if (params.contains("mode")) mode = reqString(params, "mode");
+        if (params.contains("hiz_min_instances")) {
+            hizMin = static_cast<uint32_t>(reqInt(params, "hiz_min_instances"));
+        }
+        output = enqueueQuery([mode, hizMin](UIContext&) {
+            rtapi::LowPowerCompatInfo s;
+            rtapi::Result r = rtapi::setLowPowerCompat(mode, hizMin, s);
+            if (!r.ok) return json{{"__error", r.error}};
+            return json{{"mode", s.mode},
+                        {"low_power_gpu", s.low_power_gpu},
+                        {"max_push_constants", s.max_push_constants},
+                        {"compat_active", s.compat_active},
+                        {"hiz_min_instances", s.hiz_min_instances},
+                        {"hiz_skipped_last_frame", s.hiz_skipped_last_frame}};
         });
         return true;
     }

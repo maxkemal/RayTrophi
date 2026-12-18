@@ -67,15 +67,28 @@ void registerStreamingBindings(py::module_& viewport) {
         return d;
     }, py::arg("object"), "Build/load cached 64v/124t Meshlet DAG (.rtmlt) stats for a flat mesh.");
 
-    viewport.def("set_gpu_wind", [](bool enabled) {
-        requireResult(rtapi::setRasterGpuWind(enabled));
-    }, py::arg("enabled"), "Enable/disable GPU compute foliage wind in raster_cull.comp.");
+    viewport.def("set_gpu_wind", [](std::optional<bool> enabled,
+                                    std::optional<float> min_hierarchical_height) {
+        if (!enabled.has_value() && !min_hierarchical_height.has_value()) {
+            requireResult(rtapi::Result::fail(
+                "Provide enabled and/or min_hierarchical_height."));
+        }
+        if (enabled.has_value()) {
+            requireResult(rtapi::setRasterGpuWind(*enabled));
+        }
+        if (min_hierarchical_height.has_value()) {
+            requireResult(rtapi::setHierarchicalWindMinHeight(*min_hierarchical_height));
+        }
+    }, py::arg("enabled") = std::nullopt,
+       py::arg("min_hierarchical_height") = std::nullopt,
+       "Configure GPU compute foliage wind and hierarchical plant height gate (meters).");
 
     viewport.def("gpu_wind", []() {
         py::dict d;
         d["enabled"] = rtapi::rasterGpuWind();
+        d["min_hierarchical_height"] = rtapi::hierarchicalWindMinHeight();
         return d;
-    }, "Return whether GPU compute foliage wind is enabled.");
+    }, "Return GPU compute foliage wind state and hierarchical plant height gate.");
 
     viewport.def("mega_buffer_stats", []() {
         rtapi::MegaBufferStatsInfo s;
@@ -165,12 +178,18 @@ void registerStreamingBindings(py::module_& viewport) {
         d["pending_promotions"] = s.pending_promotions;
         py::dict pool;
         pool["capacity"] = s.impact_pool_capacity;
+        pool["budget_mb"] = s.impact_pool_budget_mb;
         pool["active_slots"] = s.impact_pool_active;
         pool["pinned_slots"] = s.impact_pool_pinned;
         pool["recycled_count"] = s.impact_pool_recycled;
         pool["total_hits"] = s.impact_pool_hits;
         pool["estimated_vram_mb"] = s.impact_pool_vram_mb;
         pool["lru_recycle"] = s.impact_pool_lru_recycle;
+        pool["registered_slots"] = s.impact_pool_registered;
+        pool["frozen_slots"] = s.impact_pool_frozen;
+        pool["pending_hits"] = s.impact_pool_pending_hits;
+        pool["restored_count"] = s.impact_pool_restored;
+        pool["deferred_count"] = s.impact_pool_deferred;
         d["impact_paint_pool"] = pool;
         return d;
     }, "Return Faz 4A texture mip streaming and impact paint pool telemetry.");
@@ -180,12 +199,14 @@ void registerStreamingBindings(py::module_& viewport) {
                     std::optional<uint32_t> vram_budget_mb,
                     std::optional<uint32_t> base_mip_size,
                     std::optional<uint32_t> impact_pool_capacity,
-                    std::optional<bool> impact_pool_lru_recycle) {
+                    std::optional<bool> impact_pool_lru_recycle,
+                    std::optional<uint32_t> impact_pool_budget_mb) {
         rtapi::TextureStreamingConfigPatch patch;
         patch.enabled = enabled;
         patch.vram_budget_mb = vram_budget_mb;
         patch.base_mip_size = base_mip_size;
         patch.impact_pool_capacity = impact_pool_capacity;
+        patch.impact_pool_budget_mb = impact_pool_budget_mb;
         patch.impact_pool_lru_recycle = impact_pool_lru_recycle;
         rtapi::TextureStreamingStatusInfo s;
         requireResult(rtapi::configureTextureStreaming(patch, s));
@@ -198,10 +219,17 @@ void registerStreamingBindings(py::module_& viewport) {
         d["saved_vram_mb"] = s.saved_vram_mb;
         d["demotions"] = s.demotions;
         d["promotions"] = s.promotions;
+        d["impact_pool_capacity"] = s.impact_pool_capacity;
+        d["impact_pool_budget_mb"] = s.impact_pool_budget_mb;
+        d["impact_pool_active"] = s.impact_pool_active;
+        d["impact_pool_registered"] = s.impact_pool_registered;
+        d["impact_pool_frozen"] = s.impact_pool_frozen;
+        d["impact_pool_pending_hits"] = s.impact_pool_pending_hits;
         return d;
     }, py::arg("enabled") = py::none(), py::arg("vram_budget_mb") = py::none(),
        py::arg("base_mip_size") = py::none(), py::arg("impact_pool_capacity") = py::none(),
        py::arg("impact_pool_lru_recycle") = py::none(),
+       py::arg("impact_pool_budget_mb") = py::none(),
        "Configure Faz 4A texture mip streaming and impact paint LRU pool.");
 
     viewport.def("vis_buffer_stats", []() {
@@ -232,6 +260,34 @@ void registerStreamingBindings(py::module_& viewport) {
         return d;
     }, py::arg("mode") = "shaded",
        "Set Faz 4B Visibility Buffer mode (off|shaded|meshlets|triangles|lod).");
+
+    viewport.def("low_power_compat", []() {
+        rtapi::LowPowerCompatInfo s;
+        requireResult(rtapi::getLowPowerCompatStatus(s));
+        py::dict d;
+        d["mode"] = s.mode;
+        d["low_power_gpu"] = s.low_power_gpu;
+        d["max_push_constants"] = s.max_push_constants;
+        d["compat_active"] = s.compat_active;
+        d["hiz_min_instances"] = s.hiz_min_instances;
+        d["hiz_skipped_last_frame"] = s.hiz_skipped_last_frame;
+        return d;
+    }, "Return legacy/low-power GPU compatibility gate and small-scene Hi-Z status.");
+
+    viewport.def("set_low_power_compat",
+                 [](std::optional<std::string> mode, std::optional<uint32_t> hiz_min_instances) {
+        rtapi::LowPowerCompatInfo s;
+        requireResult(rtapi::setLowPowerCompat(mode, hiz_min_instances, s));
+        py::dict d;
+        d["mode"] = s.mode;
+        d["low_power_gpu"] = s.low_power_gpu;
+        d["max_push_constants"] = s.max_push_constants;
+        d["compat_active"] = s.compat_active;
+        d["hiz_min_instances"] = s.hiz_min_instances;
+        d["hiz_skipped_last_frame"] = s.hiz_skipped_last_frame;
+        return d;
+    }, py::arg("mode") = py::none(), py::arg("hiz_min_instances") = py::none(),
+       "Configure legacy/low-power GPU compatibility gate (auto|off|force) and Hi-Z min instances.");
 }
 
 } // namespace rtpy

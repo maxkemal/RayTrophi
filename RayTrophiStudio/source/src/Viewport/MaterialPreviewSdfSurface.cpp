@@ -1,3 +1,4 @@
+#include "Backend/VulkanMaterialTextureBinding.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Backend/VulkanBackend.h"
 #include "globals.h"
@@ -119,7 +120,7 @@ bool VulkanBackendAdapter::ensureMaterialPreviewSdfSurfaceResources(
     const std::vector<uint32_t> vert =
         loadSdfSpv(shaderDir + "/material_preview_sky_vert.spv");
     const std::vector<uint32_t> frag =
-        loadSdfSpv(shaderDir + "/material_preview_sdf_surface.spv");
+        loadSdfSpv(shaderDir + Backend::MaterialTextureBinding::shaderName(*m_device, "/material_preview_sdf_surface.spv"));
     if (vert.empty() || frag.empty()) {
         if (!state.missingShaderReported) {
             state.missingShaderReported = true;

@@ -114,10 +114,10 @@ void TerrainManager::updateFoliage(TerrainObject* terrain, OptixWrapper* optix) 
 
                 // Skip to thread's start position
                 for (size_t skip = 0; skip < attempt_start; ++skip) {
-                    dist(rng);
-                    dist(rng);
-                    dist(rng);
-                    dist(rng); // Consume random numbers
+                    (void)dist(rng);
+                    (void)dist(rng);
+                    (void)dist(rng);
+                    (void)dist(rng); // Consume random numbers
                 }
 
                 std::vector<InstanceData>& results = thread_results[t];

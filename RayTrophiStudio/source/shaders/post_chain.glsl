@@ -57,4 +57,20 @@ vec3 rtApplyPost(vec3 linearColor, RtPostParams p, vec2 uv01) {
     return rtLinearToSRGB(c);
 }
 
+// Triangular +-1 LSB dither for an 8-bit target, keyed by the pixel only (no
+// temporal shimmer). Without it smooth, untextured gradients -- fresh snow
+// under a low sun -- quantised into hard-edged iso-brightness bands that
+// followed the terrain contours (RoadValley, 2026-12-16: 1-LSB steps every
+// 8-24 px measured on the readback).
+vec3 rtDither8(vec3 srgb, uvec2 px) {
+    uvec2 q = px * uvec2(1664525u, 1013904223u);
+    uint h = (q.x ^ (q.y >> 5u) ^ 0x9E3779B9u) * 2654435761u;
+    h ^= h >> 15u;
+    h *= 2246822519u;
+    h ^= h >> 13u;
+    float a = float(h & 65535u) * (1.0 / 65536.0);
+    float b = float(h >> 16u) * (1.0 / 65536.0);
+    return srgb + vec3((a + b - 1.0) * (1.0 / 255.0));
+}
+
 #endif  // RT_POST_CHAIN_GLSL_INCLUDED

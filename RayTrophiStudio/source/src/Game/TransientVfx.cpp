@@ -1,10 +1,21 @@
 #include "Game/TransientVfx.h"
+#include "VfxPlayback.h"
+#ifndef __ANDROID__
+#include "VfxStreamReader.inl"
+#endif
+#include "Game/TransientVfxPose.h"
+#include "Api/RtApiWorld.h"
+#include "BreathingProfile.h"
+#include "Atmosphere/AtmosphereClimate.h"
+#include "Core/PlayerCharacterController.h"
 #include "Core/SkinnedImpactPoint.h"
 #include "Game/GameModule.h"
 #include "Game/GameRules.h"
 #include "Game/GameEvents.h"
 #include "Game/GameRuntime.h"
 #include "globals.h"
+#include "VfxProjectile.h"
+#include "VfxLaunch.h"
 
 #include <algorithm>
 #include <atomic>
@@ -16,22 +27,69 @@ namespace Game::TransientVfx {
 namespace {
 using Json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
-constexpr std::array<const char*, 6> kinds{
-    "fire", "smoke", "explosion", "steam", "dust", "flash"};
-constexpr std::size_t limit = 12;
+constexpr std::array<const char*, 10> kinds{
+    "fire", "smoke", "explosion", "steam", "dust", "flash", "liquid", "dem", "portal",
+    "plasma"};
+constexpr std::size_t sharedLimit = 12;
+#ifdef __ANDROID__
+constexpr std::size_t fractureReserve = 0;
+#else
+// Room for one layered break even while the ordinary effects pool is full.
+constexpr std::size_t fractureReserve = 4;
+#endif
+constexpr std::size_t limit = sharedLimit + fractureReserve;
+uint64_t rejected = 0;
+uint64_t replaced = 0;
 std::mutex guard;
 // Keep scene references on the simulation side. Render snapshots only copy Instance.
 struct LiveInstance : Instance {
+    VfxProjectile projectile;
+    bool followSun = false;
+    bool automaticLight = false;
     std::weak_ptr<TriangleMesh> mesh;
     std::weak_ptr<DNA::GeometryDetail> geometry;
     std::array<uint32_t, 3> vertices{};
     Vec2 weights{0.f, 0.f};
     Vec3 offset{0.f, 0.f, 0.f};
+    Vec3 posedPoint{0.f};
+    bool hasPose = false;
     std::string attached;
+    bool breath = false;
+    bool fractureEffect = false;
+    Vec3 launch{0.f};
+    Vec3 drift{0.f};
+    Vec3 feet{0.f};
+    float spread = 0.f;
 
     explicit LiveInstance(const Instance& base) : Instance(base) {}
 
-    bool follow(const SceneData& scene) {
+    void advectBreath(float dt) {
+        // Integrate the short jet analytically. Once released, the cloud is
+        // independent of camera motion and tends towards the local air velocity.
+        const float start = (std::max)(0.f, age);
+        const float end = (std::max)(0.f, age + dt);
+        const float jet = .19f * (std::exp(-start / .19f) - std::exp(-end / .19f));
+        const Vec3 ambient = atmosphere::ambientWindMps();
+        const float speed = ambient.length();
+        const Vec3 air = std::isfinite(speed) ? ambient / (1.f + speed * .18f) : Vec3(0.f);
+        const Vec3 flow = air + Vec3(wind[0], wind[1], wind[2]);
+        const float entrain = .36f * (std::exp(-start / .36f) - std::exp(-end / .36f));
+        Vec3 delta = launch * jet + flow * (end - start - entrain);
+        if (!preview && AppRuntime::characterController().ready()) {
+            const auto& controller = AppRuntime::characterController();
+            const Vec3 step = controller.position() - feet;
+            feet = controller.position();
+            if (step.length_squared() < 1.f && end > start) {
+                delta += step * std::exp(-start / .17f);
+            }
+        }
+        const Vec3 p = Vec3(center[0], center[1], center[2]) + delta;
+        center = {p.x, p.y, p.z};
+        drift = flow;
+        radius = spread * (.18f + .82f * std::sqrt((std::min)(1.f, end / duration)));
+    }
+
+    bool follow(const SceneData& scene, const std::vector<Matrix4x4>* palette = nullptr) {
         const auto target = mesh.lock();
         const auto data = geometry.lock();
         if (!target || !data || target->geometry != data || !target->transform ||
@@ -46,11 +104,32 @@ struct LiveInstance : Instance {
         if (!SkinnedImpact::impactFrame(scene, *target, world, scale, error)) {
             return false;
         }
-        const auto* p = data->get_positions();
-        const Vec3 a = p[vertices[0]];
-        const Vec3 local = a + (p[vertices[1]] - a) * weights.u +
-                           (p[vertices[2]] - a) * weights.v;
-        const Vec3 point = world.transform_point(local) + offset;
+        // Raster skinning leaves P unchanged. Evaluate just the supporting triangle
+        // from bind space, then retain the result across simulation-only ticks.
+        if (palette || !hasPose) {
+            const auto* bind = data->get_positions_orig();
+            const auto vertex = [&](uint32_t index) -> Vec3 {
+                if (!palette || !bind || index >= data->get_positions_orig_count() ||
+                    index >= data->skin_weights.size()) {
+                    return data->get_positions()[index];
+                }
+                Vec3 result(0.f);
+                float total = 0.f;
+                for (const auto& [bone, weight] : data->skin_weights[index]) {
+                    if (bone >= 0 && static_cast<size_t>(bone) < palette->size() &&
+                        weight > 1.e-7f) {
+                        result += (*palette)[bone].transform_point(bind[index]) * weight;
+                        total += weight;
+                    }
+                }
+                return total > 1.e-5f ? result * (1.f / total) : data->get_positions()[index];
+            };
+            const Vec3 a = vertex(vertices[0]);
+            posedPoint = a + (vertex(vertices[1]) - a) * weights.u +
+                         (vertex(vertices[2]) - a) * weights.v;
+            hasPose = palette != nullptr;
+        }
+        const Vec3 point = world.transform_point(posedPoint) + offset;
         if (!std::isfinite(point.length_squared())) {
             return false;
         }
@@ -61,7 +140,17 @@ struct LiveInstance : Instance {
 std::vector<LiveInstance> instances;
 std::atomic<bool> awake{false};
 std::atomic<uint64_t> gpuBytes{0};
+std::atomic<bool> gpuCached{false};
 std::string gpuIssue;
+std::string cacheIssue;
+Json assetStats = Json::object();
+PlaybackStats playbackStats;
+std::string cacheFormat;
+uint32_t cacheVariants = 0;
+uint32_t drawnEmbers = 0;
+uint32_t heatDraws = 0;
+uint32_t bloomLevels = 0;
+uint32_t cachedDraws = 0;
 uint32_t drawnLights = 0;
 uint32_t drawnParticles = 0;
 uint32_t peakSteps = 0;
@@ -98,7 +187,9 @@ bool liveSession() {
 bool validate(Json& a, std::string& error) {
     if (!a.is_object() || !jsonOnlyKeys(a, {"type", "kind", "position", "offset", "wind",
             "radius", "duration_s", "delay_s", "seed", "light_gain", "particles",
-            "quality", "physics_response", "min_impact"}, error)) {
+            "quality", "physics_response", "min_impact", "playback", "light_direction",
+            "embers", "heat_distortion", "flame_spread", "soot", "cache_asset",
+            "emission", "bloom", "velocity", "impact_radius"}, error)) {
         error = "vfx_invalid_fields";
         return false;
     }
@@ -107,6 +198,87 @@ bool validate(Json& a, std::string& error) {
         std::find(kinds.begin(), kinds.end(), a["kind"].get<std::string>()) == kinds.end()) {
         error = "vfx_invalid_kind";
         return false;
+    }
+    const bool portal = a["kind"] == "portal";
+    const bool plasma = a["kind"] == "plasma";
+    if (plasma) {
+        if (!a.contains("velocity") || !jsonVector(a["velocity"], 3, -100., 100.)) {
+            error = "vfx_invalid_velocity";
+            return false;
+        }
+        const auto v = a["velocity"].get<std::array<float, 3>>();
+        if (std::hypot(v[0], v[1], v[2]) < .001f) {
+            error = "vfx_invalid_velocity";
+            return false;
+        }
+        if (a.contains("impact_radius") && !jsonScalar(a["impact_radius"], .1, 8.)) {
+            error = "vfx_invalid_impact_radius";
+            return false;
+        }
+    } else if (a.contains("velocity") || a.contains("impact_radius")) {
+        error = "vfx_invalid_fields";
+        return false;
+    }
+    if (a.contains("bloom") && !jsonScalar(a["bloom"], 0., 2.)) {
+        error = "vfx_invalid_bloom";
+        return false;
+    }
+    const bool energy = portal || plasma;
+    if ((a.contains("emission") && (!energy || !jsonScalar(a["emission"], 0., 8.))) ||
+        (energy && (a.contains("wind") || a.contains("particles") ||
+                    a.contains("min_impact") || (a.contains("physics_response") &&
+                                               a["physics_response"] != false)))) {
+        error = "vfx_invalid_material";
+        return false;
+    }
+    const bool hot = a["kind"] == "explosion" || a["kind"] == "fire";
+    if (a.contains("embers") && (!hot || !a["embers"].is_number_integer() ||
+                                 !jsonScalar(a["embers"], 0., 64.))) {
+        error = "vfx_invalid_embers";
+        return false;
+    }
+    if (a.contains("heat_distortion") &&
+        (!hot || !jsonScalar(a["heat_distortion"], 0., 1.))) {
+        error = "vfx_invalid_heat_distortion";
+        return false;
+    }
+    if (a.contains("flame_spread") &&
+        (a["kind"] != "fire" || !jsonScalar(a["flame_spread"], 0., 1.))) {
+        error = "vfx_invalid_flame_spread";
+        return false;
+    }
+    if (a.contains("soot") && (a["kind"] != "smoke" || !jsonScalar(a["soot"], 0., 1.))) {
+        error = "vfx_invalid_soot";
+        return false;
+    }
+    const bool cacheable = hot || a["kind"] == "smoke" || a["kind"] == "steam";
+    const bool points = a["kind"] == "liquid" || a["kind"] == "dem";
+    if (a.contains("cache_asset")) {
+        if ((!cacheable && !points) || !a["cache_asset"].is_string() ||
+            !validAssetPath(a["cache_asset"].get_ref<const std::string&>()) ||
+            (a.contains("playback") && a["playback"] != "cache" &&
+             (points || a["playback"] != "hybrid"))) {
+            error = "vfx_invalid_cache_asset";
+            return false;
+        }
+    } else if (points) {
+        error = "vfx_particle_asset_required";
+        return false;
+    }
+    if (a.contains("playback") && a["playback"] != "volume" &&
+        ((!cacheable && !points) ||
+         (a["playback"] != "cache" && a["playback"] != "hybrid"))) {
+        error = "vfx_invalid_playback";
+        return false;
+    }
+    if (a.contains("light_direction")) {
+        const auto& dir = a["light_direction"];
+        if ((!cacheable && a["kind"] != "dem") || (dir != "sun" &&
+            (!jsonVector(dir, 3, -1.e6, 1.e6) ||
+             std::hypot(dir[0].get<double>(), dir[1].get<double>(), dir[2].get<double>()) < 1.e-6))) {
+            error = "vfx_invalid_light_direction";
+            return false;
+        }
     }
     if ((a.contains("position") && a["position"] != "$position" &&
          !jsonVector(a["position"], 3, -1.e6, 1.e6)) ||
@@ -136,10 +308,17 @@ bool validate(Json& a, std::string& error) {
     return true;
 }
 
-void advance(float dt, bool previews) {
+void advance(float dt, bool previews, const SceneData* scene = nullptr) {
     for (auto& instance : instances) {
         if (instance.preview == previews) {
+            if (instance.breath) {
+                instance.advectBreath(dt);
+            }
+            const float previous = instance.age;
             instance.age += dt;
+            if (instance.kind == 11u) {
+                instance.projectile.step(instance, previous, scene);
+            }
         }
     }
     instances.erase(std::remove_if(instances.begin(), instances.end(), [](const Instance& i) {
@@ -157,13 +336,66 @@ void refreshPreview() {
     }
 }
 
+std::array<float, 3> skyDirection(bool automatic = false) {
+    rtapi::WorldState sky;
+    if (!rtapi::getWorld(sky) || sky.mode != "nishita" || sky.sun_intensity <= 0.f) {
+        if (automatic) {
+            return {};
+        }
+        return {0.f, .8f, .6f};
+    }
+    constexpr float radians = 3.14159265f / 180.f;
+    const float elevation = sky.sun_elevation * radians;
+    const float azimuth = sky.sun_azimuth * radians;
+    return {std::cos(elevation) * std::sin(azimuth), std::sin(elevation),
+            std::cos(elevation) * std::cos(azimuth)};
+}
+
 bool spawn(const Json& a, const Event& event, bool isPreview, std::string& error,
-           const SceneData* scene = nullptr) {
+           const SceneData* scene = nullptr, std::vector<LiveInstance>* batch = nullptr) {
     const auto kind = a.at("kind").get<std::string>();
     LiveInstance i(defaults(kind));
     i.lightGain = a.value("light_gain", i.lightGain);
     i.particles = a.value("particles", i.particles);
     i.quality = a.value("quality", i.quality);
+    i.bloom = a.value("bloom", i.bloom);
+    i.emission = a.value("emission", i.emission);
+    i.playback = a.value("playback", i.playback);
+    if (a.contains("cache_asset")) {
+        i.assetPath = a.at("cache_asset").get<std::string>();
+        i.playback = a.value("playback", std::string("cache"));
+        if (auto issue = openAsset(i.assetPath, i.asset)) {
+            i.assetIssue = issue;
+        } else if (i.asset->kind != i.kind) {
+            i.assetIssue = "vfx_asset_kind_mismatch";
+            i.asset.reset();
+        }
+        if (!i.asset) {
+            if (isPreview) {
+                error = i.assetIssue;
+                return false;
+            }
+            i.playback = "volume";
+        } else {
+            i.duration = i.asset->duration;
+        }
+    }
+    i.heatDistortion = a.value("heat_distortion", 0.f);
+    i.embers = a.value("embers", 0u);
+    i.flameSpread = a.value("flame_spread", 0.f);
+    i.soot = a.value("soot", 0.f);
+    i.automaticLight = kind == "dem" && !a.contains("light_direction");
+    i.followSun = a.contains("light_direction") && a["light_direction"] == "sun";
+    if (i.followSun) {
+        i.lightDirection = skyDirection();
+    } else if (a.contains("light_direction")) {
+        auto& d = i.lightDirection;
+        d = a["light_direction"].get<std::array<float, 3>>();
+        const float length = std::hypot(d[0], d[1], d[2]);
+        for (float& component : d) {
+            component /= length;
+        }
+    }
     i.physicsResponse = a.value("physics_response", false);
     i.minImpact = a.value("min_impact", 0.f);
     i.preview = isPreview;
@@ -185,23 +417,70 @@ bool spawn(const Json& a, const Event& event, bool isPreview, std::string& error
             i.wind[k] = a["wind"][k].get<float>();
         }
     }
-    if (scene && !isPreview && event.type == "character.hit" && !event.target.empty() &&
+    if (kind == "plasma" && !i.projectile.prepare(i, a, scene)) {
+        error = "vfx_collision_world_unavailable";
+        return false;
+    }
+    if (kind == "plasma") {
+        i.projectile.loadImpact();
+        if (batch) {
+            batch->push_back(std::move(i));
+            return true;
+        }
+    }
+    if (kind != "plasma" && scene && !isPreview && !event.target.empty() &&
+        (event.type == "character.hit" || event.type == "npc.ignited") &&
         (!a.contains("position") || a["position"] == "$position")) {
         const Vec3 point(event.position[0], event.position[1], event.position[2]);
         const Vec3 normal(event.normal[0], event.normal[1], event.normal[2]);
         SkinnedImpact::ImpactProjection hit;
-        if (auto mesh = SkinnedImpact::locate(*scene, event.target, point, normal, .9f, hit)) {
+        const bool ignition = event.type == "npc.ignited";
+        const Vec3 anchor = ignition ? Vec3(i.center[0], i.center[1], i.center[2]) : point;
+        if (auto mesh = SkinnedImpact::locate(*scene, event.target, anchor, normal, .9f, hit)) {
             i.mesh = mesh;
             i.geometry = mesh->geometry;
             i.attached = event.target;
             i.vertices = hit.vertices;
             i.weights = hit.weights;
-            i.offset = Vec3(i.center[0], i.center[1], i.center[2]) - point;
+            // The hot root lies below the volume centre. Offsets on ignition
+            // choose different faces, never a world-space gap above the skin.
+            i.offset = ignition ? Vec3(0.f, .58f * i.radius, 0.f)
+                                : Vec3(i.center[0], i.center[1], i.center[2]) - point;
             if (!i.follow(*scene)) {
                 error = "vfx_invalid_attachment";
                 return false;
             }
+        } else if (ignition) {
+            error = "vfx_invalid_attachment";
+            return false;
         }
+    }
+    if (kind == "steam" && event.type == "character.breath" &&
+        (!a.contains("position") || a["position"] == "$position")) {
+        const Vec3 direction(event.normal[0], event.normal[1], event.normal[2]);
+        const float effort = std::clamp(event.value, 0.f, 1.f);
+        const auto profile = Breath::effective();
+        if (!isPreview && !profile.vapor) {
+            return true;
+        }
+        const float depth = isPreview ? effort : profile.sample(effort, 0.f).depth;
+        i.breath = true;
+        if (direction.length_squared() < 1.e-6f) {
+            error = "vfx_invalid_breath_direction";
+            return false;
+        }
+        i.launch = direction.normalize() * (1.65f + .75f * depth);
+        i.spread = i.radius * (1.55f + .45f * depth);
+        i.seed += static_cast<uint32_t>(std::fmod(std::abs(event.time_s), 3600.) * 97.);
+        if (!isPreview) {
+            const auto& controller = AppRuntime::characterController();
+            i.feet = controller.position();
+            const auto& model = controller.config().first_person.view_model;
+            if (controller.firstPerson() && !model.object.empty() && model.depth_scale < 1.f) {
+                i.viewModelScale = model.depth_scale;
+            }
+        }
+        i.advectBreath(0.f);
     }
     if (kind == "flash") {
         // This procedural volume uses the wind vector as its local axis.
@@ -217,6 +496,7 @@ bool spawn(const Json& a, const Event& event, bool isPreview, std::string& error
         }
     }
     const bool fracture = event.type == "fracture.broken";
+    i.fractureEffect = fracture && !isPreview;
     if (kind != "flash" && i.physicsResponse && (fracture || event.type == "physics.impact")) {
         if (!std::isfinite(event.value) || event.value < i.minImpact) {
             return true;
@@ -239,21 +519,29 @@ bool spawn(const Json& a, const Event& event, bool isPreview, std::string& error
     }
     std::lock_guard<std::mutex> lock(guard);
     refreshPreview();
-    if (instances.size() >= limit) {
+    const auto reserved = (std::min)(fractureReserve, static_cast<std::size_t>(
+        std::count_if(instances.begin(), instances.end(), [](const LiveInstance& fx) {
+            return fx.fractureEffect;
+        })));
+    const auto capacity = i.fractureEffect ? limit : sharedLimit + reserved;
+    if (instances.size() >= capacity) {
         // During rapid fire let contact effects replace a short low-quality flash
         // or wisp. Do not evict another attachment, a preview or a long plume.
         auto replace = instances.end();
-        if (!isPreview && (event.type == "character.hit" || event.type == "npc.hit")) {
+        if (!isPreview && (fracture || event.type == "character.hit" ||
+                           event.type == "npc.hit")) {
             replace = std::find_if(instances.begin(), instances.end(), [](const LiveInstance& fx) {
-                return !fx.preview && fx.attached.empty() && fx.quality == "low" &&
-                       fx.duration < .5f;
+                return !fx.preview && !fx.fractureEffect && fx.attached.empty() &&
+                       fx.quality == "low" && fx.duration < .5f;
             });
         }
         if (replace == instances.end()) {
+            ++rejected;
             error = "vfx_instance_limit";
             return false;
         }
         instances.erase(replace);
+        ++replaced;
     }
     if (instances.empty()) {
         gpuIssue.clear();
@@ -267,7 +555,19 @@ bool spawn(const Json& a, const Event& event, bool isPreview, std::string& error
 Instance defaults(const std::string& kind) {
     Instance i;
     i.kind = static_cast<uint32_t>(std::find(kinds.begin(), kinds.end(), kind) - kinds.begin());
-    if (kind == "flash") {
+    if (i.kind >= 6) {
+        i.kind += 2; // 6 and 7 are reserved for the internal breath paths.
+    }
+    if (kind == "plasma") {
+        i.radius = .24f;
+        i.bloom = .4f;
+        i.lightGain = .85f;
+    } else if (kind == "portal") {
+        i.radius = 2.f;
+        i.duration = 4.f;
+        i.bloom = .35f;
+        i.lightGain = .55f;
+    } else if (kind == "flash") {
         i.radius = .24f;
         i.duration = .075f;
     } else if (kind == "explosion") {
@@ -300,6 +600,51 @@ bool validateAction(Json& action, std::string& error) {
     return validate(action, error);
 }
 
+bool assetCommand(const std::string& operation, const Json& config, Json& result,
+                  std::string& error) {
+    if (config.size() != 1 || !config.contains("cache_asset") ||
+        !config["cache_asset"].is_string()) {
+        error = "vfx_asset_path";
+        return false;
+    }
+    const auto path = config.at("cache_asset").get<std::string>();
+    std::shared_ptr<const Asset> clip;
+    const bool reload = operation == "asset_reload";
+    if (const auto issue = openAsset(path, clip, reload)) {
+        error = issue;
+        return false;
+    }
+    size_t updated = 0;
+    if (reload) {
+        std::lock_guard<std::mutex> lock(guard);
+        for (auto& i : instances) {
+            if (i.assetPath == path && i.kind == clip->kind) {
+                i.asset = clip;
+                i.assetIssue.clear();
+                if (i.playback == "volume") {
+                    i.playback = "cache";
+                }
+                ++updated;
+            }
+        }
+    }
+    result = clip->metadata;
+    result["cache_asset"] = path;
+    result["version"] = clip->stream ? 5 : 4;
+    result["crc32"] = clip->crc;
+    result["edge"] = clip->edge;
+    result["frames"] = clip->frames;
+    result["loop"] = clip->loop;
+    result["bytes"] = clip->stream ? clip->packedBytes : clip->data.size();
+    if (clip->stream) {
+        result["decoded_bytes"] = uint64_t(clip->frames) * clip->edge * clip->edge * 8;
+    }
+    result["format"] = clip->format == 3 ? "surface" :
+                       clip->format == 2 ? "points" : clip->format ? "bc7" : "rgba8";
+    result["updated"] = updated;
+    return true;
+}
+
 void registerAction(ModuleRegistry& registry) {
     ActionSpec spec;
     spec.type = "vfx.spawn";
@@ -315,6 +660,48 @@ void registerAction(ModuleRegistry& registry) {
     }
 }
 
+// Stage the entire volley before publishing it on a single simulation tick.
+bool launch(const SceneData& scene, const Json& config, std::string& error) {
+    if (!liveSession()) {
+        error = "vfx_live_session_required";
+        return false;
+    }
+    if (config.size() != 1 || !config.contains("actions") || !config["actions"].is_array() ||
+        config["actions"].empty() || config["actions"].size() > sharedLimit) {
+        error = "vfx_invalid_volley";
+        return false;
+    }
+    std::vector<LiveInstance> batch;
+    for (auto action : config["actions"]) {
+        if (!validate(action, error)) {
+            return false;
+        }
+        if (action["kind"] != "plasma" || !action.contains("position") ||
+            !action["position"].is_array()) {
+            error = "vfx_invalid_volley";
+            return false;
+        }
+        if (!spawn(action, Event{}, false, error, &scene, &batch)) {
+            return false;
+        }
+    }
+    std::lock_guard<std::mutex> lock(guard);
+    refreshPreview();
+    const auto ordinary = std::count_if(instances.begin(), instances.end(),
+        [](const LiveInstance& fx) { return !fx.fractureEffect; });
+    if (ordinary + batch.size() > sharedLimit || instances.size() + batch.size() > limit) {
+        ++rejected;
+        error = "vfx_instance_limit";
+        return false;
+    }
+    if (instances.empty()) {
+        gpuIssue.clear();
+    }
+    instances.insert(instances.end(), batch.begin(), batch.end());
+    updateWakeTime();
+    return true;
+}
+
 bool preview(const Json& config, std::string& error) {
     Json action = config.at("action");
     if (!validate(action, error)) {
@@ -327,7 +714,8 @@ bool preview(const Json& config, std::string& error) {
     if (config.contains("event")) {
         const auto& e = config.at("event");
         if (!e.is_object() || !jsonOnlyKeys(e, {"type", "position", "normal", "value"}, error) ||
-            !e.contains("type") || (e["type"] != "physics.impact" && e["type"] != "fracture.broken") ||
+            !e.contains("type") || (e["type"] != "physics.impact" &&
+                e["type"] != "fracture.broken" && e["type"] != "character.breath") ||
             !e.contains("value") || !jsonScalar(e["value"], 0., 100000.) ||
             (e.contains("position") && !jsonVector(e["position"], 3, -1.e6, 1.e6)) ||
             (e.contains("normal") && !jsonVector(e["normal"], 3, -1., 1.))) {
@@ -336,6 +724,12 @@ bool preview(const Json& config, std::string& error) {
         }
         event.type = e["type"].get<std::string>();
         event.value = e["value"].get<float>();
+        if (event.type == "character.breath" &&
+            (action["kind"] != "steam" || event.value > 1.f || !e.contains("normal") ||
+             (action.contains("position") && action["position"] != "$position"))) {
+            error = "vfx_invalid_breath_preview";
+            return false;
+        }
         for (int k = 0; k < 3; ++k) {
             if (e.contains("position")) {
                 event.position[k] = e["position"][k].get<float>();
@@ -356,62 +750,210 @@ void stop(bool previewsOnly) {
     updateWakeTime();
 }
 
+void syncAttachments(const SceneData& scene, const std::vector<Matrix4x4>& palette) {
+    if (!awake.load() || palette.empty()) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(guard);
+    for (auto& instance : instances) {
+        if (!instance.attached.empty() && !instance.follow(scene, &palette)) {
+            instance.age = instance.duration;
+        }
+    }
+}
+
 void tick(const SceneData& scene, float dt) {
     if (awake.load() && dt > 0.f && std::isfinite(dt)) {
         std::lock_guard<std::mutex> lock(guard);
+        std::array<float, 3> sun{};
+        bool sampledSun = false;
         for (auto& instance : instances) {
+            if (instance.followSun) {
+                if (!sampledSun) {
+                    sun = skyDirection();
+                    sampledSun = true;
+                }
+                instance.lightDirection = sun;
+            }
             if (!instance.attached.empty() && !instance.follow(scene)) {
                 instance.age = instance.duration;
             }
         }
-        advance(dt, false);
+        advance(dt, false, &scene);
     }
 }
 
 bool pending() {
     const auto due = drawAt.load();
-    return gpuBytes.load() != 0 || (due != never && Clock::now().time_since_epoch().count() >= due);
+    return (gpuBytes.load() != 0 && !gpuCached.load()) ||
+           (due != never && Clock::now().time_since_epoch().count() >= due);
 }
 
 std::vector<Instance> visible() {
+    uint32_t unused{};
+    return visibleForRaster(unused);
+}
+
+std::vector<Instance> visibleForRaster(uint32_t& automaticMask) {
+    static_assert(2 * limit <= 32);
+    automaticMask = 0;
     std::lock_guard<std::mutex> lock(guard);
     refreshPreview();
     std::vector<Instance> result;
+    std::array<float, 3> automaticSun{};
     for (const auto& i : instances) {
         if (i.age >= 0.f) {
             result.push_back(i);
+            if (i.automaticLight) {
+                if (!automaticMask) {
+                    automaticSun = skyDirection(true);
+                }
+                result.back().lightDirection = automaticSun;
+                automaticMask |= 1u << (result.size() - 1);
+            }
+            if (i.breath) {
+                // Internal raster variant only. The public effect remains steam.
+                auto& draw = result.back();
+                draw.kind = 6u;
+                const float jet = std::exp(-i.age / .19f);
+                const Vec3 axis = i.launch * jet + i.drift * (1.f - std::exp(-i.age / .36f));
+                draw.wind = {axis.x, axis.y, axis.z};
+            }
+            if (i.kind == 2u && i.projectile.grains) {
+                // A render companion shares the parent clock and consumes no gameplay slot.
+                Instance debris;
+                debris.kind = 9u;
+                debris.center = i.center;
+                debris.radius = 1.5f * i.radius;
+                debris.duration = i.duration;
+                debris.age = i.age;
+                debris.seed = i.seed;
+                debris.quality = i.quality;
+                debris.preview = i.preview;
+                debris.asset = i.projectile.grains;
+                debris.assetPath = debris.asset->path;
+                debris.playback = "cache";
+                if (!automaticMask) {
+                    automaticSun = skyDirection(true);
+                }
+                debris.lightDirection = automaticSun;
+                automaticMask |= 1u << result.size();
+                result.push_back(std::move(debris));
+            }
         }
     }
     return result;
 }
 
-void reportGpu(uint64_t bytes, const char* issue) {
+void reportGpu(uint64_t bytes, const char* issue, bool cached) {
     std::lock_guard<std::mutex> lock(guard);
     gpuBytes.store(bytes);
-    drawnLights = drawnParticles = peakSteps = 0;
+    gpuCached.store(cached);
+    drawnLights = drawnParticles = peakSteps = cachedDraws = 0;
+    drawnEmbers = heatDraws = bloomLevels = 0;
+    assetStats["draws"] = 0u;
+    playbackStats = {};
+    assetStats.erase("stream");
+    if (!bytes) {
+        assetStats = Json::object();
+        cacheVariants = 0;
+        cacheIssue.clear();
+        cacheFormat.clear();
+    }
     gpuIssue = issue;
 }
 
-void reportDraw(uint32_t lights, uint32_t particles, uint32_t steps) {
+void reportPlayback(size_t resident, uint64_t bytes, uint32_t draws,
+                    const std::string& issue, const PlaybackStats& stats) {
+    std::lock_guard<std::mutex> lock(guard);
+    assetStats = {{"resident", resident}, {"bytes", bytes}, {"draws", draws}, {"issue", issue}};
+    playbackStats = stats;
+}
+
+void reportAssets(size_t resident, uint64_t bytes, uint32_t draws, const std::string& issue) {
+    reportPlayback(resident, bytes, draws, issue, {});
+}
+
+void reportCache(uint32_t variants, const char* issue, const char* format) {
+    std::lock_guard<std::mutex> lock(guard);
+    cacheVariants = variants;
+    cacheIssue = issue;
+    cacheFormat = format;
+}
+
+void reportDraw(uint32_t lights, uint32_t particles, uint32_t steps, uint32_t cacheDraws,
+                uint32_t embers, uint32_t distortions, uint32_t levels) {
     std::lock_guard<std::mutex> lock(guard);
     drawnLights = lights;
     drawnParticles = particles;
     peakSteps = steps;
+    cachedDraws = cacheDraws;
+    drawnEmbers = embers;
+    heatDraws = distortions;
+    bloomLevels = levels;
 }
 
 Json status() {
     std::lock_guard<std::mutex> lock(guard);
     refreshPreview();
+    const auto& s = playbackStats;
+    if (s.requests) {
+        assetStats["stream"] = {
+            {"requests", s.requests}, {"unique", s.unique}, {"hits", s.hits},
+            {"uploads", s.uploads}, {"ready", s.ready}, {"layers", s.layers},
+            {"workers", s.workers}, {"upload_bytes", s.bytes}, {"mapped_bytes", s.mappedBytes},
+            {"wait_ms", s.waitMs}, {"read_ms", s.readMs}, {"decode_ms", s.decodeMs}
+        };
+    }
     Json active = Json::array();
     for (const auto& i : instances) {
-        active.push_back({{"kind", kinds[i.kind]}, {"age_s", i.age}, {"duration_s", i.duration},
+        active.push_back({{"kind", kinds[i.kind >= 8 ? i.kind - 2 : i.kind]},
+                          {"age_s", i.age}, {"duration_s", i.duration},
+                          {"cache_asset", i.assetPath}, {"asset_issue", i.assetIssue},
+                          {"asset_crc32", i.asset ? i.asset->crc : 0u},
                           {"attached_to", i.attached},
                           {"position", i.center}, {"radius", i.radius}, {"preview", i.preview},
+                          {"bloom", i.bloom}, {"emission", i.emission},
                           {"light_gain", i.lightGain}, {"particles", i.particles},
                           {"quality", i.quality}, {"physics_response", i.physicsResponse},
+                          {"playback", i.playback}, {"light_direction", i.lightDirection},
+                          {"follow_sun", i.followSun},
+                          {"embers", i.embers}, {"heat_distortion", i.heatDistortion},
+                          {"flame_spread", i.flameSpread}, {"soot", i.soot}, {"seed", i.seed},
                           {"min_impact", i.minImpact}, {"wind", i.wind}});
+        if (i.projectile.velocity.length_squared() > 0.f) {
+            const auto& shot = i.projectile;
+            const auto& v = shot.velocity;
+            const auto& n = shot.normal;
+            auto& row = active.back();
+            row["velocity"] = {v.x, v.y, v.z};
+            row["impact_radius"] = shot.impactRadius;
+            row["gas_issue"] = shot.gasIssue;
+            row["dem_issue"] = shot.grainIssue;
+            row["dem_crc32"] = shot.grains ? shot.grains->crc : 0u;
+            row["collision_query"] = shot.sceneRay ? "scene_ray" : "sphere_cast";
+            row["phase"] = i.kind == 11u ? "flight" : "impact";
+            if (i.kind == 2u) {
+                row["impact_normal"] = {n.x, n.y, n.z};
+                row["flight_s"] = shot.hitTime;
+            }
+        }
+        if (i.kind == 9u) {
+            active.back()["automatic_light"] = i.automaticLight;
+        }
+        if (i.breath) {
+            active.back()["breath_drift_mps"] = {i.drift.x, i.drift.y, i.drift.z};
+        }
     }
     return {{"active", active}, {"capacity", limit}, {"gpu_bytes", gpuBytes.load()},
+            {"shared_capacity", sharedLimit}, {"fracture_reserve", fractureReserve},
+            {"rejected_total", rejected}, {"replaced_total", replaced},
+            {"gpu_cached", gpuCached.load()},
+            {"cache_ready", cacheVariants > 0}, {"cache_draws", cachedDraws},
+            {"cache_variants", cacheVariants}, {"draw_embers", drawnEmbers},
+            {"heat_draws", heatDraws}, {"bloom_levels", bloomLevels},
+            {"cache_issue", cacheIssue}, {"assets", assetStats},
+            {"cache_format", cacheFormat},
             {"draw_lights", drawnLights}, {"draw_particles", drawnParticles},
             {"peak_steps", peakSteps},
             {"issue", gpuIssue}};

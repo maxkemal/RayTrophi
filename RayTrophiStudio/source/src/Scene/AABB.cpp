@@ -1,4 +1,4 @@
-﻿#include "AABB.h"
+#include "AABB.h"
 #include <globals.h>
 #include "Math/SimdIntrin.h"
 
@@ -54,7 +54,7 @@ int AABB::max_axis() const {
 float AABB::surface_area() const {
     if (cached_surface_area < 0.0) {
         const Vec3 d = max - min;  // diagonal() çağrısını atla
-        cached_surface_area = 2.0 * (d.x * d.y + d.y * d.z + d.z * d.x);
+        cached_surface_area = 2.0f * (d.x * d.y + d.y * d.z + d.z * d.x);
     }
     return cached_surface_area;
 }

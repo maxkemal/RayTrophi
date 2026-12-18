@@ -1,4 +1,14 @@
 #include "Game/GameNpc.h"
+#include "Core/PlayerCharacterController.h"
+#include "GameNpcDecision.h"
+#include "NpcCrowd.h"
+#include "NpcBlast.h"
+#include "NpcBelief.h"
+#include "NpcMotion.h"
+#include "NpcInjury.h"
+#include "NpcDutyTeam.h"
+#include "NpcSafety.h"
+#include "NpcVisibility.h"
 #include "Animation/BoneAttachment.h"
 #include "Animation/PhysicalAnimation.h"
 
@@ -6,6 +16,7 @@
 #include "Game/GameCombat.h"
 #include "Game/GameComponents.h"
 #include "Game/GameNavigation.h"
+#include "Game/GameNpcLocomotion.h"
 #include "Game/GameNpcPerception.h"
 #include "Game/GameNpcTactics.h"
 #include "Game/GameRl.h"
@@ -29,15 +40,28 @@ constexpr float kPi = 3.14159265358979323846f;
 constexpr size_t kMaxNpcWaypoints = 64;
 constexpr float kDefaultAnimBlendS = 0.2f;
 constexpr float kDefaultFireHoldS = 0.3f;
+size_t last_auto_bake_count = 0;
+int auto_bake_wait_ticks = 0;
+double retry_bake_at = 0;
 
 // Runtime of the skeletal presentation, per agent. Kept out of the component so the
 // authored JSON round-trips untouched; pruned every tick.
 struct NpcAnimRuntime {
+    NpcMotion motion;
+    NpcInjury injury;
+    NpcDeath death;
+    float transition_progress = 0.f;
+    double transition_advanced_at = 0;
+    NpcSafety safety;
     std::string pose;        // resolved pose key ("aim", "patrol", ...)
     std::string clip;        // clip last requested
     std::string error;       // last playback failure ("" = none)
     std::string failed_clip; // a clip that failed is not retried until the choice changes
     double fire_time_s = -1e9;
+    bool defending = false;
+    bool low_pose = false;
+    bool prone = false;
+    bool permitProne = false;
 };
 
 std::map<std::string, NpcAnimRuntime, std::less<>>& npcAnimRuntime() {
@@ -54,11 +78,20 @@ const std::vector<std::string>& poseFallback(const std::string& pose) {
         {"backpedal", {"backpedal", "chase", "patrol"}},
         {"strafe", {"strafe", "chase", "patrol"}},
         {"crouch", {"crouch", "aim"}},
+        {"crouch_fire", {"crouch_fire", "crouch", "aim"}},
+        {"prone", {"prone", "crouch", "aim"}},
+        {"prone_enter", {"prone_enter"}},
+        {"prone_exit", {"prone_exit"}},
+        {"prone_fire", {"prone_fire", "prone", "crouch", "aim"}},
         {"aim", {"aim", "chase"}},
+        {"aim_walk", {"aim_walk", "chase", "patrol"}},
         {"chase", {"chase", "patrol"}},
         {"flee", {"flee", "patrol"}},
         {"move_to", {"move_to", "patrol"}},
         {"patrol", {"patrol"}},
+        {"dead_prone", {"dead_prone", "prone"}},
+        {"dead_crouch", {"dead_crouch", "crouch"}},
+        {"dead_moving", {"dead_moving", "dead"}},
         {"dead", {"dead"}},
     };
     static const std::vector<std::string> none;
@@ -79,11 +112,42 @@ void tickNpcAnimations(std::map<std::string, EntityRecord, std::less<>>& entitie
         }
         seen.insert(rec.entity_id);
         auto& rt = runtime[rec.entity_id];
-        const bool shutdown = rec.health.enabled && rec.health.dead &&
-                              npc.animations.contains("dead");
+        const bool shutdown = rec.health.enabled && rec.health.dead;
+        rt.death.update(shutdown, npc, rt.pose, rt.low_pose, rt.prone,
+                        shutdown && npcMovedLastTick(rec.entity_id));
+        // Claim the authored pose once even when the character starts asleep.
+        // Otherwise the import graph evaluates an arbitrary clip every frame.
+        const bool bootstrap = !shutdown && rt.clip.empty() && rt.failed_clip.empty();
+        if (!shutdown && !bootstrap && !shouldUpdateNpcAnimation(rec.entity_id, now)) {
+            continue;
+        }
         PhysicalAnimation::setDefeated(npc.character, shutdown);
         if (!shutdown && PhysicalAnimation::holdsMovement(npc.character)) {
             continue;
+        }
+
+        rtapi::AnimPlaybackInfo info;
+        const bool known = rtapi::getAnimPlayback(npc.character, 0, info).ok;
+        const bool completing = NpcMotion::transition(rt.pose);
+        if (completing && !shutdown) {
+            // Blend state reports the outgoing clip. Wait for the authored one-shot
+            // itself to finish, including at reduced simulation update rates.
+            const float progress = known && !info.blending && info.clip == rt.clip
+                ? info.normalized_time : 0.f;
+            if (progress > rt.transition_progress) {
+                rt.transition_progress = progress;
+                rt.transition_advanced_at = now;
+            }
+            // A malformed zero-duration clip must not lock locomotion forever.
+            if (known && (info.blending || info.clip == rt.clip) && progress < 0.999f &&
+                now - rt.transition_advanced_at < 1.0) {
+                continue;
+            }
+            if (rt.pose == "prone_enter") {
+                rt.motion.lowUntil = now + 0.45;
+            } else {
+                rt.motion.standUntil = now + 0.15;
+            }
         }
 
         std::string phase;
@@ -94,20 +158,49 @@ void tickNpcAnimations(std::map<std::string, EntityRecord, std::less<>>& entitie
             hold = f->value("hold_s", kDefaultFireHoldS);
         }
         const std::string tactical_pose = npcTacticalPoseOverride(rec.entity_id, now);
+        const bool moving = npcMovedLastTick(rec.entity_id);
+        const bool action = armed && now >= last_fire && now - last_fire < hold;
+        // Finish the active transition before re-evaluating a change of stance.
+        const bool canLieDown = rt.permitProne && npc.animations.contains("prone");
+        const bool requested = !rt.injury.retreating && tactical_pose == "crouch" &&
+            (npc.animations.contains("crouch") || canLieDown) &&
+            !(rt.low_pose && rt.prone && !canLieDown);
+        if (requested && !rt.low_pose && now >= rt.motion.standUntil) {
+            rt.prone = canLieDown;
+        }
+        const bool wasLow = rt.low_pose;
+        const bool low = rt.motion.updateStance(requested, wasLow, rt.prone, now);
+        const std::string edge = low ? "prone_enter" : "prone_exit";
+        rt.low_pose = low;
         std::string wanted = npc.state;
         if (rec.health.enabled && rec.health.dead) {
-            wanted = "dead";
-        } else if (tactical_pose == "hit" || tactical_pose == "melee") {
+            wanted = rt.death.pose;
+        } else if (wasLow != low && rt.prone && npc.animations.contains(edge) &&
+                   npc.animations[edge].value("clip", std::string()) != rt.failed_clip) {
+            wanted = edge;
+        } else if (!low && (tactical_pose == "hit" || tactical_pose == "melee")) {
             wanted = tactical_pose;
-        } else if (armed && now >= last_fire && now - last_fire < hold) {
+        } else if (low && rt.prone && npc.animations.contains("prone")) {
+            wanted = action ? "prone_fire" : "prone";
+        } else if (low && npc.animations.contains("crouch")) {
+            wanted = action ? "crouch_fire" : "crouch";
+        } else if (now < rt.motion.standUntil) {
+            wanted = npc.animations.contains("aim") ? "aim" : "idle";
+        } else if (moving && rt.injury.limping && npc.animations.contains("flee")) {
+            wanted = "flee";
+        } else if (moving && !tactical_pose.empty() && npc.animations.contains("aim_walk")) {
+            wanted = tactical_pose;
+        } else if (moving && npc.state == "chase" && npc.animations.contains("aim_walk")) {
+            wanted = "aim_walk";
+        } else if (action) {
             wanted = "fire";
-        } else if (!tactical_pose.empty()) {
+        } else if (!tactical_pose.empty() && !rt.injury.retreating) {
             wanted = tactical_pose;
         } else if (armed && phase == "aiming") {
             wanted = "aim";
         } else if ((wanted == "chase" || wanted == "patrol" || wanted == "move_to" ||
                     wanted == "flee") &&
-                   !npcMovedLastTick(rec.entity_id)) {
+                   !moving) {
             wanted = (wanted == "chase") ? "aim" : "idle";
         }
         std::string pose;
@@ -117,7 +210,7 @@ void tickNpcAnimations(std::map<std::string, EntityRecord, std::less<>>& entitie
                 break;
             }
         }
-        if (pose.empty() && wanted != "dead" && npc.animations.contains("idle")) {
+        if (pose.empty() && !shutdown && wanted != "dead" && npc.animations.contains("idle")) {
             pose = "idle";
         }
         if (pose.empty()) {
@@ -125,17 +218,23 @@ void tickNpcAnimations(std::map<std::string, EntityRecord, std::less<>>& entitie
         }
         const auto& entry = npc.animations[pose];
         const std::string clip = entry.value("clip", std::string());
-        const float blend = entry.value("blend_s", kDefaultAnimBlendS);
+        if (!completing && !NpcMotion::transition(pose) && pose != rt.pose &&
+            !shutdown && pose != "dead" && pose != "hit" && pose != "melee" &&
+            NpcMotion::stance(rt.pose) == NpcMotion::stance(pose) &&
+            now < rt.motion.changedAt + rt.motion.lastBlend) {
+            continue;
+        }
+        const float authored = entry.value("blend_s", kDefaultAnimBlendS);
+        const float blend = bootstrap ? 0.f :
+            (shutdown ? authored : NpcMotion::blend(rt.pose, pose, authored));
 
-        rtapi::AnimPlaybackInfo info;
-        const bool known = rtapi::getAnimPlayback(npc.character, 0, info).ok;
-        const bool loop = entry.value(
-            "loop", pose != "dead" && pose != "fire" && pose != "hit" && pose != "melee");
+        const bool loop = !shutdown && !NpcMotion::transition(pose) &&
+            entry.value("loop", pose != "fire" && pose != "hit" && pose != "melee");
         // While a crossfade runs the controller still reports the OUTGOING clip; the
         // clip we asked for last owns the layer. Re-issuing play() here would reset the
         // blend every tick and the character would never leave the old clip.
         const bool owns =
-            known && (info.clip == clip || (info.blending && rt.clip == clip));
+            known && (info.blending ? rt.clip == clip : info.clip == clip);
         // A finished one-shot (dead) still owns the pose: replaying it would loop it.
         const bool playing = owns && (info.playing || info.paused || !loop);
         if (!playing) {
@@ -146,13 +245,17 @@ void tickNpcAnimations(std::map<std::string, EntityRecord, std::less<>>& entitie
             if (!played.ok) {
                 rt.error = played.error;
                 rt.failed_clip = clip;
+                if (NpcMotion::transition(rt.pose)) {
+                    rt.pose.clear();
+                }
                 continue;
             }
             (void)rtapi::setAnimLoop(npc.character, loop, 0);
             rt.error.clear();
             rt.failed_clip.clear();
             rt.fire_time_s = last_fire;
-        } else if (pose == "fire" && last_fire != rt.fire_time_s) {
+        } else if ((pose == "fire" || pose == "crouch_fire" || pose == "prone_fire") &&
+                   last_fire != rt.fire_time_s) {
             // Automatic fire: every new shot restarts the recoil from its first frame.
             (void)rtapi::setAnimTime(npc.character, 0.0f, 0);
             if (!info.playing) {
@@ -160,6 +263,18 @@ void tickNpcAnimations(std::map<std::string, EntityRecord, std::less<>>& entitie
                 (void)rtapi::setAnimTime(npc.character, 0.0f, 0);
             }
             rt.fire_time_s = last_fire;
+        }
+        rt.death.freezeFallback(npc, owns);
+        if (rt.pose != pose) {
+            rt.transition_progress = 0.f;
+            rt.transition_advanced_at = now;
+            rt.motion.changedAt = now;
+            rt.motion.lastBlend = blend;
+        }
+        const float rate = rt.motion.cadence(pose);
+        if ((!playing || std::abs(rate - rt.motion.appliedRate) > 0.06f) &&
+            rtapi::setAnimSpeed(npc.character, rate, 0).ok) {
+            rt.motion.appliedRate = rate;
         }
         rt.pose = pose;
         rt.clip = clip;
@@ -377,13 +492,41 @@ void applyNpcPose(SceneData& scene,
     const Matrix4x4 after = primary_tf->getFinal();
 
     if (meshes.size() > 1) {
-        const Matrix4x4 step = after * before.inverse();
         std::unordered_set<Transform*> updated;
         updated.insert(primary_tf);
+        const bool primary_skinned = meshes[0]->hasSkinWeights();
+        Matrix4x4 step = Matrix4x4::identity();
+        bool step_ready = false;
+        auto baseMatches = [](const Matrix4x4& a, const Matrix4x4& b) {
+            for (int r = 0; r < 4; ++r) {
+                for (int c = 0; c < 4; ++c) {
+                    if (std::abs(a.m[r][c] - b.m[r][c]) > 1e-5f) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        };
         for (size_t i = 1; i < meshes.size(); ++i) {
             Transform* tf = meshes[i] ? meshes[i]->transform.get() : nullptr;
             if (!tf || !updated.insert(tf).second) {
                 continue;
+            }
+            // Skinned sibling meshes (e.g. Soldier_head + Soldier_body) share the same
+            // skeleton palette and must stay bit-locked to the primary world transform;
+            // multiplying incremental `after * before.inverse()` every frame accumulates
+            // 32-bit float shear/stretch on small-scale (0.01) Mixamo rigs when turning.
+            if (primary_skinned && meshes[i]->hasSkinWeights()) {
+                if (baseMatches(tf->base, primary_tf->base)) {
+                    tf->setCurrent(primary_tf->current);
+                } else {
+                    tf->setCurrent(after * tf->base.inverse());
+                }
+                continue;
+            }
+            if (!step_ready) {
+                step = after * before.inverse();
+                step_ready = true;
             }
             const Matrix4x4 sibling_after = step * tf->getFinal();
             tf->setCurrent(sibling_after * tf->base.inverse());
@@ -391,6 +534,7 @@ void applyNpcPose(SceneData& scene,
     }
 
     syncAgentCollider(scene, entity_id, before, after);
+    npcCrowd().commit(entity_id, world_pos);
 }
 
 float extractYawRad(const Matrix4x4& mat) {
@@ -453,9 +597,37 @@ bool moveAgent(SceneData& scene, const std::string& id, Vec3& pos, float x, floa
         return true;
     }
     const float radius = (std::min)(body_radius, 0.5f * capsule_height);
+    std::unordered_set<std::string> self_names;
+    self_names.insert(id);
+    if (!character.empty()) {
+        for (const auto& ctx : scene.importedModelContexts) {
+            if (ctx.importName == character) {
+                for (const auto& m : ctx.members) {
+                    if (auto mesh = std::dynamic_pointer_cast<TriangleMesh>(m)) {
+                        if (!mesh->nodeName.empty()) {
+                            self_names.insert(mesh->nodeName);
+                        }
+                    }
+                }
+            }
+        }
+        const std::string prefix = character + "_";
+        for (const auto& obj : scene.world.objects) {
+            if (auto mesh = std::dynamic_pointer_cast<TriangleMesh>(obj)) {
+                if (!mesh->nodeName.empty() && mesh->nodeName.rfind(prefix, 0) == 0) {
+                    self_names.insert(mesh->nodeName);
+                }
+            }
+        }
+        for (const auto& att : BoneAttachment::list(character)) {
+            if (!att.object_name.empty()) {
+                self_names.insert(att.object_name);
+            }
+        }
+    }
     std::vector<RayTrophiSim::JoltIntegration::JoltBodyHandle> ignore;
     for (const auto& body : scene.rigid_bodies) {
-        if (body.created && body.source_name == id) {
+        if (body.created && self_names.count(body.source_name) > 0) {
             ignore.push_back(body.handle);
         }
     }
@@ -473,7 +645,7 @@ bool moveAgent(SceneData& scene, const std::string& id, Vec3& pos, float x, floa
         const Vec3 center(from.x, from.y + kAgentStepClearance + 0.5f * capsule_height, from.z);
         world->capsuleCastAll(center, radius, capsule_height, dir, len + kAgentSkin, ignore, hits);
         for (const auto& h : hits) {
-            if (scene.rigid_body_system->sourceNameForHandle(h.body) == id) {
+            if (self_names.count(scene.rigid_body_system->sourceNameForHandle(h.body)) > 0) {
                 continue;
             }
             Vec3 n(h.normal.x, 0.0f, h.normal.z);
@@ -514,35 +686,14 @@ bool moveAgent(SceneData& scene, const std::string& id, Vec3& pos, float x, floa
     return false;
 }
 
-bool hasLineOfSight(SceneData& scene,
-                    const std::string& self_id,
-                    const std::string& target_id,
-                    const Vec3& eye,
-                    const Vec3& target_pos) {
-    if (!scene.rigid_body_system || !scene.rigid_body_system->sharedWorld()) {
-        return true;
-    }
-    Vec3 delta = target_pos - eye;
-    const float dist = delta.length();
-    if (dist < 1e-3f) {
-        return true;
-    }
-    Vec3 dir = delta / dist;
-    RayTrophiSim::JoltIntegration::RaycastHit hit;
-    if (!scene.rigid_body_system->sharedWorld()->raycast(
-            eye + dir * 0.35f, dir, (std::max)(0.1f, dist - 0.5f), hit)) {
-        return true;
-    }
-    const std::string hit_name = scene.rigid_body_system->sourceNameForHandle(hit.body);
-    return hit_name == self_id || (!target_id.empty() && hit_name == target_id);
-}
-
 } // namespace
 
 const std::vector<std::string>& npcAnimationPoses() {
     static const std::vector<std::string> poses{
         "idle", "patrol", "chase", "flee", "move_to", "aim", "fire",
-        "hit", "melee", "strafe", "backpedal", "crouch", "dead"
+        "hit", "melee", "strafe", "backpedal", "crouch", "dead", "dead_prone",
+        "dead_crouch", "dead_moving",
+        "prone", "prone_fire", "crouch_fire", "aim_walk", "prone_enter", "prone_exit"
     };
     return poses;
 }
@@ -599,8 +750,13 @@ bool normalizeNpcAnimationsJson(const std::string& entity_id,
         }
         clean["blend_s"] = blend;
         // One-shot poses hold their last frame (dead) or are restarted per trigger (fire/hit/melee).
-        const bool one_shot =
-            it.key() == "dead" || it.key() == "fire" || it.key() == "hit" || it.key() == "melee";
+        const bool one_shot = NpcMotion::transition(it.key()) ||
+                              it.key() == "dead" || it.key() == "dead_prone" ||
+                              it.key() == "dead_crouch" ||
+                              it.key() == "dead_moving" ||
+                              it.key() == "fire" ||
+                              it.key() == "hit" || it.key() == "melee" ||
+                              it.key() == "prone_fire" || it.key() == "crouch_fire";
         bool loop = !one_shot;
         if (entry.is_object() && entry.contains("loop")) {
             if (!entry["loop"].is_boolean()) {
@@ -608,6 +764,15 @@ bool normalizeNpcAnimationsJson(const std::string& entity_id,
                 return false;
             }
             loop = entry["loop"].get<bool>();
+        }
+        if (loop && (it.key() == "dead_prone" || it.key() == "dead_crouch" ||
+                     it.key() == "dead_moving")) {
+            error = "npc_death_must_not_loop: " + it.key();
+            return false;
+        }
+        if (loop && NpcMotion::transition(it.key())) {
+            error = "npc_transition_must_not_loop: " + it.key();
+            return false;
         }
         clean["loop"] = loop;
         if (it.key() == "fire" || it.key() == "hit" || it.key() == "melee") {
@@ -705,6 +870,12 @@ bool parseNpcAgentJson(const std::string& entity_id,
     if (spec.contains("investigate_sounds") && spec["investigate_sounds"].is_boolean()) {
         npc.investigate_sounds = spec["investigate_sounds"].get<bool>();
     }
+    if (spec.contains("alert_duration_s") && spec["alert_duration_s"].is_number()) {
+        npc.alert_duration_s = std::clamp(spec["alert_duration_s"].get<float>(), 0.0f, 120.0f);
+    }
+    if (spec.contains("alert_share_radius") && spec["alert_share_radius"].is_number()) {
+        npc.alert_share_radius = std::clamp(spec["alert_share_radius"].get<float>(), 0.0f, 120.0f);
+    }
     if (spec.contains("tactics_enabled") && spec["tactics_enabled"].is_boolean()) {
         npc.tactics_enabled = spec["tactics_enabled"].get<bool>();
     }
@@ -787,6 +958,8 @@ nlohmann::json serializeNpcAgentJson(const NpcAgentComponent& npc, bool include_
     j["hearing_range"] = npc.hearing_range;
     j["hearing_threshold"] = npc.hearing_threshold;
     j["investigate_sounds"] = npc.investigate_sounds;
+    j["alert_duration_s"] = npc.alert_duration_s;
+    j["alert_share_radius"] = npc.alert_share_radius;
     j["tactics_enabled"] = npc.tactics_enabled;
     j["melee_range"] = npc.melee_range;
     j["melee_damage"] = npc.melee_damage;
@@ -829,9 +1002,8 @@ void tickNpcAgents(SceneData& scene,
     const float fdt = static_cast<float>(dt);
 
     // Auto-bake NavGrid once on first NPC tick (e.g. when a saved .rtp opens in RayTrophiPlayer).
-    static size_t s_last_auto_bake_obj_count = 0;
     if (!navigation().isBaked() && !entities.empty() && !scene.world.objects.empty() &&
-        scene.world.objects.size() != s_last_auto_bake_obj_count) {
+        scene.world.objects.size() != last_auto_bake_count && current_time_s >= retry_bake_at) {
         bool any_npc = false;
         for (const auto& kv : entities) {
             if (kv.second.npc_agent.enabled) {
@@ -844,7 +1016,6 @@ void tickNpcAgents(SceneData& scene,
         // created, so whole rooms fell back to the mesh-AABB path and baked closed
         // (Son Sinyal: the sentry room unwalkable after load, open after a manual
         // re-bake). Bake once every rigid body exists, or after ~2 s regardless.
-        static int s_auto_bake_wait_ticks = 0;
         bool physics_ready = true;
         if (scene.rigid_body_system && scene.rigid_body_system->sharedWorld()) {
             for (const auto& body : scene.rigid_bodies) {
@@ -854,18 +1025,71 @@ void tickNpcAgents(SceneData& scene,
                 }
             }
         }
-        if (any_npc && !physics_ready && ++s_auto_bake_wait_ticks < 120) {
+        if (any_npc && !physics_ready && ++auto_bake_wait_ticks < 120) {
             any_npc = false;
         }
         if (any_npc) {
-            s_auto_bake_wait_ticks = 0;
-            s_last_auto_bake_obj_count = scene.world.objects.size();
+            auto_bake_wait_ticks = 0;
             NavGridConfig auto_cfg;
             std::string auto_err;
-            (void)navigation().bake(scene, auto_cfg, auto_err);
+            if (navigation().bake(scene, auto_cfg, auto_err)) {
+                last_auto_bake_count = scene.world.objects.size();
+            } else {
+                retry_bake_at = current_time_s + 3.0;
+            }
         }
     }
 
+    auto& crowd = npcCrowd();
+    crowd.begin();
+    const auto& controller = AppRuntime::characterController();
+    if (player_feet && controller.ready()) {
+        crowd.addPlayer(*player_feet, controller.config().capsule_radius,
+                        controller.currentCapsuleHeight());
+    }
+    auto& team = npcDutyTeam();
+    team.begin();
+    // Release standing collision independently of animation, visibility and AI tier.
+    auto* physics = scene.rigid_body_system ? scene.rigid_body_system->sharedWorld() : nullptr;
+    if (physics) {
+        std::vector<RayTrophiSim::JoltIntegration::JoltBodyHandle> suspended;
+        for (const auto& body : scene.rigid_bodies) {
+            if (!body.created || body.kind != RayTrophiSim::BodyKind::Rigid ||
+                body.motion_type != RayTrophiSim::RigidBodyMotionType::Kinematic) {
+                continue;
+            }
+            const auto it = entities.find(body.source_name);
+            if (it != entities.end() && it->second.npc_agent.enabled &&
+                it->second.health.enabled && it->second.health.dead) {
+                suspended.push_back(body.handle);
+            }
+        }
+        physics->syncSuspendedAgents(suspended);
+    }
+    for (const auto& kv : entities) {
+        const auto& rec = kv.second;
+        const auto& npc = rec.npc_agent;
+        if (!npc.enabled) {
+            continue;
+        }
+        const auto& geo = resolveCachedNpcGeometry(scene, rec.entity_id, npc.character);
+        if (geo.meshes.empty()) {
+            continue;
+        }
+        const Vec3 feet = geo.meshes.front()->transform->getFinal().transform_point(geo.local_foot);
+        team.enroll(rec, feet);
+        if (rec.health.enabled && rec.health.dead) {
+            continue;
+        }
+        const float height = npc.agent_height > 0.f ? npc.agent_height : geo.mesh_height;
+        // A standing rig's thin rest-pose depth underestimates shoulder clearance.
+        const float padding = std::clamp(height * 0.2f, 0.08f, 0.36f);
+        const float radius = npc.agent_radius > 0.f ? npc.agent_radius :
+            (std::max)(geo.footprint_radius, padding);
+        crowd.add(rec.entity_id, feet, radius, (std::max)(height, 0.1f));
+    }
+
+    team.resolve(current_time_s);
     bool any_npc_moved = false;
     for (auto& kv : entities) {
         auto& rec = kv.second;
@@ -874,11 +1098,32 @@ void tickNpcAgents(SceneData& scene,
             npc.stride_distance_m = 0.f;
             continue;
         }
+        if (NpcBlast::step(scene, rec, fdt, moveAgent, applyNpcPose, extractYawRad)) {
+            any_npc_moved = true;
+            g_gpu_refit_pending = true;
+            npc.stride_distance_m = 0.f;
+            continue;
+        }
         if (rec.health.enabled && rec.health.dead) {
             npc.stride_distance_m = 0.f;
+            if (isNpcInternalGoal(rec.entity_id)) {
+                npc.has_move_goal = false;
+                npc.current_path.clear();
+                npc.path_index = 0;
+            }
+            cancelNpcDecision(rec.entity_id);
+            if (auto it = npcAnimRuntime().find(rec.entity_id); it != npcAnimRuntime().end()) {
+                it->second.safety = {};
+                it->second.injury = {};
+            }
             // Once on death, nudge the falling body away from walls behind/beside it
             // so the dying clip lands cleanly inside the room instead of clipping walls.
-            if (npc.death_wall_clearance > 0.05f && g_death_clamped.insert(rec.entity_id).second) {
+            const auto pose = npcAnimRuntime().find(rec.entity_id);
+            const bool grounded = pose != npcAnimRuntime().end() &&
+                (pose->second.low_pose || pose->second.pose == "dead_prone" ||
+                 pose->second.pose == "dead_crouch" || pose->second.pose == "prone_exit");
+            if (npc.death_wall_clearance > 0.05f &&
+                g_death_clamped.insert(rec.entity_id).second && !grounded) {
                 const auto meshes = collectNpcMeshes(scene, rec.entity_id, npc.character);
                 auto* world = scene.rigid_body_system ? scene.rigid_body_system->sharedWorld() : nullptr;
                 if (!meshes.empty() && world) {
@@ -908,7 +1153,7 @@ void tickNpcAgents(SceneData& scene,
                     const Vec3 origin = pos + Vec3(0.0f, 0.9f, 0.0f);
                     for (const auto& pr : probes) {
                         RayTrophiSim::JoltIntegration::RaycastHit hit;
-                        if (world->raycastIgnoring(origin, pr.dir, pr.clearance, selfHandle, hit)) {
+                        if (world->raycastIgnoring(origin, pr.dir, pr.clearance, selfHandle, hit, true)) {
                             const float deficit = pr.clearance - hit.distance;
                             if (deficit > 0.02f) {
                                 push.x -= pr.dir.x * deficit;
@@ -916,6 +1161,7 @@ void tickNpcAgents(SceneData& scene,
                             }
                         }
                     }
+                    bool death_pose_changed = false;
                     if (std::hypot(push.x, push.z) > 0.02f) {
                         const float body_radius = npc.agent_radius > 0.0f
                             ? npc.agent_radius
@@ -927,10 +1173,27 @@ void tickNpcAgents(SceneData& scene,
                         if (moveAgent(scene, rec.entity_id, pos, pos.x + push.x, pos.z + push.z,
                                       npc.character, fdt, body_radius, body_height) &&
                             std::hypot(pos.x - prev.x, pos.z - prev.z) > 1e-3f) {
-                            applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw);
-                            any_npc_moved = true;
-                            g_gpu_refit_pending = true;
+                            death_pose_changed = true;
                         }
+                    }
+                    // Snap the dying body onto the real Jolt floor (never let coarse NavGrid
+                    // pull an interior corpse down to buried terrain beneath the floor).
+                    RayTrophiSim::JoltIntegration::RaycastHit floor_hit;
+                    const Vec3 floor_origin(pos.x, pos.y + 0.85f, pos.z);
+                    if (world->raycastIgnoring(floor_origin, Vec3(0.0f, -1.0f, 0.0f),
+                                               1.80f, selfHandle, floor_hit, true) &&
+                        floor_hit.normal.y >= 0.65f) {
+                        const float target_y = floor_hit.point.y + 0.04f;
+                        if (std::abs(target_y - pos.y) > 0.01f &&
+                            std::abs(target_y - pos.y) <= 0.85f) {
+                            pos.y = target_y;
+                            death_pose_changed = true;
+                        }
+                    }
+                    if (death_pose_changed) {
+                        applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw);
+                        any_npc_moved = true;
+                        g_gpu_refit_pending = true;
                     }
                 }
             }
@@ -941,17 +1204,59 @@ void tickNpcAgents(SceneData& scene,
         if (!npc.character.empty() && PhysicalAnimation::holdsMovement(npc.character)) {
             continue;
         }
-        const auto meshes = collectNpcMeshes(scene, rec.entity_id, npc.character);
-        if (meshes.empty()) {
+        const NpcCachedGeometry& cached_geo =
+            resolveCachedNpcGeometry(scene, rec.entity_id, npc.character);
+        if (cached_geo.meshes.empty()) {
             continue;
         }
+        const auto& meshes = cached_geo.meshes;
         auto* mesh = meshes[0];
 
         const Matrix4x4 final_mat = mesh->transform->getFinal();
-        const Vec3 local_foot = computeCombinedLocalFootCenter(meshes);
+        const Vec3 local_foot = cached_geo.local_foot;
         Vec3 pos = final_mat.transform_point(local_foot);
+        float yaw = extractYawRad(final_mat);
+        auto* member = team.find(rec.entity_id);
+        crowd.select(rec.entity_id, pos,
+                     member && member->routeOnly() ? npc.stop_distance : 0.f);
+        if (npc.move_speed > 0.f && npc.role != "idle" && !team.fixedPost(rec.entity_id) &&
+            recoverNpcStart(scene, rec.entity_id, npc.character,
+                            npc.agent_radius > 0.f ? npc.agent_radius : cached_geo.footprint_radius,
+                            npc.agent_height > 0.f ? npc.agent_height : cached_geo.mesh_height,
+                            pos)) {
+            applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw);
+            if (member) {
+                member->home = member->feet = pos;
+            }
+            npc.current_path.clear();
+            npc.path_index = 0;
+            any_npc_moved = true;
+            g_gpu_refit_pending = true;
+        }
+
+        const NpcTierDecision tier_dec = evaluateNpcSimTier(
+            rec.entity_id, npc, pos, player_feet, false, dt, current_time_s);
+        if (!tier_dec.should_tick) {
+            continue;
+        }
+        const float eff_dt = tier_dec.eff_dt > 1e-5f ? tier_dec.eff_dt : fdt;
+
+        if (tier_dec.just_woke && !team.fixedPost(rec.entity_id) &&
+            !(member && member->defending) &&
+            !NpcMotion::transition(npcAnimRuntime()[rec.entity_id].pose)) {
+            if (fastForwardSleepingNpc(
+                    scene, npc, tier_dec.sleep_elapsed_s, npc.move_speed, pos, yaw)) {
+                applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw);
+                any_npc_moved = true;
+                g_gpu_refit_pending = true;
+            }
+        }
+
         const auto stepOrigin = pos;
         const auto emitStep = [&]() {
+            if (tier_dec.tier != NpcSimTier::Full) {
+                return;
+            }
             const float travel = std::hypot(pos.x - stepOrigin.x, pos.z - stepOrigin.z);
             if (travel <= 1.e-4f || travel > 2.5f) {
                 return;
@@ -962,6 +1267,8 @@ void tickNpcAgents(SceneData& scene,
                 return;
             }
             npc.stride_distance_m = std::fmod(npc.stride_distance_m, stride);
+            recordNpcFootContact(rec.entity_id, pos, (pos.x - stepOrigin.x) / travel,
+                                 (pos.z - stepOrigin.z) / travel);
             Event stepEvent;
             stepEvent.type = "npc.footstep";
             stepEvent.target = rec.entity_id;
@@ -969,22 +1276,21 @@ void tickNpcAgents(SceneData& scene,
             stepEvent.position[0] = pos.x;
             stepEvent.position[1] = pos.y;
             stepEvent.position[2] = pos.z;
-            stepEvent.value = travel / fdt;
+            stepEvent.value = travel / eff_dt;
             emitted.push_back(std::move(stepEvent));
         };
         const float body_radius = npc.agent_radius > 0.0f
             ? npc.agent_radius
-            : computeCombinedFootprintRadius(meshes, final_mat);
+            : cached_geo.footprint_radius;
         const float body_height = npc.agent_height > 0.0f
             ? npc.agent_height
-            : computeCombinedMeshHeight(meshes, final_mat);
-        float yaw = extractYawRad(final_mat);
+            : cached_geo.mesh_height;
         Vec3 forward(std::sin(yaw), 0.0f, std::cos(yaw));
 
         const NpcAtmosphereState atmos = evaluateNpcAtmosphere(
             scene, rec.entity_id, pos, current_time_s, npc.atmosphere_enabled);
         const float effective_sight_range = npc.sight_range * atmos.sight_scale;
-        const float effective_move_speed = npc.move_speed * atmos.speed_scale;
+        float effective_move_speed = npc.move_speed * atmos.speed_scale;
 
         // 1. Resolve target position & perception (ignore dead targets).
         bool has_target_pos = false;
@@ -1010,6 +1316,11 @@ void tickNpcAgents(SceneData& scene,
             }
         }
 
+        const bool alerted = current_time_s < npc.alert_until_s;
+        const float effective_fov_deg = alerted
+            ? (std::min)(360.0f, (std::max)(npc.sight_fov_deg * 1.35f, 200.0f))
+            : npc.sight_fov_deg;
+
         bool sees_target = false;
         float target_dist = 0.0f;
         if (has_target_pos && effective_sight_range > 0.0f && npc.role != "idle") {
@@ -1018,13 +1329,13 @@ void tickNpcAgents(SceneData& scene,
             target_dist = flat_to.length();
             if (target_dist <= effective_sight_range) {
                 bool in_fov = true;
-                if (target_dist > 1e-3f && npc.sight_fov_deg < 359.0f) {
+                if (target_dist > 1e-3f && effective_fov_deg < 359.0f) {
                     Vec3 dir = flat_to / target_dist;
-                    const float cos_half = std::cos((npc.sight_fov_deg * 0.5f) * (kPi / 180.0f));
+                    const float cos_half = std::cos((effective_fov_deg * 0.5f) * (kPi / 180.0f));
                     in_fov = (forward.x * dir.x + forward.z * dir.z) >= cos_half;
                 }
                 if (in_fov) {
-                    sees_target = hasLineOfSight(
+                    sees_target = npcSegmentClear(
                         scene,
                         rec.entity_id,
                         npc.target_entity,
@@ -1041,12 +1352,22 @@ void tickNpcAgents(SceneData& scene,
                 ev.type = npc.on_spot_event;
                 ev.target = rec.entity_id;
                 ev.other = npc.target_entity;
-                ev.value = static_cast<double>(target_dist);
+                ev.value = static_cast<float>(target_dist);
                 ev.time_s = current_time_s;
                 emitted.push_back(std::move(ev));
             }
+            if (!npc.has_target_sight && npc.alert_share_radius > 0.1f && has_target_pos) {
+                propagateNpcAlert(rec.entity_id, target_pos, npc.alert_share_radius, current_time_s);
+            }
             npc.has_target_sight = true;
             npc.last_seen_time_s = current_time_s;
+            if (npc.alert_duration_s > 0.0f) {
+                npc.alert_until_s = current_time_s + static_cast<double>(npc.alert_duration_s);
+                if (has_target_pos) {
+                    npc.alert_pos = target_pos;
+                    npc.has_alert_pos = true;
+                }
+            }
             if (npc.role == "flee") {
                 npc.state = "flee";
             } else if (npc.role == "chase" || npc.role == "guard" || npc.role == "patrol") {
@@ -1069,17 +1390,101 @@ void tickNpcAgents(SceneData& scene,
         }
 
         // 1b. 3D Sound perception (attenuation + wall occlusion + weather ambient masking).
-        processNpcHearing(scene, rec.entity_id, npc, pos, atmos, current_time_s, emitted);
-
+        const bool heard = processNpcHearing(
+            scene, rec.entity_id, npc, pos, atmos, current_time_s, emitted);
+        {
+            NpcBeliefInput belief;
+            belief.id = &rec.entity_id;
+            belief.feet = pos;
+            belief.visible = sees_target;
+            belief.observed = target_pos;
+            belief.sight_range = effective_sight_range;
+            belief.has_health = rec.health.enabled && rec.health.max > 0.0f;
+            belief.hp_ratio = belief.has_health ? rec.health.current / rec.health.max : 1.0f;
+            belief.now = current_time_s;
+            updateNpcBelief(belief);
+        }
+        updateNpcDecision(rec.entity_id, rec.tags, npc, pos, yaw, sees_target,
+                          target_pos, heard, current_time_s);
+        auto& anim = npcAnimRuntime()[rec.entity_id];
+        auto& motion = anim.motion;
+        const bool manualGoal = npc.has_move_goal && !isNpcInternalGoal(rec.entity_id);
+        anim.injury.update(rec, pos, sees_target ? &target_pos :
+            (npc.has_alert_pos && current_time_s < npc.alert_until_s ? &npc.alert_pos : nullptr),
+            yaw, current_time_s, manualGoal);
+        const bool retreat = anim.injury.retreating;
+        if (anim.injury.limping) {
+            effective_move_speed = (std::min)(1.32f, effective_move_speed * .68f);
+        }
+        // Do not alternate into a prone animation in open space. Hysteresis keeps
+        // the stance from switching repeatedly near the animation distance gate.
+        const float stanceDistance = anim.low_pose && anim.prone ? 12.f : 15.f;
+        anim.permitProne = !retreat && sees_target && target_dist >= stanceDistance &&
+            anim.safety.sheltered && !anim.safety.moving && current_time_s < anim.safety.until &&
+            (anim.safety.observation - target_pos).length_squared() < 1.f;
+        if (NpcMotion::transition(anim.pose)) {
+            recordNpcStationary(rec.entity_id, pos, current_time_s);
+            const auto pose = npcTacticalPoseOverride(rec.entity_id, current_time_s);
+            recordNpcMoved(rec.entity_id, false, pose == "crouch" ? pose : std::string{});
+            continue;
+        }
+        const float turnRate = (std::min)(npc.turn_speed_deg,
+            anim.low_pose ? 55.f : npc.state == "patrol" ? 120.f : 155.f);
         // 1c. Tactical combat maneuvers (hit-react, melee, backpedal, strafe/crouch).
-        const NpcTacticalDecision tactics = evaluateNpcTactics(
-            rec.entity_id, npc, pos, has_target_pos, sees_target, target_pos,
+        const bool freeToMove = (!member || (member->duty != "post" &&
+            (member->size <= 1 || member->responding))) &&
+            (!npc.has_move_goal || isNpcInternalGoal(rec.entity_id));
+        const bool defending = !retreat && member && member->defending;
+        const bool tracking = !retreat && sees_target && freeToMove && !defending;
+        NpcTacticalDecision tactics = evaluateNpcTactics(
+            rec.entity_id, npc, pos, tracking, tracking, target_pos,
             target_dist, current_time_s, emitted);
-        if (tactics.active) {
+        const bool canReact = npc.tactics_enabled && !npc.character.empty() &&
+            (npc.animations.contains("crouch") || npc.animations.contains("prone"));
+        if (defending && !anim.defending && canReact && current_time_s >= anim.safety.until) {
+            anim.safety = {};
+            anim.safety.observed = true;
+            anim.safety.observation = target_pos;
+            anim.safety.until = current_time_s + 3.4;
+        }
+        anim.defending = defending;
+        const bool avoiding = !retreat && canReact && anim.safety.update(
+            physics, pos, target_pos, sees_target,
+            npc.move_speed > 0.f && !team.fixedPost(rec.entity_id),
+            npc.has_move_goal && !isNpcInternalGoal(rec.entity_id), current_time_s, tactics);
+        if (defending && !avoiding && tactics.pose_override != "hit") {
+            tactics = {};
+            tactics.active = true;
+            tactics.hold_position = true;
+            tactics.face_target = true;
+            tactics.pose_override = canReact ? "crouch" : "aim";
+        }
+        float scan_yaw = yaw;
+        if (!retreat && !avoiding && tactics.pose_override != "hit" &&
+            npcScanHeading(rec.entity_id, current_time_s, scan_yaw)) {
+            const float limit = turnRate * (kPi / 180.0f) * eff_dt;
+            const float turn = std::clamp(wrapAngle(scan_yaw - yaw), -limit, limit);
+            if (std::abs(turn) > 1e-5f) {
+                applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw + turn);
+                any_npc_moved = true;
+                g_gpu_refit_pending = true;
+            }
+            recordNpcStationary(rec.entity_id, pos, current_time_s);
+            recordNpcMoved(rec.entity_id, false, {});
+            continue;
+        }
+
+        if ((anim.low_pose || current_time_s < motion.standUntil) &&
+            !((avoiding || freeToMove) && tactics.active && tactics.hold_position)) {
+            recordNpcStationary(rec.entity_id, pos, current_time_s);
+            recordNpcMoved(rec.entity_id, false, {});
+            continue;
+        }
+        if (tactics.active && (avoiding || freeToMove || tactics.pose_override == "hit")) {
             float next_yaw = yaw;
             if (tactics.face_target && has_target_pos && target_dist > 1e-3f) {
                 const float desired = std::atan2(target_pos.x - pos.x, target_pos.z - pos.z);
-                const float limit = npc.turn_speed_deg * (kPi / 180.0f) * fdt;
+                const float limit = turnRate * (kPi / 180.0f) * eff_dt;
                 next_yaw = yaw + std::clamp(wrapAngle(desired - yaw), -limit, limit);
             }
             if (tactics.hold_position) {
@@ -1088,29 +1493,36 @@ void tickNpcAgents(SceneData& scene,
                     any_npc_moved = true;
                     g_gpu_refit_pending = true;
                 }
+                recordNpcStationary(rec.entity_id, pos, current_time_s);
                 recordNpcMoved(rec.entity_id, false, tactics.pose_override);
                 continue;
             }
             if (tactics.override_move && effective_move_speed > 0.0f) {
-                const float step = effective_move_speed * tactics.speed_scale * fdt;
-                const float cand_x = pos.x + tactics.desired_move_dir.x * step;
-                const float cand_z = pos.z + tactics.desired_move_dir.z * step;
+                const Vec3 velocity = motion.lateral(tactics.desired_move_dir,
+                    effective_move_speed * tactics.speed_scale, eff_dt, current_time_s);
+                const float step = velocity.length() * eff_dt;
                 const Vec3 prev_pos = pos;
-                const bool moved = moveAgent(
-                    scene, rec.entity_id, pos, cand_x, cand_z, npc.character, fdt,
+                const NpcMoveResult move_res = moveNpcWithAvoidance(
+                    scene, rec.entity_id, npc.character, tier_dec.tier, pos,
+                    velocity, step, eff_dt, current_time_s,
                     body_radius, body_height);
-                const bool actually_moved =
-                    moved && std::hypot(pos.x - prev_pos.x, pos.z - prev_pos.z) > 1e-4f;
-                if (actually_moved) {
+                const NpcProgressReport prog = updateNpcLocomotionProgress(
+                    rec.entity_id, npc, prev_pos, pos, target_pos, true, move_res.blocked,
+                    effective_move_speed * tactics.speed_scale, eff_dt, current_time_s);
+                motion.speed = prog.smoothed_speed_mps;
+                if (avoiding && move_res.blocked && !move_res.moved) {
+                    anim.safety.moveUntil = current_time_s;
+                }
+                if (move_res.moved && prog.is_moving_anim) {
                     emitStep();
                 }
-                if (actually_moved || std::abs(next_yaw - yaw) > 1e-5f) {
+                if (move_res.moved || std::abs(next_yaw - yaw) > 1e-5f) {
                     applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, next_yaw);
                     any_npc_moved = true;
                     g_gpu_refit_pending = true;
                 }
-                recordNpcMoved(rec.entity_id, actually_moved,
-                               actually_moved ? tactics.pose_override : std::string("aim"));
+                recordNpcMoved(rec.entity_id, prog.is_moving_anim,
+                               prog.is_moving_anim ? tactics.pose_override : std::string("aim"));
                 continue;
             }
         }
@@ -1118,11 +1530,14 @@ void tickNpcAgents(SceneData& scene,
         // 2. Determine active goal position.
         bool want_move = false;
         Vec3 goal = pos;
-        if (npc.has_move_goal) {
+        if (retreat) {
+            goal = anim.injury.destination;
+            want_move = true;
+        } else if (npc.has_move_goal) {
             npc.state = "move_to";
             goal = npc.move_goal;
             want_move = true;
-        } else if (npc.state == "chase" && has_target_pos) {
+        } else if (npc.state == "chase" && has_target_pos && !defending) {
             goal = target_pos;
             want_move = (target_dist > npc.stop_distance);
         } else if (npc.state == "flee" && has_target_pos) {
@@ -1135,7 +1550,8 @@ void tickNpcAgents(SceneData& scene,
                 goal = pos + Vec3(6.0f, 0.0f, 0.0f);
             }
             want_move = true;
-        } else if (npc.role == "patrol" && !npc.waypoints.empty()) {
+        } else if (npc.role == "patrol" && !npc.waypoints.empty() &&
+                   !defending && !team.fixedPost(rec.entity_id)) {
             npc.state = "patrol";
             if (npc.waypoint_index < 0 ||
                 npc.waypoint_index >= static_cast<int>(npc.waypoints.size())) {
@@ -1148,7 +1564,7 @@ void tickNpcAgents(SceneData& scene,
         if (sees_target && npc.state == "chase" && !npc.has_move_goal &&
             (!want_move || npc.move_speed <= 0.0f) && target_dist > 1e-3f) {
             const float desired = std::atan2(target_pos.x - pos.x, target_pos.z - pos.z);
-            const float limit = npc.turn_speed_deg * (kPi / 180.0f) * fdt;
+            const float limit = turnRate * (kPi / 180.0f) * eff_dt;
             const float turn = std::clamp(wrapAngle(desired - yaw), -limit, limit);
             if (std::abs(turn) > 1e-5f) {
                 applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw + turn);
@@ -1156,25 +1572,74 @@ void tickNpcAgents(SceneData& scene,
                 g_gpu_refit_pending = true;
             }
         }
+        if (!sees_target && current_time_s < npc.alert_until_s && npc.has_alert_pos &&
+            (!want_move || npc.move_speed <= 0.0f)) {
+            const float adx = npc.alert_pos.x - pos.x;
+            const float adz = npc.alert_pos.z - pos.z;
+            if (std::hypot(adx, adz) > 1e-3f) {
+                const float desired = std::atan2(adx, adz);
+                const float limit = turnRate * (kPi / 180.0f) * eff_dt;
+                const float turn = std::clamp(wrapAngle(desired - yaw), -limit, limit);
+                if (std::abs(turn) > 1e-5f) {
+                    applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw + turn);
+                    any_npc_moved = true;
+                    g_gpu_refit_pending = true;
+                }
+            }
+        }
         if (!want_move || effective_move_speed <= 0.0f) {
+            recordNpcStationary(rec.entity_id, pos, current_time_s);
             recordNpcMoved(rec.entity_id, false, {});
             continue;
+        }
+
+        // 2a. Calm patrol dwell / scanning / weather-driven shelter duty.
+        const bool combat_or_alert = sees_target || alerted || npc.has_move_goal ||
+                                     npc.state == "chase" || npc.state == "flee";
+        const NpcDutyDecision duty = evaluateNpcPatrolDuty(
+            scene, rec.entity_id, npc, atmos, pos, yaw, combat_or_alert, current_time_s);
+        if (duty.hold_dwell) {
+            const float diff = wrapAngle(duty.scan_yaw_rad - yaw);
+            const float max_turn = 55.0f * (kPi / 180.0f) * eff_dt;
+            const float turn = std::clamp(diff, -max_turn, max_turn);
+            if (std::abs(turn) > 1e-5f) {
+                applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw + turn);
+                any_npc_moved = true;
+                g_gpu_refit_pending = true;
+            }
+            recordNpcStationary(rec.entity_id, pos, current_time_s);
+            recordNpcMoved(rec.entity_id, false, {});
+            continue;
+        }
+        if (npc.state == "patrol" && !npc.waypoints.empty()) {
+            const int wp_clamped = std::clamp(
+                npc.waypoint_index, 0, static_cast<int>(npc.waypoints.size()) - 1);
+            goal = npc.waypoints[static_cast<size_t>(wp_clamped)];
         }
 
         // 2b. Live PolicyBrain override when a trained MLP policy is attached to this NPC.
         float policy_move = 0.0f;
         float policy_turn = 0.0f;
-        if (rl().evaluateAttachedPolicy(scene, rec.entity_id, goal, player_feet, policy_move, policy_turn)) {
-            const float turn_rad = npc.turn_speed_deg * (kPi / 180.0f) * fdt;
+        if (!retreat && rl().evaluateAttachedPolicy(
+                scene, rec.entity_id, goal, player_feet, policy_move, policy_turn)) {
+            const float turn_rad = turnRate * (kPi / 180.0f) * eff_dt;
             yaw = wrapAngle(yaw + policy_turn * turn_rad);
             const Vec3 pdir(std::sin(yaw), 0.0f, std::cos(yaw));
-            const float nx = pos.x + pdir.x * (policy_move * effective_move_speed * fdt);
-            const float nz = pos.z + pdir.z * (policy_move * effective_move_speed * fdt);
             const Vec3 prev_pos = pos;
-            moveAgent(scene, rec.entity_id, pos, nx, nz, npc.character, fdt, body_radius, body_height);
-            emitStep();
+            const float pstep = std::abs(policy_move) * effective_move_speed * eff_dt;
+            const Vec3 step_dir = policy_move >= 0.0f ? pdir : Vec3(-pdir.x, 0.0f, -pdir.z);
+            const NpcMoveResult pm = moveNpcWithAvoidance(
+                scene, rec.entity_id, npc.character, tier_dec.tier, pos,
+                step_dir, pstep, eff_dt, current_time_s, body_radius, body_height);
+            const NpcProgressReport prog = updateNpcLocomotionProgress(
+                rec.entity_id, npc, prev_pos, pos, goal, pstep > 1e-4f, pm.blocked,
+                effective_move_speed, eff_dt, current_time_s);
+            motion.speed = prog.smoothed_speed_mps;
+            if (pm.moved && prog.is_moving_anim) {
+                emitStep();
+            }
             applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw);
-            recordNpcMoved(rec.entity_id, std::hypot(pos.x - prev_pos.x, pos.z - prev_pos.z) > 1e-4f, {});
+            recordNpcMoved(rec.entity_id, prog.is_moving_anim, {});
             any_npc_moved = true;
             g_gpu_refit_pending = true;
             continue;
@@ -1201,7 +1666,8 @@ void tickNpcAgents(SceneData& scene,
                     npc.current_path.clear();
                     npc.path_index = 0;
                 }
-                npc.next_repath_time_s = current_time_s + 0.4;
+                npc.next_repath_time_s =
+                    current_time_s + (tier_dec.tier == NpcSimTier::Reduced ? 1.0 : 0.4);
             }
             if (npc.path_index < npc.current_path.size()) {
                 steer_target = npc.current_path[npc.path_index];
@@ -1213,18 +1679,31 @@ void tickNpcAgents(SceneData& scene,
             }
         }
 
+        // A* returns cell centres. Finish the final fraction directly for precise
+        // commands, and accept a bounded cell error for patrol markers only.
+        float patrolTolerance = 0.45f;
+        if (navigation().isBaked() && npc.path_index < npc.current_path.size() &&
+            npc.path_index + 1 == npc.current_path.size() &&
+            std::hypot(steer_target.x - pos.x, steer_target.z - pos.z) <= 0.12f) {
+            const float halfDiagonal = navigation().cellSize() * 0.7072f;
+            if (npc.state == "patrol" && !npc.has_move_goal &&
+                std::hypot(steer_target.x - goal.x, steer_target.z - goal.z) <= halfDiagonal) {
+                patrolTolerance = std::clamp(halfDiagonal, 0.45f, 0.75f);
+            }
+            steer_target = goal;
+        }
         Vec3 delta(steer_target.x - pos.x, 0.0f, steer_target.z - pos.z);
         const float dist_to_steer = delta.length();
         const float dist_to_goal = std::hypot(goal.x - pos.x, goal.z - pos.z);
-        const float arrival = (npc.state == "chase") ? npc.stop_distance : 0.45f;
+        const float arrival = npc.state == "chase" ? npc.stop_distance : patrolTolerance;
 
-        if (dist_to_goal <= arrival) {
+        if (!retreat && dist_to_goal <= arrival) {
             npc.current_path.clear();
             npc.path_index = 0;
             if (npc.has_move_goal) {
                 npc.has_move_goal = false;
                 npc.state = (npc.role == "patrol" && !npc.waypoints.empty()) ? "patrol" : "idle";
-                if (!npc.on_reach_event.empty()) {
+                if (!npc.on_reach_event.empty() && !isNpcInternalGoal(rec.entity_id)) {
                     Event ev;
                     ev.type = npc.on_reach_event;
                     ev.target = rec.entity_id;
@@ -1239,44 +1718,112 @@ void tickNpcAgents(SceneData& scene,
                 } else {
                     npc.state = "idle";
                 }
+                onNpcReachedPatrolWaypoint(rec.entity_id, atmos, yaw, current_time_s);
                 if (!npc.on_reach_event.empty()) {
                     Event ev;
                     ev.type = npc.on_reach_event;
                     ev.target = rec.entity_id;
-                    ev.value = static_cast<double>(npc.waypoint_index);
+                    ev.value = static_cast<float>(npc.waypoint_index);
                     ev.time_s = current_time_s;
                     emitted.push_back(std::move(ev));
                 }
+            }
+            if (npc.state != "patrol") {
+                recordNpcStationary(rec.entity_id, pos, current_time_s);
+                recordNpcMoved(rec.entity_id, false, {});
             }
             continue;
         }
 
         if (dist_to_steer > 1e-4f) {
             const Vec3 dir = delta / dist_to_steer;
-            const float step = (std::min)(dist_to_steer, effective_move_speed * fdt);
-            const float cand_x = pos.x + dir.x * step;
-            const float cand_z = pos.z + dir.z * step;
-            if (!moveAgent(scene, rec.entity_id, pos, cand_x, cand_z, npc.character, fdt, body_radius, body_height)) {
+            const float heading = wrapAngle(std::atan2(dir.x, dir.z) - yaw);
+            if (std::abs(heading) > 65.f * kPi / 180.f) {
+                const float limit = turnRate * (kPi / 180.f) * eff_dt;
+                applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos,
+                             yaw + std::clamp(heading, -limit, limit));
+                recordNpcStationary(rec.entity_id, pos, current_time_s);
                 recordNpcMoved(rec.entity_id, false, {});
-                npc.current_path.clear();
-                npc.path_index = 0;
-                npc.next_repath_time_s = 0.0;
-                if (npc.state == "patrol" && !npc.waypoints.empty()) {
-                    const int count = static_cast<int>(npc.waypoints.size());
-                    if (npc.loop_patrol || npc.waypoint_index + 1 < count) {
-                        npc.waypoint_index = (npc.waypoint_index + 1) % count;
-                    }
-                }
+                any_npc_moved = true;
+                g_gpu_refit_pending = true;
                 continue;
             }
-            const float desired_yaw = std::atan2(dir.x, dir.z);
-            emitStep();
+            const float step = (std::min)(dist_to_steer,
+                effective_move_speed * eff_dt * std::cos(heading));
+            const Vec3 prev_pos = pos;
+            const NpcMoveResult move_res = moveNpcWithAvoidance(
+                scene, rec.entity_id, npc.character, tier_dec.tier, pos,
+                dir, step, eff_dt, current_time_s, body_radius, body_height);
+            const NpcProgressReport prog = updateNpcLocomotionProgress(
+                rec.entity_id, npc, prev_pos, pos, goal, true, move_res.blocked,
+                effective_move_speed, eff_dt, current_time_s);
+            motion.speed = prog.smoothed_speed_mps;
+
+            if (prog.request_fine_nav && tier_dec.tier == NpcSimTier::Full &&
+                navigation().cellSize() > 0.35f) {
+                std::vector<Vec3> fine_path;
+                std::string fine_err;
+                if (navigation().findLocalFinePath(scene, pos, goal, fine_path, fine_err) &&
+                    !fine_path.empty()) {
+                    npc.current_path = std::move(fine_path);
+                    npc.path_index = (npc.current_path.size() > 1) ? 1 : 0;
+                    npc.next_repath_time_s = current_time_s + 1.2;
+                }
+            } else if (prog.request_repath) {
+                npc.current_path.clear();
+                npc.path_index = 0;
+                npc.next_repath_time_s = current_time_s + 0.35;
+            }
+
+            if (prog.skip_waypoint && npc.state == "patrol" && !npc.waypoints.empty()) {
+                const int count = static_cast<int>(npc.waypoints.size());
+                if (npc.loop_patrol || npc.waypoint_index + 1 < count) {
+                    npc.waypoint_index = (npc.waypoint_index + 1) % count;
+                }
+                npc.current_path.clear();
+                npc.path_index = 0;
+            } else if (!retreat && prog.abandon_goal && npc.has_move_goal) {
+                npc.has_move_goal = false;
+                npc.state = (npc.role == "patrol" && !npc.waypoints.empty()) ? "patrol" : "idle";
+                npc.current_path.clear();
+                npc.path_index = 0;
+            }
+
+            if (!move_res.moved) {
+                // Even if movement is blocked by cover/barriers, turn toward the goal or sound
+                // when investigating or alerted so the guard visually acquires the threat.
+                if (npc.state == "move_to" || current_time_s < npc.alert_until_s) {
+                    const float desired_yaw = std::atan2(dir.x, dir.z);
+                    const float diff = wrapAngle(desired_yaw - yaw);
+                    const float max_turn = turnRate * (kPi / 180.0f) * eff_dt;
+                    const float turn = std::clamp(diff, -max_turn, max_turn);
+                    if (std::abs(turn) > 1e-5f) {
+                        applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw + turn);
+                        any_npc_moved = true;
+                        g_gpu_refit_pending = true;
+                    }
+                }
+                recordNpcMoved(rec.entity_id, false, {});
+                continue;
+            }
+
+            const Vec3 heading_dir =
+                (move_res.move_dir.x * move_res.move_dir.x +
+                 move_res.move_dir.z * move_res.move_dir.z) > 1e-4f
+                    ? move_res.move_dir
+                    : dir;
+            const float desired_yaw = std::atan2(heading_dir.x, heading_dir.z);
+            if (prog.is_moving_anim) {
+                emitStep();
+            }
             const float diff = wrapAngle(desired_yaw - yaw);
-            const float max_turn = npc.turn_speed_deg * (kPi / 180.0f) * fdt;
+            const bool calm_turn = (npc.state == "patrol" && !sees_target) || move_res.used_avoidance;
+            const float turn_rate_deg = calm_turn ? (std::min)(turnRate, 120.f) : turnRate;
+            const float max_turn = turn_rate_deg * (kPi / 180.0f) * eff_dt;
             yaw += std::clamp(diff, -max_turn, max_turn);
 
             applyNpcPose(scene, rec.entity_id, meshes, local_foot, pos, yaw);
-            recordNpcMoved(rec.entity_id, true, {});
+            recordNpcMoved(rec.entity_id, prog.is_moving_anim, {});
             any_npc_moved = true;
             g_gpu_refit_pending = true;
         }
@@ -1289,8 +1836,16 @@ void tickNpcAgents(SceneData& scene,
 }
 
 void resetNpcRuntimeState() {
+    NpcBlast::flights.clear();
+    last_auto_bake_count = 0;
+    auto_bake_wait_ticks = 0;
+    retry_bake_at = 0;
+    resetNpcDecisions();
+    resetNpcBelief();
+    npcAnimRuntime().clear();
     g_phys_configured.clear();
     g_death_clamped.clear();
+    resetNpcLocomotionRuntime();
 }
 
 bool npcWorldPose(SceneData& scene, const std::string& entity_id, Vec3& feet, float& yaw) {
@@ -1319,6 +1874,13 @@ nlohmann::json npcStatusJson(std::string_view entity_filter) {
                 if (const auto rt = runtime.find(it.key()); rt != runtime.end()) {
                     agents[it.key()]["animation"] = {{"pose", rt->second.pose},
                                                      {"clip", rt->second.clip},
+                                                     {"transition_progress",
+                                                      rt->second.transition_progress},
+                                                     {"prone_eligible", rt->second.permitProne},
+                                                     {"limping", rt->second.injury.limping},
+                                                     {"retreating", rt->second.injury.retreating},
+                                                     {"speed", rt->second.motion.appliedRate},
+                                                     {"blend_s", rt->second.motion.lastBlend},
                                                      {"error", rt->second.error}};
                 }
                 const auto atmos = cachedNpcAtmosphere(it.key());
@@ -1331,8 +1893,16 @@ nlohmann::json npcStatusJson(std::string_view entity_filter) {
                     {"ambient_noise", atmos.ambient_noise},
                     {"fog_extinction", atmos.fog_extinction},
                     {"precip_mm_h", atmos.precip_mm_h},
+                    {"snow", atmos.snow},
+                    {"hail", atmos.hail},
+                    {"storm_intensity", atmos.storm_intensity},
+                    {"temperature_c", atmos.temperature_c},
                     {"wind_mps", atmos.wind_mps},
-                    {"night_factor", atmos.night_factor}
+                    {"night_factor", atmos.night_factor},
+                    {"daylight", atmos.daylight},
+                    {"shelter_urgency", atmos.shelter_urgency},
+                    {"dwell_scale", atmos.dwell_scale},
+                    {"weather_behavior", atmos.weather_behavior}
                 };
                 const auto heard = cachedNpcHearing(it.key());
                 if (heard.last_heard_time_s > -1e8) {
@@ -1344,22 +1914,36 @@ nlohmann::json npcStatusJson(std::string_view entity_filter) {
                     };
                 }
                 agents[it.key()]["tactics"] = npcTacticsStatusJson(it.key(), runtimeClockSeconds());
+                if (const auto rt = runtime.find(it.key()); rt != runtime.end()) {
+                    agents[it.key()]["tactics"]["safety"] =
+                        rt->second.safety.state(runtimeClockSeconds());
+                }
+                agents[it.key()]["locomotion"] = npcLocomotionStatusJson(it.key());
+                agents[it.key()]["decision"] = npcDecisionStatus(it.key(), runtimeClockSeconds());
+                agents[it.key()]["belief"] = npcBeliefStatus(it.key(), runtimeClockSeconds());
             }
         }
     }
     return nlohmann::json{
         {"count", agents.size()},
         {"nav_baked", navigation().isBaked()},
+        {"player_rejected_probes", npcCrowd().playerRefused},
+        {"sim_lod", npcSimLodStatusJson()},
         {"agents", std::move(agents)}
     };
 }
 
 bool setNpcGoal(const std::string& entity_id, const Vec3& goal, std::string& error) {
+    if (!std::isfinite(goal.x) || !std::isfinite(goal.y) || !std::isfinite(goal.z)) {
+        error = "invalid_npc_goal";
+        return false;
+    }
     auto* rec = components().findMutable(entity_id);
     if (!rec || !rec->npc_agent.enabled) {
         error = "npc_agent_not_found: " + entity_id;
         return false;
     }
+    cancelNpcDecision(entity_id);
     rec->npc_agent.move_goal = goal;
     rec->npc_agent.has_move_goal = true;
     rec->npc_agent.state = "move_to";
@@ -1375,6 +1959,7 @@ bool clearNpcGoal(const std::string& entity_id, std::string& error) {
         error = "npc_agent_not_found: " + entity_id;
         return false;
     }
+    cancelNpcDecision(entity_id);
     rec->npc_agent.has_move_goal = false;
     rec->npc_agent.current_path.clear();
     rec->npc_agent.path_index = 0;
@@ -1394,6 +1979,7 @@ bool setNpcState(const std::string& entity_id, const std::string& state, std::st
         error = "npc_agent_not_found: " + entity_id;
         return false;
     }
+    cancelNpcDecision(entity_id);
     rec->npc_agent.state = state;
     if (state != "move_to") {
         rec->npc_agent.has_move_goal = false;
@@ -1410,6 +1996,12 @@ bool setNpcWaypoints(const std::string& entity_id,
     if (waypoints.size() > kMaxNpcWaypoints) {
         error = "too_many_waypoints";
         return false;
+    }
+    for (const auto& point : waypoints) {
+        if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z)) {
+            error = "invalid_npc_waypoint_vec3";
+            return false;
+        }
     }
     auto* rec = components().findMutable(entity_id);
     if (!rec || !rec->npc_agent.enabled) {

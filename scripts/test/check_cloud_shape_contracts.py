@@ -33,7 +33,10 @@ def function_body(text, name):
 
 class CloudShapeContracts(unittest.TestCase):
     def test_shape_lookup_budget(self):
-        body = function_body(source("cloud_common.glsl"), "cloudLayerDensity")
+        common = source("cloud_common.glsl")
+        self.assertIn("cloudLayerDensityResolved(", function_body(common, "cloudLayerDensity"))
+        self.assertIn("cloudLayerOwnDensity(", function_body(common, "cloudLayerDensityResolved"))
+        body = function_body(common, "cloudLayerOwnDensity")
         for texture, count in (("cloudBaseNoise", 2), ("cloudDetailNoise", 1),
                                ("cloudCurlNoise", 1)):
             with self.subTest(texture=texture):
@@ -116,7 +119,25 @@ class CloudShapeContracts(unittest.TestCase):
         packet_glsl = glsl.split("buffer CloudParamsBlock {", 1)[1].split("}", 1)[0]
         fields = re.findall(r"float\s+(\w+)\[4\]", packet_cpp)
         self.assertEqual(fields, re.findall(r"vec4\s+(\w+)\s*;", packet_glsl))
-        self.assertEqual(3 * 112 + len(fields) * 16 + 4 * 64, 736)
+        inc = ROOT / "RayTrophiStudio/source/include"
+        definitions = cpp + "".join((inc / name).read_text(encoding="utf-8") for name in (
+            "Atmosphere/AtmosphereClouds.h", "Backend/CloudLightningParams.h",
+            "Backend/CloudBoltGeometry.h"))
+        def constant(name):
+            return int(re.search(rf"\b{name}\s*=\s*(\d+);", definitions)[1])
+
+        volumes = constant("kMaxCloudVolumeSlots")
+        events = constant("kCloudLightningEvents")
+        self.assertIn("kCloudGpuLayers = atmosphere::kMaxCloudLayers + 2", cpp)
+        arrays = (("layers", constant("kMaxCloudLayers") + 2, 112),
+                  ("volumeSlots", volumes, 96), ("lightning", events, 64),
+                  ("flash", events, 32), ("bolt", events * constant("kCloudBoltSegments"), 48))
+        for name, count, _ in arrays:
+            self.assertIn(f"{name}[{count}]", packet_glsl)
+        self.assertIn("CloudNearStateG nearState", packet_glsl)
+        size = sum(n * stride for _, n, stride in arrays) + 16 * len(fields) + 128
+        self.assertEqual(size, 16512 + 16 + 96 * volumes + 128)
+        self.assertIn("sizeof(CloudParamsGPU) == 16512 + 16 + 96 * atmosphere::kMaxCloudVolumeSlots + 128", cpp)
 
     def test_production_empty_skip_is_bounded(self):
         march = function_body(source("cloud_rt.glsl"), "cloudMarchLimited")
@@ -145,7 +166,7 @@ class CloudShapeContracts(unittest.TestCase):
     def test_raster_surface_depth(self):
         scene = source("cloud_scene.comp")
         self.assertIn("depth >= 1.0", scene)
-        self.assertIn("dot(direction, worldData.camFwd.xyz)", scene)
+        self.assertIn("dot(s.direction, worldData.camFwd.xyz)", function_body(scene, "readScenePixel"))
         self.assertIn("cloudMarchLimited(", scene)
         viewport = (ROOT / "RayTrophiStudio/source/src/Backend/VulkanViewportBackend.cpp").read_text(
             encoding="utf-8")
@@ -173,7 +194,7 @@ class CloudShapeContracts(unittest.TestCase):
     def test_linked_density_keeps_tracking_bound(self):
         common = source("cloud_common.glsl")
         blend = function_body(common, "cloudStormLayerAt")
-        density = function_body(common, "cloudLayerDensity")
+        density = function_body(common, "cloudLayerOwnDensity")
         majorant = function_body(source("cloud_rt.glsl"), "cloudLayerMajorant")
         self.assertIn("cloudStormLayerAt(li, alt)", density)
         for field in ("a.z", "b.x", "b.z", "c.xy"):

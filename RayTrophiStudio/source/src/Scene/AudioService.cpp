@@ -97,6 +97,15 @@ struct AudioService::Impl {
     AudioReaction reactions;
     std::map<std::string, ReactionOutput> controls;
     std::uint64_t generation = 1;
+    std::uint64_t documentRevision = 1;
+    // tickReactions skip list, rebuilt when documentRevision() or the emitter
+    // count changes. An emitter is "idle" when its reaction cannot do anything
+    // without a voice: manual driver, not automatic, not a physical generator.
+    // For such an emitter evaluate() returns the default output and forgets
+    // its envelope, so both are done once at rebuild instead of every tick.
+    std::uint64_t reactionCacheRevision = 0;
+    std::vector<std::string> reactionIds;
+    std::vector<char> reactionIdle;
     std::set<std::string> suspended;
     std::set<std::string> managed;
     std::map<std::string, std::chrono::steady_clock::time_point> failedAt;
@@ -740,8 +749,11 @@ std::vector<std::string> AudioService::parameters(const std::string& op) {
     if (op == "cue_status") {
         return {};
     }
-    if (op == "play_at" || op == "cue_play") {
+    if (op == "play_at") {
         return {"id", "position", "gain", "pitch"};
+    }
+    if (op == "cue_play") {
+        return {"id", "position", "gain", "pitch", "min_distance", "max_distance", "rolloff"};
     }
     if (op == "list" || op == "status" || op == "stop_all" || op == "preview_stop" ||
         op == "signals_clear" || op == "domains" || op == "resume_automatic" ||
@@ -753,6 +765,12 @@ std::vector<std::string> AudioService::parameters(const std::string& op) {
 
 json AudioService::invoke(const std::string& op, const json& p) {
     auto& s = *impl_;
+    // Bumped on the way out, also when the operation threw part-way: a
+    // spurious bump only costs one full re-read in a cache.
+    struct RevisionBump {
+        std::uint64_t* revision;
+        ~RevisionBump() { if (revision) ++*revision; }
+    } revision_bump{isAuthoring(op) ? &s.documentRevision : nullptr};
     validateAudioRequest(op, p);
     require(std::find(operations().begin(), operations().end(), op) != operations().end(),
             "Unknown audio operation: " + op);
@@ -1052,6 +1070,11 @@ json AudioService::invoke(const std::string& op, const json& p) {
     }
     if (op == "cue_prepare") {
         s.preparedCues.prepare(p.at("cues"));
+        s.preparedCues.prewarmDevice(s);
+        return s.preparedCues.status();
+    }
+    if (op == "cue_ensure") {
+        s.preparedCues.ensureCue(p.at("id").get<std::string>(), p.at("recipe"));
         s.preparedCues.prewarmDevice(s);
         return s.preparedCues.status();
     }
@@ -1696,6 +1719,10 @@ json AudioService::snapshot() const {
     return impl_->data;
 }
 
+const json& AudioService::document() const {
+    return impl_->data;
+}
+
 void AudioService::acousticPreviewResult(const std::string& id, const json& report) {
     impl_->acousticPreview.update(id, report);
     const auto voice = impl_->sounds.find(id);
@@ -1918,8 +1945,39 @@ void AudioService::tickReactions(float windMps, float rain) {
     const auto now = std::chrono::steady_clock::now();
     const float dt = impl_->transport.dt();
     std::vector<std::string> starts;
-    for (const auto& e : impl_->data.at("emitters")) {
-        const std::string id = e.at("id");
+    const auto& emitters = impl_->data.at("emitters");
+    const std::uint64_t revision = documentRevision();
+    if (impl_->reactionCacheRevision != revision || impl_->reactionIds.size() != emitters.size()) {
+        impl_->reactionCacheRevision = revision;
+        impl_->reactionIds.clear();
+        impl_->reactionIdle.clear();
+        for (const auto& e : emitters) {
+            const std::string id = e.at("id");
+            const auto& config = e.at("reaction");
+            const bool idle = config.at("driver").get<std::string>() == "manual" &&
+                !config.at("automatic").get<bool>() && !isPhysicalAudioSource(e);
+            if (idle) {
+                impl_->controls[id] = ReactionOutput{};
+                impl_->reactions.forget(id);
+            }
+            impl_->reactionIds.push_back(id);
+            impl_->reactionIdle.push_back(idle ? 1 : 0);
+        }
+    }
+    // 125 emitters, 123 of them manual: the full per-emitter pass cost
+    // 1.34 ms per tick in the Player (RoadValley 2026-12-15).
+    std::size_t index = 0;
+    for (const auto& e : emitters) {
+        const std::size_t i = index++;
+        if (impl_->reactionIdle[i]) {
+            const std::string& idleId = impl_->reactionIds[i];
+            // A playing voice still gets apply() below (gain, pose, acoustics);
+            // a managed one may need its stop. Neither exists for most.
+            if (!impl_->sounds.contains(idleId) && !impl_->managed.contains(idleId)) {
+                continue;
+            }
+        }
+        const std::string& id = impl_->reactionIds[i];
         impl_->controls[id] = impl_->reactions.evaluate(id, e.at("reaction"), windMps, rain, dt);
         const auto voice = impl_->sounds.find(id);
         const auto& config = e.at("reaction");
@@ -2035,6 +2093,10 @@ void AudioService::tickThunder() {
 }
 std::uint64_t AudioService::generation() const {
     return impl_->generation;
+}
+
+std::uint64_t AudioService::documentRevision() const {
+    return impl_->documentRevision + impl_->generation;
 }
 
 bool AudioService::transportPaused() const {

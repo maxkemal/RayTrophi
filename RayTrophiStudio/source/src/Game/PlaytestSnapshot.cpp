@@ -1,4 +1,5 @@
 #include "Game/PlaytestSnapshot.h"
+#include "Core/PlayerCharacterController.h"
 #include "Game/GameDesign.h"
 #include "Game/HudCanvas.h"
 #include "Api/RtApiPhysics.h"
@@ -89,10 +90,25 @@ void PlaytestSnapshot::clear() {
     authored_variables_ = nlohmann::json();
     authored_components_ = nlohmann::json();
     authored_rules_ = nlohmann::json();
+    has_player_pose_ = false;
+    has_player_yaw_ = false;
 }
 
-void PlaytestSnapshot::capture(SceneData &scene) {
+void PlaytestSnapshot::capture(SceneData &scene, const Vec3 *override_player_pos,
+                               float override_player_yaw_rad, bool has_override_yaw) {
     clear();
+    if (override_player_pos) {
+        has_player_pose_ = true;
+        player_pos_ = *override_player_pos;
+        has_player_yaw_ = has_override_yaw;
+        player_yaw_rad_ = override_player_yaw_rad;
+    } else if (AppRuntime::characterController().ready()) {
+        const auto &ctrl = AppRuntime::characterController();
+        has_player_pose_ = true;
+        player_pos_ = ctrl.config().has_spawn ? ctrl.config().spawn : ctrl.position();
+        has_player_yaw_ = true;
+        player_yaw_rad_ = ctrl.config().spawn_yaw;
+    }
     report_ = Report{};
     impl_ = std::make_shared<Impl>();
 
@@ -153,7 +169,7 @@ void PlaytestSnapshot::capture(SceneData &scene) {
     active_ = true;
 }
 
-void PlaytestSnapshot::restore(SceneData &scene) {
+void PlaytestSnapshot::restore(SceneData &scene, bool keep_snapshot) {
     if (!active_) {
         return;
     }
@@ -314,6 +330,15 @@ void PlaytestSnapshot::restore(SceneData &scene) {
     hudCanvas().clearToasts();
     hudCanvas().resetAnimations(); // runtime HUD animation state never outlives a playtest
 
+    if (has_player_pose_ && AppRuntime::characterController().ready()) {
+        auto &ctrl = AppRuntime::characterController();
+        (void)ctrl.teleport(player_pos_);
+        if (has_player_yaw_) {
+            (void)ctrl.setYawPitch(player_yaw_rad_, 0.0f);
+        }
+        ctrl.clearInput();
+    }
+
     if (refit) {
         g_gpu_refit_pending = true;
     }
@@ -323,12 +348,14 @@ void PlaytestSnapshot::restore(SceneData &scene) {
                        " snapshot object(s) no longer exist; skipped");
     }
 
-    // Keep the counts for status(); drop the heavy copies.
+    // Keep the counts for status(); drop the heavy copies unless keep_snapshot is requested.
     const std::size_t object_count = objects_.size();
     const std::size_t light_count = lights_.size();
     const std::size_t field_count = captured_force_fields_;
     const std::size_t constraint_count = captured_constraints_;
-    clear();
+    if (!keep_snapshot) {
+        clear();
+    }
     captured_force_fields_ = field_count;
     captured_constraints_ = constraint_count;
     last_object_count_ = object_count;
@@ -353,6 +380,11 @@ nlohmann::json PlaytestSnapshot::status() const {
 }
 
 PlaytestSnapshot &playtestSnapshot() {
+    static PlaytestSnapshot instance;
+    return instance;
+}
+
+PlaytestSnapshot &checkpointSnapshot() {
     static PlaytestSnapshot instance;
     return instance;
 }

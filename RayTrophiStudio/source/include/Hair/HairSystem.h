@@ -30,7 +30,7 @@
 // Forward declarations
 class Triangle;
 class TriangleMesh;
-class Mesh;
+struct Mesh;
 class Hittable;
 class Renderer;
 

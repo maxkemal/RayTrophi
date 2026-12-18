@@ -1,12 +1,7 @@
 #pragma once
 
-// ===========================================================================
-// ImpactPaintPool: Fixed-VRAM LRU recycling pool for SurfaceImpactPaint
-// (docs/dev/MESHLET_STREAMING_ROADMAP.md, Faz 4A).
-//
-// Prevents hard failure at kMaxSurfaces by tracking slot recency and
-// recycling the least-recently-used unpinned impact surface when full.
-// ===========================================================================
+// Thread-safe configuration and counters. The simulation thread owns the
+// actual pages and chooses victims in ImpactResidencySchedule.h.
 
 #include <cstddef>
 #include <cstdint>
@@ -15,7 +10,18 @@
 namespace Paint {
 
 struct ImpactPaintPoolStats {
-    uint32_t capacity          = 40u;
+#ifdef __ANDROID__
+    uint32_t capacity = 24;
+    uint32_t budget_mb = 64;
+#else
+    uint32_t capacity = 128;
+    uint32_t budget_mb = 384;
+#endif
+    uint32_t registered_slots = 0;
+    uint32_t frozen_slots = 0;
+    uint32_t pending_hits = 0;
+    uint64_t restored_count = 0;
+    uint64_t deferred_count = 0;
     uint32_t active_slots      = 0u;
     uint32_t pinned_slots      = 0u;
     uint64_t recycled_count    = 0u;
@@ -28,21 +34,13 @@ class ImpactPaintPool final {
 public:
     static ImpactPaintPool& instance();
 
-    void configure(uint32_t capacity, bool lruRecycle);
+    void configure(uint32_t capacity, bool lruRecycle, uint32_t budgetMb = 0);
+    void reportResidency(uint32_t active, uint32_t frozen, uint32_t pending,
+                         uint64_t bytes, uint64_t restored, uint64_t deferred);
     void clear();
 
-    void registerSlot(const std::string& object,
-                      int materialId,
-                      int resolution,
-                      bool hasRoughnessOrNormal,
-                      bool pinned = false);
-    void touchSlot(const std::string& object, int materialId);
-    void removeSlot(const std::string& object, int materialId);
-
-    // If at capacity and LRU recycling is enabled, selects the least-recently-used
-    // unpinned slot and outputs its (object, materialId). Returns false if no
-    // victim is available (all slots pinned or recycling disabled).
-    bool pickEvictionVictim(std::string& outObject, int& outMaterialId);
+    void setRegistered(uint32_t count);
+    void noteHit();
     void noteRecycled();
 
     uint32_t capacity() const;
@@ -50,20 +48,11 @@ public:
 
 private:
     ImpactPaintPool() = default;
-    struct Entry {
-        std::string object;
-        int         materialId = 0;
-        uint64_t    estimatedBytes = 0;
-        uint64_t    lastTouchSeq = 0;
-        bool        pinned = false;
-    };
-    uint64_t nextSeq_ = 1u;
-    uint32_t capacity_ = 40u;
+    ImpactPaintPoolStats residency_;
+    uint32_t capacity_ = ImpactPaintPoolStats{}.capacity;
     uint64_t recycledCount_ = 0u;
     uint64_t totalHits_ = 0u;
     bool     lruRecycle_ = true;
-    struct Impl;
-    // Small flat vector kept inside .cpp via private helper methods.
 };
 
 } // namespace Paint

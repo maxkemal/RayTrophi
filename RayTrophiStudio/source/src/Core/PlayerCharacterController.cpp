@@ -6,6 +6,7 @@
 #include "AnimationController.h"
 #include "Camera.h"
 #include "Core/FireCadence.h"
+#include "Animation/PhysicalAnimation.h"
 #include "Core/FireMode.h"
 #include "PosedNpcContact.h"
 #include "Game/CameraShake.h"
@@ -244,7 +245,7 @@ FirstPersonViewConfig parseFirstPersonView(const json& value, float capsule_heig
         }
         m.depth_scale = scalar(vm, "depth_scale", m.depth_scale, .01f, 1.f);
         m.flash_object = text(vm, "flash_object");
-        m.flash_duration_s = scalar(vm, "flash_duration_s", m.flash_duration_s, .02f, .3f);
+        m.flash_duration_s = scalar(vm, "flash_duration_s", m.flash_duration_s, 0.f, .3f);
         m.character = text(vm, "character");
         m.presentation = parseViewModelPresentation(section(vm, "presentation"));
         if (const json& reticle = section(vm, "reticle"); !reticle.is_null()) {
@@ -1028,6 +1029,26 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
             view_model_anim_.prepare(scene, held.animations, held.object);
         }
     }
+    {
+        const std::string rig_char = firstPerson()
+            ? (!config_.first_person.view_model.character.empty()
+                   ? config_.first_person.view_model.character
+                   : config_.first_person.view_model.object)
+            : config_.character;
+        if (!rig_char.empty()) {
+            nlohmann::json phys_out;
+            std::string phys_err;
+            (void)PhysicalAnimation::command(
+                scene, "configure",
+                {{"character", rig_char},
+                 {"target", playerName()},
+                 {"max_deg", 16.0f},
+                 {"frequency_hz", 4.2f},
+                 {"propagation", 0.45f},
+                 {"event_strength", 0.70f}},
+                phys_out, phys_err);
+        }
+    }
     base_fov_ = current_fov_ = camera.vfov;
     aim_dof_.capture(camera);
     updateCamera(camera, 0.f);
@@ -1704,7 +1725,7 @@ void PlayerCharacterController::fireShot(const Camera& camera) {
     last_fire_ = record;
     ++shots_;
     view_model_anim_.trigger(ViewModelAnimState::Fire);
-    if (view_model_flash_ready_) {
+    if (view_model_flash_ready_ && config_.first_person.view_model.flash_duration_s > 0.f) {
         view_model_flash_remaining_ = config_.first_person.view_model.flash_duration_s;
         ++view_model_flash_pulses_;
     }

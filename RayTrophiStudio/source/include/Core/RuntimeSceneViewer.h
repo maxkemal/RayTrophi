@@ -4,8 +4,10 @@
 #include "Viewport/RasterFrameTelemetry.h"
 #include "Core/VulkanSceneSync.h"
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
+#include <thread>
 #include <vector>
 
 struct SDL_Surface;
@@ -26,6 +28,9 @@ public:
     ~RuntimeSceneViewer() override;
 
     rtapi::Result openProject(const std::string& path) override;
+    rtapi::Result beginOpenProjectAsync(const std::string& path) override;
+    bool pollAsyncOpenProject(rtapi::Result* finished_result) override;
+    bool asyncOpenInFlight() const override { return async_open_in_flight_; }
     nlohmann::json status() const override;
     nlohmann::json simulationStatus() const;
     std::uint64_t aliveParticles() const;
@@ -61,6 +66,8 @@ public:
     rtapi::Result initializeBackend();
 
 private:
+    rtapi::Result prepareOpenState(const std::string& path);
+    rtapi::Result finalizeOpenedProject(const std::string& path, bool load_ok);
     rtapi::Result prepareScene();
     void releaseBackend() noexcept;
     void rebuildDirectRtGeometry();
@@ -119,6 +126,12 @@ private:
     int width_ = 0;
     int height_ = 0;
     std::vector<std::uint32_t> framebuffer_;
+    std::thread async_open_thread_;
+    std::atomic<bool> async_open_done_{false};
+    bool async_open_in_flight_ = false;
+    bool async_open_ok_ = false;
+    std::string async_open_path_;
+    std::string async_open_exception_;
 };
 
 } // namespace AppRuntime

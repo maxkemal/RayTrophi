@@ -1156,7 +1156,7 @@ void SceneUI::handleTerrainFoliageBrush(UIContext& ctx) {
 
     if (did_hit && ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         static float last_paint_time = 0.0f;
-        float current_time = ImGui::GetTime();
+        float current_time = static_cast<float>(ImGui::GetTime());
         if (current_time - last_paint_time < 0.1f) return; // Faster throttle for foliage
         last_paint_time = current_time;
         
@@ -1326,7 +1326,7 @@ void SceneUI::handleScatterBrush(UIContext& ctx) {
 
     if (did_hit && ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         static float last_paint_time = 0.0f;
-        float current_time = ImGui::GetTime();
+        float current_time = static_cast<float>(ImGui::GetTime());
         
         // Start Stroke if not started
         if (scatter_brush.pending_group_id == -1) {

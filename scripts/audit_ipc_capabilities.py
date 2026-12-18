@@ -288,6 +288,8 @@ def required(method, namespaces):
         return "Read|FilesWrite"
     if method == "sim.domain_snapshot":
         return "SceneWrite|FilesRead|FilesWrite"
+    if method in ("scatter.wind_hierarchy", "scatter.wind_probe"):
+        return "Read"
     # agent.chat_send posts into the user's chat panel under a sender name the
     # caller chooses, and agent.send_prompt queues work for another agent, so
     # neither is part of the read-only agent.* surface.

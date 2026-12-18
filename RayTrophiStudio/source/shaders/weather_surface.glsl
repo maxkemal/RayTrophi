@@ -129,6 +129,44 @@ float weatherSurfaceSettling(vec3 hitPos, vec3 normal, vec3 supportNormal) {
         (WEATHER_DATA.state.y == 2 ? weatherSurfaceFrozenShare(hitPos) : 1.0);
 }
 
+// Gradient (Perlin) noise for the snow relief, in [0,1] like pd_vnoise3.
+// Value noise was used before: its derivative vanishes on every lattice plane,
+// so the finite-difference snow normal drew the lattice itself -- straight,
+// wind-rotated parallelogram blocks on lit snow (flashlight, RoadValley
+// 2026-12-16). Gradient noise has non-zero slope at the lattice.
+float weatherGradCorner(ivec3 c, vec3 d) {
+    uint h = uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u;
+    h ^= h >> 13u;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15u;
+    uint k = h & 15u;
+    float u = k < 8u ? d.x : d.y;
+    float v = k < 4u ? d.y : ((k == 12u || k == 14u) ? d.x : d.z);
+    return ((k & 1u) == 0u ? u : -u) + ((k & 2u) == 0u ? v : -v);
+}
+
+float weatherGradNoise3(vec3 p) {
+    ivec3 i = ivec3(floor(p));
+    vec3 f = fract(p);
+    vec3 w = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float n000 = weatherGradCorner(i, f);
+    float n100 = weatherGradCorner(i + ivec3(1, 0, 0), f - vec3(1, 0, 0));
+    float n010 = weatherGradCorner(i + ivec3(0, 1, 0), f - vec3(0, 1, 0));
+    float n110 = weatherGradCorner(i + ivec3(1, 1, 0), f - vec3(1, 1, 0));
+    float n001 = weatherGradCorner(i + ivec3(0, 0, 1), f - vec3(0, 0, 1));
+    float n101 = weatherGradCorner(i + ivec3(1, 0, 1), f - vec3(1, 0, 1));
+    float n011 = weatherGradCorner(i + ivec3(0, 1, 1), f - vec3(0, 1, 1));
+    float n111 = weatherGradCorner(i + ivec3(1, 1, 1), f - vec3(1, 1, 1));
+    float n = mix(mix(mix(n000, n100, w.x), mix(n010, n110, w.x), w.y),
+                  mix(mix(n001, n101, w.x), mix(n011, n111, w.x), w.y), w.z);
+    return clamp(n * 0.75 + 0.5, 0.0, 1.0);
+}
+
+// Each octave gets its own lattice orientation so no two share straight edges.
+vec3 weatherRotXZ(vec3 p, float c, float s) {
+    return vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+}
+
 float weatherSurfaceHeight(vec3 hitPos) {
     float scale = max(WEATHER_DATA.visual.x, 0.1);
     float heightBoost = 0.25 + clamp(WEATHER_DATA.surface.w, 0.0, 1.0) * 3.75;
@@ -139,11 +177,12 @@ float weatherSurfaceHeight(vec3 hitPos) {
         vec2 across = vec2(-along.y, along.x);
         vec2 uv = vec2(dot(hitPos.xz, along), dot(hitPos.xz, across));
         vec3 p = vec3(uv.x * scale * 0.12, hitPos.y * scale * 0.03, uv.y * scale * 0.12);
-        float broad = pd_vnoise3(p * 0.55 + vec3(17.3, 9.1, 41.7));
-        float drift = 1.0 - abs(pd_vnoise3(vec3(p.x * 1.45, p.y * 0.8, p.z * 0.58) + vec3(3.7, 29.4, 11.8)) * 2.0 - 1.0);
+        float broad = weatherGradNoise3(weatherRotXZ(p * 0.55, 0.8776, 0.4794) + vec3(17.3, 9.1, 41.7));
+        // Drift stays stretched along the wind (x), so it is not rotated.
+        float drift = 1.0 - abs(weatherGradNoise3(vec3(p.x * 1.45, p.y * 0.8, p.z * 0.58) + vec3(3.7, 29.4, 11.8)) * 2.0 - 1.0);
         drift *= drift;
-        float clumps = 1.0 - abs(pd_vnoise3(p * 2.90 + vec3(61.2, 7.5, 18.9)) * 2.0 - 1.0);
-        float micro = pd_vnoise3(p * 7.40 + vec3(8.3, 51.7, 27.4));
+        float clumps = 1.0 - abs(weatherGradNoise3(weatherRotXZ(p * 2.90, 0.5403, 0.8415) + vec3(61.2, 7.5, 18.9)) * 2.0 - 1.0);
+        float micro = weatherGradNoise3(weatherRotXZ(p * 7.40, -0.4161, 0.9093) + vec3(8.3, 51.7, 27.4));
         return (broad * 0.22 + drift * 0.36 + clumps * 0.27 + micro * 0.15) * heightBoost;
     }
 

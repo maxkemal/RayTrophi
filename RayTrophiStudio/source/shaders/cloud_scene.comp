@@ -15,6 +15,9 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #define CLOUD_SCENE_FOG_MIDPOINT
 #define CLOUD_FOG_TERRAIN
 #define CLOUD_NEAR_SHELTER
+#define CLOUD_PRECIP_SHORT_SEGMENT
+#define CLOUD_SHARE_SHAFT_SUN
+bool nearUnderRoof(vec3 position);
 #include "cloud_rt.glsl"
 #include "raster_sky_history.glsl"
 
@@ -99,89 +102,163 @@ vec3 snowLampLight(vec3 p) {
 #define NEAR_PRECIP_DRAW
 #include "near_precip.glsl"
 
-shared float anchorDepth[16];
-shared vec4 anchorFog[16];
+// Opaque scene pixel the pass composites over. foreground < 1 when the TAA
+// sky history already mixed clouded sky into this pixel.
+struct ScenePixel {
+    bool valid;
+    bool sky;
+    float distance;
+    float foreground;
+    vec3 direction;
+    vec4 surface;
+};
+
+ScenePixel readScenePixel(ivec2 px) {
+    ScenePixel s;
+    s.valid = px.x < int(pc.width) && px.y < int(pc.height);
+    s.sky = true;
+    s.distance = CLOUD_RT_MAX_DIST;
+    s.foreground = 1.0;
+    s.direction = worldData.camFwd.xyz;
+    s.surface = vec4(0.0);
+    if (!s.valid) return s;
+    float depth = texelFetch(sceneDepth, px, 0).r;
+    s.sky = depth >= 1.0;
+    s.surface = imageLoad(sceneHDR, px);
+    if (s.surface.a > 1.0) {
+        SkyHistory history = readSkyHistory(s.surface.a);
+        s.foreground = 1.0 - history.coverage;
+        s.sky = s.foreground <= 0.0;
+        depth = history.surface;
+    }
+    float tanH = worldData.camPos.w;
+    vec2 ndc = (vec2(px) + vec2(0.5)) / vec2(pc.width, pc.height) * 2.0 - 1.0;
+    s.direction = normalize(worldData.camFwd.xyz +
+        worldData.camRight.xyz * (ndc.x * worldData.camRight.w * tanH) -
+        worldData.camUp.xyz * (ndc.y * tanH));
+    if (!s.sky) {
+        float denominator = depth * pc.depthB + pc.depthC;
+        s.valid = denominator > 0.0;
+        float viewDepth = pc.depthA / max(denominator, 1e-12);
+        s.distance = min(viewDepth / max(dot(s.direction, worldData.camFwd.xyz), 1e-4),
+                         CLOUD_RT_MAX_DIST);
+    }
+    return s;
+}
+
+void marchScenePixel(ivec2 px, ScenePixel s, out vec3 inscatter, out float T) {
+    inscatter = vec3(0.0);
+    T = 1.0;
+    if (!s.valid || s.sky ||
+        !cloudSegmentMayContain(worldData.camPos.xyz, s.direction, s.distance)) return;
+    // Stable per-pixel stratification. This pass precedes post/DoF, not the
+    // sky temporal history; a changing seed would flicker on opaque surfaces.
+    uint seed = uint(px.x) * 1973u ^ uint(px.y) * 9277u ^ 0x68bc21ebu;
+    float cloudDepth = -1.0;
+    cloudMarchLimited(worldData.camPos.xyz, s.direction, s.distance, int(pc.steps), seed,
+                      inscatter, T, cloudDepth);
+}
+
+// Half-resolution transport with a depth-aware upsample, in one dispatch.
+// One thread per 2x2 pixel quad (the group covers 16x16 pixels; the host
+// dispatches ceil(size / 16)). Every quad's top-left pixel is an ANCHOR and
+// always marches; the anchors of the group land in shared memory. The other
+// three pixels take the anchor -- own quad or the right / lower / diagonal
+// neighbour quad, i.e. the half-res texels that surround them -- whose
+// distance is closest to theirs, and rescale its transmittance to their own
+// distance (exact for a homogeneous medium along the ray). They march
+// themselves only when no surrounding anchor is within
+// CLOUD_SCENE_REUSE_TOLERANCE, the medium is not smooth, or lightning is live.
+// ★ 2026-12-15: the previous form looked only at the own-quad anchor with a
+//   2.5 % tolerance. In a forest every needle edge failed it and marched at
+//   full resolution: cloud_scene 14-16.5 ms of a 43 ms storm frame at 1080p
+//   (RoadValley, crowded), independent of the cloud quality settings.
+// ★ The relative tolerance is the quality knob. At silhouettes against a far
+//   background no anchor matches and the pixel marches, so edges stay exact;
+//   only smooth depth ramps (ground, slopes) are shared.
+#ifndef CLOUD_SCENE_REUSE_TOLERANCE
+#define CLOUD_SCENE_REUSE_TOLERANCE 0.25
+#endif
+shared float sAnchorDistance[64];
+shared vec4 sAnchorFog[64];
 
 void main() {
-    if (!cloudRtEnabled()) return;
-    // Pack the 4x4 half-resolution grid into the first 16 lanes. Other
-    // lanes march independently across discontinuities and during rain.
-    int lane = int(gl_LocalInvocationIndex);
-    int cell = lane % 16;
-    ivec2 base = ivec2(cell % 4, cell / 4) * 2;
-    ivec2 px = ivec2(gl_WorkGroupID.xy) * 8 + base + ivec2((lane / 16) % 2, lane / 32);
-    bool valid = px.x < int(pc.width) && px.y < int(pc.height);
+    if (!cloudRtEnabled()) return;   // uniform across the dispatch
+    uvec2 local = gl_LocalInvocationID.xy;
+    ivec2 quad = ivec2(gl_GlobalInvocationID.xy) * 2;
     bool hasLightning = cloudParams.lightning[0].start.w > 0.0 ||
                         cloudParams.lightning[1].start.w > 0.0 ||
                         cloudParams.lightning[2].start.w > 0.0 ||
                         cloudParams.lightning[3].start.w > 0.0;
     bool hasNearPrecip = cloudNearPrecipRange() > 0.0 &&
                          cloudParams.nearState.state[0].x > 0.0;
-    float depth = valid ? texelFetch(sceneDepth, px, 0).r : 1.0;
-    bool skyPixel = depth >= 1.0;
-    // TAA already mixed in the clouded sky. Only the foreground fraction
-    // needs finite transport, even on frames where D32 sampled the sky.
-    vec4 surface = valid ? imageLoad(sceneHDR, px) : vec4(0.0);
-    float foreground = 1.0;
-    if (surface.a > 1.0) {
-        SkyHistory history = readSkyHistory(surface.a);
-        foreground = 1.0 - history.coverage;
-        skyPixel = foreground <= 0.0;
-        depth = history.surface;
-    }
-    vec2 ndc = (vec2(px) + vec2(0.5)) / vec2(pc.width, pc.height) * 2.0 - 1.0;
+    // Within a camera's first ~240 m the rain curtain carries no fine detail
+    // and its quadrature is deterministic (cloudPrecipMarch), so a neighbour
+    // at a similar depth sees the same medium; near drops stay per pixel.
+    bool smoothMedium = cloudFogActive() || cloudParams.precip.x > 0.0;
+    bool share = smoothMedium && !hasLightning;
+
+    // Phase 1: every anchor marches (no early return before the barrier).
+    ScenePixel anchor = readScenePixel(quad);
+    vec3 anchorIn;
+    float anchorT;
+    marchScenePixel(quad, anchor, anchorIn, anchorT);
+    uint slot = local.y * 8u + local.x;
+    sAnchorDistance[slot] = anchor.valid && !anchor.sky ? anchor.distance : -1.0;
+    sAnchorFog[slot] = vec4(anchorIn, anchorT);
+    barrier();
+    if (quad.x >= int(pc.width) || quad.y >= int(pc.height)) return;
+
     float tanH = worldData.camPos.w;
-    vec3 direction = normalize(worldData.camFwd.xyz +
-        worldData.camRight.xyz * (ndc.x * worldData.camRight.w * tanH) -
-        worldData.camUp.xyz * (ndc.y * tanH));
-    float distance = CLOUD_RT_MAX_DIST;
-    if (!skyPixel) {
-        float denominator = depth * pc.depthB + pc.depthC;
-        valid = valid && denominator > 0.0;
-        float viewDepth = pc.depthA / max(denominator, 1e-12);
-        distance = min(viewDepth / max(dot(direction, worldData.camFwd.xyz), 1e-4),
-                       CLOUD_RT_MAX_DIST);
+    for (int k = 0; k < 4; ++k) {
+        ivec2 px = quad + ivec2(k & 1, k >> 1);
+        ScenePixel s = k == 0 ? anchor : readScenePixel(px);
+        if (!s.valid || (s.sky && !hasLightning && !hasNearPrecip)) continue;
+        vec3 inscatter = vec3(0.0);
+        float T = 1.0;
+        if (k == 0) {
+            inscatter = anchorIn;
+            T = anchorT;
+        } else if (!s.sky) {
+            // Surrounding anchors inside this group: own, +x, +y, +xy.
+            float bestError = 1e30;
+            uint best = slot;
+            for (int c = 0; c < 4; ++c) {
+                uvec2 o = uvec2(uint(c & 1) * uint(k & 1), uint(c >> 1) * uint(k >> 1));
+                if (c > 0 && o == uvec2(0)) continue;
+                uvec2 at = local + o;
+                if (at.x > 7u || at.y > 7u) continue;
+                uint candidate = at.y * 8u + at.x;
+                float ref = sAnchorDistance[candidate];
+                if (ref <= 0.0) continue;
+                float error = abs(s.distance - ref) / max(ref, 0.05);
+                if (error < bestError) { bestError = error; best = candidate; }
+            }
+            if (share && bestError <= CLOUD_SCENE_REUSE_TOLERANCE) {
+                float ref = sAnchorDistance[best];
+                vec4 fog = sAnchorFog[best];
+                T = pow(max(fog.a, 1e-7), s.distance / ref);
+                inscatter = fog.rgb * (fog.a < 0.9999 ? (1.0 - T) / (1.0 - fog.a) : 1.0);
+            } else {
+                marchScenePixel(px, s, inscatter, T);
+            }
+        }
+        bool cloudHit = T < 1.0 || any(notEqual(inscatter, vec3(0.0)));
+        if (!cloudHit && !hasLightning && !hasNearPrecip) continue;
+        vec3 color = mix(s.surface.rgb, s.surface.rgb * T + inscatter, s.foreground);
+        if (hasLightning) {
+            color = cloudApplyLightning(color, worldData.camPos.xyz, s.direction, s.distance);
+        }
+        // Near-camera drops (docs/dev/ATMOSPHERE_NEAR_PRECIP.md), the same
+        // function as RT; the curtain above started at their range.
+        if (hasNearPrecip) {
+            vec3 nearIn;
+            float nearT;
+            float pixelAngle = 2.0 * tanH / float(pc.height);
+            nearPrecipComposite(worldData.camPos.xyz, s.direction, s.distance, pixelAngle,
+                                nearIn, nearT);
+            color = nearIn + nearT * color;
+        }
+        imageStore(sceneHDR, px, vec4(color, s.surface.a));
     }
-    vec3 inscatter = vec3(0.0);
-    float T = 1.0, cloudDepth = -1.0;
-    // Stable per-pixel stratification. This pass precedes post/DoF, not the
-    // sky temporal history; a changing seed would flicker on opaque surfaces.
-    uint seed = uint(px.x) * 1973u ^ uint(px.y) * 9277u ^ 0x68bc21ebu;
-    bool leader = lane < 16;
-    if (leader) anchorDepth[cell] = valid && !skyPixel ? distance : -1.0;
-    barrier();
-    float ref = anchorDepth[cell];
-    bool reuse = !leader && cloudFogActive() && !hasLightning && !hasNearPrecip &&
-                 cloudParams.precip.x <= 0.0 && ref > 0.0 &&
-                 abs(distance - ref) < max(0.05, 0.025 * ref);
-    if (valid && !skyPixel && !reuse &&
-        cloudSegmentMayContain(worldData.camPos.xyz, direction, distance)) {
-        cloudMarchLimited(worldData.camPos.xyz, direction, distance, int(pc.steps), seed,
-                          inscatter, T, cloudDepth);
-    }
-    if (leader) anchorFog[cell] = vec4(inscatter, T);
-    barrier();
-    if (!valid || (skyPixel && !hasLightning && !hasNearPrecip)) return;
-    if (reuse && !skyPixel) {
-        vec4 sampleFog = anchorFog[cell];
-        T = pow(max(sampleFog.a, 1e-7), distance / ref);
-        inscatter = sampleFog.rgb * (sampleFog.a < 0.9999 ?
-            (1.0 - T) / (1.0 - sampleFog.a) : 1.0);
-    }
-    bool cloudHit = T < 1.0 || any(notEqual(inscatter, vec3(0.0)));
-    if (!cloudHit && !hasLightning && !hasNearPrecip) return;
-    vec3 color = mix(surface.rgb, surface.rgb * T + inscatter, foreground);
-    if (hasLightning) {
-        color = cloudApplyLightning(color, worldData.camPos.xyz, direction, distance);
-    }
-    // Near-camera drops (docs/dev/ATMOSPHERE_NEAR_PRECIP.md), the same
-    // function as RT; the curtain above started at their range.
-    if (hasNearPrecip) {
-        vec3 nearIn;
-        float nearT;
-        float pixelAngle = 2.0 * tanH / float(pc.height);
-        nearPrecipComposite(worldData.camPos.xyz, direction, distance, pixelAngle, nearIn, nearT);
-        color = nearIn + nearT * color;
-    }
-    imageStore(sceneHDR, px, vec4(color, surface.a));
 }

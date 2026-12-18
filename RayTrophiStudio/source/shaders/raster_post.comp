@@ -251,5 +251,5 @@ void main() {
     p.cameraExposure   = pc.postCameraExposure;
 
     vec3 srgb = rtApplyPost(color, p, uv);
-    imageStore(outLDR, ivec2(px), vec4(srgb, clamp(skyHistoryDepth(center.a), 0.0, 1.0)));
+    imageStore(outLDR, ivec2(px), vec4(rtDither8(srgb, uvec2(px)), clamp(skyHistoryDepth(center.a), 0.0, 1.0)));
 }

@@ -274,6 +274,11 @@ nlohmann::json matterGrainDiagnostics(const FluidParticles& p, const MatterGrain
                 {"liquid_support", report->liquid_support_dynamic
                     ? "device_rebin_each_tick" : "frame_sparse_cfd_dem"}}},
             {"collider_faces", report->collider_faces},
+            {"collider_objects", report->collider_objects},
+            {"collider_blas_builds", report->collider_blas_builds},
+            {"collider_raw_objects", report->collider_raw_objects},
+            {"collider_refit_dispatches", report->collider_refit_dispatches},
+            {"collider_upload_bytes", report->collider_upload_bytes},
             {"ice_faces", report->ice_faces},
             {"closed_collider_faces", report->closed_collider_faces},
             {"pore_heat_mixed_j", report->pore_heat_mixed_j},
@@ -392,8 +397,8 @@ nlohmann::json matterGrainDiagnostics(const FluidParticles& p, const MatterGrain
         {"contact_probe", contact_probe},
         {"solver", history ? "force_dem_cundall_strack_candidate"
                            : "force_dem_viscous_sliding_candidate"},
-        {"collider_structure", "flat_bvh"}, {"max_support_contacts", 4},
-        {"max_surface_patches", 8}, {"contact_shader_revision", kMatterGrainShaderRevision},
+        {"collider_structure", "flat_bvh"}, {"max_support_contacts", 12},
+        {"max_surface_patches", 12}, {"contact_shader_revision", kMatterGrainShaderRevision},
         {"contact_budget", report && report->substeps > 0 ? report->contact_history_capacity :
             (matterGrainMaximumRadius(params) > params.radius_m ? 64u :
                 static_cast<uint32_t>(kMatterGrainContactBudget))}, {"runtime", runtime},

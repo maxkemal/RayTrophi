@@ -1,6 +1,7 @@
 #include "Viewport/ViewportPipelineCache.h"
 
 #include "Device/SimulationPipelineCache.h"
+#include "PerfProfile.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -62,9 +63,17 @@ VkPipelineCache acquireViewportPipelineCache(VkDevice device,
         s.cache.close();
         s.device = VK_NULL_HANDLE;
     }
+    RTPERF_FRAME_SCOPE("startup.viewport.cache_open");
     const auto spv_files = listSpvFiles(shader_dir);
     const uint64_t stamp = RayTrophiSim::simulationShaderStamp(shader_dir, spv_files);
-    if (s.cache.open(device, physical_device, stamp, "viewport_raster")) {
+#ifdef __ANDROID__
+    constexpr uint64_t seedLimit = 0;
+#else
+    constexpr uint64_t seedLimit = 64ull << 20;
+#endif
+    if (s.cache.open(device, physical_device, stamp, "viewport_raster", seedLimit)) {
+        RTPERF_FRAME_SCOPE(s.cache.status().loaded ? "startup.viewport.cache_seed"
+                                                  : "startup.viewport.cache_empty");
         s.device = device;
         return s.cache.handle();
     }
@@ -89,9 +98,7 @@ void markViewportPipelineCacheDirty(VkDevice device) {
     }
     auto& s = state();
     std::lock_guard<std::mutex> lock(s.mutex);
-    if (s.device == device && !s.cache.status().loaded) {
-        s.cache.markDirty();
-    } else if (s.device == device) {
+    if (s.device == device) {
         // Also persist newly specialized or lazily built viewport pipelines.
         s.cache.markDirty();
     }

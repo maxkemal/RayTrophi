@@ -1,4 +1,4 @@
-﻿#include "VDBVolume.h"
+#include "VDBVolume.h"
 #ifdef RT_NO_OPENVDB
 #include "Utils/OpenVdbUnavailable.h"
 #endif
@@ -325,11 +325,11 @@ bool VDBVolume::hit(const Ray& r, float t_min, float t_max, HitRecord& rec, bool
     Vec3 local_normal(0, 0, 0);
     if (std::abs(normalized.x) > std::abs(normalized.y) && 
         std::abs(normalized.x) > std::abs(normalized.z)) {
-        local_normal.x = normalized.x > 0 ? 1.0 : -1.0;
+        local_normal.x = normalized.x > 0 ? 1.0f : -1.0f;
     } else if (std::abs(normalized.y) > std::abs(normalized.z)) {
-        local_normal.y = normalized.y > 0 ? 1.0 : -1.0;
+        local_normal.y = normalized.y > 0 ? 1.0f : -1.0f;
     } else {
-        local_normal.z = normalized.z > 0 ? 1.0 : -1.0;
+        local_normal.z = normalized.z > 0 ? 1.0f : -1.0f;
     }
     
     // Transform normal to world space
@@ -650,8 +650,8 @@ AABB VDBVolume::transformAABB(const AABB& local_box) const {
         Vec3(local_box.max.x, local_box.max.y, local_box.max.z)
     };
     
-    Vec3 world_min(1e30, 1e30, 1e30);
-    Vec3 world_max(-1e30, -1e30, -1e30);
+    Vec3 world_min(1e30f, 1e30f, 1e30f);
+    Vec3 world_max(-1e30f, -1e30f, -1e30f);
     
     for (int i = 0; i < 8; ++i) {
         Vec3 world_corner = world_transform.transform_point(corners[i]);

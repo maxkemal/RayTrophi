@@ -121,11 +121,13 @@ def check_source():
     assert 'if (g_probe_sleep_transfer && linked)' in shader
     assert 'g_pair_dynamic_angular_impulse,jm,ji,r' in shader
     assert 'float previous_normal = slot == EMPTY ? 0.0' in shader
-    assert 'g_pair_dynamic_impulse = -(n*(fn-previous_normal)+changed_tangent)*dt;' in shader
+    assert 'g_pair_dynamic_impulse=-(n*(fn-tension-previous_normal)+changed_tangent)*dt;' in (
+        ''.join(shader.split()))
     assert shader.index('if (magnitude > coulomb)') < shader.index('g_pair_dynamic_impulse = -(')
     assert 'floatBitsToUint(max(pc.sleep.w,pc.step_contact.x))' in shader
     assert 'sleep_context[8] = 0u;' in host
-    assert 'constants.sleep[0] = 0.0f;' in host
+    assert 'constants.sleep[0] = static_cast<float>(std::max({fall, rebound, recovery}));' in host
+    assert 'constants.sleep[1] = sleep_on ? params.sleep_speed_m_s : 0.0f;' in host
     assert host.count('8 * capacity * sizeof(uint32_t)') == 2
     assert 'pc.substep.y+7u*g_block' in shader
     assert 'g_history_dt = elapsed+pc.step_contact.x;' in shader

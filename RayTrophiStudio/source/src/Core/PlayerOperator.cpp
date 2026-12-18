@@ -9,6 +9,8 @@
 #include "Game/GameModule.h"
 #include "Core/RuntimeProjectHost.h"
 #include "Game/GameFlow.h"
+#include "Game/GameStateMachine.h"
+#include "Game/HudCanvas.h"
 #include "Api/RtApiPlayerOperator.h"
 #include "UI/PlayerOperatorUI.h"
 #include "Api/RtApiWorld.h"
@@ -340,6 +342,8 @@ struct State {
     std::future<ScanResult> scanning;
     PlayerCamera camera;
     std::string pending_open;
+    std::string active_async_open_path;
+    std::optional<Game::SceneLoadRequest> active_scene_request;
     bool close_console_on_open = false; // set by library.open: the pick starts play
     std::string current_project;
     std::string error;
@@ -1121,6 +1125,39 @@ void restorePlayerOperatorToneMapping() {
 
 void tickPlayerOperator() {
     auto &s = state();
+    const auto restoreProjectRenderSettings = [&] {
+        s.render_restored = true;
+        s.render_project = s.current_project;
+        restoreRenderSettings(s);
+    };
+    // Join before accessing scene-owned camera, audio or render settings.
+    const auto finishOpen = [&](const std::string &path, const rtapi::Result &loaded,
+                                std::optional<Game::SceneLoadRequest> &req) {
+        if (req) {
+            Game::finishSceneLoad(*req, loaded.ok);
+            req.reset();
+        }
+        const bool close_console = std::exchange(s.close_console_on_open, false);
+        if (loaded.ok) {
+            s.current_project = pathKey(projectPathFromUtf8(path));
+            // The first frame can run before the next tick. Its HDR pass fixes
+            // the motion attachment layout for the lifetime of this viewport.
+            restoreProjectRenderSettings();
+            if (close_console) {
+                closePlayerOperator();
+            }
+        } else {
+            s.error = loaded.error;
+        }
+    };
+    if (asyncRuntimeProjectInFlight()) {
+        rtapi::Result finished;
+        if (!pollAsyncRuntimeProject(&finished)) {
+            const auto path = std::exchange(s.active_async_open_path, std::string());
+            finishOpen(path, finished, s.active_scene_request);
+        }
+        return;
+    }
     s.camera.tick();
     if (s.loaded && !s.card_light_applied) {
         s.card_light_applied = true;
@@ -1220,9 +1257,7 @@ void tickPlayerOperator() {
         }
     }
     if (!s.render_restored || s.render_project != s.current_project) {
-        s.render_restored = true;
-        s.render_project = s.current_project;
-        restoreRenderSettings(s);
+        restoreProjectRenderSettings();
     } else if (++s.smart_tick >= 30) {
         // The active tier can change without a settings call (a full RT
         // fallback, a device that loses ray query); re-resolve "auto" cheaply.
@@ -1243,18 +1278,22 @@ void tickPlayerOperator() {
     }
     if (!s.pending_open.empty()) {
         const auto path = std::exchange(s.pending_open, std::string());
-        const auto loaded = rtapi::openProject(path);
-        if (sceneRequest) {
-            Game::finishSceneLoad(*sceneRequest, loaded.ok);
-        }
-        const bool close_console = std::exchange(s.close_console_on_open, false);
-        if (loaded.ok) {
-            s.current_project = pathKey(projectPathFromUtf8(path));
-            if (close_console) {
-                closePlayerOperator();
+        const auto started = tryBeginAsyncRuntimeProject(path);
+        if (started.has_value()) {
+            if (!started->ok) {
+                finishOpen(path, *started, sceneRequest);
+            } else if (asyncRuntimeProjectInFlight()) {
+                s.current_project.clear();
+                s.audio_project.clear();
+                s.render_project.clear();
+                s.active_async_open_path = path;
+                s.active_scene_request = std::move(sceneRequest);
+            } else {
+                finishOpen(path, *started, sceneRequest);
             }
         } else {
-            s.error = loaded.error;
+            const auto loaded = rtapi::openProject(path);
+            finishOpen(path, loaded, sceneRequest);
         }
     }
 }
@@ -1282,6 +1321,11 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                                     const json &config, json &output) {
     try {
         require(config.is_object(), "Operator config must be an object");
+        if (operation == "scene_load.status") {
+            keys(config, {});
+            output = playerSceneLoad().status();
+            return rtapi::Result::success();
+        }
         auto &s = state();
         s.context = &context;
         if (!context.active_model_path.empty()) {
@@ -1443,9 +1487,14 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             output["monitors"] = json::array();
             for (int index = 0; index < SDL_GetNumVideoDisplays(); ++index) {
                 const auto *name = SDL_GetDisplayName(index);
+                SDL_DisplayMode dm{};
+                const bool has_mode = SDL_GetDesktopDisplayMode(index, &dm) == 0;
                 output["monitors"].push_back(
                     {{"index", index},
                      {"name", name ? name : "Display"},
+                     {"width", has_mode ? dm.w : 0},
+                     {"height", has_mode ? dm.h : 0},
+                     {"refresh_rate", has_mode ? dm.refresh_rate : 0},
                      {"selected", SDL_GetWindowDisplayIndex(window) == index}});
             }
             if (context.scene.audio) {
@@ -1947,6 +1996,11 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
             s.preferences["appearance"] = "camera";
             setRuntimeDisplay({{"video_card", true}});
             s.save();
+        } else if (operation == "game.pause" || operation == "game.resume") {
+            keys(config, {});
+            const bool pause = operation == "game.pause";
+            Game::setRuntimePaused(pause);
+            output = {{"ok", true}, {"paused", pause}, {"frozen", Game::gameplayFrozen()}};
         } else if (operation == "game.start" || operation == "game.stop" ||
                    operation == "game.reset") {
             keys(config, {});
@@ -1982,7 +2036,19 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                         }
                     }
                 } else {
-                    output = {{"ok", true}, {"mode", "scene_viewer"}};
+                    if (command == "stop") {
+                        Game::setRuntimeStopped(true);
+                    } else if (command == "reset") {
+                        Game::requestRuntimeSoftRestart();
+                        Game::hudCanvas().closeMenu();
+                    } else if (command == "start") {
+                        Game::setRuntimePaused(false);
+                        Game::hudCanvas().closeMenu();
+                    }
+                    output = {{"ok", true},
+                              {"mode", "runtime_control"},
+                              {"command", command},
+                              {"frozen", Game::gameplayFrozen()}};
                 }
             }
         } else {

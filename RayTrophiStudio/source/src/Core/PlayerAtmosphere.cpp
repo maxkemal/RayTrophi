@@ -720,18 +720,14 @@ void writeProject(UIContext& ctx, const Json& request) {
     n["fog_enabled"] = sky.fog_enabled;
     n["fog_density"] = sky.fog_density;
     atmo["playback"] = playback;
-    auto backup = path;
-    backup += ".atmosphere.bak";
     auto staging = path;
     staging += ".atmosphere.tmp";
     // A sibling directory reserves the staging path across Player processes.
     require(fs::create_directory(staging), "Another save is pending. Check the .atmosphere.tmp folder");
     const auto temp = staging / "project";
-    const auto copy = staging / "original";
     const auto cleanup = [&] {
         std::error_code ignored;
         fs::remove(temp, ignored);
-        fs::remove(copy, ignored);
         fs::remove(staging, ignored);
     };
     try {
@@ -739,10 +735,6 @@ void writeProject(UIContext& ctx, const Json& request) {
         stream << root.dump() << '\n';
         stream.close();
         require(bool(stream), "Could not finish writing atmosphere settings");
-        unchanged();
-        fs::copy_file(path, copy);
-        unchanged();
-        fs::rename(copy, backup);
         unchanged();
         fs::rename(temp, path);
     } catch (...) {
@@ -928,6 +920,63 @@ void tickPlayerAtmosphere(UIContext& ctx, float dt) {
     }
 }
 
+Json atmospherePresetPatch(const std::string& name, bool nishita) {
+    Json p = Json::object();
+    if (name == "clear") {
+        p = {{"coverage", 0.14}, {"cloud_thickness_m", 900.0}, {"wind_mps", 3.5},
+             {"rain_mm_h", 0.0}, {"valley_fog", 0.05}, {"valley_enabled", true},
+             {"storm_enabled", false}, {"lightning_per_minute", 0.0},
+             {"fog_density", 0.0002}, {"surface", "none"}, {"amount", 0.0}};
+        if (nishita) p["hour"] = 11.0;
+    } else if (name == "golden_hour") {
+        p = {{"coverage", 0.34}, {"cloud_thickness_m", 1300.0}, {"wind_mps", 4.5},
+             {"rain_mm_h", 0.0}, {"valley_fog", 0.22}, {"valley_enabled", true},
+             {"storm_enabled", false}, {"lightning_per_minute", 0.0},
+             {"fog_density", 0.0006}, {"surface", "none"}, {"amount", 0.0}};
+        if (nishita) p["hour"] = 17.6;
+    } else if (name == "scattered") {
+        p = {{"coverage", 0.46}, {"cloud_thickness_m", 1800.0}, {"wind_mps", 7.0},
+             {"rain_mm_h", 0.0}, {"valley_fog", 0.12}, {"valley_enabled", true},
+             {"storm_enabled", false}, {"lightning_per_minute", 0.0},
+             {"fog_density", 0.0004}};
+        if (nishita) p["hour"] = 13.5;
+    } else if (name == "misty_valley") {
+        p = {{"coverage", 0.58}, {"cloud_thickness_m", 1600.0}, {"wind_mps", 2.5},
+             {"rain_mm_h", 0.0}, {"valley_fog", 0.78}, {"valley_enabled", true},
+             {"storm_enabled", false}, {"lightning_per_minute", 0.0},
+             {"fog_density", 0.0022}};
+        if (nishita) p["hour"] = 7.4;
+    } else if (name == "overcast") {
+        p = {{"coverage", 0.86}, {"cloud_thickness_m", 2800.0}, {"wind_mps", 9.0},
+             {"rain_mm_h", 0.0}, {"valley_fog", 0.30}, {"valley_enabled", true},
+             {"storm_enabled", false}, {"lightning_per_minute", 0.0},
+             {"fog_density", 0.0010}};
+        if (nishita) p["hour"] = 12.5;
+    } else if (name == "rainy") {
+        p = {{"coverage", 0.90}, {"cloud_thickness_m", 3800.0}, {"wind_mps", 13.0},
+             {"rain_mm_h", 18.0}, {"form", "rain"}, {"valley_fog", 0.42},
+             {"valley_enabled", true}, {"storm_enabled", false},
+             {"lightning_per_minute", 0.0}, {"fog_density", 0.0016},
+             {"surface", "wet"}, {"amount", 0.65}};
+        if (nishita) p["hour"] = 14.5;
+    } else if (name == "storm") {
+        p = {{"coverage", 0.96}, {"cloud_thickness_m", 6200.0}, {"wind_mps", 24.0},
+             {"rain_mm_h", 48.0}, {"form", "rain"}, {"valley_fog", 0.50},
+             {"valley_enabled", true}, {"storm_enabled", true}, {"storm_preset", true},
+             {"storm_intensity", 0.90}, {"lightning_per_minute", 14.0},
+             {"thunder_enabled", true}, {"fog_density", 0.0020},
+             {"surface", "wet"}, {"amount", 0.85}};
+        if (nishita) p["hour"] = 16.0;
+    } else if (name == "clear_night") {
+        p = {{"coverage", 0.18}, {"cloud_thickness_m", 1000.0}, {"wind_mps", 3.0},
+             {"rain_mm_h", 0.0}, {"valley_fog", 0.18}, {"valley_enabled", true},
+             {"storm_enabled", false}, {"lightning_per_minute", 0.0},
+             {"fog_density", 0.0005}};
+        if (nishita) p["hour"] = 22.8;
+    }
+    return p;
+}
+
 Json playerAtmosphereCommand(UIContext& ctx, const std::string& operation, const Json& patch,
                              Json& preference, const std::function<void()>& save) {
     require(session.owner == &ctx && !ctx.active_model_path.empty(),
@@ -946,13 +995,14 @@ Json playerAtmosphereCommand(UIContext& ctx, const std::string& operation, const
     const bool clearLens = operation == "atmosphere.lens_clear";
     const bool undoLens = operation == "atmosphere.lens_undo";
     const bool load = operation == "atmosphere.profile_load";
+    const bool preset = operation == "atmosphere.preset";
     const bool store = operation == "atmosphere.profile_save";
     const bool remove = operation == "atmosphere.profile_delete";
     const bool project = operation == "atmosphere.project_save";
     if (operation != "atmosphere.apply" && !editLens) {
         for (auto it = patch.begin(); it != patch.end(); ++it) {
             const auto& key = it.key();
-            require(((load || store || remove) && key == "name") ||
+            require(((load || store || remove || preset) && key == "name") ||
                     (store && key == "overwrite" && it->is_boolean()) ||
                     (project && (key == "project" || ((key == "confirm" ||
                         key == "replace_playback") && it->is_boolean()))),
@@ -978,10 +1028,16 @@ Json playerAtmosphereCommand(UIContext& ctx, const std::string& operation, const
         }
     } else if (project) {
         writeProject(ctx, patch);
-    } else if (operation == "atmosphere.apply" || operation == "atmosphere.reset" || load) {
+    } else if (operation == "atmosphere.apply" || operation == "atmosphere.reset" || load || preset) {
         const Checkpoint before{capture(ctx), session.current, thunderConfig(ctx)};
         if (operation == "atmosphere.reset") {
             restore(ctx, session.initial);
+        } else if (preset) {
+            const auto name = patch.value("name", std::string{});
+            const auto preset_patch = atmospherePresetPatch(
+                name, ctx.renderer.world.getMode() == WORLD_MODE_NISHITA);
+            require(!preset_patch.empty(), "Unknown atmosphere preset: " + name);
+            applyAtmosphere(ctx, preset_patch);
         } else if (load) {
             const auto name = profileName(patch);
             require(preference.contains("profiles") && preference.at("profiles").contains(name),
@@ -1080,6 +1136,8 @@ Json playerAtmosphereCommand(UIContext& ctx, const std::string& operation, const
     out["thunder_gain"] = thunder.value("gain", 1.f);
     out["nishita"] = ctx.renderer.world.getMode() == WORLD_MODE_NISHITA;
     out["can_undo"] = session.undo.has_value();
+    out["presets"] = {"clear", "golden_hour", "scattered", "misty_valley",
+                      "overcast", "rainy", "storm", "clear_night"};
     out["warning"] = session.warning;
     out["saved_quality"] = preference.contains("quality") && preference["quality"].is_string()
         ? preference["quality"].get<std::string>() : "scene";

@@ -525,14 +525,14 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                     // "Flow/River" while Auto Splat and Surface Composer both
                     // wrote soil there and kept flow in the semantic map, so
                     // the label sent artists to the wrong channel.
-                    if (i == 0) { layerName = "Layer 0 - Splat R (Grass/Flat)"; layerColor = ImVec4(0.5, 0.8, 0.5, 1); }
-                    else if (i == 1) { layerName = "Layer 1 - Splat G (Rock/Slope)"; layerColor = ImVec4(0.6, 0.6, 0.6, 1); }
-                    else if (i == 2) { layerName = "Layer 2 - Splat B (Snow/Peak)"; layerColor = ImVec4(0.9, 0.9, 1.0, 1); }
-                    else if (i == 3) { layerName = "Layer 3 - Splat A (Soil)"; layerColor = ImVec4(0.75, 0.6, 0.4, 1); }
-                    else if (i == 4) { layerName = "Overlay 4 - Flow (River Bed)"; layerColor = ImVec4(0.5, 0.7, 1.0, 1); }
-                    else if (i == 5) { layerName = "Overlay 5 - Wetness"; layerColor = ImVec4(0.45, 0.6, 0.8, 1); }
-                    else if (i == 6) { layerName = "Overlay 6 - Ice"; layerColor = ImVec4(0.7, 0.85, 0.95, 1); }
-                    else { layerName = "Overlay 7 - Hardness"; layerColor = ImVec4(0.65, 0.62, 0.58, 1); }
+                    if (i == 0) { layerName = "Layer 0 - Splat R (Grass/Flat)"; layerColor = ImVec4(0.5f, 0.8f, 0.5f, 1); }
+                    else if (i == 1) { layerName = "Layer 1 - Splat G (Rock/Slope)"; layerColor = ImVec4(0.6f, 0.6f, 0.6f, 1); }
+                    else if (i == 2) { layerName = "Layer 2 - Splat B (Snow/Peak)"; layerColor = ImVec4(0.9f, 0.9f, 1.0f, 1); }
+                    else if (i == 3) { layerName = "Layer 3 - Splat A (Soil)"; layerColor = ImVec4(0.75f, 0.6f, 0.4f, 1); }
+                    else if (i == 4) { layerName = "Overlay 4 - Flow (River Bed)"; layerColor = ImVec4(0.5f, 0.7f, 1.0f, 1); }
+                    else if (i == 5) { layerName = "Overlay 5 - Wetness"; layerColor = ImVec4(0.45f, 0.6f, 0.8f, 1); }
+                    else if (i == 6) { layerName = "Overlay 6 - Ice"; layerColor = ImVec4(0.7f, 0.85f, 0.95f, 1); }
+                    else { layerName = "Overlay 7 - Hardness"; layerColor = ImVec4(0.65f, 0.62f, 0.58f, 1); }
 
                     // Use a plain collapsing header here because the embedded material
                     // editor already manages its own section stack and styling.
@@ -723,8 +723,6 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                         }
                     }
                     
-                    // FOLIAGE UI INTEGRATION (Disabled - Moved to Central Section)
-                    if (false);
                     
                     ImGui::Separator();
                 }
@@ -2120,6 +2118,13 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                             changed |= ImGui::DragFloat("LOD Fade", &group.wind_settings.lod_fade, 0.25f, 0.0f, 500.0f, "%.1f m");
                             changed |= ImGui::DragFloat("LOD Min Screen Size", &group.wind_settings.lod_min_screen_size, 0.001f, 0.0f, 0.5f, "%.3f");
                             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Fraction of screen height. Plants smaller than this settle and stop animating. 0 = off. Distance 0 = off.");
+                            ImGui::SeparatorText("Tree / Bush Response (GPU)");
+                            changed |= ImGui::DragFloat("Trunk Bend", &group.wind_settings.trunk_bend, 0.01f, 0.0f, 5.0f, "%.2f");
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("How far the crown's wind load bends the trunk. 1 = default.");
+                            changed |= ImGui::DragFloat("Branch Bend", &group.wind_settings.branch_bend, 0.01f, 0.0f, 5.0f, "%.2f");
+                            changed |= ImGui::DragFloat("Leaf Flutter", &group.wind_settings.leaf_flutter, 0.01f, 0.0f, 5.0f, "%.2f");
+                            changed |= ImGui::DragFloat("Sway Frequency", &group.wind_settings.sway_frequency, 0.01f, 0.1f, 5.0f, "%.2f");
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Scales the trunk's natural frequency and the branch/leaf rhythm. Plants under 1.2 m use the grass sway and ignore this section.");
                             
                             // Direction Logic
                             float current_angle = atan2(group.wind_settings.direction.z, group.wind_settings.direction.x) * 57.2958f;

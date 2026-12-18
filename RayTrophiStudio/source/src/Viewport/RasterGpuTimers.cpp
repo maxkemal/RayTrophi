@@ -24,6 +24,8 @@ const char* rasterStageName(RasterStage stage) {
         case RasterStage::VolumeSdf:    return "volume_sdf";
         case RasterStage::Transmission: return "transmission";
         case RasterStage::Taa:          return "taa";
+        case RasterStage::AerialFroxel: return "aerial_froxel";
+        case RasterStage::CloudScene:   return "cloud_scene";
         case RasterStage::Post:         return "post";
         case RasterStage::Overlay:      return "overlay";
         default:                        return "unknown";

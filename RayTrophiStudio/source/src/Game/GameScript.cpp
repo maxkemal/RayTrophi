@@ -685,7 +685,7 @@ struct ScriptRuntime::Impl {
                 Event ev;
                 ev.type = args[0].toString();
                 if (args.size() >= 2) ev.target = args[1].toString();
-                if (args.size() >= 3) ev.value = args[2].toNumber();
+                if (args.size() >= 3) ev.value = static_cast<float>(args[2].toNumber());
                 ev.time_s = ctx.time_s;
                 ctx.emitted->push_back(std::move(ev));
             }

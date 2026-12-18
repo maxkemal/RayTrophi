@@ -400,14 +400,18 @@ bool AnimationController::update(float deltaTime, const BoneData& boneData) {
             // Re-calculate the whole hierarchy for this layer's animations
             globalTransformCache.clear();
             
+            // Model ownership and inverse are constant throughout this layer.
+            const std::string prefix = animA->modelName.empty() ? "" : animA->modelName + "_";
+            Matrix4x4 globalInv = boneData.globalInverseTransform;
+            if (!prefix.empty()) {
+                const auto inv = boneData.perModelInverses.find(animA->modelName);
+                if (inv != boneData.perModelInverses.end()) {
+                    globalInv = inv->second;
+                }
+            }
             for (const auto& [boneName, boneIndex] : boneData.boneNameToIndex) {
-                // MODEL ISOLATION: Only update bones that belong to this animation's model
-                // This prevents multiple animated models from overwriting each other's poses
-                if (!animA->modelName.empty()) {
-                    // Check if bone belongs to this model (prefixed with "modelName_")
-                    if (boneName.find(animA->modelName + "_") != 0) {
-                        continue; // Skip bones from other models
-                    }
+                if (boneName.compare(0, prefix.size(), prefix) != 0) {
+                    continue;
                 }
 
                 // Skip if bone mask is set and bone not in mask
@@ -427,15 +431,6 @@ bool AnimationController::update(float deltaTime, const BoneData& boneData) {
                 // Final Bone Matrix = GlobalInverse * GlobalAnimated * Offset
                 auto offsetIt = boneData.boneOffsetMatrices.find(boneName);
                 Matrix4x4 offset = (offsetIt != boneData.boneOffsetMatrices.end()) ? offsetIt->second : Matrix4x4::identity();
-                
-                // Retrieve correct Global Inverse for this model
-                Matrix4x4 globalInv = boneData.globalInverseTransform;
-                if (!animA->modelName.empty()) {
-                     auto invIt = boneData.perModelInverses.find(animA->modelName);
-                     if (invIt != boneData.perModelInverses.end()) {
-                         globalInv = invIt->second;
-                     }
-                }
                 
                 // Proper Skinning Formula: GlobalInverse * BoneGlobal * BoneOffset
                 Matrix4x4 boneMatrix = globalInv * animatedGlobal * offset;
@@ -588,39 +583,46 @@ Matrix4x4 AnimationController::calculateNodeTransform(
     // Use sampleTime for interpolation
     double wrappedTime = sampleTime; 
     
-    const auto hasKeys = [&](const auto& channels) {
-        auto it = channels.find(nodeName);
-        return it != channels.end() && !it->second.empty();
+    const auto posIt = anim->positionKeys.find(nodeName);
+    const auto rotIt = anim->rotationKeys.find(nodeName);
+    const auto sclIt = anim->scalingKeys.find(nodeName);
+    const bool hasPosition = posIt != anim->positionKeys.end() && !posIt->second.empty();
+    const bool hasRotation = rotIt != anim->rotationKeys.end() && !rotIt->second.empty();
+    const bool hasScale = sclIt != anim->scalingKeys.end() && !sclIt->second.empty();
+    if (!hasPosition && !hasRotation && !hasScale) {
+        return defaultTransform;
+    }
+
+    Matrix4x4 translation, rotation, scale;
+    if (!hasPosition || !hasRotation || !hasScale) {
+        Vec3 bindPosition, bindScale;
+        Quaternion bindRotation;
+        RayTrophi::decomposeTRS(defaultTransform, bindPosition, bindRotation, bindScale);
+        if (!hasPosition) {
+            translation = Matrix4x4::translation(bindPosition);
+        }
+        if (!hasRotation) {
+            rotation = bindRotation.toMatrix();
+        }
+        if (!hasScale) {
+            scale = Matrix4x4::scaling(bindScale);
+        }
+    }
+
+    // Ordered tracks use the last key at or before the sample, including ties.
+    const auto precedingKey = [wrappedTime](const auto& keys) -> size_t {
+        if (wrappedTime >= keys.back().time) {
+            return keys.size() - 1;
+        }
+        const auto next = std::upper_bound(keys.begin() + 1, keys.end(), wrappedTime,
+            [](double time, const auto& key) { return time < key.time; });
+        return static_cast<size_t>(next - keys.begin() - 1);
     };
-    if (!hasKeys(anim->positionKeys) && !hasKeys(anim->rotationKeys) &&
-        !hasKeys(anim->scalingKeys)) return defaultTransform;
 
-    // Missing channels retain bind values, including unanimated armature
-    // rotation/unit scale. Only keyed components replace these defaults.
-    Vec3 bindPosition, bindScale;
-    Quaternion bindRotation;
-    RayTrophi::decomposeTRS(defaultTransform, bindPosition, bindRotation, bindScale);
-    Matrix4x4 translation = Matrix4x4::translation(bindPosition);
-    Matrix4x4 rotation = bindRotation.toMatrix();
-    Matrix4x4 scale = Matrix4x4::scaling(bindScale);
-
-    // Position interpolation
-    auto posIt = anim->positionKeys.find(nodeName);
-    if (posIt != anim->positionKeys.end() && !posIt->second.empty()) {
+    if (hasPosition) {
         const auto& keys = posIt->second;
         
-        size_t keyIndex = 0;
-        if (wrappedTime >= keys.back().time) {
-            keyIndex = keys.size() - 1;
-        } else {
-            for (size_t i = 0; i < keys.size() - 1; ++i) {
-                if (wrappedTime < keys[i + 1].time) {
-                    keyIndex = i;
-                    break;
-                }
-            }
-        }
-        
+        const size_t keyIndex = precedingKey(keys);
         size_t nextKey = keyIndex + 1;
         float t = 0.0f;
         
@@ -649,22 +651,10 @@ Matrix4x4 AnimationController::calculateNodeTransform(
     }
     
     // Rotation interpolation (using quaternion slerp)
-    auto rotIt = anim->rotationKeys.find(nodeName);
-    if (rotIt != anim->rotationKeys.end() && !rotIt->second.empty()) {
+    if (hasRotation) {
         const auto& keys = rotIt->second;
         
-        size_t keyIndex = 0;
-        if (wrappedTime >= keys.back().time) {
-            keyIndex = keys.size() - 1;
-        } else {
-            for (size_t i = 0; i < keys.size() - 1; ++i) {
-                if (wrappedTime < keys[i + 1].time) {
-                    keyIndex = i;
-                    break;
-                }
-            }
-        }
-        
+        const size_t keyIndex = precedingKey(keys);
         size_t nextKey = keyIndex + 1;
         float t = 0.0f;
         
@@ -690,22 +680,10 @@ Matrix4x4 AnimationController::calculateNodeTransform(
     }
     
     // Scale interpolation
-    auto sclIt = anim->scalingKeys.find(nodeName);
-    if (sclIt != anim->scalingKeys.end() && !sclIt->second.empty()) {
+    if (hasScale) {
         const auto& keys = sclIt->second;
         
-        size_t keyIndex = 0;
-        if (wrappedTime >= keys.back().time) {
-            keyIndex = keys.size() - 1;
-        } else {
-            for (size_t i = 0; i < keys.size() - 1; ++i) {
-                if (wrappedTime < keys[i + 1].time) {
-                    keyIndex = i;
-                    break;
-                }
-            }
-        }
-        
+        const size_t keyIndex = precedingKey(keys);
         size_t nextKey = keyIndex + 1;
         float t = 0.0f;
         

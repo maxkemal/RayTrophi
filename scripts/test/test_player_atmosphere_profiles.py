@@ -24,6 +24,8 @@ def check_contract() -> None:
         assert f'"atmosphere.{operation}"' in service, operation
     for key in ("profiles", "name", "overwrite", "confirm", "project", "replace_playback"):
         assert f'"{key}"' in service, key
+    assert ".atmosphere.bak" not in service
+    assert "unchanged();\n        fs::rename(temp, path);" in service
     print("PASS offline Player atmosphere persistence operations and fields")
 
 
@@ -146,15 +148,14 @@ def check_profiles(ipc) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="use the running Player IPC server")
-    parser.add_argument("--check-backup", type=Path, help="read a saved RTP and its .atmosphere.bak")
+    parser.add_argument("--compare", type=Path, nargs=2, metavar=("BEFORE", "AFTER"))
     args = parser.parse_args()
     check_contract()
     check_guard()
-    if args.check_backup:
-        path = args.check_backup
-        check_saved(json.loads(Path(str(path) + ".atmosphere.bak").read_bytes()),
-                    json.loads(path.read_bytes()))
-        print("PASS saved RTP matches the backup outside atmosphere")
+    if args.compare:
+        before, after = args.compare
+        check_saved(json.loads(before.read_bytes()), json.loads(after.read_bytes()))
+        print("PASS saved RTP unchanged outside atmosphere")
     if args.live:
         from rt_ipc import PLAYER_PIPE_NAME, RtIpc
 

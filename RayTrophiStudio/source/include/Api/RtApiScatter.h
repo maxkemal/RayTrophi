@@ -6,6 +6,7 @@
 * to a catch-all header. Rules for every function: see Api/RtApiCore.h.
 */
 #include "Api/RtApiResult.h"
+#include "Viewport/FoliageWindStats.h"
 #include "Vec3.h"
 
 #include <optional>
@@ -122,6 +123,12 @@ struct ScatterWindInfo {
     float lod_distance = 35.0f;
     float lod_fade = 10.0f;
     float lod_min_screen_size = 0.01f;
+    // Hierarchical GPU wind response of bushes/trees (1 = tuned default):
+    // trunk bend, branch bend, leaf flutter, sway frequency.
+    float trunk_bend = 1.0f;
+    float branch_bend = 1.0f;
+    float leaf_flutter = 1.0f;
+    float sway_frequency = 1.0f;
     // Local (point/spot/area) light shadow cache policy: "auto" | "rigid" |
     // "static". Always the RESOLVED value; _source says whether it was
     // authored or is the wind default (wind foliage -> rigid, else auto).
@@ -133,6 +140,10 @@ struct ScatterWindPatch {
     std::optional<float> lod_distance;          // m, >= 0
     std::optional<float> lod_fade;              // m, >= 0
     std::optional<float> lod_min_screen_size;   // fraction of screen height, 0..1
+    std::optional<float> trunk_bend;            // 0..5
+    std::optional<float> branch_bend;           // 0..5
+    std::optional<float> leaf_flutter;          // 0..5
+    std::optional<float> sway_frequency;        // 0.1..5
     std::optional<bool> enabled;
     std::optional<bool> inherit_atmosphere;
     std::optional<float> speed;
@@ -223,6 +234,23 @@ Result sampleWeatherLocalJson(const std::string& request_json, std::string& out_
 Result localWeatherStatsJson(std::string& out_json);
 Result setWaterWind(const std::string& surface, const WaterWindPatch& patch);
 Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatch& patch);
+
+// Hierarchical GPU foliage wind (raster viewport, Vulkan). The bake report of
+// every wind scatter source (trunk / branch / leaf split, branch count, mode)
+// plus table sizes. Empty sources until the raster scene was built once.
+Result getScatterWindHierarchy(Backend::FoliageWindStats& out);
+// Plant spring readback. Arms a GPU copy of `count` plants starting at the
+// plant of (group, instance) -- or at `plant_first` when group is empty --
+// and returns the LAST completed readback (one or two frames old): call,
+// let a frame pass, call again. count 0 only reads.
+struct ScatterWindProbeResult {
+    bool armed = false;
+    uint32_t armed_first = 0;
+    uint32_t armed_count = 0;
+    std::vector<Backend::FoliageWindProbe> samples;
+};
+Result probeScatterWind(const std::string& group_id_or_name, int instance, int plant_first,
+                        int count, ScatterWindProbeResult& out);
 
 // Scatter LOD chain (include/Viewport/ScatterLod.h, docs/dev/SCATTER_LOD_SHADOW_POLICY.md).
 // Thresholds are projected bounding-sphere DIAMETERS in pixels of the viewport

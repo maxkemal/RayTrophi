@@ -13,7 +13,7 @@ if errorlevel 1 (
 set SHADER_DIR=%~dp0
 echo Compiling simulation compute shaders...
 
-for %%k in (sim_dem_bond_evaluate sim_dem_bond_kick sim_dem_bond_orient) do (
+for %%k in (sim_dem_object_refit sim_dem_bond_evaluate sim_dem_bond_kick sim_dem_bond_orient) do (
     glslc "%SHADER_DIR%%%k.comp" -O -o "%SHADER_DIR%%%k.spv" --target-env=vulkan1.2
     if errorlevel 1 exit /b 1
 )
@@ -130,6 +130,12 @@ glslc "%SHADER_DIR%sim_particle_collide.comp"         -o "%SHADER_DIR%sim_partic
 glslc "%SHADER_DIR%paint_wet.comp"                    -o "%SHADER_DIR%paint_wet.spv"                    --target-env=vulkan1.2 -O
 glslc "%SHADER_DIR%sim_gas_divergence.comp"           -o "%SHADER_DIR%sim_gas_divergence.spv"           --target-env=vulkan1.2
 glslc "%SHADER_DIR%sim_gas_majorant.comp"             -o "%SHADER_DIR%sim_gas_majorant.spv"             --target-env=vulkan1.2
+glslc "%SHADER_DIR%sim_vfx_matter.comp" -o "%SHADER_DIR%sim_vfx_matter.spv" --target-env=vulkan1.2 -O
+if errorlevel 1 exit /b 1
+glslc "%SHADER_DIR%sim_vfx_gas_bake.comp" -o "%SHADER_DIR%sim_vfx_gas_bake.spv" --target-env=vulkan1.2 -O
+if errorlevel 1 exit /b 1
+glslc "%SHADER_DIR%sim_vfx_bc7.comp" -o "%SHADER_DIR%sim_vfx_bc7.spv" --target-env=vulkan1.2 -O
+if errorlevel 1 exit /b 1
 glslc "%SHADER_DIR%terrain_snow_solver.comp"           -o "%SHADER_DIR%terrain_snow_solver.spv"           --target-env=vulkan1.2
 glslc "%SHADER_DIR%terrain_hydraulic_droplet.comp"     -o "%SHADER_DIR%terrain_hydraulic_droplet.spv"     --target-env=vulkan1.2
 glslc "%SHADER_DIR%terrain_edge_preservation.comp"     -o "%SHADER_DIR%terrain_edge_preservation.spv"     --target-env=vulkan1.2

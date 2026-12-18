@@ -1010,7 +1010,7 @@ void SceneUI::drawLogPanelEmbedded()
 
         // Başlığa kısa süreli bildirim ver
         logTitle = "Scene Log  (Copied)";
-        titleResetTime = ImGui::GetTime() + 2.0f;
+        titleResetTime = static_cast<float>(ImGui::GetTime()) + 2.0f;
         titleChanged = true;
     }
 
@@ -1106,8 +1106,8 @@ void SceneUI::drawResolutionPanel(UIContext& ctx)
                 aspect_ratio = ar;
                 pending_resolution_change = true;
 
-                last_applied_width = new_width;
-                last_applied_height = new_height;
+                last_applied_width = static_cast<float>(new_width);
+                last_applied_height = static_cast<float>(new_height);
                 last_applied_aspect_w = aspect_w;
                 last_applied_aspect_h = aspect_h;
             }

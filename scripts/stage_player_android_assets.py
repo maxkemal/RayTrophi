@@ -6,7 +6,7 @@ built by scripts/package_player.ps1. Android does not get a parallel packaging f
 filtered copy of that package:
 
   shaders/**           compiled SPIR-V, verbatim
-  assets/**            AssetRegistry data (i18n refreshed from source)
+  assets/**            AssetRegistry data and the package's registered translations
   scenes/<scene>/**    the chosen scene with its .rtp.bin / sidecars / audio / environment
   assets/player_icon.png  the app icon (largest .ico frame), shown in the game menu header
   player_scenes.json   generated: ONE scene (default; the Player opens it at launch) or several
@@ -36,6 +36,7 @@ import io
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -56,6 +57,8 @@ DEFAULT_MAX_TEXTURE = 512
 # carry it).
 DEFAULT_MAX_HDRI = 2048
 ENVIRONMENT_SUFFIXES = (".exr", ".hdr")
+# Desktop-only material page variants; Android uses the 32-page shader ABI.
+PC_WIDE_SHADER_SUFFIX = "_pages64.spv"
 
 
 def shrink_environment_maps(rels, max_width):
@@ -108,6 +111,35 @@ def collect(src_dir: str, rel_prefix: str, skip_suffixes=()) -> list:
             full = os.path.join(base, name)
             rel = os.path.relpath(full, src_dir).replace("\\", "/")
             files.append((full, rel_prefix + rel))
+    return files
+
+
+def locale_files(directory: Path) -> list[tuple[str, str]]:
+    """Return only the catalog files selected by this game's registry."""
+    manifest = directory / "locales.json"
+    registry = json.loads(manifest.read_bytes())
+    if not isinstance(registry, dict) or not isinstance(registry.get("locales"), list):
+        raise ValueError(f"Invalid locale registry: {manifest}")
+    files = [(str(manifest), "assets/i18n/locales.json")]
+    seen = set()
+    for entry in registry["locales"]:
+        if not isinstance(entry, dict):
+            raise ValueError(f"Invalid locale entry in {manifest}")
+        code = entry.get("code")
+        name = entry.get("name")
+        if (not isinstance(code, str) or not re.fullmatch(r"[a-z]+(?:-[a-z]+)*", code)
+                or code == "locales" or code in seen or not isinstance(name, str)
+                or not name.strip()):
+            raise ValueError(f"Invalid or duplicate locale in {manifest}: {code}")
+        seen.add(code)
+        path = directory / f"{code}.json"
+        catalog = json.loads(path.read_bytes())
+        if (not isinstance(catalog, dict) or not catalog
+                or not all(isinstance(text, str) for text in catalog.values())):
+            raise ValueError(f"Invalid locale catalog: {path}")
+        files.append((str(path), f"assets/i18n/{path.name}"))
+    if "en" not in seen:
+        raise ValueError(f"Missing English fallback in {manifest}")
     return files
 
 
@@ -278,6 +310,10 @@ def main() -> None:
     vk11_staged = 0
     refreshed = 0
     for full, rel in collect(os.path.join(DIST, "shaders"), "shaders/"):
+        if rel.lower().endswith(PC_WIDE_SHADER_SUFFIX):
+            continue
+        if rel in ("shaders/transient_vfx.rtvfx", "shaders/transient_vfx_library.rtvfx"):
+            continue  # Android creates the compact atlas on the device.
         fresh = os.path.join(fresh_dir, rel[len("shaders/"):])
         vk11 = os.path.join(vk11_dir, rel[len("shaders/"):])
         if os.path.isfile(vk11) and (not os.path.isfile(fresh) or
@@ -303,9 +339,14 @@ def main() -> None:
               "(re-run scripts/package_player.ps1 -Local to refresh the Windows package too)" % refreshed)
     files += [
         (full, rel) for full, rel in collect(os.path.join(DIST, "assets"), "assets/")
-        if not rel.startswith("assets/i18n/")
+        if not rel.startswith("assets/i18n/") and rel not in (
+            "assets/vfx/transient_vfx.rtvfx", "assets/vfx/transient_vfx_library.rtvfx")
     ]
-    files += collect(os.path.join(ROOT, "RayTrophiStudio", "assets", "i18n"), "assets/i18n/")
+    catalogs = Path(DIST) / "assets/i18n"
+    if not catalogs.exists():
+        # Legacy packages predate localization. Never replace an authored registry.
+        catalogs = Path(ROOT) / "RayTrophiStudio/assets/i18n"
+    files += locale_files(catalogs)
     icon = os.path.join(ROOT, "RayTrophiStudio", "source", "resources", "RayTrophi_icon.ico")
     if os.path.isfile(icon):
         # SDL_image cannot decode the PNG-compressed frames of a modern .ico: ship the largest

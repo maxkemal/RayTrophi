@@ -1,0 +1,48 @@
+#version 450
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=0,rgba16f) uniform image2D scene;
+layout(binding=1,std430) buffer Levels { uvec2 data[]; };
+layout(push_constant) uniform Pass {
+    ivec2 src;
+    ivec2 dst;
+    int inputBase;
+    int outputBase;
+    float gain;
+} pc;
+
+vec3 readLevel(ivec2 p) {
+    p = clamp(p,ivec2(0),pc.src-1);
+    if (pc.inputBase < 0) {
+        vec3 c = clamp(imageLoad(scene,p).rgb,0.0,64.0);
+        float b = max(c.r,max(c.g,c.b));
+        float knee = clamp(b-.5,0.0,1.0);
+        return c*(max(.5*knee*knee,b-1.0)/max(.001,b));
+    }
+    uvec2 v = data[pc.inputBase+p.y*pc.src.x+p.x];
+    return vec3(unpackHalf2x16(v.x),unpackHalf2x16(v.y).x);
+}
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p,pc.dst))) return;
+    int idx = pc.outputBase+p.y*pc.dst.x+p.x;
+    vec3 c;
+    if (pc.gain == 0.0) {
+        ivec2 q = p*2;
+        c = .25*(readLevel(q)+readLevel(q+ivec2(1,0))+
+                 readLevel(q+ivec2(0,1))+readLevel(q+1));
+    } else {
+        vec2 uv = (vec2(p)+.5)*.5-.5;
+        ivec2 q = ivec2(floor(uv));
+        vec2 f = fract(uv);
+        c = mix(mix(readLevel(q),readLevel(q+ivec2(1,0)),f.x),
+                mix(readLevel(q+ivec2(0,1)),readLevel(q+1),f.x),f.y);
+        if (pc.outputBase < 0) {
+            vec4 hdr = imageLoad(scene,p);
+            imageStore(scene,p,vec4(min(hdr.rgb+c*pc.gain,vec3(65504)),hdr.a));
+            return;
+        }
+        uvec2 v = data[idx];
+        c = mix(vec3(unpackHalf2x16(v.x),unpackHalf2x16(v.y).x),c,.68);
+    }
+    data[idx] = uvec2(packHalf2x16(c.xy),packHalf2x16(vec2(c.z,0)));
+}

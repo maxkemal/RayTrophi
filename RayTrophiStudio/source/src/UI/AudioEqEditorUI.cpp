@@ -170,7 +170,7 @@ bool rotary(json& object, const char* key, const char* label, float low, float h
     draw->PathStroke(ImGui::GetColorU32(ImGuiCol_Border), 0, 3);
     const float angle = begin + std::clamp(normalized(value), 0.0f, 1.0f) * (end - begin);
     draw->PathArcTo(center, 24 * scale, begin, angle, 36);
-    draw->PathStroke(ImGui::GetColorU32(color), 0, active ? 4 : 3);
+    draw->PathStroke(ImGui::GetColorU32(color), 0, active ? 4.0f : 3.0f);
     draw->AddLine(center, ImVec2(center.x + std::cos(angle) * 16 * scale,
         center.y + std::sin(angle) * 16 * scale), ImGui::GetColorU32(color), 2);
     char text[40];
@@ -384,7 +384,7 @@ bool drawParametricEqEditor(UIContext& ctx, json& effect) {
     const auto yAt = [&](double db) {
         return first.y + static_cast<float>((range - db) / (2 * range)) * plotHeight;
     };
-    for (const float hz : {20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000}) {
+    for (const float hz : {20.0f, 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f, 20000.0f}) {
         if (width < 600 && (hz == 50 || hz == 200 || hz == 500 ||
             hz == 2000 || hz == 5000)) {
             continue;
@@ -487,7 +487,7 @@ bool drawParametricEqEditor(UIContext& ctx, json& effect) {
         }
         const auto color = ImGui::ColorConvertFloat4ToU32(
             bandColor(index, value.value("enabled", true) && enabled ? 1.0f : 0.3f));
-        draw->AddCircleFilled(point, index == selected ? 8 : 6, color);
+        draw->AddCircleFilled(point, index == selected ? 8.0f : 6.0f, color);
         if (index == selected) {
             draw->AddCircle(point, 11, ImGui::GetColorU32(ImGuiCol_Text));
         }

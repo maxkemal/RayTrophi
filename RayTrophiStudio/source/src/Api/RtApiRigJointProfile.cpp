@@ -36,7 +36,7 @@ Result suggestRigJointProfile(const std::string& character,nlohmann::json& outpu
    const bool upper=role.role.find("_arm.upper")!=std::string::npos||role.role.find("_leg.upper")!=std::string::npos;
    if(!lower&&!upper)continue;
    const auto* node=m.nodeHierarchy.find(role.bone);if(!node)return Result::fail("unknown_bone");
-   RigAuthoring::JointRule rule;rule.bone=role.bone;rule.type=lower?"hinge":"ball";rule.swing=lower?0:120;rule.minimum=-150;rule.maximum=150;
+   RigAuthoring::JointRule rule;rule.bone=role.bone;rule.type=lower?"hinge":"ball";rule.swing=lower?0.0f:120.0f;rule.minimum=-150;rule.maximum=150;
    const auto i=static_cast<size_t>(node-m.nodeHierarchy.nodes.data());const auto& world=globals[i].world;
    Vec3 axis(1,0,0);
    if(lower&&node->parent>=0){axis=Vec3(0,0,0);const auto& parent=globals[static_cast<size_t>(node->parent)].world;const Vec3 incoming(world.m[0][3]-parent.m[0][3],world.m[1][3]-parent.m[1][3],world.m[2][3]-parent.m[2][3]);

@@ -91,7 +91,8 @@ bool runMatterGrainStep(SimulationGridDomainState& state,
     const std::vector<KinematicProxySample>& kinematic,
     const SimulationForceFieldSnapshot* forces,
     const SimulationForceFieldComputeBuffer* force_buffer,
-    bool domain_moving, const Fluid::MatterGrainGasAir& gas_air, std::string& error) {
+    bool domain_moving, const Fluid::MatterGrainGasAir& gas_air, std::string& error,
+    bool isolated = false) {
     const auto step_start = std::chrono::steady_clock::now();
     if (buffers.matter_runtime) {
         buffers.matter_runtime->grain.last_contact_probe = {};
@@ -125,7 +126,7 @@ bool runMatterGrainStep(SimulationGridDomainState& state,
         Vec3 linear = Vec3(0.0f), angular = Vec3(0.0f), centre = Vec3(0.0f);
     };
     std::vector<ColliderRange> ranges;
-    for (std::size_t ci = 0; ci < colliders.size(); ++ci) {
+    for (std::size_t ci = 0; !isolated && ci < colliders.size(); ++ci) {
         const auto& collider = colliders[ci];
         if (!collider.enabled || !collider.fluid_collision_enabled) {
             continue;
@@ -218,6 +219,9 @@ bool runMatterGrainStep(SimulationGridDomainState& state,
     // boxes the liquid and MPM stamp, coarse (8 x 4) since a character has
     // tens of them; only the ones that reach the domain.
     for (const auto& proxy : kinematic) {
+        if (isolated) {
+            break;
+        }
         if (!proxy.resolved || !(proxy.consumer_mask & KinematicConsumerGranular)) {
             continue;
         }
@@ -285,6 +289,10 @@ bool runMatterGrainStep(SimulationGridDomainState& state,
         for (std::size_t r = 0; r < ranges.size(); ++r) {
             const auto& range = ranges[r];
             const std::size_t end = r + 1 < ranges.size() ? ranges[r + 1].first : triangles.size();
+            if (range.first < end) {
+                motion.collider_starts.push_back(static_cast<uint32_t>(range.first));
+                motion.collider_keys.push_back(range.key);
+            }
             auto& now = current[range.key];
             now.reserve(3 * (end - range.first));
             for (std::size_t t = range.first; t < end; ++t) {
@@ -323,22 +331,46 @@ bool runMatterGrainStep(SimulationGridDomainState& state,
             params.grain.wet_grains, liquid_order, grain_order, held_order, error)) {
         return false;
     }
-    // Same grains as last published (merge keeps their order): keep that order
-    // while it is nearly cell-sorted, so the device state stays resident. Any
-    // birth or removal re-sorts (the state is uploaded anyway).
+    // A translating cloud crosses Morton cell boundaries even while neighbours
+    // stay together. Keep the published device order for a stable dry population.
+    // The GPU rebuilds its spatial hash independently on every frame.
     const auto& published_ids = buffers.matter_runtime->grain.published_ids;
     bool same_population = published_ids.size() == grain_order.size();
     for (std::size_t k = 0; same_population && k < grain_order.size(); ++k) {
         same_population = published_ids[k] == state.particles.particle_id[grain_order[k]];
     }
+    const bool keep_device_order = same_population && liquid_order.empty() &&
+        held_order.empty() && !params.grain.wet_grains &&
+        !buffers.matter_runtime->grain.history_fresh;
+    // Measure disorder for diagnostics even when no permutation is needed.
+    const float tolerance = keep_device_order ? 1.0f : Fluid::kMatterGrainResortDisorder;
     bool resorted = false;
     const float disorder = Fluid::orderMatterGrainsByCell(state.particles, state.grid.origin,
         2.0f * Fluid::matterGrainMaximumRadius(params.grain), grain_order, !same_population,
-        Fluid::kMatterGrainResortDisorder, resorted);
+        tolerance, resorted);
     auto liquid = Fluid::selectMatterParticles(state.particles, liquid_order);
-    auto grains = Fluid::selectMatterParticles(state.particles, grain_order);
-    grains.dem_bonds = state.particles.dem_bonds;
-    Fluid::DemBond::retain(grains.dem_bonds, grains.particle_id);
+    // With a single unchanged owner the canonical arrays already are the
+    // grain subset. No continuum reaction or bond publication can fail after
+    // the solver commits its validated output. Preserve the merge path for
+    // reordered, wet, frozen, bonded and multi-owner populations.
+    const auto& network = state.particles.dem_bonds;
+    const bool direct_grains = keep_device_order && !resorted && !grain_order.empty() &&
+        grain_order.size() == state.particles.size() && network.nodes.empty() &&
+        network.edges.empty() && state.particles.particle_id == published_ids;
+    Fluid::FluidParticles grain_subset;
+    if (direct_grains) {
+        Fluid::MatterParticleIdIndex identity;
+        if (!identity.build(state.particles.particle_id)) {
+            error = "grain/liquid merge: identity set changed";
+            return false;
+        }
+    } else {
+        grain_subset = Fluid::selectMatterParticles(state.particles, grain_order);
+        grain_subset.dem_bonds = network;
+        Fluid::DemBond::retain(grain_subset.dem_bonds, grain_subset.particle_id);
+    }
+    auto& grains = direct_grains ? state.particles : grain_subset;
+    const auto domain_uvw_step = state.particles.uvw_step;
     // Frozen liquid: pinned ice, outside both lanes (the liquid sees it as the
     // solid-phase overlay). Grains meet it as the held-ice triangles above.
     const auto held = Fluid::selectMatterParticles(state.particles, held_order);
@@ -678,10 +710,16 @@ bool runMatterGrainStep(SimulationGridDomainState& state,
     }
 
     const auto merge_start = std::chrono::steady_clock::now();
-    if (!Fluid::mergeMatterGrainOwners(state.particles, liquid, grains, held, error)) {
-        return false;
+    if (direct_grains) {
+        // copyRangeFrom publishes both UVW columns but leaves the domain
+        // schedule untouched. Match that contract on the direct path.
+        state.particles.uvw_step = domain_uvw_step;
+    } else {
+        if (!Fluid::mergeMatterGrainOwners(state.particles, liquid, grains, held, error)) {
+            return false;
+        }
+        state.particles.dem_bonds = std::move(grains.dem_bonds);
     }
-    state.particles.dem_bonds = std::move(grains.dem_bonds);
     report.host_merge_ms = ms_since(merge_start);
     report.grains = grains.size();
     report.host_step_ms = ms_since(step_start);

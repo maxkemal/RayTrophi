@@ -36,7 +36,9 @@ def main():
     # Host handle array and every grain kernel table entry carry the same count.
     assert 'static_assert(kGrainBindings == 17);' in gpu
     table = read('src/Device/SimulationComputeVulkan.cpp')
-    entries = re.findall(r'\{ "sim_matter_grain_\w+", "sim_matter_grain_\w+\.spv", (\d+), 128 \}', table)
+    entries = re.findall(
+        r'\{\s*"(?:sim_matter_grain_\w+)",\s*"sim_matter_grain_\w+\.spv",'
+        r'\s*(\d+),\s*128\s*\}', table)
     assert len(entries) == 5 and set(entries) == {'17'}, entries
     push = re.search(r'uniform Constants\s*\{(.*?)\}\s*pc;', shader, re.S).group(1)
     assert len(re.findall(r'\b(?:uvec4|vec4)\s+\w+;', push)) == 8
@@ -125,11 +127,16 @@ def main():
     time_bounds = read('include/Fluid/DemContactTimeBounds.h')
     assert 'demExplicitContactTimeBounds(contact_time, scale)' in gpu
     assert 'input.rolling_factor * input.rolling_friction * input.rolling_friction * k' in time_bounds
-    assert 'nodes[stack[--size]]' in shader and 'patch_count == 8u' in shader
-    assert 'manifold_count == 4u' in shader
+    assert 'nodes[stack[--size]]' in shader
+    assert 'const uint support_limit = 12u;' in shader
+    assert 'manifold_count == support_limit' in shader
+    assert 'abs(d) >= abs(manifold_d[slot])' in shader
+    assert 'atomicAdd(diagnostics[6], 1u)' in shader
     assert 'runtime.collider_fingerprint != fingerprint' in gpu
     assert 'if (!all(equal(cell(pj),wanted))) continue;' in shader
     diagnostics = read('src/Physics/Fluid/MatterGrainDiagnostics.cpp')
+    assert '{"max_support_contacts", 12}' in diagnostics
+    assert '{"max_surface_patches", 12}' in diagnostics
     assert '{"pile", matterGrainPileProfile(centres, params.radius_m)}' in diagnostics
     assert 'cross(arm,ft)' in shader
     assert 'affines[b+1]=w.z' in shader
@@ -164,7 +171,7 @@ def main():
     assert 'matterGrainSettings(' in read('src/UI/MatterGrainControls.cpp')
     serializer = read('src/Utils/SceneSerializer.cpp')
     assert 'matterGrainParamsToJson' in serializer and 'matterGrainParamsFromJson' in serializer
-    registry = read('src/Device/SimulationComputeVulkan.cpp')
+    registry = ' '.join(table.split())
     for stage in ('list_clear', 'hash', 'list_build', 'step'):
         kernel = 'sim_matter_grain_' + stage
         assert f'"{kernel}.spv", 17, 128' in registry
@@ -201,7 +208,8 @@ def main():
     assert 'return a.cell != b.cell ? a.cell < b.cell : a.id < b.id;' in coupling
     assert 'out.gatherFrom(particles, order);' in coupling and 'particles.copyRangeFrom(nl, grains);' in coupling
     assert 'unordered_set' not in coupling and 'unordered_map' not in gpu
-    assert 'const bool rows_resident = zero_rows && runtime.coupling_zero;' in gpu
+    assert 'zero_rows && runtime.coupling_zero && !grow_particles' in gpu
+    assert '!runtime.history_fresh && count <= runtime.published_ids.size()' in gpu
     assert 'impulse[0][c] -= s * gain.x;' in coupling
     assert 'w[n] * sphere / grains_in_cell * f.mass[c[n]]' in coupling
     assert 'std::max(f.solid[c[n]], sphere)' in coupling
@@ -263,6 +271,28 @@ def main():
         assert dead not in read('shaders/compile_sim_shaders.bat')
     assert 'orderMatterGrainsByCell(' in coordinator
     # B4: residency + transfer accounting.
+    assert 'keep_device_order = same_population && liquid_order.empty()' in coordinator
+    assert 'keep_device_order ? 1.0f : Fluid::kMatterGrainResortDisorder' in coordinator
+    assert 'runtime.published_ids == p.particle_id' in gpu
+    assert 'std::memcmp(runtime.published_positions.data(), p.position.data(),' in gpu
+    assert 'std::vector<uint32_t> blocks(same_grains ? 0 : count)' in gpu
+    for field in ('velocity', 'affine', 'mass'):
+        assert f'if (!{field}_resident)' in gpu
+    download = gpu[gpu.index('std::vector<Vec3> new_position'):gpu.index('const bool readback_ok')]
+    assert 'compute.synchronize()' not in download
+    assert download.index('compute.beginTransferBatch()') < download.index('compute.downloadBuffer(')
+    primary, fallback = download.split('const bool spin_ready =')
+    for batch in (primary, fallback):
+        assert batch.count('compute.beginTransferBatch()') == 1
+        assert batch.count('compute.endTransferBatch()') == 1
+        assert batch.index('compute.beginTransferBatch()') < batch.index('compute.downloadBuffer(')
+        assert batch.rindex('compute.downloadBuffer(') < batch.index('compute.endTransferBatch()')
+    assert 'runtime.bucket_slots, spin.data()' in primary
+    assert 'diagnostics[1] == kMatterGrainShaderRevision' in fallback
+    assert 'export_spin = !compact_sleep && !bonds.active && !common_driver' in gpu
+    assert 'direct_grains = keep_device_order && !resorted' in coordinator
+    assert 'network.nodes.empty()' in coordinator and 'network.edges.empty()' in coordinator
+    assert 'if (!Fluid::mergeMatterGrainOwners(' in coordinator
     assert gpu.index('const bool resident =') < gpu.index('if (!resident) {')
     assert 'runtime.published_masses = std::move(masses);' in gpu
     assert "resident_tail_samples" in runtime_test
@@ -271,7 +301,7 @@ def main():
     assert '2.25f * params.rolling_friction * params.rolling_friction' in contact
     assert 'stop_torque' not in contact, 'CPU reference still has the kinetic-only rolling torque'
     # B5: porous projection + pressure force.
-    assert '"sim_fluid_divergence_porous.spv",    12, 52' in registry
+    assert '"sim_fluid_divergence_porous.spv", 12, 52' in registry
     porous = read('shaders/sim_fluid_divergence_porous.glsl')
     assert 'return porous(' in porous
     pressure_src = read('src/Physics/Fluid/FluidGpuPressure.inl')
@@ -302,7 +332,8 @@ def main():
         'src/Physics/Fluid/APICFluidSolver.cpp')
     coupling = read('src/Physics/Fluid/MatterGrainCoupling.cpp')
     assert 'f.volume[c[n]] / (.5 * pores)' in coupling, 'submersion must be occupancy, not volume'
-    assert 'const double request = std::max({has_granular' in mixed
+    assert 'const double raw_request = std::max({has_granular' in mixed
+    assert 'double request = raw_request;' in mixed
     assert 'static_cast<double>(elastic.required_substeps) : 1.0' in mixed
     assert coordinator.index('prepareMatterGrainCoupling(') < coordinator.index('applyMatterGrainLiquidAccelerationForce(')
     assert '~RestorePorosity()' in coordinator and 'restoreMatterGrainPorosity(grid, backup);' in coordinator
@@ -405,7 +436,7 @@ def main():
     assert 'report.mpm_parcels == 0' in read('src/Physics/Fluid/MatterGrainStep.inl')
     for stage in ('init', 'clear', 'hash', 'count', 'gather', 'apply'):
         kernel = f'sim_grain_mpm_{stage}'
-        assert f'{{ "{kernel}", "{kernel}.spv", 13, 32 }}' in registry
+        assert f'"{kernel}", "{kernel}.spv", 13, 32' in registry
         assert kernel in read('shaders/compile_sim_shaders.bat')
         assert f'#define CONTACT_{stage.upper()}' in read(f'shaders/{kernel}.comp')
     common = read('src/Physics/Fluid/MatterGpuStep.inl')

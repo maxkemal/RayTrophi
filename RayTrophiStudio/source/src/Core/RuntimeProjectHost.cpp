@@ -38,6 +38,49 @@ std::optional<rtapi::Result> tryOpenRuntimeProject(UIContext& context,
     return project_host->openProject(path);
 }
 
+std::optional<rtapi::Result> tryBeginAsyncRuntimeProject(UIContext& context,
+                                                         const std::string& path) {
+    if (!project_host || host_context != &context) {
+        return std::nullopt;
+    }
+    return project_host->beginOpenProjectAsync(path);
+}
+
+std::optional<rtapi::Result> tryBeginAsyncRuntimeProject(const std::string& path) {
+    if (!project_host) {
+        return std::nullopt;
+    }
+    return project_host->beginOpenProjectAsync(path);
+}
+
+bool pollAsyncRuntimeProject(UIContext& context, rtapi::Result* finished_result) {
+    if (!project_host || host_context != &context) {
+        return false;
+    }
+    return project_host->pollAsyncOpenProject(finished_result);
+}
+
+bool pollAsyncRuntimeProject(rtapi::Result* finished_result) {
+    if (!project_host) {
+        return false;
+    }
+    return project_host->pollAsyncOpenProject(finished_result);
+}
+
+bool asyncRuntimeProjectInFlight(UIContext& context) {
+    if (!project_host || host_context != &context) {
+        return false;
+    }
+    return project_host->asyncOpenInFlight();
+}
+
+bool asyncRuntimeProjectInFlight() {
+    if (!project_host) {
+        return false;
+    }
+    return project_host->asyncOpenInFlight();
+}
+
 nlohmann::json runtimeStatus(UIContext& context) {
     if (!project_host || host_context != &context) {
         return {{"host_active", false}, {"host", "studio"}};

@@ -84,6 +84,8 @@ extern SDL_Window* window;
 #include "Texture.h"
 #include "TextureCompression.h"
 #include "TextureCompressionCache.h"
+#include "VulkanBcMipUpload.h"
+#include "VulkanMaterialUpdates.h"
 #include "World.h"
 #include "AtmosphereLUT.h"
 #include "Backend/AtmosphereLutParams.h"
@@ -559,20 +561,11 @@ namespace {
                                                uint32_t mipLevels = 1) {
         const uint64_t w = std::max<uint32_t>(width, 1u);
         const uint64_t h = std::max<uint32_t>(height, 1u);
-        uint64_t base = 0;
-        switch (format) {
-            case VK_FORMAT_BC4_UNORM_BLOCK:
-                base = ((w + 3ull) / 4ull) * ((h + 3ull) / 4ull) * 8ull;
-                break;
-            case VK_FORMAT_BC5_UNORM_BLOCK:
-            case VK_FORMAT_BC7_UNORM_BLOCK:
-            case VK_FORMAT_BC7_SRGB_BLOCK:
-                base = ((w + 3ull) / 4ull) * ((h + 3ull) / 4ull) * 16ull;
-                break;
-            default:
-                base = w * h * bytesPerPixelForFormat(format);
-                break;
+        if (const auto code = VulkanBcMip::dxgi(format)) {
+            const auto chain = TextureBcMip::layout(width, height, code);
+            return mipLevels < chain.count ? chain.levels[mipLevels].offset : chain.bytes;
         }
+        const uint64_t base = w * h * bytesPerPixelForFormat(format);
         // Full mip chain is ~4/3 × base; partial chains are proportionally less.
         if (mipLevels <= 1) return base;
         // Approximate: sum of geometric series 1 + 1/4 + 1/16 + ... capped at mipLevels
@@ -654,142 +647,6 @@ namespace {
         return dst;
     }
 
-    #pragma pack(push, 1)
-    struct DDS_PIXELFORMAT {
-        uint32_t size;
-        uint32_t flags;
-        uint32_t fourCC;
-        uint32_t rgbBitCount;
-        uint32_t rBitMask;
-        uint32_t gBitMask;
-        uint32_t bBitMask;
-        uint32_t aBitMask;
-    };
-
-    struct DDS_HEADER {
-        uint32_t size;
-        uint32_t flags;
-        uint32_t height;
-        uint32_t width;
-        uint32_t pitchOrLinearSize;
-        uint32_t depth;
-        uint32_t mipMapCount;
-        uint32_t reserved1[11];
-        DDS_PIXELFORMAT ddspf;
-        uint32_t caps;
-        uint32_t caps2;
-        uint32_t caps3;
-        uint32_t caps4;
-        uint32_t reserved2;
-    };
-
-    struct DDS_HEADER_DXT10 {
-        uint32_t dxgiFormat;
-        uint32_t resourceDimension;
-        uint32_t miscFlag;
-        uint32_t arraySize;
-        uint32_t miscFlags2;
-    };
-    #pragma pack(pop)
-
-    constexpr uint32_t makeFourCC(char a, char b, char c, char d) {
-        return (uint32_t)(uint8_t)a |
-               ((uint32_t)(uint8_t)b << 8) |
-               ((uint32_t)(uint8_t)c << 16) |
-               ((uint32_t)(uint8_t)d << 24);
-    }
-
-    enum class DDSCompressedSemantic : uint8_t {
-        Unsupported = 0,
-        BC4,
-        BC5,
-        BC7
-    };
-
-    struct DDSCompressedPayload {
-        VkFormat format = VK_FORMAT_UNDEFINED;
-        uint32_t width = 0;
-        uint32_t height = 0;
-        std::vector<uint8_t> bytes;
-    };
-
-    bool loadCompressedDDSFile(
-        const std::filesystem::path& ddsPath,
-        TextureCompressionTarget desiredTarget,
-        bool srgb,
-        DDSCompressedPayload& outPayload)
-    {
-        namespace fs = std::filesystem;
-        if (!fs::exists(ddsPath)) return false;
-
-        std::ifstream in(ddsPath, std::ios::binary);
-        if (!in) return false;
-
-        uint32_t magic = 0;
-        in.read(reinterpret_cast<char*>(&magic), sizeof(magic));
-        if (!in || magic != makeFourCC('D', 'D', 'S', ' ')) return false;
-
-        DDS_HEADER header{};
-        in.read(reinterpret_cast<char*>(&header), sizeof(header));
-        if (!in || header.size != 124 || header.ddspf.size != 32) return false;
-
-        DDSCompressedSemantic semantic = DDSCompressedSemantic::Unsupported;
-        VkFormat vkFormat = VK_FORMAT_UNDEFINED;
-
-        if (header.ddspf.fourCC == makeFourCC('D', 'X', '1', '0')) {
-            DDS_HEADER_DXT10 dx10{};
-            in.read(reinterpret_cast<char*>(&dx10), sizeof(dx10));
-            if (!in) return false;
-
-            switch (dx10.dxgiFormat) {
-                case 80: semantic = DDSCompressedSemantic::BC4; vkFormat = VK_FORMAT_BC4_UNORM_BLOCK; break;
-                case 83: semantic = DDSCompressedSemantic::BC5; vkFormat = VK_FORMAT_BC5_UNORM_BLOCK; break;
-                case 98: semantic = DDSCompressedSemantic::BC7; vkFormat = VK_FORMAT_BC7_UNORM_BLOCK; break;
-                case 99: semantic = DDSCompressedSemantic::BC7; vkFormat = VK_FORMAT_BC7_SRGB_BLOCK; break;
-                default: return false;
-            }
-        } else {
-            switch (header.ddspf.fourCC) {
-                case makeFourCC('A', 'T', 'I', '1'):
-                case makeFourCC('B', 'C', '4', 'U'):
-                    semantic = DDSCompressedSemantic::BC4;
-                    vkFormat = VK_FORMAT_BC4_UNORM_BLOCK;
-                    break;
-                case makeFourCC('A', 'T', 'I', '2'):
-                case makeFourCC('B', 'C', '5', 'U'):
-                    semantic = DDSCompressedSemantic::BC5;
-                    vkFormat = VK_FORMAT_BC5_UNORM_BLOCK;
-                    break;
-                default:
-                    return false;
-            }
-        }
-
-        if ((desiredTarget == TextureCompressionTarget::BC4 && semantic != DDSCompressedSemantic::BC4) ||
-            (desiredTarget == TextureCompressionTarget::BC5 && semantic != DDSCompressedSemantic::BC5) ||
-            (desiredTarget == TextureCompressionTarget::BC7 && semantic != DDSCompressedSemantic::BC7)) {
-            return false;
-        }
-
-        if (semantic == DDSCompressedSemantic::BC7) {
-            vkFormat = srgb ? VK_FORMAT_BC7_SRGB_BLOCK : VK_FORMAT_BC7_UNORM_BLOCK;
-        }
-
-        const uint64_t expectedBytes = estimateImageStorageBytes(header.width, header.height, vkFormat);
-        if (expectedBytes == 0) return false;
-
-        outPayload.format = vkFormat;
-        outPayload.width = header.width;
-        outPayload.height = header.height;
-        outPayload.bytes.resize((size_t)expectedBytes);
-        in.read(reinterpret_cast<char*>(outPayload.bytes.data()), static_cast<std::streamsize>(expectedBytes));
-        if (!in) {
-            outPayload = {};
-            return false;
-        }
-
-        return true;
-    }
 }
 namespace VulkanRT {
 
@@ -1940,6 +1797,7 @@ bool VulkanDevice::createLogicalDevice(bool preferHardwareRT) {
     // Features chain
     VkPhysicalDeviceFeatures2 features2{};
     features2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    features2.features.textureCompressionBC = supportedFeatures.features.textureCompressionBC;
     features2.features.samplerAnisotropy = canUseSamplerAnisotropy ? VK_TRUE : VK_FALSE;
     // Validation: pipelines use a geometry stage, fragment-stage storage writes and
     // per-attachment blend, none of which were enabled. Enabled when supported.
@@ -2332,10 +2190,8 @@ void VulkanDevice::detectCapabilities() {
         m_capabilities.maxTlasInstances = asProps.maxInstanceCount;
     }
 
-    auto queryCompressedSupport = [this](VkFormat format) -> bool {
-        VkFormatProperties props{};
-        vkGetPhysicalDeviceFormatProperties(m_physicalDevice, format, &props);
-        return (props.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT) != 0;
+    auto queryCompressedSupport = [this](VkFormat format) {
+        return VulkanBcMip::supported(m_physicalDevice, format);
     };
     m_capabilities.supportsBC4 = queryCompressedSupport(VK_FORMAT_BC4_UNORM_BLOCK);
     m_capabilities.supportsBC5 = queryCompressedSupport(VK_FORMAT_BC5_UNORM_BLOCK);
@@ -2411,17 +2267,20 @@ void VulkanDevice::noteMemoryAllocated(VkDeviceMemory memory, uint64_t bytes,
                                        uint32_t memoryTypeIndex, VramCategory category) {
     if (memory == VK_NULL_HANDLE) return;
     bool deviceLocal = false;
+    bool hostVisible = false;
     if (m_physicalDevice != VK_NULL_HANDLE) {
         VkPhysicalDeviceMemoryProperties props;
         vkGetPhysicalDeviceMemoryProperties(m_physicalDevice, &props);
         if (memoryTypeIndex < props.memoryTypeCount) {
+            hostVisible = (props.memoryTypes[memoryTypeIndex].propertyFlags &
+                           VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
             const uint32_t heap = props.memoryTypes[memoryTypeIndex].heapIndex;
             deviceLocal = heap < props.memoryHeapCount &&
                 (props.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0;
         }
     }
     std::lock_guard<std::mutex> lock(m_vramTrackMutex);
-    m_vramTracked[memory] = TrackedAllocation{ bytes, category, deviceLocal };
+    m_vramTracked[memory] = TrackedAllocation{bytes, category, deviceLocal, hostVisible};
 }
 
 void VulkanDevice::freeTrackedMemory(VkDeviceMemory memory) {
@@ -2908,8 +2767,10 @@ void* VulkanDevice::mapBuffer(const BufferHandle& buffer) {
     // Callers test the result for null; an uninitialised pointer on failure
     // (device-local memory, lost device) turned that test into a wild write.
     void* data = nullptr;
-    if (!buffer.memory ||
-        vkMapMemory(m_device, buffer.memory, 0, buffer.size, 0, &data) != VK_SUCCESS) return nullptr;
+    if (!canMapBufferMemory(buffer.memory) ||
+        vkMapMemory(m_device, buffer.memory, 0, buffer.size, 0, &data) != VK_SUCCESS) {
+        return nullptr;
+    }
     return data;
 }
 
@@ -2921,7 +2782,8 @@ void VulkanDevice::uploadBuffer(const BufferHandle& dst, const void* data, uint6
     if (!dst.buffer || !data || size == 0) return;
 
     void* mapped;
-    if (vkMapMemory(m_device, dst.memory, offset, size, 0, &mapped) == VK_SUCCESS) {
+    if (canMapBufferMemory(dst.memory) &&
+        vkMapMemory(m_device, dst.memory, offset, size, 0, &mapped) == VK_SUCCESS) {
         memcpy(mapped, data, size);
         vkUnmapMemory(m_device, dst.memory);
     } else {
@@ -2959,18 +2821,18 @@ void VulkanDevice::downloadBuffer(const BufferHandle& src, void* data, uint64_t 
     if (!src.buffer || !data || size == 0) return;
 
     void* mapped = nullptr;
-    VkResult mapRes = vkMapMemory(m_device, src.memory, offset, size, 0, &mapped);
-    if (mapRes == VK_SUCCESS && mapped) {
+    if (canMapBufferMemory(src.memory) &&
+        vkMapMemory(m_device, src.memory, 0, VK_WHOLE_SIZE, 0, &mapped) == VK_SUCCESS && mapped) {
         // [FIX] Invalidate mapped range for non-coherent memory.
         // Without this, CPU cache may contain stale data on some GPU/driver
         // combinations, causing intermittent black/white/garbage output.
         VkMappedMemoryRange range{};
         range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
         range.memory = src.memory;
-        range.offset = offset;
+        range.offset = 0;
         range.size = VK_WHOLE_SIZE;
         vkInvalidateMappedMemoryRanges(m_device, 1, &range);
-        memcpy(data, mapped, size);
+        memcpy(data, static_cast<const uint8_t*>(mapped) + offset, size);
         vkUnmapMemory(m_device, src.memory);
         return;
     }
@@ -8834,7 +8696,12 @@ void VulkanBackendAdapter::shutdown() {
     }
 
     destroyInteractiveViewportResources(false);
+    m_rasterGpuTimers.destroy(*m_device);
     destroyAllRasterMeshes();
+    if (m_foliageWindDummy.buffer) m_device->destroyBuffer(m_foliageWindDummy);
+    m_foliageWindDummy = {};
+    m_foliageWindBoundState = m_foliageWindBoundStatic = VK_NULL_HANDLE;
+    m_foliageWindBoundSet = VK_NULL_HANDLE;
 
     // Destroy physical images while this VkDevice is still valid. Merely
     // clearing shared-manager records loses their destroy callbacks and leaves
@@ -8908,6 +8775,7 @@ void VulkanBackendAdapter::shutdown() {
     // Destroy the device object once. VulkanDevice destructor calls shutdown(),
     // so reset the unique_ptr to release all remaining VulkanDevice-owned resources.
     m_device.reset();
+    m_cachedGpuMaterials.clear();
 }
 
 void VulkanBackendAdapter::loadShaders(const ShaderProgramData& data) {
@@ -12864,9 +12732,8 @@ uint32_t VulkanBackendAdapter::resolveTextureHandle(int64_t key, int textureType
                 return 0;
             }
             Texture* texCheck = reinterpret_cast<Texture*>(key);
-            uint64_t cacheKey = (static_cast<uint64_t>(texCheck ? texCheck->m_uid : 0) << 2) |
-                                (forceLinear ? 1ull : 0ull) |
-                                (preferSingleChannel ? 2ull : 0ull);
+            const auto cacheKey = VulkanBcMip::key(
+                texCheck, textureType, forceLinear, preferSingleChannel);
             // Tripwire: this cache key is the ONLY thing that maps a Texture to a
             // bindless index, so two distinct Texture objects reaching the same key
             // means one of them silently renders the other's image — a material
@@ -12935,17 +12802,18 @@ uint32_t VulkanBackendAdapter::resolveTextureHandle(int64_t key, int textureType
                 if (oldIt != m_uploadedImageIDs.end()) {
                     const int64_t existingId = oldIt->second;
                     const std::vector<CompactVec4>& dpx = texCheck->pixels;
-                    if (existingId > 0 && !dpx.empty()) {
-                        const bool dUseSrgb = forceLinear ? false : texCheck->is_srgb;
-                        const TextureCompressionPlan dPlan = Backend::paintTextureCompressionPlan(texCheck, textureType);
-                        const bool dCanUseSingleChannel =
-                            (preferSingleChannel || dPlan.preferSingleChannelFallback) &&
-                            !dUseSrgb && texCheck->is_gray_scale && !texCheck->has_alpha &&
-                            Backend::allowCompactPaintTexture(texCheck);
-                        const bool dCanUseTwoChannels = (textureType == TextureType::Normal) && !texCheck->is_hdr &&
-                            Backend::allowCompactPaintTexture(texCheck);
-                        const uint32_t dUploadChannels = dCanUseSingleChannel ? 1u : (dCanUseTwoChannels ? 2u : 4u);
-
+                    const bool dUseSrgb = forceLinear ? false : texCheck->is_srgb;
+                    const TextureCompressionPlan dPlan = Backend::paintTextureCompressionPlan(texCheck, textureType);
+                    const bool dCanUseSingleChannel =
+                        (preferSingleChannel || dPlan.preferSingleChannelFallback) &&
+                        !dUseSrgb && texCheck->is_gray_scale && !texCheck->has_alpha &&
+                        Backend::allowCompactPaintTexture(texCheck);
+                    const bool dCanUseTwoChannels = (textureType == TextureType::Normal) && !texCheck->is_hdr &&
+                        Backend::allowCompactPaintTexture(texCheck);
+                    const uint32_t dUploadChannels = dCanUseSingleChannel ? 1u : (dCanUseTwoChannels ? 2u : 4u);
+                    if (existingId > 0 && MaterialUpdates::validPixels(*texCheck) &&
+                        tryGetUploadedImageHandle(existingId, existingUploaded) &&
+                        MaterialUpdates::canWrite(existingUploaded, *texCheck, dUploadChannels, dUseSrgb)) {
                         // Try the partial-region fast path when a rect is known.
                         int rx = 0, ry = 0, rw = 0, rh = 0;
                         bool rfull = true;
@@ -13101,18 +12969,15 @@ uint32_t VulkanBackendAdapter::resolveTextureHandle(int64_t key, int textureType
                     (compressionPlan.preferredTarget == TextureCompressionTarget::BC5 && m_device->getCapabilities().supportsBC5) ||
                     (compressionPlan.preferredTarget == TextureCompressionTarget::BC7 && m_device->getCapabilities().supportsBC7);
                 if (supportsPreferredCompression && !tex->name.empty() && !hasPendingPaintEdits &&
-                    !limitThisTextureForPreview) {
-                    DDSCompressedPayload payload{};
-                    if (auto cacheCandidate = findCompressedTextureCacheCandidate(*tex, textureType, useSrgb)) {
-                        if (loadCompressedDDSFile(cacheCandidate->ddsPath, cacheCandidate->target, useSrgb, payload) &&
-                            payload.width == static_cast<uint32_t>(tex->width) &&
-                            payload.height == static_cast<uint32_t>(tex->height)) {
-                            int64_t compressedId = this->uploadCompressedTexture2D(
-                                payload.bytes.data(),
-                                payload.bytes.size(),
-                                payload.width,
-                                payload.height,
-                                payload.format);
+                    uploadWidth == static_cast<uint32_t>(tex->width) &&
+                    uploadHeight == static_cast<uint32_t>(tex->height)) {
+                    VulkanBcMip::Payload payload;
+                    if (auto cache = findCompressedTextureCacheCandidate(*tex, textureType, useSrgb)) {
+                        if (payload.read(*cache, useSrgb,
+                                         uploadWidth, uploadHeight)) {
+                            const auto compressedId = uploadCompressedTexture2D(
+                                payload.bytes.data(), payload.bytes.size(),
+                                uploadWidth, uploadHeight, payload.format);
                             if (compressedId) {
                                 return compressedId;
                             }
@@ -13151,6 +13016,8 @@ uint32_t VulkanBackendAdapter::resolveTextureHandle(int64_t key, int textureType
                                            uploadHeight,
                                            uploadChannels);
                 }
+                MaterialUpdates::PaintUpload paint(
+                    isWetPaintChannelTexture(tex) ? tmp.data() : nullptr);
                 return this->uploadTexture2D(tmp.data(), uploadWidth, uploadHeight, uploadChannels, useSrgb, false);
             };
 
@@ -13300,9 +13167,7 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
             if (key > 0 && static_cast<uint64_t>(key) < (1ull << 32)) return;
             Texture* t = reinterpret_cast<Texture*>(key);
             if (!t || !t->is_loaded() || t->vulkan_dirty) return;
-            const uint64_t ck = (static_cast<uint64_t>(t->m_uid) << 2) |
-                                (fl  ? 1ull : 0ull) |
-                                (psc ? 2ull : 0ull);
+            const auto ck = VulkanBcMip::key(t, tt, fl, psc);
             if (m_uploadedImageIDs.count(ck) || seen.count(ck)) return;
             TextureHandle sceneHandle{};
             std::string sceneKey;
@@ -13339,8 +13204,10 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
         for (const auto& m : materials) {
             maybeQueue(m.albedoTexture,       TextureType::Albedo,       false, false);
             maybeQueue(m.normalTexture,       TextureType::Normal,       true,  false);
-            maybeQueue(m.roughnessTexture,    TextureType::Roughness,    true,  false);
-            maybeQueue(m.metallicTexture,     TextureType::Metallic,     true,  false);
+            maybeQueue(m.roughnessTexture,
+                VulkanBcMip::scalarType(TextureType::Roughness, m.roughnessTexChannel), true, false);
+            maybeQueue(m.metallicTexture,
+                VulkanBcMip::scalarType(TextureType::Metallic, m.metallicTexChannel), true, false);
             maybeQueue(m.specularTexture,     TextureType::Specular,     true,  true);
             maybeQueue(m.emissionTexture,     TextureType::Emission,     false, false);
             maybeQueue(m.transmissionTexture, TextureType::Transmission, true,  true);
@@ -13444,11 +13311,11 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
                     (plan.preferredTarget == TextureCompressionTarget::BC7 && caps.supportsBC7);
                 if (supportsComp && !texPtr->name.empty()) {
                     if (auto cand = findCompressedTextureCacheCandidate(*texPtr, s.texType, s.useSrgb)) {
-                        DDSCompressedPayload payload{};
-                        if (loadCompressedDDSFile(cand->ddsPath, cand->target, s.useSrgb, payload) &&
-                            payload.width == s.width && payload.height == s.height) {
-                            int64_t compressedId = uploadCompressedTexture2D(payload.bytes.data(), payload.bytes.size(),
-                                                                              s.width, s.height, payload.format);
+                        VulkanBcMip::Payload payload;
+                        if (payload.read(*cand, s.useSrgb, s.width, s.height)) {
+                            const auto compressedId = uploadCompressedTexture2D(
+                                payload.bytes.data(), payload.bytes.size(),
+                                s.width, s.height, payload.format);
                             if (compressedId) {
                                 return compressedId;
                             }
@@ -13672,88 +13539,18 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
 
         gm.albedo_tex = getTexID(m.albedoTexture, TextureType::Albedo, false);
         gm.normal_tex = getTexID(m.normalTexture, TextureType::Normal, true);
-        gm.roughness_tex = getTexID(m.roughnessTexture, TextureType::Roughness, true, false);
-        gm.metallic_tex = getTexID(m.metallicTexture, TextureType::Metallic, true, false);
+        gm.roughness_tex = getTexID(m.roughnessTexture,
+            VulkanBcMip::scalarType(TextureType::Roughness, m.roughnessTexChannel), true, false);
+        gm.metallic_tex = getTexID(m.metallicTexture,
+            VulkanBcMip::scalarType(TextureType::Metallic, m.metallicTexChannel), true, false);
         gm.specular_tex = getTexID(m.specularTexture, TextureType::Specular, true, true);
         gm.emission_tex = getTexID(m.emissionTexture, TextureType::Emission, false);
         gm.transmission_tex = getTexID(m.transmissionTexture, TextureType::Transmission, true, true);
         gm.opacity_tex = getTexID(m.opacityTexture, TextureType::Opacity, true, true);
-        // Bit 8: shader reads .a (RGBA source) vs .r (grayscale or BC4 DDS).
-        // After baking, BC4 stores the original .a data in its single R channel,
-        // so bit 8 must be cleared — otherwise the shader reads .a from a 1-channel
-        // texture and always gets 1.0 (fully opaque).
-        if (m.opacityTexture) {
-            Texture* opTex = resolveHostTexture(m.opacityTexture);
-            if (opTex && opTex->is_loaded() && opTex->has_alpha) {
-                const bool hasBc4Dds = [&]() -> bool {
-                    auto cand = findCompressedTextureCacheCandidate(*opTex, TextureType::Opacity, false);
-                    return cand && cand->target == TextureCompressionTarget::BC4;
-                }();
-                if (!hasBc4Dds) {
-                    gm.flags |= (1u << 8); // Bit 8: opacity is in .a channel
-                }
-            }
-        }
-
-        // Bits 9/10: shader reads .r (BC4 cache or single-channel R8 upload) vs
-        // the default ORM packed channels (.g for roughness, .b for metallic).
-        // Roughness/Metallic plan now ALWAYS targets BC4 (see TextureCompression.h),
-        // so as soon as a BC4 cache exists the shader must read .r — regardless of
-        // whether the source was grayscale or ORM-packed (the BC4 file holds the
-        // single channel that the plan chose to extract).
-        // Without a cache we fall back to R8 (grayscale, no alpha) or RGBA8 (ORM):
-        //   R8   → data is in .r → flag set
-        //   RGBA8 → data is in .g/.b (original ORM) → flag clear
-        auto needsRedChannelFlag = [](Texture* tex, TextureType type) -> bool {
-            if (!tex || !tex->is_loaded()) return false;
-            // Cache hit on BC4 always wins — the file contains a single R channel
-            // built from the planned sourceChannel.
-            if (auto cand = findCompressedTextureCacheCandidate(*tex, type, false)) {
-                if (cand->target == TextureCompressionTarget::BC4) return true;
-            }
-            // No BC4 cache: shader sees whatever the live upload path produces.
-            // R8 single-channel upload requires grayscale + no alpha (matches the
-            // canSingle gate in the upload pipeline).
-            return tex->is_gray_scale && !tex->has_alpha;
-        };
-        if (m.roughnessTexture) {
-            Texture* rTex = resolveHostTexture(m.roughnessTexture);
-            if (needsRedChannelFlag(rTex, TextureType::Roughness)) {
-                gm.flags |= (1u << 9);
-            }
-        }
-        if (m.metallicTexture) {
-            Texture* mTex = resolveHostTexture(m.metallicTexture);
-            if (needsRedChannelFlag(mTex, TextureType::Metallic)) {
-                gm.flags |= (1u << 10);
-            }
-        }
-        // Bits 12-13 / 14-15: explicit user channel override for the metallic /
-        // roughness packed textures (0 = Auto, 1 = R, 2 = G, 3 = B). Overrides
-        // the auto policy above in the shader — non-ORM packings (RMA/MRA,
-        // metal-in-R maps) otherwise read the wrong channel and shade as metal.
-        gm.flags |= ((uint32_t)std::clamp(m.metallicTexChannel,  0, 3)) << 12;
-        gm.flags |= ((uint32_t)std::clamp(m.roughnessTexChannel, 0, 3)) << 14;
-
-        // Bit 11: normal map is BC5-encoded. BC5 only stores RG (XY); the shader
-        // must reconstruct Z = sqrt(1 - X² - Y²) instead of reading .b (which is
-        // always 0 in BC5). Without this flag, large 4K/8K normal maps that go
-        // through the BC5 cache decode to (X, Y, -1) → broken/black surface.
-        if (m.normalTexture) {
-            Texture* nTex = resolveHostTexture(m.normalTexture);
-            if (nTex && nTex->is_loaded()) {
-                bool isBC5 = false;
-                if (auto cand = findCompressedTextureCacheCandidate(*nTex, TextureType::Normal, false)) {
-                    if (cand->target == TextureCompressionTarget::BC5) {
-                        isBC5 = true;
-                    }
-                }
-                const bool isRG8 = !nTex->is_hdr; // uncompressed LDR normal maps uploaded as RG8 (2 channels)
-                if (isBC5 || isRG8) {
-                    gm.flags |= (1u << 11);
-                }
-            }
-        }
+        const auto* opacity = resolveHostTexture(m.opacityTexture);
+        VulkanBcMip::setChannelFlags(gm, m_uploadedImages, opacity && opacity->has_alpha);
+        gm.flags |= static_cast<uint32_t>(std::clamp(m.metallicTexChannel, 0, 3)) << 12;
+        gm.flags |= static_cast<uint32_t>(std::clamp(m.roughnessTexChannel, 0, 3)) << 14;
         gm.height_tex = getTexID(m.heightTexture, TextureType::Unknown, true);
         gm.paint_base_tex = getTexID(m.paintBaseTexture, TextureType::Albedo, false);
 
@@ -13765,7 +13562,7 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
     // bypass Phase 1's freshUploads and are uploaded inside getTexID() above as
     // standalone images. Compact them into the viewport 2D-array pages + refTable
     // now so RayFusion viewport sees them on the very next frame.
-    if (m_nextTextureID != nextTexIdBeforeMatLoop) {
+    if (MaterialUpdates::needsPacking(*this, nextTexIdBeforeMatLoop, m_nextTextureID)) {
         compactMaterialTexturesLocked();
     }
 
@@ -13778,20 +13575,7 @@ void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& mate
         gpuMats.push_back(defaultMat);
     }
 
-    m_cachedGpuMaterials = gpuMats;
-    // Split the authoring records into the two GPU buffers: hot core (binding 2,
-    // read every hit) + cold ext (binding 24, feature-gated). See vulkan_material_types.h.
-    {
-        std::vector<VulkanRT::VkGpuMaterialCore> coreMats(gpuMats.size());
-        std::vector<VulkanRT::VkGpuMaterialExt>  extMats(gpuMats.size());
-        for (size_t i = 0; i < gpuMats.size(); ++i) {
-            VulkanRT::splitGpuMaterial(gpuMats[i], coreMats[i], extMats[i]);
-        }
-        m_device->updateMaterialBuffer(
-            coreMats.data(), coreMats.size() * sizeof(VulkanRT::VkGpuMaterialCore),
-            extMats.data(),  extMats.size()  * sizeof(VulkanRT::VkGpuMaterialExt),
-            (uint32_t)gpuMats.size());
-    }
+    MaterialUpdates::syncTable(*m_device, m_cachedGpuMaterials, gpuMats);
 
     // Update material preview descriptor set when material buffers change
     // (binding 0 = core, binding 4 = ext in the preview's own set layout).
@@ -13890,6 +13674,7 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
         (uint64_t)(materialIndex + 1) * sizeof(VulkanRT::VkGpuMaterialCore) > m_device->m_materialBuffer.size ||
         !m_device->m_materialExtBuffer.buffer ||
         (uint64_t)(materialIndex + 1) * sizeof(VulkanRT::VkGpuMaterialExt) > m_device->m_materialExtBuffer.size) {
+        rtperf::recordFast("material.slot.reject.table", 0.0);
         return false;
     }
 
@@ -13899,6 +13684,8 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
         return reinterpret_cast<Texture*>(key);
     };
 
+    RTPERF_FRAME_SCOPE("material.slot.sync");
+    MaterialUpdates::Bindings bindings;
     auto syncExistingTexture = [&](int64_t hostHandle,
                                    uint32_t& gpuTextureId,
                                    TextureType textureType,
@@ -13910,37 +13697,25 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
         }
 
         Texture* tex = resolveHostTexture(hostHandle);
-        if (!tex || !tex->is_loaded()) {
+        if (!tex) {
+            gpuTextureId = resolveTextureHandle(hostHandle, static_cast<int>(textureType),
+                                                forceLinear, preferSingleChannel);
+            return gpuTextureId != 0 ||
+                bindings.reject("handle", static_cast<int>(textureType));
+        }
+        if (!tex->is_loaded()) {
             gpuTextureId = 0;
             return true;
         }
 
-        const uint64_t cacheKey = (static_cast<uint64_t>(tex->m_uid) << 2) |
-                                  (forceLinear ? 1ull : 0ull) |
-                                  (preferSingleChannel ? 2ull : 0ull);
+        const auto cacheKey = VulkanBcMip::key(tex, textureType, forceLinear, preferSingleChannel);
         auto cacheIt = m_uploadedImageIDs.find(cacheKey);
         if (cacheIt != m_uploadedImageIDs.end() && cacheIt->second != 0) {
             gpuTextureId = static_cast<uint32_t>(cacheIt->second);
         } else {
-            // No verified (host handle, cacheKey) -> GPU-id mapping for the texture
-            // the material now references, so the gpuTextureId still sitting in this
-            // slot belongs to the PREVIOUS texture (or none). Two ways to get here:
-            //   (a) a freshly loaded texture never uploaded to this backend yet
-            //       (vulkan_dirty) — e.g. the first mesh-paint dab after
-            //       bindTextureSetToMaterial() swaps in the generated paint texture;
-            //   (b) an ALREADY-RESIDENT session texture picked in the node editor /
-            //       material panel that was uploaded under a DIFFERENT slot's cacheKey
-            //       (not vulkan_dirty) — the old code kept the stale id and returned
-            //       true here, so the swap never showed on screen.
-            // Either way we cannot trust the current slot id: force the caller to
-            // rebuild the material table so getTexID() resolves+registers the correct
-            // id. Self-healing — the rebuild populates m_uploadedImageIDs[cacheKey],
-            // so the next frame is a cache hit (no per-frame rebuild in steady state).
-            return false;
-        }
-
-        if (gpuTextureId == 0) {
-            return false;
+            return bindings.resolve(*this, m_nextTextureID, hostHandle,
+                                    static_cast<int>(textureType),
+                                    forceLinear, preferSingleChannel, gpuTextureId);
         }
 
         if (!tex->vulkan_dirty) {
@@ -13948,12 +13723,12 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
         }
 
         if (tex->is_hdr) {
-            return false;
+            return bindings.reject("hdr", static_cast<int>(textureType));
         }
 
         const auto& pixels = tex->pixels;
-        if (pixels.empty()) {
-            return false;
+        if (!MaterialUpdates::validPixels(*tex)) {
+            return bindings.reject("pixels", static_cast<int>(textureType));
         }
 
         const bool useSrgb = forceLinear ? false : tex->is_srgb;
@@ -13961,10 +13736,20 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
         const bool canUseSingleChannel =
             (preferSingleChannel || compressionPlan.preferSingleChannelFallback) &&
             !useSrgb && tex->is_gray_scale && !tex->has_alpha &&
-        Backend::allowCompactPaintTexture(tex);
+            Backend::allowCompactPaintTexture(tex);
         const bool canUseTwoChannels = (textureType == TextureType::Normal) && !tex->is_hdr &&
             Backend::allowCompactPaintTexture(tex);
         const uint32_t uploadChannels = canUseSingleChannel ? 1u : (canUseTwoChannels ? 2u : 4u);
+
+        VulkanRT::ImageHandle resident{};
+        if (!tryGetUploadedImageHandle(gpuTextureId, resident)) {
+            return bindings.reject("stale", static_cast<int>(textureType));
+        }
+        if (!MaterialUpdates::canWrite(resident, *tex, uploadChannels, useSrgb)) {
+            return bindings.rebind(*this, *m_device, m_nextTextureID, m_cachedGpuMaterials,
+                                   materialIndex, *tex, textureType, forceLinear,
+                                   preferSingleChannel, gpuTextureId, resident);
+        }
 
         int rx = 0, ry = 0, rw = 0, rh = 0;
         bool fullRegion = true;
@@ -14055,7 +13840,7 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
                                     uploadChannels,
                                     useSrgb,
                                     false)) {
-            return false;
+            return bindings.reject("upload", static_cast<int>(textureType));
         }
 
         tex->clearVulkanDirty();
@@ -14161,102 +13946,36 @@ bool VulkanBackendAdapter::updateMaterial(uint32_t materialIndex, const Material
         gm._terrain_layer_idx = m.terrainLayerIdx;
     }
 
-    if (!syncExistingTexture(m.albedoTexture, gm.albedo_tex, TextureType::Albedo, false) ||
+    const bool missing =
+        !syncExistingTexture(m.albedoTexture, gm.albedo_tex, TextureType::Albedo, false) ||
         !syncExistingTexture(m.normalTexture, gm.normal_tex, TextureType::Normal, true) ||
-        !syncExistingTexture(m.roughnessTexture, gm.roughness_tex, TextureType::Roughness, true, false) ||
-        !syncExistingTexture(m.metallicTexture, gm.metallic_tex, TextureType::Metallic, true, false) ||
+        !syncExistingTexture(m.roughnessTexture, gm.roughness_tex,
+            VulkanBcMip::scalarType(TextureType::Roughness, m.roughnessTexChannel), true, false) ||
+        !syncExistingTexture(m.metallicTexture, gm.metallic_tex,
+            VulkanBcMip::scalarType(TextureType::Metallic, m.metallicTexChannel), true, false) ||
         !syncExistingTexture(m.specularTexture, gm.specular_tex, TextureType::Specular, true, true) ||
         !syncExistingTexture(m.emissionTexture, gm.emission_tex, TextureType::Emission, false) ||
         !syncExistingTexture(m.transmissionTexture, gm.transmission_tex, TextureType::Transmission, true, true) ||
         !syncExistingTexture(m.opacityTexture, gm.opacity_tex, TextureType::Opacity, true, true) ||
         !syncExistingTexture(m.heightTexture, gm.height_tex, TextureType::Unknown, true) ||
-        !syncExistingTexture(m.paintBaseTexture, gm.paint_base_tex, TextureType::Albedo, false)) {
+        !syncExistingTexture(m.paintBaseTexture, gm.paint_base_tex, TextureType::Albedo, false);
+    if (bindings.count) {
+        compactMaterialTexturesLocked();
+    }
+    if (missing || !bindings.ready(*this, m_textureStorage.get())) {
         return false;
     }
 
-    if (m.opacityTexture) {
-        Texture* opTex = resolveHostTexture(m.opacityTexture);
-        if (opTex && opTex->is_loaded() && opTex->has_alpha) {
-            const bool hasBc4Dds = [&]() -> bool {
-                auto cand = findCompressedTextureCacheCandidate(*opTex, TextureType::Opacity, false);
-                return cand && cand->target == TextureCompressionTarget::BC4;
-            }();
-            if (!hasBc4Dds) {
-                gm.flags |= (1u << 8);
-            }
-        }
-    }
-
-    auto needsRedChannelFlag = [](Texture* tex, TextureType type) -> bool {
-        if (!tex || !tex->is_loaded()) return false;
-        if (auto cand = findCompressedTextureCacheCandidate(*tex, type, false)) {
-            if (cand->target == TextureCompressionTarget::BC4) return true;
-        }
-        return tex->is_gray_scale && !tex->has_alpha;
-    };
-    if (m.roughnessTexture) {
-        Texture* roughnessTex = resolveHostTexture(m.roughnessTexture);
-        if (needsRedChannelFlag(roughnessTex, TextureType::Roughness)) {
-            gm.flags |= (1u << 9);
-        }
-    }
-    if (m.metallicTexture) {
-        Texture* metallicTex = resolveHostTexture(m.metallicTexture);
-        if (needsRedChannelFlag(metallicTex, TextureType::Metallic)) {
-            gm.flags |= (1u << 10);
-        }
-    }
-    // Bits 12-13 / 14-15: explicit user channel override (see uploadMaterials).
-    gm.flags |= ((uint32_t)std::clamp(m.metallicTexChannel,  0, 3)) << 12;
-    gm.flags |= ((uint32_t)std::clamp(m.roughnessTexChannel, 0, 3)) << 14;
-    if (m.normalTexture) {
-        Texture* normalTex = resolveHostTexture(m.normalTexture);
-        if (normalTex && normalTex->is_loaded()) {
-            bool isBC5 = false;
-            if (auto cand = findCompressedTextureCacheCandidate(*normalTex, TextureType::Normal, false)) {
-                if (cand->target == TextureCompressionTarget::BC5) {
-                    isBC5 = true;
-                }
-            }
-            const bool isRG8 = !normalTex->is_hdr; // uncompressed LDR normal maps uploaded as RG8 (2 channels)
-            if (isBC5 || isRG8) {
-                gm.flags |= (1u << 11);
-            }
-        }
-    }
-
-    // Patch BOTH halves of the split record at their own strides.
+    const auto* opacity = resolveHostTexture(m.opacityTexture);
+    VulkanBcMip::setChannelFlags(gm, m_uploadedImages, opacity && opacity->has_alpha);
+    gm.flags |= static_cast<uint32_t>(std::clamp(m.metallicTexChannel, 0, 3)) << 12;
+    gm.flags |= static_cast<uint32_t>(std::clamp(m.roughnessTexChannel, 0, 3)) << 14;
+    // Apply only the changed parts of the split record.
     applyAutomaticViewportCutout(gm, ::render_settings.viewport_automatic_cutout);
-    VulkanRT::VkGpuMaterialCore gmCore{};
-    VulkanRT::VkGpuMaterialExt  gmExt{};
-    VulkanRT::splitGpuMaterial(gm, gmCore, gmExt);
-    const VkDeviceSize coreOffset = (VkDeviceSize)materialIndex * sizeof(VulkanRT::VkGpuMaterialCore);
-    const VkDeviceSize extOffset = (VkDeviceSize)materialIndex * sizeof(VulkanRT::VkGpuMaterialExt);
-    // ★★★ No CPU wait (2026-11-19). The buffers are GPU_ONLY, so uploadBuffer
-    //   went through a staging copy + endSingleTimeCommands TWICE per edit, and
-    //   on the device's single in-order queue that fence only signals after
-    //   EVERY earlier submission: each colour change waited for the frame, the
-    //   wet paint and the simulation in flight (measured ~35 ms per albedo set;
-    //   the preview path patches two backends). It got worse as more GPU work
-    //   moved onto that queue. Now the record goes inline (vkCmdUpdateBuffer,
-    //   160 + 256 bytes, no staging) and the queue orders it:
-    //     before: earlier submissions finish READING the old record (WAR);
-    //     after:  every later stage READS the new one.
-    VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
-    if (cmd != VK_NULL_HANDLE) {
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             0, 0, nullptr, 0, nullptr, 0, nullptr);
-        vkCmdUpdateBuffer(cmd, m_device->m_materialBuffer.buffer, coreOffset, sizeof(gmCore), &gmCore);
-        vkCmdUpdateBuffer(cmd, m_device->m_materialExtBuffer.buffer, extOffset, sizeof(gmExt), &gmExt);
-        VkMemoryBarrier toFrames{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-        toFrames.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        toFrames.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                             0, 1, &toFrames, 0, nullptr, 0, nullptr);
-        m_device->endSingleTimeCommandsAsync(cmd);
-    } else {
-        m_device->uploadBuffer(m_device->m_materialBuffer, &gmCore, sizeof(gmCore), coreOffset);
-        m_device->uploadBuffer(m_device->m_materialExtBuffer, &gmExt, sizeof(gmExt), extOffset);
+    if (!MaterialUpdates::patch(*m_device, &m_cachedGpuMaterials[materialIndex],
+                                &gm, 1, materialIndex, 1)) {
+        rtperf::recordFast("material.slot.reject.patch", 0.0);
+        return false;
     }
     m_cachedGpuMaterials[materialIndex] = gm;
     m_interactiveViewport.dirty = true;
@@ -14665,13 +14384,12 @@ int64_t VulkanBackendAdapter::uploadTexture2D(const void* data, uint32_t width, 
     if (canGenerateMips) {
         const uint32_t fullMips = calcMipLevels(width, height);
         const uint64_t dedicatedVRAM = m_device->getCapabilities().dedicatedVRAM;
-        if (isViewportTextureOwner(sceneTextureOwnerScope())) {
-            // Material Preview must prioritize stable paint/opacity masks. Camera
-            // movement changes implicit LOD; for layered masks that can expose
-            // lower mip levels that do not match the freshly composited base level.
-            // Keep the viewport preview on mip 0 and let render backends use mips.
-            mipLevels = 1;
-        } else if (m_sceneTextureManager && dedicatedVRAM > 0) {
+        // The raster viewport (and the Player) gets the full chain too. It was
+        // held at mip 0 for painted masks, but updateTexture2DInPlace and
+        // updateTexture2DRegion now rebuild the chain from mip 0 after each
+        // stroke. Without mips every distant albedo/normal texel aliased into
+        // single-pixel speckle that only TAA could hide (RoadValley, 2026-12-15).
+        if (m_sceneTextureManager && dedicatedVRAM > 0) {
             const float pressure = static_cast<float>(m_sceneTextureManager->totalResidentTextureBytes())
                                  / static_cast<float>(dedicatedVRAM);
             if (pressure < 0.50f) {
@@ -14698,7 +14416,11 @@ int64_t VulkanBackendAdapter::uploadTexture2D(const void* data, uint32_t width, 
     m_device->uploadBuffer(staging, data, ci.size);
 
     VulkanRT::ImageHandle img;
-    if (mipLevels > 1) {
+    if (!m_inBatchedTextureUpload && MaterialUpdates::PaintUpload::pixels == data &&
+        fmt == VK_FORMAT_R8G8B8A8_UNORM && m_textureStorage &&
+        m_textureStorage->uploadPaintLayer(*m_device, staging, width, height, m_nextTextureID, img)) {
+        mipLevels = img.mipLevels;
+    } else if (mipLevels > 1) {
         // Mip path: create image pre-transitioned to TRANSFER_DST_OPTIMAL for all levels.
         img = m_device->createImage2DWithMips(width, height, mipLevels, fmt);
         if (!img.image) {
@@ -14935,72 +14657,17 @@ int64_t VulkanBackendAdapter::uploadCompressedTexture2D(
     
     if (!m_inBatchedTextureUpload) m_device->waitIdle();
 
-    const uint64_t expectedBytes = estimateImageStorageBytes(width, height, format);
-    if (expectedBytes == 0 || expectedBytes != dataSize) return 0;
-
-    VulkanRT::BufferCreateInfo ci;
-    ci.size = dataSize;
-    ci.usage = VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_SRC;
-    ci.location = VulkanRT::MemoryLocation::CPU_TO_GPU;
-
-    VulkanRT::BufferHandle staging = m_device->createBuffer(ci);
-    if (!staging.buffer) return 0;
-
-    m_device->uploadBuffer(staging, data, dataSize);
-
-    VulkanRT::ImageHandle img = m_device->createImage2D(
-        width, height, format,
-        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
-    if (!img.image) {
-        m_device->destroyBuffer(staging);
+    VulkanRT::BufferHandle staging{};
+    VulkanRT::ImageHandle img{};
+    if (!VulkanBcMip::upload(*m_device, data, dataSize, width, height, format,
+                             m_inBatchedTextureUpload ? m_batchTextureCmd : VK_NULL_HANDLE,
+                             img, staging)) {
         return 0;
     }
 
-    if (m_inBatchedTextureUpload) {
-        m_device->recordCopyBufferToImage(m_batchTextureCmd, staging, img, img.arrayLayer);
-        m_device->transitionImageLayout(m_batchTextureCmd, img.image,
-            VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, img.arrayLayer);
-    } else {
-        m_device->copyBufferToImage(staging, img, img.arrayLayer);
-        VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
-        if (cmd == VK_NULL_HANDLE) {
-            m_device->destroyImage(img);
-            m_device->destroyBuffer(staging);
-            return 0;
-        }
-        m_device->transitionImageLayout(cmd, img.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, img.arrayLayer);
-        m_device->endSingleTimeCommands(cmd);
-    }
-
-    VkSamplerCreateInfo sci{};
-    sci.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    sci.magFilter = VK_FILTER_LINEAR;
-    sci.minFilter = VK_FILTER_LINEAR;
-    sci.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    sci.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    const auto& caps = m_device->getCapabilities();
-    if (caps.supportsSamplerAnisotropy && !isViewportTextureOwner(sceneTextureOwnerScope())) {
-        sci.anisotropyEnable = VK_TRUE;
-        sci.maxAnisotropy = std::clamp(caps.maxSamplerAnisotropy, 1.0f, 8.0f);
-    } else {
-        sci.anisotropyEnable = VK_FALSE;
-        sci.maxAnisotropy = 1.0f;
-    }
-    sci.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
-    sci.unnormalizedCoordinates = VK_FALSE;
-    sci.compareEnable = VK_FALSE;
-    sci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
-    sci.minLod = 0.0f;
-    sci.maxLod = 0.0f;
-
-    VkSampler sampler = VK_NULL_HANDLE;
-    vkCreateSampler(m_device->getDevice(), &sci, nullptr, &sampler);
-    if (sampler) img.sampler = sampler;
-
     int64_t id = m_nextTextureID++;
     m_uploadedImages[id] = img;
-    m_textureUploadBytes += expectedBytes;
+    m_textureUploadBytes += dataSize;
     ++m_textureUploadCount;
     switch (format) {
         case VK_FORMAT_BC4_UNORM_BLOCK: ++m_textureUploadBC4Count; break;
@@ -15243,10 +14910,12 @@ bool VulkanBackendAdapter::updateTexture2DInPlace(int64_t textureID, const void*
     }
     if (img.format != fmt) return false;
 
-    m_device->waitIdle();
-
-    // Staging buffer -> existing VkImage. Same pattern as uploadTexture2D but
-    // without creating a new ImageHandle, sampler, descriptor slot, or id.
+    // Non-blocking, like updateTexture2DRegion (Faz 4A): one command buffer,
+    // queue-ordered barriers, staging retired by fence. The old waitIdle +
+    // three synchronous submits stalled the CPU for the whole in-flight GPU
+    // frame on every call: a 512x256 dynamic texture (oscilloscope, 30 fps)
+    // cost 10.6 ms per upload in the Player (RoadValley 2026-12-15), and it
+    // grew with GPU load (storm clouds +5 ms) because it waited for them.
     VulkanRT::BufferCreateInfo ci;
     ci.size = (uint64_t)width * height * bpp;
     ci.usage = VulkanRT::BufferUsage::STORAGE | VulkanRT::BufferUsage::TRANSFER_SRC;
@@ -15256,41 +14925,60 @@ bool VulkanBackendAdapter::updateTexture2DInPlace(int64_t textureID, const void*
     if (!staging.buffer) return false;
     m_device->uploadBuffer(staging, data, ci.size);
 
-    // Transition SHADER_READ_ONLY_OPTIMAL -> GENERAL for the copy, then back.
-    // copyBufferToImage uses GENERAL layout (see VulkanDevice::copyBufferToImage),
-    // so we match that instead of TRANSFER_DST_OPTIMAL.
-    VkCommandBuffer cmdPre = m_device->beginSingleTimeCommands();
-    if (cmdPre == VK_NULL_HANDLE) {
+    VkCommandBuffer cmd = m_device->beginSingleTimeCommands();
+    if (cmd == VK_NULL_HANDLE) {
         m_device->destroyBuffer(staging);
         return false;
     }
-    m_device->transitionImageLayout(cmdPre, img.image,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, img.arrayLayer);
-    m_device->endSingleTimeCommands(cmdPre);
 
-    m_device->copyBufferToImage(staging, img, img.arrayLayer);
+    const VkPipelineStageFlags shaderStages = m_device->hasHardwareRT()
+        ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT
+        : (VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
 
-    VkCommandBuffer cmdPost = m_device->beginSingleTimeCommands();
-    if (cmdPost == VK_NULL_HANDLE) {
-        m_device->destroyBuffer(staging);
-        return false;
-    }
+    // Frames queued earlier may still sample this image: the barrier's first
+    // scope (every earlier submission on the queue) replaces the waitIdle.
+    VkImageMemoryBarrier toGeneral{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    toGeneral.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    toGeneral.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    toGeneral.srcAccessMask = 0; // write-after-read execution dependency
+    toGeneral.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    toGeneral.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toGeneral.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toGeneral.image = img.image;
+    toGeneral.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, img.arrayLayer, 1};
+    vkCmdPipelineBarrier(cmd, shaderStages, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 0, nullptr, 0, nullptr, 1, &toGeneral);
+
+    VkBufferImageCopy region{};
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.mipLevel = 0;
+    region.imageSubresource.baseArrayLayer = img.arrayLayer;
+    region.imageSubresource.layerCount = 1;
+    region.imageOffset = {0, 0, 0};
+    region.imageExtent = {width, height, 1};
+    vkCmdCopyBufferToImage(cmd, staging.buffer, img.image,
+                           VK_IMAGE_LAYOUT_GENERAL, 1, &region);
+
     if (img.mipLevels > 1) {
-        // Image was created with a mip chain (asset-style upload). Mip 0 just
-        // received the new pixels; mips 1..N still hold whatever they were
-        // last blitted from — typically the canvas's *initial* white fill
-        // when this is a paint texture. Regenerate the chain from mip 0 so
-        // the raster Material Preview viewport doesn't surface that stale
-        // content as soon as the camera moves a step away. Single-mip
-        // images skip this entirely (no behaviour change for them).
-        regenerateMipChainAfterPartialUpdate(cmdPost, img);
+        // Mip 0 just received the new pixels; the upper mips still hold the
+        // previous content (for a paint texture, its initial fill). Rebuild
+        // the whole chain from mip 0.
+        Backend::regenerateMipChainRegion(cmd, img, 0, 0,
+                                          static_cast<int32_t>(width),
+                                          static_cast<int32_t>(height));
     } else {
-        m_device->transitionImageLayout(cmdPost, img.image,
-            VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, img.arrayLayer);
+        VkImageMemoryBarrier toRead = toGeneral;
+        toRead.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+        toRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        toRead.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        toRead.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, shaderStages,
+                             0, 0, nullptr, 0, nullptr, 1, &toRead);
     }
-    m_device->endSingleTimeCommands(cmdPost);
 
-    m_device->destroyBuffer(staging);
+    if (!m_device->endSingleTimeCommandsAsync(cmd, staging)) {
+        return false;
+    }
     // The VkImage / view / sampler are unchanged, so no descriptor rewrite is
     // needed on either the RT pipeline or the material-preview raster pipeline.
     // But the cached raster framebuffer in m_interactiveViewport is now stale —
@@ -15522,6 +15210,48 @@ void VulkanBackendAdapter::endDeviceTextureCopies() {
     m_device->endSingleTimeCommandsAsync(cmd);
 }
 
+namespace {
+// In-place, non-blocking light buffer update (same pattern as
+// updateTexture2DRegion / Faz 4A): staging -> device-local buffer in one
+// command buffer, ordered by barriers against every earlier submission on the
+// queue, staging retired by fence. False when the buffer is too small (the
+// caller re-creates it synchronously) or no command buffer is available.
+bool uploadLightsAsyncImpl(VulkanRT::VulkanDevice& dev, const void* data,
+                           uint64_t bytes, uint32_t count) {
+    if (!dev.m_lightBuffer.buffer || dev.m_lightBuffer.size < bytes || bytes == 0) return false;
+    VulkanRT::BufferCreateInfo ci;
+    ci.size = bytes;
+    ci.usage = VulkanRT::BufferUsage::TRANSFER_SRC;
+    ci.location = VulkanRT::MemoryLocation::CPU_TO_GPU;
+    ci.initialData = data;
+    VulkanRT::BufferHandle staging = dev.createBuffer(ci);
+    if (!staging.buffer) return false;
+    VkCommandBuffer cmd = dev.beginSingleTimeCommands();
+    if (cmd == VK_NULL_HANDLE) {
+        dev.destroyBuffer(staging);
+        return false;
+    }
+    // Earlier frames may still read the lights: write-after-read execution
+    // dependency on everything submitted before.
+    VkMemoryBarrier before{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    before.srcAccessMask = 0;
+    before.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 1, &before, 0, nullptr, 0, nullptr);
+    VkBufferCopy region{};
+    region.size = bytes;
+    vkCmdCopyBuffer(cmd, staging.buffer, dev.m_lightBuffer.buffer, 1, &region);
+    VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    after.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    after.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                         0, 1, &after, 0, nullptr, 0, nullptr);
+    if (!dev.endSingleTimeCommandsAsync(cmd, staging)) return false;
+    dev.m_lightCount = count;
+    return true;
+}
+} // namespace
+
 void VulkanBackendAdapter::setLights(const std::vector<std::shared_ptr<Light>>& lights) {
     if (!m_device || !m_device->isInitialized()) {
         m_cachedLights = lights;
@@ -15529,9 +15259,13 @@ void VulkanBackendAdapter::setLights(const std::vector<std::shared_ptr<Light>>& 
     }
     
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    m_device->waitIdle();
+    // No waitIdle here: the upload below orders itself against in-flight frames
+    // with a barrier and only waits when the buffer has to be re-created. The
+    // waitIdle stalled the CPU for the whole GPU frame on every light change
+    // (Player, muzzle flashes: 7-9 ms per call, longer with storm clouds).
 
     if (lights.empty()) {
+        m_device->waitIdle();  // rare: clear path keeps the old behaviour
         // Upload zero-sized light buffer / set light count to 0 to clear GPU lights
         VK_INFO() << "[VulkanBackendAdapter] Clearing GPU lights (no lights in scene)" << std::endl;
         m_device->updateLightBuffer(nullptr, 0, 0);
@@ -15624,10 +15358,17 @@ void VulkanBackendAdapter::setLights(const std::vector<std::shared_ptr<Light>>& 
     m_cachedLights = lights;
 
     if (!gpuLights.empty()) {
-        // Upload packed lights to GPU
-        m_device->updateLightBuffer(gpuLights.data(), gpuLights.size() * sizeof(::VulkanRT::VkGpuLight), (uint32_t)gpuLights.size());
+        const uint64_t bytes = gpuLights.size() * sizeof(::VulkanRT::VkGpuLight);
+        if (!uploadLightsAsyncImpl(*m_device, gpuLights.data(), bytes,
+                                   static_cast<uint32_t>(gpuLights.size()))) {
+            // Growth (re-created buffer + descriptor rewrite) or no command
+            // buffer: the old synchronous path, behind a full idle.
+            m_device->waitIdle();
+            m_device->updateLightBuffer(gpuLights.data(), bytes, (uint32_t)gpuLights.size());
+        }
         resetAccumulation();
     } else {
+        m_device->waitIdle();
         // ★★★ Burasi eskiden BOSTU. Sahnedeki butun isiklar silindiginde (ya da
         //   hepsi gizlendiginde) m_lightCount ESKI degerinde kaliyordu ve
         //   sahne SILINMIS isiklarla aydinlatilmaya devam ediyordu. Kimse bunu
@@ -17952,7 +17693,7 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
     } else if (m_interactiveViewport.materialPreviewPipeline == VK_NULL_HANDLE &&
         m_interactiveViewport.renderPass != VK_NULL_HANDLE) {
         const std::string mpVertPath = shaderDir + "/material_preview.spv";
-        const std::string mpFragPath = shaderDir + "/material_preview_frag.spv";
+        const std::string mpFragPath = shaderDir + Backend::MaterialTextureBinding::shaderName(*m_device, "/material_preview_frag.spv");
         if (std::filesystem::exists(mpVertPath) && std::filesystem::exists(mpFragPath)) {
             std::vector<uint32_t> mpVertSPV = loadSPV(mpVertPath);
             std::vector<uint32_t> mpFragSPV = loadSPV(mpFragPath);
@@ -17973,15 +17714,15 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                 if (mpVertModule && mpFragModule) {
                     VkPhysicalDeviceProperties mpDevProps{};
                     vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(), &mpDevProps);
-                    VkDescriptorSetLayoutBinding mpDslBindings[30]{};
+                    VkDescriptorSetLayoutBinding mpDslBindings[32]{};
                     mpDslBindings[0].binding = 0;
                     mpDslBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
                     mpDslBindings[0].descriptorCount = 1;
                     mpDslBindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-                    // Binding 1: 32 material texture pages; 29: slot->ref table
+                    // Binding 1: material texture pages; 29: slot->ref table
                     // (VulkanMaterialTextureBinding.h, same ABI as VulkanViewportBackend).
                     mpDslBindings[1] = Backend::MaterialTextureBinding::pagesBinding(
-                        1, VK_SHADER_STAGE_FRAGMENT_BIT);
+                        *m_device, 1, VK_SHADER_STAGE_FRAGMENT_BIT);
                     mpDslBindings[2].binding = 2;
                     mpDslBindings[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
                     mpDslBindings[2].descriptorCount = 2;
@@ -18082,12 +17823,21 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                         VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
                     mpDslBindings[29] = Backend::MaterialTextureBinding::refTableBinding(
                         29, VK_SHADER_STAGE_FRAGMENT_BIT);
+                    // 30/31: hierarchical foliage wind, read by the VERTEX stage
+                    // (foliage_wind.glsl): plant spring state + baked pivot tables,
+                    // both owned by RasterGpuCull (ensureFoliageWindDescriptors).
+                    for (uint32_t binding = 30; binding <= 31; ++binding) {
+                        mpDslBindings[binding].binding = binding;
+                        mpDslBindings[binding].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                        mpDslBindings[binding].descriptorCount = 1;
+                        mpDslBindings[binding].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+                    }
                     const uint32_t mpFit = rayFusionMaterialTextureCapacity(
-                        mpDevProps.limits, mpDslBindings, 30,
-                        Backend::MaterialTextureBinding::kPageCount);
+                        mpDevProps.limits, mpDslBindings, 32,
+                        mpDslBindings[1].descriptorCount);
                     const uint32_t mpTextureArrayLen =
-                        (mpFit >= Backend::MaterialTextureBinding::kPageCount)
-                            ? Backend::MaterialTextureBinding::kPageCount : 0u;
+                        (mpFit >= mpDslBindings[1].descriptorCount)
+                            ? mpDslBindings[1].descriptorCount : 0u;
                     m_interactiveViewport.materialPreviewTextureArrayLen = mpTextureArrayLen;
 
                     // Guard: check device push-constant limit before touching descriptor/pipeline layout.
@@ -18104,17 +17854,17 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
 
                     VkDescriptorSetLayoutCreateInfo mpDslci{};
                     mpDslci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-                    mpDslci.bindingCount = 30;
+                    mpDslci.bindingCount = 32;
                     mpDslci.pBindings = mpDslBindings;
                     // Binding 1 (pages) is always fully written; only 25-27 keep the
                     // optional partially-bound flag (this path requires indexing anyway).
-                    VkDescriptorBindingFlags mpBindingFlags[30] = {};
+                    VkDescriptorBindingFlags mpBindingFlags[32] = {};
                     mpBindingFlags[25] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
                     mpBindingFlags[26] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
                     mpBindingFlags[27] = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
                     VkDescriptorSetLayoutBindingFlagsCreateInfo mpBindingFlagsCI{};
                     mpBindingFlagsCI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
-                    mpBindingFlagsCI.bindingCount = 30;
+                    mpBindingFlagsCI.bindingCount = 32;
                     mpBindingFlagsCI.pBindingFlags = mpBindingFlags;
                     mpDslci.pNext = &mpBindingFlagsCI;
                     if (mpPushOk && mpTextureArrayLen > 0) {
@@ -18129,8 +17879,8 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                     // + 5 (sahne isiklari) + 6 (onizleme sahne globalleri)
                     // + 7 (shadow records) + 16 (material graph program)
                     // + 20 (volume table) + 21/22 (RayFusion probe alani + izgara)
-                    mpPoolSizes[0].descriptorCount = 14;   // + slot->ref table (29)
-                    mpPoolSizes[1] = Backend::MaterialTextureBinding::pagesPoolSize(14u);
+                    mpPoolSizes[0].descriptorCount = 16;   // + slot->ref table (29) + foliage wind (30, 31)
+                    mpPoolSizes[1] = Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 14u);
                     mpPoolSizes[2].type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
                     mpPoolSizes[2].descriptorCount = 1;
                     mpPoolSizes[3] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1};
@@ -18280,6 +18030,7 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                         mpDsai.pSetLayouts = &m_interactiveViewport.materialPreviewDescLayout;
                         vkAllocateDescriptorSets(vkDevice, &mpDsai, &m_interactiveViewport.materialPreviewDescSet);
                         updateMaterialPreviewProgramBinding();
+                        ensureFoliageWindDescriptors(true, true);
 
                         if (m_device->m_materialBuffer.buffer && m_interactiveViewport.materialPreviewDescSet) {
                             VkDescriptorBufferInfo matBufInfo{};
@@ -18332,7 +18083,7 @@ bool VulkanBackendAdapter::ensureInteractiveViewportResourcesImpl(const std::str
                                     m_interactiveViewport.matcapImage = it->second;
                                 }
                             }
-                            // Binding 1 (32 pages) + 29 (slot->ref table) from the
+                            // Binding 1 (pages) + 29 (slot->ref table) from the
                             // shared texture storage (same as VulkanViewportBackend).
                             if (!Backend::MaterialTextureBinding::writeAll(
                                     *m_device, m_textureStorage,

@@ -2,12 +2,12 @@
 
 // Single home of the VIEWPORT backend's material-texture descriptor ABI.
 // Every viewport pass that samples material textures declares:
-//   - a binding of 32 COMBINED_IMAGE_SAMPLER descriptors, one sampler2DArray
-//     page each (shaders: materialTexturePages[32], MATERIAL_TEXTURE_BINDING);
+//   - a binding of 32 or 64 COMBINED_IMAGE_SAMPLER descriptors, one sampler2DArray
+//     page each (shaders: materialTexturePages, MATERIAL_TEXTURE_BINDING);
 //   - a STORAGE_BUFFER slot->ref table (shaders: MATERIAL_TEXTURE_REF_BINDING)
 //     that maps the RT material slot id stored in the shared material buffer to
 //     a packed (page << 16 | layer) reference.
-// No descriptor indexing: all 32 descriptors are always written (dummy page for
+// No descriptor indexing: all selected descriptors are always written (dummy page for
 // unused ones) and shaders select a page with a constant-index switch.
 // The RT render backend (VulkanBackend.cpp, binding 6) stays bindless and is
 // intentionally NOT routed through here. Shader side: material_texture_arrays.glsl.
@@ -17,27 +17,33 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <string>
 
 namespace VulkanRT { class VulkanDevice; }
 namespace Backend::MaterialTextureStorage { class Storage; }
 
 namespace Backend::MaterialTextureBinding {
 
-constexpr uint32_t kPageCount = 32;
+constexpr uint32_t kPortablePages = 32;
+constexpr uint32_t kWidePages = 64;
+uint32_t pageCount(const VulkanRT::VulkanDevice& device);
+std::string shaderName(const VulkanRT::VulkanDevice& device, std::string name);
 
 // Core features of the RayFusion device query (independentBlend etc. are
 // checked by the caller). The texture ABI itself needs no optional feature.
 void queryCoreFeatures(VkPhysicalDevice device, VkPhysicalDeviceFeatures& core);
 
-VkDescriptorSetLayoutBinding pagesBinding(uint32_t binding, VkShaderStageFlags stages);
+VkDescriptorSetLayoutBinding pagesBinding(const VulkanRT::VulkanDevice& device,
+                                          uint32_t binding, VkShaderStageFlags stages);
 VkDescriptorSetLayoutBinding refTableBinding(uint32_t binding, VkShaderStageFlags stages);
 
-// Combined-sampler pool contribution: the 32 pages plus `extraSamplers` others.
+// Combined-sampler pool contribution: the selected pages plus `extraSamplers` others.
 // The ref table adds one STORAGE_BUFFER descriptor to the caller's buffer count.
-VkDescriptorPoolSize pagesPoolSize(uint32_t extraSamplers);
+VkDescriptorPoolSize pagesPoolSize(const VulkanRT::VulkanDevice& device, uint32_t extraSamplers);
 
 struct Descriptors {
-    std::array<VkDescriptorImageInfo, kPageCount> pages{};
+    std::array<VkDescriptorImageInfo, kWidePages> pages{};
+    uint32_t count = 0;
     VkDescriptorBufferInfo refTable{};
 };
 

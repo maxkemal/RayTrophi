@@ -1,4 +1,4 @@
-﻿#include "AnimationNodes.h"
+#include "AnimationNodes.h"
 #include "Animation/GraphRestDefaults.h"
 #include "Animation/RootMotionUnroll.h"
 #include "globals.h"
@@ -322,7 +322,7 @@ namespace AnimationGraph {
             if (g_uiClipsRef) {
                 for(auto& c : *g_uiClipsRef) {
                     if(c && c->name == clipName && c->duration > 0) {
-                        float duration = c->duration / (c->ticksPerSecond > 0 ? c->ticksPerSecond : 24.0f);
+                        float duration = static_cast<float>(c->duration / (c->ticksPerSecond > 0 ? c->ticksPerSecond : 24.0));
                         normTime = (duration > 0) ? (currentTime / duration) : 0.0f;
                         if (loop) normTime = fmodf(normTime, 1.0f);
                         else normTime = std::clamp(normTime, 0.0f, 1.0f);
@@ -868,7 +868,7 @@ namespace AnimationGraph {
                         }
                     }
                     // Fallback to input-order lookup for older graphs.
-                    return getInputPose(i, ctx);
+                    return getInputPose(static_cast<int>(i), ctx);
                 }
             }
             return PoseData{};

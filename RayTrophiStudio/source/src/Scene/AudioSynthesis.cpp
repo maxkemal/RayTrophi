@@ -45,7 +45,9 @@ void word(std::ofstream& stream, std::uint32_t value, unsigned bytes) {
         stream.put(static_cast<char>((value >> (index * 8)) & 255));
     }
 }
-enum class Voice { Tone, Wind, Metal, Wood, Balloon, Latch, Chime, PulseTransient, Weather, Step };
+enum class Voice {
+    Tone, Wind, Metal, Wood, Balloon, Latch, Chime, PulseTransient, Weather, Step, Breath
+};
 
 struct Preset {
     const char* id;
@@ -61,6 +63,7 @@ struct Preset {
 constexpr Preset presets[] = {
     {"tone", "Tone", Voice::Tone, 2, 440, .8, 1},
     {"wind", "Wind texture", Voice::Wind, 2, 220, .8, 1},
+    {"breath", "Soft exhale", Voice::Breath, .90, 540, .48, .48},
     {"metal", "Metal impact", Voice::Metal, 2, 330, .8, .8},
     {"wood", "Wood impact", Voice::Wood, 2, 180, .15, .15},
     {"balloon_pop", "Balloon pop", Voice::Balloon, .18, 185, .045, .045},
@@ -153,6 +156,7 @@ AudioPcm render(const Recipe& recipe, double* rms = nullptr) {
     const double body = .55 + .14 * nextNoise(variation);
     const double alpha = 1 - std::exp(-2 * pi * (80 + recipe.brightness * 6000) / rate);
     double filtered = 0, peak = 0;
+    double breathLow = 0, breathHigh = 0, breathSoft = 0;
     weather::Generator generator;
     step::Generator foot;
     if (const auto* spec = weather::find(recipe.preset.id)) {
@@ -177,6 +181,20 @@ AudioPcm render(const Recipe& recipe, double* rms = nullptr) {
         case Voice::Tone:
             value = std::sin(2 * pi * recipe.frequency * time);
             break;
+        case Voice::Breath: {
+            // Short unvoiced air release. Avoid the slow, regular throbbing of a snore.
+            const double u = time / recipe.duration;
+            const double center = recipe.frequency * detune * (1.82 - .28 * u);
+            const double smooth = (std::min)(.31, 1 - std::exp(-2 * pi * center / rate));
+            breathLow += smooth * .73 * (noise - breathLow);
+            breathHigh += smooth * (2.1 + recipe.brightness) * (noise - breathHigh);
+            breathSoft += smooth * 1.6 * (breathHigh - breathLow - breathSoft);
+            const double attackAir = 1. - std::exp(-u * (18. + 12. * body));
+            const double tail = (1. - u) * (1. - u);
+            const double airy = .78 * breathSoft + .22 * (breathHigh - breathLow);
+            value = airy * attackAir * tail * std::exp(-time / (recipe.decay * timing));
+            break;
+        }
         case Voice::Wind:
             value = filtered * (.7 + .3 * std::sin(2 * pi * .7 * time + recipe.seed * .01));
             break;

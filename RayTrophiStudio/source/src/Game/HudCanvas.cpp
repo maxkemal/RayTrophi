@@ -1,4 +1,5 @@
 #include "Game/HudCanvas.h"
+#include "Game/HudMenuDefaults.h"
 #include "Core/PlayerCharacterController.h"
 #include "Game/GameBlackboard.h"
 #include "Game/GameComponents.h"
@@ -23,13 +24,17 @@ constexpr size_t kMaxHudWidgets = 128;
 constexpr size_t kMaxActiveToasts = 8;
 
 bool isMenuPage(std::string_view page) {
-  return page == "main" || page == "pause" || page == "settings";
+  return page == "main" || page == "pause" || page == "settings" ||
+         page == "lost";
 }
 
 bool isMenuAction(std::string_view action) {
   return action == "start" || action == "resume" || action == "pause" ||
          action == "continue" || action == "settings" || action == "back" ||
-         action == "toggle_hud";
+         action == "toggle_hud" || action == "restart" || action == "stop" ||
+         action == "respawn_checkpoint" || action == "select_game" ||
+         action == "open_display" || action == "open_atmosphere" ||
+         action == "quit";
 }
 
 bool isValidWidgetType(std::string_view t) {
@@ -1525,67 +1530,28 @@ std::array<float, 4> HudCanvas::safeRect(float width, float height,
 }
 
 nlohmann::json HudCanvas::playerMenuTemplate() {
-  using json = nlohmann::json;
-  auto widgets = json::array();
-  const auto add = [&widgets](const char *id, const char *page,
-                              const char *text, float y,
-                              const char *action = nullptr) {
-    json widget{{"id", id},
-                {"type", action ? "button" : "text"},
-                {"menu_page", page},
-                {"safe_area", true},
-                {"anchor", "center"},
-                {"offset", {0.0f, y}},
-                {"size", {240.0f, 44.0f}},
-                {"text", text},
-                {"text_align", "center"}};
-    if (action) {
-      widget["event_type"] = "hud.menu";
-      widget["event_target"] = action;
-    } else {
-      widget["font_scale"] = 1.25;
-    }
-    widgets.push_back(std::move(widget));
-  };
-  add("menu_main_title", "main", "Main menu", -56.0f);
-  add("menu_continue", "main", "Continue", 0.0f, "continue");
-  add("menu_start", "main", "Play", 56.0f, "start");
-  add("menu_main_settings", "main", "Settings", 112.0f, "settings");
-  add("menu_pause_title", "pause", "Paused", -56.0f);
-  add("menu_resume", "pause", "Resume", 0.0f, "resume");
-  add("menu_pause_settings", "pause", "Settings", 56.0f, "settings");
-  add("menu_settings_title", "settings", "Settings", -56.0f);
-  add("menu_toggle_hud", "settings", "Toggle gameplay HUD", 0.0f, "toggle_hud");
-  add("menu_back", "settings", "Back", 56.0f, "back");
-  widgets.push_back(json{{"id", "menu_pause"},
-                         {"type", "button"},
-                         {"text", "Pause"},
-                         {"safe_area", true},
-                         {"anchor", "top_right"},
-                         {"offset", {0.0f, 0.0f}},
-                         {"size", {100.0f, 40.0f}},
-                         {"text_align", "center"},
-                         {"event_type", "hud.menu"},
-                         {"event_target", "pause"}});
-  return widgets;
+  return buildDefaultPlayerMenuTemplate();
 }
 
 void HudCanvas::updateMenuPages() {
   const bool had_main = has_main_;
-  const bool had_menu = has_main_ || has_pause_ || has_settings_;
+  const bool had_menu = has_main_ || has_pause_ || has_settings_ || has_lost_;
   has_main_ = false;
   has_pause_ = false;
   has_settings_ = false;
+  has_lost_ = false;
   for (const auto &widget : widgets_) {
     has_main_ |= widget.menu_page == "main";
     has_pause_ |= widget.menu_page == "pause";
     has_settings_ |= widget.menu_page == "settings";
+    has_lost_ |= widget.menu_page == "lost";
   }
   menu_buttons_.clear();
-  if ((had_menu && !has_main_ && !has_pause_ && !has_settings_) ||
+  if ((had_menu && !has_main_ && !has_pause_ && !has_settings_ && !has_lost_) ||
       (!had_main && has_main_) || (menu_page_ == "main" && !has_main_) ||
       (menu_page_ == "pause" && !has_pause_) ||
-      (menu_page_ == "settings" && !has_settings_)) {
+      (menu_page_ == "settings" && !has_settings_) ||
+      (menu_page_ == "lost" && !has_lost_)) {
     resetMenu();
   }
 }
@@ -1605,6 +1571,23 @@ void HudCanvas::closeMenu() {
   menu_focus_ = 0;
   menu_buttons_.clear();
   ++revision_;
+}
+
+bool HudCanvas::openMenuPage(std::string_view page) {
+  if ((page == "main" && !has_main_) || (page == "pause" && !has_pause_) ||
+      (page == "settings" && !has_settings_) ||
+      (page == "lost" && !has_lost_)) {
+    return false;
+  }
+  if (!page.empty() && !isMenuPage(page)) {
+    return false;
+  }
+  menu_page_.assign(page.begin(), page.end());
+  settings_origin_.clear();
+  menu_focus_ = 0;
+  menu_buttons_.clear();
+  ++revision_;
+  return true;
 }
 
 bool HudCanvas::widgetVisible(const HudWidget &widget, std::string_view page,
@@ -1636,6 +1619,7 @@ bool HudCanvas::menuAction(std::string_view action, std::string &error) {
   const bool at_main = menu_page_ == "main";
   const bool at_pause = menu_page_ == "pause";
   const bool at_settings = menu_page_ == "settings";
+  const bool at_lost = menu_page_ == "lost";
   if (action == "start" && at_main) {
     closeMenu();
     Event event;
@@ -1670,10 +1654,33 @@ bool HudCanvas::menuAction(std::string_view action, std::string &error) {
     show_gameplay_hud_ = !show_gameplay_hud_;
     ++revision_;
     return true;
+  } else if (action == "restart" && (at_pause || at_main || at_lost)) {
+    if (!executeHudMenuRuntimeAction(action, error)) {
+      return false;
+    }
+    closeMenu();
+  } else if (action == "respawn_checkpoint" && (at_lost || at_pause)) {
+    if (!executeHudMenuRuntimeAction(action, error)) {
+      return false;
+    }
+    closeMenu();
+  } else if (action == "stop" && (at_pause || at_lost || menu_page_.empty())) {
+    if (!executeHudMenuRuntimeAction(action, error)) {
+      return false;
+    }
+    menu_page_ = has_main_ ? "main" : (has_pause_ ? "pause" : "");
+    settings_origin_.clear();
+  } else if ((action == "select_game" || action == "open_display" ||
+              action == "open_atmosphere" || action == "quit") &&
+             (at_main || at_pause || at_settings || at_lost)) {
+    if (!executeHudMenuRuntimeAction(action, error)) {
+      return false;
+    }
   } else {
     error = "HUD menu action unavailable on the current page";
     return false;
   }
+  syncHudMenuRuntimeState(menu_page_, action);
   menu_focus_ = 0;
   menu_buttons_.clear();
   ++revision_;
@@ -1681,7 +1688,7 @@ bool HudCanvas::menuAction(std::string_view action, std::string &error) {
 }
 
 bool HudCanvas::routeMenuInput(const SDL_Event &event, bool blocked) {
-  if (blocked || (!has_main_ && !has_pause_ && !has_settings_)) {
+  if (blocked || (!has_main_ && !has_pause_ && !has_settings_ && !has_lost_)) {
     return false;
   }
   std::string error;
@@ -1690,7 +1697,7 @@ bool HudCanvas::routeMenuInput(const SDL_Event &event, bool blocked) {
   const bool pad = event.type == SDL_CONTROLLERBUTTONDOWN;
   const int button = pad ? event.cbutton.button : -1;
   if (scancode == SDL_SCANCODE_ESCAPE || scancode == SDL_SCANCODE_AC_BACK ||
-      button == SDL_CONTROLLER_BUTTON_B) {
+      button == SDL_CONTROLLER_BUTTON_B || button == SDL_CONTROLLER_BUTTON_START) {
     if (menu_page_.empty()) {
       return menuAction("pause", error);
     }

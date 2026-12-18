@@ -20,6 +20,14 @@ class ProjectHost {
 public:
     virtual ~ProjectHost() = default;
     virtual rtapi::Result openProject(const std::string& path) = 0;
+    virtual rtapi::Result beginOpenProjectAsync(const std::string& path) {
+        return openProject(path);
+    }
+    virtual bool pollAsyncOpenProject(rtapi::Result* finished_result) {
+        (void)finished_result;
+        return false;
+    }
+    virtual bool asyncOpenInFlight() const { return false; }
     virtual nlohmann::json status() const = 0;
 };
 
@@ -27,6 +35,13 @@ void bindProjectHost(UIContext& context, ProjectHost& host);
 void unbindProjectHost(ProjectHost& host);
 std::optional<rtapi::Result> tryOpenRuntimeProject(UIContext& context,
                                                 const std::string& path);
+std::optional<rtapi::Result> tryBeginAsyncRuntimeProject(UIContext& context,
+                                                         const std::string& path);
+std::optional<rtapi::Result> tryBeginAsyncRuntimeProject(const std::string& path);
+bool pollAsyncRuntimeProject(UIContext& context, rtapi::Result* finished_result = nullptr);
+bool pollAsyncRuntimeProject(rtapi::Result* finished_result = nullptr);
+bool asyncRuntimeProjectInFlight(UIContext& context);
+bool asyncRuntimeProjectInFlight();
 nlohmann::json runtimeStatus(UIContext& context);
 
 // Executable-owned display surface (window mode, render resolution, frame

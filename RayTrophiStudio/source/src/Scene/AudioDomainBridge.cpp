@@ -159,7 +159,9 @@ void tickDomainAudioInputs(UIContext& ctx) {
         return;
     }
     syncDomainAudioTelemetry(ctx);
-    const auto data = ctx.scene.audio->snapshot();
+    // Read in place: only the watched set below is taken from it, before any
+    // signal_set call. A snapshot() copy here ran every tick.
+    const auto& data = ctx.scene.audio->document();
     if (!data.at("telemetry").at("enabled").get<bool>()) {
         for (const auto& entry : versions) {
             ctx.scene.audio->invalidateSignal(entry.first);

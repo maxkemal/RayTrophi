@@ -777,7 +777,7 @@ inline void drawNodePropertiesPanel(UIContext& ctx,
                         for (const auto& [name, _] : graph->evalContext.triggerParams) availableParams.push_back(name.c_str());
                         availableParams.push_back("(Type Manual)"); // Fallback option
                         
-                        int currentParamIdx = availableParams.size() - 1; // Default to Type Manual
+                        int currentParamIdx = static_cast<int>(availableParams.size()) - 1; // Default to Type Manual
                         for (int i = 0; i < (int)availableParams.size() - 1; ++i) {
                             if (trans.parameterName == availableParams[i]) {
                                 currentParamIdx = i;
@@ -785,7 +785,7 @@ inline void drawNodePropertiesPanel(UIContext& ctx,
                             }
                         }
 
-                        if (ImGui::Combo("Condition Param", &currentParamIdx, availableParams.data(), availableParams.size())) {
+                        if (ImGui::Combo("Condition Param", &currentParamIdx, availableParams.data(), static_cast<int>(availableParams.size()))) {
                             if (currentParamIdx < (int)availableParams.size() - 1) {
                                 trans.parameterName = availableParams[currentParamIdx];
                             }
@@ -855,8 +855,8 @@ inline void drawNodePropertiesPanel(UIContext& ctx,
                     fromStateIdx = std::clamp(fromStateIdx, 0, (int)stateNames.size() - 1);
                     toStateIdx = std::clamp(toStateIdx, 0, (int)stateNames.size() - 1);
 
-                    ImGui::Combo("From State", &fromStateIdx, stateNames.data(), stateNames.size());
-                    ImGui::Combo("To State", &toStateIdx, stateNames.data(), stateNames.size());
+                    ImGui::Combo("From State", &fromStateIdx, stateNames.data(), static_cast<int>(stateNames.size()));
+                    ImGui::Combo("To State", &toStateIdx, stateNames.data(), static_cast<int>(stateNames.size()));
                     
                     if (ImGui::Button("Add Transition") && fromStateIdx != toStateIdx) {
                         AnimationGraph::StateMachineNode::Transition newTrans;

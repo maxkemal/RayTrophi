@@ -132,6 +132,15 @@ void main() {
                 // the same history rejection as a fast camera pan.
                 float moving = smoothstep(0.025, 0.5, motion);
                 if (drifting) clipW = max(clipW, 0.1);
+                // An interleaved sample can be an isolated bright shaft.
+                // Retain plausible reprojected detail, but reject history
+                // outside the distribution of the current neighbourhood.
+                vec4 error = abs(hist - m1) / (sigma + vec4(0.002, 0.002, 0.002, 0.015));
+                float mismatch = max(max(error.x, error.y), max(error.z, error.w));
+                float trust = N > 1 ? moving * (1.0 - smoothstep(1.8, 3.25, mismatch)) : 0.0;
+                vec4 jump = abs(cur - hist) / (sigma + vec4(0.004, 0.004, 0.004, 0.025));
+                trust *= smoothstep(0.65, 1.75, max(max(jump.x, jump.y), max(jump.z, jump.w)));
+                clipW *= 1.0 - 0.5 * trust;
                 hist = mix(hist, clamp(hist, lo, hi), clipW);
                 if (fresh) {
                     float a = mix(0.06, 0.15, clamp(motion / 4.0, 0.0, 1.0));
@@ -142,6 +151,7 @@ void main() {
                     // frames: give that sample the weight of the N^2 it
                     // stands for. Static keeps the slow, noise-free blend.
                     a = 1.0 - pow(1.0 - a, mix(1.0, float(N * N), moving));
+                    a = mix(a, min(a, 0.28), trust);
                     outv = mix(hist, cur, a);
                 } else {
                     // Between refreshes an evolving shape drifts away from
@@ -153,6 +163,7 @@ void main() {
                     // range and does not move.
                     outv = drifting ? mix(hist, cur, mix(0.02, 0.05, moving))
                                     : mix(hist, clamp(hist, lo, hi), 0.25);
+                    outv = mix(outv, hist, 0.4 * trust);
                 }
             }
         }

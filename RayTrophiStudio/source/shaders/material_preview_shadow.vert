@@ -1,5 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
+#define RT_FOLIAGE_WIND_VERTEX 1
 #include "foliage_wind.glsl"
 
 layout(location = 0) in vec3 inPosition;
@@ -57,8 +58,22 @@ void main() {
     vec4 modelCol3 = inModelCol3;
     float packedWind = modelCol3.w;
     modelCol3.w = 1.0;
+#ifndef RT_DEPTH_PREPASS
+    // Direct shadow draws from the global instance buffer (sun cascade
+    // Ranges): its matrices carry no wind payload, raster_cull.comp packs it
+    // into the compacted copy only. materialMeta.z = LOD level + 1 then, and
+    // the payload is rebuilt from the global slot, which is what the cull
+    // packs too (src * 4 + level). Grass (no plant) is left unswayed.
+    uint existingPayload;
+    if (pc.materialMeta.z != 0u && !unpackHierWind(packedWind, existingPayload)) {
+        packedWind = packHierWind(uint(gl_InstanceIndex) * 4u + (pc.materialMeta.z - 1u));
+    }
+#endif
     mat4 model = mat4(modelCol0, modelCol1, modelCol2, modelCol3);
-    vec3 windPos = applyFoliageWind(inPosition, modelCol3.xyz, packedWind);
+    vec3 hierNormal = vec3(0.0, 1.0, 0.0);  // unused: position path only
+    vec3 windPos = applyFoliageHier(applyFoliageWind(inPosition, packedWind),
+                                    uint(gl_VertexIndex), mat3(model), packedWind, false,
+                                    hierNormal);
     vec4 worldPos = model * vec4(windPos, 1.0);
     gl_Position = pc.viewProj * worldPos;
     if (RT_HIDE_FLAG > 0.5) {

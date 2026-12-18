@@ -1,4 +1,5 @@
 #include "RigidBodySystem.h"
+#include "FractureFooting.h"
 
 #include "RigidConstraintSet.h"
 #include "JoltWorld.h"  // pure RT-typed wrapper (no Jolt headers leak in here)
@@ -297,7 +298,7 @@ void RigidBodySystem::ensureBodyCreated(RigidBodyObject& rb) {
         rb.handle = JoltIntegration::kInvalidBody;
     }
 
-    rb.handle = world_->createBody(desc);
+    rb.handle = world_->createBody(desc, rb.broken && smallFracturePiece(rb));
     rb.created = (rb.handle != JoltIntegration::kInvalidBody);
     if (rb.created) {
         // B0 = the body's actual world pose right after creation (matches what we

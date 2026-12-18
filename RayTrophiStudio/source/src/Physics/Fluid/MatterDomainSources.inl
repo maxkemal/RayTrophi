@@ -839,7 +839,11 @@ void ParticleSimulationSystem::injectFlowSourcesIntoGridDomains(
             Fluid::holdGasInventory(state, exception.what());
             continue;
         }
+#if defined(_MSC_VER) && !defined(__clang__)
+        #pragma omp parallel for schedule(static)
+#else
         #pragma omp parallel for collapse(2) schedule(static)
+#endif
         for (int z = min_z; z <= max_z; ++z) {
             for (int y = min_y; y <= max_y; ++y) {
                 for (int x = min_x; x <= max_x; ++x) {
@@ -887,7 +891,11 @@ void ParticleSimulationSystem::injectFlowSourcesIntoGridDomains(
             // Each loop owns one MAC face. This avoids the old cell-parallel
             // overlapping writes and relaxes toward an inflow velocity instead
             // of adding kinetic energy forever.
+#if defined(_MSC_VER) && !defined(__clang__)
+            #pragma omp parallel for schedule(static)
+#else
             #pragma omp parallel for collapse(2) schedule(static)
+#endif
             for (int z = min_z; z <= max_z; ++z)
                 for (int y = min_y; y <= max_y; ++y)
                     for (int x = min_x; x <= std::min(grid.nx, max_x + 1); ++x) {
@@ -900,7 +908,11 @@ void ParticleSimulationSystem::injectFlowSourcesIntoGridDomains(
                         float& value = grid.velXAt(x, y, z);
                         value += (resolved.velocity.x - value) * blend;
                     }
+#if defined(_MSC_VER) && !defined(__clang__)
+            #pragma omp parallel for schedule(static)
+#else
             #pragma omp parallel for collapse(2) schedule(static)
+#endif
             for (int z = min_z; z <= max_z; ++z)
                 for (int y = min_y; y <= std::min(grid.ny, max_y + 1); ++y)
                     for (int x = min_x; x <= max_x; ++x) {
@@ -913,7 +925,11 @@ void ParticleSimulationSystem::injectFlowSourcesIntoGridDomains(
                         float& value = grid.velYAt(x, y, z);
                         value += (resolved.velocity.y - value) * blend;
                     }
+#if defined(_MSC_VER) && !defined(__clang__)
+            #pragma omp parallel for schedule(static)
+#else
             #pragma omp parallel for collapse(2) schedule(static)
+#endif
             for (int z = min_z; z <= std::min(grid.nz, max_z + 1); ++z)
                 for (int y = min_y; y <= max_y; ++y)
                     for (int x = min_x; x <= max_x; ++x) {

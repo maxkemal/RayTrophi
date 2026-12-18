@@ -262,3 +262,42 @@ local_assets/
 /scripts/test/test_son_sinyal_sector.py
 /scripts/test/rt_player_foliage_shadow_ab.py
 /docs/dev/player_perf_1212*.json
+
+# Local-only vegetation tree models (2026-12-15): keep locally, never commit or delete.
+/RayTrophiStudio/assets/vegetation/trees/*
+!/RayTrophiStudio/assets/vegetation/trees/.gitkeep
+
+# Private game content, scene-dependent probes and local performance data.
+/RayTrophiStudio/assets/audio/son_sinyal/
+/scripts/son_sinyal/
+/scripts/test/*roadvalley*.py
+/docs/dev/ROADVALLEY_*.csv
+/docs/dev/ROADVALLEY_*.json
+/docs/dev/roadvalley_*.patch
+/scripts/test/check_impact_pool_api.py
+/scripts/test/check_npc_duty.py
+/scripts/test/check_resident_materials.py
+/scripts/test/test_player_reload_lifecycle.py
+/scripts/test/test_texture_bc_mip.py
+/scripts/test/test_vfx_cache_transition.py
+# Disposable f12-copy fixtures and tests importing the scene-bound client.
+/scripts/test/bake_plasma_dem.py
+/scripts/test/bake_plasma_gas.py
+/scripts/test/bench_plasma.py
+/scripts/test/bench_portal_light.py
+/scripts/test/bench_vfx_instances.py
+/scripts/test/bench_vfx_player.py
+/scripts/test/bench_vfx_solver_paths.py
+/scripts/test/stress_plasma.py
+/scripts/test/test_dem_static_cache_ipc.py
+/scripts/test/test_dem_timeline_ipc.py
+/scripts/test/test_rtvfx005.py
+/scripts/test/test_vfx_plasma.py
+/scripts/test/test_vfx_portal.py
+
+# Locally imported vegetation and the generated Direct3D shader binary.
+/RayTrophiStudio/assets/vegetation/bushes/*
+/RayTrophiStudio/assets/vegetation/flowers/*
+/RayTrophiStudio/assets/vegetation/grass/*
+!/RayTrophiStudio/assets/vegetation/*/.gitkeep
+/RayTrophiStudio/source/shaders/texture_bc45.cso

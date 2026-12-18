@@ -162,7 +162,11 @@ void cullInvisibleFogBlocks(std::vector<float>& density,
     const int blocksY = (ny + b - 1) / b;
     const int blocksZ = (nz + b - 1) / b;
     float* values = density.data();
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for schedule(static)
+#else
     #pragma omp parallel for collapse(3) schedule(static)
+#endif
     for (int bz = 0; bz < blocksZ; ++bz) {
         for (int by = 0; by < blocksY; ++by) {
             for (int bx = 0; bx < blocksX; ++bx) {

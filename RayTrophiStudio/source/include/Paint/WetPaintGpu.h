@@ -192,6 +192,8 @@ struct WetPaintCoverage {
     float ratio = 0.0f;
 };
 
+struct ImpactResidency;
+
 class WetPaintGpu {
 public:
     WetPaintGpu();
@@ -217,6 +219,7 @@ public:
     const WetPaintSplatSettings& splatSettings() const { return splat_; }
 
     void queueDab(const WetPaintDab& dab);
+    bool queueImpact(const WetPaintDab& dab, std::string& error);
     bool hasImpactSurface(const std::string& object, int material_id) const;
     // Clears all paint (layer, wetness) back to the original base colour.
     bool resetPaint();
@@ -247,19 +250,24 @@ public:
     // Unchanged paint is answered from cache either way.
     bool coverage(SceneData& scene, WetPaintCoverage& out, bool allow_stale = false);
 
-    bool empty() const { return surfaces_.empty(); }
+    bool empty() const;
     std::vector<WetPaintSurfaceInfo> surfaces() const;
     // Returns the clean base colour texture that should be written on project
     // save for `material_id` (the real source texture when one exists, or an
     // un-blanked / un-painted copy of the surface's original base pixels so
     // saving while "@base" or wet paint is active never white-washes the wall).
     std::shared_ptr<Texture> cleanBaseTextureForSave(uint16_t material_id) const;
-    const WetPaintStats& stats() const { return stats_; }
+    const WetPaintStats& stats() const;
     RayTrophiSim::SimulationComputeContext* fallbackCompute(void* activeDevice) const {
         return activeDevice == own_compute_device_ ? own_compute_.get() : nullptr;
     }
 
 private:
+    friend struct ImpactResidency;
+    std::unique_ptr<ImpactResidency> impacts_;
+    bool tickAtlas(SceneData& scene, float dt);
+    bool atlasCoverage(SceneData& scene, WetPaintCoverage& out, bool stale);
+    int publishAtlas(Backend::IBackend*, Backend::IBackend*, bool);
     struct Surface;
     struct Device;
 

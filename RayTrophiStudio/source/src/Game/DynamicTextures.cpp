@@ -251,20 +251,36 @@ void drawScope(Display& display) {
         previous = y;
     }
     const int sweep = static_cast<int>(std::fmod(display.elapsed * 0.55, 1.0) * w);
+    // Same image as the old per-pixel loop, with the per-column terms
+    // (grid line + sweep beam) hoisted out of the 131k-pixel loop and the
+    // noise draw skipped when the scope is noise-free. The old loop cost
+    // ~0.75 ms per scope frame on the main thread (RoadValley 2026-12-15).
+    thread_local std::vector<float> column_base;
+    thread_local std::vector<float> column_base_grid;
+    column_base.resize(w);
+    column_base_grid.resize(w);
+    for (int x = 0; x < w; ++x) {
+        const float beam = 0.08f * (std::max)(0.0f, 1.0f - std::abs(x - sweep) * 0.12f);
+        column_base[x] = ((x * 16) % w < 16 ? 0.09f : 0.014f) + beam;
+        column_base_grid[x] = 0.09f + beam;  // row on a horizontal grid line
+    }
+    const float red = 42.0f;
+    const float green = 180.0f + quality * 75.0f;
+    const float blue = 252.0f - quality * quality * 86.0f;
+    const float noise_scale = noise * 0.12f;
     for (int y = 0; y < h; ++y) {
         const bool horizontal = (y * 8) % h < 8;
         const float line = scanlines && y % 3 == 0 ? 0.78f : 1.0f;
+        const float* columns = horizontal ? column_base_grid.data() : column_base.data();
+        float* hist = history.data() + static_cast<std::size_t>(y) * w;
+        CompactVec4* out = texture.pixels.data() + static_cast<std::size_t>(y) * w;
         for (int x = 0; x < w; ++x) {
-            const int i = y * w + x;
-            const float grid = horizontal || (x * 16) % w < 16 ? 0.09f : 0.014f;
-            const float beam = (std::max)(0.0f, 1.0f - std::abs(x - sweep) * 0.12f);
-            const float base = grid + 0.08f * beam + noise * random() * 0.12f;
-            const float v = line * (std::min)(1.0f, base + history[i]);
-            texture.pixels[i] = CompactVec4(static_cast<uint8_t>(v * 42),
-                                            static_cast<uint8_t>(v * (180 + quality * 75)),
-                                            static_cast<uint8_t>(v * (252 - quality * quality * 86)),
-                                            255);
-            history[i] *= fade;
+            float base = columns[x];
+            if (noise_scale > 0.0f) base += noise_scale * random();
+            const float v = line * (std::min)(1.0f, base + hist[x]);
+            out[x] = CompactVec4(static_cast<uint8_t>(v * red), static_cast<uint8_t>(v * green),
+                                 static_cast<uint8_t>(v * blue), 255);
+            hist[x] *= fade;
         }
     }
     ++display.frames;

@@ -913,7 +913,7 @@ public:
     // updated after recording, the pool reset in synchronize() drops the
     // cache, and destroy/resize synchronize before a handle can change.
     VkDescriptorSet ds = VK_NULL_HANDLE;
-    if (!m_descriptorCache.find(cmd.buffers, cmd.buffer_count, ds)) {
+    if (!m_descriptorCache.find(cmd.buffers, static_cast<uint32_t>(cmd.buffer_count), ds)) {
       std::array<VkDescriptorBufferInfo, MAX_BINDINGS> bufInfos{};
       std::array<VkWriteDescriptorSet, MAX_BINDINGS> writes{};
       for (uint32_t b = 0; b < cmd.buffer_count; ++b) {
@@ -941,9 +941,9 @@ public:
         writes[b].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         writes[b].pBufferInfo = &bufInfos[b];
       }
-      vkUpdateDescriptorSets(m_device, cmd.buffer_count, writes.data(), 0,
-                             nullptr);
-      m_descriptorCache.insert(cmd.buffers, cmd.buffer_count, ds);
+      vkUpdateDescriptorSets(m_device, static_cast<uint32_t>(cmd.buffer_count),
+                             writes.data(), 0, nullptr);
+      m_descriptorCache.insert(cmd.buffers, static_cast<uint32_t>(cmd.buffer_count), ds);
     }
     ++m_recordedDispatches;
 
@@ -1842,6 +1842,12 @@ private:
         // Block-max majorant for the live dense gas RT path. 2 SSBO
         // (density in, per-block max out) + 32B push constant.
         {"sim_gas_majorant", "sim_gas_majorant.spv", 5, 40},
+#if !defined(RT_PLAYER) && !defined(__ANDROID__)
+        {"sim_dem_object_refit", "sim_dem_object_refit.spv", 3, 24},
+        {"sim_vfx_matter", "sim_vfx_matter.spv", 3, 40},
+        {"sim_vfx_gas_bake", "sim_vfx_gas_bake.spv", 1, 52},
+        {"sim_vfx_bc7", "sim_vfx_bc7.spv", 2, 4},
+#endif
         // Mesh subdivision (linear 1->4). 2 SSBO (in/out tris) + 16B
         // push-const.
         {"subdivide_linear", "subdivide_linear.spv", 2, 16},

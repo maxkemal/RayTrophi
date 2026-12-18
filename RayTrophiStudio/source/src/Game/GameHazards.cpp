@@ -359,9 +359,21 @@ void tickHazards(SceneData &scene, float dt) {
             break;
         }
     }
-    nlohmann::json entities_snap;
-    if (need_entities) {
-        entities_snap = components().snapshot();
+    // Only the entity ids are needed (each record is read through find()).
+    // components().snapshot() serialized every entity with its runtime state
+    // every tick; the id list only changes with the registry revision.
+    static std::uint64_t ids_revision = ~0ull;
+    static std::vector<std::string> entity_ids;
+    if (need_entities && ids_revision != components().revision()) {
+        ids_revision = components().revision();
+        entity_ids.clear();
+        const nlohmann::json snap = components().snapshot();
+        const auto entities = snap.find("entities");
+        if (entities != snap.end() && entities->is_object()) {
+            for (auto it = entities->begin(); it != entities->end(); ++it) {
+                entity_ids.push_back(it.key());
+            }
+        }
     }
 
     for (auto &zone : s.zones) {
@@ -391,11 +403,8 @@ void tickHazards(SceneData &scene, float dt) {
             }
         }
 
-        if ((zone.affects == "npc" || zone.affects == "all") && entities_snap.is_object() &&
-            entities_snap.contains("entities") && entities_snap["entities"].is_object()) {
-            const auto &entities = entities_snap["entities"];
-            for (auto it = entities.begin(); it != entities.end(); ++it) {
-                const std::string &entity_id = it.key();
+        if (zone.affects == "npc" || zone.affects == "all") {
+            for (const std::string &entity_id : entity_ids) {
                 if (entity_id == "player") {
                     continue;
                 }

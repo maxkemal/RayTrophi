@@ -30,11 +30,14 @@ namespace Game {
 
 class PlaytestSnapshot {
 public:
-    // Replaces any previous snapshot. Call right before the session becomes active.
-    void capture(SceneData &scene);
+    // Replaces any previous snapshot. Call right before the session becomes active
+    // (or when a checkpoint is reached, passing the checkpoint pose).
+    void capture(SceneData &scene, const Vec3 *override_player_pos = nullptr,
+                 float override_player_yaw_rad = 0.0f, bool has_override_yaw = false);
     // Writes the captured state back. Objects that no longer exist are skipped and
     // counted; objects that did not exist at capture time are never touched.
-    void restore(SceneData &scene);
+    // When keep_snapshot is true, the baseline snapshot remains active for repeated restarts.
+    void restore(SceneData &scene, bool keep_snapshot = false);
     bool active() const { return active_; }
     void clear();
     // Counts for the playtest status JSON (what was captured / last restored).
@@ -88,8 +91,13 @@ private:
     std::size_t captured_constraints_ = 0;
     std::size_t last_object_count_ = 0;
     std::size_t last_light_count_ = 0;
+    bool has_player_pose_ = false;
+    Vec3 player_pos_{0.0f};
+    bool has_player_yaw_ = false;
+    float player_yaw_rad_ = 0.0f;
 };
 
 PlaytestSnapshot &playtestSnapshot();
+PlaytestSnapshot &checkpointSnapshot();
 
 } // namespace Game

@@ -2,7 +2,11 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from stage_player_android_assets import locale_files
 
 
 def sha256(path):
@@ -15,6 +19,10 @@ def sha256(path):
 
 def check(root):
     root = root.resolve(strict=True)
+    catalogs = locale_files(root / "assets/i18n")
+    operator = json.loads((root / "player_operator.json").read_text(encoding="utf-8-sig"))
+    if operator.get("render", {}).get("depth_prepass") is not True:
+        raise ValueError("player_operator.json must enable render.depth_prepass")
     manifest = json.loads((root / "package_manifest.json").read_text(encoding="utf-8-sig"))
     scenes = json.loads((root / "player_scenes.json").read_text(encoding="utf-8-sig"))["scenes"]
     entries = {(entry["scene"], entry["id"]): entry for entry in manifest["audio_assets"]}
@@ -51,7 +59,8 @@ def check(root):
         if len(data) < 20 or len(data) % 4 or data[:4] != b"\x03\x02\x23\x07":
             raise ValueError("invalid shader: " + shader)
     return {"status": "PASS", "scenes": len(scenes), "audio_assets": count,
-            "perception": manifest["perception"]}
+            "perception": manifest["perception"], "depth_prepass": True,
+            "locales": [Path(path).stem for path, _ in catalogs[1:]]}
 
 
 if __name__ == "__main__":

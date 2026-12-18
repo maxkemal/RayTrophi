@@ -21,7 +21,7 @@ def main():
     assets, clips = [], []
     try:
         presets = client.call("audio.synth_presets")
-        game_presets = {"balloon_pop": 8640, "door_latch": 9600, "zone_chime": 17280}
+        game_presets = {"breath": 43200, "balloon_pop": 8640, "door_latch": 9600, "zone_chime": 17280}
         for tag in ("ground", "grass", "rock", "mud", "ice", "snow", "snow_packed",
                     "water", "wood", "metal", "concrete", "wet"):
             game_presets[f"step_{tag}"] = 11520

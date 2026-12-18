@@ -234,7 +234,7 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
     ImGui::GetWindowDrawList()->AddRectFilled(origin, add(origin, width, 3), mint, 2);
     // Touch screens (landscape phones are short): a slimmer header, no side status, and the
     // action row only on the settings page.
-    const float top = std::min(S(touch ? 64 : 82), height * .25f);
+    const float top = std::min(S(touch ? 64.0f : 82.0f), height * .25f);
     const bool actions = !touch || ui.page == "settings";
     const float foot = std::min(actions ? std::max(S(44), ui.touch_min) + S(16)
                                         : ui.touch_min + S(6), height * .4f);
@@ -360,7 +360,7 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
         ImGui::BeginChild("actions", ImVec2(width - left - right, foot - S(4)), 0,
                           input_flags | ImGuiWindowFlags_HorizontalScrollbar);
         ImGui::BeginDisabled(ui.status.value("project", "").empty());
-        const ImVec2 button_size(compact ? 46 : 72, 44);
+        const ImVec2 button_size(compact ? 46.0f : 72.0f, 44.0f);
         if (ui.page == "settings") {
             const auto settings = ui.status.value("game_settings", json::object());
             ImGui::BeginDisabled(!settings.value("ready", false));
@@ -385,7 +385,7 @@ void drawPlayerOperator(SDL_Renderer *renderer) {
         ImGui::BeginDisabled(ui.game_settings_dirty);
         const char *play = compact ? trId("player.play", "Play")
                                    : trId("player.play_experience", "Play experience");
-        if (action(play, ImVec2(compact ? 60 : 180, 44), true) && call("game.start")) {
+        if (action(play, ImVec2(compact ? 60.0f : 180.0f, 44.0f), true) && call("game.start")) {
             ui.open = false;
         }
         ImGui::EndDisabled();

@@ -61,7 +61,7 @@ nlohmann::json AudioReaction::validate(const json& p) {
             "Unknown domain_channel");
     result["domain_channel"] = channel;
     result["input_min"] = field(p, "input_min", 0, 0, 1000000000);
-    result["input_max"] = field(p, "input_max", driver == "wind" ? 30 : 1, 0, 1000000000);
+    result["input_max"] = field(p, "input_max", driver == "wind" ? 30.0f : 1.0f, 0, 1000000000);
     require(result["input_max"].get<float>() > result["input_min"].get<float>(),
             "Reaction input_max must exceed input_min");
     result["gain_min"] = field(p, "gain_min", 0, 0, 1);

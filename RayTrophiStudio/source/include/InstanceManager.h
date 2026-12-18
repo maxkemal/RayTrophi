@@ -20,7 +20,7 @@
 #include <json.hpp>
 #include <simdjson.h>
 class OptixWrapper;
-class SceneData;
+struct SceneData;
 namespace Backend {
 class IBackend;
 }
@@ -67,7 +67,7 @@ public:
     // projected onto the target mesh surface using scene->world.objects.
     int paintInstances(int group_id, const Vec3& center, const Vec3& normal,
                        float brush_radius, float density_multiplier = 1.0f,
-                       class SceneData* scene = nullptr);
+                       struct SceneData* scene = nullptr);
     
     // Erase instances in radius (returns number removed)
     int eraseInstances(int group_id, const Vec3& center, float brush_radius);

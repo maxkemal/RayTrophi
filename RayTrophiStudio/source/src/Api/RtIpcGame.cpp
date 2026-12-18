@@ -612,9 +612,10 @@ bool dispatchGameIpc(const std::string &method, const json &params,
         });
         return true;
     }
-    if (method == "hud.menu" || method == "hud.apply_template" ||
-        method == "hud.configure" || method == "hud.set_widget" ||
-        method == "hud.remove_widget" || method == "hud.clear" || method == "hud.animate") {
+    if (method == "hud.menu" || method == "hud.briefing" ||
+        method == "hud.apply_template" || method == "hud.configure" ||
+        method == "hud.set_widget" || method == "hud.remove_widget" ||
+        method == "hud.clear" || method == "hud.animate") {
         const std::string op = method.substr(4);
         output = enqueue([op, params](UIContext &) {
             json result;

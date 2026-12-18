@@ -69,7 +69,7 @@ class Dielectric;
 class Material;
 class Triangle;
 class TriangleMesh;
-class Mesh;
+struct Mesh;
 class AABB;
 class Ray;
 class Hittable;

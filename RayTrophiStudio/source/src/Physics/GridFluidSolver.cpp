@@ -782,7 +782,11 @@ void curlNoiseTurbulence(FluidGrid& grid, const SolverParams& params, float dt, 
     const float heat_range = std::max(params.ignition_temperature - params.ambient_temperature, 1.0f);
     std::vector<Vec3> cell_force(grid.getCellCount(), Vec3(0.0f));
 
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 1; k < nz - 1; ++k) {
         for (int j = 1; j < ny - 1; ++j) {
             for (int i = 1; i < nx - 1; ++i) {
@@ -824,7 +828,11 @@ void curlNoiseTurbulence(FluidGrid& grid, const SolverParams& params, float dt, 
     // Gather cell-centred turbulence onto MAC faces. The former parallel
     // addToFaces call let adjacent cells race on the same face, creating a
     // nondeterministic velocity bias that grew during long fire simulations.
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for schedule(static)
+#else
     #pragma omp parallel for collapse(2) schedule(static)
+#endif
     for (int k = 0; k < nz; ++k)
         for (int j = 0; j < ny; ++j)
             for (int i = 0; i <= nx; ++i) {
@@ -835,7 +843,11 @@ void curlNoiseTurbulence(FluidGrid& grid, const SolverParams& params, float dt, 
                     0.5f * cell_force[grid.cellIndex(i, j, k)].x;
                 grid.velXAt(i, j, k) += delta;
             }
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for schedule(static)
+#else
     #pragma omp parallel for collapse(2) schedule(static)
+#endif
     for (int k = 0; k < nz; ++k)
         for (int j = 0; j <= ny; ++j)
             for (int i = 0; i < nx; ++i) {
@@ -846,7 +858,11 @@ void curlNoiseTurbulence(FluidGrid& grid, const SolverParams& params, float dt, 
                     0.5f * cell_force[grid.cellIndex(i, j, k)].y;
                 grid.velYAt(i, j, k) += delta;
             }
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for schedule(static)
+#else
     #pragma omp parallel for collapse(2) schedule(static)
+#endif
     for (int k = 0; k <= nz; ++k)
         for (int j = 0; j < ny; ++j)
             for (int i = 0; i < nx; ++i) {

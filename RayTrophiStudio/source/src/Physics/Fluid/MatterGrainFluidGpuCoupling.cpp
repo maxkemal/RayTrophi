@@ -287,7 +287,7 @@ bool MatterGrainFluidGpuCoupling::publish(const std::vector<MatterGrainCouplingO
         (reaction[0] + gain.x) * (reaction[0] + gain.x) +
         (reaction[1] + gain.y) * (reaction[1] + gain.y) +
         (reaction[2] + gain.z) * (reaction[2] + gain.z));
-    report.dispatches += dispatches_;
+    report.dispatches += static_cast<int>(dispatches_);
     report.working_set_bytes += bytes_;
     report.upload_bytes += upload_bytes_;
     report.download_bytes += (impulses.size() + gains.size() + metrics.size()) * 16;

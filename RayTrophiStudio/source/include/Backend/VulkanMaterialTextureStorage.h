@@ -27,6 +27,7 @@
 namespace VulkanRT {
 class VulkanDevice;
 struct ImageHandle;
+struct BufferHandle;
 }
 
 namespace Backend::MaterialTextureStorage {
@@ -35,6 +36,10 @@ struct Page {
     MaterialTexturePages::ArrayImage image;
     VkSampler sampler = VK_NULL_HANDLE;   // owned by the page
     uint32_t usedLayers = 0;
+    // Ordinary additions stop at paintBegin. Paint grows in its own range.
+    uint32_t paintBegin = 0;
+    uint32_t paintNext = 0;
+    bool paintReserved = false;
 };
 
 struct CompactionReport {
@@ -53,11 +58,12 @@ using SamplerFactory = std::function<VkSampler(uint32_t mipLevels)>;
 
 class Storage {
 public:
-    Storage() = default;
+    explicit Storage(const VulkanRT::VulkanDevice& device);
+    uint32_t pageBudget() const { return m_pageBudget; }
     Storage(const Storage&) = delete;
     Storage& operator=(const Storage&) = delete;
 
-    // Repacks all 2D textures in `images`. Synchronous: submits one command
+    // Packs material textures and reserves paint layers. Submits one command
     // buffer, waits for the device, then destroys the previous standalone images
     // and pages. On failure nothing in `images` changes. `keepStandalone(id)`
     // excludes textures bound outside the material slots (world environment).
@@ -65,6 +71,10 @@ public:
                              std::unordered_map<int64_t, VulkanRT::ImageHandle>& images,
                              const SamplerFactory& makeSampler,
                              const std::function<bool(int64_t)>& keepStandalone = {});
+
+    bool uploadPaintLayer(VulkanRT::VulkanDevice& device, const VulkanRT::BufferHandle& staging,
+                          uint32_t width, uint32_t height, int64_t slot,
+                          VulkanRT::ImageHandle& result);
 
     // Destroys every page. Call only after all handles that alias pages were
     // destroyed (their views/samplers) and the device no longer reads them.
@@ -74,16 +84,16 @@ public:
     // when it is standalone or its page is beyond the viewport page budget.
     uint32_t refFor(const VulkanRT::ImageHandle& handle) const;
 
-    // ── Viewport descriptor resources (32 sampler2DArray pages + slot->ref table) ──
+    // ── Viewport descriptor resources (sampler2DArray pages + slot->ref table) ──
     // Creates the dummy page (bound to unused page slots) and a one-entry ref
     // table on first use. Returns false when the device cannot provide them.
     bool ensureDescriptorResources(VulkanRT::VulkanDevice& device);
     // Rebuilds the slot->ref table (index = material texture slot id). Call after
-    // compaction with the device idle: the previous table buffer is destroyed.
+    // compaction with the device idle. Reuses the table within its capacity.
     void rebuildRefTable(VulkanRT::VulkanDevice& device,
                          const std::unordered_map<int64_t, VulkanRT::ImageHandle>& images);
-    // Fills all 32 page descriptors: live pages inside the budget, dummy elsewhere.
-    void pageDescriptorImages(std::array<VkDescriptorImageInfo, 32>& out) const;
+    // Fills pageBudget() descriptors: live pages inside the budget, dummy elsewhere.
+    void pageDescriptorImages(VkDescriptorImageInfo* out) const;
     VkDescriptorBufferInfo refTableDescriptor() const;
     bool descriptorResourcesReady() const { return m_dummy.view && m_dummySampler && m_refTable; }
 
@@ -92,6 +102,7 @@ public:
     const CompactionReport& lastReport() const { return m_last; }
 
 private:
+    const uint32_t m_pageBudget;
     std::vector<Page> m_pages;
     MaterialTexturePages::ArrayImage m_dummy;
     VkSampler m_dummySampler = VK_NULL_HANDLE;

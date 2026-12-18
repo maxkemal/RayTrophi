@@ -34,7 +34,7 @@ extern bool g_vulkan_rebuild_pending;
 extern bool g_viewport_raster_rebuild_pending;
 
 class PrincipledBSDF;
-class InstanceGroup;
+struct InstanceGroup;
 
 namespace rtapi {
 

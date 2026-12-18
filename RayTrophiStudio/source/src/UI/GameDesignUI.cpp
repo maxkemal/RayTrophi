@@ -1,4 +1,5 @@
 #include "UI/GameDesignUI.h"
+#include "BreathingUI.h"
 #include "UI/GameIdentityUI.h"
 #include "UI/GameObjectivesUI.h"
 #include "UI/GameHazardsUI.h"
@@ -2557,6 +2558,9 @@ void drawSection(const std::string &selected_object) {
   drawPlayerController(selected_object);
   ImGui::PopID();
 
+  if (const auto* context = rtapi::boundContext()) {
+      drawBreathing(context->active_model_path);
+  }
   ImGui::PushID("game-audio-cue-authoring");
   drawGameAudioCues();
   ImGui::PopID();

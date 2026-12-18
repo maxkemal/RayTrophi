@@ -308,7 +308,11 @@ uint32_t requiredCapabilities(const std::string& method) {
     // export, and a scene-write agent could export without a file capability.
     // autosave_set persists a preference that decides when the app writes
     // the recovery file, so it is gated like the write itself.
-    if (method == "project.save" || method == "project.autosave_now" ||
+    if (method == "project.texture_bake_status") return Read;
+    if (method == "project.texture_bake") return SceneWrite | FilesRead | FilesWrite;
+    if (method == "project.save_player") return FilesRead | FilesWrite;
+    if (method == "project.save" ||
+        method == "project.autosave_now" ||
         method == "project.autosave_set" ||
         method == "terrain.export_heightmap" ||
         method == "paint.export_channel" || method == "scene.export_gltf") return FilesWrite;
@@ -589,6 +593,9 @@ uint32_t requiredCapabilities(const std::string& method) {
     // Writes a JPEG to the caller's path, so it carries FilesWrite like render.start.
     if (method == "observe.snapshot") return Read | FilesWrite;
     if (method == "sim.domain_snapshot") return SceneWrite | FilesRead | FilesWrite;
+    // Foliage wind diagnostics: bake report and plant spring readback. The
+    // probe only arms a GPU copy (no scene state), so both are Read.
+    if (method == "scatter.wind_hierarchy" || method == "scatter.wind_probe") return Read;
     const bool read_method = method == "version" || method == "project.path" ||
         method == "undo_description" || method == "redo_description" ||
         method.find(".get") != std::string::npos || method.find(".list") != std::string::npos ||
@@ -784,7 +791,8 @@ bool authorize(uint32_t capabilities, const std::string& method, std::string& er
 
 bool authorizePath(const std::string& method, const std::string& path,
                    std::string& error) {
-    const bool output = method == "project.save" || method == "terrain.export_heightmap" ||
+    const bool output = method == "project.save" || method == "project.save_player" ||
+                        method == "terrain.export_heightmap" ||
                         method == "paint.export_channel" || method == "render.start" ||
                         method == "render.start_sequence" || method == "ipc.admin.audit.export" ||
                         method == "observe.snapshot";
@@ -795,6 +803,10 @@ bool authorizePath(const std::string& method, const std::string& path,
     const auto root = std::filesystem::weakly_canonical(std::filesystem::path(root_text), ec);
     if (ec) { error = "configured IPC path root is invalid"; return false; }
     std::filesystem::path requested(path);
+    if (method == "project.save_player" && !requested.is_absolute()) {
+        error = "remote Player export requires an absolute path under the export root";
+        return false;
+    }
     if (requested.is_relative()) requested = root / requested;
     const auto canonical = std::filesystem::weakly_canonical(requested, ec);
     if (ec || !pathWithin(canonical, root)) {

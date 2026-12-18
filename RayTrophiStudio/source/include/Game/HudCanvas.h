@@ -282,6 +282,8 @@ public:
     bool menuAction(std::string_view action, std::string &error);
     bool routeMenuInput(const SDL_Event &event, bool blocked);
     bool menuBlocksGameplay() const { return !menu_page_.empty(); }
+    bool hasMenuPages() const { return has_main_ || has_pause_ || has_settings_ || has_lost_; }
+    bool openMenuPage(std::string_view page);
     std::uint64_t revision() const { return revision_; }
     void resetMenu();
     // Closes a menu after a cross-scene operation without reopening its main page.
@@ -301,6 +303,7 @@ private:
     bool has_main_ = false;
     bool has_pause_ = false;
     bool has_settings_ = false;
+    bool has_lost_ = false;
     std::size_t menu_focus_ = 0;
     mutable std::vector<MenuButton> menu_buttons_;
     mutable std::array<float, 2> display_size_{};

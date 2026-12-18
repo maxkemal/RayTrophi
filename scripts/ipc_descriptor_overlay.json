@@ -363,7 +363,7 @@
     "related": "input.body_proxies"
   },
   "game.session": {
-    "summary": "Control game sessions and edit project module Inspector settings",
+    "summary": "Control sessions and module settings. Player breathing uses breathing.status, breathing.configure (Studio profile patch) and breathing.preview (profile and effort 0..1).",
     "notes": "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), goal null or {metric: module metric name <=64, at_least: finite number} (null: duration only; reaching it posts goal.reached target=metric and ends play), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play, resource.add {entity,resource,delta}, resource.set {entity,resource,value?,max?}, resource.transfer {entity,from,to,amount?,duration_s?} (entity accepts $target; same semantics as game.components resource_*), sim.emit_burst and light.set accept position \"$position\", direction \"$normal\" and normal_offset (m along the event normal), camera.shake {amplitude_m, angle_deg, duration_s, frequency_hz, value_scale (>0: scale by event.value*value_scale, clamped 0..4)}. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only. module_inspector.status takes an empty config and lists enabled Inspector modules with id, label, typed fields, available, values and message. Studio module_inspector.configure takes {module,values} and atomically applies a validated patch of module-defined fields, with undo/redo and persistence through the module's existing RTP sections. Player supports status only for Inspector operations. Player profile: operation controller.status returns {character_controller} (RTP game_design.character_controller, renamed from third_person_controller 2026-12-08); controller.configure takes the same object: enabled, view third_person|first_person, character (optional for first_person), spawn, colliders, move_speed, run_speed, third_person{distance,height,shoulder,smoothing}, first_person{eye_height,crouch_eye_height,fov_deg (0 keeps camera),pitch_min_deg,pitch_max_deg,body hidden|visible|shadow_only (shadow_only: camera-blind, shadow kept; scene.set_ray_visibility), head_bob{amplitude m (0 off),sway m,cycle_length m}, land_dip{per_speed m per m/s (0 off),max m,recover_s}, view_model{object scene object name (\"\" = off),offset [x,y,z] camera space m each +-2 (x right, y up, z back),rotation_deg [x,y,z] each +-360,fov_deg (0 = camera FOV, else 10..150),depth_scale 0.01..1 (default 0.05; pulls the item toward the eye),clearance{length_m 0..2 (0 = off; true-scale probe reach from the steady eye),radius_m 0.005..0.3,raise_deg 0..80 (muzzle-up tilt),retract_m 0..2 (0 = 60% of length_m),response_s 0..1,fire_block 0..1.01 (obstruction >= this refuses fire with character.fire_blocked other=clearance; >1 = never)},flash_object scene object shown during a shot (\"\" = none),flash_duration_s,character (imported character whose animator plays the view-model clips; \"\" = object),animations{state idle|walk|draw|fire|reload|aim_in|aim_out -> {clip exact clip name,speed 0.05..4 (1),blend_s 0..2 (0.1)}; draw/fire/reload/aim_* are one-shots that return to idle/walk, fire restarts each shot, priority reload>fire>draw>aim>walk/idle; unknown state keys are errors, clip existence is checked at Playtest start and reported in status}},lean{distance_m (0 = lean off),transition_s,roll_deg,clearance_m}}, gamepad{enabled,deadzone,look_speed_deg,response_exponent,invert_y}, fire{range m 0..1000 (0 = fire off),cooldown_s 0..10 (0.15),automatic bool (false),mode_var optional scene boolean name (true = held repeat, false = single, unset or non-boolean uses automatic),cost{entity (empty = shooter),resource (empty = free fire),amount (default 1)}} (fire.ammunition was removed and is now an error; a shot the resource cannot pay posts character.fire_blocked target=shooter other=resource; reload input posts character.reload, and reloading is a rule: character.reload -> resource.transfer), aim{fov_deg 0 or 5..150 (0 = no zoom),transition_s 0..2 (0.12),look_scale 0.05..2 (1)}, input_bindings (actions forward|back|left|right|sprint|interact|jump|crouch|fire|aim|reload; fire_mouse/aim_mouse none|left|middle|right, default none; reload default key R; gamepad RT fire, LT aim, X reload), mouse_*, reach_*, capsule_radius/height, jump_speed, gravity, max_slope_deg, step_height (a prop this tall is climbed, not pushed), mass_kg (70), push_strength_n (100; max force for shoving dynamic bodies, 0 = none), colliders (array of mesh names = include list, or {mode: list|all_static, include, exclude}; all_static makes every visible mesh without a rigid body a static collider except exclude, the view-model and the character body, include still forces names in, authored doors must be in exclude; unlisted meshes in list mode have NO physics), ground_snap, ground_accel/ground_decel (0 = instant), air_control, coyote_time_s, jump_buffer_s, crouch_height (0 = off), crouch_speed, crouch_toggle, crouch_transition_s, footstep_stride, world_center. Events: character.jumped, character.landed (value = fall speed m/s), character.crouched (value 1/0), character.footstep (value = speed). Fire ray from the steady eye vs. Jolt colliders (controller colliders, one body per object, plus scene rigid bodies): character.fire (target = shooter, other = hit object, value 1 hit / 0 miss), character.hit (target = hit object name, other = shooter, value = distance, position/normal = hit), character.aim (value 1/0), character.reload. Flat camera_distance/height/shoulder/smoothing are rejected.",
     "params": {
       "operation": {
@@ -5145,7 +5145,7 @@
     "summary": "Set a scatter group's wind animation (enabled, inherit_atmosphere, speed, strength, turbulence, wave_size, direction) its wind LOD (lod_distance, lod_fade, lod_min_screen_size) and its local-light shadow cache policy (local_shadow_invalidation)",
     "notes": "Partial update: omitted keys are left alone; a rejected call changes nothing. Disabling wind restores the rest pose. direction uses its horizontal (x/z) part and is ignored while inherit_atmosphere is on. local_shadow_invalidation (Unreal-style shadow cache invalidation, point/spot/area faces only; the sun cascades ignore it): 'auto' = any animated content redraws cached faces; 'rigid' = only a change of the object's placement does (wind sway does not); 'static' = never forces a redraw. Never authored: wind-enabled groups resolve to 'rigid', others to 'auto'; get_wind reports the resolved value and local_shadow_invalidation_source ('default'|'authored'). Verify with viewport.frame_timings shadow_lights[].dirty_faces/cached_faces/invalidated_by. Wind LOD: plants farther than lod_distance (m) fade to rest over lod_fade (m), and plants smaller than lod_min_screen_size (fraction of screen height) do too; a rested gated plant is no longer rewritten, so it stops invalidating shadow caches. Distance/size only, never the frustum, so turning the camera cannot pop. 0 disables that gate. Verify with perf.list foliage_wind.plants_animated/plants_skipped/plants_written (counts stored in the ms slot).",
     "tags": "foliage|scatter|wind|atmosphere|shadow",
-    "related": "scatter.get_wind|viewport.frame_timings",
+    "related": "scatter.get_wind|viewport.frame_timings|scatter.wind_probe|scatter.wind_hierarchy",
     "verify_with": "scatter.get_wind",
     "params": {
       "group": {
@@ -5162,6 +5162,18 @@
       },
       "lod_min_screen_size": {
         "description": "Minimum projected height as fraction of screen height, 0..1 (default 0.01; 0 disables)"
+      },
+      "trunk_bend": {
+        "description": "Bush/tree trunk bend multiplier, 0..5 (default 1)"
+      },
+      "branch_bend": {
+        "description": "Bush/tree branch bend multiplier, 0..5 (default 1)"
+      },
+      "leaf_flutter": {
+        "description": "Bush/tree leaf flutter multiplier, 0..5 (default 1)"
+      },
+      "sway_frequency": {
+        "description": "Bush/tree sway frequency multiplier, 0.1..5 (default 1)"
       }
     }
   },
@@ -7017,6 +7029,24 @@
   "viewport.set_raster_depth_prepass": {
     "summary": "Turn the alpha-tested depth prepass in the raster viewport on or off",
     "notes": "ON by default. The prepass does two jobs: early-Z rejects hidden fragments before the 1562-line scene shader runs, and it writes the per-pixel depth a ray-traced shadow pass needs as its ray origin. Measured motivation on a forest scene: fusion 427.6 ms/frame vs solid 17.5 ms at 2.6x MORE triangles, i.e. ~98% of the frame was fragment shading times 18.4 triangles per pixel. Switchable on purpose - a fix that cannot be turned off kills the measurement that would judge it. Read viewport.frame_telemetry depth_prepass for what ACTUALLY ran; the lever is only the request."
+  },
+  "viewport.set_shading_profile": {
+    "summary": "MEASUREMENT ONLY: compile named blocks out of the raster material shader to read each block's cost",
+    "notes": "off = list of block names (viewport.shading_profile 'available'): light_loop, shadows, ambient, normal_map, textures, terrain, weather, ext_lobes, opt_tex, clearcoat, graph, rayfusion_gi. The material pipeline is rebuilt on the next frame with those blocks specialized away (spec constant 13 + forced-off scene feature constants), so the block's cost reads as the main_pass delta in viewport.frame_timings: reset_frame_timings after shading_profile reports applied=true. The image is INTENTIONALLY WRONG while any block is off (e.g. light_loop = no direct light, ambient = no IBL); off=[] restores the production shader. Process-wide, never saved with the project. Unknown names fail the whole call. Does not touch the depth prepass or shadow atlas passes: 'shadows' removes only the shadow LOOKUP in the main pass.",
+    "tags": "viewport|shading|performance|measure|profile",
+    "related": "viewport.shading_profile|viewport.frame_timings|viewport.reset_frame_timings",
+    "verify_with": "viewport.shading_profile",
+    "params": {
+      "off": {
+        "description": "Array of block names to compile out; [] or omitted = production shader"
+      }
+    }
+  },
+  "viewport.shading_profile": {
+    "summary": "Report the raster material shader's measurement profile: blocks off, accepted names, applied",
+    "returns": "off[], available[], applied (true once the material pipeline was rebuilt with the request)",
+    "tags": "viewport|shading|performance|measure|profile",
+    "related": "viewport.set_shading_profile|viewport.frame_timings"
   },
   "viewport.set_rt_shadow": {
     "summary": "Turn the screen-space RT shadow mask pass on or off",
@@ -9159,7 +9189,7 @@
     "related": "scene.set_ray_visibility|scene.get_visible"
   },
   "game.effects": {
-    "summary": "Effect presets, light pulses and finite VFX. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. stop_preview ends previews. status.vfx reports active, gpu_bytes, draw_lights, draw_particles and peak_steps.",
+    "summary": "Effect presets, light pulses and finite VFX. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust|flash|liquid|dem, cache_asset?, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. Fire, smoke, explosion and steam accept playback volume|cache|hybrid and light_direction sun or a nonzero xyz vector. stop_preview ends previews. status.vfx reports active, gpu_bytes, cache_format, cache_issue, cache_draws, draw_lights, draw_particles and peak_steps. Studio solver_capture {domain, lane: gas|liquid|dem} returns snapshot, version, source, count, channels. Gas requires published GPU density and temperature. Liquid and DEM require a single matching particle owner. solver_read {snapshot, offset} returns up to 16384 rows as interleaved f32le_hex. Start at 0, repeat with next until count. Always solver_release {snapshot} in finally. One active snapshot, 120 s idle timeout. Studio solver_bake {domain, tile: 64..128 multiple of 4, format: bc7|rgba8, density_scale, heat_scale, emission_scale} bakes one published Vulkan gas frame. Returns two tiled layers in payload_hex, bytes, crc32, version, shape, origin, voxel_m and dispatch_readback_ms. Use scripts/vfx/gpu_solver_bake.py for 48 steps. Studio matter_arm {domain, lane: liquid|dem, format: surface|points, edge, center, half_extent_m, radius_m, dt, foam_gain, isolated?: bool} returns a ticket. Step fluid once then matter_finish {ticket} or matter_cancel {ticket}. Liquid surface requires edge 128. Isolated DEM omits scene and kinematic colliders. Independent RTVFX004: asset_info or asset_reload {cache_asset: fx/name.rtvfx}. Supply the matching kind on vfx.spawn. File playback defaults to cache, gas also supports hybrid. Liquid and DEM require a file. status.vfx.assets reports resident, bytes, draws and issue.",
     "notes": "Operations: status -> {presets, active_pulses [{light, remaining_s, peak, rest}], played, authored}; configure {effects: {<name>: {actions: [...], description?}}} replaces game_design.effects (Studio, Playtest stopped; every action is validated by its own rule-action validator; effect.play inside a preset is refused; <=64 presets, <=32 actions each); play {preset, position?[x,y,z], normal?[x,y,z], target?} runs a preset now as if an event fired there ($position/$normal/$target in the preset resolve from it); stop ends running light pulses and restores resting intensities. Rule actions: effect.play {preset, position? ([x,y,z] or \"$position\"), normal? ([x,y,z] or \"$normal\")} runs a preset with the triggering event (overrides replace its position/normal); light.pulse {lights: name or [pool <=16], intensity, duration_s 0.01..30, falloff 0.1..8 (default 2), color?, position? ($position or [x,y,z]), normal_offset? (needs $position)} takes a free light from the pool (else reuses the oldest pulse), sets it to intensity and fades it back to its resting intensity.",
     "related": "game.rules_v2|game.session|game.components"
   },
@@ -9206,5 +9236,49 @@
     "notes": "params widget (id), anim pulse|flash|blink|enter|exit, optional duration_s (0.05..60, default = authored/default). Uses the widget's authored anim block, else defaults. Does not edit the authored HUD (no undo entry, project not marked modified). An exit keeps the widget hidden until a manual enter or the next visibility edge (reported as held_hidden in hud.status animations). Also the rule action hud.animate {widget, anim, duration_s}. Blocked while a final render job is active.",
     "tags": "hud|animation|widget|game|feedback",
     "related": "hud.status|hud.set_widget|game.rules_v2"
+  },
+  "scatter.wind_hierarchy": {
+    "summary": "Bake report of the hierarchical bush/tree wind: per scatter source the trunk/branch/leaf vertex split, branch count, mode, height, canopy factor; plus plant and table counts",
+    "notes": "Vulkan raster viewport only; empty until the raster scene was built with raster GPU wind on. mode: topology = branches found from mesh connectivity, mixed = some leaves on synthetic branches, synthetic = no wood branches (leaf cards only), trunk_only = no leaves or branches (the plant sways as one), invalid = bake failed. plants = instances on the spring path (world height >= 1.2 m); grass_instances = analytic path. header_only_records = LOD/proxy/legacy meshes that move with the trunk only. active false with plants > 0 means the tables were not uploaded. cached = skeleton reused (same mesh + source transform). Log tag [FoliageWind].",
+    "tags": "foliage|scatter|wind|diagnostics",
+    "related": "scatter.wind_probe|scatter.set_wind",
+    "params": {}
+  },
+  "viewport.shadow_cascades": {
+    "summary": "Read the sun shadow cascade reach (distance_m) and cost knobs",
+    "notes": "distance_m = how far ahead of a perspective camera the sun cascades reach (far tile front edge); small_caster_texels, far_update_interval and recenter_fraction are middle/far tile cost knobs. Engine-wide, saved in the project as shadow_cascade_*.",
+    "tags": "shadow|sun|cascade|quality",
+    "related": "viewport.set_shadow_cascades|viewport.frame_timings"
+  },
+  "viewport.set_shadow_cascades": {
+    "summary": "Set the sun shadow cascade reach and cost knobs (clamped); returns the stored values",
+    "notes": "Clamps: distance_m 20..500, small_caster_texels 0..64, far_update_interval 1..8, recenter_fraction 0..0.25. A larger distance_m shadows farther objects at the cost of coarser middle/far texels and more casters in the far tile; measure shadow_atlas in viewport.frame_timings. Marks the project modified.",
+    "tags": "shadow|sun|cascade|quality",
+    "related": "viewport.shadow_cascades|viewport.frame_timings"
+  },
+  "scatter.wind_probe": {
+    "summary": "Read back plant wind spring state (trunk tilt theta, angular velocity, load, gust, phase) of up to 64 plants",
+    "notes": "Arms a GPU copy of count plants starting at the plant of (group, instance) or at plant_first, and returns the LAST completed readback, one or two frames old: call, let a frame pass, call again (count 0 = read only). theta is the world xz tilt vector in rad (theta_deg its magnitude); load = strength x (1 + 0.6 gust)^2 capped at 2; equilibrium tilt = load x compliance x trunk_bend. initialized false = the spring was just reset (table rebuild). Fails if the instance is not a hierarchical plant (under 1.2 m, wind off, or not the Vulkan raster viewport).",
+    "tags": "foliage|scatter|wind|diagnostics",
+    "related": "scatter.wind_hierarchy|scatter.set_wind",
+    "params": {
+      "group": {
+        "description": "Scatter group id or name (optional; else plant_first)"
+      },
+      "instance": {
+        "description": "Scatter instance index in the group (default 0)"
+      },
+      "plant_first": {
+        "description": "First plant id when group is omitted"
+      },
+      "count": {
+        "description": "Plants to read, 0..64 (default 1; 0 = read only)"
+      }
+    }
+  },
+  "viewport.reload_shaders": {
+    "summary": "Rebuild cloud compute pipelines (cloud_scene, cloud_raster, cloud_resolve, cloud_shadow, cloud_cells, cloud_volume_gen) from the shader directory without restarting; names=[] reloads all.",
+    "notes": "For same-session shader A/B: weather advects, so before/after across a restart measures a different sky. The new .spv must keep bindings and push constants. Waits for the device to go idle.",
+    "related": "viewport.frame_timings|viewport.reset_frame_timings"
   }
 }

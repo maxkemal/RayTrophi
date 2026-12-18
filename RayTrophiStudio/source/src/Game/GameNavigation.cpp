@@ -5,6 +5,7 @@
 #include "Matrix4x4.h"
 #include "RigidBodySystem.h"
 #include "../Physics/Jolt/JoltWorld.h"
+#include "../Physics/Jolt/FractureFooting.h"
 #include "Transform.h"
 #include "TriangleMesh.h"
 #include "globals.h"
@@ -139,6 +140,12 @@ void NavigationGrid::clear() {
     walkable_count_ = 0;
     blocked_count_ = 0;
     cells_.clear();
+    regional_tiles_.clear();
+    astar_gen_ = 0;
+    astar_seen_.clear();
+    astar_closed_.clear();
+    astar_g_.clear();
+    astar_came_from_.clear();
     ++revision_;
 }
 
@@ -169,9 +176,22 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     std::unordered_set<std::string> ignored(
         resolved.ignore_entities.begin(), resolved.ignore_entities.end()
     );
+    // Bake the permanent floor. Live capsule casts still see intact bodies.
+    for (const auto& body : scene.rigid_bodies) {
+        if (RayTrophiSim::smallFracturePiece(body) && !body.source_name.empty()) {
+            ignored.insert(body.source_name);
+        }
+    }
+
+    const bool auto_bounds = (resolved.bounds_max.x <= resolved.bounds_min.x) ||
+                             (resolved.bounds_max.z <= resolved.bounds_min.z);
+    RayTrophiSim::JoltIntegration::JoltWorld* jolt =
+        scene.rigid_body_system ? scene.rigid_body_system->sharedWorld() : nullptr;
 
     std::vector<MeshAabb> meshes;
-    meshes.reserve(scene.world.objects.size());
+    if (auto_bounds || !jolt) {
+        meshes.reserve(scene.world.objects.size());
+    }
 
     Vec3 auto_min(std::numeric_limits<float>::max(),
                   std::numeric_limits<float>::max(),
@@ -179,42 +199,80 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     Vec3 auto_max(-std::numeric_limits<float>::max(),
                   -std::numeric_limits<float>::max(),
                   -std::numeric_limits<float>::max());
+    // Track playable-scale bounds separately so huge backdrop meshes (mountains/vistas > 250 m)
+    // do not inflate the 256x256 NavGrid cell size to multi-meter blocks.
+    constexpr float kMaxPlayableMeshExtent = 250.0f;
+    Vec3 play_min(std::numeric_limits<float>::max(),
+                  std::numeric_limits<float>::max(),
+                  std::numeric_limits<float>::max());
+    Vec3 play_max(-std::numeric_limits<float>::max(),
+                  -std::numeric_limits<float>::max(),
+                  -std::numeric_limits<float>::max());
+    bool has_play_bounds = false;
 
-    for (const auto& obj : scene.world.objects) {
-        auto mesh = std::dynamic_pointer_cast<TriangleMesh>(obj);
-        if (!mesh || mesh->nodeName.empty()) {
-            continue;
-        }
-        if (ignored.count(mesh->nodeName) > 0) {
-            continue;
-        }
-        if (const auto* rec = Game::components().find(mesh->nodeName)) {
-            if (rec->trigger_volume.enabled || rec->npc_agent.enabled) {
+    if (auto_bounds || !jolt) {
+        for (const auto& obj : scene.world.objects) {
+            auto mesh = std::dynamic_pointer_cast<TriangleMesh>(obj);
+            if (!mesh || mesh->nodeName.empty()) {
                 continue;
             }
+            if (ignored.count(mesh->nodeName) > 0) {
+                continue;
+            }
+            if (const auto* rec = Game::components().find(mesh->nodeName)) {
+                if (rec->trigger_volume.enabled || rec->npc_agent.enabled) {
+                    continue;
+                }
+            }
+            Vec3 lo, hi;
+            if (!computeMeshWorldAabb(*mesh, lo, hi)) {
+                continue;
+            }
+            MeshAabb entry;
+            entry.name = mesh->nodeName;
+            entry.min_pt = lo;
+            entry.max_pt = hi;
+            entry.mesh = mesh.get();
+            entry.large = (hi.x - lo.x) > kLargeMeshExtent || (hi.z - lo.z) > kLargeMeshExtent;
+            meshes.push_back(std::move(entry));
+            auto_min.x = (std::min)(auto_min.x, lo.x);
+            auto_min.y = (std::min)(auto_min.y, lo.y);
+            auto_min.z = (std::min)(auto_min.z, lo.z);
+            auto_max.x = (std::max)(auto_max.x, hi.x);
+            auto_max.y = (std::max)(auto_max.y, hi.y);
+            auto_max.z = (std::max)(auto_max.z, hi.z);
+            if ((hi.x - lo.x) <= kMaxPlayableMeshExtent &&
+                (hi.z - lo.z) <= kMaxPlayableMeshExtent) {
+                play_min.x = (std::min)(play_min.x, lo.x);
+                play_min.y = (std::min)(play_min.y, lo.y);
+                play_min.z = (std::min)(play_min.z, lo.z);
+                play_max.x = (std::max)(play_max.x, hi.x);
+                play_max.y = (std::max)(play_max.y, hi.y);
+                play_max.z = (std::max)(play_max.z, hi.z);
+                has_play_bounds = true;
+            }
         }
-        Vec3 lo, hi;
-        if (!computeMeshWorldAabb(*mesh, lo, hi)) {
-            continue;
-        }
-        MeshAabb entry;
-        entry.name = mesh->nodeName;
-        entry.min_pt = lo;
-        entry.max_pt = hi;
-        entry.mesh = mesh.get();
-        entry.large = (hi.x - lo.x) > kLargeMeshExtent || (hi.z - lo.z) > kLargeMeshExtent;
-        meshes.push_back(std::move(entry));
-        auto_min.x = (std::min)(auto_min.x, lo.x);
-        auto_min.y = (std::min)(auto_min.y, lo.y);
-        auto_min.z = (std::min)(auto_min.z, lo.z);
-        auto_max.x = (std::max)(auto_max.x, hi.x);
-        auto_max.y = (std::max)(auto_max.y, hi.y);
-        auto_max.z = (std::max)(auto_max.z, hi.z);
+    }
+
+    // Ensure all active NPC waypoints are included in the playable bounds.
+    if (auto_bounds) {
+        Game::components().visitNpcAgents([&](const Game::EntityRecord& rec) {
+            if (!rec.npc_agent.enabled) {
+                return;
+            }
+            for (const auto& wp : rec.npc_agent.waypoints) {
+                play_min.x = (std::min)(play_min.x, wp.x - 12.0f);
+                play_min.y = (std::min)(play_min.y, wp.y - 4.0f);
+                play_min.z = (std::min)(play_min.z, wp.z - 12.0f);
+                play_max.x = (std::max)(play_max.x, wp.x + 12.0f);
+                play_max.y = (std::max)(play_max.y, wp.y + 8.0f);
+                play_max.z = (std::max)(play_max.z, wp.z + 12.0f);
+                has_play_bounds = true;
+            }
+        });
     }
 
     const bool has_terrain = querySurface(scene, 0.0f, 0.0f).valid;
-    const bool auto_bounds = (resolved.bounds_max.x <= resolved.bounds_min.x) ||
-                             (resolved.bounds_max.z <= resolved.bounds_min.z);
     if (auto_bounds) {
         if (meshes.empty() && !has_terrain) {
             error = "no_geometry_for_navgrid";
@@ -224,8 +282,10 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
             resolved.bounds_min = Vec3(-64.0f, -10.0f, -64.0f);
             resolved.bounds_max = Vec3(64.0f, 50.0f, 64.0f);
         } else {
-            resolved.bounds_min = Vec3(auto_min.x - 1.0f, auto_min.y - 1.0f, auto_min.z - 1.0f);
-            resolved.bounds_max = Vec3(auto_max.x + 1.0f, auto_max.y + 1.0f, auto_max.z + 1.0f);
+            const Vec3& bmin = has_play_bounds ? play_min : auto_min;
+            const Vec3& bmax = has_play_bounds ? play_max : auto_max;
+            resolved.bounds_min = Vec3(bmin.x - 1.0f, bmin.y - 1.0f, bmin.z - 1.0f);
+            resolved.bounds_max = Vec3(bmax.x + 1.0f, bmax.y + 1.0f, bmax.z + 1.0f);
         }
     }
 
@@ -248,9 +308,6 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     const float ray_top = resolved.bounds_max.y + 5.0f;
     const float ray_dist = (resolved.bounds_max.y - resolved.bounds_min.y) + 12.0f;
     const float ray_bottom = ray_top - ray_dist;
-
-    RayTrophiSim::JoltIntegration::JoltWorld* jolt =
-        scene.rigid_body_system ? scene.rigid_body_system->sharedWorld() : nullptr;
 
     // Body handle -> "ignored for navigation" (ignore list, NPC and trigger entities).
     // Untracked bodies (empty source name) are real static colliders and DO block.
@@ -298,6 +355,7 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     // Walks a column downward with repeated raycasts and collects every
     // upward-facing, non-ignored surface height (descending order).
     std::vector<float> candidates;
+    std::vector<RayTrophiSim::JoltIntegration::JoltBodyHandle> skipped;
     auto collectColumn = [&](float wx, float wz, bool& saw_any_hit) {
         candidates.clear();
         saw_any_hit = false;
@@ -309,22 +367,20 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
         // carried the leap past the floor top, the floor was never recorded and the
         // cell around every NPC baked blocked (Son Sinyal: a 2 x 2 m hole in the
         // grid that followed the sentry).
-        RayTrophiSim::JoltIntegration::JoltBodyHandle skip_body =
-            RayTrophiSim::JoltIntegration::kInvalidBody;
+        // Keep every ignored piece in this column so adjacent shards cannot
+        // alternate as the closest hit and hide the ground underneath.
+        skipped.clear();
         for (int it = 0; it < 64 && oy > ray_bottom + 1.0e-3f; ++it) {
             RayTrophiSim::JoltIntegration::RaycastHit hit;
             const Vec3 origin(wx, oy, wz);
-            const bool any = skip_body != RayTrophiSim::JoltIntegration::kInvalidBody
-                ? jolt->raycastIgnoring(origin, Vec3(0.0f, -1.0f, 0.0f), oy - ray_bottom, skip_body, hit)
-                : jolt->raycast(origin, Vec3(0.0f, -1.0f, 0.0f), oy - ray_bottom, hit);
+            const bool any = jolt->raycastIgnoring(
+                origin, Vec3(0.0f, -1.0f, 0.0f), oy - ray_bottom,
+                RayTrophiSim::JoltIntegration::kInvalidBody, hit, false, &skipped);
             if (!any) {
                 break;
             }
             if (bodyIgnored(hit.body)) {
-                if (hit.body == skip_body) {
-                    break; // defensive: the filter did not apply
-                }
-                skip_body = hit.body; // recast from the same height through it
+                skipped.push_back(hit.body);
                 continue;
             }
             if (hit.distance < 1.0e-4f && it > 0) {
@@ -496,6 +552,7 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     walkable_count_ = walkable;
     blocked_count_ = blocked;
     cells_ = std::move(grid);
+    regional_tiles_.clear();
     baked_ = true;
     ++revision_;
     return true;
@@ -624,10 +681,21 @@ bool NavigationGrid::findPath(const Vec3& start,
         return true;
     }
 
-    const int total = width_ * depth_;
-    std::vector<float> g_score(static_cast<size_t>(total), std::numeric_limits<float>::infinity());
-    std::vector<int> came_from(static_cast<size_t>(total), -1);
-    std::vector<std::uint8_t> closed(static_cast<size_t>(total), 0);
+    const size_t total = static_cast<size_t>(width_) * static_cast<size_t>(depth_);
+    if (astar_seen_.size() != total) {
+        astar_seen_.assign(total, 0);
+        astar_closed_.assign(total, 0);
+        astar_g_.assign(total, 0.0f);
+        astar_came_from_.assign(total, -1);
+        astar_gen_ = 0;
+    }
+    ++astar_gen_;
+    if (astar_gen_ == 0) {
+        std::fill(astar_seen_.begin(), astar_seen_.end(), 0);
+        std::fill(astar_closed_.begin(), astar_closed_.end(), 0);
+        astar_gen_ = 1;
+    }
+    const std::uint32_t gen = astar_gen_;
 
     struct OpenNode {
         float f = 0.0f;
@@ -644,7 +712,9 @@ bool NavigationGrid::findPath(const Vec3& start,
         return mx + 0.41421356f * mn;
     };
 
-    g_score[start_idx] = 0.0f;
+    astar_seen_[start_idx] = gen;
+    astar_g_[start_idx] = 0.0f;
+    astar_came_from_[start_idx] = -1;
     open.push(OpenNode{heuristic(start_x, start_z, goal_x, goal_z), start_idx});
 
     static constexpr int kDx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
@@ -657,10 +727,10 @@ bool NavigationGrid::findPath(const Vec3& start,
     while (!open.empty()) {
         const OpenNode cur = open.top();
         open.pop();
-        if (closed[cur.idx]) {
+        if (astar_closed_[cur.idx] == gen) {
             continue;
         }
-        closed[cur.idx] = 1;
+        astar_closed_[cur.idx] = gen;
         if (cur.idx == goal_idx) {
             reached = true;
             break;
@@ -674,13 +744,15 @@ bool NavigationGrid::findPath(const Vec3& start,
                 continue;
             }
             const int nidx = cellIndex(nx, nz);
-            if (closed[nidx]) {
+            if (astar_closed_[nidx] == gen) {
                 continue;
             }
-            const float tentative = g_score[cur.idx] + kStepCost[dir] * static_cast<float>(cells_[nidx].cost);
-            if (tentative < g_score[nidx]) {
-                came_from[nidx] = cur.idx;
-                g_score[nidx] = tentative;
+            const float tentative =
+                astar_g_[cur.idx] + kStepCost[dir] * static_cast<float>(cells_[nidx].cost);
+            if (astar_seen_[nidx] != gen || tentative < astar_g_[nidx]) {
+                astar_seen_[nidx] = gen;
+                astar_came_from_[nidx] = cur.idx;
+                astar_g_[nidx] = tentative;
                 open.push(OpenNode{tentative + heuristic(nx, nz, goal_x, goal_z), nidx});
             }
         }
@@ -692,7 +764,7 @@ bool NavigationGrid::findPath(const Vec3& start,
     }
 
     std::vector<std::pair<int, int>> raw_cells;
-    for (int idx = goal_idx; idx >= 0; idx = came_from[idx]) {
+    for (int idx = goal_idx; idx >= 0; idx = astar_came_from_[idx]) {
         raw_cells.emplace_back(idx % width_, idx / width_);
         if (idx == start_idx) {
             break;
@@ -722,6 +794,86 @@ bool NavigationGrid::findPath(const Vec3& start,
         out_path.push_back(cellToWorld(cell.first, cell.second));
     }
     return true;
+}
+
+bool NavigationGrid::findLocalFinePath(const SceneData& scene,
+                                       const Vec3& start,
+                                       const Vec3& goal,
+                                       std::vector<Vec3>& out_path,
+                                       std::string& error) {
+    out_path.clear();
+    // Quantize the tile center to an 8 m grid and bake a 16 m x 16 m fine sub-grid (0.25 m cells = 64x64).
+    constexpr float kTileQuantize = 8.0f;
+    constexpr float kTileHalfSpan = 8.0f;
+    constexpr float kFineCellSize = 0.25f;
+    constexpr size_t kMaxRegionalTiles = 12;
+
+    const float dx = goal.x - start.x;
+    const float dz = goal.z - start.z;
+    const float dist = std::hypot(dx, dz);
+    // Clamp local target into the fine tile if the final goal is far away.
+    Vec3 local_goal = goal;
+    if (dist > kTileHalfSpan - 1.0f && dist > 1e-3f) {
+        const float clamped = kTileHalfSpan - 1.0f;
+        local_goal = Vec3(start.x + (dx / dist) * clamped, goal.y, start.z + (dz / dist) * clamped);
+    }
+
+    const float mid_x = 0.5f * (start.x + local_goal.x);
+    const float mid_z = 0.5f * (start.z + local_goal.z);
+    const std::int32_t qx = static_cast<std::int32_t>(std::floor(mid_x / kTileQuantize));
+    const std::int32_t qz = static_cast<std::int32_t>(std::floor(mid_z / kTileQuantize));
+    const std::int64_t key =
+        (static_cast<std::int64_t>(qx) << 32) | (static_cast<std::uint32_t>(qz));
+
+    ++regional_use_clock_;
+    NavigationGrid* tile_grid = nullptr;
+    for (auto& tile : regional_tiles_) {
+        if (tile.key == key && tile.grid && tile.grid->isBaked()) {
+            tile.last_use = regional_use_clock_;
+            tile_grid = tile.grid.get();
+            break;
+        }
+    }
+
+    if (!tile_grid) {
+        const float cx = (static_cast<float>(qx) + 0.5f) * kTileQuantize;
+        const float cz = (static_cast<float>(qz) + 0.5f) * kTileQuantize;
+        const float base_y = (std::min)(start.y, local_goal.y);
+        const float top_y = (std::max)(start.y, local_goal.y);
+
+        NavGridConfig fine_cfg = config_;
+        fine_cfg.cell_size = kFineCellSize;
+        fine_cfg.bounds_min = Vec3(cx - kTileHalfSpan, base_y - 3.0f, cz - kTileHalfSpan);
+        fine_cfg.bounds_max = Vec3(cx + kTileHalfSpan, top_y + 5.0f, cz + kTileHalfSpan);
+
+        auto fresh = std::make_unique<NavigationGrid>();
+        std::string bake_err;
+        if (!fresh->bake(scene, fine_cfg, bake_err)) {
+            error = bake_err;
+            return false;
+        }
+        if (regional_tiles_.size() >= kMaxRegionalTiles) {
+            auto lru = std::min_element(
+                regional_tiles_.begin(),
+                regional_tiles_.end(),
+                [](const RegionalTile& a, const RegionalTile& b) {
+                    return a.last_use < b.last_use;
+                });
+            lru->key = key;
+            lru->last_use = regional_use_clock_;
+            lru->grid = std::move(fresh);
+            tile_grid = lru->grid.get();
+        } else {
+            RegionalTile entry;
+            entry.key = key;
+            entry.last_use = regional_use_clock_;
+            entry.grid = std::move(fresh);
+            tile_grid = entry.grid.get();
+            regional_tiles_.push_back(std::move(entry));
+        }
+    }
+
+    return tile_grid->findPath(start, local_goal, out_path, error);
 }
 
 bool NavigationGrid::sampleHeight(float x, float z, float& out_y) const {
@@ -792,6 +944,7 @@ nlohmann::json NavigationGrid::statusJson() const {
         {"cell_size", config_.cell_size},
         {"walkable_cells", walkable_count_},
         {"blocked_cells", blocked_count_},
+        {"regional_tiles", regional_tiles_.size()},
         {"bounds_min", {config_.bounds_min.x, config_.bounds_min.y, config_.bounds_min.z}},
         {"bounds_max", {config_.bounds_max.x, config_.bounds_max.y, config_.bounds_max.z}}
     };

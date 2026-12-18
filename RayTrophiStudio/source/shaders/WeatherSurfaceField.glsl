@@ -4,10 +4,16 @@
 
 // Shared raster/RT decoder. The field is world anchored and sampled only at
 // ground height, so standing water cannot climb furniture or a bridge deck.
-vec4 fieldTap(int id, float y, vec4 fallback) {
+// The height tolerance grows with the cell spacing: a 2 m cell on a 10 deg
+// slope already differs by ~0.35 m from its neighbour, so the fixed
+// 0.12..0.34 m band dropped whole cells to the fallback along iso-height
+// lines -- hard-edged contour bands on sloped snow (RoadValley, 2026-12-16).
+// The 0.1 m near level keeps the tight band (furniture, bridge decks).
+vec4 fieldTap(int id, float y, float spacing, vec4 fallback) {
     int index = 4 + 2 * id;
     float height = uintBitsToFloat(FIELD_WORD(index + 1));
-    float support = 1.0 - smoothstep(0.12, 0.34, abs(y - height));
+    float slack = 0.5 * spacing;
+    float support = 1.0 - smoothstep(0.12 + slack, 0.34 + 1.5 * slack, abs(y - height));
     return mix(fallback, unpackUnorm4x8(FIELD_WORD(index)), support);
 }
 
@@ -15,21 +21,26 @@ vec4 fieldLevel(vec3 pos, vec2 center, int dim, int base, float spacing, vec4 fa
     vec2 uv = pos.xz / spacing - floor(center / spacing) + float(dim / 2) - 0.5;
     ivec2 cell = clamp(ivec2(floor(uv)), ivec2(0), ivec2(dim - 2));
     vec2 f = clamp(uv - vec2(cell), 0.0, 1.0);
+    // C1 weights: plain bilinear is continuous but its slope breaks at every
+    // cell edge, and lit snow showed those creases as straight, world-aligned
+    // blocks across the road (0.5 m / 2 m levels, RoadValley 2026-12-16).
+    vec2 w = f * f * (3.0 - 2.0 * f);
     int i = base + cell.y * dim + cell.x;
-    vec4 aa = fieldTap(i, pos.y, fallback);
-    vec4 ab = fieldTap(i + 1, pos.y, fallback);
-    vec4 ba = fieldTap(i + dim, pos.y, fallback);
-    vec4 bb = fieldTap(i + dim + 1, pos.y, fallback);
-    vec4 a = mix(aa, ab, f.x);
-    vec4 b = mix(ba, bb, f.x);
+    vec4 aa = fieldTap(i, pos.y, spacing, fallback);
+    vec4 ab = fieldTap(i + 1, pos.y, spacing, fallback);
+    vec4 ba = fieldTap(i + dim, pos.y, spacing, fallback);
+    vec4 bb = fieldTap(i + dim + 1, pos.y, spacing, fallback);
+    vec4 a = mix(aa, ab, w.x);
+    vec4 b = mix(ba, bb, w.x);
     if (base == 0 && WEATHER_DATA.state.y == 2) {
-        // Exact gradient of the same bilinear height patch. No extra lookups.
-        float dx = mix(ab.z - aa.z, bb.z - ba.z, f.y);
-        float dz = b.z - a.z;
+        // Exact gradient of the same smoothed patch (dw/df = 6 f (1 - f)).
+        vec2 dw = 6.0 * f * (1.0 - f);
+        float dx = mix(ab.z - aa.z, bb.z - ba.z, w.y) * dw.x;
+        float dz = (b.z - a.z) * dw.y;
         weatherTrackSlope = vec2(dx, dz) * (0.045 / spacing)
             * (1.0 - smoothstep(2.35, 2.95, length(pos.xz - center)));
     }
-    return mix(a, b, f.y);
+    return mix(a, b, w.y);
 }
 
 vec4 localSurface(vec3 pos, vec2 center, float distanceM, vec4 globalCover) {

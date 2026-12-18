@@ -5,10 +5,13 @@
 #include "Api/RtApiProject.h"
 #include "Core/PlayerCharacterController.h"
 #include "Game/GameBlackboard.h"
+#include "Game/GameComponents.h"
 #include "Game/GameEvents.h"
 #include "Game/GameFlow.h"
 #include "Game/GameModule.h"
 #include "Game/GameRuntime.h"
+#include "Game/HudBriefing.h"
+#include "Game/HudCanvas.h"
 #include "Game/InputMap.h"
 #include "Game/PlaytestSnapshot.h"
 #include "Vec3.h"
@@ -54,6 +57,12 @@ struct Config {
     std::vector<std::string> allow_pause_in{"playing"};
     std::vector<std::string> freeze_in{"paused"};
     bool pause_on_escape = true;
+#ifdef RT_PLAYER
+    std::string on_player_death = "lost_menu";
+#else
+    std::string on_player_death = "custom";
+#endif
+    float death_delay_s = 1.2f;
 };
 
 struct Runtime {
@@ -66,6 +75,13 @@ struct Runtime {
     double time_in_state = 0.0;
     std::uint64_t transitions = 0;
     bool soft_reset_pending = false;
+    bool checkpoint_reset_pending = false;
+    bool stopped_freeze = false;
+    bool runtime_paused = false;
+    bool runtime_stopped = false;
+    bool was_player_dead = false;
+    bool death_handled = false;
+    double death_timer_s = 0.0;
 };
 
 struct State {
@@ -134,7 +150,7 @@ bool parseConfig(const nlohmann::json &section, Config &out, std::string &error)
         const std::string &key = it.key();
         if (key != "initial" && key != "states" && key != "pause_freezes_simulation" &&
             key != "restart" && key != "allow_pause_in" && key != "freeze_in" &&
-            key != "pause_on_escape") {
+            key != "pause_on_escape" && key != "on_player_death" && key != "death_delay_s") {
             error = "game_state_unknown_field: " + key;
             return false;
         }
@@ -184,6 +200,27 @@ bool parseConfig(const nlohmann::json &section, Config &out, std::string &error)
             return false;
         }
         cfg.restart = it->get_ref<const std::string &>();
+    }
+    if (const auto it = section.find("on_player_death"); it != section.end()) {
+        if (!it->is_string()) {
+            error = "game_state_on_player_death_invalid";
+            return false;
+        }
+        const auto &mode = it->get_ref<const std::string &>();
+        if (mode != "lost_menu" && mode != "checkpoint_reload" && mode != "restart" &&
+            mode != "custom") {
+            error = "game_state_on_player_death_must_be_lost_menu_checkpoint_reload_restart_or_custom";
+            return false;
+        }
+        cfg.on_player_death = mode;
+    }
+    if (const auto it = section.find("death_delay_s"); it != section.end()) {
+        if (!it->is_number() || !std::isfinite(it->get<double>()) || it->get<double>() < 0.0 ||
+            it->get<double>() > 10.0) {
+            error = "game_state_death_delay_s_out_of_range";
+            return false;
+        }
+        cfg.death_delay_s = static_cast<float>(it->get<double>());
     }
     // allow_pause_in / freeze_in default to the state names that exist; explicit lists must
     // only name declared states.
@@ -338,10 +375,12 @@ bool resumeTarget(std::string &out) {
 }
 
 void performSoftReset(SceneData &scene) {
-    // Studio snapshot restore returns transforms, blackboard, components and rule runtime
-    // state to the Playtest start; the Player has no snapshot and keeps live state.
+    // Undo runtime spawned/despawned entities before restoring the baseline snapshot.
+    restoreRuntimeEntities(scene);
+    // Keep the baseline snapshot active so repeated Restarts and Full Stops work in both
+    // Studio Playtest and the standalone Player without reloading the .rtp from disk.
     if (playtestSnapshot().active()) {
-        playtestSnapshot().restore(scene);
+        playtestSnapshot().restore(scene, true);
     }
     for (const auto &hooks : registry().hooks()) {
         if (hooks.module == kModule || !registry().isModuleEnabled(hooks.module)) {
@@ -357,11 +396,60 @@ void performSoftReset(SceneData &scene) {
     auto &controller = AppRuntime::characterController();
     if (controller.ready() && controller.config().has_spawn) {
         (void)controller.teleport(controller.config().spawn);
+        (void)controller.setYawPitch(controller.config().spawn_yaw, 0.0f);
     }
+    if (auto *player = components().findMutable("player"); player && player->health.enabled) {
+        player->health.dead = false;
+        if (player->health.current <= 0.0f) {
+            player->health.current = player->health.max;
+        }
+    }
+    State &s = state();
+    s.runtime.was_player_dead = false;
+    s.runtime.death_handled = false;
+    s.runtime.death_timer_s = 0.0;
     std::vector<Event> discarded; // stale events of the finished round
     drainEvents(discarded);
-    // The snapshot restore overwrote the blackboard mirror.
-    mirrorBlackboard();
+    if (s.config.configured) {
+        // The snapshot restore overwrote the blackboard mirror.
+        mirrorBlackboard();
+    }
+}
+
+void performCheckpointReset(SceneData &scene) {
+    if (!checkpointSnapshot().active()) {
+        performSoftReset(scene);
+        return;
+    }
+    restoreRuntimeEntities(scene);
+    checkpointSnapshot().restore(scene, true);
+    for (const auto &hooks : registry().hooks()) {
+        if (hooks.module == kModule || hooks.module == "game.objectives" ||
+            !registry().isModuleEnabled(hooks.module)) {
+            continue; // preserve active checkpoint and checkpoint snapshot
+        }
+        if (hooks.playtest_stop) {
+            hooks.playtest_stop(scene);
+        }
+        if (hooks.playtest_start) {
+            hooks.playtest_start(scene);
+        }
+    }
+    if (auto *player = components().findMutable("player"); player && player->health.enabled) {
+        player->health.dead = false;
+        if (player->health.current <= 0.0f) {
+            player->health.current = player->health.max;
+        }
+    }
+    State &s = state();
+    s.runtime.was_player_dead = false;
+    s.runtime.death_handled = false;
+    s.runtime.death_timer_s = 0.0;
+    std::vector<Event> discarded;
+    drainEvents(discarded);
+    if (s.config.configured) {
+        mirrorBlackboard();
+    }
 }
 
 std::string actionStateName(const ActionContext &context) {
@@ -372,23 +460,67 @@ std::string actionStateName(const ActionContext &context) {
 
 bool gameplayFrozen() {
     const State &s = state();
+    if (s.runtime.runtime_paused || s.runtime.runtime_stopped || hudBriefing().freezesWorld()) {
+        return true;
+    }
     if (!s.config.configured || !s.config.pause_freezes_simulation || !s.runtime.started ||
         !liveSession()) {
         return false;
     }
-    return contains(s.config.freeze_in, s.runtime.current);
+    return s.runtime.stopped_freeze || contains(s.config.freeze_in, s.runtime.current);
 }
 
 void gameStateTick(SceneData &scene, double dt) {
     State &s = state();
+    if (liveSession() && s.runtime.checkpoint_reset_pending) {
+        s.runtime.checkpoint_reset_pending = false;
+        performCheckpointReset(scene);
+    }
+    if (liveSession() && s.runtime.soft_reset_pending) {
+        s.runtime.soft_reset_pending = false;
+        performSoftReset(scene);
+    }
+    // Standard player death flow: watch player dead state and apply on_player_death policy.
+    if (liveSession() && !gameplayFrozen() && s.config.on_player_death != "custom" &&
+        AppRuntime::characterController().ready()) {
+        const auto dead_val = components().readValue("player", "dead");
+        const bool is_dead = dead_val.has_value() && *dead_val > 0.5;
+        if (is_dead) {
+            if (!s.runtime.was_player_dead) {
+                s.runtime.was_player_dead = true;
+                s.runtime.death_handled = false;
+                s.runtime.death_timer_s = static_cast<double>(s.config.death_delay_s);
+            }
+            if (!s.runtime.death_handled) {
+                if (std::isfinite(dt) && dt > 0.0) {
+                    s.runtime.death_timer_s -= (std::min)(dt, 0.25);
+                }
+                if (s.runtime.death_timer_s <= 0.0) {
+                    s.runtime.death_handled = true;
+                    if (s.config.on_player_death == "lost_menu") {
+                        if (s.config.configured && contains(s.config.states, "lost")) {
+                            ensureStarted();
+                            transitionTo("lost");
+                        }
+                        setRuntimePaused(true);
+                        (void)hudCanvas().openMenuPage("lost");
+                    } else if (s.config.on_player_death == "checkpoint_reload") {
+                        requestRuntimeCheckpointRespawn();
+                    } else if (s.config.on_player_death == "restart") {
+                        requestRuntimeSoftRestart();
+                    }
+                }
+            }
+        } else {
+            s.runtime.was_player_dead = false;
+            s.runtime.death_handled = false;
+            s.runtime.death_timer_s = 0.0;
+        }
+    }
     if (!s.config.configured || !liveSession()) {
         return;
     }
     ensureStarted();
-    if (s.runtime.soft_reset_pending) {
-        s.runtime.soft_reset_pending = false;
-        performSoftReset(scene);
-    }
     if (std::isfinite(dt) && dt > 0.0) {
         s.runtime.time_in_state += (std::min)(dt, 0.25);
     }
@@ -419,6 +551,13 @@ nlohmann::json gameStateStatus() {
         {"configured", s.config.configured},
         {"session_active", liveSession()},
         {"frozen", gameplayFrozen()},
+        {"runtime_paused", s.runtime.runtime_paused},
+        {"runtime_stopped", s.runtime.runtime_stopped},
+        {"stopped", s.runtime.runtime_stopped || s.runtime.stopped_freeze},
+        {"snapshot_ready", playtestSnapshot().active()},
+        {"checkpoint_snapshot_ready", checkpointSnapshot().active()},
+        {"on_player_death", s.config.on_player_death},
+        {"death_delay_s", s.config.death_delay_s},
     };
     if (!s.config.configured) {
         return j;
@@ -478,10 +617,14 @@ bool gameStateResume(std::string &error) {
     if (!beginOperation(error)) {
         return false;
     }
-    if (state().runtime.current != kPaused) {
+    State &s = state();
+    if (s.runtime.current != kPaused && !s.runtime.stopped_freeze) {
         error = "game_state_not_paused";
         return false;
     }
+    s.runtime.stopped_freeze = false;
+    s.runtime.runtime_paused = false;
+    s.runtime.runtime_stopped = false;
     std::string target;
     resumeTarget(target);
     transitionTo(target);
@@ -493,6 +636,28 @@ bool gameStateTogglePause(std::string &error) {
         return false;
     }
     return state().runtime.current == kPaused ? gameStateResume(error) : gameStatePause(error);
+}
+
+bool gameStateStop(std::string &error) {
+    if (!beginOperation(error)) {
+        return false;
+    }
+    State &s = state();
+    s.runtime.stopped_freeze = true;
+    s.runtime.runtime_paused = false;
+    s.runtime.runtime_stopped = true;
+    s.runtime.soft_reset_pending = true;
+    s.runtime.last_restart_kind = "stop_reset";
+    AppRuntime::characterController().clearInput();
+    releaseInputMapActions();
+    if (contains(s.config.states, "stopped")) {
+        transitionTo("stopped");
+    } else if (contains(s.config.states, "title")) {
+        transitionTo("title");
+    } else {
+        transitionTo(s.config.initial);
+    }
+    return true;
 }
 
 bool gameStateWin(std::string &error) {
@@ -539,8 +704,113 @@ bool gameStateRestart(std::string &error) {
         s.runtime.last_restart_kind = "soft_reset";
     }
     // The machine goes back to its initial state at once (unfreezes); events let rules react.
+    s.runtime.stopped_freeze = false;
+    s.runtime.runtime_paused = false;
+    s.runtime.runtime_stopped = false;
     transitionTo(s.config.initial);
     return true;
+}
+
+bool runtimePaused() { return state().runtime.runtime_paused; }
+
+bool runtimeStopped() {
+    const State &s = state();
+    return s.runtime.runtime_stopped || s.runtime.stopped_freeze;
+}
+
+void setRuntimePaused(bool paused) {
+    State &s = state();
+    if (paused) {
+        s.runtime.runtime_paused = true;
+        AppRuntime::characterController().clearInput();
+        releaseInputMapActions();
+        if (s.config.configured && liveSession()) {
+            std::string ignored;
+            (void)gameStatePause(ignored);
+        }
+    } else {
+        s.runtime.runtime_paused = false;
+        s.runtime.runtime_stopped = false;
+        s.runtime.stopped_freeze = false;
+        if (s.config.configured && liveSession()) {
+            std::string ignored;
+            (void)gameStateResume(ignored);
+        }
+    }
+}
+
+void setRuntimeStopped(bool stopped) {
+    State &s = state();
+    if (stopped) {
+        s.runtime.runtime_stopped = true;
+        s.runtime.runtime_paused = false;
+        s.runtime.stopped_freeze = true;
+        s.runtime.soft_reset_pending = true;
+        s.runtime.last_restart_kind = "stop_reset";
+        AppRuntime::characterController().clearInput();
+        releaseInputMapActions();
+        if (s.config.configured && liveSession()) {
+            std::string ignored;
+            (void)gameStateStop(ignored);
+        }
+    } else {
+        s.runtime.runtime_stopped = false;
+        s.runtime.runtime_paused = false;
+        s.runtime.stopped_freeze = false;
+        if (s.config.configured && liveSession()) {
+            std::string ignored;
+            (void)gameStateResume(ignored);
+        }
+    }
+}
+
+void requestRuntimeSoftRestart() {
+    State &s = state();
+    s.runtime.runtime_paused = false;
+    s.runtime.runtime_stopped = false;
+    s.runtime.stopped_freeze = false;
+    s.runtime.soft_reset_pending = true;
+    s.runtime.last_restart_kind = "soft_reset";
+    AppRuntime::characterController().clearInput();
+    releaseInputMapActions();
+    if (s.config.configured && liveSession()) {
+        ensureStarted();
+        transitionTo(s.config.initial);
+    }
+}
+
+void requestRuntimeCheckpointRespawn() {
+    if (!checkpointSnapshot().active()) {
+        requestRuntimeSoftRestart();
+        return;
+    }
+    State &s = state();
+    s.runtime.runtime_paused = false;
+    s.runtime.runtime_stopped = false;
+    s.runtime.stopped_freeze = false;
+    s.runtime.checkpoint_reset_pending = true;
+    s.runtime.last_restart_kind = "checkpoint_reset";
+    s.runtime.was_player_dead = false;
+    s.runtime.death_handled = false;
+    s.runtime.death_timer_s = 0.0;
+    AppRuntime::characterController().clearInput();
+    releaseInputMapActions();
+    if (s.config.configured && liveSession()) {
+        ensureStarted();
+        transitionTo(s.config.initial);
+    }
+}
+
+void clearRuntimeControlState() {
+    State &s = state();
+    s.runtime.runtime_paused = false;
+    s.runtime.runtime_stopped = false;
+    s.runtime.stopped_freeze = false;
+    s.runtime.soft_reset_pending = false;
+    s.runtime.checkpoint_reset_pending = false;
+    s.runtime.was_player_dead = false;
+    s.runtime.death_handled = false;
+    s.runtime.death_timer_s = 0.0;
 }
 
 const nlohmann::json &gameStateAuthored() { return state().authored; }

@@ -9281,7 +9281,7 @@ public:
 
     std::shared_ptr<const RayTrophiSim::Fluid::MeshVolumeTest>
     resolveMeshVolumeForSimulation(const std::string& node_name) const {
-        const auto* cache = getSurfaceMeshCacheForObject(node_name);
+        const auto* cache = getSurfaceMeshCacheForObject(node_name, true, "sim.collider.rebuild_by.mesh_volume");
         if (!cache || cache->empty()) return nullptr;
         auto& slot = mesh_volume_cache_[node_name];
         // ★ The surface cache's `version` is a scene-wide counter that a MOVE
@@ -9317,8 +9317,13 @@ public:
         return test;
     }
 
-    const RayTrophiSim::SurfaceMeshCache* getSurfaceMeshCacheForObject(const std::string& node_name,
-                                                                       bool refresh = true) const {
+    // rebuild_caller: a static counter tag naming the consumer, recorded when
+    // this call rebuilds. A second consumer rebuilding a moving collider's
+    // surface also drops its OBB memo, so the OBB path alone cannot say who
+    // owns sim.collider.surface_cache_rebuild.
+    const RayTrophiSim::SurfaceMeshCache* getSurfaceMeshCacheForObject(
+        const std::string& node_name, bool refresh = true,
+        const char* rebuild_caller = "sim.collider.rebuild_by.other") const {
         if (node_name.empty() || !hasLiveSimulationObject(node_name)) {
             return nullptr;
         }
@@ -9368,6 +9373,7 @@ public:
             if (resolveObjectTransformForSimulation(node_name, build_matrix, false)) {
                 surface_cache_source_matrix_[node_name] = build_matrix;
             } else {
+                ColliderPerf::count(node_name, "sim.collider.build_transform_unresolved");
                 surface_cache_source_matrix_.erase(node_name);
             }
         }
@@ -9375,6 +9381,7 @@ public:
         // From here the entry is rebuilt (or erased): any memo derived from
         // the old triangles is stale.
         RTPERF_FRAME_SCOPE("sim.collider.surface_cache_rebuild");
+        ColliderPerf::count(node_name, rebuild_caller);
         sim_obb_memo_.erase(node_name);
         surface_cache_rest_build_.erase(node_name);
         std::vector<std::shared_ptr<Triangle>> triangles;
@@ -9663,8 +9670,57 @@ public:
         return false;
     }
 
+    // Rigid-motion test for a matrix delta (unit orthogonal 3x3, affine bottom row).
+    static bool simDeltaIsRigid(const Matrix4x4& delta) {
+        bool rigid = std::fabs(delta.m[3][0]) < 1e-5f && std::fabs(delta.m[3][1]) < 1e-5f &&
+                     std::fabs(delta.m[3][2]) < 1e-5f && std::fabs(delta.m[3][3] - 1.0f) < 1e-5f;
+        for (int a = 0; rigid && a < 3; ++a) {
+            for (int b = a; rigid && b < 3; ++b) {
+                const float d = delta.m[0][a] * delta.m[0][b] + delta.m[1][a] * delta.m[1][b] +
+                                delta.m[2][a] * delta.m[2][b];
+                rigid = std::fabs(d - (a == b ? 1.0f : 0.0f)) < 1e-4f;
+            }
+        }
+        return rigid;
+    }
+
     bool resolveObjectBoundsForSimulation(const std::string& node_name, Vec3& out_min, Vec3& out_max) const {
-        const auto* surface_cache = getSurfaceMeshCacheForObject(node_name);
+        // Rigid re-pose, the bounds twin of the OBB reuse: a moving rigid source
+        // (an emitter or collider following a yawing sentry) rebuilt its whole
+        // surface on every call (sim.collider.rebuild_by.bounds ~1.25/tick,
+        // ~1.1 ms each, RoadValley 2026-12-15) and dropped the OBB memo with
+        // it. The cached box's 8 corners are moved by the node delta since the
+        // entry was built: the centre is exact and the box is conservative
+        // (never smaller than the true bounds), rebuilt from the built pose
+        // every time, so it does not grow call over call.
+        if (const auto entry = surface_mesh_cache.find(node_name);
+            entry != surface_mesh_cache.end() && !entry->second.empty()) {
+            const uint64_t gen = g_scene_geometry_generation.load(std::memory_order_acquire);
+            const auto source = surface_cache_source_matrix_.find(node_name);
+            Matrix4x4 live;
+            if (gen == surface_cache_epoch_gen_ && surface_cache_epoch_done_.count(node_name) > 0 &&
+                source != surface_cache_source_matrix_.end() &&
+                resolveObjectTransformForSimulation(node_name, live, false) &&
+                !simSourceMatrixEqual(live, source->second)) {
+                const Matrix4x4 delta = live * source->second.inverse();
+                if (simDeltaIsRigid(delta)) {
+                    ColliderPerf::count(node_name, "sim.collider.bounds_rigid_reuse");
+                    const Vec3& a = entry->second.bounds_min;
+                    const Vec3& b = entry->second.bounds_max;
+                    out_min = Vec3(std::numeric_limits<float>::max());
+                    out_max = Vec3(-std::numeric_limits<float>::max());
+                    for (int c = 0; c < 8; ++c) {
+                        const Vec3 corner((c & 1) ? b.x : a.x, (c & 2) ? b.y : a.y, (c & 4) ? b.z : a.z);
+                        const Vec3 w = delta.transform_point(corner);
+                        out_min = Vec3::min(out_min, w);
+                        out_max = Vec3::max(out_max, w);
+                    }
+                    return true;
+                }
+                ColliderPerf::count(node_name, "sim.collider.bounds_reuse_not_rigid");
+            }
+        }
+        const auto* surface_cache = getSurfaceMeshCacheForObject(node_name, true, "sim.collider.rebuild_by.bounds");
         if (!surface_cache) {
             return false;
         }
@@ -9703,14 +9759,53 @@ public:
         // Sinyal: ~2 ms/tick for two sentries). This does not read live vertices
         // through the transform handle (see the regression guard below): the
         // cache this memo came from was itself defined as P_orig x final matrix.
-        if (auto memo = sim_obb_memo_.find(node_name); memo != sim_obb_memo_.end()) {
-            const auto rest = surface_cache_rest_build_.find(node_name);
+        // Every way out of the reuse block is counted: a moving collider that
+        // silently skips it rebuilds its whole surface per call, and the only
+        // visible symptom is sim.collider.surface_cache_rebuild.
+        const auto memo = sim_obb_memo_.find(node_name);
+        if (memo == sim_obb_memo_.end()) {
+            ColliderPerf::count(node_name, "sim.collider.obb_skip_no_memo");
+        } else {
             const uint64_t gen = g_scene_geometry_generation.load(std::memory_order_acquire);
-            if (rest != surface_cache_rest_build_.end() && gen == surface_cache_epoch_gen_ &&
-                surface_cache_epoch_done_.count(node_name) > 0) {
-                if (const auto mesh = rest->second.mesh.lock(); mesh && mesh->transform) {
-                    const Matrix4x4 live = mesh->transform->getFinal();
-                    const Matrix4x4 delta = live * rest->second.final_matrix.inverse();
+            if (gen != surface_cache_epoch_gen_ || surface_cache_epoch_done_.count(node_name) == 0) {
+                ColliderPerf::count(node_name, "sim.collider.obb_skip_epoch");
+            } else {
+                // The matrix pair whose delta re-poses the memo. A flat mesh built
+                // from its rest pose uses its own final matrix. Any other source
+                // (facade triangles of an imported model node, e.g. the Son Sinyal
+                // sentries) uses the node matrix the entry was built at: the cache's
+                // own freshness rule is already "same node matrix => same surface"
+                // (surface_cache_source_matrix_), so "rigid node delta => re-posed
+                // surface" is the same assumption. Without this fallback two
+                // yawing sentries rebuilt a 35k-triangle surface every tick
+                // (sim.collider.surface_cache_rebuild ~4.6 ms + obb_resolve ~3.7 ms
+                // per tick, pose_or_handle_miss 1.9/tick).
+                bool have_pair = false;
+                bool from_rest = false;
+                Matrix4x4 live, built;
+                const auto rest = surface_cache_rest_build_.find(node_name);
+                if (rest != surface_cache_rest_build_.end()) {
+                    if (const auto mesh = rest->second.mesh.lock(); mesh && mesh->transform) {
+                        live = mesh->transform->getFinal();
+                        built = rest->second.final_matrix;
+                        have_pair = from_rest = true;
+                    } else {
+                        ColliderPerf::count(node_name, "sim.collider.obb_rest_expired");
+                    }
+                }
+                if (!have_pair) {
+                    const auto source = surface_cache_source_matrix_.find(node_name);
+                    if (source == surface_cache_source_matrix_.end()) {
+                        ColliderPerf::count(node_name, "sim.collider.obb_skip_no_source_matrix");
+                    } else if (!resolveObjectTransformForSimulation(node_name, live, false)) {
+                        ColliderPerf::count(node_name, "sim.collider.obb_skip_transform_unresolved");
+                    } else {
+                        built = source->second;
+                        have_pair = true;
+                    }
+                }
+                if (have_pair) {
+                    const Matrix4x4 delta = live * built.inverse();
                     bool rigid = std::fabs(delta.m[3][0]) < 1e-5f && std::fabs(delta.m[3][1]) < 1e-5f &&
                                  std::fabs(delta.m[3][2]) < 1e-5f && std::fabs(delta.m[3][3] - 1.0f) < 1e-5f;
                     for (int a = 0; rigid && a < 3; ++a) {
@@ -9721,15 +9816,17 @@ public:
                         }
                     }
                     if (rigid) {
-                        ColliderPerf::count(node_name, "sim.collider.obb_rigid_reuse");
+                        ColliderPerf::count(node_name, from_rest
+                            ? "sim.collider.obb_rigid_reuse" : "sim.collider.obb_node_rigid_reuse");
                         out_obb = memo->second;
                         out_obb.local_to_world = delta * memo->second.local_to_world;
                         return true;
                     }
+                    ColliderPerf::count(node_name, "sim.collider.obb_reuse_not_rigid");
                 }
             }
         }
-        const auto* surface_cache = getSurfaceMeshCacheForObject(node_name);
+        const auto* surface_cache = getSurfaceMeshCacheForObject(node_name, true, "sim.collider.rebuild_by.obb");
         if (!surface_cache) {
             return false;
         }
@@ -9825,7 +9922,7 @@ public:
     bool sampleObjectSurfaceForSimulation(const std::string& node_name,
                                           uint32_t seed,
                                           RayTrophiSim::ParticleSurfaceSample& out_sample) const {
-        const auto* surface_cache = getSurfaceMeshCacheForObject(node_name);
+        const auto* surface_cache = getSurfaceMeshCacheForObject(node_name, true, "sim.collider.rebuild_by.surface_sample");
         if (!surface_cache) {
             return false;
         }
@@ -9952,7 +10049,7 @@ public:
                        std::vector<RayTrophiSim::SurfaceMeshTriangle>& out_triangles,
                        uint64_t& out_version) {
                     if (collider.source_name.empty()) return false;
-                    const auto* surface_cache = getSurfaceMeshCacheForObject(collider.source_name);
+                    const auto* surface_cache = getSurfaceMeshCacheForObject(collider.source_name, true, "sim.collider.rebuild_by.mesh_resolver");
                     if (!surface_cache) return false;
                     out_triangles = surface_cache->triangles;
                     out_version = surface_cache->version;
@@ -10213,7 +10310,7 @@ public:
         else if (res_mode == 2) N = 128;
         else if (res_mode == 3) N = 256;
 
-        const auto* surface_cache = getSurfaceMeshCacheForObject(node_name);
+        const auto* surface_cache = getSurfaceMeshCacheForObject(node_name, true, "sim.collider.rebuild_by.sdf_bake");
         if (!surface_cache || surface_cache->empty()) {
             bake_busy->store(false, std::memory_order_release);
             return false;

@@ -455,6 +455,9 @@ vec3 frontFogFlash = vec3(0.0);
 // Below the deck the emitter is the lit cloud base. The channel glow is
 // radiance inside the cloud and cannot be used as local fog emission.
 vec3 rasterFlashScatter(vec3 p, vec4 activity) {
+#ifdef CLOUD_NEAR_SHELTER
+    if (nearUnderRoof(p)) return vec3(0.0);
+#endif
     vec3 incident = vec3(0.0);
     for (int i = 0; i < 4; ++i) {
         CloudFlashLightG light = cloudParams.flash[i];
@@ -568,6 +571,15 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
 // and an earlier cut-off. Under a sky-wide storm every bounce ray climbs into
 // the cloud: that, not the camera ray, was the cost that exploded.
 int cloudMarchLod = 0;
+#ifdef CLOUD_SHARE_SHAFT_SUN
+// Private to a single invocation (one 2x2 quad). Cache only the first
+// direct sun transmittance. Do not move its reference point on a hit.
+// The same-frame A/B probe toggles useSunShare and reads reusedSun.
+// Both are optimized away in the normal shader.
+bool useSunShare = true;
+bool reusedSun = false;
+vec4 rainSun = vec4(0.0, 0.0, 0.0, -1.0);
+#endif
 
 void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
                 out vec3 inscatter, out float T, out float depth) {
@@ -576,6 +588,16 @@ void cloudMarchLimited(vec3 o, vec3 d, float tLimit, int steps, uint seed,
 #endif
     uint rng = cloudSeed(seed ^ 0x51ed270bu, o + d);
     vec4 lightningActivity = cloudLightningActivities();
+#ifdef CLOUD_FOG_TERRAIN
+    // Per MARCH, not per invocation: cloud_scene.comp marches up to four
+    // pixels per thread (2x2 quad), and a pixel whose fog interval does not
+    // start inside the near range would otherwise composite its rain behind
+    // the previous pixel's fog (2026-12-15).
+    frontFog = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef CLOUD_SEPARATE_FLASH_HISTORY
+    frontFogFlash = vec3(0.0);
+#endif
+#endif
     inscatter = vec3(0.0);
     T = 1.0;
     depth = -1.0;
@@ -1088,6 +1110,11 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
     // curtain starts where they end -- counted once.
     if (cloudMarchLod == 0 && !fromAbove) t0 = max(t0, cloudNearPrecipRange());
     if (tEnd <= t0) return;
+#ifdef CLOUD_FOG_TERRAIN
+    // From below the curtain is composited behind the camera-side fog
+    // (frontFog.a); behind an opaque bank it adds < 1 %: skip the march.
+    if (!fromAbove && frontFog.a < 0.01) return;
+#endif
 
     uint rng = cloudSeed(seed ^ 0x2c1b3c6du, o + d * 3.0);
     vec3 sunDir = normalize(worldData.w.sunDir);
@@ -1110,7 +1137,17 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
     // samples as a 40 km sky ray (2026-10-14, storm scene at 178 mm/h:
     // the curtain was ~210 of 340 ms per RayFusion frame).
     float len = tEnd - t0;
-    int n = secondary ? 8 : clamp(int(ceil(len / 80.0)), 6, clamp(steps / 3, 16, 48));
+#ifdef CLOUD_PRECIP_SHORT_SEGMENT
+    // Raster opaque pixels (cloud_scene.comp): a camera -> ground segment
+    // shorter than ~600 m lies where `detail` is 0 (smoothstep from 240 m),
+    // so the curtain there is the smooth shaft envelope; the 6-sample floor
+    // re-evaluated it six times per anchor (2026-12-15: ~2.7 ms of rain at
+    // 720p, RoadValley 48.6 mm/h). One sample per 80 m, at least 2.
+    int minSamples = len < 600.0 ? 2 : 6;
+#else
+    int minSamples = 6;
+#endif
+    int n = secondary ? 8 : clamp(int(ceil(len / 80.0)), minSamples, clamp(steps / 3, 16, 48));
     // Lit cloud bases light the curtain during a flash.
     vec4 flashActivity = cloudFlashAny() ? cloudLightningActivities() : vec4(0.0);
     bool flashOn = any(greaterThan(flashActivity, vec4(0.0)));
@@ -1163,9 +1200,24 @@ void cloudPrecipMarch(vec3 o, vec3 d, float tLimit, int steps, uint seed, inout 
         // re-marched nearly every far sample.
         float refresh = max(250.0, 0.4 * ta);
         if (!shadeValid || (!secondary && distance(p, shadeAt) > refresh)) {
+#ifdef CLOUD_SHARE_SHAFT_SUN
+            bool eligible = useSunShare && !shadeValid && !secondary && !far &&
+                            !flashOn && !fromAbove && sampleDistance <= 80.0;
+            vec3 delta = p - rainSun.xyz;
+            if (eligible && rainSun.w >= 0.0 && dot(delta, delta) <= 8.0 * 8.0) {
+                shade = rainSun.w;
+                reusedSun = true;
+            } else {
+                float tauSun = cloudOpticalDepth(p, sunDir, CLOUD_RT_MAX_DIST,
+                                                 (secondary || far) ? 2 : 4, jitter, false);
+                shade = exp(-tauSun);
+                if (eligible) rainSun = vec4(p, shade);
+            }
+#else
             float tauSun = cloudOpticalDepth(p, sunDir, CLOUD_RT_MAX_DIST,
                                              (secondary || far) ? 2 : 4, jitter, false);
             shade = exp(-tauSun);
+#endif
 #ifdef CLOUD_FOG_TERRAIN
             if (flashOn) shaftFlash = rasterFlashScatter(p, flashActivity);
 #endif

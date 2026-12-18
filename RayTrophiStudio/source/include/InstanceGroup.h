@@ -330,6 +330,18 @@ struct InstanceGroup {
         // (0 = never authored). Read it through
         // InstanceGroup::localShadowInvalidation(), never directly.
         std::uint8_t local_shadow_invalidation = 0;
+        // ★★ Hierarchical GPU wind response (bushes/trees, foliage_wind.glsl).
+        //   Multipliers on the physical defaults, 1 = as tuned:
+        //   trunk_bend      trunk spring equilibrium (how far the crown's
+        //                   load bends the trunk)
+        //   branch_bend     branch rotation about its baked pivot
+        //   leaf_flutter    leaf flutter about its stem
+        //   sway_frequency  trunk natural frequency AND branch/leaf rhythm
+        //   Grass (plants under 1.2 m) keeps the analytic path and ignores them.
+        float trunk_bend = 1.0f;
+        float branch_bend = 1.0f;
+        float leaf_flutter = 1.0f;
+        float sway_frequency = 1.0f;
     };
     // Wind at which an inheriting group moves exactly as its authored
     // speed/strength say. A breeze (Beaufort 3), where the authored defaults

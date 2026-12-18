@@ -29,7 +29,7 @@ inline void destroy(VkDevice device, VkPipeline& color, VkPipeline& depth) {
 // Reuse the terrain fragment program, scene lights, shadows, motion vectors
 // and MRT layout. The patch has no vertex streams or per-mesh allocations.
 template<class Create>
-bool create(VkDevice device, const VkGraphicsPipelineCreateInfo& base,
+bool create(VkDevice device, const VkGraphicsPipelineCreateInfo& base, uint32_t pageCount,
             const std::vector<uint32_t>& code, Create createPipeline,
             VkPipeline& color, VkPipeline& depth) {
     if (code.empty()) {
@@ -48,7 +48,7 @@ bool create(VkDevice device, const VkGraphicsPipelineCreateInfo& base,
     View::MaterialPreviewSpecStorage spec{};
     View::fillMaterialPreviewSpec(View::kMpSpecTerrain | View::kMpSpecWeather |
                                   View::kMpSpecOptTex | View::kMpSpecRayFusionGi |
-                                  View::kMpSpecFallbackSky, spec);
+                                  View::kMpSpecFallbackSky, spec, pageCount);
     VkPipelineShaderStageCreateInfo stages[] = {base.pStages[0], base.pStages[1]};
     stages[0].module = module;
     stages[1].pSpecializationInfo = &spec.info;

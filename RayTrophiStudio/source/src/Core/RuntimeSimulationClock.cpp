@@ -128,7 +128,13 @@ SimulationClockResult SimulationClock::tick(SceneData& scene,
         RTPERF_SCOPE("runtime.clock.module_live_tick");
         for (const auto& hooks : Game::registry().hooks()) {
             if (!Game::registry().isModuleEnabled(hooks.module)) continue;
-            if (hooks.live_tick) hooks.live_tick(scene, input.dt_seconds);
+            if (!hooks.live_tick) continue;
+            // Per module: runtime.clock.module_live_tick had no breakdown.
+            const auto hook_start = std::chrono::steady_clock::now();
+            hooks.live_tick(scene, input.dt_seconds);
+            rtperf::recordFast("runtime.clock.live_tick." + std::string(hooks.module),
+                std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - hook_start).count());
         }
     }
     if (!scene.anySimulationRuntimeEnabled()) {

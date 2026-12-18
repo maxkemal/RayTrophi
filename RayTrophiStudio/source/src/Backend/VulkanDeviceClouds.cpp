@@ -11,8 +11,14 @@
 #include "SnowLocalLights.h"
 #include "Backend/VulkanFailureReporting.h"
 #include "PerfProfile.h"
+#include "CloudSceneBuild.h"
+#include "Viewport/ViewportPipelineCache.h"
 #include "Atmosphere/AtmosphereLocalWeather.h"
 #include "SimFrameCompress.h"
+#include "Backend/CloudShaderReload.h"
+
+#include <filesystem>
+#include <fstream>
 
 #include <algorithm>
 #include <cmath>
@@ -50,6 +56,7 @@ void recordRoofUpload(VkCommandBuffer cmd, VkBuffer buffer, const CloudShelter& 
 }
 
 struct CloudDeviceOptState {
+    Backend::CloudSceneBuild::Job sceneBuild;
     std::weak_ptr<const Texture> roofTexture;
     std::weak_ptr<const atmosphere::surface::Packet> fieldPacket;
     std::weak_ptr<const atmosphere::surface::ObjectSnow> snowObjects;
@@ -175,8 +182,8 @@ uint64_t hashCloudVolumeSlot(const Backend::CloudVolumeSlotGPU& s) {
     return h | 1ull;   // never 0: 0 means "not painted"
 }
 
-bool makeComputePipeline(VkDevice device, const std::vector<uint32_t>& spv, VkPipelineLayout layout,
-                         VkPipeline& out) {
+bool compileCompute(VkDevice device, const std::vector<uint32_t>& spv, VkPipelineLayout layout,
+                    VkPipeline& out, VkPipelineCache cache) {
     VkShaderModuleCreateInfo sm{};
     sm.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
     sm.codeSize = spv.size() * sizeof(uint32_t);
@@ -190,8 +197,18 @@ bool makeComputePipeline(VkDevice device, const std::vector<uint32_t>& spv, VkPi
     cp.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
     cp.stage.module = module;
     cp.stage.pName = "main";
-    const bool ok = vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &cp, nullptr, &out) == VK_SUCCESS;
+    const bool ok = vkCreateComputePipelines(device, cache, 1, &cp, nullptr, &out) == VK_SUCCESS;
     vkDestroyShaderModule(device, module, nullptr);
+    return ok;
+}
+
+bool makeComputePipeline(VkDevice device, const std::vector<uint32_t>& spv, VkPipelineLayout layout,
+                         VkPipeline& out) {
+    const auto cache = Backend::currentViewportPipelineCache(device);
+    const bool ok = compileCompute(device, spv, layout, out, cache);
+    if (ok && cache) {
+        Backend::markViewportPipelineCacheDirty(device);
+    }
     return ok;
 }
 
@@ -1264,6 +1281,15 @@ bool VulkanDevice::sampleClouds(const Backend::CloudParamsGPU& params, uint32_t 
 // 7 frame block, 8 previous history (sampled), 9 current history, 10 output.
 
 void VulkanDevice::destroyCloudRaster() {
+    Backend::CloudSceneBuild::Job retiring;
+    {
+        std::lock_guard<std::mutex> lock(g_cloudOptStateMutex);
+        auto it = g_cloudOptStates.find(this);
+        if (it != g_cloudOptStates.end()) {
+            retiring = std::exchange(it->second.sceneBuild, Backend::CloudSceneBuild::Job{});
+        }
+    }
+    retiring.retire(m_device);
     if (m_cloudScenePipeline) vkDestroyPipeline(m_device, m_cloudScenePipeline, nullptr);
     m_cloudScenePipeline = VK_NULL_HANDLE;
     m_cloudSceneSet = VK_NULL_HANDLE;
@@ -1366,13 +1392,10 @@ bool VulkanDevice::createCloudRasterPipeline(const std::vector<uint32_t>& spv) {
 }
 
 bool VulkanDevice::createCloudScenePipeline(const std::vector<uint32_t>& spv) {
-    if (m_cloudScenePipeline) {
+    if (m_cloudSceneSet) {
         return true;
     }
     if (spv.empty() || !m_cloudRasterLayout) {
-        return false;
-    }
-    if (!makeComputePipeline(m_device, spv, m_cloudRasterLayout, m_cloudScenePipeline)) {
         return false;
     }
     VkDescriptorSetAllocateInfo allocate{};
@@ -1381,8 +1404,6 @@ bool VulkanDevice::createCloudScenePipeline(const std::vector<uint32_t>& spv) {
     allocate.descriptorSetCount = 1;
     allocate.pSetLayouts = &m_cloudRasterDescLayout;
     if (vkAllocateDescriptorSets(m_device, &allocate, &m_cloudSceneSet) != VK_SUCCESS) {
-        vkDestroyPipeline(m_device, m_cloudScenePipeline, nullptr);
-        m_cloudScenePipeline = VK_NULL_HANDLE;
         m_cloudSceneSet = VK_NULL_HANDLE;
         return false;
     }
@@ -1433,6 +1454,8 @@ bool VulkanDevice::createCloudScenePipeline(const std::vector<uint32_t>& spv) {
     }
     vkUpdateDescriptorSets(m_device, count, writes, 0, nullptr);
     writeCloudRasterLutDescriptors();
+    std::lock_guard<std::mutex> lock(g_cloudOptStateMutex);
+    g_cloudOptStates[this].sceneBuild.code = spv;
     return true;
 }
 
@@ -1491,7 +1514,8 @@ void VulkanDevice::recordCloudScene(VkCommandBuffer cmd, VkImageView hdr, VkImag
                             0, 1, &m_cloudSceneSet, 0, nullptr);
     vkCmdPushConstants(cmd, m_cloudRasterLayout, VK_SHADER_STAGE_COMPUTE_BIT,
                        0, sizeof(push), &push);
-    vkCmdDispatch(cmd, (width + 7u) / 8u, (height + 7u) / 8u, 1);
+    // 8x8 threads, one 2x2 pixel quad each: a group covers 16x16 pixels.
+    vkCmdDispatch(cmd, (width + 15u) / 16u, (height + 15u) / 16u, 1);
     barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
     barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
@@ -1795,3 +1819,132 @@ void VulkanDevice::recordCloudRaster(VkCommandBuffer cmd, const Backend::CloudRa
 }
 
 } // namespace VulkanRT
+
+namespace Backend {
+
+namespace CloudSceneBuild {
+
+bool ready(const VulkanRT::VulkanDevice* device) {
+    std::lock_guard<std::mutex> lock(VulkanRT::g_cloudOptStateMutex);
+    const auto it = VulkanRT::g_cloudOptStates.find(device);
+    return it != VulkanRT::g_cloudOptStates.end() && it->second.sceneBuild.ready();
+}
+
+bool publish(VulkanRT::VulkanDevice* device) {
+    std::lock_guard<std::mutex> lock(VulkanRT::g_cloudOptStateMutex);
+    auto it = VulkanRT::g_cloudOptStates.find(device);
+    return it != VulkanRT::g_cloudOptStates.end() && it->second.sceneBuild.publish(*device);
+}
+
+bool request(VulkanRT::VulkanDevice& device) {
+    if (!device.m_cloudSceneSet) {
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(VulkanRT::g_cloudOptStateMutex);
+    auto& state = VulkanRT::g_cloudOptStates[&device];
+    if (state.hasLastParams && !contributes(state.lastParams)) {
+        return false;
+    }
+    if (!device.m_cloudScenePipeline) {
+        state.sceneBuild.request(device, VulkanRT::compileCompute);
+        return false;
+    }
+    return true;
+}
+
+} // namespace CloudSceneBuild
+
+const std::vector<std::string>& cloudReloadableShaders() {
+    static const std::vector<std::string> names = {
+        "cloud_scene", "cloud_raster", "cloud_resolve", "cloud_shadow", "cloud_cells", "cloud_volume_gen"};
+    return names;
+}
+
+namespace {
+struct ReloadSlot {
+    VkPipeline* pipeline;
+    VkPipelineLayout layout;
+};
+
+bool cloudReloadSlot(VulkanRT::VulkanDevice& d, const std::string& name, ReloadSlot& slot) {
+    if (name == "cloud_scene")      slot = {&d.m_cloudScenePipeline, d.m_cloudRasterLayout};
+    else if (name == "cloud_raster")  slot = {&d.m_cloudRasterPipeline, d.m_cloudRasterLayout};
+    else if (name == "cloud_resolve") slot = {&d.m_cloudResolvePipeline, d.m_cloudRasterLayout};
+    else if (name == "cloud_shadow")  slot = {&d.m_cloudShadowPipeline, d.m_cloudRasterLayout};
+    else if (name == "cloud_cells")   slot = {&d.m_cloudCellsPipeline, d.m_cloudCellsLayout};
+    else if (name == "cloud_volume_gen") slot = {&d.m_cloudVolumePipeline, d.m_cloudVolumeLayout};
+    else return false;
+    return true;
+}
+
+bool readSpv(const std::string& path, std::vector<uint32_t>& out) {
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    if (!f) return false;
+    const std::streamsize bytes = f.tellg();
+    if (bytes <= 0 || bytes % 4 != 0) return false;
+    out.resize(static_cast<size_t>(bytes / 4));
+    f.seekg(0);
+    return static_cast<bool>(f.read(reinterpret_cast<char*>(out.data()), bytes));
+}
+} // namespace
+
+bool reloadCloudShaders(const std::vector<IBackend*>& backends, const std::string& shaderDir,
+                        const std::vector<std::string>& names, CloudShaderReloadReport& out,
+                        std::string& error) {
+    out = {};
+    const auto& known = cloudReloadableShaders();
+    std::vector<std::vector<uint32_t>> modules(names.size());
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (std::find(known.begin(), known.end(), names[i]) == known.end()) {
+            error = "not reloadable: " + names[i];
+            return false;
+        }
+        const std::string path = (std::filesystem::path(shaderDir) / (names[i] + ".spv")).string();
+        if (!readSpv(path, modules[i])) {
+            error = "cannot read " + path;
+            return false;
+        }
+    }
+    std::vector<VulkanRT::VulkanDevice*> seen;
+    for (IBackend* b : backends) {
+        auto* vk = dynamic_cast<VulkanBackendAdapter*>(b);
+        VulkanRT::VulkanDevice* d = vk ? vk->getVulkanDevice() : nullptr;
+        if (!d || !d->getDevice() || std::find(seen.begin(), seen.end(), d) != seen.end()) continue;
+        seen.push_back(d);
+        // The old pipeline may be referenced by a frame still in flight.
+        d->waitIdle();
+        for (size_t i = 0; i < names.size(); ++i) {
+            ReloadSlot slot{};
+            cloudReloadSlot(*d, names[i], slot);
+            if (names[i] == "cloud_scene" && !*slot.pipeline && d->m_cloudSceneSet) {
+                std::lock_guard<std::mutex> lock(VulkanRT::g_cloudOptStateMutex);
+                auto& job = VulkanRT::g_cloudOptStates[d].sceneBuild;
+                job.code = modules[i];
+                job.failed = false;
+                out.skipped.push_back("cloud_scene: deferred until requested");
+                continue;
+            }
+            if (*slot.pipeline == VK_NULL_HANDLE || slot.layout == VK_NULL_HANDLE) {
+                out.skipped.push_back(names[i] + ": pipeline not created on this device");
+                continue;
+            }
+            VkPipeline fresh = VK_NULL_HANDLE;
+            if (!VulkanRT::makeComputePipeline(d->getDevice(), modules[i], slot.layout, fresh)) {
+                error = "pipeline creation failed for " + names[i] + " (old pipeline kept)";
+                out.devices = static_cast<int>(seen.size());
+                return false;
+            }
+            vkDestroyPipeline(d->getDevice(), *slot.pipeline, nullptr);
+            *slot.pipeline = fresh;
+            out.reloaded.push_back(names[i]);
+        }
+    }
+    out.devices = static_cast<int>(seen.size());
+    if (seen.empty()) {
+        error = "no Vulkan device";
+        return false;
+    }
+    return true;
+}
+
+} // namespace Backend

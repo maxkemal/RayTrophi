@@ -139,9 +139,13 @@ inline std::uint64_t signature(std::uint64_t h, const Resolved& r) {
 }
 
 // Target LOD level (0 = full, 1 = LOD1, 2 = LOD2) for shadow depth rendering.
-inline int targetShadowLodLevel(const Resolved& r, bool perspective, unsigned cascadeOrdinal) {
-    const int cascadeStep = perspective ? 0 : (cascadeOrdinal >= 2u ? 2 : static_cast<int>(cascadeOrdinal));
-    return clampBias(r.lod_bias + cascadeStep);
+// ★ The same for EVERY view of a caster -- no per-cascade step. A step (LOD1
+//   in the nearest sun cascade, LOD2 beyond) made a tree's canopy denser
+//   inside the ~5 m nearest cascade of an FPS camera: sun gaps on the ground
+//   closed as the player walked up to them (RoadValley fir, 2026-12-15).
+//   Cheaper distant shadows come from lod_bias, which applies everywhere.
+inline int targetShadowLodLevel(const Resolved& r, bool /*perspective*/, unsigned /*cascadeOrdinal*/) {
+    return clampBias(r.lod_bias);
 }
 
 // True when a scatter caster should be skipped for this shadow view.

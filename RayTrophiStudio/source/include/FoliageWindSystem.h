@@ -33,5 +33,7 @@ public:
     // CPU per-instance matrix rewrites and PCIe uploads drop to zero.
     static void setRasterGpuWindEnabled(bool enabled);
     static bool isRasterGpuWindEnabled();
+    static void setHierarchicalWindMinHeight(float minHeightMeters);
+    static float hierarchicalWindMinHeight();
     static float currentWindTime();
 };

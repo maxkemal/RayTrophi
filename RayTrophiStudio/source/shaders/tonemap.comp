@@ -168,5 +168,5 @@ void main() {
     }
 
     float coverage = imageLoad(aovPosition, ivec2(px)).a > 0.5 ? 1.0 : 0.0;
-    imageStore(outLDR, ivec2(px), vec4(beautySrgb, coverage));
+    imageStore(outLDR, ivec2(px), vec4(rtDither8(beautySrgb, uvec2(px)), coverage));
 }

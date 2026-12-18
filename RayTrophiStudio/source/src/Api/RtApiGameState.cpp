@@ -65,6 +65,10 @@ Result gameStateCommand(const std::string &operation, const nlohmann::json &conf
             ok = Game::gameStatePause(error);
         } else if (operation == "resume") {
             ok = Game::gameStateResume(error);
+        } else if (operation == "toggle_pause") {
+            ok = Game::gameStateTogglePause(error);
+        } else if (operation == "stop") {
+            ok = Game::gameStateStop(error);
         } else if (operation == "restart") {
             ok = Game::gameStateRestart(error);
         } else if (operation == "win") {
@@ -78,7 +82,7 @@ Result gameStateCommand(const std::string &operation, const nlohmann::json &conf
                 it == config.end() ? std::string{} : it->get<std::string>(), error);
         } else {
             return Result::fail("game.state operation must be status, get_authored, configure, "
-                                "set, pause, resume, restart, win or lose");
+                                "set, pause, resume, toggle_pause, stop, restart, win or lose");
         }
         if (!ok) {
             return Result::fail(error);

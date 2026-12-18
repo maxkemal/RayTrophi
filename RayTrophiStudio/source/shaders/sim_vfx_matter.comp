@@ -1,0 +1,69 @@
+#version 450
+layout(local_size_x=128) in;
+layout(binding=0,std430) readonly buffer Position { float pos[]; };
+layout(binding=1,std430) readonly buffer Velocity { float vel[]; };
+layout(binding=2,std430) buffer Output { uint data[]; };
+layout(push_constant) uniform Params {
+    vec4 box;
+    float radius, dt, foam;
+    uint count, edge, mode;
+} pc;
+
+const uint N = 32768u;
+uint indexOf(ivec3 p) { return uint(p.x + 32*p.y + 1024*p.z); }
+bool bad(vec3 p) { return any(isnan(p)) || any(isinf(p)); }
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (pc.mode >= 3u) {
+        uint words = pc.mode == 3u ? pc.edge*pc.edge*2u : 3u*N;
+        if (i <= words) data[i] = 0u;
+        return;
+    }
+    if (pc.mode == 2u) {
+        if (i >= N) return;
+        float mass = float(data[N + 2*i]) / 1024.0;
+        float churn = float(data[N + 2*i + 1]) / 1024.0;
+        float foam = pc.foam * churn / max(.25, mass);
+        // Sixteen XY tiles per layer for hardware bilinear filtering.
+        uint x = i & 31u, y = (i >> 5) & 31u, z = i >> 10;
+        uint dst = x + 32*(z & 3u) + 128*(y + 32*(z >> 2));
+        data[dst] = packUnorm4x8(vec4(1.0-exp(-mass), foam, 0, 1));
+        return;
+    }
+    if (i >= pc.count) return;
+    uint k = 3*i;
+    vec3 p = (vec3(pos[k],pos[k+1],pos[k+2])-pc.box.xyz)/pc.box.w;
+    vec3 v = vec3(vel[k],vel[k+1],vel[k+2]);
+    vec3 d = v * (pc.dt/pc.box.w);
+    float r = pc.radius/pc.box.w;
+    if (bad(p) || bad(d) || any(greaterThan(abs(p),vec3(1.001))) ||
+        any(greaterThan(abs(d),vec3(65504.0)))) {
+        atomicOr(data[pc.mode == 0u ? pc.edge*pc.edge*2u : 3u*N], 1u);
+        return;
+    }
+    if (pc.mode == 0u) {
+        data[4*i] = packHalf2x16(p.xy);
+        data[4*i+1] = packHalf2x16(vec2(p.z,r));
+        data[4*i+2] = packHalf2x16(d.xy);
+        data[4*i+3] = packHalf2x16(vec2(d.z,0));
+        return;
+    }
+    vec3 q = (p+1.0)*16.0-.5;
+    float h = max(1.65, 2.25*r*16.0);
+    ivec3 lo = max(ivec3(0),ivec3(ceil(q-h)));
+    ivec3 hi = min(ivec3(31),ivec3(floor(q+h)));
+    float activity = smoothstep(.12, 1.6, length(v)) *
+                     (.65+.35*smoothstep(.0,.8,abs(v.y)));
+    for (int z=lo.z; z<=hi.z; ++z)
+    for (int y=lo.y; y<=hi.y; ++y)
+    for (int x=lo.x; x<=hi.x; ++x) {
+        vec3 a = (vec3(x,y,z)-q)/h;
+        float w = max(0.0,1.0-dot(a,a));
+        uint mass = uint(round(1024.0*w*w*w));
+        if (mass == 0u) continue;
+        uint j = N + 2*indexOf(ivec3(x,y,z));
+        atomicAdd(data[j],mass);
+        atomicAdd(data[j+1],uint(round(float(mass)*activity)));
+    }
+}

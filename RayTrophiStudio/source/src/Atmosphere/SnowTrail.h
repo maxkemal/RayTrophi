@@ -14,12 +14,17 @@ namespace atmosphere::surface {
 struct SnowTrail {
     struct Contact {
         float x, y, z, fx, fz, depth;
+        bool npc = false; // CPU eviction policy only. GPU and saved rows stay unchanged.
     };
     static constexpr unsigned capacity = 96;
     std::vector<Contact> contacts;
 
     void add(Contact mark) {
-        if (contacts.size() == capacity) {
+        const auto isNpc = [](const Contact& c) { return c.npc; };
+        if (mark.npc && contacts.size() >= 64 &&
+            std::count_if(contacts.begin(), contacts.end(), isNpc) >= 64) {
+            contacts.erase(std::find_if(contacts.begin(), contacts.end(), isNpc));
+        } else if (contacts.size() == capacity) {
             contacts.erase(contacts.begin());
         }
         contacts.push_back(mark);

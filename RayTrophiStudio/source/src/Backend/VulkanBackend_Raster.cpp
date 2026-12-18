@@ -29,6 +29,7 @@
 #include <vector>
 #include <HittableList.h>
 #include "Backend/ObjectRayVisibility.h"
+#include "Viewport/ShadowCasterDirty.h"
 
 namespace {
     // Raster frustum culling is compiled off: the CPU-side chunk test costs more
@@ -86,6 +87,18 @@ void VulkanBackendAdapter::destroyAllRasterMeshes() {
         m_rasterGpuCull->destroy();
         m_rasterGpuCull.reset();
     }
+    // The material preview set must not keep pointing at the freed wind
+    // buffers: back to the zero-header dummy (destroy() already waited).
+    ensureFoliageWindDescriptors(true);
+    m_foliageWindStaticWords.clear();
+    m_foliageWindPlantCount = 0;
+    m_foliageWindGroupIds.clear();
+    m_foliageWindPlantKeys.clear();
+    m_foliageWindPlantOf.clear();
+    m_foliageWindPlantInfo.clear();
+    m_foliageWindRecords.clear();
+    m_foliageWindLodGeometry.clear();
+    m_foliageWindSourceStats.clear();
     m_rasterGpuCullActive = false;
     m_rasterCullDrawSlotCount = 0;
     m_rasterCullMeshCount = 0;
@@ -566,7 +579,9 @@ void VulkanBackendAdapter::uploadVisibleRasterInstances(RasterMeshBuffer& mesh) 
 
 void VulkanBackendAdapter::uploadRasterInstanceBuffer(RasterMeshBuffer& mesh) {
     if (!m_device) return;
-    markRasterShadowCacheDirty();
+    // Only this mesh's instances changed; structural callers (geometry build,
+    // scatter relayout) mark the whole cache themselves.
+    RayFusion::shadowCasterDirty(&m_rasterShadowCacheDirty).markMesh(&mesh);
 
     // ── Production instancing path ──
     if (m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf && m_rasterGlobalInstBuf->isReady()) {
@@ -2223,10 +2238,15 @@ void VulkanBackendAdapter::rebuildRasterCullBindings() {
             std::max<long double>(1.0L, std::min<long double>(65536.0L, share + 0.5L)));
     }
 
+    // Hierarchical foliage wind: wind group per binding + static tables.
+    buildFoliageWindTables(bindings);
+
     drainInteractiveViewportInFlight("rebuild_cull_bindings");
     m_rasterGpuCull->setMeshBindings(bindings);
     m_rasterGpuCull->setBounds(0, m_rasterInstanceBounds.data(),
                                static_cast<uint32_t>(m_rasterInstanceBounds.size() / 4u));
+    uploadFoliageWindTables();
+    updateFoliageWindGroups();
     m_rasterGpuCull->flushAllSlots();
     m_rasterCullBindingsDirty = false;
     m_rasterCullBindingsSignature = rasterCullBindingsSignature();

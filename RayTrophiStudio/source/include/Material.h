@@ -86,7 +86,7 @@ class Material {
 public:
     virtual float pdf(const HitRecord& rec, const Vec3& incoming, const Vec3& outgoing) const {
         // Default: Cosine-weighted hemisphere
-        float cos_theta = std::fmax(Vec3::dot(rec.normal, outgoing), 0.0);
+        float cos_theta = std::fmax(Vec3::dot(rec.normal, outgoing), 0.0f);
         return cos_theta / M_PI;
     }
   

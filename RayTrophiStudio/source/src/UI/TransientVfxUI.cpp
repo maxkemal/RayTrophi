@@ -9,6 +9,8 @@
 #include "imgui.h"
 
 #include <array>
+#include <cstdio>
+#include <map>
 #include <string_view>
 #include "Api/RtApiCore.h"
 
@@ -16,7 +18,19 @@ namespace TransientVfxUI {
 namespace {
 using Json = nlohmann::json;
 using Point = std::array<float, 3>;
-constexpr const char* kinds[] = {"fire", "smoke", "explosion", "steam", "dust", "flash"};
+constexpr const char* kinds[] = {"fire", "smoke", "explosion", "steam", "dust", "flash", "portal", "plasma"};
+
+Point plasmaVelocity() {
+    auto* context = rtapi::boundContext();
+    if (context && context->scene.camera) {
+        const auto& camera = *context->scene.camera;
+        Vec3 aim = (camera.lookat - camera.lookfrom).normalize();
+        aim.y -= .14f;
+        aim = aim.normalize() * 7.0710678f;
+        return {aim.x, aim.y, aim.z};
+    }
+    return {0.f, -1.f, -7.f};
+}
 
 Point cameraPoint() {
     auto* context = rtapi::boundContext();
@@ -87,20 +101,178 @@ bool draw(std::string& text) {
     }
     bool changed = false;
     ImGui::TextUnformatted("Transient VFX");
+    struct FileDraft {
+        char file[241]{};
+        std::string linkedPath;
+        std::string feedback;
+    };
+    static std::map<ImGuiID, FileDraft> drafts;
+    auto& draft = drafts[ImGui::GetID("##clip")];
+    auto& file = draft.file;
+    auto& feedback = draft.feedback;
+    const auto current = action.value("cache_asset", std::string());
+    if (draft.linkedPath != current) {
+        draft.linkedPath = current;
+        feedback.clear();
+        std::snprintf(file, sizeof(file), "%s", current.c_str());
+    }
+    ImGui::TextUnformatted("Project effect file");
+    ImGui::SetNextItemWidth(-1.f);
+    const bool enter = ImGui::InputTextWithHint("##clip", "fx/name.rtvfx", file, sizeof(file),
+                                                ImGuiInputTextFlags_EnterReturnsTrue);
+    const bool attach = ImGui::Button("Use file");
+    const bool linked = action.contains("cache_asset");
+    bool reload = false;
+    if (linked) {
+        ImGui::TextWrapped("%s", action["cache_asset"].get_ref<const std::string&>().c_str());
+        reload = ImGui::Button("Reload file");
+        if (ImGui::Button("Detach file")) {
+            action.erase("cache_asset");
+            action.erase("playback");
+            if (action["kind"] == "liquid" || action["kind"] == "dem") {
+                action["kind"] = "dust";
+            }
+            file[0] = 0;
+            feedback.clear();
+            changed = true;
+        }
+    }
+    if (enter || attach || reload) {
+        Json info;
+        const std::string path = reload ? action.value("cache_asset", "") : std::string(file);
+        const auto result = rtapi::gameEffectsCommand(reload ? "asset_reload" : "asset_info",
+                                                       {{"cache_asset", path}}, info);
+        if (!result.ok) {
+            feedback = result.error + " - Check the file under the project's fx folder.";
+        } else {
+            if (action["kind"] != info["kind"]) {
+                for (auto key : {"embers", "heat_distortion", "flame_spread", "soot",
+                                 "light_direction", "particles", "light_gain", "emission",
+                                 "velocity", "impact_radius"}) {
+                    action.erase(key);
+                }
+            }
+            action["kind"] = info["kind"];
+            action["cache_asset"] = path;
+            draft.linkedPath = path;
+            action["playback"] = "cache";
+            action.erase("duration_s");
+            feedback = info["format"].get<std::string>() + " / " + info["frames"].dump() +
+                       " frames / " + info["duration_s"].dump() + " s";
+            changed = true;
+        }
+    }
+    if (!feedback.empty()) {
+        ImGui::TextWrapped("%s", feedback.c_str());
+    }
+    ImGui::BeginDisabled(action.contains("cache_asset"));
     ImGui::SetNextItemWidth(-1.f);
     if (ImGui::BeginCombo("##kind", action["kind"].get_ref<const std::string&>().c_str())) {
         for (const char* kind : kinds) {
-            if (ImGui::Selectable(kind, action["kind"] == kind)) {
+            if (ImGui::Selectable(kind, action["kind"] == kind) && action["kind"] != kind) {
                 if (action["kind"] != kind && std::string_view(kind) == "flash") {
                     const auto flash = Game::TransientVfx::defaults(kind);
                     action["radius"] = flash.radius;
                     action["duration_s"] = flash.duration;
                 }
+                if (action["kind"] == "portal" || action["kind"] == "plasma") {
+                    action.erase("light_gain");
+                    action.erase("impact_radius");
+                    action.erase("velocity");
+                }
                 action["kind"] = kind;
+                if (action["kind"] != "fire" && action["kind"] != "explosion") {
+                    action.erase("heat_distortion");
+                    action.erase("embers");
+                }
+                if (action["kind"] != "fire") {
+                    action.erase("flame_spread");
+                }
+                if (action["kind"] != "smoke") {
+                    action.erase("soot");
+                }
+                if (action["kind"] == "dust" || action["kind"] == "flash") {
+                    action.erase("playback");
+                    action.erase("light_direction");
+                }
+                if (action["kind"] == "portal") {
+                    action["emission"] = 1.f;
+                    action["bloom"] = .35f;
+                    action.erase("wind");
+                    action.erase("playback");
+                    action.erase("cache_asset");
+                    action.erase("light_direction");
+                    action.erase("light_gain");
+                    action.erase("particles");
+                    action.erase("physics_response");
+                    action.erase("min_impact");
+                } else if (action["kind"] == "plasma") {
+                    action.erase("light_gain");
+                    action.erase("bloom");
+                    action["radius"] = .24f;
+                    action["duration_s"] = 2.f;
+                    action["velocity"] = plasmaVelocity();
+                    action["impact_radius"] = 1.25f;
+                    action["emission"] = 1.f;
+                    action.erase("wind");
+                    action.erase("playback");
+                    action.erase("cache_asset");
+                    action.erase("light_direction");
+                    action.erase("particles");
+                    action.erase("physics_response");
+                    action.erase("min_impact");
+                } else {
+                    action.erase("emission");
+                    action["bloom"] = 0.f;
+                }
                 changed = true;
             }
         }
         ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+    if (!action.contains("cache_asset") && action["kind"] != "dust" &&
+        action["kind"] != "flash" && action["kind"] != "portal" &&
+        action["kind"] != "plasma") {
+        ImGui::TextUnformatted("Playback");
+        ImGui::SetNextItemWidth(-1.f);
+        auto playback = action.value("playback", std::string("volume"));
+        if (ImGui::BeginCombo("##playback", playback.c_str())) {
+            for (const char* option : {"volume", "hybrid", "cache"}) {
+                if (ImGui::Selectable(option, playback == option)) {
+                    playback = option;
+                    action["playback"] = playback;
+                    changed = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        if (playback != "volume") {
+            ImGui::TextWrapped(playback == "hybrid"
+                ? "Volume up close. Cached frames beyond five radii."
+                : "Cached frames beyond three radii. Volume inside the effect.");
+            if (action["kind"] != "explosion") {
+                ImGui::TextWrapped("Loops need the PC volume library. Otherwise the effect "
+                                   "uses procedural playback.");
+            }
+            bool sun = action.contains("light_direction") && action["light_direction"] == "sun";
+            const Point fallback{0.f, .8f, .6f};
+            if (ImGui::Checkbox("Follow sky sun", &sun)) {
+                action["light_direction"] = sun ? Json("sun") : Json(fallback);
+                changed = true;
+            }
+            auto light = sun ? fallback : action.value("light_direction", fallback);
+            if (!sun && vectorField("Direction toward light", light, 100.f)) {
+                auto candidate = action;
+                candidate["light_direction"] = light;
+                if (!Game::TransientVfx::validateAction(candidate, error)) {
+                    ImGui::TextWrapped("Enter a nonzero direction. Previous direction kept.");
+                } else {
+                    action["light_direction"] = light;
+                    changed = true;
+                }
+            }
+        }
     }
     bool fromEvent = !action.contains("position") || action["position"] == "$position";
     if (ImGui::Checkbox("At event position", &fromEvent)) {
@@ -127,15 +299,63 @@ bool draw(std::string& text) {
         changed = true;
     }
     const bool flash = action["kind"] == "flash";
-    if (vectorField(flash ? "Preview axis" : "Wind (m/s)", wind, 100.f)) {
+    const bool portal = action["kind"] == "portal";
+    const bool plasma = action["kind"] == "plasma";
+    const bool points = action["kind"] == "liquid" || action["kind"] == "dem";
+    if (!points && !portal && !plasma && vectorField(flash ? "Preview axis" : "Wind (m/s)", wind, 100.f)) {
         action["wind"] = wind;
         changed = true;
     }
     const auto preset = Game::TransientVfx::defaults(action["kind"].get<std::string>());
     changed |= number(action, "radius", "Radius (m)", preset.radius, .05f, 50.f);
-    changed |= number(action, "duration_s", "Duration (s)", preset.duration, .05f, 60.f);
+    if (plasma) {
+        ImGui::SetItemTooltip("Core and collision radius in meters.");
+        auto velocity = action.value("velocity", plasmaVelocity());
+        if (vectorField("Velocity (m/s)", velocity, 100.f)) {
+            auto candidate = action;
+            candidate["velocity"] = velocity;
+            if (Game::TransientVfx::validateAction(candidate, error)) {
+                action["velocity"] = velocity;
+                changed = true;
+            } else {
+                ImGui::TextWrapped("Velocity must be nonzero and each component must be within ±100 m/s.");
+            }
+        }
+        changed |= number(action, "impact_radius", "Impact radius (m)", 1.25f, .1f, 8.f);
+        ImGui::SetItemTooltip("Burst radius on first contact. A miss expires without a burst.");
+    }
+    if (action.contains("cache_asset") && !action.contains("duration_s")) {
+        if (ImGui::Button("Override file duration")) {
+            action["duration_s"] = preset.duration;
+            changed = true;
+        }
+    } else {
+        changed |= number(action, "duration_s", "Duration (s)", preset.duration, .05f, 60.f);
+        if (action.contains("cache_asset") && ImGui::Button("Use file duration")) {
+            action.erase("duration_s");
+            changed = true;
+        }
+    }
     changed |= number(action, "delay_s", "Delay (s)", 0.f, 0.f, 30.f);
+    ImGui::BeginDisabled(points);
     changed |= number(action, "light_gain", "Surface light", preset.lightGain, 0.f, 4.f);
+    ImGui::EndDisabled();
+    ImGui::BeginDisabled(points || portal || plasma);
+    if (action["kind"] == "explosion" || action["kind"] == "fire") {
+        changed |= number(action, "heat_distortion", "Heat distortion (PC)", 0.f, 0.f, 1.f);
+        if (action["kind"] == "fire") {
+            changed |= number(action, "flame_spread", "Flame spread", 0.f, 0.f, 1.f);
+        }
+        int embers = action.value("embers", 0);
+        ImGui::TextUnformatted("Embers");
+        ImGui::SetNextItemWidth(-1.f);
+        if (ImGui::DragInt("##embers", &embers, 1.f, 0, 64, "%d", ImGuiSliderFlags_AlwaysClamp)) {
+            action["embers"] = embers;
+            changed = true;
+        }
+    } else if (action["kind"] == "smoke") {
+        changed |= number(action, "soot", "Soot", 0.f, 0.f, 1.f);
+    }
     int count = action.value("particles", static_cast<int>(preset.particles));
     ImGui::TextUnformatted("Particles");
     ImGui::SetNextItemWidth(-1.f);
@@ -143,6 +363,11 @@ bool draw(std::string& text) {
         action["particles"] = count;
         changed = true;
     }
+    ImGui::EndDisabled();
+    if (portal || plasma) {
+        changed |= number(action, "emission", "Emission", 1.f, 0.f, 8.f);
+    }
+    changed |= number(action, "bloom", "Bloom", preset.bloom, 0.f, 2.f);
     const auto quality = action.value("quality", std::string("auto"));
     ImGui::TextUnformatted("Quality");
     ImGui::SetNextItemWidth(-1.f);
@@ -155,13 +380,13 @@ bool draw(std::string& text) {
         }
         ImGui::EndCombo();
     }
-    bool response = action.value("physics_response", false);
+    bool response = portal || plasma ? false : action.value("physics_response", false);
     auto* storage = ImGui::GetStateStorage();
     const auto inputId = ImGui::GetID("##vfxInput");
     const auto modeId = ImGui::GetID("##vfxMode");
     float magnitude = storage->GetFloat(inputId, 12.f);
     bool fracture = storage->GetBool(modeId);
-    if (ImGui::Checkbox("Physics response", &response)) {
+    if (!portal && !plasma && ImGui::Checkbox("Physics response", &response)) {
         action["physics_response"] = response;
         changed = true;
     }
@@ -182,9 +407,14 @@ bool draw(std::string& text) {
         }
     }
     if (ImGui::Button("Reset VFX options")) {
-        for (const char* key : {"light_gain", "particles", "quality",
-                                "physics_response", "min_impact"}) {
+        for (const char* key : {"light_gain", "particles", "quality", "playback", "light_direction",
+                                "physics_response", "min_impact", "heat_distortion",
+                                "embers", "soot", "flame_spread", "emission", "bloom",
+                                "velocity", "impact_radius"}) {
             action.erase(key);
+        }
+        if (plasma) {
+            action["velocity"] = plasmaVelocity();
         }
         response = false;
         changed = true;
@@ -222,6 +452,30 @@ bool draw(std::string& text) {
     }
     if (last == id) {
         const auto stats = Game::TransientVfx::status();
+        ImGui::TextWrapped("HDR Bloom levels %u", stats.value("bloom_levels", 0u));
+        ImGui::TextWrapped("Embers %u   Heat draws %u   Cache variants %u",
+                           stats["draw_embers"].get<unsigned>(), stats["heat_draws"].get<unsigned>(),
+                           stats["cache_variants"].get<unsigned>());
+        if (action.contains("cache_asset") && stats.contains("assets")) {
+            const auto& assets = stats["assets"];
+            ImGui::TextWrapped("File draws %u   Resident clips %u",
+                               assets.value("draws", 0u), assets.value("resident", 0u));
+            const auto problem = assets.value("issue", std::string());
+            if (!problem.empty()) {
+                ImGui::TextWrapped("File fallback: %s", problem.c_str());
+            }
+        } else if (action.value("playback", std::string("volume")) != "volume") {
+            const auto format = stats.value("cache_format", std::string());
+            if (format == "projection_rgba8" && action["kind"] != "explosion") {
+                ImGui::TextWrapped("Procedural fallback. Install transient_vfx_library.rtvfx.");
+            } else if (stats["cache_ready"].get<bool>()) {
+                ImGui::TextWrapped("Cache %s. Cached draws %u", format.c_str(),
+                                   stats["cache_draws"].get<unsigned>());
+            } else {
+                ImGui::TextWrapped("Using fallback. Check the cache asset and shader. %s",
+                                   stats["cache_issue"].get_ref<const std::string&>().c_str());
+            }
+        }
         const auto message = issue.empty() ? stats.value("issue", std::string()) : issue;
         if (!message.empty()) {
             UI::Authoring::validationBanner(UI::Authoring::Severity::Error, message.c_str());

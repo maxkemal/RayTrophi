@@ -193,6 +193,17 @@ Result setRasterGpuInstancing(bool enabled);
 // ve RT golge isininin cikis noktasi olan derinligi uretir.
 Result setRasterDepthPrepass(bool enabled);
 bool rasterDepthPrepass();
+// Shading cost profile of the raster material shader (measurement only):
+// every named block is compiled out so its cost reads as a main_pass delta in
+// viewport.frame_timings. Empty list = production shader. Not saved; the image
+// is knowingly wrong while any block is off. Unknown names fail the call.
+Result setShadingProfile(const std::vector<std::string>& off);
+struct ShadingProfileState {
+    std::vector<std::string> off;        // blocks currently requested off
+    std::vector<std::string> available;  // every accepted block name
+    bool applied = false;                // material pipeline built with this request
+};
+ShadingProfileState shadingProfile();
 // Hi-Z occlusion culling (previous frame conservative max-depth pyramid).
 Result setRasterHiZOcclusion(bool enabled);
 bool rasterHiZOcclusion();
@@ -242,9 +253,11 @@ Result getStreamingStatus(StreamingStatusInfo& out);
 Result configureStreaming(const StreamingConfigPatch& patch);
 Result buildMeshletStats(const std::string& object_name, MeshletStatsInfo& out);
 
-// Faz 2C: GPU compute foliage wind toggle (raster_cull.comp).
+// Faz 2C: GPU compute foliage wind toggle (raster_cull.comp) + hierarchical wind height gate.
 Result setRasterGpuWind(bool enabled);
 bool rasterGpuWind();
+Result setHierarchicalWindMinHeight(float min_height_m);
+float hierarchicalWindMinHeight();
 
 // Faz 3B: Fixed-VRAM Meshlet Mega-Buffer + GPU DAG culling stats & live scene sync.
 struct MegaBufferStatsInfo {
@@ -291,13 +304,19 @@ struct TextureStreamingStatusInfo {
     uint64_t promotions = 0u;
     uint64_t demotions = 0u;
     uint32_t pending_promotions = 0u;
-    uint32_t impact_pool_capacity = 40u;
+    uint32_t impact_pool_capacity = 128u;
+    uint32_t impact_pool_budget_mb = 384u;
     uint32_t impact_pool_active = 0u;
     uint32_t impact_pool_pinned = 0u;
     uint64_t impact_pool_recycled = 0u;
     uint64_t impact_pool_hits = 0u;
     float    impact_pool_vram_mb = 0.0f;
     bool     impact_pool_lru_recycle = true;
+    uint32_t impact_pool_registered = 0u;
+    uint32_t impact_pool_frozen = 0u;
+    uint32_t impact_pool_pending_hits = 0u;
+    uint64_t impact_pool_restored = 0u;
+    uint64_t impact_pool_deferred = 0u;
 };
 struct TextureStreamingConfigPatch {
     std::optional<bool>     enabled;
@@ -307,6 +326,7 @@ struct TextureStreamingConfigPatch {
     std::optional<float>    low_watermark_pct;
     std::optional<uint32_t> max_upload_mb_per_frame;
     std::optional<uint32_t> impact_pool_capacity;
+    std::optional<uint32_t> impact_pool_budget_mb;
     std::optional<bool>     impact_pool_lru_recycle;
 };
 Result getTextureStreamingStatus(TextureStreamingStatusInfo& out);
@@ -327,6 +347,20 @@ struct VisBufferStatsInfo {
 };
 Result getVisBufferStats(VisBufferStatsInfo& out);
 Result setVisBufferMode(const std::string& mode, VisBufferStatsInfo& out);
+
+// Legacy / low-power GPU compatibility gate + small-scene Hi-Z auto-skip.
+struct LowPowerCompatInfo {
+    std::string mode                   = "auto";
+    bool        low_power_gpu          = false;
+    uint32_t    max_push_constants     = 0;
+    bool        compat_active          = false;
+    uint32_t    hiz_min_instances      = 2048;
+    bool        hiz_skipped_last_frame = false;
+};
+Result getLowPowerCompatStatus(LowPowerCompatInfo& out);
+Result setLowPowerCompat(const std::optional<std::string>& mode,
+                         const std::optional<uint32_t>& hiz_min_instances,
+                         LowPowerCompatInfo& out);
 
 // Same-frame directional RT hard shadows with alpha cutouts; cascades are the fallback.
 struct RtShadowInfo {
@@ -470,6 +504,40 @@ ViewportQualityInfo viewportQuality();
 // Applying a preset rebuilds the raster scene (proxy split changes which draw
 // commands exist) and resets accumulation, exactly like the panel combo.
 Result setViewportQuality(const std::string& preset);
+
+// Sun shadow cascades (raster): reach and cost knobs. Engine-wide, saved in
+// the project (render settings "shadow_cascade_*"). IPC viewport.shadow_cascades
+// / viewport.set_shadow_cascades, panel Viewport > Quality.
+struct SunShadowCascadesInfo {
+    float distance_m = 80.0f;          // reach ahead of a perspective camera
+    float small_caster_texels = 2.0f;  // middle/far tiles skip smaller casters
+    int   far_update_interval = 2;     // middle/far tiles may lag N / 2N frames
+    float recenter_fraction = 0.1f;    // middle/far tiles keep their center
+};
+struct SunShadowCascadesPatch {
+    std::optional<float> distance_m;
+    std::optional<float> small_caster_texels;
+    std::optional<int>   far_update_interval;
+    std::optional<float> recenter_fraction;
+};
+SunShadowCascadesInfo sunShadowCascades();
+// Clamps (distance 20..500 m, texels 0..64, interval 1..8, recenter 0..0.25)
+// and returns the stored values in `out`.
+Result setSunShadowCascades(const SunShadowCascadesPatch& patch, SunShadowCascadesInfo& out);
+
+// Hot reload of compute shaders from the shader directory (IPC
+// viewport.reload_shaders). For same-session before/after measurement: the
+// weather advects, so an A/B across a restart measures a different sky
+// (Backend/CloudShaderReload.h). Empty `names` = every reloadable shader.
+// The new .spv must keep the old bindings and push-constant block.
+struct ShaderReloadInfo {
+    std::vector<std::string> reloaded;    // once per device swapped
+    std::vector<std::string> skipped;     // "name: reason"
+    std::vector<std::string> reloadable;  // accepted names
+    std::string directory;
+    int devices = 0;
+};
+Result reloadShaders(const std::vector<std::string>& names, ShaderReloadInfo& out);
 
 // Realtime (raster) alan derinligi. ★★★ SIDDET BURADA DEGIL: bulaniklik
 // yaricapi kameranin `aperture` ve `focus_distance` alanlarindan gelir --

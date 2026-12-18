@@ -1,3 +1,4 @@
+#include "Backend/VulkanMaterialTextureBinding.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanViewportBackend.h"
@@ -10,6 +11,8 @@
 #include "Viewport/RasterShadowStats.h"
 #include "Viewport/BodyCapsuleShadows.h"
 #include "Viewport/ShadowDirtyReasons.h"
+#include "Viewport/ShadowCasterDirty.h"
+#include "FoliageWindSystem.h"
 #include "Viewport/LocalShadowInvalidation.h"
 #include "Viewport/ScatterShadowPolicy.h"
 #include "InstanceManager.h"
@@ -28,12 +31,15 @@
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <cstddef>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
+#include <memory>
+#include <mutex>
 
 namespace RayFusion {
 bool playerProbeFieldEnabled();
@@ -472,7 +478,7 @@ bool VulkanBackendAdapter::ensureMaterialPreviewShadowResources(const std::strin
     // allocating and destroying a large depth image on every resource check.
     const auto opaqueWords = loadSpv(shaderDir + "/material_preview_shadow_opaque.spv");
     const auto alphaVertWords = loadSpv(shaderDir + "/material_preview_shadow.spv");
-    const auto alphaFragWords = loadSpv(shaderDir + "/material_preview_shadow_frag.spv");
+    const auto alphaFragWords = loadSpv(shaderDir + Backend::MaterialTextureBinding::shaderName(*m_device, "/material_preview_shadow_frag.spv"));
     const auto skyVertWords = loadSpv(shaderDir + "/material_preview_sky_vert.spv");
     const auto skyFragWords = loadSpv(shaderDir + "/material_preview_sky.spv");
     if (opaqueWords.empty() || alphaVertWords.empty() || alphaFragWords.empty() ||
@@ -1006,12 +1012,18 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
         static constexpr float radiusFactors[3] = {0.20f, 0.48f, 1.35f};
         static constexpr float minimumRadii[3] = {5.0f, 12.0f, 30.0f};
         static constexpr float centerPullFactors[3] = {0.90f, 0.85f, 0.70f};
+        // Share of sun_shadow_distance_m each cascade's radius must reach
+        // (perspective only). Near stays tight (texel density at the player).
+        static constexpr float distanceRadiusFactors[3] = {0.0f, 0.20f, 0.60f};
+        const float shadowDistance = g_shadowCascadeTuning.sun_shadow_distance_m;
         for (uint32_t cascade = 0; cascade < cascadeCount; ++cascade) {
             // If atlas pressure leaves fewer cascades, preserve the far
             // coverage first: 1 -> far, 2 -> middle+far, 3 -> near+middle+far.
             const uint32_t profile = cascade + (3u - cascadeCount);
             float radius = std::max(
                 cascadeRadius * radiusFactors[profile], minimumRadii[profile]);
+            if (!m_camera.orthographic)
+                radius = std::max(radius, shadowDistance * distanceRadiusFactors[profile]);
             if (profile == 0u) {
                 // Keep the near cascade tight so foreground objects always get
                 // high texel density even when the camera looks far ahead.
@@ -1022,9 +1034,17 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
             // cascade 0 while distant hills/trees fall into the wider far cascade.
             Vec3 viewCenter = cascadeCenter;
             if (!m_camera.orthographic) {
-                const float maxForward = (profile == 2u)
+                // ★ Push the tiles ahead of the camera by the shadow distance,
+                //   not only by the orbit distance (~1 m in first person, which
+                //   left half of every tile behind the player). The far tile's
+                //   front edge lands on sun_shadow_distance_m.
+                const float orbitForward = (profile == 2u)
                     ? (cameraDistance * 1.5f)
                     : cameraDistance;
+                const float distanceForward = (profile == 2u)
+                    ? std::max(0.0f, shadowDistance - radius)
+                    : radius * 0.5f;
+                const float maxForward = std::max(orbitForward, distanceForward);
                 const float forwardDist = std::min(
                     maxForward, radius * centerPullFactors[profile]);
                 viewCenter = m_camera.origin + camForward * forwardDist;
@@ -1083,8 +1103,15 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
                 anchor.radius = radius;
                 anchor.tileSize = state->frameTileSize;
             }
+            // ★ Every sun cascade reaches the scene bounds toward the sun, not
+            //   only the far one. The near tile reached 2 x radius (~10 m in
+            //   an FPS view): with a low sun a ridge further up the light ray
+            //   was clipped by its near plane, so a shaded slope turned sunlit
+            //   as the player walked into the near tile and shaded again when
+            //   they backed off (RoadValley 2026-12-15). D32F keeps the
+            //   precision; the shader scales the bias per tile (sunDepthScale).
             const float reach = SunCasterRange::reach(
-                radius, profile == 2u && m_rasterSceneBoundsValid, snappedCenter,
+                radius, m_rasterSceneBoundsValid, snappedCenter,
                 toLight, m_rasterSceneBoundsMin, m_rasterSceneBoundsMax);
             const Vec3 eye = snappedCenter + toLight * reach;
             const Matrix4x4 view = makeView(eye, snappedCenter, up);
@@ -1107,7 +1134,41 @@ void VulkanBackendAdapter::prepareMaterialPreviewShadowFrame(bool currentFrustum
     // to be redrawn although nothing a local light sees depends on the camera.
     // It now reaches the far corner of the scene bounds instead, so a local
     // view only changes when the light or the scene does.
+    auto& targetedDirty = RayFusion::shadowCasterDirty(&m_rasterShadowCacheDirty);
+    if (!m_rasterShadowCacheDirty) {
+        // Targeted marks (moved / re-skinned meshes): grow the bounds by their
+        // instances instead of walking every instance in the scene. Grow-only:
+        // a caster that moved away leaves the bounds a little large until the
+        // next full rebuild, which only lengthens the light's depth range.
+        const auto moved = targetedDirty.takeBoundsMeshes();
+        if (!moved.empty()) {
+            Vec3 lo = m_rasterSceneBoundsMin;
+            Vec3 hi = m_rasterSceneBoundsMax;
+            bool valid = m_rasterSceneBoundsValid;
+            if (!valid) {
+                lo = Vec3(1e18f, 1e18f, 1e18f);
+                hi = Vec3(-1e18f, -1e18f, -1e18f);
+            }
+            for (const auto& [meshKey, mesh] : m_rasterMeshes) {
+                if (!moved.count(&mesh)) continue;
+                for (uint32_t instanceIndex : mesh.instanceIndices) {
+                    if (instanceIndex >= m_rasterInstances.size()) continue;
+                    const auto& instance = m_rasterInstances[instanceIndex];
+                    if (instance.mask == 0u || !instance.worldBBox.is_valid()) continue;
+                    const AABB& box = instance.worldBBox;
+                    lo.x = std::min(lo.x, box.min.x); hi.x = std::max(hi.x, box.max.x);
+                    lo.y = std::min(lo.y, box.min.y); hi.y = std::max(hi.y, box.max.y);
+                    lo.z = std::min(lo.z, box.min.z); hi.z = std::max(hi.z, box.max.z);
+                    valid = true;
+                }
+            }
+            m_rasterSceneBoundsMin = lo;
+            m_rasterSceneBoundsMax = hi;
+            m_rasterSceneBoundsValid = valid;
+        }
+    }
     if (m_rasterShadowCacheDirty) {
+        targetedDirty.takeBoundsMeshes();
         Vec3 lo(1e18f, 1e18f, 1e18f), hi(-1e18f, -1e18f, -1e18f);
         bool valid = false;
         for (const auto& instance : m_rasterInstances) {
@@ -1501,8 +1562,6 @@ void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
                           m_cloudBoundPreviewSet == m_interactiveViewport.materialPreviewDescSet) ? 64u : 0u) |
                         // The buffer carries the body capsule shadow block (BodyCapsuleShadows.h).
                         128u |
-                        // Existing scenes retain the diffuse 2D sky fallback.
-                        (m_cachedClouds.raster_dome_enabled ? 0u : 256u) |
                         // The buffer carries the light influence block after the
                         // capsules (BodyCapsuleShadows.h). Shaders must not read
                         // or atomically write it without this bit: an older exe
@@ -1595,11 +1654,6 @@ void VulkanBackendAdapter::recordMaterialPreviewSkyPass(
     // Cloud layer (binding 25) written this frame by recordCloudRasterPass.
     push.materialMeta[0] = (m_cloudRasterWritten &&
         m_cloudBoundPreviewSet == m_interactiveViewport.materialPreviewDescSet) ? 1u : 0u;
-    // Elapsed seconds for lightweight stylized sky-dome cloud drift (lightDir1.x).
-    static const auto kSkyClockStart = std::chrono::steady_clock::now();
-    const float skyElapsed = std::chrono::duration<float>(
-        std::chrono::steady_clock::now() - kSkyClockStart).count();
-    push.lightDir1[0] = std::fmod(skyElapsed, 86400.0f);
     vkCmdPushConstants(cmd, m_interactiveViewport.materialPreviewPipelineLayout,
                        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(push), &push);
@@ -1721,16 +1775,27 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         return inner.min.x >= outer.min.x && inner.min.y >= outer.min.y && inner.min.z >= outer.min.z &&
                inner.max.x <= outer.max.x && inner.max.y <= outer.max.y && inner.max.z <= outer.max.z;
     };
-    if (m_rasterShadowCacheDirty || !state->meshShadowCacheValid) {
+    // Targeted marks since the last refresh (see Viewport/ShadowCasterDirty.h).
+    // A full rebuild is still taken on any untargeted mark, an invalid cache,
+    // a changed mesh count (added/removed meshes) or stale local hashes.
+    const auto casterDirty = RayFusion::shadowCasterDirty(&m_rasterShadowCacheDirty).takeCasterMeshes();
+    const bool fullCasterCache = m_rasterShadowCacheDirty || !state->meshShadowCacheValid ||
+                                 state->meshShadowCache.size() != m_rasterMeshes.size();
+    if (fullCasterCache || !casterDirty.empty()) {
         RTPERF_SCOPE("shadow.atlas.caster_cache");
+        rtperf::recordFast(fullCasterCache ? "shadow.atlas.caster_cache_full"
+                                           : "shadow.atlas.caster_cache_partial", 0.0);
         // A late edit after prepare must also refresh scene bounds on the next frame.
         // Entries are overwritten in place (no clear): the map keeps its nodes
         // and the per-frame rebuild allocates nothing for a stable mesh set.
-        if (needLocal) {
+        if (needLocal && fullCasterCache) {
             for (auto& [envKey, env] : state->scatterEnvelopes) env.seen = false;
         }
         size_t liveEntries = 0;
         for (const auto& [meshKey, mesh] : m_rasterMeshes) {
+            if (!fullCasterCache && !casterDirty.count(&mesh)) {
+                continue;
+            }
             // Envelope bookkeeping for local-face per-instance culling. Without
             // local faces the envelopes are left as they are: they hold the
             // last state they saw, so the next local frame diffs against it
@@ -1945,19 +2010,22 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             state->meshShadowCache[meshKey] = entry;
             ++liveEntries;
         }
-        if (state->meshShadowCache.size() != liveEntries) {
+        if (fullCasterCache && state->meshShadowCache.size() != liveEntries) {
             // Meshes were removed: drop their entries (rare, O(entries)).
             for (auto it = state->meshShadowCache.begin(); it != state->meshShadowCache.end();) {
                 it = m_rasterMeshes.count(it->first) ? std::next(it) : state->meshShadowCache.erase(it);
             }
         }
-        if (needLocal) {
+        if (needLocal && fullCasterCache) {
             for (auto it = state->scatterEnvelopes.begin(); it != state->scatterEnvelopes.end();) {
                 it = it->second.seen ? std::next(it) : state->scatterEnvelopes.erase(it);
             }
         }
         state->meshShadowCacheValid = true;
-        state->meshShadowCacheLocalStale = !needLocal;
+        // A partial refresh without local faces skipped the local hashes of
+        // the meshes it touched: they stay stale until a full rebuild.
+        state->meshShadowCacheLocalStale =
+            fullCasterCache ? !needLocal : (state->meshShadowCacheLocalStale || !needLocal);
     }
 
     // Per-view caster culling + per-caster content hash for static face caching.
@@ -1965,6 +2033,11 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
         const RasterMeshBuffer* mesh = nullptr;
         const std::string* key = nullptr;
         bool contentChanged = false; // since the previous frame (instrumentation)
+        // GPU-wind scatter (raster_cull.comp / foliage_wind.glsl): its shadow
+        // moves every frame with no CPU-side content change, so the wind
+        // clock joins the tile signature and the draw goes through the
+        // wind-aware (alpha) pipeline.
+        bool windSway = false;
         AABB bounds;
         bool cullable = false;
         bool alpha = false;
@@ -2075,6 +2148,8 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                 caster.shadowPolicy =
                     ScatterShadowPolicy::resolve(group->shadow, group->wind_settings.enabled, radius);
                 caster.hasShadowPolicy = true;
+                caster.windSway = group->wind_settings.enabled &&
+                                  FoliageWindSystem::isRasterGpuWindEnabled();
                 const uint64_t polSig = ScatterShadowPolicy::signature(0ull, caster.shadowPolicy);
                 meshHash = shadowHashMix(meshHash, polSig);
                 localMeshHash = shadowHashMix(localMeshHash, polSig);
@@ -2136,6 +2211,7 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             caster.localOnlyBounds = oc->second->localOnlyBounds;
             caster.shadowPolicy = oc->second->shadowPolicy;
             caster.hasShadowPolicy = oc->second->hasShadowPolicy;
+            caster.windSway = oc->second->windSway;
         }
         // Owners first: a cascade decides per owner whether it draws its
         // instances directly (Ranges), and its levels look that decision up.
@@ -2412,6 +2488,7 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             parts.camera = 1469598103934665603ull;
 
             uint64_t viewScatterInstances = 0;
+            const float windClock = FoliageWindSystem::currentWindTime();
             for (const ShadowCaster& caster : casters) {
                 // A caster joins a face's set only if it can touch that face's
                 // frustum (which ends at far_z) AND the light's influence volume.
@@ -2434,6 +2511,14 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                 parts.casterContent = shadowHashMix(parts.casterContent, casterHash);
                 ShadowCascadePolicy::changed(view.cascade, *caster.mesh, caster.contentChanged);
                 tileSignature = shadowHashMix(tileSignature, casterHash);
+                if (caster.windSway) {
+                    // The sway is evaluated on the GPU from the wind clock: a
+                    // tile holding swaying foliage is stale once it advances.
+                    // Middle/far cascades still keep it for their period
+                    // (ShadowCascadePolicy::reuse), so they sway at a lower rate.
+                    tileSignature = shadowHashMix(tileSignature, &windClock, sizeof(windClock));
+                    parts.casterContent = shadowHashMix(parts.casterContent, &windClock, sizeof(windClock));
+                }
                 if (dynamicIn(caster, view)) {
                     hasDynamic = true;
                 } else {
@@ -2753,7 +2838,37 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
             const VkDeviceSize instanceOffset = cullDriven
                 ? static_cast<VkDeviceSize>(mesh.cullOutBase) * 64ull : 0ull;
 
-            const bool alpha = caster.alpha;
+            // Wind foliage always takes the alpha pipeline: only its vertex
+            // shader (material_preview_shadow.vert) applies foliage wind and
+            // has the wind tables bound; the opaque one draws the rest pose.
+            const bool alpha = caster.alpha || caster.windSway;
+            // materialMeta.z = hierarchical wind LOD level + 1 for a direct
+            // draw from the global instance buffer, whose matrices carry no
+            // wind payload (raster_cull.comp packs it into the compacted copy
+            // only). The shader then builds the payload from gl_InstanceIndex,
+            // the same global slot index the cull uses. 0 = leave as is.
+            uint32_t windLevel = 0u;
+            if (direct && caster.windSway) {
+                uint32_t level = 0u;
+                if (&drawMesh != &mesh) {
+                    level = 3u;  // proxy card unless it is LOD1/LOD2
+                    for (uint32_t lv = 1u; lv <= 2u; ++lv) {
+                        const std::string& key = mesh.lodMeshKeys[lv - 1u];
+                        if (key.empty()) continue;
+                        const auto it = m_rasterMeshes.find(key);
+                        if (it != m_rasterMeshes.end() && &it->second == &drawMesh) level = lv;
+                    }
+                }
+                windLevel = level + 1u;
+            }
+            if (push.materialMeta[2] != windLevel) {
+                push.materialMeta[2] = windLevel;
+                vkCmdPushConstants(cmd, m_interactiveViewport.materialPreviewPipelineLayout,
+                                   VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                                   static_cast<uint32_t>(offsetof(RayFusionDrawPush, materialMeta) +
+                                                         2u * sizeof(uint32_t)),
+                                   sizeof(uint32_t), &push.materialMeta[2]);
+            }
             const VkPipeline targetPipeline = alpha ? state->alphaPipeline : state->opaquePipeline;
             if (targetPipeline != boundPipeline) {
                 vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, targetPipeline);
@@ -2819,6 +2934,15 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
                 lightStats->triangles += casterTris;
             }
         }
+        if (push.materialMeta[2] != 0u) {
+            // Back to "no wind override" for the sphere draw and the next tile.
+            push.materialMeta[2] = 0u;
+            vkCmdPushConstants(cmd, m_interactiveViewport.materialPreviewPipelineLayout,
+                               VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                               static_cast<uint32_t>(offsetof(RayFusionDrawPush, materialMeta) +
+                                                     2u * sizeof(uint32_t)),
+                               sizeof(uint32_t), &push.materialMeta[2]);
+        }
         if ((!dirtyEntry.split || overlay) && m_rayFusionSpheres &&
             m_rayFusionSpheres->hasSpheres()) {
             Vec3 sMin, sMax;
@@ -2876,6 +3000,21 @@ void VulkanBackendAdapter::recordMaterialPreviewShadowPass(VkCommandBuffer cmd) 
 
 namespace RayFusion {
 
+ShadowCascadeTuning shadowCascadeTuning() {
+    return Backend::g_shadowCascadeTuning;
+}
+
+ShadowCascadeTuning setShadowCascadeTuning(const ShadowCascadeTuning& tuning) {
+    ShadowCascadeTuning t = tuning;
+    auto finiteOr = [](float v, float fallback) { return std::isfinite(v) ? v : fallback; };
+    t.small_caster_texels = std::clamp(finiteOr(t.small_caster_texels, 2.0f), 0.0f, 64.0f);
+    t.far_update_interval = std::clamp(t.far_update_interval, 1, 8);
+    t.recenter_fraction = std::clamp(finiteOr(t.recenter_fraction, 0.1f), 0.0f, 0.25f);
+    t.sun_shadow_distance_m = std::clamp(finiteOr(t.sun_shadow_distance_m, 80.0f), 20.0f, 500.0f);
+    Backend::g_shadowCascadeTuning = t;
+    return t;
+}
+
 ShadowDirtyReasonStats shadowDirtyReasons() {
     ShadowDirtyReasonStats out = Backend::g_shadowDirtyStats;
     out.changedCasters.assign(Backend::g_shadowChangedCasterCounts.begin(),
@@ -2899,4 +3038,16 @@ ShadowDirtyReasonStats shadowDirtyReasons() {
     return out;
 }
 
+} // namespace RayFusion
+
+namespace RayFusion {
+ShadowCasterDirty& shadowCasterDirty(const void* backendKey) {
+    // One entry per backend for the process lifetime (a handful at most).
+    static std::mutex mutex;
+    static std::unordered_map<const void*, std::unique_ptr<ShadowCasterDirty>> stores;
+    std::lock_guard<std::mutex> lock(mutex);
+    auto& store = stores[backendKey];
+    if (!store) store = std::make_unique<ShadowCasterDirty>();
+    return *store;
+}
 } // namespace RayFusion

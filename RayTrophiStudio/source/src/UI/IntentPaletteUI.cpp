@@ -97,6 +97,14 @@ std::vector<PaletteItem> buildCommands(const std::vector<std::string>& prefabIds
                 return rtapi::gamePlaytest(paused ? "resume" : "pause", out);
             }
         });
+        items.push_back({
+            "Restart Playtest",
+            "Playtest",
+            [](std::string&) {
+                json out;
+                return rtapi::gamePlaytest("restart", out);
+            }
+        });
     }
 
     items.push_back({"Request render", "Viewport", [](std::string&) { return rtapi::requestRender(); }});

@@ -81,6 +81,9 @@ constexpr uint32_t kLocalSize = 256;
 
 static_assert(sizeof(RasterGpuCull::MeshBinding) == 112,
               "MeshBinding must match the MeshParam struct in raster_cull.comp");
+static_assert(sizeof(RasterGpuCull::WindGroupGPU) == 48,
+              "WindGroupGPU must be 3 vec4 (raster_cull.comp windGroups[])");
+constexpr uint64_t kPlantStateBytes = RasterGpuCull::kPlantStateVec4 * 16u;
 
 struct RasterGpuCull::Impl {
     struct DirtyRange {
@@ -144,6 +147,130 @@ struct RasterGpuCull::Impl {
 
     std::vector<MeshBinding> bindings;
     uint32_t activeMeshCount = 0;
+
+    // ---- hierarchical foliage wind -------------------------------------
+    // Persistent across ensure() growth: plant state must not reset when the
+    // instance buffers grow, and the vertex-stage descriptors (material
+    // preview set) point at these two.
+    VulkanRT::BufferHandle windState;    // GPU_ONLY, kPlantStateBytes per plant
+    VulkanRT::BufferHandle windStatic;   // GPU_ONLY, uint words
+    uint64_t windStateBytes = 0;
+    uint64_t windStaticBytes = 0;
+    uint32_t windPlants = 0;
+    bool windStateResetPending = true;
+    uint64_t windGeneration = 0;
+    std::array<VulkanRT::BufferHandle, kSlotCount> windGroups{}; // CPU_TO_GPU
+    std::array<void*, kSlotCount> windGroupsMapped{};
+    uint32_t windGroupsCapacity = 0;
+    std::vector<WindGroupGPU> windGroupsShadow;
+    std::array<VulkanRT::BufferHandle, kSlotCount> probe{};      // CPU_TO_GPU readback
+    std::array<void*, kSlotCount> probeMapped{};
+    std::array<uint32_t, kSlotCount> probeFirst{};
+    std::array<uint32_t, kSlotCount> probeCount{};
+    uint32_t probeReqFirst = 0;
+    uint32_t probeReqCount = 0;
+    // flushSlot copies a slot's finished probe here (its fence was waited);
+    // reading the mapped slot directly would race the in-flight copy.
+    std::vector<float> probeSnapshot;
+    uint32_t probeSnapFirst = 0;
+    uint32_t probeSnapCount = 0;
+    std::array<VkBuffer, kSlotCount> boundWindState{};
+    std::array<VkBuffer, kSlotCount> boundWindStatic{};
+    std::array<VkBuffer, kSlotCount> boundWindGroups{};
+
+    VulkanRT::BufferHandle makeBuffer(uint64_t size, VulkanRT::BufferUsage usage,
+                                      VulkanRT::MemoryLocation loc) {
+        VulkanRT::BufferCreateInfo ci{};
+        ci.size = size; ci.usage = usage; ci.location = loc; ci.initialData = nullptr;
+        return device->createBuffer(ci);
+    }
+
+    // Plant state + static table at a given size. A fresh static buffer is
+    // zeroed by upload so its header reads "0 plants, 0 src" until filled.
+    bool ensureWindCore(uint64_t stateBytes, uint64_t staticBytes) {
+        using U = VulkanRT::BufferUsage;
+        using M = VulkanRT::MemoryLocation;
+        stateBytes = (std::max<uint64_t>)(stateBytes, kPlantStateBytes);
+        staticBytes = (std::max<uint64_t>)(staticBytes, kWindStaticHeaderWords * 4u);
+        if (!windState.buffer || stateBytes > windStateBytes) {
+            if (windState.buffer) device->destroyBuffer(windState);
+            const uint64_t sz = (std::max)(stateBytes, windStateBytes + windStateBytes / 2u);
+            windState = makeBuffer(sz, U::STORAGE | U::TRANSFER_SRC | U::TRANSFER_DST, M::GPU_ONLY);
+            if (!windState.buffer) { windStateBytes = 0; return false; }
+            windStateBytes = sz;
+            windStateResetPending = true;
+            ++windGeneration;
+        }
+        if (!windStatic.buffer || staticBytes > windStaticBytes) {
+            if (windStatic.buffer) device->destroyBuffer(windStatic);
+            const uint64_t sz = (std::max)(staticBytes, windStaticBytes + windStaticBytes / 2u);
+            windStatic = makeBuffer(sz, U::STORAGE | U::TRANSFER_DST, M::GPU_ONLY);
+            if (!windStatic.buffer) { windStaticBytes = 0; return false; }
+            windStaticBytes = sz;
+            const std::vector<uint32_t> zeros(static_cast<size_t>(kWindStaticHeaderWords), 0u);
+            device->uploadBuffer(windStatic, zeros.data(), zeros.size() * 4u, 0);
+            ++windGeneration;
+        }
+        return true;
+    }
+
+    bool ensureWindSlots(uint32_t groups) {
+        using U = VulkanRT::BufferUsage;
+        using M = VulkanRT::MemoryLocation;
+        groups = (std::max)(groups, 1u);
+        if (groups > windGroupsCapacity || !windGroups[0].buffer) {
+            const uint32_t cap = (std::max)(groups, (std::max)(16u, windGroupsCapacity * 2u));
+            for (uint32_t sl = 0; sl < kSlotCount; ++sl) {
+                if (windGroups[sl].buffer) {
+                    if (windGroupsMapped[sl]) device->unmapBuffer(windGroups[sl]);
+                    device->destroyBuffer(windGroups[sl]);
+                }
+                windGroupsMapped[sl] = nullptr;
+                windGroups[sl] = makeBuffer(uint64_t(cap) * sizeof(WindGroupGPU), U::STORAGE, M::CPU_TO_GPU);
+                if (!windGroups[sl].buffer) return false;
+                windGroupsMapped[sl] = device->mapBuffer(windGroups[sl]);
+                if (!windGroupsMapped[sl]) return false;
+                std::memset(windGroupsMapped[sl], 0, uint64_t(cap) * sizeof(WindGroupGPU));
+            }
+            windGroupsCapacity = cap;
+        }
+        for (uint32_t sl = 0; sl < kSlotCount; ++sl) {
+            if (probe[sl].buffer) continue;
+            probe[sl] = makeBuffer(uint64_t(kMaxWindProbe) * kPlantStateBytes, U::TRANSFER_DST, M::CPU_TO_GPU);
+            if (!probe[sl].buffer) return false;
+            probeMapped[sl] = device->mapBuffer(probe[sl]);
+            if (!probeMapped[sl]) return false;
+            probeCount[sl] = 0;
+        }
+        return true;
+    }
+
+    void destroyWind() {
+        if (!device) return;
+        // The plant state / static tables are also bound in the material
+        // preview set (vertex stage) -- frames in flight may still read them.
+        if (windState.buffer || windStatic.buffer) device->waitIdle();
+        if (windState.buffer) device->destroyBuffer(windState);
+        if (windStatic.buffer) device->destroyBuffer(windStatic);
+        windState = {}; windStatic = {};
+        windStateBytes = windStaticBytes = 0;
+        windPlants = 0;
+        for (uint32_t sl = 0; sl < kSlotCount; ++sl) {
+            if (windGroups[sl].buffer) {
+                if (windGroupsMapped[sl]) device->unmapBuffer(windGroups[sl]);
+                device->destroyBuffer(windGroups[sl]);
+            }
+            if (probe[sl].buffer) {
+                if (probeMapped[sl]) device->unmapBuffer(probe[sl]);
+                device->destroyBuffer(probe[sl]);
+            }
+            windGroups[sl] = {}; windGroupsMapped[sl] = nullptr;
+            probe[sl] = {}; probeMapped[sl] = nullptr; probeCount[sl] = 0;
+            boundWindState[sl] = boundWindStatic[sl] = boundWindGroups[sl] = VK_NULL_HANDLE;
+        }
+        windGroupsCapacity = 0;
+        ++windGeneration;
+    }
 
     void markBoundsDirtyAllSlots(uint32_t offset, uint32_t count) {
         if (count == 0) return;
@@ -235,7 +362,7 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         }
 
         VkDescriptorPoolSize ps[2] = {
-            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 11 * kSlotCount },
+            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 14 * kSlotCount },
             { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kSlotCount },
         };
         VkDescriptorPoolCreateInfo pi{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
@@ -245,7 +372,7 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
             return false;
         }
 
-        VkDescriptorSetLayoutBinding b[12]{};
+        VkDescriptorSetLayoutBinding b[15]{};
         for (uint32_t i = 0; i < 10; ++i) {
             b[i].binding = i;
             b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -260,8 +387,15 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         b[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         b[11].descriptorCount = 1;
         b[11].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+        // 12-14: hierarchical foliage wind (plant state, static tables, groups).
+        for (uint32_t i = 12; i < 15; ++i) {
+            b[i].binding = i;
+            b[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            b[i].descriptorCount = 1;
+            b[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+        }
         VkDescriptorSetLayoutCreateInfo li{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-        li.bindingCount = 12; li.pBindings = b;
+        li.bindingCount = 15; li.pBindings = b;
         if (vkCreateDescriptorSetLayout(vk, &li, nullptr, &impl_->descLayout) != VK_SUCCESS) {
             destroy(); return false;
         }
@@ -318,6 +452,10 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         ai.descriptorPool = impl_->descPool; ai.descriptorSetCount = kSlotCount;
         ai.pSetLayouts = layouts.data();
         if (vkAllocateDescriptorSets(vk, &ai, impl_->descSet.data()) != VK_SUCCESS) {
+            destroy(); return false;
+        }
+        if (!impl_->ensureWindCore(0, 0) || !impl_->ensureWindSlots(1)) {
+            SCENE_LOG_WARN("[RasterCull] foliage wind buffers could not be created; GPU culling off.");
             destroy(); return false;
         }
     }
@@ -534,8 +672,20 @@ void RasterGpuCull::flushSlot(uint32_t slot) {
     const uint32_t s = slot % kSlotCount;
     impl_->activeSlot = s;
     impl_->readableCount = impl_->resultCounts[s];
+    if (impl_->probeMapped[s] && impl_->probeCount[s] > 0) {
+        const size_t floats = size_t(impl_->probeCount[s]) * kPlantStateVec4 * 4u;
+        impl_->probeSnapshot.resize(floats);
+        std::memcpy(impl_->probeSnapshot.data(), impl_->probeMapped[s], floats * sizeof(float));
+        impl_->probeSnapFirst = impl_->probeFirst[s];
+        impl_->probeSnapCount = impl_->probeCount[s];
+        impl_->probeCount[s] = 0;
+    }
     if (impl_->globalsShadowValid && impl_->globalsMapped[s]) {
         std::memcpy(impl_->globalsMapped[s], &impl_->globalsShadow, sizeof(GlobalsGPU));
+    }
+    if (impl_->windGroupsMapped[s] && !impl_->windGroupsShadow.empty()) {
+        const size_t n = (std::min<size_t>)(impl_->windGroupsShadow.size(), impl_->windGroupsCapacity);
+        std::memcpy(impl_->windGroupsMapped[s], impl_->windGroupsShadow.data(), n * sizeof(WindGroupGPU));
     }
     if (!impl_->boundsMapped[s] || impl_->boundsShadow.empty()) return;
     const bool anyBoundsDirty = impl_->boundsFullDirty[s] || !impl_->boundsDirtyRanges[s].empty();
@@ -659,15 +809,18 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
 
     // Per-slot descriptor set: slot `s` is only written after beginFrame() waited on its fence.
     if (impl_->boundSrcInstanceBuffer[s] != src || impl_->boundPreviousBuffer[s] != previous ||
-        impl_->boundHiZView[s] != hiZView || impl_->boundHiZSampler[s] != hiZSamp) {
+        impl_->boundHiZView[s] != hiZView || impl_->boundHiZSampler[s] != hiZSamp ||
+        impl_->boundWindState[s] != impl_->windState.buffer ||
+        impl_->boundWindStatic[s] != impl_->windStatic.buffer ||
+        impl_->boundWindGroups[s] != impl_->windGroups[s].buffer) {
         const VkBuffer bufs[11] = {
             src, impl_->bounds[s].buffer, impl_->meshParams.buffer, impl_->dstMatrices.buffer,
             impl_->counters.buffer, impl_->cmds.buffer, impl_->globals[s].buffer, impl_->state.buffer,
             previous, impl_->dstPrevious.buffer, impl_->chunkBounds[s].buffer
         };
-        VkDescriptorBufferInfo bi[11]{};
+        VkDescriptorBufferInfo bi[14]{};
         VkDescriptorImageInfo hiZInfo{ hiZSamp, hiZView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-        VkWriteDescriptorSet w[12]{};
+        VkWriteDescriptorSet w[15]{};
         for (uint32_t i = 0; i < 10; ++i) {
             bi[i].buffer = bufs[i]; bi[i].offset = 0; bi[i].range = VK_WHOLE_SIZE;
             w[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -684,7 +837,20 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
         w[11].dstSet = impl_->descSet[s]; w[11].dstBinding = 11; w[11].descriptorCount = 1;
         w[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         w[11].pBufferInfo = &bi[10];
-        vkUpdateDescriptorSets(vk, 12, w, 0, nullptr);
+        const VkBuffer windBufs[3] = { impl_->windState.buffer, impl_->windStatic.buffer,
+                                       impl_->windGroups[s].buffer };
+        for (uint32_t i = 0; i < 3; ++i) {
+            bi[11 + i].buffer = windBufs[i]; bi[11 + i].offset = 0; bi[11 + i].range = VK_WHOLE_SIZE;
+            w[12 + i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            w[12 + i].dstSet = impl_->descSet[s]; w[12 + i].dstBinding = 12 + i;
+            w[12 + i].descriptorCount = 1;
+            w[12 + i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            w[12 + i].pBufferInfo = &bi[11 + i];
+        }
+        vkUpdateDescriptorSets(vk, 15, w, 0, nullptr);
+        impl_->boundWindState[s] = impl_->windState.buffer;
+        impl_->boundWindStatic[s] = impl_->windStatic.buffer;
+        impl_->boundWindGroups[s] = impl_->windGroups[s].buffer;
         impl_->boundSrcInstanceBuffer[s] = src;
         impl_->boundPreviousBuffer[s] = previous;
         impl_->boundHiZView[s] = hiZView;
@@ -721,6 +887,11 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
     //     no-op. Maliyet birkac KB.
     vkCmdFillBuffer(cmd, impl_->cmds.buffer, 0,
                     static_cast<VkDeviceSize>(impl_->drawSlotCapacity) * kCommandStride, 0);
+    // New plant layout: every spring restarts (initialized = 0 -> equilibrium).
+    if (impl_->windStateResetPending && impl_->windState.buffer) {
+        vkCmdFillBuffer(cmd, impl_->windState.buffer, 0, impl_->windStateBytes, 0);
+        impl_->windStateResetPending = false;
+    }
     barrier(VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
             VK_ACCESS_TRANSFER_WRITE_BIT,
             VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
@@ -728,6 +899,17 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, impl_->pipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, impl_->pipelineLayout,
                             0, 1, &impl_->descSet[s], 0, nullptr);
+
+    // 1b) pass 2 -- plant wind springs, before pass 0 (which only reads them
+    //     for the payload decision) and before any vertex stage reads them.
+    if (impl_->windPlants > 0) {
+        const uint32_t push[2] = { 2u, 0u };
+        vkCmdPushConstants(cmd, impl_->pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT,
+                           0, sizeof(push), push);
+        vkCmdDispatch(cmd, (impl_->windPlants + kLocalSize - 1) / kLocalSize, 1, 1);
+        barrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+    }
 
     // 2) pass 0 -- mesh basina bir dispatch (mesh sayisi onlarca mertebesinde;
     //    is instance sayisiyla olcekleniyor, dispatch SAYISIYLA degil).
@@ -755,12 +937,22 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
     // recording, before this command buffer is submitted. Never read live LOD state.
     barrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
             VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT |
-                VK_PIPELINE_STAGE_TRANSFER_BIT,
+                VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_ACCESS_SHADER_WRITE_BIT,
             VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT |
-                VK_ACCESS_TRANSFER_READ_BIT);
+                VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT);
     const VkBufferCopy copy{0, 0, VkDeviceSize(meshes) * sizeof(MeshStateGPU)};
     vkCmdCopyBuffer(cmd, impl_->state.buffer, impl_->results[s].buffer, 1, &copy);
+    impl_->probeCount[s] = 0;
+    if (impl_->probeReqCount > 0 && impl_->probe[s].buffer &&
+        impl_->probeReqFirst < impl_->windPlants) {
+        const uint32_t n = (std::min)(impl_->probeReqCount, impl_->windPlants - impl_->probeReqFirst);
+        const VkBufferCopy pc{VkDeviceSize(impl_->probeReqFirst) * kPlantStateBytes, 0,
+                              VkDeviceSize(n) * kPlantStateBytes};
+        vkCmdCopyBuffer(cmd, impl_->windState.buffer, impl_->probe[s].buffer, 1, &pc);
+        impl_->probeFirst[s] = impl_->probeReqFirst;
+        impl_->probeCount[s] = n;
+    }
     barrier(VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
             VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT);
     impl_->resultCounts[s] = meshes;
@@ -790,6 +982,7 @@ void RasterGpuCull::destroy() {
     if (!impl_ || !impl_->device) { if (impl_) impl_->device = nullptr; return; }
     VkDevice vk = impl_->device->getDevice();
     impl_->destroyBuffers();
+    impl_->destroyWind();
     if (vk != VK_NULL_HANDLE) {
         if (impl_->pipeline)       vkDestroyPipeline(vk, impl_->pipeline, nullptr);
         if (impl_->pipelineLayout) vkDestroyPipelineLayout(vk, impl_->pipelineLayout, nullptr);
@@ -823,4 +1016,62 @@ namespace Backend {
 void* RasterGpuCull::compactedPreviousBuffer() const {
     return impl_->dstPrevious.buffer;
 }
+} // namespace Backend
+
+namespace Backend {
+
+bool RasterGpuCull::setWindStatic(const std::vector<uint32_t>& words, uint32_t plantCount) {
+    if (!impl_->device || !impl_->pipeline) return false;
+    const uint64_t staticBytes = uint64_t(words.size()) * 4u;
+    if (!impl_->ensureWindCore(uint64_t(plantCount) * kPlantStateBytes, staticBytes)) {
+        impl_->windPlants = 0;
+        return false;
+    }
+    if (!words.empty())
+        impl_->device->uploadBuffer(impl_->windStatic, words.data(), staticBytes, 0);
+    impl_->windPlants = words.empty() ? 0u : plantCount;
+    impl_->windStateResetPending = true;
+    return true;
+}
+
+void RasterGpuCull::setWindGroups(const std::vector<WindGroupGPU>& groups) {
+    if (!impl_->device || !impl_->pipeline) return;
+    if (groups.size() > impl_->windGroupsCapacity) {
+        // Growth recreates the per-slot buffers; they are only read by this
+        // module's compute pass, so waiting once here is enough.
+        impl_->device->waitIdle();
+        if (!impl_->ensureWindSlots(static_cast<uint32_t>(groups.size()))) return;
+    }
+    impl_->windGroupsShadow = groups;
+}
+
+void RasterGpuCull::setWindProbe(uint32_t firstPlant, uint32_t count) {
+    impl_->probeReqFirst = firstPlant;
+    impl_->probeReqCount = (std::min)(count, kMaxWindProbe);
+}
+
+bool RasterGpuCull::readWindProbe(std::vector<WindProbeSample>& out) const {
+    out.clear();
+    if (impl_->probeSnapCount == 0) return false;
+    const float* f = impl_->probeSnapshot.data();
+    for (uint32_t i = 0; i < impl_->probeSnapCount; ++i) {
+        const float* v = f + size_t(i) * kPlantStateVec4 * 4u;
+        WindProbeSample p;
+        p.plant = impl_->probeSnapFirst + i;
+        p.theta[0] = v[0]; p.theta[1] = v[1]; p.omega[0] = v[2]; p.omega[1] = v[3];
+        p.load = v[8]; p.phase = v[10];
+        p.forceDir[0] = v[12]; p.forceDir[1] = v[13];
+        p.lastTime = v[16]; p.initialized = v[17] > 0.5f;
+        p.branchScale = v[18]; p.leafScale = v[19];
+        p.gust = v[20]; p.crossGust = v[21];
+        out.push_back(p);
+    }
+    return true;
+}
+
+uint32_t RasterGpuCull::windPlantCount() const { return impl_->windPlants; }
+void* RasterGpuCull::windPlantStateBuffer() const { return impl_->windState.buffer; }
+void* RasterGpuCull::windStaticBuffer() const { return impl_->windStatic.buffer; }
+uint64_t RasterGpuCull::windBufferGeneration() const { return impl_->windGeneration; }
+
 } // namespace Backend

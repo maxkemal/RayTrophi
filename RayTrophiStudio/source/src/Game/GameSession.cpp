@@ -310,7 +310,10 @@ void Session::tick(double dt, const std::map<int, Input::BodyPerson> &persons,
     drainEvents(events);
     events.insert(events.end(), local_events_.begin(), local_events_.end());
     local_events_.clear();
-    for (const auto &event : events) {
+    for (auto &event : events) {
+        if (event.time_s <= 0.0) {
+            event.time_s = time_;
+        }
         PhysicalAnimation::observe(event);
         observeNpcSoundEvent(event);
         observeNpcTacticsEvent(event);

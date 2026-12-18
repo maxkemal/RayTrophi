@@ -370,7 +370,7 @@ bool RulesV2::configure(const nlohmann::json &rules_json, std::string &error) {
         return true;
     }
     if (!rules_json.is_array() || rules_json.size() > kMaxRulesV2) {
-        error = "rules_v2_must_be_array_up_to_256";
+        error = "rules_v2_must_be_array_up_to_" + std::to_string(kMaxRulesV2);
         return false;
     }
     std::vector<RuleV2> staged;
@@ -406,6 +406,7 @@ bool RulesV2::configure(const nlohmann::json &rules_json, std::string &error) {
             return false;
         }
         if (!parseCondition(item["when"], rule.when, 0, error)) {
+            error += ": " + rule.id;
             return false;
         }
 
@@ -438,10 +439,11 @@ bool RulesV2::configure(const nlohmann::json &rules_json, std::string &error) {
             const auto &action_type = action_copy["type"].get_ref<const std::string &>();
             const ActionSpec *spec = registry().findAction(action_type);
             if (!spec) {
-                error = "rules_v2_unregistered_action: " + action_type;
+                error = "rules_v2_unregistered_action: " + action_type + ": " + rule.id;
                 return false;
             }
             if (!spec->validate(action_copy, error)) {
+                error += ": " + rule.id;
                 return false;
             }
             step.action = std::move(action_copy);

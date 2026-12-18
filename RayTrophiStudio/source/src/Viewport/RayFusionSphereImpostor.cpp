@@ -1,3 +1,4 @@
+#include "Backend/VulkanMaterialTextureBinding.h"
 #include "Viewport/RayFusionSphereImpostor.h"
 
 #include "Backend/VulkanBackend.h"
@@ -613,7 +614,7 @@ bool SphereImpostorRenderer::ensureHdrPipeline(VulkanRT::VulkanDevice& device,
     }
 
     const std::string vertPath = shaderDir + "/material_preview_sphere.spv";
-    const std::string fragPath = shaderDir + "/material_preview_sphere_frag.spv";
+    const std::string fragPath = shaderDir + Backend::MaterialTextureBinding::shaderName(device, "/material_preview_sphere_frag.spv");
     if (!std::filesystem::exists(vertPath) || !std::filesystem::exists(fragPath)) {
         SCENE_LOG_WARN("[RayFusionSphereImpostor] Missing HDR sphere shaders: " +
                        vertPath + " / " + fragPath);

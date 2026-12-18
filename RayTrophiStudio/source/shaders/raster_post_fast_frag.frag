@@ -48,5 +48,5 @@ void main() {
     p.cameraExposure   = pc.postCameraExposure;
 
     vec3 srgb = rtApplyPost(center.rgb, p, vUV);
-    outColor = vec4(srgb, clamp(skyHistoryDepth(center.a), 0.0, 1.0));
+    outColor = vec4(rtDither8(srgb, uvec2(gl_FragCoord.xy)), clamp(skyHistoryDepth(center.a), 0.0, 1.0));
 }

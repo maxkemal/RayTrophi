@@ -85,7 +85,13 @@ inline bool supportsMethod(const std::string &method) {
          // (workshop measured 13.4 ms without, 6.3 ms with).
          method == "viewport.raster_depth_prepass" ||
          method == "viewport.set_raster_depth_prepass" ||
+         // Material shader cost profile (measurement only, not saved).
+         method == "viewport.shading_profile" ||
+         method == "viewport.set_shading_profile" ||
          method == "viewport.hiz_occlusion" ||
+         method == "viewport.shadow_cascades" ||
+         method == "viewport.set_shadow_cascades" ||
+         method == "viewport.reload_shaders" ||
          method == "viewport.set_hiz_occlusion" ||
          method == "viewport.streaming_status" ||
          method == "viewport.configure_streaming" ||
@@ -100,6 +106,8 @@ inline bool supportsMethod(const std::string &method) {
          method == "viewport.configure_texture_streaming" ||
          method == "viewport.vis_buffer_stats" ||
          method == "viewport.set_vis_buffer" ||
+         method == "viewport.low_power_compat" ||
+         method == "viewport.set_low_power_compat" ||
          // Shading cost levers for on-device A/B (PLAYER_ANDROID_PERF_PLAN):
          // without them every hypothesis on the tablet cost one APK round.
          // Quality sets the BRDF tier, PCF taps and the shadowed-light budget;
@@ -110,6 +118,7 @@ inline bool supportsMethod(const std::string &method) {
          method == "viewport.quality" || method == "viewport.set_quality" ||
          method == "scatter.get_lod" || method == "scatter.set_lod" ||
          method == "scatter.get_shadow" || method == "scatter.set_shadow" ||
+         method == "scatter.wind_hierarchy" || method == "scatter.wind_probe" ||
          method == "viewport.preview_lighting" ||
          method == "viewport.set_preview_lighting" ||
          method == "viewport.taa" || method == "viewport.set_taa" ||
@@ -175,7 +184,8 @@ inline bool supportsMethod(const std::string &method) {
          method == "hud.configure" || method == "hud.menu" ||
          method == "hud.set_widget" || method == "hud.remove_widget" ||
          method == "hud.clear" || method == "hud.toast" ||
-         method == "hud.animate" || method == "anim.set_external_pose" ||
+         method == "hud.animate" || method == "hud.briefing" ||
+         method == "anim.set_external_pose" ||
          method == "anim.external_poses" ||
          method == "anim.clear_external_pose" || method == "anim.characters" ||
          method == "anim.character" || method == "rig.list_bones" ||

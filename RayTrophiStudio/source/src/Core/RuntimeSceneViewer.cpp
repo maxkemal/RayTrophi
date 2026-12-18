@@ -4,6 +4,7 @@
 #endif
 #include <sstream>
 #include "Core/RuntimeSceneViewer.h"
+#include "PlayerExitAudio.h"
 #include "Api/ViewportCaptureState.h"
 #include "Core/PlayerAtmosphere.h"
 #include "Core/RuntimeFrameStep.h"
@@ -23,6 +24,10 @@
 #include "Game/GameModule.h"
 #include "Game/GameIdentity.h"
 #include "Game/GameRuntime.h"
+#include "Game/GameStateMachine.h"
+#include "Game/HudCanvas.h"
+#include "Game/HudMenuDefaults.h"
+#include "Game/PlaytestSnapshot.h"
 #include "Backend/VulkanViewportBackend.h"
 #include "ProjectManager.h"
 #include "InstanceManager.h"
@@ -191,6 +196,12 @@ RuntimeSceneViewer::RuntimeSceneViewer(UIContext& context, SceneHistory& history
 }
 
 RuntimeSceneViewer::~RuntimeSceneViewer() {
+    if (async_open_thread_.joinable()) {
+        async_open_thread_.join();
+#if defined(RT_PLAYER)
+        silencePlayerExit(context_.scene.audio.get());
+#endif
+    }
     viewerAdvanceCaches().erase(this);
     unbindProjectHost(*this);
     releaseBackend();
@@ -479,7 +490,21 @@ rtapi::Result RuntimeSceneViewer::prepareScene() {
     return rtapi::Result::success();
 }
 
-rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
+namespace {
+const char* mapProjectLoadStage(int progress) {
+    switch (progress) {
+        case 10: return "read_geometry";
+        case 35: return "read_textures";
+        case 40: return "read_materials";
+        case 80: return "restore_audio";
+        case 81: return "prepare_particles";
+        case 82: return "restore_physics";
+        default: return "project_data";
+    }
+}
+} // namespace
+
+rtapi::Result RuntimeSceneViewer::prepareOpenState(const std::string& path) {
     auto& load = playerSceneLoad();
     load.begin(path);
     load.checkpoint(2, "check_project");
@@ -494,71 +519,60 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
         load.finish(last_open_error_);
         return validation;
     }
+    load.checkpoint(8, "prepare_device");
+    const auto initialization = initializeBackend();
+    if (!initialization.ok) {
+        last_open_error_ = initialization.error;
+        load.finish(last_open_error_);
+        releaseBackend();
+        return initialization;
+    }
+    const bool capture_enabled = rtapi::viewportCaptureEnabled();
+    rtapi::setViewportCapture(false);
+    if (capture_enabled) {
+        rtapi::setViewportCapture(true);
+    }
+    scene_ready_ = false;
+    material_buffer_ready_ = false;
+    frame_available_ = false;
+    frame_scene_revision_ = 0;
+    project_path_.clear();
+    context_.active_model_path.clear();
+    width_ = 0;
+    height_ = 0;
+    frames_rendered_ = 0;
+    pixel_signature_ = 0;
+    simulation_error_.clear();
+    raster_refits_ = 0;
+    raster_rebuilds_ = 0;
+    raster_refit_nodes_ = 0;
+    raster_refit_total_ms_ = 0.0;
+    raster_transform_batches_ = 0;
+    direct_rt_geometry_rebuilds_ = 0;
+    direct_rt_blas_refit_nodes_ = 0;
+    direct_rt_transform_batches_ = 0;
+    particle_draws_ = 0;
+    particle_uploads_ = 0;
+    error_.clear();
+    history_.clear();
+    context_.selection.clearSelection();
+    g_dense_mesh_as_hittable = true;
+    // ProjectManager::newProject owns before_project_open. Some of those
+    // hooks free GPU images and must run only after the previous frame drains.
+    AppRuntime::characterController().configure({});
+    return rtapi::Result::success();
+}
+
+rtapi::Result RuntimeSceneViewer::finalizeOpenedProject(const std::string& path, bool load_ok) {
+    auto& load = playerSceneLoad();
     try {
-        load.checkpoint(8, "prepare_device");
-        const auto initialization = initializeBackend();
-        if (!initialization.ok) {
-            last_open_error_ = initialization.error;
-            load.finish(last_open_error_);
-            releaseBackend();
-            return initialization;
-        }
-        const bool capture_enabled = rtapi::viewportCaptureEnabled();
-        rtapi::setViewportCapture(false);
-        if (capture_enabled) {
-            rtapi::setViewportCapture(true);
-        }
-        scene_ready_ = false;
-        material_buffer_ready_ = false;
-        frame_available_ = false;
-        frame_scene_revision_ = 0;
-        project_path_.clear();
-        context_.active_model_path.clear();
-        width_ = 0;
-        height_ = 0;
-        frames_rendered_ = 0;
-        pixel_signature_ = 0;
-        simulation_error_.clear();
-        raster_refits_ = 0;
-        raster_rebuilds_ = 0;
-        raster_refit_nodes_ = 0;
-        raster_refit_total_ms_ = 0.0;
-        raster_transform_batches_ = 0;
-        direct_rt_geometry_rebuilds_ = 0;
-        direct_rt_blas_refit_nodes_ = 0;
-        direct_rt_transform_batches_ = 0;
-        particle_draws_ = 0;
-        particle_uploads_ = 0;
-        error_.clear();
-        history_.clear();
-        context_.selection.clearSelection();
-        // Same canonical parser/flat data loader used by Studio and rt.project.open.
-        g_dense_mesh_as_hittable = true;
-        for (const auto& hooks : Game::registry().hooks()) {
-            if (hooks.before_project_open) hooks.before_project_open();
-        }
-        AppRuntime::characterController().configure({});
-        load.checkpoint(15, "project_data");
-        if (!ProjectManager::getInstance().openProject(path, context_.scene,
-                context_.render_settings, context_.renderer, backend_,
-                [&load](int progress, const std::string& detail) {
-                    const char* stage = "project_data";
-                    switch (progress) {
-                        case 10: stage = "read_geometry"; break;
-                        case 35: stage = "read_textures"; break;
-                        case 40: stage = "read_materials"; break;
-                        case 80: stage = "restore_audio"; break;
-                        case 81: stage = "prepare_particles"; break;
-                        case 82: stage = "restore_physics"; break;
-                    }
-                    load.checkpoint(15 + progress * 55 / 100, stage, detail);
-                })) {
-            error_ = "project open failed: " + path;
+        if (!load_ok) {
+            if (error_.empty()) {
+                error_ = "project open failed: " + path;
+            }
         } else {
             reconcileFractureShards(context_.scene);
             load.checkpoint(72, "game_setup");
-            // The project's own game design wins; a module-owned sidecar is
-            // the older self-contained form, read only when there is none.
             bool modules_ok = true;
             for (const auto& hooks : Game::registry().hooks()) {
                 if (hooks.after_project_open &&
@@ -591,6 +605,9 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
         rtapi::notifySceneLoaded();
 #ifdef RT_PLAYER
         Game::bindOpenedGameIdentity(path);
+        Game::clearRuntimeControlState();
+        Game::playtestSnapshot().capture(context_.scene);
+        Game::ensureDefaultPlayerMenu(Game::hudCanvas());
         loadOperatorAtmosphere(context_);
         restorePlayerOperatorToneMapping();
 #endif
@@ -600,6 +617,113 @@ rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
             load.checkpoint(97, "first_frame");
         }
         return rtapi::Result::success();
+    } catch (const std::exception& error) {
+        error_ = error.what();
+        last_open_error_ = error_;
+        load.finish(last_open_error_);
+        scene_ready_ = false;
+        return rtapi::Result::fail("Player project initialization failed: " + error_);
+    }
+}
+
+rtapi::Result RuntimeSceneViewer::beginOpenProjectAsync(const std::string& path) {
+    if (async_open_in_flight_) {
+        return rtapi::Result::fail("A game is already loading");
+    }
+    if (async_open_thread_.joinable()) {
+        async_open_thread_.join();
+    }
+    const auto prep = prepareOpenState(path);
+    if (!prep.ok) {
+        return prep;
+    }
+    auto& load = playerSceneLoad();
+    // The worker reads into this empty scene while the main thread continues
+    // to present the loading overlay. It cannot reset the viewport a second time.
+    if (backend_) {
+        backend_->waitForCompletion();
+    }
+    if (deviceLost()) {
+        last_open_error_ = "Vulkan device lost before scene reset";
+        load.finish(last_open_error_);
+        return rtapi::Result::fail(last_open_error_);
+    }
+    ProjectManager::getInstance().newProject(context_.scene, context_.renderer, false);
+    if (deviceLost()) {
+        last_open_error_ = "Vulkan device lost during scene reset";
+        load.finish(last_open_error_);
+        return rtapi::Result::fail(last_open_error_);
+    }
+    load.checkpointAsync(15, "project_data", "Reading project file...");
+
+    async_open_path_ = path;
+    async_open_ok_ = false;
+    async_open_exception_.clear();
+    async_open_done_.store(false, std::memory_order_release);
+    async_open_in_flight_ = true;
+
+    async_open_thread_ = std::thread([this, path]() {
+        try {
+            async_open_ok_ = ProjectManager::getInstance().openProject(
+                path, context_.scene, context_.render_settings, context_.renderer, nullptr,
+                [](int progress, const std::string& detail) {
+                    playerSceneLoad().checkpointAsync(15 + progress * 55 / 100,
+                                                      mapProjectLoadStage(progress), detail);
+                }, ProjectManager::SceneReset::AlreadyResetOnMainThread);
+        } catch (const std::exception& e) {
+            async_open_ok_ = false;
+            async_open_exception_ = e.what();
+        } catch (...) {
+            async_open_ok_ = false;
+            async_open_exception_ = "Unknown exception while loading project";
+        }
+        async_open_done_.store(true, std::memory_order_release);
+    });
+    return rtapi::Result::success();
+}
+
+bool RuntimeSceneViewer::pollAsyncOpenProject(rtapi::Result* finished_result) {
+    if (!async_open_in_flight_) {
+        return false;
+    }
+    if (!async_open_done_.load(std::memory_order_acquire)) {
+        return true;
+    }
+    if (async_open_thread_.joinable()) {
+        async_open_thread_.join();
+    }
+    async_open_in_flight_ = false;
+    if (deviceLost()) {
+        async_open_ok_ = false;
+        async_open_exception_ = "Vulkan device lost while loading project";
+    }
+    if (!async_open_exception_.empty()) {
+        error_ = "Player project initialization failed: " + async_open_exception_;
+    }
+    const auto result = finalizeOpenedProject(async_open_path_, async_open_ok_);
+    if (finished_result) {
+        *finished_result = result;
+    }
+    return false;
+}
+
+rtapi::Result RuntimeSceneViewer::openProject(const std::string& path) {
+    if (async_open_in_flight_) {
+        return rtapi::Result::fail("A game is already loading");
+    }
+    const auto prep = prepareOpenState(path);
+    if (!prep.ok) {
+        return prep;
+    }
+    auto& load = playerSceneLoad();
+    try {
+        load.checkpoint(15, "project_data");
+        const bool ok = ProjectManager::getInstance().openProject(
+            path, context_.scene, context_.render_settings, context_.renderer, backend_,
+            [&load](int progress, const std::string& detail) {
+                load.checkpoint(15 + progress * 55 / 100, mapProjectLoadStage(progress), detail);
+            });
+        return finalizeOpenedProject(path, ok);
     } catch (const std::exception& error) {
         error_ = error.what();
         last_open_error_ = error_;
@@ -641,14 +765,22 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         return;
     }
 #ifdef RT_PLAYER
-    tickPlayerAtmosphere(context_, dt_seconds);
+    {
+        // Every block of advanceRuntime carries a scope: the Player HUD "sim"
+        // figure is this whole function, and 10 ms of it was unattributed.
+        RTPERF_FRAME_SCOPE("player.advance.atmosphere");
+        tickPlayerAtmosphere(context_, dt_seconds);
+    }
 #endif
     // Publish the same scene grading/exposure state as Studio. The existing
     // raster post pass consumes it directly; no CPU pixel processing is needed.
     const bool post_requested = context_.apply_tonemap;
     const float previous_exposure = g_display_post.exposure;
     const float previous_camera_exposure = g_display_post.camera_exposure;
-    rtpost::tick(context_);
+    {
+        RTPERF_FRAME_SCOPE("player.advance.post_tick");
+        rtpost::tick(context_);
+    }
     // Studio's tick also requests frames merely while the HDR meter is enabled.
     // Raster does not produce that meter: only an actual gain change or an API
     // edit should wake an otherwise settled Player scene.
@@ -696,6 +828,11 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     const SimulationClockStats &clock_stats = simulationClock().stats();
     if (load.busy() && load.stage() == "game_design" && !Game::modulesSetupPending()) {
         const std::string status = Game::modulesSetupStatus();
+#ifdef RT_PLAYER
+        // Re-capture the baseline snapshot now that game_design (components, rules,
+        // blackboard, NPCs) has finished initializing so Restart Level restores them all.
+        Game::playtestSnapshot().capture(scene);
+#endif
         load.setDetail(status);
         load.checkpoint(97, "first_frame", status);
         refresh_requested_ = true;
@@ -798,6 +935,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     bool rt_refit = false;
 
     if (g_geometry_deform_pending) {
+        RTPERF_FRAME_SCOPE("player.advance.deform_refit");
         g_geometry_deform_pending = false;
         const auto nodes = scene.takePendingDeformNodes();
         if (rendered && !direct_rt_geometry_dirty_) {
@@ -826,6 +964,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     if (rendered && !direct_rt_geometry_dirty_ && (transformsChanged || animated || rt_refit)) {
         // One TLAS refresh for the updated bounds and all live transforms.
         // This path also refreshes the procedural sphere cloud without remapping instances.
+        RTPERF_FRAME_SCOPE("player.advance.rt_scene_geometry");
         backend_->updateSceneGeometry(scene.world.objects, context_.renderer.finalBoneMatrices);
         ++direct_rt_transform_batches_;
         backend_->resetAccumulation();
@@ -837,6 +976,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         g_viewport_raster_rebuild_pending = false;
         g_gpu_refit_pending = false;
     } else if (g_viewport_raster_rebuild_pending) {
+        RTPERF_FRAME_SCOPE("player.advance.raster_rebuild");
         buildRasterScene(*backend_, scene, context_.renderer);
         g_viewport_raster_rebuild_pending = false;
         g_gpu_refit_pending = false;  // a full build carries the current transforms
@@ -855,6 +995,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // cannot substitute for skinning (FBX bind vertices may still be centimetres).
     // This is the same bind buffers + bone matrices service Studio uses.
     if (animated && !rendered) {
+        RTPERF_FRAME_SCOPE("player.advance.skinned_vertices");
         backend_->syncRasterSkinnedVertices(
             scene.world.objects, context_.renderer.finalBoneMatrices);
         ++animation_skin_sync_calls_;
@@ -863,6 +1004,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // Billboards face the camera, so a system with live particles still updates
     // even when frozen; idle frames with zero live particles/domains are skipped.
     if (!scene.particle_systems.empty() && should_upload_billboards) {
+        RTPERF_FRAME_SCOPE("player.advance.particle_upload");
         if (auto* vulkan = dynamic_cast<Backend::VulkanBackendAdapter*>(backend_)) {
             particle_draws_ = uploadParticleBillboards(*vulkan, scene, false);
             ++particle_uploads_;
@@ -883,6 +1025,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // Scatter edited at runtime: same raster refresh Studio's frame tail runs;
     // a refused refresh falls back to the full raster build next iteration.
     if (g_viewport_raster_scatter_update_pending) {
+        RTPERF_FRAME_SCOPE("player.advance.scatter_refresh");
         g_viewport_raster_scatter_update_pending = false;
         if (rendered) {
             direct_rt_geometry_dirty_ = true;
@@ -909,6 +1052,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     const bool audio_scene_changed =
         (cache.last_audio_scene_rev != scene_revision_) || (audio_ticks_ == 0);
     if (audio_scene_changed || cache.audio_tick_accum >= (1.0f / 60.0f)) {
+        RTPERF_FRAME_SCOPE("player.advance.audio");
         audio::tickRuntime(context_, audio_time_s_, true);
         ++audio_ticks_;
         cache.audio_tick_accum = 0.0f;
@@ -929,6 +1073,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
         cache.last_cloudless_backend != backend_ ||
         cloud_pushes_ == 0;
     if (should_push_clouds) {
+        RTPERF_FRAME_SCOPE("player.advance.cloud_push");
         if (pushCloudState(context_.renderer.world, scene, cloud_time_s_,
                            scene.camera ? scene.camera->lookfrom : Vec3(0.0f), cloud_push_,
                            nullptr, backend_)) {
@@ -945,6 +1090,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     }
     // Sky / atmosphere / sun edits: same world sync Studio's dirty servicing runs.
     if (g_world_dirty || g_viewport_world_dirty) {
+        RTPERF_FRAME_SCOPE("player.advance.world_sync");
         auto world_data = context_.renderer.world.getGPUData();
         syncVulkanWorld(dynamic_cast<Backend::VulkanBackendAdapter*>(backend_),
                         context_.renderer.world, world_data);
@@ -957,6 +1103,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // Volume edits (VDB transform/shader, gas settings): Studio services the same
     // flag with syncVDBVolumesToGPU + updateBackendGasVolumes.
     if (g_gas_volumes_dirty) {
+        RTPERF_FRAME_SCOPE("player.advance.gas_volumes");
         publishVolumes(scene, context_.renderer, nullptr, backend_);
         context_.renderer.updateBackendGasVolumes(scene);
         g_gas_volumes_dirty = false;
@@ -966,6 +1113,7 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // Bulk material / texture-pool changes (per-slot edits already upload through
     // Renderer::updateBackendMaterial). Same call as Studio's dirty servicing.
     if (g_materials_dirty || g_texture_pool_dirty) {
+        RTPERF_FRAME_SCOPE("player.advance.materials");
         context_.renderer.updateBackendMaterials(scene, backend_);
         g_materials_dirty = false;
         g_texture_pool_dirty = false;
@@ -975,22 +1123,41 @@ void RuntimeSceneViewer::advanceRuntime(float dt_seconds) {
     // ticked them above; after the material sync so a freshly bound texture is
     // resident before the device copy.
     {
+        RTPERF_FRAME_SCOPE("player.advance.module_publish");
         std::vector<std::uint16_t> published_materials;
         bool published = false;
         for (const auto& hooks : Game::registry().hooks()) {
             if (!Game::registry().isModuleEnabled(hooks.module)) continue;
-            if (hooks.publish && hooks.publish(backend_, published_materials)) published = true;
+            if (!hooks.publish) continue;
+            // Per module: module_publish reached 11 ms with no way to tell
+            // which module (or which material re-sync) owned it.
+            const auto hook_start = std::chrono::steady_clock::now();
+            const std::size_t before = published_materials.size();
+            if (hooks.publish(backend_, published_materials)) published = true;
+            rtperf::recordFast("player.advance.publish." + std::string(hooks.module),
+                               std::chrono::duration<double, std::milli>(
+                                   std::chrono::steady_clock::now() - hook_start).count());
+            for (std::size_t m = before; m < published_materials.size(); ++m) {
+                rtperf::recordFast("player.advance.publish_material_from." +
+                                       std::string(hooks.module), 0.0);
+            }
         }
         if (published) {
             // Per-publish sync: only the materials the module reports changed.
+            RTPERF_FRAME_SCOPE("player.advance.publish_material_sync");
             for (const std::uint16_t material_id : published_materials) {
+                const auto sync_start = std::chrono::steady_clock::now();
                 context_.renderer.updateBackendMaterial(scene, material_id, backend_);
+                rtperf::recordFast("player.advance.publish_material." + std::to_string(material_id),
+                                   std::chrono::duration<double, std::milli>(
+                                       std::chrono::steady_clock::now() - sync_start).count());
             }
             ++module_publishes_;
             changed = true;
         }
     }
     if (g_lights_dirty) {
+        RTPERF_FRAME_SCOPE("player.advance.lights");
         backend_->setLights(scene.lights);
         g_lights_dirty = false;
         changed = true;

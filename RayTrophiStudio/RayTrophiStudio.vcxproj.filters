@@ -72,6 +72,14 @@
     <ClCompile Include="source\src\Api\RtApiGamePools.cpp" />
     <ClCompile Include="source\src\Game\HudImages.cpp" />
     <ClCompile Include="source\src\Game\HudAnimation.cpp" />
+    <ClCompile Include="source\src\Game\HudMenuDefaults.cpp" />
+    <ClInclude Include="source\include\Game\HudMenuDefaults.h" />
+    <ClCompile Include="source\src\Game\HudBriefing.cpp" />
+    <ClInclude Include="source\include\Game\HudBriefing.h" />
+    <ClCompile Include="source\src\UI\PlayerOperatorDisplayVisualUI.cpp" />
+    <ClInclude Include="source\src\UI\PlayerOperatorDisplayVisualUI.h" />
+    <ClCompile Include="source\src\UI\PlayerOperatorLoadingUI.cpp" />
+    <ClInclude Include="source\include\UI\PlayerOperatorLoadingUI.h" />
     <ClCompile Include="source\src\UI\HudCanvasEditorIconAnim.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
     <ClCompile Include="source\src\Api\RtIpcPhysicalAnimation.cpp" />
@@ -1310,6 +1318,15 @@
     <ClInclude Include="source\include\ProjectRigidConstraints.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
+    <ClInclude Include="source\include\Core\MappedReadOnlyFile.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Core\FastEmbeddedTextureCache.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Core\AnimationBinaryCodec.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
     <ClInclude Include="source\include\UI\KinematicColliderAuthoringUI.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
@@ -1482,6 +1499,9 @@
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\Game\GameNpcPerception.h">
+      <Filter>Üst Bilgi Dosyaları</Filter>
+    </ClInclude>
+    <ClInclude Include="source\include\Game\GameNpcLocomotion.h">
       <Filter>Üst Bilgi Dosyaları</Filter>
     </ClInclude>
     <ClInclude Include="source\include\Game\GameNpcTactics.h">
@@ -3156,6 +3176,9 @@
     <ClCompile Include="source\src\Backend\VulkanBackend_ScatterLod.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_FoliageWind.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBufferAddressLedger.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
@@ -3345,6 +3368,9 @@
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\ScatterLodBuilder.cpp">
+      <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\FoliageWindBake.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\RasterHiZPyramid.cpp">
@@ -4076,6 +4102,15 @@
     <ClCompile Include="source\src\Core\ProjectRigidConstraints.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\MappedReadOnlyFile.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\FastEmbeddedTextureCache.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\AnimationBinaryCodec.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\UI\KinematicColliderAuthoringUI.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
@@ -4224,6 +4259,9 @@
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameNpcPerception.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameNpcLocomotion.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameNpcTactics.cpp">

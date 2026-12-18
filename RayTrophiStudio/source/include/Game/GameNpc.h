@@ -42,6 +42,8 @@ struct NpcAgentComponent {
     float hearing_range = 24.0f;
     float hearing_threshold = 0.18f;
     bool investigate_sounds = true;
+    float alert_duration_s = 10.0f;
+    float alert_share_radius = 18.0f;
     // Tactical combat behaviors (hit reaction, melee, backpedal, strafe/crouch).
     bool tactics_enabled = true;
     float melee_range = 2.0f;
@@ -72,6 +74,9 @@ struct NpcAgentComponent {
     std::vector<Vec3> current_path;
     std::size_t path_index = 0;
     double next_repath_time_s = 0.0;
+    double alert_until_s = -1e9;
+    Vec3 alert_pos{0.0f, 0.0f, 0.0f};
+    bool has_alert_pos = false;
 };
 
 bool parseNpcAgentJson(const std::string& entity_id,

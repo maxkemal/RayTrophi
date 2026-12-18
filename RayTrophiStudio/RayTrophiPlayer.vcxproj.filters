@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="external" />
@@ -1117,9 +1117,6 @@
     <ClCompile Include="source\src\Api\RtIpcBoneAttachment.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Api\RtIpcStreaming.cpp">
-      <Filter>source\src\Api</Filter>
-    </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcClipBinding.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1237,6 +1234,9 @@
     <ClCompile Include="source\src\Api\RtIpcSourceSplatGeometry.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcStreaming.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcTransportLocal.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1322,6 +1322,9 @@
       <Filter>source\src\Backend</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_FoliageWind.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_Pose.cpp">
@@ -1444,6 +1447,9 @@
     <ClCompile Include="source\src\Core\AimDof.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\AnimationBinaryCodec.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\AppFrame.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1456,6 +1462,9 @@
     <ClCompile Include="source\src\Core\Autosave.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\FastEmbeddedTextureCache.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\FatalSignalTrace.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1466,6 +1475,9 @@
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\Localization.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\MappedReadOnlyFile.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\PlayerAtmosphere.cpp">
@@ -1597,6 +1609,12 @@
     <ClCompile Include="source\src\Game\GameNpc.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\GameNpcDecision.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameNpcLocomotion.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\GameNpcPerception.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
@@ -1636,10 +1654,16 @@
     <ClCompile Include="source\src\Game\HudAnimation.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\HudBriefing.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\HudCanvas.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\HudImages.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\HudMenuDefaults.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\InputMap.cpp">
@@ -2842,6 +2866,9 @@
     <ClCompile Include="source\src\UI\PlayerOperatorCameraUI.cpp">
       <Filter>source\src\UI</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\UI\PlayerOperatorDisplayVisualUI.cpp">
+      <Filter>source\src\UI</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorGameUI.cpp">
       <Filter>source\src\UI</Filter>
     </ClCompile>
@@ -2852,6 +2879,9 @@
       <Filter>source\src\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorLibraryUI.cpp">
+      <Filter>source\src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\PlayerOperatorLoadingUI.cpp">
       <Filter>source\src\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorMultisensorUI.cpp">
@@ -2942,6 +2972,9 @@
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\DirectRtBillboards.cpp">
+      <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Viewport\FoliageWindBake.cpp">
       <Filter>source\src\Viewport</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\MaterialPreviewCoverage.cpp">

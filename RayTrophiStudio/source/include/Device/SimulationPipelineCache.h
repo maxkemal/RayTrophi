@@ -9,7 +9,7 @@
 // Contract:
 //  - One blob per GPU (vendor/device id) plus a ".shaders" stamp file. The
 //    stamp hashes name, size and write time of every registered SPIR-V file;
-//    a blob saved for other shaders is deleted, never loaded (the driver keeps
+//    simulation blobs for other shaders are dropped (the driver keeps
 //    every loaded entry, so stale blobs only grow; see VulkanRTPipelineBuild).
 //  - The blob header is validated against the device (vendor, device, UUID)
 //    before it reaches the driver. Any rejection starts an empty cache and
@@ -44,11 +44,12 @@ public:
     SimulationPipelineCache& operator=(const SimulationPipelineCache&) = delete;
     ~SimulationPipelineCache();
 
-    // Creates the cache, seeded from disk when the stamp and header match.
+    // Exact stamp by default. Viewport callers may retain a bounded seed after
+    // shader edits. Device and driver header checks always apply.
     // Returns false only when vkCreatePipelineCache itself fails; handle()
     // is then VK_NULL_HANDLE and pipelines are created uncached.
     bool open(VkDevice device, VkPhysicalDevice physical_device, uint64_t shader_stamp,
-              const char* cache_prefix = "sim_compute");
+              const char* cache_prefix = "sim_compute", uint64_t compatible_seed_limit = 0);
 
     // Writes the cache back when pipelines were added since the last save.
     void save();

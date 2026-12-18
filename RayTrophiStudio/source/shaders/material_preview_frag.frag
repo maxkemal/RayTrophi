@@ -42,7 +42,11 @@ layout(constant_id = 8) const bool RT_SPEC_OPT_TEX      = true;
 layout(constant_id = 9) const bool RT_SPEC_CLEARCOAT      = true;
 // Active material texture array page count (1..32). Specializing to the scene's
 // actual page count lets the driver fold unused textureGrad/Lod switch cases.
+#ifdef RT_MATERIAL_PAGES_64
+layout(constant_id = 10) const uint RT_SPEC_TEX_PAGES     = 64u;
+#else
 layout(constant_id = 10) const uint RT_SPEC_TEX_PAGES     = 32u;
+#endif
 #define RT_SPEC_HAS_TEX_PAGES 1
 // Wet paint canvas overlay (mat.paint_base_tex != 0). Off when no bound
 // material uses a paint base texture.
@@ -50,6 +54,17 @@ layout(constant_id = 11) const bool RT_SPEC_PAINT_CANVAS  = true;
 // Clearcoat thin-film iridescence tint. Off when no clearcoated material sets
 // clearcoat_iridescence > 0.001.
 layout(constant_id = 12) const bool RT_SPEC_CLEARCOAT_IRID = true;
+// Shading cost profile (measurement only, viewport.set_shading_profile): each
+// set bit REMOVES one block so its GPU time can be read as a main_pass delta.
+// 0 = production shader. The image is intentionally wrong while a bit is set.
+// Host mirror: include/Viewport/MaterialPreviewProfile.h (kMpProf*).
+layout(constant_id = 13) const uint RT_SPEC_PROFILE_OFF = 0u;
+const uint MP_PROF_NORMAL_MAP = 1u;   // tangent-space normal map fetch + apply
+const uint MP_PROF_TEXTURES   = 2u;   // albedo + roughness texture fetches
+const uint MP_PROF_LIGHT_LOOP = 4u;   // whole scene/rig direct light loop
+const uint MP_PROF_SHADOWS    = 8u;   // shadow atlas / RT / capsule visibility
+const uint MP_PROF_AMBIENT    = 16u;  // IBL irradiance + prefiltered specular
+bool mpProfileOff(uint bit) { return (RT_SPEC_PROFILE_OFF & bit) != 0u; }
 #include "procedural_detail.glsl"
 #include "SurfaceFinishDetail.glsl"
 #include "pbr_texture_policy.glsl"
@@ -894,6 +909,16 @@ mediump vec3 applyNormalMapGrad(mediump vec3 N, vec3 worldPos, vec2 duv1, vec2 d
     float invDet = 1.0 / det;
     mediump vec3 T = normalize((duv2.y * dp1 - duv1.y * dp2) * invDet);
     mediump vec3 B = -normalize((-duv2.x * dp1 + duv1.x * dp2) * invDet);
+    // Gram-Schmidt onto the INTERPOLATED normal. dp1/dp2 span the flat face, so
+    // the raw T/B carry the face slope and jump at every triangle edge. Planar
+    // xz-mapped terrain showed those jumps as hard-edged world-grid bands under
+    // a flashlight on snow (RoadValley 2026-12-16); B keeps its handedness.
+    vec3 Tn = T - N * dot(N, T);
+    if (dot(Tn, Tn) > 1e-8) {
+        T = normalize(Tn);
+        vec3 Bn = cross(N, T);
+        B = dot(Bn, B) < 0.0 ? -Bn : Bn;
+    }
 
     mediump vec3 tNormal = decodeNormalMapSample(nmSample, matFlags);
     tNormal.xy *= max(strength, 0.0);
@@ -1167,7 +1192,7 @@ void main() {
             }
 
             // Apply blended normal first (derivative TBN — no surfaceTBN available in raster)
-            if (anyNormalTex) {
+            if (anyNormalTex && !mpProfileOff(MP_PROF_NORMAL_MAP)) {
                 vec3 nts = normalize(blendNormal_ts);
                 // Already in tangent space, fully decoded — re-encode to [0,1] and
                 // pass flags=0 so applyNormalMap takes the plain decode path
@@ -1189,7 +1214,7 @@ void main() {
         albedo = terrainAlbedo;
     } else {
         uint albedoTex = mat.albedo_tex;
-        if (validTexture(albedoTex)) {
+        if (validTexture(albedoTex) && !mpProfileOff(MP_PROF_TEXTURES)) {
             mediump vec4 texAlbedo = sampleMaterialTextureGrad(albedoTex, uv, uvDx, uvDy);
             if (RT_SPEC_PAINT_CANVAS && paintCanvas) {
                 uint paintBaseTex = mat.paint_base_tex;
@@ -1220,7 +1245,7 @@ void main() {
     // ── Normal map ──
     if (!(RT_SPEC_TERRAIN && terrainOverridden)) {
         uint normalTex = mat.normal_tex;
-        if (validTexture(normalTex)) {
+        if (validTexture(normalTex) && !mpProfileOff(MP_PROF_NORMAL_MAP)) {
             mediump vec3 nmSample = sampleMaterialTextureGrad(normalTex, uv, uvDx, uvDy).rgb;
             float nStr = mat.normal_strength;
             float strength = (nStr > 0.0) ? nStr : 1.0;
@@ -1234,7 +1259,7 @@ void main() {
         roughness = clamp(terrainRoughness, 0.04, 1.0);
     } else {
         uint roughTex = mat.roughness_tex;
-        if (validTexture(roughTex)) {
+        if (validTexture(roughTex) && !mpProfileOff(MP_PROF_TEXTURES)) {
             roughness = samplePackedRoughness(
                 sampleMaterialTextureGrad(roughTex, uv, uvDx, uvDy), 0.04, matFlags);
         } else {
@@ -1580,6 +1605,7 @@ void main() {
     // Clustered culling: lights whose box cannot reach this fragment's cluster
     // are skipped before any light data is fetched.
     uint clusterMask = (lightingPreset == 3u) ? previewClusterLightMask(vWorldPos) : 0xffffffffu;
+    if (mpProfileOff(MP_PROF_LIGHT_LOOP)) lightLoopCount = 0;
     for (int i = 0; i < lightLoopCount; ++i) {
         if ((clusterMask & (1u << uint(i))) == 0u) continue;
         mediump vec3 L;
@@ -1594,7 +1620,8 @@ void main() {
             // (SSS wrap / translucency) is compiled in: skip its shadow lookup.
             if (!RT_SPEC_EXT_LOBES && dot(N, L) <= (powder ? -0.32 : 0.0)) continue;
             relevanceBits |= (1u << uint(i));
-            radiance *= evaluatePreviewShadow(uint(i), vWorldPos, N, L, lightPos);
+            if (!mpProfileOff(MP_PROF_SHADOWS))
+                radiance *= evaluatePreviewShadow(uint(i), vWorldPos, N, L, lightPos);
         } else {
             L        = previewRigDir(lightingPreset, i);
             radiance = previewRigColor(lightingPreset, i) * previewRigIntensity(lightingPreset, i);
@@ -1695,7 +1722,7 @@ void main() {
     // kilometres wide; its specular highlight is the sky reflection's job).
     if (RT_SPEC_WEATHER && lightingPreset == 3u) {
         vec3 flashE = previewLightningIrradiance(vWorldPos, N);
-        if (any(greaterThan(flashE, vec3(0.0)))) {
+        if (any(greaterThan(flashE, vec3(0.0))) && weatherSkyExposed(vWorldPos + N * .08)) {
             mediump vec3 Favg = F0 + (vec3(1.0) - F0) * (1.0 / 21.0);
             diffuseLit += (vec3(1.0) - Favg) * (1.0 / PI) * flashE * diffuseSurface *
                           (1.0 - translucency);
@@ -1712,7 +1739,7 @@ void main() {
     mediump vec3 ambient = vec3(0.0);
     mediump vec3 envSpecular = vec3(0.0);
     mediump vec3 rfEnvSpecularWeight = vec3(0.0);
-    if (lightingPreset == 3u) {
+    if (lightingPreset == 3u && !mpProfileOff(MP_PROF_AMBIENT)) {
         mediump vec3 R = reflect(-V, N);
         if (!RT_SPEC_FALLBACK_SKY || (sceneFlags & 32u) != 0u) {
             mediump float intensity = worldMode == 1u ? max(worldParams.y, 0.0) : 1.0;

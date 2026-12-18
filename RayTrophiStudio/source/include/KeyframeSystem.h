@@ -140,7 +140,7 @@ struct MaterialKeyframe {
     bool has_emis_str = true;
     
     // Block 1: Albedo + opacity
-    Vec3 albedo = Vec3(0.8, 0.8, 0.8);
+    Vec3 albedo = Vec3(0.8f, 0.8f, 0.8f);
     float opacity = 1.0f;
     
     // Block 2: PBR core properties
@@ -856,7 +856,7 @@ struct WorldKeyframe {
     bool has_climate = false;
 
     // Property values
-    Vec3 background_color = Vec3(0.5, 0.7, 1.0);
+    Vec3 background_color = Vec3(0.5f, 0.7f, 1.0f);
     float background_strength = 1.0f;
     float hdri_rotation = 0.0f;
     float hdri_intensity = 1.0f;
@@ -883,7 +883,7 @@ struct WorldKeyframe {
     float fog_height = 500.0f;
     float fog_falloff = 0.003f;
     float fog_distance = 10000.0f;
-    Vec3 fog_albedo = Vec3(0.95, 0.95, 0.95);
+    Vec3 fog_albedo = Vec3(0.95f, 0.95f, 0.95f);
     float fog_anisotropy = 0.6f;
 
     // God Rays

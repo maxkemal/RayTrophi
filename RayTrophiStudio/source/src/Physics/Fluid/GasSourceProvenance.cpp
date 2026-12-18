@@ -188,7 +188,7 @@ void cpuReconcile(SimulationGridDomainState& state, unsigned policy) {
         for (auto& [uid, image] : images) {
             const float d = std::max(0.0f, image.density[cell]);
             const float f = std::max(0.0f, image.fuel[cell]);
-            const float excess = std::max(0.0, actual_d - density);
+            const float excess = static_cast<float>(std::max(0.0, actual_d - density));
             const float share = policy == 1 && fuel > 0.0 ? float(f / fuel) :
                 (uid == 0 ? 1.0f : 0.0f);
             image.density[cell] = density > actual_d || policy == 2

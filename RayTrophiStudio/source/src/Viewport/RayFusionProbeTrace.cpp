@@ -121,7 +121,9 @@ bool VulkanBackendAdapter::ensureRayFusionProbeTraceResources(uint32_t capacity)
         m_rayFusionProbeTrace = state;
     }
 
-    const auto words = loadProbeTraceSpv(m_rayFusionShaderDir + "/rayfusion_probe_trace_beta.spv");
+    const auto words = loadProbeTraceSpv(
+        m_rayFusionShaderDir + Backend::MaterialTextureBinding::shaderName(
+            *m_device, "/rayfusion_probe_trace_beta.spv"));
     if (words.empty()) {
         // Eksik shader SESSİZ kalmamalı: probe alanı gökyüzü üreticisinde
         // kalır ve görüntü doğru görünür, yani hiçbir belirti olmaz.
@@ -139,7 +141,7 @@ bool VulkanBackendAdapter::ensureRayFusionProbeTraceResources(uint32_t capacity)
 
     // Material textures: 32 sampler2DArray pages (binding 7) + slot->ref table
     // (binding 14), the shared viewport ABI (VulkanMaterialTextureBinding.h).
-    state->textureArrayLen = Backend::MaterialTextureBinding::kPageCount;
+    state->textureArrayLen = Backend::MaterialTextureBinding::pageCount(*m_device);
 
     VkDescriptorSetLayoutBinding bindings[11]{};
     bindings[0].binding = 0;
@@ -163,7 +165,8 @@ bool VulkanBackendAdapter::ensureRayFusionProbeTraceResources(uint32_t capacity)
         bindings[i].descriptorCount = 1;
         bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
     }
-    bindings[7] = Backend::MaterialTextureBinding::pagesBinding(7, VK_SHADER_STAGE_COMPUTE_BIT);
+    bindings[7] = Backend::MaterialTextureBinding::pagesBinding(
+        *m_device, 7, VK_SHADER_STAGE_COMPUTE_BIT);
     bindings[9] = Backend::MaterialTextureBinding::refTableBinding(14, VK_SHADER_STAGE_COMPUTE_BIT);
     bindings[10].binding = 15;
     bindings[10].descriptorCount = 1;
@@ -222,7 +225,7 @@ bool VulkanBackendAdapter::ensureRayFusionProbeTraceResources(uint32_t capacity)
     VkDescriptorPoolSize poolSizes[3] = {
         {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1u},
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 8u},   // +1 slot->ref table, +1 RfSpheres
-        Backend::MaterialTextureBinding::pagesPoolSize(1u)
+        Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 1u)
     };
     VkDescriptorPoolCreateInfo dpci{};
     dpci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;

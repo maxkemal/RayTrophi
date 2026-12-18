@@ -5,6 +5,7 @@
 #include "Fluid/MatterGrainMpmContact.h"
 #include "Fluid/MatterCommonClock.h"
 #include "Fluid/MatterGrainColliderBvh.h"
+#include "Fluid/MatterGrainObjectBvh.h"
 #include "Fluid/MatterGrainStages.h"
 #include "Fluid/MatterParticleIdentity.h"
 #include "Fluid/FluidPhysicalMass.h"
@@ -253,6 +254,8 @@ void invalidateMatterGrainAfterReset(MatterGrainGpuRuntime& runtime) {
     runtime.collider_previous_vertices.clear();
     runtime.collider_previous_time = -1.0;
     runtime.collider_uploaded = false;
+    runtime.collider_static_tree.reset();
+    runtime.collider_objects.reset();
 }
 
 void releaseMatterGrainGpu(SimulationComputeContext& compute, MatterGrainGpuRuntime& r) {
@@ -264,7 +267,7 @@ void releaseMatterGrainGpu(SimulationComputeContext& compute, MatterGrainGpuRunt
     destroy(compute, {&r.positions, &r.velocities, &r.affines, &r.coupling,
         &r.bucket_counts, &r.bucket_slots, &r.mass, &r.ids, &r.scratch, &r.history,
         &r.history_blocks, &r.diagnostics, &r.triangles, &r.collider_nodes,
-        &r.collider_patches, &r.neighbour_list, &r.build_positions});
+        &r.collider_patches, &r.collider_instances, &r.neighbour_list, &r.build_positions});
     r = {};
 }
 
@@ -278,6 +281,11 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     MatterGrainMpmContact* mpm_contact, const MatterGrainCommonDriver* common_driver) {
     error.clear();
     runtime.last_contact_probe = {};
+    report.collider_objects = 0;
+    report.collider_blas_builds = 0;
+    report.collider_raw_objects = 0;
+    report.collider_refit_dispatches = 0;
+    report.collider_upload_bytes = 0;
     using Clock = std::chrono::steady_clock;
     const auto ms_since = [](Clock::time_point t) {
         return std::chrono::duration<float, std::milli>(Clock::now() - t).count();
@@ -394,7 +402,12 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     // shared-clock path lets the GPU liquid coupling write the rows itself.
     const bool zero_rows = !params.wet_grains && !coupling && !common_driver &&
         !(motion && !motion->external_acceleration.empty());
-    const bool rows_resident = zero_rows && runtime.coupling_zero;
+    const bool grow_particles = !particleBuffersValid(runtime) || runtime.capacity < count ||
+        runtime.neighbour_list_capacity != list_capacity ||
+        runtime.contact_history_capacity != contact_capacity;
+    // Zeros cover only the last published prefix, never a replacement buffer.
+    const bool rows_resident = zero_rows && runtime.coupling_zero && !grow_particles &&
+        !runtime.history_fresh && count <= runtime.published_ids.size();
     std::vector<float> coupling_rows(rows_resident ? 0 : count * 12, 0.0f);
     if (params.wet_grains) {
         // Bridge water volume rides in the free fourth component of row 2.
@@ -633,9 +646,6 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     cfl.stiffness_scale = static_cast<float>(scale);
     cfl.substeps = substeps;
 
-    const bool grow_particles = !particleBuffersValid(runtime) || runtime.capacity < count ||
-        runtime.neighbour_list_capacity != list_capacity ||
-        runtime.contact_history_capacity != contact_capacity;
     const bool grow_collider = !colliderBuffersValid(runtime) ||
         runtime.triangle_capacity < std::max(triangles.size(), std::size_t{1});
     const auto largest_particle_buffer = [list_capacity, contact_capacity](std::size_t grains) {
@@ -704,13 +714,49 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
             " B per grain in one buffer)";
         return false;
     }
-    const auto fingerprint = matterGrainColliderFingerprint(triangles, triangle_velocity);
+    // Optional storage for the object path. Preserve the flat solver when the
+    // extra allocation would exceed the device limit or the domain budget.
+    const auto instance_bytes = grainInstanceBytes(triangles.size(), motion);
+    const bool use_objects = instance_bytes && (!storage_limit || instance_bytes <= storage_limit)
+        && (!budget_bytes || instance_bytes <= budget_bytes - working);
+    if (use_objects) {
+        working += instance_bytes;
+        report.collider_objects = static_cast<uint32_t>(motion->collider_starts.size());
+    }
+    auto fingerprint = matterGrainColliderFingerprint(triangles, triangle_velocity);
+    if (use_objects) {
+        for (auto start : motion->collider_starts) {
+            fingerprint = (fingerprint ^ start) * 1099511628211ull;
+        }
+        for (const auto& key : motion->collider_keys) {
+            for (unsigned char ch : key) {
+                fingerprint = (fingerprint ^ ch) * 1099511628211ull;
+            }
+            fingerprint *= 1099511628211ull;
+        }
+    }
+    if (triangle_velocity) {
+        // Swept bounds also depend on dt when positions and speeds are unchanged.
+        uint32_t bits = 0;
+        std::memcpy(&bits, &dt, sizeof(bits));
+        fingerprint = (fingerprint ^ bits) * 1099511628211ull;
+    }
     const bool refresh_collider = grow_collider || !runtime.collider_uploaded ||
+        use_objects != static_cast<bool>(runtime.collider_objects) ||
         runtime.collider_fingerprint != fingerprint;
-    MatterGrainColliderBvh collider;
-    if (refresh_collider && !buildMatterGrainColliderBvh(triangles, collider, error,
-            triangle_velocity, dt)) {
+    MatterGrainColliderUpdate update;
+    const bool same_layout = !grow_collider && runtime.collider_uploaded &&
+        runtime.collider_velocity_offset == 9ull * triangles.size();
+    if (refresh_collider && !use_objects &&
+        !prepareMatterGrainColliders(triangles, triangle_velocity, dt,
+            same_layout ? runtime.collider_static_tree : nullptr, update, error)) {
         return false;
+    }
+    if (runtime.collider_instances.valid() &&
+        (!use_objects || runtime.collider_instance_bytes != instance_bytes)) {
+        destroy(compute, {&runtime.collider_instances});
+        runtime.collider_instance_bytes = 0;
+        runtime.collider_uploaded = false;
     }
     if ((grow_particles && !ensureParticles(compute, runtime, capacity,
             params.audio_telemetry_enabled, list_capacity, contact_capacity, error)) ||
@@ -735,24 +781,55 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     report.diagnostics_readback_bytes = diagnostic_bytes;
     report.audio_readback_bytes = params.audio_telemetry_enabled
         ? kGrainAudioWords * count * sizeof(uint32_t) : 0;
-    if (refresh_collider) {
+    std::size_t collider_bytes = 0;
+    if (refresh_collider && use_objects) {
+        if (!runtime.collider_instances.valid()) {
+            runtime.collider_instances = makeBuffer(compute, "grain_instances", instance_bytes);
+            if (!runtime.collider_instances.valid()) {
+                error = "DEM object geometry allocation failed";
+                return false;
+            }
+            runtime.collider_instance_bytes = instance_bytes;
+            runtime.collider_uploaded = false;
+        }
+        const float tolerance = std::min(1e-5f, static_cast<float>(minimum_radius * .0005));
+        if (!updateGrainObjects(compute, runtime, triangles, *motion, dt, tolerance,
+                report, error)) {
+            return false;
+        }
+        collider_bytes = report.collider_upload_bytes;
+        runtime.collider_fingerprint = fingerprint;
+    } else if (refresh_collider) {
         runtime.collider_uploaded = false;
-        // Velocities follow the end positions in the same buffer (offset 9 N
-        // floats, in the push constants); none = a static collider set.
-        std::vector<Vec3> flat = collider.vertices;
-        flat.insert(flat.end(), collider.velocities.begin(), collider.velocities.end());
-        runtime.collider_velocity_offset = collider.velocities.empty()
-            ? 0u : static_cast<uint32_t>(3 * collider.vertices.size());
-        if ((!flat.empty() && !compute.uploadBuffer(runtime.triangles,
-                flat.data(), flat.size() * sizeof(Vec3))) ||
-            (!collider.nodes.empty() && !compute.uploadBuffer(runtime.collider_nodes,
-                collider.nodes.data(), collider.nodes.size() * sizeof(MatterGrainBvhNode))) ||
-            (!collider.surface_patches.empty() && !compute.uploadBuffer(runtime.collider_patches,
-                collider.surface_patches.data(), collider.surface_patches.size() * sizeof(uint32_t)))) {
+        runtime.collider_objects.reset();
+        runtime.collider_static_tree.reset();
+        const auto& collider = update.data;
+        const std::size_t first_face = update.partial ? update.fixed->tree.source_faces.size() : 0;
+        const std::size_t first_node = update.partial ? update.root.second : 0;
+        const auto upload = [&](ComputeBufferHandle handle, const auto& values,
+                                std::size_t offset) {
+            const auto bytes = values.size() * sizeof(values[0]);
+            collider_bytes += bytes;
+            return !bytes || compute.uploadBuffer(handle, values.data(), bytes,
+                offset * sizeof(values[0]));
+        };
+        // The static prefix in BOTH streams stays resident, including zero speeds.
+        if ((update.partial && !compute.uploadBuffer(runtime.collider_nodes,
+                &update.root, sizeof(update.root))) ||
+            !upload(runtime.triangles, collider.vertices, 3 * first_face) ||
+            !upload(runtime.triangles, collider.velocities, 3 * (triangles.size() + first_face)) ||
+            !upload(runtime.collider_nodes, collider.nodes, first_node) ||
+            !upload(runtime.collider_patches, collider.surface_patches, first_face)) {
             error = "grain flat BVH upload failed";
             return false;
         }
-        runtime.collider_node_count = static_cast<uint32_t>(collider.nodes.size());
+        if (update.partial) {
+            collider_bytes += sizeof(update.root);
+        }
+        runtime.collider_static_tree = std::move(update.fixed);
+        runtime.collider_velocity_offset = collider.velocities.empty()
+            ? 0u : static_cast<uint32_t>(9 * triangles.size());
+        runtime.collider_node_count = static_cast<uint32_t>(first_node + collider.nodes.size());
         runtime.collider_closed_faces = collider.closed_faces;
         runtime.collider_fingerprint = fingerprint;
         runtime.collider_uploaded = true;
@@ -798,9 +875,16 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     // history. Otherwise every survivor keeps its history block.
     std::string reset_reason = runtime.history_fresh
         ? (runtime.published_ids.empty() ? "first_step" : "allocation") : "";
+    // A matching publication already has the correct history map in both
+    // places. Check exact positions too: a host edit must still reset springs.
+    const bool same_grains = !runtime.history_fresh &&
+        runtime.history_block.size() == count && runtime.published_ids == p.particle_id &&
+        runtime.published_positions.size() == count &&
+        std::memcmp(runtime.published_positions.data(), p.position.data(),
+            count * sizeof(Vec3)) == 0;
     std::vector<uint32_t> previous_index;
     bool remap = false;
-    if (!runtime.history_fresh) {
+    if (!same_grains && !runtime.history_fresh) {
         // A grain that kept its index needs no lookup; the index is built
         // only once one did not (cell re-sort, births, removals).
         MatterParticleIdIndex published;
@@ -835,14 +919,14 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     // Grain -> history block. A reset puts grain i on block i; a newborn takes
     // a block no survivor holds (count <= capacity blocks, so one is free).
     // Either way the block starts FRESH: its old records belong to someone else.
-    std::vector<uint32_t> blocks(count);
-    bool blocks_changed = true;
-    std::size_t survivors = 0;
+    std::vector<uint32_t> blocks(same_grains ? 0 : count);
+    bool blocks_changed = !same_grains;
+    std::size_t survivors = same_grains ? count : 0;
     if (runtime.history_fresh) {
         for (std::size_t i = 0; i < count; ++i) {
             blocks[i] = static_cast<uint32_t>(i) | kFreshHistoryBlock;
         }
-    } else {
+    } else if (!same_grains) {
         std::vector<uint8_t> held(runtime.capacity, 0);
         bool births = false;
         for (std::size_t i = 0; i < count; ++i) {
@@ -868,18 +952,16 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
         // Same grains in the same order: the device map is already this one.
         blocks_changed = remap || births || count != runtime.history_block.size();
     }
-    // B4: when the incoming grains are exactly what this runtime published
-    // (same order, bits, mass), bank 0 already holds them: upload only the
-    // per-frame rows. Any births, reorder, absorption or host edit re-uploads.
-    const bool resident = !runtime.history_fresh && !remap &&
-        runtime.published_ids.size() == count &&
-        std::memcmp(runtime.published_ids.data(), p.particle_id.data(), count * sizeof(uint64_t)) == 0 &&
-        std::memcmp(runtime.published_positions.data(), p.position.data(), count * sizeof(Vec3)) == 0 &&
-        runtime.published_velocities.size() == count &&
-        std::memcmp(runtime.published_velocities.data(), p.velocity.data(), count * sizeof(Vec3)) == 0 &&
-        runtime.published_affines.size() == count &&
-        std::memcmp(runtime.published_affines.data(), p.affine.data(), count * sizeof(AffineC)) == 0 &&
-        runtime.published_masses == masses;
+    // With stable indexing a host kick or material edit invalidates only its
+    // own buffer. A new layout always replaces every indexed state array.
+    const bool velocity_resident = same_grains && runtime.published_velocities.size() == count &&
+        std::memcmp(runtime.published_velocities.data(), p.velocity.data(),
+            count * sizeof(Vec3)) == 0;
+    const bool affine_resident = same_grains && runtime.published_affines.size() == count &&
+        std::memcmp(runtime.published_affines.data(), p.affine.data(),
+            count * sizeof(AffineC)) == 0;
+    const bool mass_resident = same_grains && runtime.published_masses == masses;
+    const bool resident = velocity_resident && affine_resident && mass_resident;
     // Keep the hash on the minimum-radius scale. The list builder expands
     // its cell search for each grain using the saved maximum radius.
     const float rupture_cap = params.wet_grains ? .5f * maximum_radius : 0.0f;
@@ -953,24 +1035,29 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     runtime.coupling_zero = false;
     const auto upload_start = Clock::now();
     compute.beginTransferBatch();
-    // Substep 0 always rebuilds the neighbour lists: the grains were re-ordered
-    // and born/absorbed on the host since the last frame.
+    // Reset the Verlet and swept-mesh caches even when bank 0 stays resident.
     diagnostics[12] = 1u;
     diagnostics[27] = params.contact_probe_enabled ? 1u : 0u;
     bool uploaded = compute.uploadBuffer(runtime.diagnostics, diagnostics.data(), diagnostic_bytes);
     if (!resident) {
-        uploaded = compute.uploadBuffer(runtime.mass, masses.data(), masses.size() * sizeof(float)) &&
-            uploaded;
-        uploaded = compute.uploadBuffer(runtime.ids, ids.data(), ids.size() * sizeof(uint32_t)) &&
-            uploaded;
-        uploaded = compute.uploadBuffer(runtime.positions, p.position.data(), count * sizeof(Vec3)) &&
-            uploaded;
-        uploaded = compute.uploadBuffer(runtime.velocities, p.velocity.data(), count * sizeof(Vec3)) &&
-            uploaded;
-        uploaded = compute.uploadBuffer(runtime.affines, p.affine.data(), count * sizeof(AffineC)) &&
-            uploaded;
-        upload_bytes += masses.size() * sizeof(float) +
-            count * (sizeof(uint32_t) + 2 * sizeof(Vec3) + sizeof(AffineC));
+        const auto upload_state = [&](ComputeBufferHandle buffer, const auto& values) {
+            const auto bytes = values.size() * sizeof(values[0]);
+            uploaded = compute.uploadBuffer(buffer, values.data(), bytes) && uploaded;
+            upload_bytes += bytes;
+        };
+        if (!same_grains) {
+            upload_state(runtime.ids, ids);
+            upload_state(runtime.positions, p.position);
+        }
+        if (!mass_resident) {
+            upload_state(runtime.mass, masses);
+        }
+        if (!velocity_resident) {
+            upload_state(runtime.velocities, p.velocity);
+        }
+        if (!affine_resident) {
+            upload_state(runtime.affines, p.affine);
+        }
     }
     if (!rows_resident) {
         uploaded = compute.uploadBuffer(runtime.coupling, coupling_rows.data(),
@@ -983,6 +1070,7 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     }
     uploaded = compute.endTransferBatch() && uploaded;
     if (!uploaded) {
+        runtime.history_fresh = true;
         error = "grain state/mass/identity/coupling/history-map upload failed";
         return false;
     }
@@ -999,6 +1087,11 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     static_assert(kGrainBindings == 17);
     report.host_prepare_ms = ms_since(prepare_start);
     const auto gpu_start = Clock::now();
+    // Only the plain DEM step owns every final spin here. Bonds can kick
+    // after integration and compact sleep can skip the last writer.
+    constexpr uint32_t spin_export_bit = 0x80000000u;
+    const bool export_spin = !compact_sleep && !bonds.active && !common_driver &&
+        !coupling && !params.wet_grains && !(mpm_contact && mpm_contact->active());
     int dispatched = 0;
     const auto dispatch_stage = [&](const char* kernel, uint32_t substep) {
         const bool integration = std::strcmp(kernel, "sim_matter_grain_step") == 0;
@@ -1014,6 +1107,10 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
         command.buffers = handles;
         command.buffer_count = kGrainBindings;
         constants.substep = substep;
+        constants.buckets = runtime.buckets;
+        if (export_spin && integration && substep == constants.last_substep) {
+            constants.buckets |= spin_export_bit;
+        }
         command.constants = &constants;
         command.constants_size = sizeof(constants);
         // List clear: the bucket table. Hash, list build, step: one
@@ -1057,23 +1154,38 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     // frame was most of the publication cost).
     std::vector<Vec3> new_position(count), new_velocity(count);
     std::vector<AffineC> new_affine(count);
-    // The substeps are only recorded so far: submit and wait for them here, so
-    // download_ms is the readback alone (one extra fence per frame).
-    compute.synchronize();
+    std::vector<Vec3> spin(export_spin ? count : 0);
+    std::size_t angular_bytes = count * (export_spin ? sizeof(Vec3) : sizeof(AffineC));
+    // Vulkan records the compute-to-transfer barrier before the first copy.
+    // End the batch once to wait for both integration and the host mirror.
+    // download_ms now includes outstanding compute, inside gpu_wait_ms.
     const auto download_start = Clock::now();
     compute.beginTransferBatch();
     bool ok = compute.downloadBuffer(runtime.positions, new_position.data(),
         count * sizeof(Vec3));
     ok = compute.downloadBuffer(runtime.velocities, new_velocity.data(),
         count * sizeof(Vec3)) && ok;
-    ok = compute.downloadBuffer(runtime.affines, new_affine.data(),
-        count * sizeof(AffineC)) && ok;
+    if (export_spin) {
+        ok = compute.downloadBuffer(runtime.bucket_slots, spin.data(), angular_bytes) && ok;
+    } else {
+        ok = compute.downloadBuffer(runtime.affines, new_affine.data(), angular_bytes) && ok;
+    }
     ok = compute.downloadBuffer(runtime.diagnostics, diagnostics.data(), diagnostic_bytes) && ok;
     if (coupling && drag_out) {
         ok = compute.downloadBuffer(runtime.coupling, coupling_rows.data(),
             coupling_rows.size() * sizeof(float)) && ok;
     }
     ok = compute.endTransferBatch() && ok;
+    const bool spin_ready = export_spin && (diagnostics[1] & spin_export_bit) != 0u;
+    if (spin_ready) {
+        diagnostics[1] &= ~spin_export_bit;
+    } else if (ok && export_spin && diagnostics[1] == kMatterGrainShaderRevision) {
+        // Older compatible shader: never interpret hash indices as spin.
+        angular_bytes += count * sizeof(AffineC);
+        compute.beginTransferBatch();
+        ok = compute.downloadBuffer(runtime.affines, new_affine.data(), count * sizeof(AffineC));
+        ok = compute.endTransferBatch() && ok;
+    }
     const bool readback_ok = ok;
     report.gpu_wait_ms = ms_since(gpu_start);
     report.download_ms = ms_since(download_start);
@@ -1083,6 +1195,17 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     }
     const auto publish_start = Clock::now();
     for (std::size_t i = 0; i < count && ok; ++i) {
+        if (spin_ready) {
+            // Reproduce store() exactly, including the sign of zero.
+            const auto& w = spin[i];
+            auto& a = new_affine[i];
+            a.col0.y = w.z;
+            a.col0.z = -w.y;
+            a.col1.x = -w.z;
+            a.col1.z = w.x;
+            a.col2.x = w.y;
+            a.col2.y = -w.x;
+        }
         ok = finite(new_position[i]) && finite(new_velocity[i]) &&
             finite(new_affine[i].col0) && finite(new_affine[i].col1) &&
             finite(new_affine[i].col2);
@@ -1220,12 +1343,12 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     p.affine = std::move(new_affine);
     p.advanceMaterialCoordinates();
     runtime.history_fresh = false;
-    runtime.published_ids = p.particle_id;
-    // Parallel to published_ids: only a published frame may move the map the
-    // next frame's previous_index reads through.
-    runtime.history_block.resize(count);
-    for (std::size_t i = 0; i < count; ++i) {
-        runtime.history_block[i] = blocks[i] & ~kFreshHistoryBlock;
+    if (!same_grains) {
+        runtime.published_ids = p.particle_id;
+        runtime.history_block.resize(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            runtime.history_block[i] = blocks[i] & ~kFreshHistoryBlock;
+        }
     }
     runtime.published_positions = p.position;
     runtime.published_velocities = p.velocity;
@@ -1236,7 +1359,7 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     runtime.sleep_context_valid = true;
     report.substeps = static_cast<int>(substeps);
     report.closed_collider_faces = runtime.collider_closed_faces;
-    report.dispatches = dispatched;
+    report.dispatches = dispatched + report.collider_refit_dispatches;
     report.substep_dt = dt / substeps;
     // Shared clock: the DEM substeps are a multiple of the continuum ones.
     // Only when one DEM substep per continuum substep was more than the DEM
@@ -1276,14 +1399,15 @@ bool stepMatterGrainGpu(FluidParticles& p, const Vec3& low, const Vec3& high,
     report.history_reset_reason = reset_reason;
     report.history_remapped = remap;  // grain -> block map re-uploaded, no history copy
     report.state_resident = resident;
-    report.upload_bytes = upload_bytes + bonds.upload_bytes +
-        (refresh_collider ? collider.vertices.size() * sizeof(Vec3) +
-            collider.nodes.size() * sizeof(MatterGrainBvhNode) +
-            collider.surface_patches.size() * sizeof(uint32_t) : 0);
-    report.download_bytes = bonds.download_bytes +
-        count * (2 * sizeof(Vec3) + sizeof(AffineC)) + diagnostic_bytes +
+    report.collider_upload_bytes = collider_bytes;
+    report.upload_bytes = upload_bytes + bonds.upload_bytes + collider_bytes;
+    report.download_bytes = bonds.download_bytes + angular_bytes +
+        count * 2 * sizeof(Vec3) + diagnostic_bytes +
         (coupling && drag_out ? coupling_rows.size() * sizeof(float) : 0);
     report.transfer_batches = 2 + (refresh_collider ? 1 : 0) + (bonds.active ? 2 : 0);
+    if (export_spin && !spin_ready) {
+        ++report.transfer_batches;
+    }
     report.grains = count;
     report.working_set_bytes = working;
     report.host_publish_ms = ms_since(publish_start);

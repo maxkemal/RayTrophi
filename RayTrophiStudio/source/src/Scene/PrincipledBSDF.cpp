@@ -368,8 +368,8 @@ bool PrincipledBSDF::scatter(
 
         // Dirt: darken albedo in fBm "valleys"
         float dirt = pd_cpu_dirt(px, py, pz, sc) * str;
-        const Vec3 dirtColor(0.14, 0.10, 0.08);
-        albedo = albedo * (Vec3(1.0) - dirt * (Vec3(1.0) - dirtColor));
+        const Vec3 dirtColor(0.14f, 0.10f, 0.08f);
+        albedo = albedo * (Vec3(1.0f) - dirt * (Vec3(1.0f) - dirtColor));
 
         // Roughness micro-variation
         float roughDelta = pd_cpu_roughnessVar(px, py, pz, sc) * str * 0.5f;
@@ -417,7 +417,7 @@ bool PrincipledBSDF::scatter(
     // 2. TRANSMISSION (Glass/Water - typically front-face to enter, but Dielectric handles both)
     if (transmissionValue >= 0.01f && Vec3::random_float() < transmissionValue) {
         Dielectric dielectricMat(
-            ior, albedo, 0.1, 1.0, roughness, 0
+            ior, albedo, 0.1f, 1.0f, roughness, 0
         );
         // Spectral dispersion is applied INSIDE Dielectric::scatter, and only on the
         // refracted lobe (GPU parity) — the mirror lobe must stay white, otherwise
@@ -664,7 +664,7 @@ Vec3 PrincipledBSDF::fresnelSchlickRoughness(float cosTheta, const Vec3& F0, flo
 
 
 Vec3 PrincipledBSDF::fresnelSchlick(float cosTheta, const Vec3& F0) const {
-    return F0 + (Vec3(1.0f) - F0) * std::pow(1.0f - cosTheta, 5.0);
+    return F0 + (Vec3(1.0f) - F0) * std::pow(1.0f - cosTheta, 5.0f);
 }
 // LUT dizilerinin başlangıçta boş olması gerekiyor.
 float PrincipledBSDF::sqrtTable[256];

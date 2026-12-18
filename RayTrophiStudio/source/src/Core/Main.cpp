@@ -3505,7 +3505,7 @@ int main(int argc, char* argv[]) try {
             if (e.type == SDL_MOUSEWHEEL && mouse_control_enabled && scene.camera &&
                 !input_locked && !python_console_captures_input) {
                 if (!ImGui::GetIO().WantCaptureMouse || (ImGuizmo::IsOver() && !ImGuizmo::IsUsing())) {
-                    float scroll_amount = e.wheel.y;
+                    float scroll_amount = static_cast<float>(e.wheel.y);
                     const Uint8* k_state = SDL_GetKeyboardState(NULL);
                     bool is_shift = k_state[SDL_SCANCODE_LSHIFT] || k_state[SDL_SCANCODE_RSHIFT];
                     const float wheel_boost = is_shift ? 3.0f : 1.0f;
@@ -4971,7 +4971,7 @@ int main(int argc, char* argv[]) try {
                          rendering_stopped_cpu = false;
                          rendering_stopped_gpu = false;
                      }// --- Animation State Update ---
-                    float fps = ui_ctx.render_settings.animation_fps;
+                    float fps = static_cast<float>(ui_ctx.render_settings.animation_fps);
                     if (fps <= 0.0f) fps = 24.0f;
                     int start_f = ui_ctx.render_settings.animation_start_frame;
                     int current_f = ui_ctx.render_settings.animation_playback_frame;
@@ -6554,7 +6554,7 @@ int main(int argc, char* argv[]) try {
             
             // Update 3D Scene State for Live Preview
             if (!rendering_in_progress && scene.initialized) {
-                float fps = ui_ctx.render_settings.animation_fps;
+                float fps = static_cast<float>(ui_ctx.render_settings.animation_fps);
                 if (fps <= 0.0f) fps = 24.0f;
                 
                 int start_frame = ui_ctx.render_settings.animation_start_frame;
@@ -7313,7 +7313,7 @@ int main(int argc, char* argv[]) try {
                      } else {
                          // Fallback to ParallelBVH (CPU)
                          // Note: 0.0, 1.0 are time parameters for motion blur (shutter open/close)
-                         return std::make_shared<ParallelBVHNode>(objs, 0, objs.size(), 0.0, 1.0, 0);
+                         return std::make_shared<ParallelBVHNode>(objs, 0, objs.size(), 0.0f, 1.0f, 0);
                      } 
                 });
             }
@@ -7649,6 +7649,11 @@ int main(int argc, char* argv[]) try {
     // Python holds callbacks into rtapi; finalize it before invalidating the
     // facade and before renderer/UI teardown starts.
     rtpython::shutdown();
+    // Release the controller and both owners of the physics world before
+    // static destruction can tear down its default material.
+    Game::resetRuntime();
+    scene.simulation_world.removeSystem(scene.rigid_body_system.get());
+    scene.rigid_body_system.reset();
     rtapi::unbind();
 
     // Explicitly tear down both the active renderer and the suspended OptiX

@@ -9,6 +9,7 @@
 #include "Transform.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <initializer_list>
 #include <mutex>
@@ -217,7 +218,9 @@ Json status(const SceneData& scene, const Model& model, const Actor* actor) {
     }
     Json result = {{"character", model.importName}, {"configured", active}, {"state", state},
             {"peak_deg", active ? actor->peak : 0.f},
+            {"recovery", active ? actor->recovery : 0.f},
             {"last_bone", active ? actor->lastBone : ""},
+            {"last_region", active ? actor->lastRegion : ""},
             {"diagnostic", active ? actor->diagnostic : ""},
             {"balance_margin_m", active ? actor->balanceMargin : 0.f},
             {"pending", active ? actor->pending.size() : 0},
@@ -286,6 +289,42 @@ std::string closest(const Model& model, const Pose& pose, const Vec3& point) {
     return result;
 }
 
+// General anatomical region classification and hit-reaction gain from standard bone names.
+std::string boneRegionName(const std::string& bone_name) {
+    std::string lower;
+    lower.reserve(bone_name.size());
+    for (unsigned char c : bone_name) {
+        lower.push_back(static_cast<char>(std::tolower(c)));
+    }
+    if (lower.find("head") != std::string::npos || lower.find("neck") != std::string::npos) {
+        return "head";
+    }
+    if (lower.find("shoulder") != std::string::npos || lower.find("arm") != std::string::npos ||
+        lower.find("hand") != std::string::npos || lower.find("clavicle") != std::string::npos) {
+        return "arm";
+    }
+    if (lower.find("thigh") != std::string::npos || lower.find("leg") != std::string::npos ||
+        lower.find("calf") != std::string::npos || lower.find("shin") != std::string::npos ||
+        lower.find("foot") != std::string::npos || lower.find("toe") != std::string::npos) {
+        return "leg";
+    }
+    return "torso";
+}
+
+float boneRegionGain(const std::string& bone_name) {
+    const std::string region = boneRegionName(bone_name);
+    if (region == "head") {
+        return 1.45f;
+    }
+    if (region == "arm") {
+        return 1.25f;
+    }
+    if (region == "leg") {
+        return 1.15f;
+    }
+    return 1.10f;
+}
+
 void excite(const Model& model, Actor& actor, const Pose& pose, const Contact& hit) {
     std::string bone = hit.bone.empty() ? closest(model, pose, hit.point) : hit.bone;
     if (!pose.count(bone)) {
@@ -293,19 +332,24 @@ void excite(const Model& model, Actor& actor, const Pose& pose, const Contact& h
         return;
     }
     actor.lastBone = bone;
+    actor.lastRegion = boneRegionName(bone);
+    actor.recovery = (std::min)(1.f, actor.recovery + hit.strength * 0.75f);
     const Vec3 pivot = origin(pose.at(bone));
     const Vec3 point = hit.bone.empty() ? hit.point : pivot;
     const auto& p = actor.profile;
-    float kick = hit.strength * p.limit * 2.71828183f * 6.283185307f * p.frequency;
-    for (int depth = 0; depth < 3 && kick > 0.f; ++depth) {
+    float kick = hit.strength * boneRegionGain(bone) * p.limit * 2.71828183f * 6.283185307f * p.frequency;
+    for (int depth = 0; depth < 4 && kick > 0.f; ++depth) {
         const auto* joint = node(model, bone);
         if (!joint || !pose.count(bone)) {
             break;
         }
         const Vec3 center = origin(pose.at(bone));
         Vec3 arm = point - center;
-        if (arm.length_squared() < 1e-8f && pose.count(joint->parentName)) {
-            arm = center - origin(pose.at(joint->parentName));
+        if (arm.length_squared() < 0.0064f && pose.count(joint->parentName)) {
+            const Vec3 seg = center - origin(pose.at(joint->parentName));
+            if (seg.length_squared() > 1e-8f) {
+                arm = seg.normalize() * 0.08f;
+            }
         }
         Vec3 axis = Vec3::cross(arm, hit.direction);
         if (axis.length_squared() < 1e-8f) {
@@ -434,7 +478,10 @@ bool command(SceneData& scene, const std::string& op, const Json& params, Json& 
 }
 
 void observe(const Game::Event& event) {
-    if (event.type != "character.hit" && event.type != "physics.impact") {
+    const bool is_hit = (event.type == "character.hit" || event.type == "npc.hit" ||
+                         event.type == "entity.damaged");
+    const bool is_phys = (event.type == "physics.impact");
+    if (!is_hit && !is_phys) {
         return;
     }
     std::lock_guard<std::mutex> lock(guard);
@@ -444,26 +491,102 @@ void observe(const Game::Event& event) {
         const bool primary = event.target == p.target;
         if (!actor.enabled || actor.owner.expired() || actor.fall || actor.defeated ||
             actor.pending.size() >= maxContacts || p.eventStrength <= 0.f ||
-            (!primary && (event.type != "physics.impact" || event.other != p.target))) {
+            (!primary && (!is_phys || event.other != p.target))) {
             continue;
         }
         Contact hit;
         hit.point = Vec3(event.position[0], event.position[1], event.position[2]);
         hit.direction = Vec3(event.normal[0], event.normal[1], event.normal[2]);
-        if (!finite(hit.point) || !finite(hit.direction) || hit.direction.length() < 1e-5f) {
+        if (!finite(hit.point)) {
             continue;
         }
-        hit.direction = hit.direction.normalize() * (primary ? -1.f : 1.f);
-        // character.hit.value is distance. Only physics.impact carries impulse.
+        if (!finite(hit.direction) || hit.direction.length() < 1e-5f) {
+            if (event.type == "character.hit" || is_phys) {
+                continue;
+            }
+            // npc.hit / entity.damaged may carry a zero normal; fall back to backward impulse.
+            hit.direction = Vec3(0.f, 0.f, -1.f);
+        } else {
+            hit.direction = hit.direction.normalize() * (primary ? -1.f : 1.f);
+        }
         hit.strength = p.eventStrength;
-        if (event.type == "physics.impact") {
+        if (is_phys) {
             if (!std::isfinite(event.value) || event.value <= 0.f) {
                 continue;
             }
             hit.strength *= (std::min)(event.value / 10.f, 1.f);
+        } else if (event.type == "entity.damaged" && std::isfinite(event.value) && event.value > 0.f) {
+            hit.strength *= std::clamp(event.value / 15.f, 0.45f, 1.6f);
         }
         actor.pending.push_back(hit);
     }
+}
+
+std::string classifyHitRegion(const SceneData& scene,
+                              const std::string& target_entity,
+                              const Vec3& world_point,
+                              std::string* out_bone) {
+    if (target_entity.empty() || !finite(world_point)) {
+        return {};
+    }
+    std::lock_guard<std::mutex> lock(guard);
+    // 1. Check registered PhysicalAnimation actors matching this target entity.
+    for (const auto& [char_name, actor] : actors) {
+        if (actor.profile.target != target_entity) {
+            continue;
+        }
+        for (const auto& model : scene.importedModelContexts) {
+            if (model.importName != char_name || model.rigJointGlobals.empty()) {
+                continue;
+            }
+            const Matrix4x4 world = placement(scene, model, actor);
+            Pose pose;
+            for (const auto& item : model.rigJointGlobals) {
+                pose.emplace(item.first, world * item.second);
+            }
+            const std::string bone = closest(model, pose, world_point);
+            if (!bone.empty()) {
+                if (out_bone) {
+                    *out_bone = bone;
+                }
+                return boneRegionName(bone);
+            }
+        }
+    }
+    // 2. Fallback: find any skinned ImportedModelContext whose member mesh matches target_entity.
+    for (const auto& model : scene.importedModelContexts) {
+        if (model.rigJointGlobals.empty()) {
+            continue;
+        }
+        Matrix4x4 world = Matrix4x4::identity();
+        bool matched = false;
+        for (const auto& member : model.members) {
+            if (auto mesh = std::dynamic_pointer_cast<TriangleMesh>(member)) {
+                if (mesh->nodeName == target_entity) {
+                    if (mesh->transform) {
+                        world = mesh->transform->getFinal();
+                    }
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        if (!matched) {
+            continue;
+        }
+        Pose pose;
+        for (const auto& item : model.rigJointGlobals) {
+            pose.emplace(item.first, world * item.second);
+        }
+        const std::string bone = closest(model, pose, world_point);
+        if (!bone.empty()) {
+            if (out_bone) {
+                *out_bone = bone;
+            }
+            return boneRegionName(bone);
+        }
+    }
+    return {};
 }
 
 void setDefeated(const std::string& character, bool defeated) {
@@ -627,11 +750,15 @@ bool apply(SceneData& scene, size_t index, float dt, std::vector<Matrix4x4>& pal
             excite(model, actor, pose, hit);
         }
     }
+    if (dt > 0.f) {
+        actor.recovery = (std::max)(0.f, actor.recovery - dt / 0.65f);
+    }
+    const float effectiveFreq = actor.profile.frequency * (1.f - 0.35f * actor.recovery);
     actor.peak = 0.f;
     for (auto it = actor.springs.begin(); it != actor.springs.end();) {
         auto& spring = it->second;
         if (!pose.count(it->first) ||
-            !advance(spring, actor.profile.frequency, actor.profile.limit, dt)) {
+            !advance(spring, effectiveFreq, actor.profile.limit, dt)) {
             it = actor.springs.erase(it);
             continue;
         }

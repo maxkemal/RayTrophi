@@ -5,6 +5,7 @@
 #include "Api/RtApiGame.h"
 #include "Game/GameModule.h"
 #include "Game/GameNpc.h"
+#include "Game/NpcGroupTags.h"
 #include "Game/GameRuntime.h"
 #include "Matrix4x4.h"
 #include "SceneSelection.h"
@@ -161,6 +162,8 @@ struct NpcAgentDraft {
     // Skeletal presentation: character + one clip per pose (Game::npcAnimationPoses order).
     std::string character;
     std::vector<std::string> pose_clips = std::vector<std::string>(8);
+    Game::NpcGroupTags group_tags;
+    bool group_tags_dirty = false;
 };
 
 struct EntityDraft {
@@ -476,6 +479,8 @@ void loadDraftFromJson(EntityDraft& d, const Json& c) {
     }
 
     d.tags.present = !d.tags.items.empty() || d.tags_pinned;
+    d.npc_agent.group_tags = Game::readNpcGroupTags(d.tags.items);
+    d.npc_agent.group_tags_dirty = false;
 }
 
 Json buildJsonFromDraft(const EntityDraft& d) {
@@ -635,8 +640,15 @@ Json buildJsonFromDraft(const EntityDraft& d) {
         obj["npc_agent"] = std::move(j);
     }
 
-    if (d.tags.present && !d.tags.items.empty()) {
-        obj["tags"] = d.tags.items;
+    if (d.tags.present || d.npc_agent.present) {
+        const auto tags = d.npc_agent.group_tags_dirty
+                              ? Game::writeNpcGroupTags(d.tags.items, d.npc_agent.group_tags)
+                              : d.tags.items;
+        if (!tags.empty()) {
+            obj["tags"] = tags;
+        } else {
+            obj.erase("tags");
+        }
     }
 
     return obj;
@@ -786,6 +798,38 @@ void drawNpcAgentCard(EntityDraft& d,
     }
     if (UI::Authoring::checkboxRow("npc_loop", "Loop Patrol", &d.npc_agent.loop_patrol)) {
         commitNow = true;
+    }
+
+    if (UI::Authoring::beginAdvanced("npc_team_adv", "Team & Assignment")) {
+        if (UI::Authoring::textRow("npc_group", "Group", d.npc_agent.group_tags.group,
+                                  "npc_group name (empty = none)")) {
+            d.npc_agent.group_tags_dirty = true;
+            commitNow = true;
+        }
+        if (UI::Authoring::intRow("npc_rank", "Rank (-1 = auto)", &d.npc_agent.group_tags.rank,
+                                  -1, 99)) {
+            d.npc_agent.group_tags_dirty = true;
+            commitNow = true;
+        }
+        if (UI::Authoring::checkboxRow("npc_leader", "Leader", &d.npc_agent.group_tags.leader)) {
+            d.npc_agent.group_tags_dirty = true;
+            commitNow = true;
+        }
+        constexpr const char* kNpcDuties[] = {"auto", "patrol", "scout", "post"};
+        int dutyIndex = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (d.npc_agent.group_tags.duty == kNpcDuties[i]) {
+                dutyIndex = i;
+                break;
+            }
+        }
+        if (UI::Authoring::comboRow("npc_duty", "Duty", &dutyIndex, kNpcDuties, 4)) {
+            d.npc_agent.group_tags.duty = kNpcDuties[dutyIndex];
+            d.npc_agent.group_tags_dirty = true;
+            commitNow = true;
+        }
+        ImGui::TextDisabled("Uses npc_group/npc_rank/npc_leader/npc_duty tags; other tags stay intact.");
+        UI::Authoring::endAdvanced();
     }
 
     ImGui::Spacing();
@@ -1532,6 +1576,8 @@ void drawTagsCard(EntityDraft& d, const UI::Authoring::ThemeTokens& t, bool& com
 
     if (removeTagIdx >= 0) {
         d.tags.items.erase(d.tags.items.begin() + removeTagIdx);
+        d.npc_agent.group_tags = Game::readNpcGroupTags(d.tags.items);
+        d.npc_agent.group_tags_dirty = false;
         d.tags_pinned = true;
         commitNow = true;
     }
@@ -1570,6 +1616,8 @@ void drawTagsCard(EntityDraft& d, const UI::Authoring::ThemeTokens& t, bool& com
             ) != d.tags.items.end();
             if (!duplicate) {
                 d.tags.items.push_back(trimmed);
+                d.npc_agent.group_tags = Game::readNpcGroupTags(d.tags.items);
+                d.npc_agent.group_tags_dirty = false;
                 commitNow = true;
             }
             d.tags.new_tag.clear();
@@ -1579,6 +1627,8 @@ void drawTagsCard(EntityDraft& d, const UI::Authoring::ThemeTokens& t, bool& com
     ImGui::Spacing();
     if (drawRemoveComponentButton("rm_tags", t)) {
         d.tags.items.clear();
+        d.npc_agent.group_tags = {};
+        d.npc_agent.group_tags_dirty = false;
         d.tags.new_tag.clear();
         d.tags.present = false;
         d.tags_pinned = false;

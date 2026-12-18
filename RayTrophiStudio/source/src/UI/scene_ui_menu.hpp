@@ -19,6 +19,9 @@
 // This file is included by scene_ui.cpp to reduce file size
 
 #include "ProjectManager.h"
+#ifndef RT_PLAYER
+#include "PlayerProjectSaveMenu.h"
+#endif
 #include "Autosave.h"
 #include "scene_data.h"
 #include "renderer.h"
@@ -27,6 +30,7 @@
 #include "MaterialManager.h"
 #include "TerrainManager.h"
 #include "TextureCompressionCache.h"
+#include "TextureBakeService.h"
 #include "scene_ui_animgraph.hpp"  // For AnimGraphUIState
 #include "scene_ui_forcefield.hpp"
 #include "SceneExporter.h" // For GLTF Export
@@ -64,11 +68,6 @@ extern bool g_dense_mesh_as_hittable;
 
 namespace {
     bool s_show_save_user_template_modal = false;
-    std::atomic<bool>  s_bakeRunning{false};
-    std::atomic<int>   s_bakeDone{0};
-    std::atomic<int>   s_bakeTotal{0};
-    std::atomic<bool>  s_bakeNeedsHotReload{false};
-
     // Every CPU-side selection/hierarchy/picking scan assumes foliage/scatter instances
     // are a contiguous suffix of world.objects (selectable = size - InstanceManager::
     // getTotalInstanceCount(), see rebuildMeshCache/tri_to_index/viewport stats/selection
@@ -127,68 +126,6 @@ namespace {
         objects = std::move(rebuilt);
     }
 
-    // Launched in a detached thread. Iterates all materials and builds
-    // compressed DDS cache for every eligible texture slot.
-    void runTextureBakeThread() {
-        const auto& mats = MaterialManager::getInstance().getAllMaterials();
-
-        struct BakeSlot { std::shared_ptr<Texture> tex; TextureType type; bool srgb; };
-        std::vector<BakeSlot> slots;
-        slots.reserve(mats.size() * 5);
-
-        // Deduplicate by (path, type): same texture shared across materials must only
-        // be compressed once. Without this, two concurrent threads write the same DDS
-        // simultaneously → file corruption + wasted work.
-        std::unordered_set<std::string> seen;
-        for (const auto& mat : mats) {
-            if (!mat) continue;
-            auto addSlot = [&](const MaterialProperty& prop, TextureType t, bool sg) {
-                if (!prop.texture || prop.texture->name.empty() || prop.texture->pixels.empty()) return;
-                const std::string key = prop.texture->name + '|' + std::to_string(static_cast<int>(t));
-                if (!seen.insert(key).second) return; // already queued
-                slots.push_back({prop.texture, t, sg});
-            };
-            addSlot(mat->albedoProperty,    TextureType::Albedo,    mat->albedoProperty.texture ? mat->albedoProperty.texture->is_srgb : false);
-            addSlot(mat->normalProperty,    TextureType::Normal,    false);
-            addSlot(mat->roughnessProperty, TextureType::Roughness, false);
-            addSlot(mat->metallicProperty,  TextureType::Metallic,  false);
-            addSlot(mat->specularProperty,  TextureType::Specular,  false);
-            addSlot(mat->opacityProperty,   TextureType::Opacity,   false);
-            if (mat->emissionProperty.texture && !mat->emissionProperty.texture->is_hdr)
-                addSlot(mat->emissionProperty, TextureType::Emission, false);
-        }
-
-        // Sort small → large so progress advances quickly at first and large
-        // textures are deferred to the end where the wait is more expected.
-        std::sort(slots.begin(), slots.end(), [](const BakeSlot& a, const BakeSlot& b) {
-            return (a.tex->width * a.tex->height) < (b.tex->width * b.tex->height);
-        });
-
-        s_bakeTotal.store(static_cast<int>(slots.size()), std::memory_order_release);
-        s_bakeDone.store(0, std::memory_order_release);
-
-        // 2 concurrent textures: each uses TEX_COMPRESS_PARALLEL internally,
-        // so total threads ≈ 2 × core count — acceptable without severe contention.
-        const size_t MAX_PARALLEL = 2;
-        std::deque<std::future<void>> inflight;
-        for (const auto& slot : slots) {
-            // Drain oldest future when at capacity
-            if (inflight.size() >= MAX_PARALLEL) {
-                inflight.front().wait();
-                inflight.pop_front();
-            }
-            inflight.push_back(std::async(std::launch::async, [slot]() {
-                TextureCompressedCacheCandidate cand;
-                tryBuildCompressedTextureCache(*slot.tex, slot.type, slot.srgb, cand);
-                s_bakeDone.fetch_add(1, std::memory_order_release);
-            }));
-        }
-        for (auto& f : inflight) f.wait();
-
-        s_bakeNeedsHotReload.store(true, std::memory_order_release);
-        s_bakeRunning.store(false, std::memory_order_release);
-    }
-
     void openFolderInExplorer(const std::filesystem::path& folder) {
 #ifdef _WIN32
         ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -206,6 +143,9 @@ namespace {
 
 void SceneUI::drawMainMenuBar(UIContext& ctx)
 {
+#ifndef RT_PLAYER
+    PlayerProjectSaveMenu::poll(*this);
+#endif
     const auto& t = ThemeManager::instance().current();
 
     ImGui::PushStyleColor(ImGuiCol_MenuBarBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
@@ -356,11 +296,11 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
                 const bool hasSavedProjectPath = !g_ProjectManager.getCurrentFilePath().empty();
 
                 if (!hasSavedProjectPath) {
-                    ImGui::TextDisabled("Save the project first to enable project-scoped cache.");
+                    ImGui::TextDisabled("Save the project first to bake shared textures.");
                     ImGui::Separator();
                 }
 
-                if (ImGui::MenuItem("Open Cache Folder", nullptr, false, hasSavedProjectPath)) {
+                if (ImGui::MenuItem("Open Shared Cache Folder", nullptr, false, hasSavedProjectPath)) {
                     const auto cacheDir = getProjectTextureCacheDirectory();
                     if (cacheDir) {
                         try {
@@ -374,7 +314,9 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
                     }
                 }
 
-                if (ImGui::MenuItem("Clear Project Cache", nullptr, false, hasSavedProjectPath)) {
+                const bool canClear = hasSavedProjectPath && !TextureBakeService::locked() &&
+                                      !TextureBakeService::status().running;
+                if (ImGui::MenuItem("Clear Legacy Project Cache", nullptr, false, canClear)) {
                     std::string clearReason;
                     if (clearProjectTextureCache(&clearReason)) {
                         SCENE_LOG_INFO("[VulkanTextureCache] Project cache cleared.");
@@ -385,10 +327,11 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
 
                 ImGui::Separator();
                 {
-                    const bool baking = s_bakeRunning.load(std::memory_order_acquire);
+                    const auto bakeStatus = TextureBakeService::status();
+                    const bool baking = bakeStatus.running;
                     if (baking) {
-                        const int done  = s_bakeDone.load(std::memory_order_acquire);
-                        const int total = s_bakeTotal.load(std::memory_order_acquire);
+                        const int done  = bakeStatus.done;
+                        const int total = bakeStatus.total;
                         if (total > 0) {
                             char buf[64];
                             snprintf(buf, sizeof(buf), "Baking... %d / %d", done, total);
@@ -398,15 +341,21 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
                             ImGui::TextDisabled("Baking...");
                         }
                     } else {
-                        const bool canBake = hasSavedProjectPath &&
+                        if (TextureBakeService::locked()) {
+                            ImGui::TextDisabled("Stop Playtest and finish scene setup to bake.");
+                        }
+                        const bool canBake = hasSavedProjectPath && !TextureBakeService::locked() &&
                                              !MaterialManager::getInstance().getAllMaterials().empty();
                         if (ImGui::MenuItem("Bake Texture Cache", nullptr, false, canBake)) {
-                            s_bakeRunning.store(true, std::memory_order_release);
-                            std::thread(runTextureBakeThread).detach();
+                            std::string bakeError;
+                            if (!TextureBakeService::start(&bakeError)) {
+                                SCENE_LOG_WARN("[VulkanTextureCache] " + bakeError);
+                            }
                         }
                         if (!hasSavedProjectPath) {
                             ImGui::TextDisabled("Save the project first to enable baking.");
                         }
+                        ImGui::TextDisabled("Existing valid DDS files are reused.");
                     }
                 }
                 ImGui::EndMenu();
@@ -630,6 +579,10 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
                      SCENE_LOG_INFO("Project saved: " + filepath);
                  }
             }
+
+#ifndef RT_PLAYER
+            PlayerProjectSaveMenu::draw(*this);
+#endif
             
             ImGui::Separator();
 
@@ -1125,7 +1078,7 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
                      new_pos,           // lookfrom
                      new_target,        // lookat  
                      Vec3(0, 1, 0),     // vup
-                     45.0,              // vfov
+                     45.0f,             // vfov
                      1.78f,             // aspect
                      0.0f,              // aperture (0 = no DOF)
                      10.0f,             // focus_dist
@@ -1302,11 +1255,13 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
     // Bake progress — HUD message updated in-place each frame (no new entries, no flickering).
     {
         static bool s_bakeWasRunning = false;
-        const bool bakeNow = s_bakeRunning.load(std::memory_order_acquire);
+        TextureBakeService::tick();
+        const auto bakeStatus = TextureBakeService::status();
+        const bool bakeNow = bakeStatus.running;
 
         if (bakeNow) {
-            const int done  = s_bakeDone.load(std::memory_order_acquire);
-            const int total = s_bakeTotal.load(std::memory_order_acquire);
+            const int done  = bakeStatus.done;
+            const int total = bakeStatus.total;
             char buf[80];
             if (total > 0) snprintf(buf, sizeof(buf), "Baking textures: %d / %d", done, total);
             else           snprintf(buf, sizeof(buf), "Baking textures...");
@@ -1329,13 +1284,23 @@ void SceneUI::drawMainMenuBar(UIContext& ctx)
                     [](const ViewportMessage& m) { return m.text.rfind("Baking", 0) == 0; }),
                 active_messages.end());
 
-            s_bakeNeedsHotReload.store(false, std::memory_order_release);
-            { extern void invalidateTextureCacheTagCache(); invalidateTextureCacheTagCache(); }
-            const int total = s_bakeTotal.load(std::memory_order_acquire);
-            char buf[128];
+            const int migrated = bakeStatus.migrated;
+            const int reused = bakeStatus.reused;
+            const int built = bakeStatus.built;
+            const int failed = bakeStatus.failed;
+            const bool projectChanged = bakeStatus.projectChanged;
+            if (!projectChanged) {
+                extern void invalidateTextureCacheTagCache();
+                invalidateTextureCacheTagCache();
+            }
+            char buf[220];
+            const bool reload = !projectChanged && (built || migrated);
             snprintf(buf, sizeof(buf),
-                "Texture bake complete (%d cached) — reload the project file to apply.", total);
-            addViewportMessage(buf, 8.f, ImVec4(0.3f, 1.f, 0.4f, 1.f));
+                "Texture bake %s. %d reused, %d migrated, %d built, %d failed.%s",
+                projectChanged ? "stopped after project switch" : "finished",
+                reused, migrated, built, failed, reload ? " Reload to apply." : "");
+            addViewportMessage(buf, 8.f, failed ? ImVec4(1.f, 0.7f, 0.2f, 1.f)
+                                                : ImVec4(0.3f, 1.f, 0.4f, 1.f));
         }
         s_bakeWasRunning = bakeNow;
     }

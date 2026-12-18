@@ -22,6 +22,10 @@ public:
         active_ = previous_;
     }
 
+    static const Palette* currentPalette() {
+        return active_;
+    }
+
     static void sync(TriangleMesh& mesh) {
         if (active_ && !active_->empty()) {
             mesh.applySkinning(*active_);

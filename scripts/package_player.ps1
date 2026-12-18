@@ -8,6 +8,7 @@
     RayTrophiPlayer.exe + the DLLs it actually loads (resolved with dumpbin)
     VC++ runtime DLLs (app-local, from the Visual Studio redist folder)
     shaders\                 Release shaders selected by player_shader_manifest.json
+    assets\vfx\              Shared desktop VFX libraries
     scenes\<folder>\         .rtp + .rtp.bin + .rtp.shared + sidecars + <stem>_audio\
     player_scenes.json       scene list; F6 opens the game library
     licenses\                third-party notices
@@ -251,7 +252,7 @@ if ($AndroidAssetsOnly) {
     }
 }
 
-function Get-ScenePackageReference([string]$Root, [string]$Path, [string]$Label) {
+function Get-ScenePackageReference([string]$Root, [string]$Path, [string]$Label, [switch]$Vfx) {
     if ([IO.Path]::IsPathRooted($Path) -or $Path.Contains(':')) {
         throw "$Label must be scene-relative: $Path"
     }
@@ -263,7 +264,45 @@ function Get-ScenePackageReference([string]$Root, [string]$Path, [string]$Label)
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
         throw "$Label is missing: $Path"
     }
+    # Keep the VFX dependency inside its project even through directory junctions.
+    $cursor = $full
+    while ($Vfx) {
+        $item = Get-Item -LiteralPath $cursor -Force -ErrorAction Stop
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "$Label traverses a reparse point: $Path"
+        }
+        $parent = Split-Path -Parent $cursor
+        if ([string]::IsNullOrEmpty($parent) -or
+            $parent.TrimEnd('\', '/') -eq $rootPrefix.TrimEnd('\', '/')) {
+            break
+        }
+        $cursor = $parent
+    }
     [PSCustomObject]@{ Path = $full.Substring($rootPrefix.Length); Source = $full }
+}
+
+function Get-ReferencedVfxAssets([object]$Node, [string]$Root, [string]$Label) {
+    if ($null -eq $Node) { return }
+    if ($Node -is [array]) {
+        $index = 0
+        foreach ($entry in $Node) {
+            Get-ReferencedVfxAssets $entry $Root "$Label[$index]"
+            $index++
+        }
+        return
+    }
+    if ($Node -isnot [System.Management.Automation.PSCustomObject]) { return }
+    foreach ($property in $Node.PSObject.Properties) {
+        if ($property.Name -eq 'cache_asset') {
+            if ($property.Value -isnot [string] -or
+                $property.Value.Length -gt 240 -or $property.Value.Contains('..') -or
+                $property.Value -cnotmatch '^fx/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.rtvfx\z') {
+                throw "$Label.cache_asset must be a project-relative fx/*.rtvfx path"
+            }
+            Get-ScenePackageReference $Root $property.Value "$Label.cache_asset" -Vfx
+        }
+        Get-ReferencedVfxAssets $property.Value $Root "$Label.$($property.Name)"
+    }
 }
 
 function Get-ScenePackagePlan([string]$ProjectPath) {
@@ -311,6 +350,19 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
         }
         if ($document.world.advanced.env_overlay_path) {
             Get-ScenePackageReference $src $document.world.advanced.env_overlay_path "$file sky overlay"
+        }
+        # Terrain binary heightmaps (.rthm), fallback PNG heightmaps and splatmaps.
+        foreach ($terrain in $document.terrain_system.terrains) {
+            if ($terrain.heightmap) {
+                foreach ($hmFile in @($terrain.heightmap.binary_file, $terrain.heightmap.source_binary_file, $terrain.heightmap.file)) {
+                    if ($hmFile -and (Test-Path -LiteralPath (Join-Path $src $hmFile) -PathType Leaf)) {
+                        Get-ScenePackageReference $src $hmFile "$file terrain heightmap"
+                    }
+                }
+            }
+            if ($terrain.splatmap_file -and (Test-Path -LiteralPath (Join-Path $src $terrain.splatmap_file) -PathType Leaf)) {
+                Get-ScenePackageReference $src $terrain.splatmap_file "$file terrain splatmap"
+            }
         }
         # HUD icon widgets load scene-relative images at runtime (HudCanvas).
         foreach ($widget in $document.game_design.hud) {
@@ -360,6 +412,9 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
                 Get-ScenePackageReference $src $picture "$file hidden picture / $($surface.object)"
             }
         }
+        # VFX clips are project-relative dependencies.  Walk game_design rather
+        # than assuming a fixed action/event nesting shape.
+        Get-ReferencedVfxAssets $document.game_design $src "$file game_design"
         $textures = if ($shared) { $shared.textures } else { $document.textures }
         foreach ($texture in $textures) {
             if ($texture.mode -eq 'path') {
@@ -388,9 +443,49 @@ function Get-ScenePackagePlan([string]$ProjectPath) {
     }
 }
 
+function Get-PlayerLocaleFiles([string]$ProjectDirectory) {
+    $root = Join-Path $ProjectDirectory 'assets/i18n'
+    if ($publicPackage -or -not (Test-Path -LiteralPath $root)) {
+        $root = Join-Path $repo 'RayTrophiStudio/assets/i18n'
+    }
+    $manifest = Join-Path $root 'locales.json'
+    $registry = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($manifest))
+    if ($registry.locales -isnot [array]) { throw "Invalid locale registry: $manifest" }
+    $seen = @{}
+    $manifest
+    foreach ($entry in $registry.locales) {
+        $code = $entry.code
+        if ($code -isnot [string] -or $code -cnotmatch '\A[a-z]+(?:-[a-z]+)*\z' -or
+            $code -eq 'locales' -or $seen.ContainsKey($code) -or
+            $entry.name -isnot [string] -or [string]::IsNullOrWhiteSpace($entry.name)) {
+            throw "Invalid or duplicate locale in ${manifest}: $code"
+        }
+        $seen[$code] = $true
+        $file = Join-Path $root "$code.json"
+        $raw = [IO.File]::ReadAllText($file)
+        $catalog = ConvertFrom-Json -InputObject $raw
+        if (-not $raw.TrimStart().StartsWith('{') -or $catalog -isnot [PSCustomObject] -or
+            @($catalog.PSObject.Properties).Count -eq 0) {
+            throw "Invalid locale catalog: $file"
+        }
+        foreach ($property in $catalog.PSObject.Properties) {
+            if ($property.Value -isnot [string]) {
+                throw "Expected translated text for $($property.Name) in $file"
+            }
+        }
+        $file
+    }
+    if (-not $seen.ContainsKey('en')) { throw "Missing English fallback in $manifest" }
+}
+
 if (-not $ShaderInventoryOnly) {
     if ($Scenes.Count -lt 1) { throw 'At least one scene is required.' }
     $scenePlans = @($Scenes | ForEach-Object { Get-ScenePackagePlan $_ })
+    $localeOwner = $scenePlans[0].Source
+    if ($profileRoot -and (Test-Path -LiteralPath (Join-Path $profileRoot 'assets/i18n'))) {
+        $localeOwner = $profileRoot
+    }
+    $localeFiles = @(Get-PlayerLocaleFiles $localeOwner)
     if ($publicPackage) {
         $sample = $scenePlans[0]
         if ($sample.Distribution -or $sample.References.Count -gt 0 -or $sample.Document.game_design -or
@@ -494,6 +589,7 @@ if (-not $ShaderInventoryOnly) {
 }
 
 $shaderDirectory = Join-Path $release 'shaders'
+$vfxAssetDirectory = Join-Path $release 'assets\vfx'
 $shaderManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'player_shader_manifest.json') -Raw |
     ConvertFrom-Json
 $shaderGroups = @{}
@@ -512,7 +608,38 @@ foreach ($classification in @('required', 'conditional')) {
     }
 }
 $shaderFiles = @(Get-ChildItem -LiteralPath $shaderDirectory -File | Sort-Object Name)
-$playerShaderFiles = @($shaderFiles | Where-Object { $_.Name -notin $shaderManifest.studioOnly })
+function Test-SharedVfxLibrary([System.IO.FileInfo]$File) {
+    if ($File.Extension -ne '.rtvfx') { return $true }
+    $magic = switch ($File.Name) {
+        'transient_vfx.rtvfx' { 'RTVFX002' }
+        'transient_vfx_library.rtvfx' { 'RTVFX003' }
+        default { return $false }
+    }
+    $stream = $File.OpenRead()
+    try {
+        $bytes = [byte[]]::new(8)
+        if ($stream.Read($bytes, 0, 8) -ne 8 -or
+            [Text.Encoding]::ASCII.GetString($bytes) -cne $magic) {
+            throw "Invalid shared VFX library: $($File.FullName)"
+        }
+        return $true
+    } finally {
+        $stream.Dispose()
+    }
+}
+$playerShaderFiles = @($shaderFiles | Where-Object {
+    $_.Name -notin $shaderManifest.studioOnly -and $_.Extension -ne '.rtvfx'
+})
+$playerVfxFiles = @()
+if (Test-Path -LiteralPath $vfxAssetDirectory -PathType Container) {
+    $playerVfxFiles = @(Get-ChildItem -LiteralPath $vfxAssetDirectory -Filter '*.rtvfx' -File |
+        Sort-Object Name | Where-Object { Test-SharedVfxLibrary $_ })
+}
+if ($playerVfxFiles.Count -eq 0) {
+    # Legacy Release packages kept the shared libraries beside the SPIR-V files.
+    $playerVfxFiles = @($shaderFiles | Where-Object { $_.Extension -eq '.rtvfx' -and
+        (Test-SharedVfxLibrary $_) })
+}
 
 if ($ShaderInventoryOnly) {
     $inventory = foreach ($file in $shaderFiles | Where-Object Extension -eq '.spv') {
@@ -634,13 +761,19 @@ New-Item -ItemType Directory -Force $packageShaderDirectory | Out-Null
 foreach ($shaderFile in $playerShaderFiles) {
     Copy-Item -LiteralPath $shaderFile.FullName -Destination $packageShaderDirectory
 }
-# Shared locale catalogs are product resources; local language preferences are preserved.
-$localeSource = Join-Path $repo 'RayTrophiStudio/assets/i18n'
-if (-not (Test-Path -LiteralPath (Join-Path $localeSource 'locales.json'))) {
-    throw 'Missing interface language catalogs.'
+if (-not $AndroidAssetsOnly -and $playerVfxFiles.Count) {
+    $packageVfxDirectory = Join-Path $out 'assets/vfx'
+    New-Item -ItemType Directory -Force $packageVfxDirectory | Out-Null
+    foreach ($vfxFile in $playerVfxFiles) {
+        Copy-Item -LiteralPath $vfxFile.FullName -Destination $packageVfxDirectory
+    }
 }
-New-Item -ItemType Directory -Force (Join-Path $out 'assets') | Out-Null
-Copy-Item -LiteralPath $localeSource -Destination (Join-Path $out 'assets/i18n') -Recurse -Force
+# Only ship registered catalogs, never project-local backups or preferences.
+$localeTarget = Join-Path $out 'assets/i18n'
+New-Item -ItemType Directory -Force $localeTarget | Out-Null
+foreach ($localeFile in $localeFiles) {
+    Copy-Item -LiteralPath $localeFile -Destination $localeTarget -Force
+}
 
 
 # --- 4. Scenes -------------------------------------------------------------------
@@ -735,6 +868,9 @@ if ($sourceAssets.Count -ne 0) {
 }
 # A clean recipient gets portable library roots, no camera IDs/calibration/tokens.
 $defaults = [ordered]@{ version = 1; roots = @('scenes'); locale = 'tr'; appearance = 'camera' }
+if (-not $AndroidAssetsOnly) {
+    $defaults.render = [ordered]@{ depth_prepass = $true }
+}
 [IO.File]::WriteAllText((Join-Path $out 'player_operator.json'),
     ($defaults | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
 $library = [ordered]@{ scenes = $listEntries }
@@ -913,10 +1049,32 @@ $sameScenes = (Test-Path -LiteralPath $publishedScenes -PathType Container) -and
 if (-not $sameScenes -and (Test-Path -LiteralPath $publishedScenes)) {
     Remove-Item -LiteralPath $publishedScenes -Recurse -Force
 }
+function Enable-PackagedDepthPrepass([string]$Path) {
+    # Merge only after ZIP creation. Local settings must never enter the archive.
+    $settings = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($Path))
+    if ($settings -isnot [PSCustomObject]) { throw "Invalid operator settings: $Path" }
+    if ($null -eq $settings.render) {
+        $settings | Add-Member -NotePropertyName render -NotePropertyValue ([PSCustomObject]@{}) -Force
+    }
+    if ($settings.render -isnot [PSCustomObject]) { throw "Invalid render settings: $Path" }
+    if ($settings.render.depth_prepass -is [bool] -and $settings.render.depth_prepass) { return }
+    $settings.render | Add-Member -NotePropertyName depth_prepass -NotePropertyValue $true -Force
+    $temporary = "$Path.$([Guid]::NewGuid().ToString('N')).tmp"
+    try {
+        [IO.File]::WriteAllText($temporary, ($settings | ConvertTo-Json -Depth 100),
+            (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::Replace($temporary, $Path, [NullString]::Value)
+    } finally {
+        if ([IO.File]::Exists($temporary)) { Remove-Item -LiteralPath $temporary }
+    }
+}
+
 foreach ($item in Get-ChildItem -LiteralPath $out -Force) {
-    # Keep this local installation's settings; the zip carries only clean defaults.
-    if ($item.Name -eq 'player_operator.json' -and
-        (Test-Path -LiteralPath (Join-Path $packageTarget $item.Name))) { continue }
+    $targetPath = Join-Path $packageTarget $item.Name
+    if ($item.Name -eq 'player_operator.json' -and (Test-Path -LiteralPath $targetPath)) {
+        Enable-PackagedDepthPrepass $targetPath
+        continue
+    }
     if ($sameScenes -and $item.Name -eq 'scenes') { continue }
     # Loaded executables and DLLs can be reused while the Player is open.
     if (-not $item.PSIsContainer -and

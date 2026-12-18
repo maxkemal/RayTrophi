@@ -2482,7 +2482,7 @@ inline void HairUI::applyBrushInternal(HairSystem& hairSystem, const Vec3& world
                         for (size_t i = 1; i < strand.groomedPositions.size(); ++i) {
                             float t = (float)i / (strand.groomedPositions.size() - 1);
                             // Simple stable pseudo-random jitter
-                            uint32_t seed = strand.strandID ^ (i * 12345);
+                            uint32_t seed = strand.strandID ^ static_cast<uint32_t>(i * 12345);
                             float rx = (float)((seed * 1103515245 + 12345) & 0x7FFFFFFF) / 2147483647.0f - 0.5f;
                             float ry = (float)((seed * 22695477 + 1) & 0x7FFFFFFF) / 2147483647.0f - 0.5f;
                             float rz = (float)((seed * 65539) & 0x7FFFFFFF) / 2147483647.0f - 0.5f;

@@ -31,7 +31,14 @@
 #include <filesystem>
 
 #if defined(OPENVDB_ENABLED) && !defined(RT_NO_OPENVDB)
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4251 4275)
+#endif
 #include <openvdb/openvdb.h>
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 #endif
 
 namespace RayTrophiSim {

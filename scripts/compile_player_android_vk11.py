@@ -29,6 +29,9 @@ DIST_SHADERS = os.path.join(ROOT, "dist", "RayTrophiPlayer", "shaders")
 RELEASE = os.path.join(ROOT, "x64", "Release", "shaders")
 OUT = os.path.join(ROOT, "x64", "Release", "shaders_vk11")
 RT_STAGES = (".rgen", ".rmiss", ".rchit", ".rahit", ".rint", ".rcall")
+# PC-only material page variants. Android keeps the canonical 32-page shaders;
+# the 64-page variants require the wider desktop descriptor ABI.
+PC_WIDE_SUFFIX = "_pages64.spv"
 
 
 def glslc_path():
@@ -70,7 +73,8 @@ def main():
     glslc = glslc_path()
     plan = load_plan()
     os.makedirs(OUT, exist_ok=True)
-    names = sorted(n for n in os.listdir(DIST_SHADERS) if n.lower().endswith(".spv"))
+    names = sorted(n for n in os.listdir(DIST_SHADERS)
+                   if n.lower().endswith(".spv") and not n.lower().endswith(PC_WIDE_SUFFIX))
     jobs, missing = [], []
     for name in names:
         entry = plan.get(name.lower())

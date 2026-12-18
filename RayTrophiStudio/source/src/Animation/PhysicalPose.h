@@ -77,8 +77,10 @@ struct Actor {
     std::unordered_map<std::string, Spring> springs;
     std::vector<Contact> pending;
     std::string lastBone;
+    std::string lastRegion;
     std::string diagnostic;
     float peak = 0.f;
+    float recovery = 0.f; // 0 = steady, 1 = freshly staggered (stiffness softens then recovers)
     bool enabled = true;
     bool applied = false;
     bool defeated = false;

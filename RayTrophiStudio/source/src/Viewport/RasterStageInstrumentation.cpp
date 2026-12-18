@@ -42,6 +42,8 @@ bool rasterStageMarkIsOutsideRenderPass(RasterStage stage) {
         case RasterStage::ReflectionFilter:
         case RasterStage::Transmission:
         case RasterStage::Taa:
+        case RasterStage::AerialFroxel:
+        case RasterStage::CloudScene:
         case RasterStage::Post:
         case RasterStage::Overlay:
             return true;

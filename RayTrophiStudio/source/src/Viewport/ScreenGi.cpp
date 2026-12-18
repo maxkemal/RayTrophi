@@ -203,7 +203,7 @@ void VulkanBackendAdapter::prepareScreenGiFrame() {
     const auto device=m_device->getDevice();
     VkPhysicalDeviceProperties props{};vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(),&props);
     if (!s.setLayout) {
-        s.textureCount=Backend::MaterialTextureBinding::kPageCount;
+        s.textureCount=Backend::MaterialTextureBinding::pageCount(*m_device);
         // No sampled material slot may silently turn into a placeholder or scalar.
         if (props.limits.maxPushConstantsSize<sizeof(GiPush)) {s.reason="screen GI push constants unsupported";return;}
         // ★ 13 binding: 12 = emissive ucgen tablosu. `rfEmissives` statik olarak
@@ -216,7 +216,8 @@ void VulkanBackendAdapter::prepareScreenGiFrame() {
         }
         bindings[0].descriptorType=VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
         for (auto i:{2u,3u}) bindings[i].descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        bindings[7]=Backend::MaterialTextureBinding::pagesBinding(7,VK_SHADER_STAGE_COMPUTE_BIT);
+        bindings[7]=Backend::MaterialTextureBinding::pagesBinding(
+            *m_device, 7, VK_SHADER_STAGE_COMPUTE_BIT);
         bindings[13]=Backend::MaterialTextureBinding::refTableBinding(14,VK_SHADER_STAGE_COMPUTE_BIT);
         bindings[14].binding=15;bindings[14].descriptorCount=1;
         bindings[14].stageFlags=VK_SHADER_STAGE_COMPUTE_BIT;
@@ -228,7 +229,8 @@ void VulkanBackendAdapter::prepareScreenGiFrame() {
     // Material slots reach the shader through the slot->ref table (binding 14).
     if (!s.pool) {
         VkDescriptorPoolSize sizes[]={{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,1},
-            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,12},Backend::MaterialTextureBinding::pagesPoolSize(2u)};
+            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,12},
+            Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 2u)};
         VkDescriptorPoolCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         ci.maxSets=1;ci.poolSizeCount=3;ci.pPoolSizes=sizes;
         if (vkCreateDescriptorPool(device,&ci,nullptr,&s.pool)!=VK_SUCCESS) {s.reason="screen GI descriptor pool failed";return;}
@@ -244,8 +246,11 @@ void VulkanBackendAdapter::prepareScreenGiFrame() {
         ci.setLayoutCount=1;ci.pSetLayouts=&s.setLayout;ci.pushConstantRangeCount=1;ci.pPushConstantRanges=&range;
         if (vkCreatePipelineLayout(device,&ci,nullptr,&s.layout)!=VK_SUCCESS) {s.reason="screen GI pipeline layout failed";return;}
     }
-    if (!giPipeline(device,s.layout,m_rayFusionShaderDir+"/screen_gi_trace.spv",s.trace,s.reason) ||
-        !giPipeline(device,s.layout,m_rayFusionShaderDir+"/screen_gi_filter.spv",s.filter,s.reason)) return;
+    if (!giPipeline(device, s.layout,
+                    m_rayFusionShaderDir + Backend::MaterialTextureBinding::shaderName(
+                        *m_device, "/screen_gi_trace.spv"), s.trace, s.reason) ||
+        !giPipeline(device, s.layout,
+                    m_rayFusionShaderDir + "/screen_gi_filter.spv", s.filter, s.reason)) return;
     auto allocate=[&](VulkanRT::BufferHandle& b,VkDeviceSize bytes) {
         if (b.buffer && b.size>=bytes) return true;
         if (b.buffer) m_device->destroyBuffer(b);

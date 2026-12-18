@@ -2,12 +2,17 @@
 // See include/Paint/WetPaintGpu.h and shaders/paint_wet.comp.
 
 #include "Paint/WetPaintGpu.h"
+#include "Camera.h"
+#include "Paint/ImpactPaintPool.h"
+#include "Paint/ImpactLayerDemand.h"
+#include "miniz.h"
 #include "Core/RuntimePerfToggles.h"
 #include "Paint/LocalBalloonModule.h"
 #include "Paint/WetPaintGeometryBake.h"
 #include "Paint/WetPaintMobileBudget.h"
 #include "WetPaintChannelEdits.h"
 #include "WetImpactUv.h"
+#include "WetPaintStartup.h"
 
 #if RT_HAS_BALLOON_GAME_MODULE
 #include "Paint/HiddenGameObjects.h"
@@ -42,6 +47,7 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <future>
 #include <limits>
 #include <mutex>
 #include <optional>
@@ -614,6 +620,7 @@ struct WetPaintGpu::Surface {
   std::vector<uint32_t> base_original;
   bool picture_upload = false;
   bool channels_refresh = false;
+  bool material_pending = false;
   uint32_t edited_planes = 0;
   std::vector<GpuTile> tiles; // surface field filled at layout
   uint32_t valid_texels = 0, gutter_texels = 0, triangles = 0;
@@ -725,6 +732,8 @@ struct WetPaintGpu::Device {
     compute = nullptr;
   }
 };
+
+#include "ImpactResidency.h"
 
 WetPaintGpu &wetPaintGpu() {
   static WetPaintGpu instance;
@@ -904,6 +913,10 @@ bool WetPaintGpu::addSurface(SceneData &scene, const std::string &object,
     error = "a material slot cannot be both a wet canvas and an impact surface";
     return false;
   }
+  if (impacts_ && impacts_->containsMaterial(material_id)) {
+    error = "material already registered for impact paint";
+    return false;
+  }
   auto triangle = findPaintTriangle(scene, object, material_id);
   if (!triangle) {
     error = "paint target mesh/material not found: " + object;
@@ -999,6 +1012,9 @@ bool WetPaintGpu::addSurface(SceneData &scene, const std::string &object,
     setCanvasOverlay(s, true);
   }
 
+  if (impact_local) {
+    return ImpactResidency::attach(*this, scene, std::move(surface), error);
+  }
   // Replacing a surface keeps its settings.
   for (auto it = surfaces_.begin(); it != surfaces_.end(); ++it) {
     if ((*it)->object == s.object && (*it)->material_id == s.material_id) {
@@ -1020,7 +1036,7 @@ bool WetPaintGpu::addSurface(SceneData &scene, const std::string &object,
 // material_id < 0 removes every slot of the object (see addSurface).
 bool WetPaintGpu::removeSurface(const std::string &object, int material_id,
                                 SceneData *scene) {
-  bool removed = false;
+  bool removed = impacts_ && impacts_->remove(object, material_id, scene);
   for (auto it = surfaces_.begin(); it != surfaces_.end();) {
     if ((*it)->object == object &&
         (material_id < 0 || (*it)->material_id == material_id)) {
@@ -1049,6 +1065,7 @@ bool WetPaintGpu::removeSurface(const std::string &object, int material_id,
 }
 
 void WetPaintGpu::clear() {
+  ImpactResidency::clear(*this);
   surfaces_.clear();
   clearMipThrottleCache();
   pending_dabs_.clear();
@@ -1065,6 +1082,9 @@ void WetPaintGpu::clear() {
 // material_id < 0 sets every slot of the object (see addSurface).
 bool WetPaintGpu::setSurfaceSettings(const std::string &object, int material_id,
                                      const WetPaintSurfaceSettings &settings) {
+  if (impacts_ && impacts_->settings(object, material_id, settings)) {
+    return true;
+  }
   WetPaintSurfaceSettings effective = settings;
   if (WetPaintMobileBudget::isLowPowerGpu()) {
     // Shorten wet-runoff tail on low-power GPUs so surfaces settle to 0 active
@@ -1112,10 +1132,15 @@ void WetPaintGpu::setSplatSettings(const WetPaintSplatSettings &settings) {
 }
 
 void WetPaintGpu::queueDab(const WetPaintDab &dab) {
-  pending_dabs_.push_back(dab);
+  if (!impacts_ || !impacts_->queue(dab)) {
+    pending_dabs_.push_back(dab);
+  }
 }
 
 bool WetPaintGpu::hasImpactSurface(const std::string& object, int material_id) const {
+  if (impacts_ && impacts_->contains(object, material_id)) {
+    return true;
+  }
   return std::any_of(surfaces_.begin(), surfaces_.end(), [&](const auto& surface) {
     return surface->impact_local && surface->object == object &&
            surface->material_id == material_id && !surface->texture.expired();
@@ -1123,8 +1148,9 @@ bool WetPaintGpu::hasImpactSurface(const std::string& object, int material_id) c
 }
 
 bool WetPaintGpu::resetPaint() {
+  const bool reset = impacts_ && impacts_->reset();
   if (surfaces_.empty())
-    return false;
+    return reset;
   clearMipThrottleCache();
   reset_requested_ = true;
   if (device_)
@@ -1150,6 +1176,9 @@ bool WetPaintGpu::resetPaint() {
 
 std::vector<WetPaintSurfaceInfo> WetPaintGpu::surfaces() const {
   std::vector<WetPaintSurfaceInfo> out;
+  if (impacts_) {
+    impacts_->append(out);
+  }
   for (const auto &s : surfaces_) {
     WetPaintSurfaceInfo info = s->last;
     info.object = s->object;
@@ -1172,6 +1201,9 @@ std::vector<WetPaintSurfaceInfo> WetPaintGpu::surfaces() const {
 
 std::shared_ptr<Texture>
 WetPaintGpu::cleanBaseTextureForSave(uint16_t material_id) const {
+  if (impacts_ && impacts_->containsMaterial(material_id)) {
+    return impacts_->clean(material_id);
+  }
   for (const auto &sp : surfaces_) {
     const Surface &s = *sp;
     if (s.material_id != static_cast<int>(material_id))
@@ -1265,6 +1297,7 @@ bool WetPaintGpu::ensureCompute(SceneData &scene) {
 }
 
 bool WetPaintGpu::rebuildDevice(SceneData &scene) {
+  RTPERF_FRAME_SCOPE("paint.wet.rebuild");
   Device &d = *device_;
   SimulationComputeContext &c = *d.compute;
   SimulationComputeContext *keep = d.compute;
@@ -1404,8 +1437,7 @@ bool WetPaintGpu::rebuildDevice(SceneData &scene) {
         ok = ok && c.uploadBuffer(d.output, s.base.data(), cnt * 4, off * 4);
       }
     }
-    c.endTransferBatch();
-    c.synchronize();
+    WetPaintStartup::finishGeometry(c, n, cnt, ok);
   }
   // Whole tile_flags buffer, changed bits included (a stale bit only costs one
   // extra channel pass, but a garbage one would be read before any ROTATE).
@@ -1423,7 +1455,7 @@ bool WetPaintGpu::rebuildDevice(SceneData &scene) {
                       zero_events.size() * 4) &&
        c.uploadBuffer(d.dummy_counter, zero_counter.data(),
                       zero_counter.size() * 4);
-  c.endTransferBatch();
+  ok = c.endTransferBatch() && ok;
   c.synchronize();
   if (!ok) {
     stats_.status = "upload_failed";
@@ -1554,7 +1586,7 @@ void WetPaintGpu::setCanvasOverlay(Surface &s, bool overlay) {
   s.base_from_color = false;
   s.base_upload = true;
   settings_dirty_ = true;
-  g_materials_dirty = true;
+  s.material_pending = true;
 }
 
 // The material decides the mode: a base colour texture under the canvas AND a
@@ -1594,7 +1626,7 @@ void WetPaintGpu::updateCanvasModes() {
         } else {
           s.base_upload = true;
           settings_dirty_ = true;
-          g_materials_dirty = true;
+          s.material_pending = true;
         }
         if (s.settings.reveal_picture == "@base") {
           s.base_original.clear();
@@ -1628,7 +1660,7 @@ void WetPaintGpu::updateCanvasModes() {
         }
         s.base_upload = true;
         settings_dirty_ = true;
-        g_materials_dirty = true;
+        s.material_pending = true;
       }
     }
     const bool tiled = (s.impact_local && s.base_texture) ||
@@ -1662,7 +1694,7 @@ void WetPaintGpu::updateCanvasModes() {
         pbsdf->textureTransform = PrincipledBSDF::TextureTransform(
             Vec2(1.0, 1.0), 0.0f, Vec2(0.0, 0.0), Vec2(1.0, 1.0),
             pbsdf->textureTransform.wrapMode);
-        g_materials_dirty = true;
+        s.material_pending = true;
         SCENE_LOG_WARN("[WetPaint] '" + s.object +
                        "': UV transform on a canvas without a base texture "
                        "would tile the paint; reset to identity");
@@ -1715,6 +1747,7 @@ bool WetPaintGpu::prepareChannels(SceneData &scene) {
   }
   if (!channels_dirty_ && d.channels_allocated)
     return true;
+  RTPERF_FRAME_SCOPE("paint.wet.channel_setup");
   const bool reveal_atlas =
       d.reveal_allocated ||
       std::any_of(surfaces_.begin(), surfaces_.end(),
@@ -1877,7 +1910,7 @@ bool WetPaintGpu::prepareChannels(SceneData &scene) {
       }
     }
     s.channels_refresh = true;
-    g_materials_dirty = true;
+    s.material_pending = true;
     upload = true;
   }
   auto &compute = *d.compute;
@@ -1911,11 +1944,7 @@ bool WetPaintGpu::prepareChannels(SceneData &scene) {
     }
     // Source planes 4/5 remain the UV metric; opacity needs no extra source
     // plane.
-    std::vector<uint32_t> outputs(count * (reveal_atlas ? 5 : 4), 0u);
-    std::copy_n(original.begin(), count * 4, outputs.begin());
-    if (reveal_atlas) {
-      std::fill(outputs.begin() + count * 4, outputs.end(), 0xFFFFFFFFu);
-    }
+    const auto output_bytes = count * (reveal_atlas ? 5u : 4u) * sizeof(uint32_t);
     ComputeBufferHandle new_base, new_output;
     if (expand) {
       ComputeBufferDesc desc;
@@ -1925,7 +1954,7 @@ bool WetPaintGpu::prepareChannels(SceneData &scene) {
                    ComputeBufferUsage::ReadOnly;
       new_base = compute.createBuffer(desc);
       desc.debug_name = "WetPaintChannelOutputs";
-      desc.size_bytes = outputs.size() * 4;
+      desc.size_bytes = output_bytes;
       desc.usage = ComputeBufferUsage::Storage | ComputeBufferUsage::Upload |
                    ComputeBufferUsage::Download | ComputeBufferUsage::ReadWrite;
       new_output = compute.createBuffer(desc);
@@ -1940,10 +1969,8 @@ bool WetPaintGpu::prepareChannels(SceneData &scene) {
     }
     auto &base = expand ? new_base : d.base;
     auto &output = expand ? new_output : d.output;
-    compute.synchronize();
-    const bool ok =
-        compute.uploadBuffer(base, original.data(), original.size() * 4) &&
-        compute.uploadBuffer(output, outputs.data(), outputs.size() * 4);
+    const bool ok = WetPaintStartup::uploadChannels(
+        compute, base, output, original, count, reveal_atlas, surfaces_.size());
     if (!ok) {
       if (new_base.valid())
         compute.destroyBuffer(new_base);
@@ -2052,7 +2079,7 @@ void WetPaintGpu::uploadSurfaceTable() {
 
 // ── tick ────────────────────────────────────────────────────────────────────
 
-bool WetPaintGpu::tick(SceneData &scene, float dt) {
+bool WetPaintGpu::tickAtlas(SceneData &scene, float dt) {
   if (!AppRuntime::PerfToggles::surfacePaintCompute()) {
     pending_dabs_.clear();
     stats_.status = "perf_toggle_off";
@@ -2994,6 +3021,9 @@ void WetPaintGpu::applyStats(const std::vector<uint32_t> &st, bool force,
 // ── publish ─────────────────────────────────────────────────────────────────
 
 void *WetPaintGpu::publicationDevice() const {
+  if (impacts_ && !device_) {
+    return impacts_->publicationDevice();
+  }
   if (!device_ || !device_->compute || layout_dirty_ || surfaces_.empty())
     return nullptr;
   const auto &compute = *device_->compute;
@@ -3001,7 +3031,7 @@ void *WetPaintGpu::publicationDevice() const {
                                                : nullptr;
 }
 
-int WetPaintGpu::publish(Backend::IBackend *render_backend,
+int WetPaintGpu::publishAtlas(Backend::IBackend *render_backend,
                          Backend::IBackend *viewport_backend,
                          bool allow_host_copy) {
   host_materials_.clear();
@@ -3231,7 +3261,7 @@ void WetPaintGpu::readCoverage(const std::vector<uint32_t> &st,
                   : 0.0f;
 }
 
-bool WetPaintGpu::coverage(SceneData &scene, WetPaintCoverage &out,
+bool WetPaintGpu::atlasCoverage(SceneData &scene, WetPaintCoverage &out,
                            bool allow_stale) {
   out = WetPaintCoverage{};
   if (surfaces_.empty() || !ensureCompute(scene))

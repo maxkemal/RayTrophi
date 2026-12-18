@@ -37,12 +37,22 @@ def status(ipc: RtIpc):
     result = ipc.call("game.effects", operation="status", config={})
     assert isinstance(result.get("vfx", {}).get("active"), list), result
     assert isinstance(result.get("vfx", {}).get("gpu_bytes"), (int, float)), result
+    vfx = result["vfx"]
+    assert isinstance(vfx.get("cache_ready"), bool), result
+    assert isinstance(vfx.get("cache_draws"), int), result
+    assert vfx.get("cache_issue") is None or isinstance(
+        vfx.get("cache_issue"), str
+    ), result
     return result
 
 
 def expect_rejected(ipc: RtIpc, payload, label: str):
     ok, result = ipc.try_call("game.effects", operation="preview", config=payload)
     assert not ok, f"invalid {label} was accepted: {result!r}"
+
+
+def idle(v):
+    return not v["active"] and (v["gpu_cached"] or not v["gpu_bytes"])
 
 
 def wait_for(ipc, check, label):
@@ -72,6 +82,16 @@ def active_kind(state, kind: str):
     return matches[-1]
 
 
+def assert_active_lighting(item):
+    direction = item.get("light_direction")
+    assert isinstance(direction, list) and len(direction) == 3, item
+    assert all(isinstance(value, (int, float)) and math.isfinite(value)
+               for value in direction), item
+    assert math.isclose(math.sqrt(sum(value * value for value in direction)), 1.0,
+                        abs_tol=1e-5), item
+    assert isinstance(item.get("playback"), str), item
+
+
 def run(pipe_name: str):
     ipc = RtIpc(pipe_name)
     cleanup = False
@@ -83,9 +103,17 @@ def run(pipe_name: str):
             f"{vfx_before['active']!r}"
         )
         authored_before = before.get("authored")
-        assert not vfx_before["gpu_bytes"], "field still in use"
+        assert idle(vfx_before), "field still in use"
         cleanup = True
+        ok, _ = ipc.try_call("game.effects", operation="gas_frame", config={})
+        assert not ok, "missing gas domain was accepted"
 
+        for kind, bad in (("smoke", {"embers": 1}), ("fire", {"embers": 65}),
+                          ("fire", {"embers": 1.4}), ("explosion", {"heat_distortion": 1.1}),
+                          ("smoke", {"heat_distortion": .6}), ("fire", {"soot": .3}),
+                          ("smoke", {"soot": -1}), ("explosion", {"flame_spread": .2}),
+                          ("fire", {"flame_spread": 1.1})):
+            expect_rejected(ipc, config(kind, **bad), str(bad))
         expect_rejected(ipc, config("not_a_vfx_kind"), "kind")
         expect_rejected(ipc, config("fire", radius=0), "radius")
         expect_rejected(ipc, config("fire", position=[0, 0]), "position")
@@ -98,7 +126,32 @@ def run(pipe_name: str):
         expect_rejected(ipc, config("fire", physics_response=1), "non-bool physics_response")
         expect_rejected(ipc, config("fire", min_impact=-0.01), "negative min_impact")
         expect_rejected(ipc, config("fire", min_impact=100000.01), "min_impact above limit")
+        expect_rejected(ipc, config("dust", playback="cache"), "dust cache")
+        expect_rejected(ipc, config("flash", playback="hybrid"), "flash hybrid")
+        expect_rejected(ipc, config("fire", light_direction="moon"), "invalid sky source")
+        expect_rejected(ipc, config("explosion", playback="unknown"),
+                        "unknown playback")
+        expect_rejected(ipc, config("explosion", light_direction=[0, 0, 0]),
+                        "zero light direction")
+        expect_rejected(ipc, config("explosion", light_direction=[1, 2]),
+                        "short light direction")
         assert status(ipc)["vfx"]["active"] == [], "invalid preview changed active VFX"
+
+        for kind in ("fire", "smoke", "steam", "explosion"):
+            custom = config(kind, position=preview_center(ipc), duration_s=5,
+                            playback="hybrid", light_direction="sun")
+            result = ipc.call("game.effects", operation="preview", config=custom)
+            item = active_kind(result["vfx"], kind)
+            assert item["follow_sun"] and item["playback"] == "hybrid"
+            assert_active_lighting(item)
+            ipc.call("game.effects", operation="stop_preview", config={})
+
+        for kind, field in (("fire", "flame_spread"), ("smoke", "soot")):
+            custom = config(kind, position=preview_center(ipc), duration_s=5, **{field: .75})
+            result = ipc.call("game.effects", operation="preview", config=custom)
+            assert active_kind(result["vfx"], kind)[field] == .75
+            ipc.call("game.effects", operation="stop_preview", config={})
+            wait_for(ipc, idle, field + " stop")
 
         # Omitted optional fields use the effect defaults. Keep these previews long
         # enough to inspect even when the application is servicing another viewport.
@@ -107,6 +160,8 @@ def run(pipe_name: str):
             config=config("fire", position=preview_center(ipc), duration_s=None),
         )
         fire = active_kind(fire_default["vfx"], "fire")
+        assert_active_lighting(fire)
+        assert fire["playback"] == "volume", fire
         assert fire["particles"] > 0, fire
         assert fire["light_gain"] > 0, fire
         ipc.call("game.effects", operation="stop_preview", config={})
@@ -116,10 +171,12 @@ def run(pipe_name: str):
             config=config("smoke", position=preview_center(ipc), duration_s=None),
         )
         smoke = active_kind(smoke_default["vfx"], "smoke")
+        assert_active_lighting(smoke)
+        assert smoke["playback"] == "volume", smoke
         assert smoke["duration_s"] == 2, smoke
         assert smoke["particles"] == 0 and smoke["light_gain"] == 0, smoke
         ipc.call("game.effects", operation="stop_preview", config={})
-        wait_for(ipc, lambda v: not v["active"] and not v["gpu_bytes"], "default stop")
+        wait_for(ipc, idle, "default stop")
 
         dust = config("dust", position="$position", particles=20, physics_response=True,
                       min_impact=3, duration_s=3)
@@ -137,11 +194,11 @@ def run(pipe_name: str):
             assert math.isclose(item["wind"][0], .6 * scale, abs_tol=1e-5), item
             assert math.isclose(item["position"][1], point[1] + .72 * scale, abs_tol=1e-4)
             ipc.call("game.effects", operation="stop_preview", config={})
-            wait_for(ipc, lambda v: not v["active"] and not v["gpu_bytes"], "event stop")
+            wait_for(ipc, idle, "event stop")
 
         ipc.call("game.effects", operation="preview",
                  config=config("fire", position=preview_center(ipc), delay_s=10))
-        assert status(ipc)["vfx"]["gpu_bytes"] == 0
+        assert status(ipc)["vfx"]["draw_particles"] == 0
         ipc.call("game.effects", operation="stop_preview", config={})
         for kind in KINDS:
             spawned = ipc.call("game.effects", operation="preview",
@@ -149,13 +206,13 @@ def run(pipe_name: str):
             active = spawned["vfx"]["active"]
             assert active, (kind, spawned)
             wait_for(ipc, lambda v: v["gpu_bytes"] > 0, kind+" GPU allocation")
-            wait_for(ipc, lambda v: not v["active"] and not v["gpu_bytes"], kind+" expiry")
+            wait_for(ipc, idle, kind+" expiry")
 
         ipc.call("game.effects", operation="preview",
                  config=config("smoke", position=preview_center(ipc), duration_s=15))
         wait_for(ipc, lambda v: v["gpu_bytes"] > 0, "restart")
         ipc.call("game.effects", operation="stop_preview", config={})
-        wait_for(ipc, lambda v: not v["active"] and not v["gpu_bytes"], "manual stop")
+        wait_for(ipc, idle, "manual stop")
 
         explicit = config(
             "fire",
@@ -170,6 +227,7 @@ def run(pipe_name: str):
         ipc.call("game.effects", operation="preview", config=explicit)
         explicit_state = status(ipc)["vfx"]
         explicit_active = active_kind(explicit_state, "fire")
+        assert_active_lighting(explicit_active)
         assert explicit_active["particles"] == 48, explicit_active
         assert explicit_active["light_gain"] == 2.5, explicit_active
         assert explicit_active["quality"] == "high", explicit_active
@@ -179,7 +237,46 @@ def run(pipe_name: str):
                  and v["peak_steps"] == 36, "high quality detail draw")
         single_bytes = status(ipc)["vfx"]["gpu_bytes"]
         ipc.call("game.effects", operation="stop_preview", config={})
-        wait_for(ipc, lambda v: not v["active"] and not v["gpu_bytes"], "explicit stop")
+        wait_for(ipc, idle, "explicit stop")
+
+        # Explosion is the only kind allowed to select the shared cache path.
+        # If a cache is unavailable, the service must expose the issue and keep
+        # the effect alive on its normal volume path.
+        for requested in ("cache", "hybrid"):
+            cache_request = config(
+                "explosion", position=preview_center(ipc), duration_s=15,
+                embers=12, heat_distortion=.5, playback=requested, radius=.32, light_direction=[0, 3, 4],
+            )
+            cache_result = ipc.call("game.effects", operation="preview",
+                                   config=cache_request)
+            cache_state = cache_result["vfx"]
+            cache_active = active_kind(cache_state, "explosion")
+            assert_active_lighting(cache_active)
+            assert cache_active["embers"] == 12 and cache_active["heat_distortion"] == .5
+            assert cache_active["playback"] == requested, cache_active
+            if cache_state["cache_ready"]:
+                wait_for(ipc, lambda v: v["cache_draws"] == 1 and v["heat_draws"] == 1
+                         and v["draw_embers"] == 12, "cached draw with heat and embers")
+            else:
+                assert cache_state["cache_issue"], cache_state
+            ipc.call("game.effects", operation="stop_preview", config={})
+            wait_for(ipc, idle,
+                     requested + " playback stop")
+
+        light_request = config(
+            "explosion", position=preview_center(ipc), duration_s=15,
+            light_direction=[0, 3, 4],
+        )
+        light_result = ipc.call(
+            "game.effects", operation="preview", config=light_request
+        )
+        light_active = active_kind(light_result["vfx"], "explosion")
+        assert_active_lighting(light_active)
+        assert math.isclose(light_active["light_direction"][1], .6, abs_tol=1e-5), light_active
+        assert math.isclose(light_active["light_direction"][2], .8, abs_tol=1e-5), light_active
+        ipc.call("game.effects", operation="stop_preview", config={})
+        wait_for(ipc, idle,
+                 "light direction stop")
 
         overlap = config(
             "explosion", position=preview_center(ipc), duration_s=15,
@@ -195,7 +292,7 @@ def run(pipe_name: str):
         wait_for(ipc, lambda v: v["draw_lights"] == 3 and v["draw_particles"] == 36
                  and v["peak_steps"] == 12, "low quality overlap")
         ipc.call("game.effects", operation="stop_preview", config={})
-        wait_for(ipc, lambda v: not v["active"] and not v["gpu_bytes"], "overlap stop")
+        wait_for(ipc, idle, "overlap stop")
         assert not any(status(ipc)["vfx"][key] for key in
                        ("draw_lights", "draw_particles", "peak_steps"))
 

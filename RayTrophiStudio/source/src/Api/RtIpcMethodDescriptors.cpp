@@ -3318,7 +3318,7 @@ static const MethodParam params_game_effects[] = {
 };
 static const MethodDescriptor desc_game_effects = {
     "game.effects", "game",
-    "Effect presets, light pulses and finite VFX. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. stop_preview ends previews. status.vfx reports active, gpu_bytes, draw_lights, draw_particles and peak_steps.",
+    "Effect presets, light pulses and finite VFX. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust|flash|liquid|dem|portal, bloom? (0..2), emission? (portal only, 0..8), cache_asset?, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. Fire, smoke, explosion and steam accept playback volume|cache|hybrid and light_direction sun or a nonzero xyz vector. stop_preview ends previews. status.vfx reports active, gpu_bytes, cache_format, cache_issue, cache_draws, draw_lights, draw_particles and peak_steps. Studio solver_capture {domain, lane: gas|liquid|dem} returns snapshot, version, source, count, channels. Gas requires published GPU density and temperature. Liquid and DEM require a single matching particle owner. solver_read {snapshot, offset} returns up to 16384 rows as interleaved f32le_hex. Start at 0, repeat with next until count. Always solver_release {snapshot} in finally. One active snapshot, 120 s idle timeout. Studio solver_bake {domain, tile: 64..128 multiple of 4, format: bc7|rgba8, density_scale, heat_scale, emission_scale} bakes one published Vulkan gas frame. Returns two tiled layers in payload_hex, bytes, crc32, version, shape, origin, voxel_m and dispatch_readback_ms. Use scripts/vfx/gpu_solver_bake.py for 48 steps. Studio matter_arm {domain, lane: liquid|dem|mpm, format: surface|points, edge, center, half_extent_m, radius_m, dt, foam_gain, isolated?: bool} returns a ticket. Step fluid once then matter_finish {ticket} or matter_cancel {ticket}. MPM requires points and a pure GPU MPM tail. Liquid surface requires edge 128. Isolated DEM omits scene and kinematic colliders. Independent RTVFX004: asset_info or asset_reload {cache_asset: fx/name.rtvfx}. Supply the matching kind on vfx.spawn. File playback defaults to cache, gas also supports hybrid. Liquid and DEM require a file. status.vfx.assets reports resident, bytes, draws and issue.",
     "Operations: status -> {presets, active_pulses [{light, remaining_s, peak, rest}], played, authored}; configure {effects: {<name>: {actions: [...], description?}}} replaces game_design.effects (Studio, Playtest stopped; every action is validated by its own rule-action validator; effect.play inside a preset is refused; <=64 presets, <=32 actions each); play {preset, position?[x,y,z], normal?[x,y,z], target?} runs a preset now as if an event fired there ($position/$normal/$target in the preset resolve from it); stop ends running light pulses and restores resting intensities. Rule actions: effect.play {preset, position? ([x,y,z] or \"$position\"), normal? ([x,y,z] or \"$normal\")} runs a preset with the triggering event (overrides replace its position/normal); light.pulse {lights: name or [pool <=16], intensity, duration_s 0.01..30, falloff 0.1..8 (default 2), color?, position? ($position or [x,y,z]), normal_offset? (needs $position)} takes a free light from the pool (else reuses the oldest pulse), sets it to intensity and fades it back to its resting intensity.",
     "write", "SceneWrite", false, "any",
     "game|effects",
@@ -3495,7 +3495,13 @@ static const MethodParam params_game_npc[] = {
 static const MethodDescriptor desc_game_npc = {
     "game.npc", "game",
     "Inspect or command runtime NPC agents (patrol, chase, flee, move_to)",
-    "Operations: status (optional entity filter), set_goal (entity, goal), clear_goal (entity), set_state (entity, state), set_waypoints (entity, waypoints, loop_patrol). Authoring npc_agent definitions uses game.components authored.patch.",
+    "Operations: status (optional entity filter, includes decision, hearing and locomotion), "
+    "set_goal (entity, goal), clear_goal (entity), set_state (entity, state), "
+    "set_waypoints (entity, waypoints, loop_patrol), emit_sound (position, radius?, "
+    "loudness?, category?, source?), emit_clue (position, radius?, severity?, investigate?; "
+    "status includes belief: suspicion, memories, predicted_position), sim_status, "
+    "configure_sim. Author npc_agent and "
+    "optional npc_group:<name> tags via game.components authored.patch.",
     "write", "SceneWrite", false, "any",
     "game|npc",
     "game.navigation|game.components|game.rules_v2",
@@ -3687,7 +3693,7 @@ static const MethodParam params_game_session[] = {
 };
 static const MethodDescriptor desc_game_session = {
     "game.session", "game",
-    "Control game sessions and edit project module Inspector settings",
+    "Control sessions and module settings. Player breathing uses breathing.status, breathing.configure (Studio profile patch) and breathing.preview (profile and effort 0..1).",
     "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), goal null or {metric: module metric name <=64, at_least: finite number} (null: duration only; reaching it posts goal.reached target=metric and ends play), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play, resource.add {entity,resource,delta}, resource.set {entity,resource,value?,max?}, resource.transfer {entity,from,to,amount?,duration_s?} (entity accepts $target; same semantics as game.components resource_*), sim.emit_burst and light.set accept position \"$position\", direction \"$normal\" and normal_offset (m along the event normal), camera.shake {amplitude_m, angle_deg, duration_s, frequency_hz, value_scale (>0: scale by event.value*value_scale, clamped 0..4)}. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only. module_inspector.status takes an empty config and lists enabled Inspector modules with id, label, typed fields, available, values and message. Studio module_inspector.configure takes {module,values} and atomically applies a validated patch of module-defined fields, with undo/redo and persistence through the module's existing RTP sections. Player supports status only for Inspector operations. Player profile: operation controller.status returns {character_controller} (RTP game_design.character_controller, renamed from third_person_controller 2026-12-08); controller.configure takes the same object: enabled, view third_person|first_person, character (optional for first_person), spawn, colliders, move_speed, run_speed, third_person{distance,height,shoulder,smoothing}, first_person{eye_height,crouch_eye_height,fov_deg (0 keeps camera),pitch_min_deg,pitch_max_deg,body hidden|visible|shadow_only (shadow_only: camera-blind, shadow kept; scene.set_ray_visibility), head_bob{amplitude m (0 off),sway m,cycle_length m}, land_dip{per_speed m per m/s (0 off),max m,recover_s}, view_model{object scene object name (\"\" = off),offset [x,y,z] camera space m each +-2 (x right, y up, z back),rotation_deg [x,y,z] each +-360,fov_deg (0 = camera FOV, else 10..150),depth_scale 0.01..1 (default 0.05; pulls the item toward the eye),clearance{length_m 0..2 (0 = off; true-scale probe reach from the steady eye),radius_m 0.005..0.3,raise_deg 0..80 (muzzle-up tilt),retract_m 0..2 (0 = 60% of length_m),response_s 0..1,fire_block 0..1.01 (obstruction >= this refuses fire with character.fire_blocked other=clearance; >1 = never)},flash_object scene object shown during a shot (\"\" = none),flash_duration_s,character (imported character whose animator plays the view-model clips; \"\" = object),animations{state idle|walk|draw|fire|reload|aim_in|aim_out -> {clip exact clip name,speed 0.05..4 (1),blend_s 0..2 (0.1)}; draw/fire/reload/aim_* are one-shots that return to idle/walk, fire restarts each shot, priority reload>fire>draw>aim>walk/idle; unknown state keys are errors, clip existence is checked at Playtest start and reported in status}},lean{distance_m (0 = lean off),transition_s,roll_deg,clearance_m}}, gamepad{enabled,deadzone,look_speed_deg,response_exponent,invert_y}, fire{range m 0..1000 (0 = fire off),cooldown_s 0..10 (0.15),automatic bool (false),mode_var optional scene boolean name (true = held repeat, false = single, unset or non-boolean uses automatic),cost{entity (empty = shooter),resource (empty = free fire),amount (default 1)}} (fire.ammunition was removed and is now an error; a shot the resource cannot pay posts character.fire_blocked target=shooter other=resource; reload input posts character.reload, and reloading is a rule: character.reload -> resource.transfer), aim{fov_deg 0 or 5..150 (0 = no zoom),transition_s 0..2 (0.12),look_scale 0.05..2 (1)}, input_bindings (actions forward|back|left|right|sprint|interact|jump|crouch|fire|aim|reload; fire_mouse/aim_mouse none|left|middle|right, default none; reload default key R; gamepad RT fire, LT aim, X reload), mouse_*, reach_*, capsule_radius/height, jump_speed, gravity, max_slope_deg, step_height (a prop this tall is climbed, not pushed), mass_kg (70), push_strength_n (100; max force for shoving dynamic bodies, 0 = none), colliders (array of mesh names = include list, or {mode: list|all_static, include, exclude}; all_static makes every visible mesh without a rigid body a static collider except exclude, the view-model and the character body, include still forces names in, authored doors must be in exclude; unlisted meshes in list mode have NO physics), ground_snap, ground_accel/ground_decel (0 = instant), air_control, coyote_time_s, jump_buffer_s, crouch_height (0 = off), crouch_speed, crouch_toggle, crouch_transition_s, footstep_stride, world_center. Events: character.jumped, character.landed (value = fall speed m/s), character.crouched (value 1/0), character.footstep (value = speed). Fire ray from the steady eye vs. Jolt colliders (controller colliders, one body per object, plus scene rigid bodies): character.fire (target = shooter, other = hit object, value 1 hit / 0 miss), character.hit (target = hit object name, other = shooter, value = distance, position/normal = hit), character.aim (value 1/0), character.reload. Flat camera_distance/height/shoulder/smoothing are rejected.",
     "write", "SceneWrite", false, "any",
     "game|session",
@@ -5282,7 +5288,7 @@ static const MethodDescriptor desc_material_of_object = {
 static const MethodRegistration reg_material_of_object(desc_material_of_object);
 
 static const MethodParam params_material_set[] = {
-    {"param", "string", true, "Which Principled BSDF property to set. micro_detail_strength [0,1], micro_detail_scale [0.1,10]. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|micro_detail_scale|micro_detail_strength|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
+    {"param", "string", true, "Which Principled BSDF property to set. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
     {"object_name", "string", true, "", nullptr, nullptr, "string", false},
     {"value", "float", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -5300,7 +5306,7 @@ static const MethodDescriptor desc_material_set = {
 static const MethodRegistration reg_material_set(desc_material_set);
 
 static const MethodParam params_material_set_param[] = {
-    {"param", "string", true, "Which Principled BSDF property to set. micro_detail_strength [0,1], micro_detail_scale [0.1,10]. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|micro_detail_scale|micro_detail_strength|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
+    {"param", "string", true, "Which Principled BSDF property to set. Colour keys (base_color, emission, resin_color, dust_color_a/b, resin_dirt_color, subsurface_color, subsurface_radius) need an RGB value; the rest need a scalar. roughness, metallic, specular, transmission, opacity and subsurface are clamped to [0,1]; ior to [1,10]; subsurface_ior to [1,3]; subsurface_anisotropy to [-0.99,0.99]; subsurface_scale must be positive; subsurface_method 0=random walk 1=fast; subsurface_max_steps integer [8,256] (too low darkens).", nullptr, "base_color|bubble_film|bubble_ior|dust_color_a|dust_color_b|dust_style|emission|emission_strength|ior|is_bubble|metallic|opacity|resin_color|resin_density|resin_dirt|resin_dirt_color|resin_inclusion|resin_inclusion_scale|resin_object_space|resin_roughness|resin_shard|resin_shard_hue|roughness|shard_shape|specular|subsurface|subsurface_anisotropy|subsurface_color|subsurface_ior|subsurface_max_steps|subsurface_method|subsurface_radius|subsurface_scale|transmission|uv_offset_x|uv_offset_y|uv_scale_x|uv_scale_y", "string", false},
     {"material_name", "string", true, "", nullptr, nullptr, "string", false},
     {"value", "float", false, "", nullptr, nullptr, nullptr, false},
 };
@@ -6559,7 +6565,7 @@ static const MethodRegistration reg_paint_get(desc_paint_get);
 static const MethodDescriptor desc_paint_impact = {
     "paint.impact", "paint",
     "Queue a dry GPU mark on one prepared mesh material slot",
-    "World-space position and normal, radius in metres. Omit material_id for a single slot or to select the nearest prepared skinned face within the radius. Multiple rigid slots require material_id. Optional projection_depth (0..2 m) first searches inward from a skinned collider along the negative normal. Miss: impact_paint_pose_miss. Up to 40 surfaces per scene, entries after 24 are stored in impact_paint.additional_surfaces.",
+    "World-space position and normal, radius in metres. Omit material_id for a single slot or to select the nearest prepared skinned face within the radius. Multiple rigid slots require material_id. Optional projection_depth (0..2 m) first searches inward from a skinned collider along the negative normal. Miss: impact_paint_pose_miss. Up to 4096 dynamic surfaces per scene, with 24 authored base surfaces and additional entries in impact_paint.additional_surfaces.",
     "write", "SceneWrite", false, "any",
     "paint|impact|mark",
     "paint.impact_prepare|paint.wet_coverage",
@@ -8396,7 +8402,7 @@ static const MethodParam params_player_operator[] = {
 static const MethodDescriptor desc_player_operator = {
     "player.operator", "player",
     "Control the Player operator console services: library, cameras and player appearance",
-    "Player only; UI and Python rt.player.operator use this same service. operation: status; console.open (config.page: games|settings|display|audio|camera|players)/console.close/console.status (the operator console; returns {open,page}; on Android it is shown only when opened this way); launcher.status/show/select/exit (launcher.exit quits the app via SDL_QUIT; Android kid launcher, the visible library/loading/pause screens as values: status returns {screen: playing|library|loading|pause, games, selected_index, project, muted, phase/progress/error while loading}; show config.screen library|pause|playing; select config.index starts opening that library card exactly like a tap; the Android Back button toggles playing and pause; other platforms fail); language.status/set (set config.locale to a code from language.status.available; persists operator locale, no gameplay changes); game.settings.status/apply/save/preset/restore/clear_paint/renew_balloons (gameplay settings, local per-project profiles, draft presets, restore schedules authored scene reload); library.refresh/add/remove/open (path for add/remove/open); camera.refresh/configure/preview/start/stop (configure rotation 0|90|180|270 = degrees clockwise that make the picture upright; calibration, preview and tracking use the upright size; a device or rotation change drops the calibration, a new mode with the same picture shape rescales the saved corners, another shape drops it; the preview is letterboxed into 640x360 with the aspect kept); calibration.save (v2, docs/dev/PLAYER_BODY_ROOM_MAPPING.md: config corners {back_left, back_right, front_right, front_left: [u,v] unmirrored camera pixels; front = floor edge nearest the camera}, room_size [width, depth] 0.2..30 m, optional camera_pitch_degrees/camera_roll_degrees -90..90; room X left->right, Z back(0)->front; refuses front-not-below-back, swapped left/right and non-convex corners; v1 files are not ready); calibration.placement (per current project: mode auto|manual, center [x,z] and yaw_degrees imply manual, step_scale 1..2 stretches foot positions only, reset true = auto/1; auto follows the scene camera home pose - room front edge faces it, centre where it looks on the floor; refused while the camera runs); status adds room_placement {mode, center, yaw_degrees, step_scale, mirror, saved, auto_source}, play_area {center, size, yaw_degrees} while tracking (null otherwise), calibration_summary {room_size, corners, coverage, camera_pitch_degrees, camera_roll_degrees}; camera mirror is ONE mirror for preview, positions and cutout; camera status while tracking has people, rejected and outside (beyond the calibrated floor + 0.5 m); display.configure/monitor; audio.configure; avatar.bind; appearance.camera; game.start/stop/reset. config is an object; unknown fields/operations fail. Library scans are asynchronous, deduplicated, depth <=6, <=50000 entries per root, <=4096 projects and <=16 roots. library.open schedules project.open outside the UI frame. Camera uses stable Windows MF symbolic device IDs and native modes, never silently switches devices. Preview is shared-memory only. Stop is asynchronous; settings cannot change while a camera worker runs. Tracking requires floor calibration and packaged model/runtime. Camera appearance uses existing video_card; avatar.bind requires character/person_id and a prepared mapping or saved profile. Avatar binding uses the existing external-pose solver. render.tone_mapping {mode: scene|agx|aces_fitted|uncharted|filmic|linear|reinhard} uses the Studio post service and saves an optional local Player override. scene clears the override and restores the current project view transform; a saved override survives project reloads. render.status returns tone_mapping {mode, active, scene}. render.color {ev_compensation?: -4..4, saturation?: 0..4, gamma?: 0.1..10} updates local Player display overrides without changing the authored RTP or exposure mode. Exclusive reset:true clears color and tone mapping overrides together. render.status.color returns {ev_compensation,gain,saturation,gamma,scene,saved}; gain is before metering. Player starts in Fast Raster. render.configure presentation_tier accepts automatic, fast_raster, hybrid_rayfusion_rt, or full_vulkan_rt for this session. presentation_tier, rt_shadow and probe_producer are transient. Legacy RT preferences are discarded at startup. Operator settings are local to player_operator.json. Mutation failures from file I/O or existing services can leave partial results; errors are reported. This multi-operation endpoint requires Admin, SceneWrite, FilesRead and FilesWrite capabilities, including for status. Camera match (2026-12-01, docs/dev/PLAYER_CAMERA_MATCH.md): calibration.camera_match {enabled?: bool, vfov_degrees?: 0 (estimate from the floor corners) or 20..110} - while tracking runs the scene camera takes the webcam's pose and vertical field of view, estimated from the saved floor calibration (homography, principal point = picture centre) and moved into the scene by the room placement (mirror and step_scale included); the game's authored camera is restored when the camera stops, matching is disabled or the game changes. Auto room placement keeps following the authored camera while matched. status adds camera_match {enabled, vfov_degrees, active, coverage, error, estimate {valid, error, focal_source, focal_px, vfov_degrees, position_room, forward_room, up_room, height_m, pitch_degrees, roll_degrees, depth_cm_per_px {back, front}}, issues [coverage_low (<30 % of the picture height), depth_coarse (> 3 cm per pixel at the back edge), pose_unknown, camera_height_implausible (outside 0.4..3.5 m: room size or corners do not match), fov_implausible, camera_tilted_sideways (> 8 deg roll)]} and card_light. appearance.card_light {value 0..1} sets and saves the camera card's scene light share (input.body_proxy_config card_ambient_tint).",
+    "Player only; UI and Python rt.player.operator use this same service. scene_load.status with empty config reads only the synchronized load snapshot (attempt, state, path, stage, progress, error). Other operations include status and console.open (config.page: games|settings|display|audio|camera|players)/console.close/console.status (the operator console; returns {open,page}; on Android it is shown only when opened this way); launcher.status/show/select/exit (launcher.exit quits the app via SDL_QUIT; Android kid launcher, the visible library/loading/pause screens as values: status returns {screen: playing|library|loading|pause, games, selected_index, project, muted, phase/progress/error while loading}; show config.screen library|pause|playing; select config.index starts opening that library card exactly like a tap; the Android Back button toggles playing and pause; other platforms fail); language.status/set (set config.locale to a code from language.status.available; persists operator locale, no gameplay changes); game.settings.status/apply/save/preset/restore/clear_paint/renew_balloons (gameplay settings, local per-project profiles, draft presets, restore schedules authored scene reload); library.refresh/add/remove/open (path for add/remove/open); camera.refresh/configure/preview/start/stop (configure rotation 0|90|180|270 = degrees clockwise that make the picture upright; calibration, preview and tracking use the upright size; a device or rotation change drops the calibration, a new mode with the same picture shape rescales the saved corners, another shape drops it; the preview is letterboxed into 640x360 with the aspect kept); calibration.save (v2, docs/dev/PLAYER_BODY_ROOM_MAPPING.md: config corners {back_left, back_right, front_right, front_left: [u,v] unmirrored camera pixels; front = floor edge nearest the camera}, room_size [width, depth] 0.2..30 m, optional camera_pitch_degrees/camera_roll_degrees -90..90; room X left->right, Z back(0)->front; refuses front-not-below-back, swapped left/right and non-convex corners; v1 files are not ready); calibration.placement (per current project: mode auto|manual, center [x,z] and yaw_degrees imply manual, step_scale 1..2 stretches foot positions only, reset true = auto/1; auto follows the scene camera home pose - room front edge faces it, centre where it looks on the floor; refused while the camera runs); status adds room_placement {mode, center, yaw_degrees, step_scale, mirror, saved, auto_source}, play_area {center, size, yaw_degrees} while tracking (null otherwise), calibration_summary {room_size, corners, coverage, camera_pitch_degrees, camera_roll_degrees}; camera mirror is ONE mirror for preview, positions and cutout; camera status while tracking has people, rejected and outside (beyond the calibrated floor + 0.5 m); display.configure/monitor; audio.configure; avatar.bind; appearance.camera; game.start/stop/reset. config is an object; unknown fields/operations fail. Library scans are asynchronous, deduplicated, depth <=6, <=50000 entries per root, <=4096 projects and <=16 roots. library.open schedules project.open outside the UI frame. Camera uses stable Windows MF symbolic device IDs and native modes, never silently switches devices. Preview is shared-memory only. Stop is asynchronous; settings cannot change while a camera worker runs. Tracking requires floor calibration and packaged model/runtime. Camera appearance uses existing video_card; avatar.bind requires character/person_id and a prepared mapping or saved profile. Avatar binding uses the existing external-pose solver. render.tone_mapping {mode: scene|agx|aces_fitted|uncharted|filmic|linear|reinhard} uses the Studio post service and saves an optional local Player override. scene clears the override and restores the current project view transform; a saved override survives project reloads. render.status returns tone_mapping {mode, active, scene}. render.color {ev_compensation?: -4..4, saturation?: 0..4, gamma?: 0.1..10} updates local Player display overrides without changing the authored RTP or exposure mode. Exclusive reset:true clears color and tone mapping overrides together. render.status.color returns {ev_compensation,gain,saturation,gamma,scene,saved}; gain is before metering. Player starts in Fast Raster. render.configure presentation_tier accepts automatic, fast_raster, hybrid_rayfusion_rt, or full_vulkan_rt for this session. presentation_tier, rt_shadow and probe_producer are transient. Legacy RT preferences are discarded at startup. Operator settings are local to player_operator.json. Mutation failures from file I/O or existing services can leave partial results; errors are reported. This multi-operation endpoint requires Admin, SceneWrite, FilesRead and FilesWrite capabilities, including for status. Camera match (2026-12-01, docs/dev/PLAYER_CAMERA_MATCH.md): calibration.camera_match {enabled?: bool, vfov_degrees?: 0 (estimate from the floor corners) or 20..110} - while tracking runs the scene camera takes the webcam's pose and vertical field of view, estimated from the saved floor calibration (homography, principal point = picture centre) and moved into the scene by the room placement (mirror and step_scale included); the game's authored camera is restored when the camera stops, matching is disabled or the game changes. Auto room placement keeps following the authored camera while matched. status adds camera_match {enabled, vfov_degrees, active, coverage, error, estimate {valid, error, focal_source, focal_px, vfov_degrees, position_room, forward_room, up_room, height_m, pitch_degrees, roll_degrees, depth_cm_per_px {back, front}}, issues [coverage_low (<30 % of the picture height), depth_coarse (> 3 cm per pixel at the back edge), pose_unknown, camera_height_implausible (outside 0.4..3.5 m: room size or corners do not match), fov_implausible, camera_tilted_sideways (> 8 deg roll)]} and card_light. appearance.card_light {value 0..1} sets and saves the camera card's scene light share (input.body_proxy_config card_ambient_tint).",
     "write", "Admin|SceneWrite|FilesRead|FilesWrite", false, "any",
     "player|operator|console|library|camera|avatar|configuration",
     "player.display|player.set_display|input.body_poses|anim.external_poses",
@@ -8783,6 +8789,50 @@ static const MethodDescriptor desc_project_save = {
     true
 };
 static const MethodRegistration reg_project_save(desc_project_save);
+
+#ifndef RT_PLAYER
+static const MethodParam params_project_save_player[] = {
+    {"path", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_project_save_player = {
+    "project.save_player", "project",
+    "Write a separate PC Player package with embedded BC texture variants",
+    "The source project remains unchanged. The destination must be a new .rtp path.",
+    "write", "FilesRead|FilesWrite", false, "any",
+    "project|save|player|package|texture|dds",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_project_save_player, 1,
+    true
+};
+static const MethodRegistration reg_project_save_player(desc_project_save_player);
+
+static const MethodDescriptor desc_project_texture_bake = {
+    "project.texture_bake", "project",
+    "Start an incremental BC texture bake for the current saved project",
+    "Reuses validated cache entries and reports reused, migrated, built and failed counts through project.texture_bake_status.",
+    "write", "SceneWrite|FilesRead|FilesWrite", false, "any",
+    "project|texture|bake|cache|bc4|bc5|bc7",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_project_texture_bake(desc_project_texture_bake);
+
+static const MethodDescriptor desc_project_texture_bake_status = {
+    "project.texture_bake_status", "project",
+    "Return progress and reuse counts for the incremental BC texture bake",
+    nullptr,
+    "read", "Read", false, "TextureBakeStatus",
+    "project|texture|bake|cache|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_project_texture_bake_status(desc_project_texture_bake_status);
+#endif
 
 static const MethodDescriptor desc_rayfusion_bake_counters = {
     "rayfusion.bake_counters", "rayfusion",
@@ -11672,6 +11722,10 @@ static const MethodParam params_scatter_set_wind[] = {
     {"lod_distance", "float", false, "Wind LOD distance in metres (default 35; 0 disables)", nullptr, nullptr, "number", false},
     {"lod_fade", "float", false, "Fade band in metres beyond lod_distance (default 10)", nullptr, nullptr, "number", false},
     {"lod_min_screen_size", "float", false, "Minimum projected height as fraction of screen height, 0..1 (default 0.01; 0 disables)", nullptr, nullptr, "number", false},
+    {"trunk_bend", "float", false, "Bush/tree trunk bend multiplier, 0..5 (default 1)", nullptr, nullptr, "number", false},
+    {"branch_bend", "float", false, "Bush/tree branch bend multiplier, 0..5 (default 1)", nullptr, nullptr, "number", false},
+    {"leaf_flutter", "float", false, "Bush/tree leaf flutter multiplier, 0..5 (default 1)", nullptr, nullptr, "number", false},
+    {"sway_frequency", "float", false, "Bush/tree sway frequency multiplier, 0.1..5 (default 1)", nullptr, nullptr, "number", false},
     {"direction", "vec3", false, "", nullptr, nullptr, "vec3", false},
     {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
     {"inherit_atmosphere", "bool", false, "", nullptr, nullptr, "bool", false},
@@ -11686,12 +11740,44 @@ static const MethodDescriptor desc_scatter_set_wind = {
     "Partial update: omitted keys are left alone; a rejected call changes nothing. Disabling wind restores the rest pose. direction uses its horizontal (x/z) part and is ignored while inherit_atmosphere is on. local_shadow_invalidation (Unreal-style shadow cache invalidation, point/spot/area faces only; the sun cascades ignore it): 'auto' = any animated content redraws cached faces; 'rigid' = only a change of the object's placement does (wind sway does not); 'static' = never forces a redraw. Never authored: wind-enabled groups resolve to 'rigid', others to 'auto'; get_wind reports the resolved value and local_shadow_invalidation_source ('default'|'authored'). Verify with viewport.frame_timings shadow_lights[].dirty_faces/cached_faces/invalidated_by. Wind LOD: plants farther than lod_distance (m) fade to rest over lod_fade (m), and plants smaller than lod_min_screen_size (fraction of screen height) do too; a rested gated plant is no longer rewritten, so it stops invalidating shadow caches. Distance/size only, never the frustum, so turning the camera cannot pop. 0 disables that gate. Verify with perf.list foliage_wind.plants_animated/plants_skipped/plants_written (counts stored in the ms slot).",
     "write", "SceneWrite", false, "any",
     "scatter|set|wind|foliage|atmosphere|shadow",
-    "scatter.get_wind|viewport.frame_timings",
+    "scatter.get_wind|viewport.frame_timings|scatter.wind_probe|scatter.wind_hierarchy",
     nullptr, nullptr, "scatter.get_wind", nullptr,
-    params_scatter_set_wind, 12,
+    params_scatter_set_wind, 16,
     true
 };
 static const MethodRegistration reg_scatter_set_wind(desc_scatter_set_wind);
+
+static const MethodDescriptor desc_scatter_wind_hierarchy = {
+    "scatter.wind_hierarchy", "scatter",
+    "Bake report of the hierarchical bush/tree wind: per scatter source the trunk/branch/leaf vertex split, branch count, mode, height, canopy factor; plus plant and table counts",
+    "Vulkan raster viewport only; empty until the raster scene was built with raster GPU wind on. mode: topology = branches found from mesh connectivity, mixed = some leaves on synthetic branches, synthetic = no wood branches (leaf cards only), trunk_only = no leaves or branches (the plant sways as one), invalid = bake failed. plants = instances on the spring path (world height >= 1.2 m); grass_instances = analytic path. header_only_records = LOD/proxy/legacy meshes that move with the trunk only. active false with plants > 0 means the tables were not uploaded. cached = skeleton reused (same mesh + source transform). Log tag [FoliageWind].",
+    "read", "Read", false, "any",
+    "scatter|wind|hierarchy|foliage|diagnostics",
+    "scatter.wind_probe|scatter.set_wind",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_scatter_wind_hierarchy(desc_scatter_wind_hierarchy);
+
+static const MethodParam params_scatter_wind_probe[] = {
+    {"group", "string", false, "Scatter group id or name (optional; else plant_first)", nullptr, nullptr, "string", false},
+    {"instance", "int", false, "Scatter instance index in the group (default 0)", "0", nullptr, "number", false},
+    {"plant_first", "int", false, "First plant id when group is omitted", "-1", nullptr, "number", false},
+    {"count", "int", false, "Plants to read, 0..64 (default 1; 0 = read only)", "1", nullptr, "number", false},
+};
+static const MethodDescriptor desc_scatter_wind_probe = {
+    "scatter.wind_probe", "scatter",
+    "Read back plant wind spring state (trunk tilt theta, angular velocity, load, gust, phase) of up to 64 plants",
+    "Arms a GPU copy of count plants starting at the plant of (group, instance) or at plant_first, and returns the LAST completed readback, one or two frames old: call, let a frame pass, call again (count 0 = read only). theta is the world xz tilt vector in rad (theta_deg its magnitude); load = strength x (1 + 0.6 gust)^2 capped at 2; equilibrium tilt = load x compliance x trunk_bend. initialized false = the spring was just reset (table rebuild). Fails if the instance is not a hierarchical plant (under 1.2 m, wind off, or not the Vulkan raster viewport).",
+    "read", "Read", false, "any",
+    "scatter|wind|probe|foliage|diagnostics",
+    "scatter.wind_hierarchy|scatter.set_wind",
+    nullptr, nullptr, nullptr, nullptr,
+    params_scatter_wind_probe, 4,
+    true
+};
+static const MethodRegistration reg_scatter_wind_probe(desc_scatter_wind_probe);
 
 static const MethodParam params_scene_add_primitive[] = {
     {"type", "string", true, "Primitive shape", nullptr, "cube|sphere|plane|cylinder|torus", "string", false},
@@ -14444,14 +14530,14 @@ static const MethodDescriptor desc_viewport_capture = {
 static const MethodRegistration reg_viewport_capture(desc_viewport_capture);
 
 static const MethodParam params_viewport_configure_streaming[] = {
-    {"cell_size_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"coarse_radius_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
-    {"evict_radius_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"fine_radius_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"forward_bias_m", "float", false, "", nullptr, nullptr, "number", false},
-    {"ram_budget_mb", "int", false, "", nullptr, nullptr, "number", false},
-    {"vram_budget_mb", "int", false, "", nullptr, nullptr, "number", false},
+    {"cell_size_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"coarse_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"enabled", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"evict_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"fine_radius_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"forward_bias_m", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"ram_budget_mb", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"vram_budget_mb", "any", false, "", nullptr, nullptr, nullptr, false},
 };
 static const MethodDescriptor desc_viewport_configure_streaming = {
     "viewport.configure_streaming", "viewport",
@@ -14465,6 +14551,30 @@ static const MethodDescriptor desc_viewport_configure_streaming = {
     false
 };
 static const MethodRegistration reg_viewport_configure_streaming(desc_viewport_configure_streaming);
+
+static const MethodParam params_viewport_configure_texture_streaming[] = {
+    {"base_mip_size", "float", false, "", nullptr, nullptr, "number", false},
+    {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"high_watermark_pct", "float", false, "", nullptr, nullptr, "number", false},
+    {"impact_pool_capacity", "float", false, "", nullptr, nullptr, "number", false},
+    {"impact_pool_budget_mb", "float", false, "", nullptr, nullptr, "number", false},
+    {"impact_pool_lru_recycle", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"low_watermark_pct", "float", false, "", nullptr, nullptr, "number", false},
+    {"max_upload_mb_per_frame", "float", false, "", nullptr, nullptr, "number", false},
+    {"vram_budget_mb", "float", false, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_viewport_configure_texture_streaming = {
+    "viewport.configure_texture_streaming", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|configure|texture|streaming",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_configure_texture_streaming, 9,
+    false
+};
+static const MethodRegistration reg_viewport_configure_texture_streaming(desc_viewport_configure_texture_streaming);
 
 static const MethodDescriptor desc_viewport_device_recovery_status = {
     "viewport.device_recovery_status", "viewport",
@@ -14609,6 +14719,19 @@ static const MethodDescriptor desc_viewport_light_relevance = {
 };
 static const MethodRegistration reg_viewport_light_relevance(desc_viewport_light_relevance);
 
+static const MethodDescriptor desc_viewport_low_power_compat = {
+    "viewport.low_power_compat", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|low|power|compat",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_low_power_compat(desc_viewport_low_power_compat);
+
 static const MethodDescriptor desc_viewport_mega_buffer_stats = {
     "viewport.mega_buffer_stats", "viewport",
     nullptr,
@@ -14622,9 +14745,24 @@ static const MethodDescriptor desc_viewport_mega_buffer_stats = {
 };
 static const MethodRegistration reg_viewport_mega_buffer_stats(desc_viewport_mega_buffer_stats);
 
-static const MethodParam params_viewport_mega_buffer_upload[] = {
-    {"object", "string", true, "", nullptr, nullptr, "string", false},
+static const MethodParam params_viewport_mega_buffer_sync_scene[] = {
+    {"enable_live", "bool", false, "", "true", nullptr, "bool", false},
+    {"max_meshes", "any", false, "", nullptr, nullptr, "number", false},
+    {"min_triangles", "any", false, "", nullptr, nullptr, "number", false},
 };
+static const MethodDescriptor desc_viewport_mega_buffer_sync_scene = {
+    "viewport.mega_buffer_sync_scene", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|mega|buffer|sync|scene",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_mega_buffer_sync_scene, 3,
+    false
+};
+static const MethodRegistration reg_viewport_mega_buffer_sync_scene(desc_viewport_mega_buffer_sync_scene);
+
 static const MethodDescriptor desc_viewport_mega_buffer_upload = {
     "viewport.mega_buffer_upload", "viewport",
     nullptr,
@@ -14633,14 +14771,11 @@ static const MethodDescriptor desc_viewport_mega_buffer_upload = {
     "viewport|mega|buffer|upload",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_viewport_mega_buffer_upload, 1,
+    nullptr, 0,
     false
 };
 static const MethodRegistration reg_viewport_mega_buffer_upload(desc_viewport_mega_buffer_upload);
 
-static const MethodParam params_viewport_meshlet_stats[] = {
-    {"object", "string", true, "", nullptr, nullptr, "string", false},
-};
 static const MethodDescriptor desc_viewport_meshlet_stats = {
     "viewport.meshlet_stats", "viewport",
     nullptr,
@@ -14649,7 +14784,7 @@ static const MethodDescriptor desc_viewport_meshlet_stats = {
     "viewport|meshlet|stats",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_viewport_meshlet_stats, 1,
+    nullptr, 0,
     false
 };
 static const MethodRegistration reg_viewport_meshlet_stats(desc_viewport_meshlet_stats);
@@ -14692,6 +14827,22 @@ static const MethodDescriptor desc_viewport_raster_depth_prepass = {
     true
 };
 static const MethodRegistration reg_viewport_raster_depth_prepass(desc_viewport_raster_depth_prepass);
+
+static const MethodParam params_viewport_reload_shaders[] = {
+    {"names", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_viewport_reload_shaders = {
+    "viewport.reload_shaders", "viewport",
+    "Rebuild cloud compute pipelines (cloud_scene, cloud_raster, cloud_resolve, cloud_shadow, cloud_cells, cloud_volume_gen) from the shader directory without restarting; names=[] reloads all.",
+    "For same-session shader A/B: weather advects, so before/after across a restart measures a different sky. The new .spv must keep bindings and push constants. Waits for the device to go idle.",
+    "render", "Render", false, "any",
+    "viewport|reload|shaders",
+    "viewport.frame_timings|viewport.reset_frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_reload_shaders, 1,
+    true
+};
+static const MethodRegistration reg_viewport_reload_shaders(desc_viewport_reload_shaders);
 
 static const MethodParam params_viewport_render_frames[] = {
     {"count", "int", true, "", nullptr, nullptr, "number", false},
@@ -14831,9 +14982,6 @@ static const MethodDescriptor desc_viewport_set_gizmo_occlusion = {
 };
 static const MethodRegistration reg_viewport_set_gizmo_occlusion(desc_viewport_set_gizmo_occlusion);
 
-static const MethodParam params_viewport_set_gpu_wind[] = {
-    {"enabled", "bool", true, "", nullptr, nullptr, "bool", false},
-};
 static const MethodDescriptor desc_viewport_set_gpu_wind = {
     "viewport.set_gpu_wind", "viewport",
     nullptr,
@@ -14842,7 +14990,7 @@ static const MethodDescriptor desc_viewport_set_gpu_wind = {
     "viewport|set|gpu|wind",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_viewport_set_gpu_wind, 1,
+    nullptr, 0,
     false
 };
 static const MethodRegistration reg_viewport_set_gpu_wind(desc_viewport_set_gpu_wind);
@@ -14862,6 +15010,39 @@ static const MethodDescriptor desc_viewport_set_hiz_occlusion = {
     false
 };
 static const MethodRegistration reg_viewport_set_hiz_occlusion(desc_viewport_set_hiz_occlusion);
+
+static const MethodParam params_viewport_set_low_power_compat[] = {
+    {"hiz_min_instances", "any", false, "", nullptr, nullptr, nullptr, false},
+    {"mode", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_viewport_set_low_power_compat = {
+    "viewport.set_low_power_compat", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|set|low|power|compat",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_low_power_compat, 2,
+    false
+};
+static const MethodRegistration reg_viewport_set_low_power_compat(desc_viewport_set_low_power_compat);
+
+static const MethodParam params_viewport_set_mega_buffer_live[] = {
+    {"enabled", "bool", false, "", "true", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_viewport_set_mega_buffer_live = {
+    "viewport.set_mega_buffer_live", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|set|mega|buffer|live",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_mega_buffer_live, 1,
+    false
+};
+static const MethodRegistration reg_viewport_set_mega_buffer_live(desc_viewport_set_mega_buffer_live);
 
 static const MethodParam params_viewport_set_presentation_tier[] = {
     {"tier", "string", true, "", nullptr, "automatic|fast_raster|hybrid_rayfusion_rt|full_vulkan_rt", "string", true},
@@ -14992,6 +15173,41 @@ static const MethodDescriptor desc_viewport_set_shading = {
 };
 static const MethodRegistration reg_viewport_set_shading(desc_viewport_set_shading);
 
+static const MethodParam params_viewport_set_shading_profile[] = {
+    {"off", "any", false, "Array of block names to compile out; [] or omitted = production shader", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_viewport_set_shading_profile = {
+    "viewport.set_shading_profile", "viewport",
+    "MEASUREMENT ONLY: compile named blocks out of the raster material shader to read each block's cost",
+    "off = list of block names (viewport.shading_profile 'available'): light_loop, shadows, ambient, normal_map, textures, terrain, weather, ext_lobes, opt_tex, clearcoat, graph, rayfusion_gi. The material pipeline is rebuilt on the next frame with those blocks specialized away (spec constant 13 + forced-off scene feature constants), so the block's cost reads as the main_pass delta in viewport.frame_timings: reset_frame_timings after shading_profile reports applied=true. The image is INTENTIONALLY WRONG while any block is off (e.g. light_loop = no direct light, ambient = no IBL); off=[] restores the production shader. Process-wide, never saved with the project. Unknown names fail the whole call. Does not touch the depth prepass or shadow atlas passes: 'shadows' removes only the shadow LOOKUP in the main pass.",
+    "render", "Render", false, "any",
+    "viewport|set|shading|profile|performance|measure",
+    "viewport.shading_profile|viewport.frame_timings|viewport.reset_frame_timings",
+    nullptr, nullptr, "viewport.shading_profile", nullptr,
+    params_viewport_set_shading_profile, 1,
+    true
+};
+static const MethodRegistration reg_viewport_set_shading_profile(desc_viewport_set_shading_profile);
+
+static const MethodParam params_viewport_set_shadow_cascades[] = {
+    {"distance_m", "float", false, "", nullptr, nullptr, "number", false},
+    {"far_update_interval", "int", false, "", nullptr, nullptr, "number", false},
+    {"recenter_fraction", "float", false, "", nullptr, nullptr, "number", false},
+    {"small_caster_texels", "float", false, "", nullptr, nullptr, "number", false},
+};
+static const MethodDescriptor desc_viewport_set_shadow_cascades = {
+    "viewport.set_shadow_cascades", "viewport",
+    "Set the sun shadow cascade reach and cost knobs (clamped); returns the stored values",
+    "Clamps: distance_m 20..500, small_caster_texels 0..64, far_update_interval 1..8, recenter_fraction 0..0.25. A larger distance_m shadows farther objects at the cost of coarser middle/far texels and more casters in the far tile; measure shadow_atlas in viewport.frame_timings. Marks the project modified.",
+    "render", "Render", false, "any",
+    "viewport|set|shadow|cascades|sun|cascade|quality",
+    "viewport.shadow_cascades|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_shadow_cascades, 4,
+    true
+};
+static const MethodRegistration reg_viewport_set_shadow_cascades(desc_viewport_set_shadow_cascades);
+
 static const MethodParam params_viewport_set_skinned_as_policy[] = {
     {"max_defer_frames", "float", false, "", nullptr, nullptr, "number", false},
     {"min_screen_px", "float", false, "", nullptr, nullptr, "number", false},
@@ -15026,6 +15242,22 @@ static const MethodDescriptor desc_viewport_set_taa = {
 };
 static const MethodRegistration reg_viewport_set_taa(desc_viewport_set_taa);
 
+static const MethodParam params_viewport_set_vis_buffer[] = {
+    {"mode", "string", false, "", "shaded", nullptr, "string", false},
+};
+static const MethodDescriptor desc_viewport_set_vis_buffer = {
+    "viewport.set_vis_buffer", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|set|vis|buffer",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_viewport_set_vis_buffer, 1,
+    false
+};
+static const MethodRegistration reg_viewport_set_vis_buffer(desc_viewport_set_vis_buffer);
+
 static const MethodDescriptor desc_viewport_shading = {
     "viewport.shading", "viewport",
     "Report which viewport shading mode is on screen and whether the interactive raster viewport exists",
@@ -15038,6 +15270,32 @@ static const MethodDescriptor desc_viewport_shading = {
     true
 };
 static const MethodRegistration reg_viewport_shading(desc_viewport_shading);
+
+static const MethodDescriptor desc_viewport_shading_profile = {
+    "viewport.shading_profile", "viewport",
+    "Report the raster material shader's measurement profile: blocks off, accepted names, applied",
+    nullptr,
+    "render", "Render", false, "off[], available[], applied (true once the material pipeline was rebuilt with the request)",
+    "viewport|shading|profile|performance|measure",
+    "viewport.set_shading_profile|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_viewport_shading_profile(desc_viewport_shading_profile);
+
+static const MethodDescriptor desc_viewport_shadow_cascades = {
+    "viewport.shadow_cascades", "viewport",
+    "Read the sun shadow cascade reach (distance_m) and cost knobs",
+    "distance_m = how far ahead of a perspective camera the sun cascades reach (far tile front edge); small_caster_texels, far_update_interval and recenter_fraction are middle/far tile cost knobs. Engine-wide, saved in the project as shadow_cascade_*.",
+    "render", "Render", false, "any",
+    "viewport|shadow|cascades|sun|cascade|quality",
+    "viewport.set_shadow_cascades|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_viewport_shadow_cascades(desc_viewport_shadow_cascades);
 
 static const MethodDescriptor desc_viewport_status = {
     "viewport.status", "viewport",
@@ -15077,6 +15335,32 @@ static const MethodDescriptor desc_viewport_taa = {
     true
 };
 static const MethodRegistration reg_viewport_taa(desc_viewport_taa);
+
+static const MethodDescriptor desc_viewport_texture_streaming_status = {
+    "viewport.texture_streaming_status", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|texture|streaming|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_texture_streaming_status(desc_viewport_texture_streaming_status);
+
+static const MethodDescriptor desc_viewport_vis_buffer_stats = {
+    "viewport.vis_buffer_stats", "viewport",
+    nullptr,
+    nullptr,
+    "render", "Render", false, "any",
+    "viewport|vis|buffer|stats",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_viewport_vis_buffer_stats(desc_viewport_vis_buffer_stats);
 
 static const MethodParam params_water_get_wind[] = {
     {"surface", "string", true, "Water surface id or name", nullptr, nullptr, "string", false},

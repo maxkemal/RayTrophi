@@ -1,0 +1,59 @@
+#version 450
+// World vertices followed by velocities, same layout as sim_matter_grain.
+layout(local_size_x = 128) in;
+struct Node { vec3 low; uint first; vec3 high; uint second; };
+layout(std430, binding=0) readonly buffer Instances { vec4 records[]; };
+layout(std430, binding=1) buffer Geometry { float xyz[]; };
+layout(std430, binding=2) buffer Tree { Node nodes[]; };
+layout(push_constant) uniform Parameters {
+    uint mode, count, base, faces, objectCount;
+    float dt;
+} pc;
+
+vec3 applyRows(uint start, vec3 v) {
+    vec4 p = vec4(v, 1.0);
+    return vec3(dot(records[start], p), dot(records[start+1], p),
+                dot(records[start+2], p));
+}
+void storePoint(uint i, vec3 p) {
+    xyz[i] = p.x;
+    xyz[i+1] = p.y;
+    xyz[i+2] = p.z;
+}
+vec3 point(uint i) {
+    return vec3(xyz[i], xyz[i+1], xyz[i+2]);
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x + gl_WorkGroupID.y * gl_NumWorkGroups.x * 128u;
+    if (i >= pc.count) return;
+    if (pc.mode == 0u) {
+        vec4 vertex = records[8u * pc.objectCount + i];
+        uint pose = 8u * floatBitsToUint(vertex.w);
+        if (records[pose+7].x != 0.0) return;
+        vec3 v = vertex.xyz - records[pose].xyz;
+        storePoint(3u*i, applyRows(pose+1, v));
+        storePoint(9u*pc.faces + 3u*i, applyRows(pose+4, v));
+        return;
+    }
+
+    // Each level is a separate dispatch with a compute-to-compute barrier.
+    uint index = pc.base + i;
+    uint a = nodes[index].first, b = nodes[index].second;
+    vec3 lo, hi;
+    if ((a & 0x80000000u) != 0u) {
+        uint start = (a & 0x7fffffffu) * 9u;
+        lo = hi = point(start);
+        for (uint k = start; k < start + 9u*b; k += 3u) {
+            vec3 end = point(k);
+            vec3 begin = end - point(9u*pc.faces + k) * pc.dt;
+            lo = min(lo, min(begin, end));
+            hi = max(hi, max(begin, end));
+        }
+    } else {
+        lo = min(nodes[a].low, nodes[b].low);
+        hi = max(nodes[a].high, nodes[b].high);
+    }
+    nodes[index].low = lo;
+    nodes[index].high = hi;
+}

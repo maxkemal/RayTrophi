@@ -228,7 +228,7 @@ int replInputCallback(ImGuiInputTextCallbackData* data) {
 
         if (matches.size() == 1) {
             std::string completion = matches[0];
-            data->DeleteChars(cursor - prefix.size(), prefix.size());
+            data->DeleteChars(cursor - static_cast<int>(prefix.size()), static_cast<int>(prefix.size()));
             data->InsertChars(data->CursorPos, completion.c_str());
 
             // Check if submodule -> add dot, else add bracket for functions.
@@ -537,7 +537,7 @@ void drawConsole(bool* open) {
                     g_autocomplete_index = (g_autocomplete_index + 1) % g_autocomplete_items.size();
                 }
                 if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) {
-                    g_autocomplete_index = (g_autocomplete_index - 1 + g_autocomplete_items.size()) % g_autocomplete_items.size();
+                    g_autocomplete_index = static_cast<int>((g_autocomplete_index - 1 + g_autocomplete_items.size()) % g_autocomplete_items.size());
                 }
 
                 // Cancel

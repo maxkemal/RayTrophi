@@ -782,7 +782,9 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
                     }
                     tr.position = renderPosition(pi, p);
                     tr.rotation = GF::domainSplatRotation(domains[d], state, pi, tr.rotation);
-                    const float d = GF::domainSplatDiameter(domains[d], state, pi, GF::splatCarrierDiameter(
+                    // Named `splat_d`, not `d`: a local `d` would be in scope inside
+                    // its own initializer and shadow the domain index in domains[d].
+                    const float splat_d = GF::domainSplatDiameter(domains[d], state, pi, GF::splatCarrierDiameter(
                         dconfig, render_particles, pi, liquid_diam));
                     // A Spray parcel is alone: one drop, not a cluster of visual
                     // children (FluidRenderProxy.h, fluidRenderProxyIsolated).
@@ -790,7 +792,7 @@ void SceneData::syncDomainFluidParticleInstances(bool enable_rt_geometry) {
                         pi < render_particles.flags.size() &&
                         RayTrophiSim::Fluid::particleLabel(render_particles.flags[pi]) ==
                             RayTrophiSim::Fluid::ParticleLabel::Spray;
-                    tr.scale = Vec3(d, lone ? -d : d, d);
+                    tr.scale = Vec3(splat_d, lone ? -splat_d : splat_d, splat_d);
                     ++drawn;
                 }
                 slot_base += source_cap;

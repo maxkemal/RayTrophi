@@ -1228,7 +1228,23 @@ float cloudPrecipFormIdAt(vec3 p) {
 // Near-camera drops (docs/dev/ATMOSPHERE_NEAR_PRECIP.md, near_precip.glsl).
 // Range m out to which camera rays draw individual drops; 0 = off, and the
 // curtain then starts at the camera. Packed by makeCloudParamsGPU.
-float cloudNearPrecipRange() { return cloudParams.precip3.w; }
+// Effective range: the authored near_range_m (precip3.w) for snow and heavy
+// rain, shortened in light rain/drizzle down to 30 % (>= 2 m). The drop field
+// costs the same lattice walk per pixel at any rate (~4 ms at 1080p), while
+// a light rain's distant streaks are sparse sub-pixel lines that read only in
+// backlight. The curtain march starts at this same value, so the metres given
+// up are not lost: they join the curtain's mean veil (2026-12-15). Snow keeps
+// the full range -- its flakes are the visible part of the effect.
+// nearState.state[0] = (camera rate mm/h, dominant form id, ...), written once
+// per cloud update by cloud_sample.comp mode 7; 0 before the first update.
+float cloudNearPrecipRange() {
+    float range = cloudParams.precip3.w;
+    vec4 camera = cloudParams.nearState.state[0];
+    int form = int(camera.y + 0.5);
+    if (range <= 0.0 || (form != PRECIP_RAIN && form != PRECIP_DRIZZLE)) return range;
+    float heavy = smoothstep(1.0, 8.0, camera.x);
+    return max(range * mix(0.3, 1.0, heavy), min(range, 2.0));
+}
 // Frame exposure s (CloudState::shutter_s): a drop sweeps v * shutter.
 float cloudShutter()         { return cloudParams.precip2.x; }
 // Climate surface wind m/s (horizontal) that carries the near drops.

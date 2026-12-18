@@ -111,7 +111,7 @@ bool VulkanBackendAdapter::ensureRtShadowResources(uint32_t width, uint32_t heig
     if (s.pipeline) return true;
     VkPhysicalDeviceProperties props{};
     vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(),&props);
-    s.textureCount=Backend::MaterialTextureBinding::kPageCount;
+    s.textureCount=Backend::MaterialTextureBinding::pageCount(*m_device);
     VkDescriptorSetLayoutBinding bindings[10]{};
     for(uint32_t i=0;i<10;++i) {
         bindings[i].binding=i; bindings[i].descriptorCount=1;
@@ -120,7 +120,8 @@ bool VulkanBackendAdapter::ensureRtShadowResources(uint32_t width, uint32_t heig
     }
     bindings[0].descriptorType=VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
     bindings[1].descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    bindings[5]=Backend::MaterialTextureBinding::pagesBinding(5,VK_SHADER_STAGE_COMPUTE_BIT);
+    bindings[5]=Backend::MaterialTextureBinding::pagesBinding(
+        *m_device, 5, VK_SHADER_STAGE_COMPUTE_BIT);
     bindings[8]=Backend::MaterialTextureBinding::refTableBinding(8,VK_SHADER_STAGE_COMPUTE_BIT);
     if (!s.setLayout) {
         VkDescriptorSetLayoutCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -132,7 +133,7 @@ bool VulkanBackendAdapter::ensureRtShadowResources(uint32_t width, uint32_t heig
     if(!s.pool) {
         VkDescriptorPoolSize sizes[]={{VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,1},
             {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,7},   // +1 slot->ref table, +1 RfSpheres
-            Backend::MaterialTextureBinding::pagesPoolSize(1u)};
+            Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 1u)};
         VkDescriptorPoolCreateInfo ci{};ci.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         ci.maxSets=1;ci.poolSizeCount=3;ci.pPoolSizes=sizes;
         if(vkCreateDescriptorPool(vk,&ci,nullptr,&s.pool)!=VK_SUCCESS) {
@@ -154,7 +155,9 @@ bool VulkanBackendAdapter::ensureRtShadowResources(uint32_t width, uint32_t heig
             s.reason="shadow pipeline layout failed";return false;
         }
     }
-    std::ifstream file(m_rayFusionShaderDir+"/rayfusion_rt_shadow.spv",std::ios::binary|std::ios::ate);
+    std::ifstream file(m_rayFusionShaderDir + Backend::MaterialTextureBinding::shaderName(
+                           *m_device, "/rayfusion_rt_shadow.spv"),
+                       std::ios::binary | std::ios::ate);
     if(!file) {s.reason="rayfusion_rt_shadow.spv missing; compile shaders";return false;}
     auto size=file.tellg();
     if(size<=0 || static_cast<size_t>(size)%4u) {s.reason="invalid shadow SPIR-V";return false;}

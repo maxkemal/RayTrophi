@@ -20,6 +20,7 @@
 #include <limits>
 
 // M_PI'yi float olarak tanımla
+#undef M_PI  // <cmath> with _USE_MATH_DEFINES may have defined the double one
 #define M_PI 3.14159265358979323846f
 
 // ÖNEMLİ: Vec3SIMD, 8 farklı float'ı (örneğin 8 farklı ışının X bileşenini) tutar.

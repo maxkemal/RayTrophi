@@ -56,7 +56,7 @@ inline bool readTable(const unsigned char* mapping, const Header& header,
     payload_size = 0;
     for (std::size_t index = 0; index < header.count; ++index) {
         const auto& entry = table[index];
-        if (entry.track_id > (std::numeric_limits<std::int32_t>::max)() ||
+        if (entry.track_id > static_cast<std::uint32_t>((std::numeric_limits<std::int32_t>::max)()) ||
             entry.width == 0 || entry.width > kMaxSide ||
             entry.height == 0 || entry.height > kMaxSide ||
             !std::isfinite(entry.x) || std::abs(entry.x) > 10000.0f ||
