@@ -9,11 +9,20 @@
 // Plan: docs/dev/RAYTROPHI_PLAYER_PLAN.md (Faz 3c).
 
 #include "RtIpcTemplates.h"
+#include "RtIpcVegetation.h"
 
 // template.* : TemplateSession / TemplateHubUI are Studio UI services.
 bool dispatchTemplateIpc(const std::string& /*method*/,
                          const nlohmann::json& /*params*/,
                          const RtIpcTemplateEnqueue& /*enqueue*/,
                          nlohmann::json& /*out_result*/) {
+    return false;
+}
+
+// vegetation.* : the plant generator writes library assets, a Studio authoring step.
+bool dispatchVegetationIpc(const std::string& /*method*/,
+                           const nlohmann::json& /*params*/,
+                           const RtIpcVegetationEnqueue& /*enqueue*/,
+                           nlohmann::json& /*output*/) {
     return false;
 }

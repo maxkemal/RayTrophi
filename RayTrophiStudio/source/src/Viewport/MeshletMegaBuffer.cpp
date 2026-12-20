@@ -2,9 +2,11 @@
 #include "Viewport/ViewportPipelineCache.h"
 
 #include "Backend/VulkanBackend.h"
+#include "RayFusionShadowQueue.h"
 #include "globals.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -84,6 +86,9 @@ struct MeshletMegaBuffer::Impl {
         uint32_t meshletOffset = 0;
         uint32_t meshletCount = 0;
         uint64_t lastUsedFrame = 0;
+        uint64_t generation = 0;
+        uint64_t content = 0;
+        float transform[16]{};
         bool active = true;
     };
 
@@ -136,6 +141,55 @@ struct MeshletMegaBuffer::Impl {
 
     std::vector<ResidentEntry> entries;
     std::unordered_map<std::string, size_t> keyToEntry;
+
+    bool uploadPage(const MeshletBuilder::DagOutput& dag,
+                    const std::vector<uint32_t>& indices, uint32_t vOff, uint32_t iOff) {
+        const uint64_t vertices = dag.positions.size() / 3;
+        ShadowTransfer batch{device->getDevice()};
+        if (!batch.begin(0, device->getComputeQueueFamily())) {
+            return false;
+        }
+        const auto cmd = batch.cmds[0];
+        const auto write = [&](VkBuffer buffer, uint64_t offset, const auto& stream,
+                               uint64_t bytes) {
+            if (stream.empty()) {
+                vkCmdFillBuffer(cmd, buffer, offset, bytes, 0);
+                return;
+            }
+            const auto* data = reinterpret_cast<const unsigned char*>(stream.data());
+            for (uint64_t pos = 0; pos < bytes; pos += 65536) {
+                const auto size = (std::min<uint64_t>)(65536, bytes - pos);
+                vkCmdUpdateBuffer(cmd, buffer, offset + pos, size, data + pos);
+            }
+        };
+        write(vertexBuf.buffer, 12ull * vOff, dag.positions, 12 * vertices);
+        write(normalBuf.buffer, 12ull * vOff, dag.normals, 12 * vertices);
+        write(uvBuf.buffer, 8ull * vOff, dag.uvs, 8 * vertices);
+        write(matIdBuf.buffer, 4ull * vOff, dag.matIds, 4 * vertices);
+        write(indexBuf.buffer, 4ull * iOff, indices, 4ull * indices.size());
+        VkMemoryBarrier barrier{};
+        barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                             1, &barrier, 0, nullptr, 0, nullptr);
+        VkFenceCreateInfo fence{};
+        fence.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        if (vkEndCommandBuffer(cmd) != VK_SUCCESS ||
+            vkCreateFence(batch.device, &fence, nullptr, &batch.done) != VK_SUCCESS) {
+            return false;
+        }
+        VkSubmitInfo submit{};
+        submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        submit.commandBufferCount = 1;
+        submit.pCommandBuffers = &cmd;
+        const auto queue = device->getComputeQueue();
+        if (vkQueueSubmit(queue, 1, &submit, batch.done) != VK_SUCCESS) {
+            return false;
+        }
+        return VulkanRT::waitFenceBounded(batch.device, batch.done, "meshlet page") == VK_SUCCESS;
+    }
 
     void destroyBuffers() {
         if (!device) return;
@@ -235,7 +289,8 @@ bool MeshletMegaBuffer::ensure(VulkanRT::VulkanDevice& device,
     impl_->globalsBuf  = makeBuf(sizeof(MeshletCullGlobalsGPU), U::STORAGE, M::CPU_TO_GPU);
     impl_->instanceMatrixBuf = makeBuf(uint64_t(kMaxResidentMeshes) * 64ull, U::VERTEX | U::STORAGE, M::CPU_TO_GPU);
 
-    if (!impl_->vertexBuf.buffer || !impl_->indexBuf.buffer || !impl_->meshletBuf.buffer ||
+    if (!impl_->normalBuf.buffer || !impl_->uvBuf.buffer || !impl_->matIdBuf.buffer ||
+        !impl_->vertexBuf.buffer || !impl_->indexBuf.buffer || !impl_->meshletBuf.buffer ||
         !impl_->cmdBuf.buffer || !impl_->visCmdBuf.buffer || !impl_->counterBuf.buffer ||
         !impl_->readbackBuf.buffer || !impl_->globalsBuf.buffer || !impl_->instanceMatrixBuf.buffer) {
         impl_->destroyBuffers();
@@ -361,6 +416,28 @@ bool MeshletMegaBuffer::hasMesh(const std::string& meshKey) const {
     return it != impl_->keyToEntry.end() && impl_->entries[it->second].active;
 }
 
+uint64_t MeshletMegaBuffer::pageGeneration(const std::string& rasterKey) const {
+    const auto lookup = [&](const std::string& key) -> uint64_t {
+        const auto it = impl_->keyToEntry.find(key);
+        if (it == impl_->keyToEntry.end()) {
+            return 0;
+        }
+        const auto& entry = impl_->entries[it->second];
+        return entry.active ? entry.generation : 0;
+    };
+    if (const auto exact = lookup(rasterKey)) {
+        return exact;
+    }
+    constexpr char prefix[] = "[Raster-Solo]-";
+    const auto key = rasterKey.rfind(prefix, 0) == 0
+        ? rasterKey.substr(sizeof(prefix) - 1) : rasterKey;
+    if (const auto candidate = lookup(key)) {
+        return candidate;
+    }
+    const auto pos = key.find("#mesh=");
+    return pos == std::string::npos ? 0 : lookup(key.substr(0, pos));
+}
+
 void MeshletMegaBuffer::setLiveDrawEnabled(bool enabled) {
     impl_->liveDrawEnabled = enabled;
     if (!enabled) {
@@ -395,10 +472,11 @@ bool MeshletMegaBuffer::uploadDag(const std::string& meshKey,
     if (!impl_->device || !impl_->vertexBuf.buffer || dag.meshlets.empty() || dag.positions.empty()) {
         return false;
     }
-    auto existingIt = impl_->keyToEntry.find(meshKey);
-    if (existingIt != impl_->keyToEntry.end() && impl_->entries[existingIt->second].active) {
-        impl_->entries[existingIt->second].lastUsedFrame = frameIndex;
-        return true;
+    if (!worldMatrix16 || dag.positions.size() % 3 ||
+        dag.positions.size() / 3 > impl_->maxVertices ||
+        dag.meshlets.size() > impl_->maxMeshlets ||
+        dag.localTriangleIndices.size() > impl_->maxIndices) {
+        return false;
     }
 
     const uint32_t vCount = static_cast<uint32_t>(dag.positions.size() / 3u);
@@ -406,33 +484,87 @@ bool MeshletMegaBuffer::uploadDag(const std::string& meshKey,
     std::vector<uint32_t> expandedIndices;
     expandedIndices.reserve(dag.localTriangleIndices.size());
     for (const auto& md : dag.meshlets) {
+        if (md.groupAnchor >= mCount || !md.triangleCount ||
+            uint64_t(md.triangleOffset) + 3ull * md.triangleCount > dag.localTriangleIndices.size() ||
+            uint64_t(md.vertexOffset) + md.vertexCount > dag.uniqueVertexIndices.size() ||
+            expandedIndices.size() + 3ull * md.triangleCount > impl_->maxIndices) {
+            return false;
+        }
         for (uint32_t t = 0; t < md.triangleCount * 3u; ++t) {
             const uint8_t localV = dag.localTriangleIndices[md.triangleOffset + t];
+            if (localV >= md.vertexCount || dag.uniqueVertexIndices[md.vertexOffset + localV] >= vCount) {
+                return false;
+            }
             expandedIndices.push_back(dag.uniqueVertexIndices[md.vertexOffset + localV]);
         }
     }
     const uint32_t iCount = static_cast<uint32_t>(expandedIndices.size());
 
-    // LRU reset if pool capacity is exceeded (simple ring/reset when full).
-    if (impl_->usedVertices + vCount > impl_->maxVertices ||
+    if ((!dag.normals.empty() && dag.normals.size() != dag.positions.size()) ||
+        (!dag.uvs.empty() && dag.uvs.size() != 2ull * vCount) ||
+        (!dag.matIds.empty() && dag.matIds.size() != vCount)) {
+        return false;
+    }
+    uint64_t content = 1469598103934665603ull;
+    const auto mix = [&](const void* ptr, size_t bytes) {
+        const auto* data = static_cast<const unsigned char*>(ptr);
+        content = (content ^ bytes) * 1099511628211ull;
+        for (size_t i = 0; i < bytes; ++i) {
+            content = (content ^ data[i]) * 1099511628211ull;
+        }
+    };
+    mix(dag.positions.data(), dag.positions.size() * sizeof(float));
+    mix(dag.normals.data(), dag.normals.size() * sizeof(float));
+    mix(dag.uvs.data(), dag.uvs.size() * sizeof(float));
+    mix(dag.matIds.data(), dag.matIds.size() * sizeof(uint32_t));
+    mix(expandedIndices.data(), expandedIndices.size() * sizeof(uint32_t));
+    mix(dag.meshlets.data(), dag.meshlets.size() * sizeof(MeshletBuilder::MeshletDesc));
+    const auto found = impl_->keyToEntry.find(meshKey);
+    const bool replacing = found != impl_->keyToEntry.end();
+    const auto slot = replacing ? found->second : impl_->entries.size();
+    auto* old = replacing ? &impl_->entries[slot] : nullptr;
+    const bool reuse = old && old->vertexCount == vCount && old->indexCount == iCount &&
+                       old->meshletCount == mCount;
+    const bool same = reuse && old->content == content;
+    if (same && std::memcmp(old->transform, worldMatrix16, sizeof(old->transform)) == 0) {
+        old->lastUsedFrame = frameIndex;
+        return true;
+    }
+    const bool reset = !reuse && (impl_->usedVertices + vCount > impl_->maxVertices ||
         impl_->usedIndices + iCount > impl_->maxIndices ||
         impl_->usedMeshlets + mCount > impl_->maxMeshlets ||
-        impl_->entries.size() >= kMaxResidentMeshes) {
-        if (vCount > impl_->maxVertices || iCount > impl_->maxIndices || mCount > impl_->maxMeshlets) {
+        slot >= kMaxResidentMeshes);
+    const uint32_t vOff = reuse ? old->vertexOffset : reset ? 0 : impl_->usedVertices;
+    const uint32_t iOff = reuse ? old->indexOffset : reset ? 0 : impl_->usedIndices;
+    const uint32_t mOff = reuse ? old->meshletOffset : reset ? 0 : impl_->usedMeshlets;
+    const uint32_t instanceSlot = reset ? 0 : uint32_t(slot);
+
+    // Complete previous readers before overwriting mapped metadata or reusing
+    // the ring. No entry changes until the checked upload has completed.
+    auto& device = *impl_->device;
+    if (old || reset) {
+        ShadowTransfer readers{device.getDevice()};
+        VkFenceCreateInfo fence{};
+        fence.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        if (vkCreateFence(readers.device, &fence, nullptr, &readers.done) != VK_SUCCESS ||
+            vkQueueSubmit(device.getComputeQueue(), 0, nullptr, readers.done) != VK_SUCCESS ||
+            VulkanRT::waitFenceBounded(readers.device, readers.done, "meshlet readers") != VK_SUCCESS) {
             return false;
         }
-        impl_->lruEvictions += impl_->entries.size();
-        impl_->entries.clear();
-        impl_->keyToEntry.clear();
-        impl_->usedVertices = 0;
-        impl_->usedIndices = 0;
-        impl_->usedMeshlets = 0;
     }
-
-    const uint32_t vOff = impl_->usedVertices;
-    const uint32_t iOff = impl_->usedIndices;
-    const uint32_t mOff = impl_->usedMeshlets;
-    const uint32_t instanceSlot = static_cast<uint32_t>(impl_->entries.size());
+    if (!same && !impl_->uploadPage(dag, expandedIndices, vOff, iOff)) {
+        return false;
+    }
+    if (reset) {
+        impl_->lruEvictions += impl_->entries.size();
+        clearResident();
+        old = nullptr;
+    } else if (old && !reuse) {
+        auto* descriptors = static_cast<MeshletGpuDesc*>(impl_->meshletMapped);
+        for (uint32_t j = 0; j < old->meshletCount; ++j) {
+            descriptors[old->meshletOffset + j].flags = 0;
+        }
+    }
 
     // Store per-mesh world matrix for Material Preview vertex input bindings 3 & 5.
     if (impl_->instanceMatrixMapped && instanceSlot < kMaxResidentMeshes) {
@@ -446,23 +578,6 @@ bool MeshletMegaBuffer::uploadDag(const std::string& meshKey,
         std::memcpy(static_cast<float*>(impl_->instanceMatrixMapped) + size_t(instanceSlot) * 16u,
                     mat, sizeof(mat));
     }
-
-    impl_->device->uploadBuffer(impl_->vertexBuf, dag.positions.data(),
-                                dag.positions.size() * sizeof(float), uint64_t(vOff) * 12ull);
-    if (dag.normals.size() == size_t(vCount) * 3u) {
-        impl_->device->uploadBuffer(impl_->normalBuf, dag.normals.data(),
-                                    dag.normals.size() * sizeof(float), uint64_t(vOff) * 12ull);
-    }
-    if (dag.uvs.size() == size_t(vCount) * 2u) {
-        impl_->device->uploadBuffer(impl_->uvBuf, dag.uvs.data(),
-                                    dag.uvs.size() * sizeof(float), uint64_t(vOff) * 8ull);
-    }
-    if (dag.matIds.size() == vCount) {
-        impl_->device->uploadBuffer(impl_->matIdBuf, dag.matIds.data(),
-                                    dag.matIds.size() * sizeof(uint32_t), uint64_t(vOff) * 4ull);
-    }
-    impl_->device->uploadBuffer(impl_->indexBuf, expandedIndices.data(),
-                                expandedIndices.size() * sizeof(uint32_t), uint64_t(iOff) * 4ull);
 
     auto* dstDescs = static_cast<MeshletGpuDesc*>(impl_->meshletMapped) + mOff;
     const float scale = maxAxisScale(worldMatrix16);
@@ -484,10 +599,27 @@ bool MeshletMegaBuffer::uploadDag(const std::string& meshKey,
         gd.lodLevel = md.lodLevel;
         gd.error = md.error * scale;
         gd.parentError = md.parentError < 1e20f ? (md.parentError * scale) : 1.0e30f;
-        gd.flags = 1u;
+        // Bit zero is residency. Upper bits reference the common LOD sphere.
+        gd.flags = 1u | ((mOff + md.groupAnchor + 1u) << 1u);
         gd.reserved = instanceSlot;
         dstDescs[i] = gd;
         curIdx += gd.indexCount;
+    }
+
+    // Reuse one leaf's sphere as the group bound. Only that leaf has looser
+    // frustum/Hi-Z tests. The other meshlets keep their own tight bounds.
+    for (uint32_t i = 0; i < mCount; ++i) {
+        const auto anchor = dag.meshlets[i].groupAnchor;
+        if (anchor == i) {
+            continue;
+        }
+        auto& group = dstDescs[anchor];
+        const auto& member = dstDescs[i];
+        const float dx = member.boundSphere[0] - group.boundSphere[0];
+        const float dy = member.boundSphere[1] - group.boundSphere[1];
+        const float dz = member.boundSphere[2] - group.boundSphere[2];
+        const float extent = std::sqrt(dx * dx + dy * dy + dz * dz) + member.boundSphere[3];
+        group.boundSphere[3] = (std::max)(group.boundSphere[3], extent);
     }
 
     Impl::ResidentEntry entry;
@@ -499,12 +631,21 @@ bool MeshletMegaBuffer::uploadDag(const std::string& meshKey,
     entry.meshletOffset = mOff;
     entry.meshletCount = mCount;
     entry.lastUsedFrame = frameIndex;
-    impl_->keyToEntry[meshKey] = impl_->entries.size();
-    impl_->entries.push_back(std::move(entry));
-
-    impl_->usedVertices += vCount;
-    impl_->usedIndices += iCount;
-    impl_->usedMeshlets += mCount;
+    static std::atomic<uint64_t> serial{0};
+    entry.content = content;
+    std::memcpy(entry.transform, worldMatrix16, sizeof(entry.transform));
+    entry.generation = same ? old->generation : ++serial;
+    if (old) {
+        *old = std::move(entry);
+    } else {
+        impl_->keyToEntry[meshKey] = impl_->entries.size();
+        impl_->entries.push_back(std::move(entry));
+    }
+    if (!reuse) {
+        impl_->usedVertices += vCount;
+        impl_->usedIndices += iCount;
+        impl_->usedMeshlets += mCount;
+    }
     return true;
 }
 

@@ -11,6 +11,7 @@
 #include "InstanceManager.h"
 #include "ProjectManager.h"
 #include "Viewport/ScatterLod.h"
+#include "Viewport/ScatterLodSource.h"
 #include "Api/RtApiScatter.h"
 #include "Api/RtApiRender.h"
 
@@ -21,7 +22,7 @@ namespace rtapi {
 namespace {
 
 bool isFoliage(const InstanceGroup& g) {
-    return !g.transient && g.wind_settings.enabled;
+    return ScatterLod::foliageSource(g);
 }
 
 } // namespace

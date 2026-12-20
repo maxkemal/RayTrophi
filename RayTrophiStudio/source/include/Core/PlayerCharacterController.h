@@ -159,6 +159,13 @@ struct GamepadLookConfig {
     bool invert_y = false;
 };
 
+struct ScatterContacts;
+struct ScatterContactRule {
+    std::string group, source;
+    float radius = 0.f, height = 0.f;
+    bool solid = false;
+};
+
 struct CharacterControllerConfig {
     bool enabled = false;
     CharacterView view = CharacterView::ThirdPerson;
@@ -218,11 +225,13 @@ struct CharacterControllerConfig {
     ColliderMode collider_mode = ColliderMode::List;
     std::vector<std::string> colliders;          // include list
     std::vector<std::string> collider_exclude;
+    std::vector<ScatterContactRule> scatter_contacts;
     bool colliders_object_form = false;          // loaded/edited as an object, not a bare array
 };
 
 // Throws std::invalid_argument on a wrong type, range or a removed key; never lets a
 // json type_error escape (JSON exceptions abort the process in this build).
+void validateScatterContacts(const CharacterControllerConfig& config);
 CharacterControllerConfig parseCharacterControllerConfig(const nlohmann::json& value);
 nlohmann::json characterControllerConfigJson(const CharacterControllerConfig& config);
 
@@ -386,6 +395,7 @@ private:
     // at prepare(): distinct names in scene order. Reported in the status.
     size_t ghost_mesh_count_ = 0;
     std::vector<std::string> ghost_mesh_sample_;     // first 8
+    std::unique_ptr<ScatterContacts> scatter_contacts_;
     std::vector<uint32_t> owned_collider_bodies_;
     std::vector<std::pair<uint32_t, std::string>> owned_collider_names_;   // body -> object
     uint32_t character_handle_ = 0xffffffffu;   // JoltCharacterHandle (kInvalidCharacter)

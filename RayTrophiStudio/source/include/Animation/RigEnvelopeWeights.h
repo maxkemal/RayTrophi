@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-class SceneData;
+struct SceneData;
 class TriangleMesh;
 namespace DNA {
 class GeometryDetail;

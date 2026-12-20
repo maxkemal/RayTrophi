@@ -73,6 +73,9 @@ public:
                    uint64_t frameIndex);
 
     bool hasMesh(const std::string& meshKey) const;
+    // Zero means raster-only. The token survives unrelated uploads and
+    // changes on replacement even when the same pool offsets are recycled.
+    uint64_t pageGeneration(const std::string& rasterKey) const;
 
     void setLiveDrawEnabled(bool enabled);
     bool isLiveDrawEnabled() const;

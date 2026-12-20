@@ -363,7 +363,7 @@ public:
     
     // Targeted BLAS Update for Terrain Sculpting (Avoids full scene rebuild)
     void updateMeshBLASFromTriangles(const std::string& node_name, const std::vector<std::shared_ptr<Triangle>>& triangles);
-    void updateTerrainBLASPartial(const std::string& node_name, class TerrainObject* terrain);
+    void updateTerrainBLASPartial(const std::string& node_name, struct TerrainObject* terrain);
 
     // Update material binding for a specific mesh node (Fast Path)
     void updateMeshMaterialBinding(const std::string& node_name, int old_mat_id, int new_mat_id);

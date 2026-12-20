@@ -7,14 +7,17 @@
     ],
     "TransientVfx": [
       "transient_vfx.spv",
+      "vfx_bloom.spv",
       "transient_vfx_detail.spv",
+      "transient_vfx_points.spv",
       "transient_vfx_detail_frag.spv",
       "transient_vfx_field.spv",
       "transient_vfx_bake.spv",
       "transient_vfx_frag.spv",
       "transient_vfx_nodepth.spv",
       "transient_vfx_atlas.spv",
-      "transient_vfx_atlas_nodepth.spv"
+      "transient_vfx_atlas_nodepth.spv",
+      "transient_vfx_cache.spv"
     ],
     "BalloonPaint": [
       "particle_viewport_frag.spv",
@@ -42,6 +45,7 @@
       "material_preview_shadow_frag.spv",
       "material_preview_shadow_opaque.spv",
       "raster_cull.spv",
+      "raster_cull_regions.spv",
       "hiz_build.spv",
       "meshlet_cull.spv",
       "meshlet_vis.spv",
@@ -52,6 +56,15 @@
       "stylize_post.spv",
       "raster_taa.spv",
       "reflection_trace.spv",
+      "material_preview_frag_pages64.spv",
+      "material_preview_sphere_frag_pages64.spv",
+      "material_preview_covered_pages64.spv",
+      "material_preview_shadow_frag_pages64.spv",
+      "material_preview_sdf_surface_pages64.spv",
+      "screen_gi_trace_pages64.spv",
+      "reflection_trace_pages64.spv",
+      "rayfusion_rt_shadow_pages64.spv",
+      "rayfusion_probe_trace_beta_pages64.spv",
       "reflection_filter.spv"
     ],
     "HardwareRT": [

@@ -38,7 +38,7 @@ bool Renderer::isCudaAvailable() {
         testDevice.commit();
         return true; // CUDA destekleniyor
     }
-    catch (const std::exception& e) {
+    catch (const std::exception&) {
         return false; // CUDA desteklenmiyor
     }
 }

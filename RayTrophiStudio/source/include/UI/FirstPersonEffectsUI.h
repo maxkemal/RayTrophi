@@ -66,7 +66,7 @@ inline void drawFirstPersonEffects(AppRuntime::FirstPersonViewConfig& config,
             vm.flash_object.clear();
         }
         UI::Authoring::floatRow("fp_flash_duration", "Discharge duration", &vm.flash_duration_s,
-                                .005f, .02f, .3f, "%.3f", {.unit = "s"});
+                                .005f, 0.f, .3f, "%.3f", {.unit = "s"});
     }
 }
 

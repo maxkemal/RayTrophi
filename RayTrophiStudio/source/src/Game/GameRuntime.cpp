@@ -1,6 +1,7 @@
 #include "Game/GameRuntime.h"
 #include "CameraSpot.h"
 #include "FootstepMix.h"
+#include "PlayerBreathing.h"
 #include "../Physics/Jolt/JoltWorld.h"
 #include "Camera.h"
 #include "Atmosphere/OutdoorDaylight.h"
@@ -18,6 +19,7 @@
 #include "Game/GameSession.h"
 #include "Game/GameSimBridge.h"
 #include "Game/GameStateMachine.h"
+#include "Game/HudBriefing.h"
 #include "Game/HudCanvas.h"
 #include "Game/InputMap.h"
 #include "Game/InteractionTargetScorer.h"
@@ -48,6 +50,7 @@ namespace Game {
 namespace {
 double metric_sample_time = 0.0;
 double runtime_clock_s = 0.0;
+PlayerBreathing breathing;
 // Module-reported game metrics (see ModuleHooks::sample_metrics); mirrored into
 // Game::blackboard() under scope "scene" and consumed by Session::tick.
 std::map<std::string, double, std::less<>> metrics;
@@ -476,6 +479,7 @@ PlaytestState &playtest() {
 }
 
 void resetRuntime() {
+    breathing = {};
     FootstepMix::lastStep.clear();
   PhysicalAnimation::clear();
   resetNpcPerception();
@@ -500,6 +504,7 @@ void resetRuntime() {
   components().clear();
   rulesV2().clear();
   hudCanvas().clear();
+  hudBriefing().clear();
   simBridge().reset();
   releasePhysicsEventTap();
   Input::bodyPoses().clear();
@@ -1155,6 +1160,9 @@ bool runtimeCommand(SceneData &scene, const std::string &operation,
   if (!session().command(operation, config, output, error)) {
     return false;
   }
+  if (operation == "status") {
+    output["breathing"] = breathing.status();
+  }
   if (operation == "configure") {
     contact_targets = std::move(targets);
     metric_sample_time = contact_time = 0.0;
@@ -1215,10 +1223,14 @@ void tickRuntime(SceneData &scene, double dt) {
                       v2_emitted);
     simBridge().tick(scene, clamped_dt, runtime_clock_s, player_feet,
                      v2_emitted);
+    breathing.tick(scene.camera.get(), player_feet, clamped_dt, runtime_clock_s, v2_emitted);
     pumpPhysicsEvents(scene, runtime_clock_s, v2_emitted);
     script().tick(clamped_dt, runtime_clock_s, v2_emitted);
   }
   hudCanvas().tick(clamped_dt);
+  if (!hudCanvas().menuBlocksGameplay()) {
+    hudBriefing().tick(scene, clamped_dt);
+  }
   for (auto &ev : v2_emitted) {
     postEvent(std::move(ev));
   }

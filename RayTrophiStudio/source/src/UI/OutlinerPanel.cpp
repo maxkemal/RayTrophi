@@ -1,4 +1,5 @@
 #include "UI/OutlinerPanel.h"
+#include "VfxActorUI.h"
 
 #include "Api/RtApiCore.h"
 #include "Api/RtApiScene.h"
@@ -977,6 +978,9 @@ void draw() {
 
         if (worldOpen) {
             drawGameModeNode(t, error);
+            if (filterMode == static_cast<int>(FilterMode::All)) {
+                VfxActorUI::outliner(searchFilter);
+            }
 
             if (showMeshes) {
                 int visibleRootMeshes = 0;

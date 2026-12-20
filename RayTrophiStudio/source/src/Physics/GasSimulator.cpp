@@ -28,9 +28,16 @@
 #endif
 
 
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4251 4275)
+#endif
 #include <openvdb/openvdb.h>
 #include <openvdb/io/File.h>
 #include <openvdb/tools/Interpolation.h>
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 namespace FluidSim {
 
@@ -479,7 +486,11 @@ void GasSimulator::applyEmitters(float dt) {
         int j_end = std::min(grid.ny - 1, (int)std::ceil((max_pos.y - grid.origin.y) / grid.voxel_size));
         int k_end = std::min(grid.nz - 1, (int)std::ceil((max_pos.z - grid.origin.z) / grid.voxel_size));
 
+#if defined(_MSC_VER) && !defined(__clang__)
+        #pragma omp parallel for
+#else
         #pragma omp parallel for collapse(2)
+#endif
         for (int k = k_start; k <= k_end; ++k) {
             for (int j = j_start; j <= j_end; ++j) {
                 for (int i = i_start; i <= i_end; ++i) {
@@ -602,7 +613,11 @@ void GasSimulator::applyBuoyancy(float dt) {
     // Buoyancy: hot smoke rises, dense smoke sinks
     // FIX: Iterate over Y-faces (velocity components) directly to avoid data races
     // when multiple cells update the same face.
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 1; j < grid.ny; ++j) { // Faces between cells
             for (int i = 0; i < grid.nx; ++i) {
@@ -628,7 +643,11 @@ void GasSimulator::applyVorticity(float dt) {
         persistent_vorticity.assign(grid.getCellCount(), Vec3(0, 0, 0));
     }
     
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 1; k < grid.nz - 1; ++k) {
         for (int j = 1; j < grid.ny - 1; ++j) {
             for (int i = 1; i < grid.nx - 1; ++i) {
@@ -647,7 +666,11 @@ void GasSimulator::applyVorticity(float dt) {
     }
     
     // Compute gradient of vorticity magnitude and apply confinement force
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 2; k < grid.nz - 2; ++k) {
         for (int j = 2; j < grid.ny - 2; ++j) {
             for (int i = 2; i < grid.nx - 2; ++i) {
@@ -742,7 +765,11 @@ void GasSimulator::applyCurlNoiseTurbulence(float dt) {
     
     // Apply curl noise to velocity field
     // This adds divergence-free swirling motion that looks natural
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 1; k < grid.nz - 1; ++k) {
         for (int j = 1; j < grid.ny - 1; ++j) {
             for (int i = 1; i < grid.nx - 1; ++i) {
@@ -963,7 +990,11 @@ void GasSimulator::advectVelocity(float dt) {
     }
     
     // Advect X-velocity
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i <= grid.nx; ++i) {
@@ -988,7 +1019,11 @@ void GasSimulator::advectVelocity(float dt) {
     }
     
     // Advect Y-velocity
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j <= grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1009,7 +1044,11 @@ void GasSimulator::advectVelocity(float dt) {
     }
     
     // Advect Z-velocity
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k <= grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1037,7 +1076,11 @@ void GasSimulator::advectVelocity(float dt) {
     grid_temp.vel_y = vel_y_forward;
     grid_temp.vel_z = vel_z_forward;
 
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i <= grid.nx; ++i) {
@@ -1051,7 +1094,11 @@ void GasSimulator::advectVelocity(float dt) {
         }
     }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j <= grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1065,7 +1112,11 @@ void GasSimulator::advectVelocity(float dt) {
         }
     }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k <= grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1119,7 +1170,11 @@ void GasSimulator::advectVelocity(float dt) {
     grid_temp.vel_y = vel_y_forward;
     grid_temp.vel_z = vel_z_forward;
 
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i <= grid.nx; ++i) {
@@ -1133,7 +1188,11 @@ void GasSimulator::advectVelocity(float dt) {
         }
     }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j <= grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1147,7 +1206,11 @@ void GasSimulator::advectVelocity(float dt) {
         }
     }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k <= grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1193,7 +1256,11 @@ void GasSimulator::advectScalars(float dt) {
         interaction_backward.resize(grid.interaction.size(), 0.0f);
     }
     
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1233,7 +1300,11 @@ void GasSimulator::advectScalars(float dt) {
     grid_temp.fuel = fuel_forward;
     grid_temp.interaction = interaction_forward;
 
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1275,7 +1346,11 @@ void GasSimulator::advectScalars(float dt) {
     grid_temp.fuel = fuel_forward;
     grid_temp.interaction = interaction_forward;
 
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1307,7 +1382,11 @@ void GasSimulator::solvePressure() {
     std::fill(grid.pressure.begin(), grid.pressure.end(), 0.0f);
 
     // Compute divergence of the velocity field
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1330,7 +1409,11 @@ void GasSimulator::solvePressure() {
     // Red-Black Gauss-Seidel / SOR for thread-safe parallel convergence
     for (int iter = 0; iter < settings.pressure_iterations; ++iter) {
         // Red cells update
+#if defined(_MSC_VER) && !defined(__clang__)
+        #pragma omp parallel for
+#else
         #pragma omp parallel for collapse(2)
+#endif
         for (int k = 0; k < grid.nz; ++k) {
             for (int j = 0; j < grid.ny; ++j) {
                 for (int i = 0; i < grid.nx; ++i) {
@@ -1355,7 +1438,11 @@ void GasSimulator::solvePressure() {
         }
         
         // Black cells update
+#if defined(_MSC_VER) && !defined(__clang__)
+        #pragma omp parallel for
+#else
         #pragma omp parallel for collapse(2)
+#endif
         for (int k = 0; k < grid.nz; ++k) {
             for (int j = 0; j < grid.ny; ++j) {
                 for (int i = 0; i < grid.nx; ++i) {
@@ -1387,7 +1474,11 @@ void GasSimulator::project() {
     // OPEN BOUNDARIES (Outflow): Include boundaries in the update.
     // We assume pressure outside the domain is 0.0f.
     
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i <= grid.nx; ++i) {
@@ -1398,7 +1489,11 @@ void GasSimulator::project() {
         }
     }
     
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k < grid.nz; ++k) {
         for (int j = 0; j <= grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {
@@ -1409,7 +1504,11 @@ void GasSimulator::project() {
         }
     }
     
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for
+#else
     #pragma omp parallel for collapse(2)
+#endif
     for (int k = 0; k <= grid.nz; ++k) {
         for (int j = 0; j < grid.ny; ++j) {
             for (int i = 0; i < grid.nx; ++i) {

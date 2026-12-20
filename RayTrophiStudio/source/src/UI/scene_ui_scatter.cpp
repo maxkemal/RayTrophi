@@ -7,6 +7,7 @@
 
 #include "scene_ui.h"
 #include "InstanceManager.h"
+#include "Vegetation/VegetationScatter.h"
 #include "InstanceGroup.h"
 #include "renderer.h"
 #include "OptixWrapper.h"
@@ -283,6 +284,7 @@ void SceneUI::drawScatterBrushPanel(UIContext& ctx) {
                     // triangle per material.
                     ScatterSource source = gatherScatterSource(ctx, name);
                     if (source.sourceTriangleCount() > 0) {
+                        Vegetation::linkSource(source);
                         active_group->sources.push_back(std::move(source));
                     }
                     ImGui::CloseCurrentPopup();
@@ -351,6 +353,7 @@ void SceneUI::drawScatterBrushPanel(UIContext& ctx) {
                 ScatterSource source = gatherScatterSource(ctx, node_name);
 
                 if (source.sourceTriangleCount() > 0) {
+                    Vegetation::linkSource(source);
                     active_group->sources.push_back(std::move(source));
                     SCENE_LOG_INFO("[Scatter] Added " + node_name + " to layer " + active_group->name);
                 }
@@ -401,6 +404,7 @@ void SceneUI::drawScatterBrushPanel(UIContext& ctx) {
                     ImGui::TableSetColumnIndex(0);
                     ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, ImGui::GetColorU32(ImGuiCol_FrameBg));
                     // Checkbox to enable per-source editing (or just show them if global is off)
+                    VegetationUI::sourceActions(active_group->id, static_cast<int>(i), src);
                     if (active_group->brush_settings.use_global_settings) {
                         ImGui::TextDisabled("Global settings override active.");
                     } else {
@@ -807,6 +811,7 @@ void SceneUI::syncInstancesToScene(UIContext& ctx, InstanceGroup& group, bool cl
              }
              Vec3 mesh_center = (mesh_bbox_min + mesh_bbox_max) * 0.5f;
              mesh_center.y = mesh_bbox_min.y; // Pivot at Bottom-Center
+             if (source.asset_origin) mesh_center = Vec3(0.0f);
              source.mesh_center = mesh_center;
 
              // Create Centered Copies
@@ -1156,7 +1161,7 @@ void SceneUI::handleTerrainFoliageBrush(UIContext& ctx) {
 
     if (did_hit && ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         static float last_paint_time = 0.0f;
-        float current_time = ImGui::GetTime();
+        float current_time = static_cast<float>(ImGui::GetTime());
         if (current_time - last_paint_time < 0.1f) return; // Faster throttle for foliage
         last_paint_time = current_time;
         
@@ -1326,7 +1331,7 @@ void SceneUI::handleScatterBrush(UIContext& ctx) {
 
     if (did_hit && ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         static float last_paint_time = 0.0f;
-        float current_time = ImGui::GetTime();
+        float current_time = static_cast<float>(ImGui::GetTime());
         
         // Start Stroke if not started
         if (scatter_brush.pending_group_id == -1) {

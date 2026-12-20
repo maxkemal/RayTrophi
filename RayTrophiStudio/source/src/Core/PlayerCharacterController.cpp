@@ -16,6 +16,8 @@
 #include "Game/InputRecorder.h"
 #include "RigidBodySystem.h"
 #include "TerrainManager.h"
+#include "InstanceManager.h"
+#include <unordered_map>
 #include "Transform.h"
 #include "TriangleMesh.h"
 #include "scene_data.h"
@@ -245,7 +247,7 @@ FirstPersonViewConfig parseFirstPersonView(const json& value, float capsule_heig
         }
         m.depth_scale = scalar(vm, "depth_scale", m.depth_scale, .01f, 1.f);
         m.flash_object = text(vm, "flash_object");
-        m.flash_duration_s = scalar(vm, "flash_duration_s", m.flash_duration_s, .02f, .3f);
+        m.flash_duration_s = scalar(vm, "flash_duration_s", m.flash_duration_s, 0.f, .3f);
         m.character = text(vm, "character");
         m.presentation = parseViewModelPresentation(section(vm, "presentation"));
         if (const json& reticle = section(vm, "reticle"); !reticle.is_null()) {
@@ -330,6 +332,10 @@ float stickAxis(float raw, const GamepadLookConfig& pad) {
     return std::copysign(std::pow(std::min(scaled, 1.f), pad.response_exponent), raw);
 }
 } // namespace
+
+} // namespace AppRuntime
+#include "ScatterContact.inl"
+namespace AppRuntime {
 
 CharacterControllerConfig parseCharacterControllerConfig(const json& value) {
     if (!value.is_object()) {
@@ -447,8 +453,8 @@ CharacterControllerConfig parseCharacterControllerConfig(const json& value) {
     if (value.contains("colliders") && value.at("colliders").is_object()) {
         const json& set = value.at("colliders");
         for (auto entry = set.begin(); entry != set.end(); ++entry) {
-            if (entry.key() != "mode" && entry.key() != "include" && entry.key() != "exclude") {
-                invalid("unknown colliders key: " + entry.key() + " (mode, include, exclude)");
+            if (entry.key() != "mode" && entry.key() != "include" && entry.key() != "exclude" && entry.key() != "scatter") {
+                invalid("unknown colliders key: " + entry.key() + " (mode, include, exclude, scatter)");
             }
         }
         if (set.contains("mode")) {
@@ -459,6 +465,7 @@ CharacterControllerConfig parseCharacterControllerConfig(const json& value) {
             }
             c.collider_mode = static_cast<ColliderMode>(found - colliderModeNames.begin());
         }
+        c.scatter_contacts = parseScatterContacts(set);
         c.colliders = names(set, "include");
         c.collider_exclude = names(set, "exclude");
         c.colliders_object_form = true;
@@ -592,12 +599,7 @@ json characterControllerConfigJson(const CharacterControllerConfig& c) {
             {"jump_speed", c.jump_speed}, {"gravity", c.gravity},
             {"max_slope_deg", c.max_slope_deg}, {"step_height", c.step_height},
             {"mass_kg", c.mass_kg}, {"push_strength_n", c.push_strength_n},
-            {"colliders", (c.colliders_object_form || c.collider_mode != ColliderMode::List ||
-                           !c.collider_exclude.empty())
-                              ? json{{"mode", colliderModeNames[static_cast<size_t>(c.collider_mode)]},
-                                     {"include", c.colliders},
-                                     {"exclude", c.collider_exclude}}
-                              : json(c.colliders)},
+            {"colliders", colliderSettings(c)},
             {"spawn", c.has_spawn ? json{c.spawn.x, c.spawn.y, c.spawn.z} : json(nullptr)},
             {"world_center", c.radial ? json{c.world_center.x, c.world_center.y, c.world_center.z}
                                      : json(nullptr)}};
@@ -679,6 +681,7 @@ void PlayerCharacterController::reset() {
             world->removeBody(handle);
         }
     }
+    scatter_contacts_.reset();
     owned_collider_bodies_.clear();
     owned_collider_names_.clear();
     ghost_mesh_count_ = 0;
@@ -966,6 +969,13 @@ bool PlayerCharacterController::prepare(SceneData& scene, Camera& camera) {
         }
         owned_collider_bodies_.push_back(mesh_handle);
         owned_collider_names_.emplace_back(mesh_handle, name);
+    }
+    if (!config_.scatter_contacts.empty()) {
+        scatter_contacts_ = std::make_unique<ScatterContacts>();
+        if (!scatter_contacts_->prepare(config_,*active_world,owned_collider_bodies_,owned_collider_names_)) {
+            reset();
+            return false;
+        }
     }
     if ((!character_.empty() && transforms_.empty()) || owned_collider_bodies_.empty()) {
         reset();
@@ -1310,6 +1320,9 @@ nlohmann::json PlayerCharacterController::virtualInputStatus() const {
         {"suspended", suspended_},
         {"shared_physics_world", using_shared},
         {"owned_colliders", owned_collider_bodies_.size()},
+        {"scatter_unresolved", scatter_contacts_ ? scatter_contacts_->unresolved : 0u},
+        {"scatter_solids", scatter_contacts_ ? scatter_contacts_->solids : 0u},
+        {"scatter_touch_zones", scatter_contacts_ ? scatter_contacts_->zones.size() : 0u},
         {"colliders", {{"mode", colliderModeNames[static_cast<size_t>(config_.collider_mode)]},
                        {"count", owned_collider_names_.size()},
                        {"visible_without_collider", ghost_mesh_count_},
@@ -1725,7 +1738,7 @@ void PlayerCharacterController::fireShot(const Camera& camera) {
     last_fire_ = record;
     ++shots_;
     view_model_anim_.trigger(ViewModelAnimState::Fire);
-    if (view_model_flash_ready_) {
+    if (view_model_flash_ready_ && config_.first_person.view_model.flash_duration_s > 0.f) {
         view_model_flash_remaining_ = config_.first_person.view_model.flash_duration_s;
         ++view_model_flash_pulses_;
     }
@@ -1865,6 +1878,13 @@ bool PlayerCharacterController::stepCharacter(const Vec3& input, float dt) {
         time_since_ground_ += dt;
     }
 
+    if (scatter_contacts_) {
+        scatter_contacts_->update(feet_,next_up,currentCapsuleHeight(),config_.capsule_radius,
+            [&](const std::string& group,bool inside) {
+                postAt(inside ? "character.scatter_enter" : "character.scatter_exit",
+                       playerName(),group,feet_,next_up,inside ? 1.f : 0.f);
+            });
+    }
     reference_forward_ = tangent(reference_forward_, next_up);
     // "Moving" is the realised horizontal displacement, so pushing into a wall does not
     // keep the Walk clip playing.

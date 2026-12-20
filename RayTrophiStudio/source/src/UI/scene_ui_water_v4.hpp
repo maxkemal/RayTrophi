@@ -1,0 +1,475 @@
+#pragma once
+
+// Focused Water V4 authoring panel.
+// All mutations route through rtapi::water* (canonical service shared with
+// Python rt.water.* and IPC water.*). No UI-only business logic lives here.
+
+#include "Api/RtApiWater.h"
+#include "Water/WaterShoreline.h"
+#include "Water/WaterSpectrum.h"
+#include "Water/WaterWorld.h"
+#include "imgui.h"
+#include "json.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <string>
+
+namespace WaterUI {
+
+struct WaterV4PanelState {
+    uint64_t selectedBodyId = 0;
+    std::string lastError;
+    bool hasError = false;
+};
+
+inline void recordResult(WaterV4PanelState& state,
+                         const rtapi::Result& res,
+                         const nlohmann::json& out) {
+    if (res.ok) {
+        state.hasError = false;
+        state.lastError.clear();
+        return;
+    }
+    state.hasError = true;
+    state.lastError = res.error;
+    if (out.is_object() && out.contains("field") && out["field"].is_string()) {
+        state.lastError += " [" + out["field"].get<std::string>() + "]";
+    }
+}
+
+inline bool drawWaterV4Panel(WaterV4PanelState& state) {
+    bool modified = false;
+    Water::WaterWorld& world = Water::WaterWorld::global();
+
+    if (state.hasError) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.40f, 1.0f));
+        ImGui::TextWrapped("Validation: %s", state.lastError.c_str());
+        ImGui::PopStyleColor();
+        if (ImGui::SmallButton("Dismiss")) {
+            state.hasError = false;
+            state.lastError.clear();
+        }
+        ImGui::Separator();
+    }
+
+    // --- Cascade & Time Bar ---
+    const Water::WaterCascadeConfig& cfg = world.cascadeConfig();
+    int tierIdx = static_cast<int>(cfg.qualityTier);
+    const char* tierNames[] = {"Cinematic RT", "Game Raster", "Mobile"};
+    if (ImGui::Combo("Quality Tier", &tierIdx, tierNames, 3)) {
+        const char* tierKeys[] = {"cinematic_rt", "game_raster", "mobile"};
+        nlohmann::json out;
+        const rtapi::Result r = rtapi::waterSetCascade({{"quality_tier", tierKeys[tierIdx]}}, out);
+        recordResult(state, r, out);
+        modified |= r.ok;
+    }
+
+    int slices = cfg.sliceCount;
+    if (ImGui::SliderInt("LOD Slices", &slices, 1, 12)) {
+        nlohmann::json out;
+        const rtapi::Result r = rtapi::waterSetCascade({{"slice_count", slices}}, out);
+        recordResult(state, r, out);
+        modified |= r.ok;
+    }
+
+    int timeModeIdx = static_cast<int>(world.timeMode());
+    const char* timeModes[] = {"Realtime", "Timeline", "Static"};
+    if (ImGui::Combo("Time Mode", &timeModeIdx, timeModes, 3)) {
+        const char* timeKeys[] = {"realtime", "timeline", "static"};
+        nlohmann::json out;
+        const rtapi::Result r = rtapi::waterSetTime({{"time_mode", timeKeys[timeModeIdx]}}, out);
+        recordResult(state, r, out);
+        modified |= r.ok;
+    }
+    int riverCount = 0;
+    int clipCount = 0;
+    for (const Water::WaterBody& b : world.bodies()) {
+        if (b.kind == Water::WaterBodyKind::River) ++riverCount;
+        else if (b.kind == Water::WaterBodyKind::Volume &&
+                 b.volumeMode == Water::WaterVolumeMode::Clip) ++clipCount;
+    }
+    ImGui::TextDisabled("Time: %.2f s  |  Bodies: %zu (River %d, Clip %d)  |  Layout v%llu",
+                        world.timeSeconds(),
+                        world.bodies().size(),
+                        riverCount,
+                        clipCount,
+                        static_cast<unsigned long long>(world.layoutVersion()));
+    ImGui::TextDisabled("Cascade: %d slices  |  Base %.1f m  |  FFT %d px",
+                        cfg.sliceCount,
+                        cfg.baseScaleMeters,
+                        cfg.resolution);
+
+    ImGui::Separator();
+
+    // --- Quick Create Actions ---
+    auto quickCreate = [&](const nlohmann::json& spec) {
+        nlohmann::json out;
+        const rtapi::Result res = rtapi::waterCreate(spec, out);
+        recordResult(state, res, out);
+        if (res.ok && out.contains("body") && out["body"].contains("id")) {
+            state.selectedBodyId = out["body"]["id"].get<uint64_t>();
+            modified = true;
+        }
+    };
+
+    if (ImGui::Button("+ Ocean")) {
+        quickCreate({
+            {"name", "Ocean"}, {"kind", "ocean"}, {"preset", "tropical_ocean"},
+            {"is_infinite", true}, {"elevation", 0.0f}
+        });
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("+ Lake")) {
+        quickCreate({
+            {"name", "Lake"}, {"kind", "lake"}, {"preset", "lake"},
+            {"bounds_min", {-35.0f, -12.0f, -35.0f}},
+            {"bounds_max", {35.0f, 1.0f, 35.0f}},
+            {"elevation", 0.0f}
+        });
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("+ River")) {
+        quickCreate({
+            {"name", "River"}, {"kind", "river"}, {"preset", "river"},
+            {"input_priority", 10},
+            {"river_points", {
+                {{"position", {-25.0f, 2.0f, 0.0f}}, {"width", 8.0f}, {"depth", 2.0f}, {"flow_speed", 2.2f}},
+                {{"position", {25.0f, 0.5f, 0.0f}}, {"width", 10.0f}, {"depth", 2.2f}, {"flow_speed", 2.0f}}
+            }}
+        });
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("+ Clip")) {
+        quickCreate({
+            {"name", "ClipVolume"}, {"kind", "volume"}, {"volume_mode", "clip"},
+            {"bounds_min", {-3.0f, -2.0f, -3.0f}},
+            {"bounds_max", {3.0f, 2.0f, 3.0f}}
+        });
+    }
+
+    ImGui::Separator();
+
+    // --- Body List ---
+    const auto& bodies = world.bodies();
+    if (bodies.empty()) {
+        ImGui::TextDisabled("No Water V4 bodies yet. Add an Ocean, Lake, River, or Clip Volume.");
+        return modified;
+    }
+
+    if (state.selectedBodyId == 0 || !world.findBody(state.selectedBodyId)) {
+        state.selectedBodyId = bodies.front().id;
+    }
+
+    for (const Water::WaterBody& b : bodies) {
+        char label[160];
+        std::snprintf(label, sizeof(label), "%s  [%s]##water_v4_%llu",
+                      b.name.c_str(),
+                      Water::waterBodyKindToString(b.kind),
+                      static_cast<unsigned long long>(b.id));
+        if (ImGui::Selectable(label, state.selectedBodyId == b.id)) {
+            state.selectedBodyId = b.id;
+        }
+    }
+
+    Water::WaterBody* selected = world.findBody(state.selectedBodyId);
+    if (!selected) {
+        return modified;
+    }
+
+    auto applyPatch = [&](const nlohmann::json& patch) {
+        nlohmann::json out;
+        const rtapi::Result r = rtapi::waterUpdate({{"id", selected->id}, {"patch", patch}}, out);
+        recordResult(state, r, out);
+        modified |= r.ok;
+    };
+
+    ImGui::Separator();
+
+    const char* presetLabels[] = {
+        "Custom", "Calm Ocean", "Stormy Ocean", "Tropical Ocean",
+        "Lake", "Pond", "River", "Pool"
+    };
+    const char* presetKeys[] = {
+        "custom", "calm_ocean", "stormy_ocean", "tropical_ocean",
+        "lake", "pond", "river", "pool"
+    };
+    int presetIdx = std::clamp(static_cast<int>(selected->preset), 0, 7);
+    if (ImGui::Combo("Preset", &presetIdx, presetLabels, 8)) {
+        nlohmann::json out;
+        const rtapi::Result r = rtapi::waterSetPreset({
+            {"id", selected->id}, {"preset", presetKeys[presetIdx]}
+        }, out);
+        recordResult(state, r, out);
+        modified |= r.ok;
+    }
+
+    bool bodyEnabled = selected->enabled;
+    if (ImGui::Checkbox("Enabled", &bodyEnabled)) {
+        applyPatch({{"enabled", bodyEnabled}});
+    }
+    ImGui::SameLine();
+    int priority = selected->inputPriority;
+    ImGui::SetNextItemWidth(100.0f);
+    if (ImGui::DragInt("Priority", &priority, 1.0f, -100, 100)) {
+        applyPatch({{"input_priority", priority}});
+    }
+
+    float elev = selected->elevation;
+    if (ImGui::DragFloat("Elevation (m)", &elev, 0.05f, -500.0f, 5000.0f)) {
+        applyPatch({{"elevation", elev}});
+    }
+
+    float depth = selected->defaultDepth;
+    if (ImGui::DragFloat("Default Depth (m)", &depth, 0.25f, 0.1f, 500.0f)) {
+        applyPatch({{"default_depth", depth}});
+    }
+
+    if (ImGui::CollapsingHeader("Bounds & Volume Mask")) {
+        bool isInf = selected->isInfinite;
+        if (ImGui::Checkbox("Infinite Extent", &isInf)) {
+            applyPatch({{"is_infinite", isInf}});
+        }
+        if (selected->kind == Water::WaterBodyKind::Volume) {
+            const char* volModes[] = {"None", "Volume", "FlyThrough", "Tunnel", "Portal", "Clip"};
+            const char* volKeys[] = {"none", "volume", "fly_through", "tunnel", "portal", "clip"};
+            int volIdx = std::clamp(static_cast<int>(selected->volumeMode), 0, 5);
+            if (ImGui::Combo("Volume Mode", &volIdx, volModes, 6)) {
+                applyPatch({{"volume_mode", volKeys[volIdx]}});
+            }
+        }
+        if (!selected->isInfinite) {
+            float bmin[3] = {selected->boundsMin.x, selected->boundsMin.y, selected->boundsMin.z};
+            float bmax[3] = {selected->boundsMax.x, selected->boundsMax.y, selected->boundsMax.z};
+            if (ImGui::DragFloat3("Bounds Min", bmin, 0.25f)) {
+                applyPatch({{"bounds_min", {bmin[0], bmin[1], bmin[2]}}});
+            }
+            if (ImGui::DragFloat3("Bounds Max", bmax, 0.25f)) {
+                applyPatch({{"bounds_max", {bmax[0], bmax[1], bmax[2]}}});
+            }
+        }
+    }
+
+    if (selected->kind == Water::WaterBodyKind::River &&
+        ImGui::CollapsingHeader("River Spline & Rapids", ImGuiTreeNodeFlags_DefaultOpen)) {
+        auto serializePoints = [](const std::vector<Water::WaterRiverPoint>& pts) {
+            nlohmann::json arr = nlohmann::json::array();
+            for (const Water::WaterRiverPoint& p : pts) {
+                arr.push_back({
+                    {"position", {p.position.x, p.position.y, p.position.z}},
+                    {"tangent_in", {p.tangentIn.x, p.tangentIn.y, p.tangentIn.z}},
+                    {"tangent_out", {p.tangentOut.x, p.tangentOut.y, p.tangentOut.z}},
+                    {"width", p.width},
+                    {"depth", p.depth},
+                    {"discharge", p.discharge},
+                    {"flow_speed", p.flowSpeed},
+                    {"froude", p.froude},
+                    {"foam_potential", p.foamPotential},
+                    {"auto_tangent", p.autoTangent}
+                });
+            }
+            return arr;
+        };
+
+        std::vector<Water::WaterRiverPoint> pts = selected->riverPoints;
+        bool riverChanged = false;
+
+        if (ImGui::Button("+ Add Point")) {
+            Water::WaterRiverPoint np;
+            if (!pts.empty()) {
+                np = pts.back();
+                np.position.x += 12.0f;
+                np.position.y -= 0.5f;
+            }
+            pts.push_back(np);
+            riverChanged = true;
+        }
+        ImGui::SameLine();
+        if (pts.size() > 2 && ImGui::Button("- Remove Last")) {
+            pts.pop_back();
+            riverChanged = true;
+        }
+        ImGui::SameLine();
+        if (pts.size() >= 2 && ImGui::Button("Reverse Flow")) {
+            std::reverse(pts.begin(), pts.end());
+            riverChanged = true;
+        }
+
+        int waterfallSegs = 0;
+        for (size_t i = 0; i + 1 < pts.size(); ++i) {
+            const Water::DualPhaseFlowSample fs = Water::evaluateRiverFlowAndWaterfall(
+                pts[i], pts[i + 1], 0.5f, world.timeSeconds());
+            if (fs.isWaterfall) {
+                ++waterfallSegs;
+            }
+        }
+        if (waterfallSegs > 0) {
+            ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f),
+                               "Detected %d waterfall segment(s)", waterfallSegs);
+        } else {
+            ImGui::TextDisabled("Points: %zu  |  No waterfall drops detected", pts.size());
+        }
+
+        for (size_t i = 0; i < pts.size(); ++i) {
+            ImGui::PushID(static_cast<int>(i));
+            char hdr[48];
+            std::snprintf(hdr, sizeof(hdr), "Pt %zu", i);
+            if (ImGui::TreeNode(hdr)) {
+                float pos[3] = {pts[i].position.x, pts[i].position.y, pts[i].position.z};
+                if (ImGui::DragFloat3("Position", pos, 0.25f)) {
+                    pts[i].position = Vec3(pos[0], pos[1], pos[2]);
+                    riverChanged = true;
+                }
+                if (ImGui::DragFloat("Width (m)", &pts[i].width, 0.1f, 0.5f, 200.0f)) {
+                    riverChanged = true;
+                }
+                if (ImGui::DragFloat("Depth (m)", &pts[i].depth, 0.05f, 0.1f, 50.0f)) {
+                    riverChanged = true;
+                }
+                if (ImGui::DragFloat("Flow Speed (m/s)", &pts[i].flowSpeed, 0.05f, 0.0f, 25.0f)) {
+                    riverChanged = true;
+                }
+                ImGui::TreePop();
+            }
+            ImGui::PopID();
+        }
+
+        if (riverChanged) {
+            applyPatch({{"river_points", serializePoints(pts)}});
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Waves & Spectrum", ImGuiTreeNodeFlags_DefaultOpen)) {
+        float wind = selected->waves.windSpeedMps;
+        if (ImGui::SliderFloat("Wind Speed (m/s)", &wind, 0.0f, 35.0f)) {
+            applyPatch({{"waves", {{"wind_speed_mps", wind}}}});
+        }
+        float windDeg = selected->waves.windDirectionRad * 57.2957795f;
+        if (ImGui::SliderFloat("Wind Direction (deg)", &windDeg, -180.0f, 180.0f)) {
+            applyPatch({{"waves", {{"wind_direction_rad", windDeg * 0.01745329f}}}});
+        }
+        float fetch = selected->waves.fetchKm;
+        if (ImGui::SliderFloat("Fetch (km)", &fetch, 0.01f, 500.0f, "%.2f",
+                               ImGuiSliderFlags_Logarithmic)) {
+            applyPatch({{"waves", {{"fetch_km", (std::max)(fetch, 0.01f)}}}});
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Open-water distance the wind blows over. Short fetch = "
+                              "short, low waves (pond, lake); long fetch = developed sea.");
+        }
+        float hScale = selected->waves.heightScale;
+        if (ImGui::SliderFloat("Height Scale", &hScale, 0.0f, 4.0f, "%.2f")) {
+            applyPatch({{"waves", {{"height_scale", hScale}}}});
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Multiplier on the PHYSICAL spectrum. 1 = the height that "
+                              "wind, fetch and depth produce; artistic override only.");
+        }
+        // Derived sea state: the same numbers water.get reports as 'derived'.
+        // Recomputed only when the waves change (the panel draws every frame).
+        {
+            static uint64_t statsLayout = ~0ull;
+            static uint64_t statsBody = ~0ull;
+            static Water::WaterSpectrumStats stats;
+            if (statsLayout != world.layoutVersion() || statsBody != selected->id) {
+                stats = Water::computeWaterSpectrumStats(selected->waves,
+                                                         selected->defaultDepth, 128u);
+                statsLayout = world.layoutVersion();
+                statsBody = selected->id;
+            }
+            ImGui::TextDisabled("Hm0 %.2f m   Tp %.1f s   peak wavelength %.0f m",
+                                stats.hm0Spectrum, stats.peakPeriodSeconds,
+                                stats.peakWavelengthMeters);
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("Significant wave height (4 sigma) and peak period of the "
+                                  "JONSWAP+TMA spectrum at %.1f m depth. The FFT grid "
+                                  "represents %.2f m of it.",
+                                  selected->defaultDepth, stats.hm0Grid);
+            }
+        }
+        float chop = selected->waves.choppiness;
+        if (ImGui::SliderFloat("Choppiness", &chop, 0.0f, 2.5f)) {
+            applyPatch({{"waves", {{"choppiness", chop}}}});
+        }
+        float tScale = selected->waves.timeScale;
+        if (ImGui::SliderFloat("Time Scale", &tScale, 0.0f, 3.0f)) {
+            applyPatch({{"waves", {{"time_scale", tScale}}}});
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Optical Body & Absorption", ImGuiTreeNodeFlags_DefaultOpen)) {
+        float absRgb[3] = {
+            selected->material.absorptionRgb.x,
+            selected->material.absorptionRgb.y,
+            selected->material.absorptionRgb.z
+        };
+        if (ImGui::ColorEdit3("Absorption RGB", absRgb)) {
+            applyPatch({{"material", {{"absorption_rgb", {absRgb[0], absRgb[1], absRgb[2]}}}}});
+        }
+        float absDens = selected->material.absorptionDensity;
+        if (ImGui::SliderFloat("Absorption Density", &absDens, 0.01f, 2.0f)) {
+            applyPatch({{"material", {{"absorption_density", absDens}}}});
+        }
+        float scatRgb[3] = {
+            selected->material.scatteringRgb.x,
+            selected->material.scatteringRgb.y,
+            selected->material.scatteringRgb.z
+        };
+        if (ImGui::ColorEdit3("Scattering RGB", scatRgb)) {
+            applyPatch({{"material", {{"scattering_rgb", {scatRgb[0], scatRgb[1], scatRgb[2]}}}}});
+        }
+        float rough = selected->material.roughness;
+        if (ImGui::SliderFloat("Roughness", &rough, 0.005f, 0.25f)) {
+            applyPatch({{"material", {{"roughness", rough}}}});
+        }
+        float caustics = selected->material.causticIntensity;
+        if (ImGui::SliderFloat("Caustics", &caustics, 0.0f, 2.0f)) {
+            applyPatch({{"material", {{"caustic_intensity", caustics}}}});
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Shoreline & Foam")) {
+        float foamAmt = selected->foam.amount;
+        if (ImGui::SliderFloat("Crest Foam", &foamAmt, 0.0f, 1.0f)) {
+            applyPatch({{"foam", {{"amount", foamAmt}}}});
+        }
+        float shoreDist = selected->foam.shoreDistance;
+        if (ImGui::SliderFloat("Shore Foam Dist (m)", &shoreDist, 0.1f, 12.0f)) {
+            applyPatch({{"foam", {{"shore_distance", shoreDist}}}});
+        }
+        float shoreInt = selected->foam.shoreIntensity;
+        if (ImGui::SliderFloat("Shore Swash", &shoreInt, 0.0f, 1.5f)) {
+            applyPatch({{"foam", {{"shore_intensity", shoreInt}}}});
+        }
+    }
+
+    if (ImGui::CollapsingHeader("Underwater Optics")) {
+        bool uwOn = selected->underwater.enabled;
+        if (ImGui::Checkbox("Enable Underwater", &uwOn)) {
+            applyPatch({{"underwater", {{"enabled", uwOn}}}});
+        }
+        float fogDens = selected->underwater.fogDensity;
+        if (ImGui::SliderFloat("Underwater Fog", &fogDens, 0.005f, 0.5f)) {
+            applyPatch({{"underwater", {{"fog_density", fogDens}}}});
+        }
+        float lowPass = selected->underwater.audioLowPassHz;
+        if (ImGui::SliderFloat("Audio Low-Pass (Hz)", &lowPass, 180.0f, 4000.0f)) {
+            applyPatch({{"underwater", {{"audio_low_pass_hz", lowPass}}}});
+        }
+    }
+
+    ImGui::Spacing();
+    if (ImGui::Button("Remove Water Body")) {
+        nlohmann::json out;
+        const rtapi::Result rem = rtapi::waterRemove({{"id", selected->id}}, out);
+        recordResult(state, rem, out);
+        if (rem.ok) {
+            state.selectedBodyId = 0;
+            modified = true;
+        }
+    }
+
+    return modified;
+}
+
+} // namespace WaterUI

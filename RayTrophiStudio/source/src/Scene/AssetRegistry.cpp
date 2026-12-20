@@ -332,13 +332,25 @@ bool AssetRegistry::writeMetadataStub(const AssetRecord& asset) const {
         return false;
     }
 
+    // Saving a tag or favourite must not undo what another tool authored: fields this
+    // registry does not know stay, and an authored pivot (asset-origin on plants with
+    // roots) is not replaced by the bounding-box guess.
+    nlohmann::json merged = nlohmann::json::object();
+    if (std::ifstream current(asset.metadata_path, std::ios::binary); current.is_open()) {
+        merged = nlohmann::json::parse(current, nullptr, false);
+        if (!merged.is_object()) merged = nlohmann::json::object();
+    }
+    const nlohmann::json pivot = merged.contains("placementPivot") ? merged["placementPivot"] : nlohmann::json();
+    merged.update(buildMetadataJson(asset));
+    if (pivot.is_object()) merged["placementPivot"] = pivot;
+
     std::ofstream file(asset.metadata_path);
     if (!file.is_open()) {
         SCENE_LOG_WARN("[AssetRegistry] Failed to write metadata stub: " + pathToUtf8(asset.metadata_path));
         return false;
     }
 
-    file << buildMetadataJson(asset).dump(2);
+    file << merged.dump(2);
     return true;
 }
 

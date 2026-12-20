@@ -10,6 +10,7 @@
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanGpuBreadcrumbs.h"
 #include "globals.h"
+#include "Viewport/RasterControls.h"
 
 #include <algorithm>
 #include <string>
@@ -33,6 +34,11 @@ bool rasterStageMarkIsOutsideRenderPass(RasterStage stage) {
         case RasterStage::ShadowAtlas:
         case RasterStage::CloudRaster:
         case RasterStage::TransmissionPrep:
+        case RasterStage::WaterWaves:
+        case RasterStage::TransientVfx:
+        case RasterStage::WaterSurfaceFsr:
+        case RasterStage::WaterSurface:
+        case RasterStage::WaterUnderwater:
         // Compute dispatches between the depth prepass and the main pass:
         // marked by their own recorders right after vkCmdDispatch.
         case RasterStage::RtShadow:
@@ -62,7 +68,9 @@ void VulkanBackendAdapter::beginRasterStageTimings(VkCommandBuffer cmd) {
         // gets past this mark was caused by earlier work on the queue.
         g_rasterBreadcrumbs.mark(cmd, "frame_start");
     }
-    m_rasterGpuTimers.ensure(*m_device);
+    if (RasterControls::read() & RasterControls::timing) {
+        m_rasterGpuTimers.ensure(*m_device);
+    }
     m_rasterGpuTimers.beginFrame(cmd);
     m_rasterStageClock = std::chrono::steady_clock::now();
 }
@@ -156,7 +164,9 @@ void VulkanBackendAdapter::publishRasterStageTimings(VkCommandBuffer cmd,
     // back. Over a window that is irrelevant; for a single frame it is not, and
     // frames_with_gpu lagging frames is how the caller sees it.
     RasterGpuFrameTimings gpu{};
-    if (m_device) gpu = m_rasterGpuTimers.collect(*m_device);
+    if (m_device && (RasterControls::read() & RasterControls::timing)) {
+        gpu = m_rasterGpuTimers.collect(*m_device);
+    }
     // Close the recording slot after reading retired slots. Its GPU reset
     // has not executed yet, so reading it now could return an older frame.
     m_rasterGpuTimers.endFrame(cmd);
@@ -174,8 +184,9 @@ void VulkanBackendAdapter::publishRasterStageTimings(VkCommandBuffer cmd,
 }
 
 bool VulkanBackendAdapter::getRasterStageTimings(RasterStageTimings& out) const {
-    out = m_rasterStageAccum.snapshot(m_rasterGpuTimers.supported(),
-                                      m_rasterGpuTimers.unsupportedReason());
+    const bool timing = (RasterControls::read() & RasterControls::timing) != 0;
+    out = m_rasterStageAccum.snapshot(timing && m_rasterGpuTimers.supported(),
+        timing ? m_rasterGpuTimers.unsupportedReason() : "disabled by raster_controls");
     out.shadow_stats = materialPreviewShadowStats();
     return true;
 }

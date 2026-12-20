@@ -1275,7 +1275,7 @@ void drawSoundDesigner(UIContext& ctx) {
             report.at("rms").get<double>(), state.dirty ? " | changes pending" : "");
         const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
         if (page != "effects" || ImGui::CollapsingHeader("Rendered waveform")) {
-            waveform(report, ImVec2(width, designViewPixels(page == "generate" ? 120 : 80)),
+            waveform(report, ImVec2(width, designViewPixels(page == "generate" ? 120.0f : 80.0f)),
                 status.at("cursor_seconds"), status.at("playing"));
         }
         if (page == "edit" && !original) {

@@ -189,11 +189,14 @@ bool run(SimulationComputeContext& compute, FluidSurfaceGpuBuffers& b,
     s_mass.resize(count);
     s_radii.resize(count);
     const bool has_mass = particles.mass_fraction.size() >= count;
+    const float minimum_r = d.particle_r * std::cbrt(0.02f);
     for (std::size_t p = 0; p < count; ++p) {
         const bool keep = !request.selection || request.selection->keeps(particles, p);
         s_mass[p] = keep ? (has_mass ? particles.mass_fraction[p] : 1.0f) : 0.0f;
         const float fraction = std::clamp(s_mass[p], 0.0f, 1.0f);
-        s_radii[p] = d.particle_r * std::cbrt(std::max(fraction, 0.02f));
+        // Ordinary full parcels and excluded views need no per-particle root.
+        s_radii[p] = fraction == 1.0f ? d.particle_r :
+            (fraction <= 0.02f ? minimum_r : d.particle_r * std::cbrt(fraction));
     }
     if (want_uvw) {
         float w_a = 1.0f, w_b = 0.0f;
@@ -203,11 +206,11 @@ bool run(SimulationComputeContext& compute, FluidSurfaceGpuBuffers& b,
         s_disp.resize(count * 3u);
         for (std::size_t p = 0; p < count; ++p) {
             const Vec3& x = particles.position[p];
-            const Vec3 a = particles.uvw[p] - x;
-            const Vec3 bgen = has_gen_b ? (particles.uvw_b[p] - x) : a;
-            s_disp[p * 3u + 0] = w_a * a.x + w_b * bgen.x;
-            s_disp[p * 3u + 1] = w_a * a.y + w_b * bgen.y;
-            s_disp[p * 3u + 2] = w_a * a.z + w_b * bgen.z;
+            const Vec3& a = particles.uvw[p];
+            const Vec3& bgen = has_gen_b ? particles.uvw_b[p] : a;
+            s_disp[p * 3u + 0] = w_a * (a.x - x.x) + w_b * (bgen.x - x.x);
+            s_disp[p * 3u + 1] = w_a * (a.y - x.y) + w_b * (bgen.y - x.y);
+            s_disp[p * 3u + 2] = w_a * (a.z - x.z) + w_b * (bgen.z - x.z);
         }
     }
 
@@ -266,25 +269,28 @@ bool run(SimulationComputeContext& compute, FluidSurfaceGpuBuffers& b,
     // ── Storage ─────────────────────────────────────────────────────────────
     const std::size_t pf = count * sizeof(float);
     const std::size_t pu = count * sizeof(uint32_t);
+    const bool filter_centres = d.lambda > 0.0f;
     bool ok =
         ensureBuffer(compute, b.positions, count * sizeof(Vec3), "SurfacePositions", false) &&
         ensureBuffer(compute, b.mass, pf, "SurfaceMass", false) &&
         ensureBuffer(compute, b.support_radii, pf, "SurfaceSupportRadii", false) &&
         ensureBuffer(compute, b.bin1, pu, "SurfaceBin1", false) &&
-        ensureBuffer(compute, b.bin2, pu, "SurfaceBin2", false) &&
         ensureBuffer(compute, b.items1, pu, "SurfaceItems1", false) &&
-        ensureBuffer(compute, b.items2, pu, "SurfaceItems2", false) &&
-        ensureBuffer(compute, b.centres, count * sizeof(Vec3), "SurfaceCentres", false) &&
         ensureBuffer(compute, b.counts, bins * 4u, "SurfaceBinCounts", false) &&
         ensureBuffer(compute, b.cursor, bins * 4u, "SurfaceBinCursor", false) &&
         ensureBuffer(compute, b.offsets1, (bins + 1u) * 4u, "SurfaceOffsets1", false) &&
-        ensureBuffer(compute, b.offsets2, (bins + 1u) * 4u, "SurfaceOffsets2", false) &&
         ensureBuffer(compute, b.sdf_a, cells * 4u, "SurfaceSdfA", false) &&
         ensureBuffer(compute, b.sdf_b, cells * 4u, "SurfaceSdfB", false) &&
         ensureBuffer(compute, b.sdf_c, cells * 4u, "SurfaceSdfC", false) &&
         ensureBuffer(compute, b.confidence, cells * 4u, "SurfaceConfidence", false) &&
         ensureBuffer(compute, b.density, cells * 4u, "SurfaceDensityProxy", true) &&
         ensureBuffer(compute, b.stats, 8u * 4u, "SurfaceStats", false);
+    if (ok && filter_centres) {
+        ok = ensureBuffer(compute, b.bin2, pu, "SurfaceBin2", false) &&
+            ensureBuffer(compute, b.items2, pu, "SurfaceItems2", false) &&
+            ensureBuffer(compute, b.centres, count * sizeof(Vec3), "SurfaceCentres", false) &&
+            ensureBuffer(compute, b.offsets2, (bins + 1u) * 4u, "SurfaceOffsets2", false);
+    }
     if (ok && want_uvw) {
         ok = ensureBuffer(compute, b.disp, count * sizeof(Vec3), "SurfaceDisp", false) &&
              ensureBuffer(compute, b.uvw_a, sim_cells * 12u, "SurfaceUvwA", true) &&
@@ -345,23 +351,23 @@ bool run(SimulationComputeContext& compute, FluidSurfaceGpuBuffers& b,
     }
     chain.run("sim_surface_scan", {b.counts, b.offsets1, b.cursor}, base, 1);
     chain.run("sim_surface_scatter", {b.bin1, b.cursor, b.items1}, base, groupsFor(count));
-    {
+    // At zero smoothing both grids have identical positions and eligibility.
+    // Reuse the first CSR directly instead of copying and binning it again.
+    if (filter_centres) {
         SurfaceGpuConstants c = base;
         c.reach[0] = d.reach_centres;
         chain.run("sim_surface_centres", {b.positions, b.bin1, b.offsets1, b.items1, b.centres},
                 c, groupsFor(count));
-    }
-    // Filtered-centre bins (SDF gather).
-    clearBins();
-    {
-        SurfaceGpuConstants c = base;
+        clearBins();
+        c = base;
         c.reach[3] = 1;
         chain.run("sim_surface_bin_assign", {b.centres, b.mass, b.bin1, b.bin2, b.counts},
                 c, groupsFor(count));
+        chain.run("sim_surface_scan", {b.counts, b.offsets2, b.cursor}, base, 1);
+        chain.run("sim_surface_scatter", {b.bin2, b.cursor, b.items2}, base, groupsFor(count));
     }
-    chain.run("sim_surface_scan", {b.counts, b.offsets2, b.cursor}, base, 1);
-    chain.run("sim_surface_scatter", {b.bin2, b.cursor, b.items2}, base, groupsFor(count));
-    chain.run("sim_surface_gather_supported", {b.centres, b.mass, b.offsets2, b.items2,
+    chain.run("sim_surface_gather_supported", {filter_centres ? b.centres : b.positions,
+                b.mass, filter_centres ? b.offsets2 : b.offsets1, filter_centres ? b.items2 : b.items1,
                 b.sdf_a, b.confidence, b.positions, b.support_radii}, base, groupsFor(cells));
     ComputeBufferHandle field = b.sdf_a;
     {

@@ -11,6 +11,20 @@ namespace rtpy {
 void registerRayFusionBindings(pybind11::module_& root) {
     namespace py = pybind11;
     auto module = root.def_submodule("rayfusion", "RayFusion development status and isolated core checks");
+    const auto controls = [](rtapi::RasterControls settings) {
+        py::dict out;
+        out["gpu_timing"] = settings.gpu_timing;
+        out["diagnostics"] = settings.diagnostics;
+        out["bands"] = settings.bands;
+        return out;
+    };
+    module.def("raster_controls", [controls]() {
+        return controls(rtapi::rasterControls());
+    });
+    module.def("set_raster_controls", [controls](bool timing, bool diagnostics, bool bands) {
+        return controls(rtapi::setRasterControls({timing, diagnostics, bands}));
+    }, py::arg("gpu_timing").noconvert(), py::arg("diagnostics").noconvert(),
+       py::arg("bands").noconvert());
     registerScreenGiBindings(module);
     registerReflectionBindings(module);
     module.def("set_probe_overlay", [](bool enabled) {
@@ -80,6 +94,38 @@ void registerRayFusionBindings(pybind11::module_& root) {
         out["instance_signature"] = a.instance_signature;
         out["signature_ms"] = a.signature_ms;
         out["tlas_only_refreshes"] = a.tlas_only_refreshes;
+        out["tlas_recorded_refreshes"] = a.tlas_recorded_refreshes;
+        out["tlas_sync_rebuilds"] = a.tlas_sync_rebuilds;
+        out["shadow_source_instances"] = a.shadow_source_instances;
+        out["shadow_selected_instances"] = a.shadow_selected_instances;
+        out["shadow_excluded_instances"] = a.shadow_excluded_instances;
+        out["shadow_fallback_instances"] = a.shadow_fallback_instances;
+        out["shadow_receiver_radius"] = a.shadow_receiver_radius;
+        out["shadow_receiver_regions"] = a.shadow_receiver_regions;
+        out["shadow_receiver_samples"] = a.shadow_receiver_samples;
+        out["shadow_overflow_samples"] = a.shadow_overflow_samples;
+        out["tlas_patched_instances"] = a.tlas_patched_instances;
+        out["tlas_reused_instances"] = a.tlas_reused_instances;
+        out["scatter_band_triangles_skipped"] = a.scatter_band_triangles_skipped;
+        out["scatter_bands_skipped"] = a.scatter_bands_skipped;
+        out["scatter_lod1_instances"] = a.scatter_lod1_instances;
+        out["scatter_lod2_instances"] = a.scatter_lod2_instances;
+        out["shadow_wind_instances"] = a.shadow_wind_instances;
+        out["shadow_lod1_instances"] = a.shadow_lod1_instances;
+        out["shadow_private_bytes"] = a.shadow_private_bytes;
+        out["shadow_triangles_saved"] = a.shadow_triangles_saved;
+        out["shadow_group_width"] = a.shadow_group_width;
+        out["shadow_extra_instances"] = a.shadow_extra_instances;
+        out["shadow_grouped_instances"] = a.shadow_grouped_instances;
+        out["shadow_group_box_pairs"] = a.shadow_group_box_pairs;
+        out["shadow_group_box_overlaps"] = a.shadow_group_box_overlaps;
+        out["shadow_blas_bytes"] = a.shadow_blas_bytes;
+        out["shadow_blas_builds"] = a.shadow_blas_builds;
+        out["shadow_blas_failures"] = a.shadow_blas_failures;
+        out["shadow_group_publications"] = a.shadow_group_publications;
+        out["shadow_group_pending"] = a.shadow_group_pending;
+        out["shadow_transfer_mode"] = a.shadow_transfer_mode;
+        out["shadow_plan_reserved_bytes"] = a.shadow_plan_reserved_bytes;
         out["instances_hidden"] = a.instances_hidden;
         out["blas_indexed"] = a.blas_indexed;
         out["blas_flat"] = a.blas_flat;

@@ -301,7 +301,7 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
     vkGetPhysicalDeviceProperties(m_device->getPhysicalDevice(), &props);
 
     if (!s.setLayout) {
-        s.textureCount = Backend::MaterialTextureBinding::kPageCount;
+        s.textureCount = Backend::MaterialTextureBinding::pageCount(*m_device);
         if (props.limits.maxPushConstantsSize < sizeof(ReflectionPush)) {
             s.reason = "reflection push constants unsupported";
             return;
@@ -318,7 +318,8 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
         bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
         for (auto i : {2u, 3u, 9u, 10u})
             bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        bindings[7] = Backend::MaterialTextureBinding::pagesBinding(7, VK_SHADER_STAGE_COMPUTE_BIT);
+        bindings[7] = Backend::MaterialTextureBinding::pagesBinding(
+            *m_device, 7, VK_SHADER_STAGE_COMPUTE_BIT);
         bindings[14] = Backend::MaterialTextureBinding::refTableBinding(14, VK_SHADER_STAGE_COMPUTE_BIT);
         bindings[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
         VkDescriptorSetLayoutCreateInfo ci{};
@@ -337,7 +338,7 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
         VkDescriptorPoolSize sizes[] = {
             {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1},
             {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 12},   // +1 slot->ref table, +1 RfSpheres
-            Backend::MaterialTextureBinding::pagesPoolSize(4u),
+            Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 4u),
             {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1}};
         VkDescriptorPoolCreateInfo ci{};
         ci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -374,7 +375,8 @@ void VulkanBackendAdapter::prepareReflectionFrame() {
         }
     }
     if (!reflectionPipeline(device, s.layout,
-                            m_rayFusionShaderDir + "/reflection_trace.spv",
+                            m_rayFusionShaderDir + Backend::MaterialTextureBinding::shaderName(
+                                *m_device, "/reflection_trace.spv"),
                             s.trace, s.reason) ||
         !reflectionPipeline(device, s.layout,
                             m_rayFusionShaderDir + "/reflection_filter.spv",

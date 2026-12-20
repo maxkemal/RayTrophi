@@ -1,0 +1,116 @@
+#version 450
+#extension GL_GOOGLE_include_directive : enable
+
+#include "water_common.glsl"
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+// Output frequency-domain spectra in standard unshifted DFT order (DC at (0,0)).
+//   binding 0: h(k,t)  (RG32F complex)
+//   binding 1: Dx(k,t) (RG32F complex)
+//   binding 2: Dz(k,t) (RG32F complex)
+layout(set = 0, binding = 0, rg32f) uniform writeonly image2D uOutHeight;
+layout(set = 0, binding = 1, rg32f) uniform writeonly image2D uOutDispX;
+layout(set = 0, binding = 2, rg32f) uniform writeonly image2D uOutDispZ;
+
+layout(push_constant) uniform PushConstants {
+    uint  resolution;
+    uint  sliceIndex;
+    float patchSize;
+    float timeSeconds;   // scaled and wrapped to [0, WATER_V4_LOOP_SECONDS)
+    float windSpeedMps;
+    float windDirectionRad;
+    float fetchKm;
+    float depthMeters;
+    float heightScale;   // 1 = physical metres
+    float gravity;
+    float kMin;
+    float kMax;
+} pc;
+
+void main() {
+    uvec2 coord = gl_GlobalInvocationID.xy;
+    if (coord.x >= pc.resolution || coord.y >= pc.resolution) {
+        return;
+    }
+
+    int N = int(pc.resolution);
+    int halfN = N >> 1;
+
+    // Unshifted DFT integer frequency indices: DC at (0, 0).
+    int ix = (int(coord.x) <= halfN) ? int(coord.x) : (int(coord.x) - N);
+    int iy = (int(coord.y) <= halfN) ? int(coord.y) : (int(coord.y) - N);
+
+    float dk = WATER_V4_TAU / max(pc.patchSize, 0.5);
+    vec2 k = vec2(float(ix), float(iy)) * dk;
+    float kLen = length(k);
+
+    // Strictly wrapped Hermitian partner index for -k (valid even when coord == 0).
+    uvec2 negCoord = uvec2(
+        (pc.resolution - coord.x) & (pc.resolution - 1u),
+        (pc.resolution - coord.y) & (pc.resolution - 1u));
+
+    // Smooth cascade band-pass window. The mask weights VARIANCE, so the mode
+    // amplitude takes sqrt(mask): overlapping cascades then add up to the
+    // spectrum exactly once instead of dipping in every cross-fade.
+    float bandMask = 1.0;
+    if (kLen < 1e-5) {
+        bandMask = 0.0;
+    } else {
+        if (pc.kMin > 0.0) {
+            bandMask *= smoothstep(pc.kMin * 0.85, pc.kMin * 1.15, kLen);
+        }
+        if (pc.kMax > 0.0 && pc.kMax < 500.0) {
+            bandMask *= (1.0 - smoothstep(pc.kMax * 0.85, pc.kMax * 1.15, kLen));
+        }
+    }
+    // Nyquist rows/columns have no distinct -k partner (index N/2 maps to
+    // itself) and would leak an imaginary part into the "real" height.
+    if (ix == halfN || iy == halfN) {
+        bandMask = 0.0;
+    }
+
+    if (bandMask <= 1e-5) {
+        imageStore(uOutHeight, ivec2(coord), vec4(0.0));
+        imageStore(uOutDispX, ivec2(coord), vec4(0.0));
+        imageStore(uOutDispZ, ivec2(coord), vec4(0.0));
+        return;
+    }
+
+    float specPos = waterWaveSpectrumK(
+        k, pc.windSpeedMps, pc.windDirectionRad, pc.fetchKm, pc.depthMeters, pc.gravity);
+    float specNeg = waterWaveSpectrumK(
+        -k, pc.windSpeedMps, pc.windDirectionRad, pc.fetchKm, pc.depthMeters, pc.gravity);
+
+    // |h0(k)| = sqrt(P(k) / 2) * dk: the Hermitian pair below then gives a
+    // height variance of sum P dk^2, i.e. 4 sigma = Hm0 of the spectrum.
+    // Random PHASE with a fixed modulus: what the parameters ask for is what
+    // the tile delivers (a Gaussian modulus moved one tile's Hm0 by +-15 %).
+    float amp = pc.heightScale * dk * sqrt(bandMask) * 0.70710678;
+    vec2 seedBias = vec2(float(pc.sliceIndex) * 73.1, 11.7);
+    vec2 h0Pos = waterCexp(WATER_V4_TAU * waterHash12(vec2(coord) + seedBias)) * sqrt(specPos) * amp;
+    vec2 h0Neg = waterCexp(WATER_V4_TAU * waterHash12(vec2(negCoord) + seedBias)) * sqrt(specNeg) * amp;
+
+    // e^{-i omega t}: with the +i twiddles of water_fft_ifft.comp a mode
+    // exp(i(k.x - omega t)) travels ALONG k, i.e. downwind. Before W0 this was
+    // e^{+i omega t} and every wave ran into the wind.
+    float omega = waterDispersionOmega(kLen, pc.depthMeters, pc.gravity);
+    vec2 e = waterCexp(-waterLoopPhase(omega, pc.timeSeconds));
+    vec2 eConj = vec2(e.x, -e.y);
+    vec2 h0NegConj = vec2(h0Neg.x, -h0Neg.y);
+
+    // Hermitian sum guarantees purely real spatial height after inverse DFT.
+    vec2 hkt = waterCmul(h0Pos, e) + waterCmul(h0NegConj, eConj);
+
+    // Horizontal choppy displacement D(k,t) = +i (k/|k|) h(k,t): points move
+    // TOWARD crests, so crests sharpen and the Jacobian folds there (whitecaps
+    // on crests). The old -i sign flattened crests and foamed the troughs.
+    vec2 kn = k / kLen;
+    vec2 iH = vec2(-hkt.y, hkt.x);
+    vec2 dx = iH * kn.x;
+    vec2 dz = iH * kn.y;
+
+    imageStore(uOutHeight, ivec2(coord), vec4(hkt, 0.0, 0.0));
+    imageStore(uOutDispX, ivec2(coord), vec4(dx, 0.0, 0.0));
+    imageStore(uOutDispZ, ivec2(coord), vec4(dz, 0.0, 0.0));
+}

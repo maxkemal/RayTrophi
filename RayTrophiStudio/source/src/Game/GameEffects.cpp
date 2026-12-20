@@ -2,6 +2,8 @@
 
 #include "Game/GameEffects.h"
 #include "Game/TransientVfx.h"
+#include "VfxActors.h"
+#include "VfxActorPlayback.h"
 
 #include "Game/GameEvents.h"
 #include "Game/GameModule.h"
@@ -286,10 +288,15 @@ bool validateEffectPlay(nlohmann::json &action, std::string &error) {
 
 } // namespace
 
+#include "VfxActors.inl"
+
 const nlohmann::json &authoredEffects() { return state().authored; }
 
 bool setAuthoredEffects(const nlohmann::json &effects, std::string &error) {
     if (effects.is_null()) {
+        if (!VfxActors::refresh(nlohmann::json::object(), error)) {
+            return false;
+        }
         state().authored = nlohmann::json::object();
         return true;
     }
@@ -340,6 +347,9 @@ bool setAuthoredEffects(const nlohmann::json &effects, std::string &error) {
             }
         }
         staged[name] = std::move(validated);
+    }
+    if (!VfxActors::refresh(staged, error)) {
+        return false;
     }
     state().authored = std::move(staged);
     return true;
@@ -454,15 +464,23 @@ void registerEffectsGameModule(ModuleRegistry &registry) {
         tickPulses(scene, dt);
         TransientVfx::tick(scene, dt);
     };
-    hooks.playtest_start = [](SceneData &) { TransientVfx::stop(true); };
+    hooks.playtest_start = [](SceneData &) {
+        TransientVfx::stop(true);
+        TransientVfx::actorClock(true);
+    };
     hooks.design_save = [](const std::string &, const std::string &) -> nlohmann::json {
         const auto &effects = authoredEffects();
-        return effects.empty() ? nlohmann::json(nullptr)
-                               : nlohmann::json{{"effects", effects}};
+        nlohmann::json fragment;
+        if (!effects.empty()) {
+            fragment["effects"] = effects;
+        }
+        VfxActors::save(fragment);
+        return fragment;
     };
     hooks.design_apply = [](SceneData &scene, const nlohmann::json &design,
                             const std::function<void(const std::string &)> &note) {
         stopAllEffectPulses(scene);
+        VfxActors::reset();
         std::string apply_error;
         const auto it = design.find("effects");
         if (!setAuthoredEffects(it == design.end() ? nlohmann::json(nullptr) : *it,
@@ -470,13 +488,22 @@ void registerEffectsGameModule(ModuleRegistry &registry) {
             state().authored = nlohmann::json::object();
             note("effects: " + apply_error);
         }
+        apply_error.clear();
+        VfxActors::load(design, apply_error);
+        if (!apply_error.empty()) {
+            note("vfx_actors: " + apply_error);
+        }
     };
     hooks.design_reset = [](bool) {
+        VfxActors::reset();
         TransientVfx::stop();
         state().authored = nlohmann::json::object();
         state().pulses.clear(); // the scene is being replaced; nothing to restore
     };
-    hooks.playtest_stop = [](SceneData &scene) { stopAllEffectPulses(scene); };
+    hooks.playtest_stop = [](SceneData &scene) {
+        stopAllEffectPulses(scene);
+        TransientVfx::actorClock(false);
+    };
     if (!registry.registerHooks(std::move(hooks), error)) {
         SCENE_LOG_ERROR(std::string("[GameModule] ") + kModule + ": " + error);
     }

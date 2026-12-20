@@ -7,6 +7,7 @@
 layout(local_size_x=8, local_size_y=8) in;
 layout(set=0,binding=0) uniform accelerationStructureEXT rfScene;
 layout(set=0,binding=1) uniform sampler2D rfDepth;
+layout(set=0,binding=10) uniform accelerationStructureEXT fullScene;
 layout(set=0,binding=2,std430) buffer RtMask {
     uvec4 metadata;      // magic, w, h, birincil isik
     uvec4 coverage;      // kapsanan isik kumesi -- yalnizca tuketici okur
@@ -45,14 +46,14 @@ layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer UVs { f
 layout(buffer_reference,std430,buffer_reference_align=4) readonly buffer Idx { uint idx[]; };
 layout(push_constant) uniform Push {
     mat4 invViewProj;
-    vec4 sunDirection;
+    vec4 eyeRadius;
     vec4 params; // tmin, tmax, width, height
     uvec4 flags; // texture capacity, material count, instance count, light index
-    uvec4 volumeMeta; // volume count, reserved
+    uvec4 volumeMeta; // volume count, magic, all materials opaque, reserved
 } pc;
-bool occludes(uint instance, uint triangle, vec2 bary) {
+bool occludes(uint instance, uint triangle, rayQueryEXT candidate, bool overflow) {
     if(instance>=pc.flags.z)return true;
-    HitInstance hit=hits[instance];
+    HitInstance hit=hits[instance + (overflow ? pc.flags.z : 0u)];
     if(triangle>=hit.triangleCount || all(equal(hit.materialIds,uvec2(0))))return true;
     // ★★★★★ primitiveIndex, BLAS'in kuruldugu UCGENLENMEYE gore cozulur. Welded
     //   (indeksli) mesh'te kose = index buffer'daki deger; `triangle*3` dogrudan
@@ -67,17 +68,24 @@ bool occludes(uint instance, uint triangle, vec2 bary) {
     }
     uint id=Ids(hit.materialIds).ids[corner.x]&0x7fffffffu;
     if(id>=pc.flags.y)return true;
-    Material mat=materials[id];
-    float opacity=clamp(mat.opacity,0.0,1.0);
-    if(opacity==0.0)return false;
-    if(!materialTextureValid(uint(mat.opacity_tex)) || all(equal(hit.uvs,uvec2(0))))return materialCoverageOpacity(opacity,(mat.flags&MATERIAL_FLAGS_PREVIEW_CUTOUT)!=0u)>0.0;
+    // Scalar candidates need neither a UV transform nor a texture page lookup.
+    float opacity = clamp(materials[id].opacity, 0.0, 1.0);
+    if(opacity==0.0) return false;
+    uint slot = uint(materials[id].opacity_tex);
+    if (slot == 0u || all(equal(hit.uvs, uvec2(0))) || !materialTextureValid(slot)) {
+        bool cutout = (materials[id].flags & MATERIAL_FLAGS_PREVIEW_CUTOUT) != 0u;
+        return materialCoverageOpacity(opacity, cutout) > 0.0;
+    }
+    Material mat = materials[id];
+    // Do not request barycentrics for solid or scalar-alpha candidates.
+    vec2 bary = rayQueryGetIntersectionBarycentricsEXT(candidate, false);
     UVs coords=UVs(hit.uvs);
     vec2 a=vec2(coords.uv[corner.x*2u],coords.uv[corner.x*2u+1u]);
     vec2 b=vec2(coords.uv[corner.y*2u],coords.uv[corner.y*2u+1u]);
     vec2 c=vec2(coords.uv[corner.z*2u],coords.uv[corner.z*2u+1u]);
     vec2 uv=a*(1.0-bary.x-bary.y)+b*bary.x+c*bary.y;
     uv.y=1.0-uv.y; // same convention as material_preview_shadow.vert
-    vec4 texel=sampleMaterialTextureLod(uint(mat.opacity_tex),materialSlotUV(uv,mat),0.0);
+    vec4 texel=sampleMaterialTextureLod(slot,materialSlotUV(uv,mat),0.0);
     bool alpha=(mat.flags&256u)!=0u || mat.opacity_tex==mat.albedo_tex;
     return materialCoverageOpacity(opacity*(alpha?texel.a:texel.r),(mat.flags&MATERIAL_FLAGS_PREVIEW_CUTOUT)!=0u)>=0.1;
 }
@@ -89,12 +97,36 @@ void main(){
     uint offset=uint(pix.y)*width+uint(pix.x);
     float depth=texelFetch(rfDepth,pix,0).r;
     if (offset == 0u) metadata.x = 0x52545349u;
-    pixels[offset]=uvec2(0u,floatBitsToUint(depth));
-    if(depth>=1.0)return;
+    if (depth >= 1.0) {
+        pixels[offset] = uvec2(0u, floatBitsToUint(depth));
+        return;
+    }
     vec2 ndc=(vec2(pix)+0.5)/vec2(width,height)*2.0-1.0;
     vec4 world=pc.invViewProj*vec4(ndc,depth,1.0);
-    if(abs(world.w)<1e-12)return;
+    if (abs(world.w) < 1e-12) {
+        pixels[offset] = uvec2(0u, floatBitsToUint(depth));
+        return;
+    }
     vec3 origin=world.xyz/world.w;
+    bool histogramSample = gl_LocalInvocationIndex == 0u;
+    float receiverDistance = 0.0;
+    if (pc.eyeRadius.w > 0.0 || histogramSample) {
+        receiverDistance = length(origin - pc.eyeRadius.xyz);
+    }
+    uint tile = uint(pix.x)*4u/width + 4u*(uint(pix.y)*2u/height);
+    // Empty, saturated and newly revealed regions trace the full scene.
+    bool overflow = false;
+    if (pc.eyeRadius.w > 0.0) {
+        float limit = uintBitsToFloat(pixels[width*height + 1024u + tile/2u][tile%2u]);
+        overflow = !(limit > 0.0 && receiverDistance <= limit);
+    }
+    if (histogramSample && !isnan(receiverDistance)) {
+        uint bin = tile*128u + uint(min(127.0, receiverDistance * 0.25));
+        atomicAdd(pixels[width * height + bin].x, 1u);
+        if (overflow && pc.volumeMeta.w != 0u) {
+            atomicAdd(pixels[width * height + bin].y, 1u);
+        }
+    }
     // ★★★★★ ISIN BASLANGICI OLCULMUS DEGIL, GERI KURULMUS bir noktadir ve
     //   belirsizligi mesafeyle z^2 gibi buyur: standart projeksiyonda derinligin
     //   bir kac ULP'si 100 m'de milimetre, 1 km'de YARIM METRE eder. Sabit bir
@@ -115,10 +147,15 @@ void main(){
     // Normali burada bilmiyoruz; 3x, sin>=1/3'e (~19 derece) kadar guvenli. Daha
     // buyuk bir katsayi golgeyi nesneden koparir (peter-panning).
     float tmin=max(pc.params.x,slack*3.0);
+    uint flags = gl_RayFlagsTerminateOnFirstHitEXT;
+    // Even BLAS built for mixed materials can use hardware triangle acceptance
+    // when the current material table is entirely solid. AABBs still need code.
+    flags |= pc.volumeMeta.z != 0u ? gl_RayFlagsOpaqueEXT : gl_RayFlagsNoOpaqueEXT;
     uint blockedLights = 0u;
-    for (uint light = 0u; light < 32u; ++light) {
+    // Iterate only the eligible light slots, preserving sparse scene indices.
+    for (uint remaining = coverage.x; remaining != 0u; remaining &= remaining - 1u) {
+        uint light = uint(findLSB(remaining));
         uint bit = 1u << light;
-        if ((coverage.x & bit) == 0u) continue;
         ShadowLight source = shadowLights[light];
         bool directional = source.positionType.w > 0.5;
         // Outside the light's influence the fragment shader gives it zero
@@ -130,20 +167,31 @@ void main(){
         float distance = length(delta);
         if (distance <= 1e-6) continue;
         vec3 direction = delta / distance;
+        // Same outer spot cone and one-sided area emission as raster lighting.
+        // Leave a narrow margin for depth reconstruction at the cone edge.
+        if (source.positionType.w < -0.5 &&
+            dot(direction, source.toLight.xyz) < source.toLight.w - 1e-4) {
+            continue;
+        }
         float rayMax = directional ? pc.params.y : distance - tmin;
         if (rayMax <= tmin) continue;
         rayQueryEXT query;
-        // Force non-opaque even for opaque BLAS/instances: inspect cutouts.
-        rayQueryInitializeEXT(query, rfScene,
-            gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsNoOpaqueEXT,
+        // Leave hardware opaque triangles on the fast path only when every
+        // material is solid. AABB sphere candidates still require intersection.
+        if (overflow) {
+            rayQueryInitializeEXT(query, fullScene, flags, 0x05u,
+                                  origin, tmin, direction, rayMax);
+        } else {
+            rayQueryInitializeEXT(query, rfScene, flags,
             0x05u /* RT_MASK_DIRECT_SHADOW: skips no-shadow objects */, origin, tmin, direction, rayMax);
+        }
         while (rayQueryProceedEXT(query)) {
             uint candType = rayQueryGetIntersectionTypeEXT(query, false);
             if (candType == gl_RayQueryCandidateIntersectionTriangleEXT) {
                 if (occludes(
                         uint(rayQueryGetIntersectionInstanceCustomIndexEXT(query, false)),
                         uint(rayQueryGetIntersectionPrimitiveIndexEXT(query, false)),
-                        rayQueryGetIntersectionBarycentricsEXT(query, false))) {
+                        query, overflow)) {
                     rayQueryConfirmIntersectionEXT(query);
                 }
             } else if (candType == gl_RayQueryCandidateIntersectionAABBEXT) {
@@ -172,5 +220,5 @@ void main(){
         }
         if (blocked) blockedLights |= bit;
     }
-    pixels[offset].x = blockedLights;
+    pixels[offset] = uvec2(blockedLights, floatBitsToUint(depth));
 }

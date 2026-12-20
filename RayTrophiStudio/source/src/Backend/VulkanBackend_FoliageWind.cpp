@@ -13,6 +13,8 @@
 // ============================================================================
 
 #include "Backend/VulkanBackend.h"
+#include "../Viewport/RayFusionScatterRevision.h"
+#include "../Viewport/ScatterLodSlices.h"
 #include "FoliageWindSystem.h"
 #include "InstanceManager.h"
 #include "Viewport/FoliageWindBake.h"
@@ -79,6 +81,8 @@ std::vector<uint32_t> headerOnlyFrom(const std::vector<uint32_t>& owner) {
 void VulkanBackendAdapter::bakeFoliageWindSource(const InstanceGroup& group, size_t sourceIndex,
                                                  const std::vector<FoliageWindSourceMesh>& meshes) {
     if (!isWindFoliage(group) || meshes.empty()) return;
+    const bool assetOrigin = sourceIndex < group.sources.size() &&
+                             group.sources[sourceIndex].asset_origin;
 
     // Only meshes with CPU positions take part; the key says which ones and
     // in what space, so an edited source transform re-bakes.
@@ -96,6 +100,7 @@ void VulkanBackendAdapter::bakeFoliageWindSource(const InstanceGroup& group, siz
     if (used.empty()) return;
 
     bool cached = true;
+    if (assetOrigin) key += "|asset-origin";
     auto& entry = m_foliageWindSkeletons[key];
     if (!entry) {
         cached = false;
@@ -119,6 +124,7 @@ void VulkanBackendAdapter::bakeFoliageWindSource(const InstanceGroup& group, siz
                 mi.vertexCount = 0;
             }
             mi.toPlant = toAffine(m->toPlant);
+            mi.assetOrigin = assetOrigin;
             in.push_back(mi);
         }
         entry = std::make_shared<FoliageWindSkeletonEntry>();
@@ -173,6 +179,10 @@ void VulkanBackendAdapter::bakeFoliageWindSource(const InstanceGroup& group, siz
                 auto rec = FoliageWindBake::makeRecord(skel, toPlant, FoliageWindBake::encodeNearest(skel, mi));
                 if (!rec.empty()) {
                     rec[11] = fbits(skel.canopyFactor);
+                    auto level = m_rasterMeshes.find(lodKey);
+                    if (level != m_rasterMeshes.end()) {
+                        ScatterSlices::windBounds(geoIt->second, rec, level->second.scatterBands.data());
+                    }
                     m_foliageWindRecords[lodKey] = std::move(rec);
                     ++st.lod_records;
                 }
@@ -203,6 +213,7 @@ void VulkanBackendAdapter::buildFoliageWindTables(std::vector<RasterGpuCull::Mes
     m_foliageWindPlantKeys.clear();
     m_foliageWindPlantOf.clear();
     m_foliageWindPlantInfo.clear();
+    RayFusionScatter::windTables.fetch_add(1, std::memory_order_relaxed);
     m_foliageWindStaticWords.clear();
     m_foliageWindPlantCount = 0;
     m_foliageWindGrassInstances = 0;

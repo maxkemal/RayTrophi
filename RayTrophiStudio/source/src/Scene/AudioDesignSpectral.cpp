@@ -70,8 +70,8 @@ void applyDesignSpectralRegion(AudioPcm& pcm, const nlohmann::json& effect,
         if ((selected == "left" && channel != 0) || (selected == "right" && channel != 1)) {
             continue;
         }
-        std::fill(reconstructed.begin(), reconstructed.end(), 0);
-        std::fill(weights.begin(), weights.end(), 0);
+        std::fill(reconstructed.begin(), reconstructed.end(), 0.0f);
+        std::fill(weights.begin(), weights.end(), 0.0f);
         for (std::int64_t start = -static_cast<std::int64_t>(size) + hop;
              start < frames; start += hop) {
             if (check) {

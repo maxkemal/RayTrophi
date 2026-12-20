@@ -1,5 +1,6 @@
 #include "Backend/VulkanViewportBackend.h"
 #include "Game/TransientVfx.h"
+#include "PerfProfile.h"
 
 #include "Viewport/RasterImageBarrier.h"
 #include "Viewport/ViewportPipelineCache.h"
@@ -10,6 +11,8 @@
 #include <fstream>
 #include <utility>
 #include <vector>
+
+extern bool g_vulkan_device_lost;
 
 namespace Backend {
 namespace {
@@ -356,6 +359,31 @@ void VulkanViewportBackend::syncRasterTemporalSettings() {
     m_taaTargetSamples = static_cast<uint32_t>(
         (std::max)(1, ::render_settings.realtime_taa_samples));
     m_rasterDepthOfField = ::render_settings.realtime_depth_of_field;
+
+    // DONT_CARE still binds color output 4. Only an unused attachment
+    // removes that export. The reverse transition needs a real motion target
+    // before TAA or FSR can consume it. Compare the actual pass, since a
+    // settings update may already have changed m_taaEnabled.
+    if (m_interactiveViewport.hdrRenderPass != VK_NULL_HANDLE &&
+        m_rasterPreviousClipStored != m_taaEnabled && m_device &&
+        m_device->isInitialized() && !g_vulkan_device_lost) {
+        RTPERF_FRAME_SCOPE("viewport.temporal_pass_rebuild");
+        drainInteractiveViewportInFlight("temporal_pass_change");
+        if (g_vulkan_device_lost) {
+            return;
+        }
+        m_device->waitIdle();
+        if (g_vulkan_device_lost) {
+            return;
+        }
+        releaseRasterTargets(false, true);
+        m_interactiveViewport = {};
+        m_interactiveViewport.dirty = true;
+        m_rtShadowCoveredLastFrame = false;
+        m_rtShadowCascadesReplaced = 0;
+        m_taaFrameIndex = 0;
+        invalidateRasterFsrHistory();
+    }
 #endif
 }
 

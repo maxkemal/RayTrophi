@@ -1,4 +1,4 @@
-#include "Fluid/MatterSubstanceState.h"
+#include "MatterOwnerList.h"
 
 #include "Fluid/FluidDomainSubstance.h"
 #include "Fluid/FluidParticles.h"
@@ -151,8 +151,9 @@ MatterTransportOwner substanceTransportOwner(uint32_t tag, MatterConstitutiveMod
     return MatterTransportOwner::Mpm;
 }
 
-MatterOwnerSummary inspectMatterOwners(const FluidParticles& particles,
-                                      const APICSolverParams& params) {
+static MatterOwnerSummary inspectOwners(const FluidParticles& particles,
+                                        const APICSolverParams& params,
+                                        std::vector<MatterTransportOwner>* owners) {
     MatterOwnerSummary summary;
     const auto* tags = params.solid_substance_tags;
     // Static blocks (substances bound Solid) have no owner in the grain step;
@@ -178,6 +179,9 @@ MatterOwnerSummary inspectMatterOwners(const FluidParticles& particles,
         }
         const auto owner = obstacle
             ? MatterTransportOwner::Obstacle : substanceTransportOwner(tag, model, params);
+        if (owners) {
+            owners->push_back(owner);
+        }
         ++summary.particles[static_cast<std::size_t>(owner)];
         if (owner == MatterTransportOwner::Mpm) {
             (model == MatterConstitutiveModel::Elastic ? elastic_mpm : granular_mpm) = true;
@@ -200,6 +204,23 @@ MatterOwnerSummary inspectMatterOwners(const FluidParticles& particles,
                          "(a substance bound as Solid)";
     }
     return summary;
+}
+
+MatterOwnerSummary inspectMatterOwners(const FluidParticles& particles,
+                                      const APICSolverParams& params) {
+    return inspectOwners(particles, params, nullptr);
+}
+
+MatterOwnerSummary listMatterOwners(const FluidParticles& particles,
+                                    const SimulationGridDomainDesc& domain,
+                                    std::vector<MatterTransportOwner>& owners) {
+    owners.clear();
+    owners.reserve(particles.size());
+    std::vector<uint32_t> tags;
+    collectMatterStaticTags(domain, tags);
+    auto params = domain.fluid_params;
+    params.solid_substance_tags = tags.empty() ? nullptr : &tags;
+    return inspectOwners(particles, params, &owners);
 }
 
 MatterOwnerSummary inspectMatterDomainOwners(const FluidParticles& particles,

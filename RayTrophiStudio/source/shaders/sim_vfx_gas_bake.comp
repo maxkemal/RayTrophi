@@ -1,0 +1,77 @@
+#version 460
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+
+// Published Vulkan gas fields, borrowed for this synchronous dispatch only.
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer Field {
+    float values[];
+};
+layout(local_size_x = 32) in;
+layout(set = 0, binding = 0, std430) buffer Output { uint pixels[]; };
+layout(push_constant, std430) uniform Bake {
+    uvec2 density;
+    uvec2 temperature;
+    uvec2 reaction;
+    uint nx;
+    uint ny;
+    uint nz;
+    uint tile;
+    float densityScale;
+    float heatScale;
+    float emissionScale;
+} pc;
+
+vec3 sampleCell(ivec3 c) {
+    uint i = (uint(c.z) * pc.ny + uint(c.y)) * pc.nx + uint(c.x);
+    return vec3(Field(pc.density).values[i], Field(pc.temperature).values[i],
+                Field(pc.reaction).values[i]);
+}
+
+vec3 sampleGas(vec3 uv, ivec3 dims, ivec3 fitted, ivec3 pad) {
+    vec3 q = uv - vec3(pad);
+    if (any(lessThan(q, vec3(0))) || any(greaterThanEqual(q, vec3(fitted)))) {
+        return vec3(0);
+    }
+    vec3 grid = q * vec3(dims - 1) / vec3(max(fitted - 1, ivec3(1)));
+    ivec3 a = clamp(ivec3(grid), ivec3(0), dims - 1);
+    ivec3 b = min(a + 1, dims - 1);
+    vec3 t = fract(grid);
+    vec3 lo = mix(mix(sampleCell(a), sampleCell(ivec3(b.x, a.yz)), t.x),
+                  mix(sampleCell(ivec3(a.x, b.y, a.z)), sampleCell(ivec3(b.xy, a.z)), t.x), t.y);
+    vec3 hi = mix(mix(sampleCell(ivec3(a.xy, b.z)), sampleCell(ivec3(b.x, a.y, b.z)), t.x),
+                  mix(sampleCell(ivec3(a.x, b.yz)), sampleCell(b), t.x), t.y);
+    vec3 v = mix(lo, hi, t.z) * vec3(pc.densityScale, pc.heatScale, pc.emissionScale);
+    if (any(isnan(v)) || any(isinf(v))) {
+        atomicOr(pixels[8u * pc.tile * pc.tile], 1u);
+        return vec3(0);
+    }
+    return clamp(v, 0.0, 1.0);
+}
+
+void main() {
+    uint x = gl_GlobalInvocationID.x;
+    uint slice = gl_GlobalInvocationID.y;
+    if (x >= pc.tile || slice >= 8u) {
+        return;
+    }
+    ivec3 dims = ivec3(pc.nx, pc.ny, pc.nz);
+    ivec3 target = ivec3(pc.tile, pc.tile, 32);
+    float span = float(max(dims.x, max(dims.y, dims.z)));
+    ivec3 fitted = max(ivec3(1), ivec3(roundEven(vec3(target) * vec3(dims) / span)));
+    ivec3 pad = (target - fitted) / 2;
+    uint edge = 2u * pc.tile;
+    uint base = (slice / 4u) * edge * edge + ((slice / 2u) & 1u) * pc.tile * edge
+                + (slice & 1u) * pc.tile + x;
+    float optical = 0.0;
+    // One invocation owns a complete vertical column, including the sky integral.
+    for (int y = int(pc.tile) - 1; y >= 0; --y) {
+        vec3 sum = vec3(0);
+        for (uint z = 0u; z < 4u; ++z) {
+            vec3 v = sampleGas(vec3(x, y, slice * 4u + z), dims, fitted, pad);
+            sum += vec3(v.x, v.x * v.y, v.x * v.z);
+        }
+        sum *= 0.25;
+        optical += sum.x * (8.0 / float(pc.tile));
+        pixels[base + uint(y) * edge] = packUnorm4x8(vec4(sum, sum.x * exp(-optical)));
+    }
+}

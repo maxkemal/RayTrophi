@@ -58,6 +58,7 @@ void ScatterSource::computeCenter() {
         if (hasBounds) {
             mesh_center = (bboxMin + bboxMax) * 0.5f;
             mesh_center.y = bboxMin.y;
+            if (asset_origin) mesh_center = Vec3(0.0f);
             local_bbox = AABB(bboxMin, bboxMax);
             has_local_bbox = true;
         }
@@ -396,10 +397,33 @@ int InstanceGroup::scatterFillMesh(const std::vector<std::shared_ptr<Triangle>>&
     return spawned;
 }
 
+namespace {
+// The CPU sampler and GPU compaction both call generateRandomTransform on this
+// thread. Keep the appearance stream independent of position rejection sampling.
+struct TerrainFillRandom {
+    static thread_local TerrainFillRandom* active;
+    TerrainFillRandom* previous = active;
+    const InstanceGroup* owner;
+    std::mt19937 rng;
+
+    explicit TerrainFillRandom(const InstanceGroup& group)
+        : owner(&group), rng(static_cast<uint32_t>(group.brush_settings.seed) ^ 0x9e3779b9u) {
+        active = this;
+    }
+
+    ~TerrainFillRandom() {
+        active = previous;
+    }
+};
+
+thread_local TerrainFillRandom* TerrainFillRandom::active = nullptr;
+} // namespace
+
 int InstanceGroup::scatterFillTerrain(TerrainObject* terrain) {
     if (!terrain || terrain->heightmap.width < 3 || terrain->heightmap.height < 3 ||
         terrain->heightmap.data.empty() || brush_settings.target_count <= 0) return 0;
 
+    TerrainFillRandom appearance(*this);
     // Evaluate the large terrain/mask candidate set on Vulkan compute. A false
     // completion flag keeps the established CPU implementation as fallback.
     bool gpuCompleted = false;
@@ -605,8 +629,11 @@ int InstanceGroup::scatterFillTerrain(TerrainObject* terrain) {
 }
 
 InstanceTransform InstanceGroup::generateRandomTransform(const Vec3& position, const Vec3& normal) const {
-    // Thread-local RNG for performance
-    thread_local std::mt19937 rng(std::random_device{}());
+    auto* fill = TerrainFillRandom::active;
+    auto& rng = (fill && fill->owner == this) ? fill->rng : []() -> std::mt19937& {
+        thread_local std::mt19937 brush(std::random_device{}());
+        return brush;
+    }();
     
     InstanceTransform t;
     t.position = position;

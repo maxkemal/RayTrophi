@@ -127,6 +127,21 @@ remains in the authoring library for audition.
 
 ---
 
+## Vegetation — ProcThreeTree (MIT)
+
+`assets/vegetation/trees/ProcThreeTree/` holds local exports made with
+[ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree) 2.20.0 (commit
+`3f0e5cf63ac037567bad71b8d886efa21f92c377`). This folder is **not** covered by the
+PlantCatalog section above.
+
+Copyright (c) 2026 SamG-Coder and contributors, MIT License:
+`assets/licenses/procthreetree/LICENSE.md`. The native generator ported from the
+same commit carries this notice; behaviour ported from
+[three.js](https://github.com/mrdoob/three.js) 0.187.0 (curves, colour and vector
+math) carries `assets/licenses/threejs/LICENSE.md`.
+
+---
+
 ## Everything else
 
 `assets/scenes/default/default.glb`, `assets/templates/**`, `assets/matcaps/**`

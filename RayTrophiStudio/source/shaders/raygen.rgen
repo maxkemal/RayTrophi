@@ -343,6 +343,7 @@ layout(set = 0, binding = 39, rgba32ui) uniform uimage2D motionHistory0;
 layout(set = 0, binding = 40, rgba32ui) uniform uimage2D motionHistory1;
 
 #include "rt_motion_params.glsl"
+#include "water/water_rt_bridge.glsl"
 
 // ============================================================
 // BOUNCE_* now live in rt_payload.glsl next to payload.bounceType, the field
@@ -1413,6 +1414,13 @@ void main() {
         } else {
             radiance = vec3(0.0, 0.0, radiance.b * 3.0);
         }
+    }
+
+    // Water V4 underwater Beer-Lambert + Henyey-Greenstein scatter for submerged camera rays.
+    {
+        float uwHitDist = firstHitValid ? length(firstHitPos - primaryRayOrigin) : 2000.0;
+        radiance = waterV4ApplyUnderwaterMedia(
+            radiance, primaryRayOrigin, normalize(primaryRayDir), uwHitDist);
     }
 
     // Apply exposure factor

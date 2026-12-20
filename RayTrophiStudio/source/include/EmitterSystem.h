@@ -34,7 +34,7 @@
 
 // Forward declarations
 class Triangle;
-class Mesh;
+struct Mesh;
 
 namespace Physics {
 

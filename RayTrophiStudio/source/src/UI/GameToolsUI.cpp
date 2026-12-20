@@ -1,4 +1,20 @@
 #include "UI/GameToolsUI.h"
+#include "VfxLibraryUI.h"
+#include "VfxActorUI.h"
+#include "../Game/VfxActors.h"
+#include "../Game/VfxActorPlayback.h"
+#include "SceneSelection.h"
+#include "ImGuizmo.h"
+#include "Matrix4x4.h"
+#include <string_view>
+#include <map>
+#include "Api/RtApiCore.h"
+#include "Api/RtApiGameEffects.h"
+#include "Game/GameEffects.h"
+#include "Game/TransientVfx.h"
+#include "UIContext.h"
+#include "scene_data.h"
+#include "Camera.h"
 #include "Game/GameRuntime.h"
 #include "Game/HudCanvas.h"
 
@@ -22,9 +38,22 @@
 #include "imgui_internal.h"
 
 #include <algorithm>
+#include <array>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+
+#include "VfxCardAtlas.inl"
+#include "VfxLibraryCards.inl"
+#include "QuickPanel.h"
+#include "VfxTimeline.h"
+#include "VfxTimeline.inl"
+#include "VfxActorUI.inl"
 
 namespace GameToolsUI {
 namespace {
+bool showLibrary = false;
+bool showVfxEditor = false;
 bool showHud = false;
 bool showDebugger = false;
 bool showGameDebug = false;
@@ -39,7 +68,10 @@ bool showInputMap = false;
 bool workspace_active = false;
 bool context_action_card = false;
 bool reset_workspace_layout = false;
-enum class EditorTab { None, Hud, Rules, Debugger, GameDebug, Prefabs, LinkedPrefabs, MapAi, InputMap, Inspector };
+enum class EditorTab {
+    None, Hud, Rules, Debugger, GameDebug, Prefabs, LinkedPrefabs, MapAi, InputMap,
+    Library, Composer, Inspector
+};
 EditorTab requested_tab = EditorTab::None;
 
 void drawContextTools() {
@@ -126,12 +158,17 @@ void drawGameWorkspace(ImGuiID bottomDockId, ImGuiID rightDockId, ImGuiID docksp
         ImGui::SetNextWindowSize({viewport->WorkSize.x * 0.7f, viewport->WorkSize.y * 0.33f},
                                  placement);
     }
+    if (VfxLibraryUI::requestComposer || !VfxLibraryUI::pending.name.empty()) {
+        requested_tab = EditorTab::Composer;
+        ImGui::SetNextWindowCollapsed(false);
+    }
     if (!workspace_active || requested_tab != EditorTab::None) {
         ImGui::SetNextWindowFocus();
     }
     const bool editor_visible = ImGui::Begin("Game Editors");
     keepFloatingPanelVisible(*viewport);
-    if (editor_visible && ImGui::BeginTabBar("GameEditorTabs")) {
+    if (editor_visible && ImGui::BeginTabBar("GameEditorTabs",
+            ImGuiTabBarFlags_FittingPolicyScroll | ImGuiTabBarFlags_TabListPopupButton)) {
         const auto request = [](EditorTab tab) -> ImGuiTabItemFlags {
             return requested_tab == tab ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
         };
@@ -141,6 +178,14 @@ void drawGameWorkspace(ImGuiID bottomDockId, ImGuiID rightDockId, ImGuiID docksp
         }
         if (ImGui::BeginTabItem("Gameplay Rules", nullptr, request(EditorTab::Rules))) {
             LogicNodeGraphUI::draw();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("VFX Library", nullptr, request(EditorTab::Library))) {
+            VfxLibraryUI::draw();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("VFX Composer", nullptr, request(EditorTab::Composer))) {
+            GameDesignUI::drawVfxInspector();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Input Map", nullptr, request(EditorTab::InputMap))) {
@@ -167,7 +212,8 @@ void drawGameWorkspace(ImGuiID bottomDockId, ImGuiID rightDockId, ImGuiID docksp
             MapNpcAuthoringPanel::draw();
             ImGui::EndTabItem();
         }
-        if (!wide && ImGui::BeginTabItem("Inspector", nullptr, request(EditorTab::Inspector))) {
+        const auto inspector = request(EditorTab::Inspector);
+        if (!wide && ImGui::BeginTabItem("Inspector", nullptr, inspector)) {
             drawContextTools();
             ImGui::EndTabItem();
         }
@@ -218,7 +264,17 @@ void drawPanel(const char* title, bool& open, ImGuiID bottomDockId, void (*conte
 
 void drawViewMenu() {
     if (ImGui::BeginMenu("Game Tools")) {
+        if (ImGui::MenuItem("VFX Composer")) {
+            if (workspace_active) {
+                requested_tab = EditorTab::Composer;
+            } else {
+                showVfxEditor = !showVfxEditor;
+            }
+        }
         if (workspace_active) {
+            if (ImGui::MenuItem("VFX Library")) {
+                requested_tab = EditorTab::Library;
+            }
             if (ImGui::MenuItem("HUD Canvas")) requested_tab = EditorTab::Hud;
             if (ImGui::MenuItem("Live Game Debugger")) requested_tab = EditorTab::Debugger;
             if (ImGui::MenuItem("Game Debug")) requested_tab = EditorTab::GameDebug;
@@ -239,6 +295,7 @@ void drawViewMenu() {
                 reset_workspace_layout = true;
             }
         } else {
+            ImGui::MenuItem("VFX Library", nullptr, &showLibrary);
             ImGui::MenuItem("HUD Canvas", nullptr, &showHud);
             ImGui::MenuItem("Live Game Debugger", nullptr, &showDebugger);
             ImGui::MenuItem("Game Debug", nullptr, &showGameDebug);
@@ -305,6 +362,7 @@ void drawGameplayAuthoringLinks() {
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Author event-driven gameplay rules and actions.");
     }
+    launch("VFX Library", EditorTab::Library, showLibrary);
     launch("Entity Components", EditorTab::Inspector, showInspector);
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Author health, interaction, trigger, mover, and NPC components.");
@@ -334,9 +392,24 @@ void drawPlaytestHud(unsigned int dockspaceId, float left, float top, float bott
 void draw(unsigned int bottomDockId, unsigned int rightDockId,
           unsigned int dockspaceId, bool gameWorkspace) {
     IntentPaletteUI::draw();
+    if (auto* context = rtapi::boundContext()) {
+        VfxActorUI::sync(*context);
+    }
     if (gameWorkspace) {
         drawGameWorkspace(bottomDockId, rightDockId, dockspaceId);
     } else {
+        if (requested_tab == EditorTab::Library) {
+            showLibrary = true;
+            ImGui::SetNextWindowFocus();
+            requested_tab = EditorTab::None;
+        }
+        drawPanel("VFX Library", showLibrary, bottomDockId, VfxLibraryUI::draw);
+        if (VfxLibraryUI::requestComposer || !VfxLibraryUI::pending.name.empty()) {
+            showVfxEditor = true;
+            ImGui::SetNextWindowCollapsed(false);
+            ImGui::SetNextWindowFocus();
+        }
+        drawPanel("VFX Composer", showVfxEditor, bottomDockId, GameDesignUI::drawVfxInspector);
         drawPanel("HUD Canvas", showHud, bottomDockId, HudCanvasEditorUI::draw);
         drawPanel("Live Game Debugger", showDebugger, bottomDockId, LiveSimDebuggerUI::draw);
         drawPanel("Game Debug", showGameDebug, bottomDockId, GameDebugUI::draw);
@@ -351,6 +424,13 @@ void draw(unsigned int bottomDockId, unsigned int rightDockId,
                   AiActionCardUI::draw);
     }
     drawPanel("Game Outliner", showOutliner, bottomDockId, OutlinerPanel::draw);
+    VfxActorUI::drawQuickPanel(dockspaceId, rightDockId);
+    VfxTimeline::endFrame();
     workspace_active = gameWorkspace;
 }
+}
+
+
+void VfxLibraryUI::browse() {
+    GameToolsUI::requested_tab = GameToolsUI::EditorTab::Library;
 }

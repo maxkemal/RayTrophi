@@ -1,5 +1,7 @@
 #include "Animation/PhysicalAnimation.h"
 #include "Atmosphere/LensWeatherState.h"
+#include "Atmosphere/AtmosphereClimate.h"
+#include "BreathingProfile.h"
 #include "Camera.h"
 #include "Game/GameModule.h"
 #include "LightEmission.h"
@@ -25,6 +27,7 @@
 #include "Game/SurfaceQuery.h"
 #include "FootstepMix.h"
 #include "Game/GameStateMachine.h"
+#include "Game/HudBriefing.h"
 #include "Game/HudCanvas.h"
 #include "Game/ModuleInspector.h"
 #include "GameDoors.h"
@@ -652,6 +655,18 @@ void registerCoreGameModule(ModuleRegistry &registry) {
         auto id = action.at("id").get<std::string>();
         float gain = action.value("gain", 1.f);
         float pitch = action.value("pitch", 1.f);
+        if (cue && event.type == "character.breath") {
+            const float effort = std::clamp(event.value, 0.f, 1.f);
+            const auto air = atmosphere::sampleAmbient(Vec3(point[0], point[1], point[2]));
+            const float celsius = air.temperature_k - atmosphere::kKelvinOffset;
+            const float chill = std::clamp((8.f - celsius) / 25.f, 0.f, 1.f);
+            const auto mix = Breath::effective().sample(effort, chill);
+            if (mix.gain <= 0.f) {
+                return true;
+            }
+            gain = (std::min)(4.f, gain * mix.gain);
+            pitch = std::clamp(pitch * mix.pitch, .25f, 4.f);
+        }
         if (cue && action.contains("surface_cues")) {
             const bool npc = event.type == "npc.footstep";
             if (npc) {
@@ -1369,6 +1384,59 @@ void registerCoreGameModule(ModuleRegistry &registry) {
          return true;
        }});
 
+  actions.push_back(
+      {"hud.briefing", kModule,
+       [](nlohmann::json &action, std::string &error) {
+         if (!jsonOnlyKeys(action,
+                           {"type", "lines", "text", "title", "anchor", "pause_mode",
+                            "chars_per_sec", "hold_s", "skippable", "auto_advance",
+                            "audio_cue", "blip_gain", "sound_every_n_chars", "cursor"},
+                           error)) {
+           return false;
+         }
+         if (!action.contains("lines") && !action.contains("text")) {
+           error = "hud_briefing_requires_lines_or_text";
+           return false;
+         }
+         return true;
+       },
+       [](ActionContext &context, std::string &error) {
+         nlohmann::json cfg = context.command.action;
+         if (cfg.contains("text") && cfg["text"].is_string()) {
+           std::string formatted;
+           blackboard().formatTemplate(cfg["text"].get_ref<const std::string &>(), formatted);
+           cfg["text"] = std::move(formatted);
+         }
+         if (cfg.contains("title") && cfg["title"].is_string()) {
+           std::string formatted;
+           blackboard().formatTemplate(cfg["title"].get_ref<const std::string &>(), formatted);
+           cfg["title"] = std::move(formatted);
+         }
+         if (cfg.contains("lines") && cfg["lines"].is_array()) {
+           for (auto &item : cfg["lines"]) {
+             if (item.is_string()) {
+               std::string formatted;
+               blackboard().formatTemplate(item.get_ref<const std::string &>(), formatted);
+               item = std::move(formatted);
+             } else if (item.is_object()) {
+               if (item.contains("text") && item["text"].is_string()) {
+                 std::string formatted;
+                 blackboard().formatTemplate(item["text"].get_ref<const std::string &>(),
+                                             formatted);
+                 item["text"] = std::move(formatted);
+               }
+               if (item.contains("title") && item["title"].is_string()) {
+                 std::string formatted;
+                 blackboard().formatTemplate(item["title"].get_ref<const std::string &>(),
+                                             formatted);
+                 item["title"] = std::move(formatted);
+               }
+             }
+           }
+         }
+         return hudBriefing().start(cfg, error);
+       }});
+
   // host.fullscreen / host.quit: requests of the HOST app (Player window and
   // process). Queued, not executed here -- the core has no window. A pause
   // menu button (HUD `button` widget, event_type "hud.button") is the
@@ -1829,6 +1897,7 @@ void registerCoreGameModule(ModuleRegistry &registry) {
       "Core gameplay runtime, rules, components, HUD, and navigation";
   hooks.optional = false;
   hooks.setup_pending = [] { return gameDesignPending(); };
+  Breath::bind(hooks);
   hooks.before_project_open = [] { LightEmission::pending.clear(); };
   hooks.publish = LightEmission::publish;
   hooks.setup_status = [] { return gameDesignStatus(); };
@@ -1884,6 +1953,7 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                "game.lose",
                "game.restart",
                "hud.toast",
+               "hud.briefing_finished",
                "hazard.fire",
                "hazard.fire_exit",
                "fluid.submerged",
@@ -1901,10 +1971,14 @@ void registerCoreGameModule(ModuleRegistry &registry) {
                "npc.melee",
                "npc.fired",
                "npc.hit",
+               "npc.ignited",
                "character.jumped",
                "character.landed",
                "character.crouched",
                "character.footstep",
+               "character.scatter_enter",
+               "character.scatter_exit",
+               "character.breath",
                "character.fire",
                "character.shot_fx",
                "character.hit",

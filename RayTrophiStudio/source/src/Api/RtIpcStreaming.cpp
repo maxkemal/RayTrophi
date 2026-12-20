@@ -1,4 +1,5 @@
 #include "RtIpcStreaming.h"
+#include "ScatterPageApi.h"
 
 #include "Api/RtApiViewport.h"
 
@@ -48,6 +49,7 @@ json visStatsJson(const rtapi::VisBufferStatsInfo& s) {
                 {"pixels_shaded", s.pixels_shaded},
                 {"lod0_pixels", s.lod0_pixels},
                 {"lod1_pixels", s.lod1_pixels},
+                {"lod2_plus_pixels", s.lod2_plus_pixels},
                 {"coverage_pct", s.coverage_pct}};
 }
 
@@ -58,6 +60,32 @@ bool dispatchStreamingIpc(const std::string& method,
                           const RtIpcStreamingEnqueueQuery& enqueueQuery,
                           const RtIpcStreamingEnqueueResult& enqueueResult,
                           nlohmann::json& output) {
+    if (method == "streaming.geometry.status") {
+        output = enqueueQuery([](UIContext&) {
+            json data;
+            const auto result = Streaming::Pages::status(data);
+            if (!result.ok) return json{{"__error", result.error}};
+            return data;
+        });
+        return true;
+    }
+    if (method == "streaming.geometry.configure") {
+        // List accepted keys at the dispatch boundary for descriptor extraction.
+        // Forward the full patch so mixed valid/unknown requests fail atomically.
+        if (!params.contains("enabled") && !params.contains("page_kib") &&
+            !params.contains("vram_mib") && !params.contains("ram_mib") &&
+            !params.contains("reads") && !params.contains("uploads")) {
+            output = json{{"__error", "expected at least one geometry setting"}};
+            return true;
+        }
+        output = enqueueQuery([params](UIContext&) {
+            json data;
+            const auto result = Streaming::Pages::configure(params, data);
+            if (!result.ok) return json{{"__error", result.error}};
+            return data;
+        });
+        return true;
+    }
     if (method == "viewport.streaming_status") {
         output = enqueueQuery([](UIContext&) {
             rtapi::StreamingStatusInfo s;
@@ -111,6 +139,9 @@ bool dispatchStreamingIpc(const std::string& method,
                         {"lod0_meshlets", m.lod0_meshlets},
                         {"lod1_meshlets", m.lod1_meshlets},
                         {"total_meshlets", m.total_meshlets},
+                        {"meshlets_per_level", m.meshlets_per_level},
+                        {"triangles_per_level", m.triangles_per_level},
+                        {"lod_regions", m.lod_regions},
                         {"cache_hit", m.cache_hit},
                         {"cache_dir", m.cache_dir}};
         });
@@ -174,6 +205,7 @@ bool dispatchStreamingIpc(const std::string& method,
                         {"visible_meshlets", s.visible_meshlets},
                         {"lod0_drawn", s.lod0_drawn},
                         {"lod1_drawn", s.lod1_drawn},
+                        {"lod2_plus_drawn", s.lod2_plus_drawn},
                         {"lod_skipped", s.lod_skipped},
                         {"frustum_culled", s.frustum_culled},
                         {"cone_culled", s.cone_culled},

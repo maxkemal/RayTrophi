@@ -1,5 +1,7 @@
 # Workspace instructions
 
+- As of 2026-12-16, use `RayTrophiStudio/assets/scenes/son_sinyal_roadwalley/RoadValley.rtp` as the default development and test project for Son Sinyal and game engine work unless the user specifies another project.
+
 - Son Sinyal targets PC first. Explore visual quality and measure PC bottlenecks before final Android optimization. Preserve a portable asset and rendering path throughout.
 
 - Keep shared systems platform-independent. Account for Android Player when designing game features and asset formats. Isolate Windows-specific code behind platform adapters, document capability differences and provide explicit fallback behavior.

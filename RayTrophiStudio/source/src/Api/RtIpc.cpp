@@ -86,6 +86,8 @@
 #include "RtIpcPhysicalAnimation.h"
 #include "RtIpcBoneAttachment.h"
 #include "RtIpcStreaming.h"
+#include "RtIpcVegetation.h"
+#include "RtIpcWater.h"
 #include "RtIpcGame.h"
 #include "Api/RtApiBatchV2.h"
 #include "Api/RtApiRayVisibility.h"
@@ -1200,6 +1202,14 @@ json fluidDomainListJson(const rtapi::FluidDomainInfo& info) {
             {"visible", info.visible}};
 }
 
+// "code" names the kind of failure and "field" the parameter at fault, when a dispatcher knows them.
+json errorResponse(const json& result) {
+    json response{{"error", result["__error"]}};
+    for (const char* key : {"code", "field"})
+        if (result.contains(key) && result[key].is_string()) response[key] = result[key];
+    return response;
+}
+
 json dispatchMethod(const std::string& method, const json& params) {
     if (!rtipc_product::supportsMethod(method)) {
         return json{{"__error", "unsupported_in_player: " + method}};
@@ -1440,7 +1450,7 @@ json dispatchMethod(const std::string& method, const json& params) {
                 try {
                     json result = dispatchMethod(child_method, child_params);
                     if (result.is_object() && result.contains("__error"))
-                        output.push_back(json{{"error", result["__error"]}});
+                        output.push_back(errorResponse(result));
                     else output.push_back(json{{"result", result}});
                 } catch (const std::exception& e) {
                     output.push_back(json{{"error", e.what()}});
@@ -7347,6 +7357,20 @@ json dispatchMethod(const std::string& method, const json& params) {
             return streaming_result;
         }
     }
+    {
+        json vegetation_result;
+        if (dispatchVegetationIpc(method, params,
+                [](RtIpcVegetationQuery query) { return enqueueQuery(std::move(query)); }, vegetation_result))
+            return vegetation_result;
+    }
+    {
+        json water_result;
+        if (dispatchWaterIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); },
+                water_result)) {
+            return water_result;
+        }
+    }
     if (method == "viewport.light_relevance") {
         return enqueueQuery([](UIContext&) {
             const rtapi::LightRelevanceInfo r = rtapi::lightRelevance();
@@ -7735,6 +7759,29 @@ json dispatchMethod(const std::string& method, const json& params) {
             return rtapi::saveProject(path);
         });
     }
+#ifndef RT_PLAYER
+    if (method == "project.save_player") {
+        const std::string path = requireString(params, "path");
+        const bool overwrite = optionalBool(params, "overwrite", false);
+        return enqueueResult([path, overwrite](UIContext&) {
+            return rtapi::savePlayerProject(path, overwrite);
+        });
+    }
+    if (method == "project.texture_bake") {
+        return enqueueResult([](UIContext&) { return rtapi::textureBakeStart(); });
+    }
+    if (method == "project.texture_bake_status") {
+        return enqueueQuery([](UIContext&) {
+            rtapi::TextureBakeStatus status;
+            const rtapi::Result result = rtapi::textureBakeStatus(status);
+            auto output = status.asDictionary<json>();
+            if (!result.ok) {
+                output["__error"] = result.error;
+            }
+            return output;
+        });
+    }
+#endif
     if (method == "viewport.retry_device_recovery") {
         return enqueueResult([](UIContext&) {
             return rtapi::viewportRetryDeviceRecovery();
@@ -8828,7 +8875,8 @@ bool authorizeRemoteCall(uint32_t capabilities, const std::string& method,
     const char* key = nullptr;
     if (method == "scene.import_model" || method == "scene.import_vdb" ||
         method == "project.open" || method == "scene.load" ||
-        method == "project.save" || method == "script.run_file") key = "path";
+        method == "project.save" || method == "project.save_player" ||
+        method == "script.run_file") key = "path";
     else if (method == "sim_cache.bake") key = "cache_dir";
     else if (method == "terrain.import_heightmap" || method == "terrain.export_heightmap" ||
              method == "paint.import_channel" || method == "paint.export_channel" ||
@@ -8942,8 +8990,9 @@ std::string processJsonMessage(const std::string& message,
         }
         json result = dispatchMethod(method, params);
         response = result.is_object() && result.contains("__error")
-            ? json{{"id", request_id}, {"error", result["__error"].get<std::string>()}}
-            : json{{"id", request_id}, {"result", result}};
+            ? errorResponse(result)
+            : json{{"result", result}};
+        response["id"] = request_id;
     } catch (const json::exception& e) {
         response = json{{"id", request_id}, {"error", std::string("JSON error: ") + e.what()}};
     } catch (const std::exception& e) {

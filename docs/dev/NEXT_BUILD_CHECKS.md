@@ -1,5 +1,526 @@
 # Sıradaki derleme kontrolleri
 
+## Water W0 · Studio + Player x64 Release (Claude, 2026-12-20)
+
+**2026-12-21 durumu:** 1 (derleme/açılış) ve 5 (kabul betiği) GEÇTİ: Canlı (Studio 21.12 00:01 derlemesi): `test_water_w0_acceptance.py` 6/6 ve `test_water_v4_ipc.py` 2/2 geçti. Ölçülen/beklenen Hm0 oranı sakin denizde ort. 1,003 (0,981–1,022), fırtınada 1,011 (0,930–1,080). Hash t=10 = geri sarma = +3600 s döngü, t=20 farklı; donuk zamanda FFT yeniden koşmadı. Köpük örtüsü sakin %0,01, fırtına %3,4. GPU: `water_waves` 0,20 ms, `water_surface` 0,61 ms (FSR kapalı; `water_surface_fsr` koşmadı, doğru). Açık kalanlar görsel: 3, 4, 6, 7, 8, 9, 10, 11 (ve Player için 6).
+
+Derlemeye girenler: yeni `src/Water/WaterSpectrum.cpp` ve `WaterGpuResources.cpp`
+(Studio vcxproj'a eklendi, Player/Android listeleri üretildi), Player'a ilk kez
+`src/Water/*` (manifestte yoktu). `RasterStage` enum'u 20 → 25: **raster/viewport
+dosyalarının çoğu yeniden derlenir.** Push sabit boyutları değişmedi (48/32 B).
+Shader'lar derlendi ve iki yere kondu (`water_*`, `closesthit`, `raygen`).
+
+1. **Derleme ve açılış.** Studio ve Player hatasız bağlanmalı. Bozuksa: Player'da
+   `WaterWorld`/`WaterVulkanRenderer` çözülmemiş sembolü = Player vcxproj eski
+   (`python scripts/gen_player_vcxproj.py`). PlayerMain'de `refreshSceneIndex` hatası
+   bu partinin değil (scatter sayfalama).
+2. **Boş sahne, okyanus ekle (Calm Ocean).** Panelde "Hm0 0.79 m Tp 4.0 s" yazmalı;
+   Height Scale 1, Fetch 60 km. Bozuksa: spektrum sözleşmesi CPU'da kırık (çekirdek
+   testi geçtiği için düşük olasılık).
+3. **Dalga yönü.** Rüzgâr yönü 0° (+X) iken tepe çizgileri +X yönüne ilerlemeli.
+   Geri gidiyorsa `e^{-iωt}` işareti kaybolmuş.
+4. **Tepe biçimi.** Choppiness 1.4'te tepeler SİVRİ, çukurlar geniş olmalı; köpük
+   tepede. Tersiyse (yuvarlak tepe, sivri çukur, köpük çukurda) yatay kayma işareti
+   yanlış.
+5. **`python scripts/test/test_water_w0_acceptance.py`** (boş sahne, viewport açık).
+   A2 ölçülen/beklenen oranları ~1.00 ± 0.05 olmalı; A3 dört hash: ilk üçü 10 s,
+   geri sarma ve döngüde AYNI, 20 s farklı; A6 `water_waves` aşaması görünmeli.
+   ★ **En sinsi arıza:** oranlar düzgün ama hep ~0.5 ya da ~2 ise (sabit çarpan)
+   normalizasyon CPU ile GPU arasında ayrışmıştır — görüntü "biraz sakin/biraz
+   hırçın" görünür ve kimse bildirmez. Sayıya bak, göze değil.
+6. **Zaman modları.** Timeline: zaman çubuğunu sür → dalgalar kareyle gider, geri
+   sarınca aynı görüntü; `water.set_time time_seconds=…` reddedilmeli. Static:
+   sahne durur, viewport boşta kalmalı (FPS sayacı/CPU düşer). Player'da oyun
+   duraklatılınca deniz donmalı. Bozuksa: duraklatınca dalga sürüyorsa saat hâlâ
+   viewport'ta bir yerde ilerletiliyor.
+7. **Su altı/üstü.** Kamerayı yüzeyin hemen altına/üstüne indir. Su üstünde, sıyıran
+   açıda bile su altı rengi (koyu mavi lekeler) görünmemeli; su altına geçince
+   alt yüzey görünmeli. Sonlu gölde gölün DIŞINDA kamera alçakta iken su altı
+   dalı açılmamalı.
+8. **Sığ su berraklığı.** Kıyıda sığ su eskisinden belirgin daha berrak olmalı (tek
+   soğurma). Hâlâ bulanık ve koyuysa soğurma ikinci kez uygulanıyordur.
+9. **Eski sahne.** W0 öncesi kaydedilmiş su sahnesini aç: konsolda
+   `[WaterV4] converted ...` satırları; dalga yüksekliği eskisine yakın kalmalı
+   (`height_scale` ≠ 1 olabilir). Hiç dönüşüm satırı yoksa ve deniz farklıysa sürüm
+   okunmuyor.
+10. **Nehir düzenle / pencere boyutu değiştir** (FSR açık ve kapalı) art arda 20 kez:
+    cihaz kaybı ya da doğrulama katmanı hatası olmamalı (kaynaklar 3 kare sonra
+    silinir). `viewport.frame_timings` içinde `water_surface` (FSR kapalı) ya da
+    `water_surface_fsr` (FSR açık) koşmalı, ikisi birden değil.
+11. **RT/path tracer modu, Static su:** birikim ilerlemeli (her kare sıfırlanmamalı).
+    Sıfırlanıyorsa su "kare iste" sinyali RT'de de tetikleniyor.
+
+## VEG5b · Ortak x64 Release derlemesi sonrası
+
+### VEG5b devamı
+
+- Studio ve Player x64 Release. Studio boş oturumda harici terminalden
+  `python scripts/test/test_vegetation_orbit.py`, `python scripts/test/test_vegetation_compare.py`
+  ve `python scripts/test/test_vegetation_presets.py --bundled` çalıştır.
+  Refresh dokuz örneği göstermeli. Uyuşmayan dosyada Unavailable recipes neden belirtmeli.
+- Mesh ve Focus içinde yatay/dikey sürükle, View... ile ±90° ve Perspective dene.
+  A/B merkez ölçeği, Fit, Reset view ve Esc kontrolü yap. Tek modelde Impostor preview
+  sekiz yönde dönmeli. Aynı açıya dönüş önbelleği kullanmalı. Seed değişince eski
+  görüntü kalmamalı. Dar ve geniş panelde klavye ve fareyle kontrol et.
+- Add ve Apply sonrası Frame in scene uygulanmış modeli göstermeli. Taslak ve Pin A
+  korunmalı. Taslak değişimi tek başına sahne kamerasını oynatmamalı.
+- Ayrı boş oturumda `python scripts/test/test_vegetation_scene.py --scatter` çalıştır.
+  Rüzgâr kapalı bağlı gruplarda foliage=true, kayıt sonrası aynı yerleşim beklenir.
+  Studio ve Player raster görünümünde LOD0/1/2, uzak çapraz kart, Off, karma grup
+  ve farklı kamera mesafelerinde silüet, sayılar ve kare sürelerini karşılaştır.
+- Kullanıcı bağımsız C++ karşılaştırmalarında scripts/vegetation altındaki
+  run_wood_test.ps1, run_foliage_test.ps1, run_asset_test.ps1 betiklerinin her birini
+  `-Candidates` ile çalıştırır. Mevcut türlerde gerileme, Halep çamında seed 1/7/42
+  konum, normal, UV, renk, indeks, doku ve GLB MASK 0.5 farklarını incele.
+  Yalnız tolerans içindeki PASS sıfır fark kanıtı değildir.
+
+### Önceki UI kabulü
+
+1. Boş oturumda test_vegetation_draft.py ve test_vegetation_quality.py çalıştır.
+   Workspace, geçmiş, inspector ve üç kalite kontrolü geçmeli.
+2. Water → Vegetation Studio → Scatter. Varsayılan Mesh'te iki yan panel ve
+   ortada tek büyük ağaç görünmeli. Timeline veya Console seçimi korunmalı.
+   Scene'e geç, tür ve seed korunmalı. Focus ve Esc son çalışma alanına dönmeli.
+3. Grid ve List içinde klavyeyle ve fareyle tür seç. Arama, boş sonuç ve temizleme,
+   simgeler, hızlı sekme geçişi ve Undo sırasında görüntüyü kontrol et. Kartlar
+   geometri üretmemeli. Quick edit alanlarını sürükle ve Ctrl+tıklama ile sayı gir.
+   Sürükleme tek Undo adımı olmalı. Reset quick edit malzeme ayarını korumalı.
+4. Material'da leaf rengini ve Shape'te leafSize değerini değiştir. Bir sekmedeki
+   Reset section diğerini etkilememeli. Pin A, kalite değişimi, True scale,
+   sürükleyerek döndürme ve Fit akışını doğrula. Tekli ve ikili görünümde sürgü
+   hareketi sırasında önceki ağaç soluk kalmalı, eski sayılar gösterilmemeli.
+5. Kayıtlı ve sıfırlanmış düzende dar/geniş pencere ve desteklenen UI ölçeklerini
+   dene. Merkez görünümü döndürürken sahne kamerası ve seçili obje sabit kalmalı.
+   Scene'de ikincil önizleme açılmamalı. Mesh'e dönünce son taslak ve Pin A
+   korunmalı. Dock bulunamadığında Focus view açılabilmeli.
+
+## VEG4 · Studio x64 Release artımlı kabulü
+
+20 Aralık 22.54.20 sürümünde 1 ve 2 geçti. A/B ve kayıt yapmayan preset kontrolleri
+de geçti. 3 ve 4 açık. VEG4a sonrası kalite değişirken denetçideki girişler sabit
+kalmalı. A/B etiketlerinde iki kalite adı da görünmeli. VEG4b ile Timeline veya Console açıkken
+Vegetation Studio alt sekmeyi değiştirmemeli. Preview katlandığında denetçi
+sayıları güncellenmeli. View... menüsünde Zoom, Yaw ve Reset view çalışmalı.
+
+1. Açık Studio'da ayrı terminalden `python -B scripts/test/test_vegetation_quality.py` çalıştır.
+   Üç türde Reference > Game > Scatter, sabit seed, sınırlar ve hatalı seçenekleri kontrol et.
+2. Temiz oturumda `python -B scripts/test/test_vegetation_draft.py` ile tekrar açmayı dene.
+   Ayrı, boş ve kaydedilmemiş oturumda `python -B scripts/test/test_vegetation_scene.py --scatter`
+   ile bağlı kaynak, geri al, yinele, ayır ve RTP yeniden yükleme adımlarını doğrula.
+3. Varsayılan ve eski kayıtlı düzende Water → filiz → Scatter sırasını incele.
+   Menü, ana sekme ve Scatter üzerinden geçişlerde taslak korunmalı. Geniş ve dar
+   pencerede desteklenen UI ölçeklerini dolaş. Soldaki tür listesi altında Preview ve sağda
+   denetçi viewport'u örtmemeli. Dar düzende sol sekmeden denetçiye erişilmeli.
+4. Fare ve klavyeyle kalite değiştir, üçgen dökümünü ve A/B önizlemeyi karşılaştır.
+   Focus ve Esc ile dön. Söğüdün yaprak boyutunu yakından kontrol et.
+   Reçeteyi kaydet ve yeniden yükle. Reference eski geometriyi geri getirmeli.
+
+## VEG3b · Dağıtım ve panel (IPC geçti, görsel ve Player kabulü açık)
+
+20.12.2026 22.28.16 derlemesiyle aşağıdaki 1–2 ve ek maske denemeleri geçti.
+[Ayrıntı ve 29 adayın ölçümleri](VEG_HANDOFF.md). Sıradaki adım 3–5.
+
+1. Studio x64 Release artımlı derle. InstanceGroup.cpp ortak dosyadır. Player
+   kontrolü için onun x64 Release sürümünü de güncelle.
+2. Yeni, kaydedilmemiş, boş bir Studio oturumuyla dış terminalde
+   `python -B scripts/test/test_vegetation_distribution.py --distribution` çalıştır.
+   Test mevcut proje ve grupları reddeder. Geçici sahneyi docs/dev/.captures altına
+   kaydeder ve son kopyayı açık bırakır. Bilinen arazi alanını bağlar, sıfır
+   kapsama ihtimaline karşı tekrarlı dolgu testinde yoğunluk maskesini kapatır.
+3. RoadValley kopyasında mevcut bir ağacı Edit selected ile aç. Dar ve geniş panelde
+   her desteklenen UI ölçeğinde klavye, fare, Ctrl+tık kesin değer, sekme ve Esc
+   dene. Reçete filtreleme, Pin A, Edit, Distribute, Library ve Export erişimi açık olsun.
+4. Yeni boş arazi grubu oluştur. İkinci gruba aynı kaynağı bağla. Foliage Layer
+   aynı grubu okurken biome.forest, exclusion ve scale alanlarını seç. Apply rules
+   konumları korumalı. Geçersiz yükseklik, eksik maske ve eski durum reddedilmeli.
+   Refill terrain onayını iptal et, sonra uygula. Scene Undo/Redo ve Refresh group
+   ile adet, maskeler ve boyanan konumları doğrula.
+5. İki kaynağın ağırlıklarını değiştir, aynı seed ile aynı backend üzerinde tekrar
+   doldur. Sahne ağacını silip bağlı kaynağı üçüncü gruba ekle. Detach, RTP kaydet/aç,
+   raster/RT ve Player kontrollerini yap. Android Player görsel kabulü ayrıca açık.
+
+## VEG2h · Reçete kitaplığı ve grup sıfırlama (kabul açık)
+
+1. Studio x64 Release artımlı derlemesini al. RoadValley kopyasında Plant Generator aç.
+2. Boş geçmişle dış terminalde `python -B scripts/test/test_vegetation_presets.py --save Check_01`
+   çalıştır. Her çalıştırmada yeni ad kullan. Dosya kalır. Test taslak değerlerini geri
+   yükler, geçmiş değişir. Sonraki taslak testinden önce temiz oturum aç.
+3. Dar ve geniş panelde desteklenen UI ölçeklerinde klavye ve fareyle Save new, Refresh,
+   filtre ve Load recipe dene. Aynı adın reddini, türler arası yükleme ve Undo/Redo'yu
+   kontrol et. Farklı seed ve leafSize gir. Leaves → Reset group yalnız yaprağı sıfırlamalı.
+4. Hatalı sürüm ve bilinmeyen tür içeren test dosyalarında taslak değişmemeli.
+   Edit selected açıkken yükle, Apply öncesinde sahne değişmemeli. Apply sonrası bağlı
+   grup yerleşimi ve yeniden açılan RTP tarifini kontrol et.
+
+## VEG3a · Ortak kaynak varyantları (kabul açık)
+
+Altı Studio /Zs denetimi, IPC yetki ve yöntem eşliği, RtApi başlık kontrolü,
+check_vegetation_bands.py ve check_scatter_library.py geçti. Yeni C++ varyant
+testi için `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/vegetation/run_asset_test.ps1`
+çalıştırılmalı. Testte 10.000 seçim, şekil ve renk bağımsızlığı ile üç tür kontrol edilir.
+
+1. Yeni Studio x64 Release ile boş adsız projede ayrı terminalden
+   `python -B scripts/test/test_vegetation_variants.py --variants` çalıştır.
+2. Scatter ve Foliage içinde bağlı kaynağın Plant menüsünü aç. Kaynak sayısını,
+   çeşitliliği, biçim ve renk etkisini dar ve geniş düzende, desteklenen ölçeklerde
+   fare ve klavyeyle değiştir. Uygulamadan çıkınca grup değişmemeli.
+3. İki türü farklı ağırlıkla dağıt. Birine varyant ekle. Diğer türün yerleşimleri,
+   toplam kaynak ağırlığı, tüm konumlar, dönüşler ve ölçekler korunmalı. Undo ve Redo
+   ile geri dönüşü, RTP kaydet/aç, Fill, raster, RT ve gölge uyumunu kontrol et.
+4. Yalnız renk ve yalnız biçim için ayrı denemelerde çekim mesafesi, bellek ve kare
+   süresini kaydet. Çok düşük çeşitlilikte renk yuvarlaması aynı sonucu verebilir.
+
+## VEG2g · Üç tür ve geri alınabilir seçim (canlı kabul açık)
+
+1. Yeni x64 Release Studio'da ayrı terminalden `python -B scripts/test/test_vegetation_catalog.py`
+   çalıştır. Katalog sırası English Oak, Scots Pine, Weeping Willow olmalı.
+2. Plant Generator'da meşe boyunu değiştirip A'yı sabitle. Çam ve söğüde geç.
+   Her tür kendi varsayılanlarıyla açılmalı. Undo ve Redo hem türü hem değerleri
+   geri getirmeli. A, kamera ve sahne Apply öncesinde değişmemeli. Dar ve geniş
+   düzende desteklenen ölçeklerde klavye ve fareyle dene.
+3. Temiz meşe taslağında `python -B scripts/test/test_vegetation_draft.py` çalıştır.
+   Üç tür için sahneye ekleme, Edit selected, Apply, Cancel, RTP kaydet/aç ve bağlı
+   scatter yenilemeyi dene. Ayrı adlarla isteğe bağlı GLB dışa aktarımını doğrula.
+
+## 20 Aralık 2026 · Studio x64 Release 17.02.56 test sonuçları
+
+- VEG2a sahne IPC ve VEG2b gecikmesiz scatter testi geçti. Yeni RTP'de iki grubun
+  yerleşimleri, hedefi ve kaynak bilgileri korundu. Yeniden açtıktan sonra iki grupta
+  da Fill dört örnek üretti. Bu koşuda hızlı redo çökmesi tekrarlanmadı.
+- Eski Oak.rtp test kopyası farklı adla kaydedildi. material_preview_lighting_preset
+  3 kaldı. Slot 3 dokusuz yer tutucuya döndü. Doku sayısı 18'den 6'ya, ikili veri
+  22.615.125 bayttan 15.465.083 bayta indi.
+- VEG2d A/B önizleme IPC geçti. Gerçek ölçek ve ayrı kadraj karşılaştırıldı.
+  Python üzerinden scene_get ve gerçek ölçekli A/B de geçti. Seed 42 için 216.444
+  üçgen bildirildi. Seed 7 referansıyla JPEG çıktıları farklıydı.
+- VEG2e/f canlı test_vegetation_draft.py geçti. 60 adım sınırı, geçersiz değer,
+  eski revizyon, geri alma sonrası yeni düzenleme, odak ve shuffle doğrulandı.
+  Python focus, shuffle, undo ve restore geçti. Dar/geniş görünüm, fare ve klavye
+  etkileşimleri ayrıca sınanmalı.
+- VEG1g ALL PASSED. Toplu koşuda araç ortamı komut uzunluğu uyarısı verdi.
+  run_asset_test.ps1 ayrı süreçte uyarısız geçti. Üç türde alfa eşiği geçişi %0.
+  Canlı katalog hâlâ yalnız English Oak döndürüyor.
+
+## VEG2f · Odak görünümü ve seed varyasyonları (kabul açık)
+
+1. Studio x64 Release sonrası Plant Generator'da A'yı sabitle. Kamera, filtre ve boyu
+   değiştir. Focus view ile yalnız önizleme ve hızlı kontroller kalmalı. Dar ve geniş
+   yerleşimlerde, desteklenen UI ölçeklerinde fare ve klavye ile dene.
+2. Shuffle seed yalnız B'nin seed değerini değiştirmeli. Hızlı tekrarlarda son seed,
+   kesin sayı girişi, Undo ve Redo sonuçlarını karşılaştır. A, kamera, sahne ve dosyalar
+   değişmemeli. Odak geçişi tarif geçmişine adım eklememeli.
+3. Sayı girişi sırasında Esc önce girişi iptal etmeli. Plant Generator odaktayken
+   Esc veya Show panels ile ayarlar ve filtre geri gelmeli. Başka pencerede Esc
+   düzeni değiştirmemeli. Python örneği VEG_HANDOFF.md içinde. Alttaki taslak IPC
+   testi odak ve seed kontrollerini de içerir.
+
+## VEG2e · Tarif geçmişi (kabul açık)
+
+1. Studio x64 Release sonrası temiz bir Plant Generator taslağında ayrı terminalden
+   `python -B scripts/test/test_vegetation_draft.py` çalıştır. Test yalnız taslağı
+   değiştirir ve sonunda geçmişte test adımları bırakır.
+2. A'yı sabitle. B'de bir sürükleme, bir kesin sayı girişi ve bir renk düzenlemesi yap.
+   Undo ve Redo her hareketi tek adımda izlemeli. Defaults geri alınabilmeli.
+   Geri aldıktan sonra yeni değer girince Redo kapanmalı. 61 ayrı değişiklikte
+   son 60 adım kalmalı. Arama, kamera ve A geçmişe girmemeli.
+3. Dar/geniş düzen ve desteklenen ölçeklerde fare ve klavye odağıyla düğmeleri dene.
+   Edit selected, Cancel edits ve başarılı Apply changes yeni geçmiş başlatmalı.
+   Taslak işlemleri sahneyi ve sahnenin undo sırasını değiştirmemeli.
+
+## VEG2d · A/B önizleme (kabul açık)
+
+1. Studio x64 Release sonrası ayrı terminalden `python -B scripts/test/test_vegetation_compare.py`
+   çalıştır. Python örneği VEG_HANDOFF.md içinde. Kütüphane ve sahne değişmemeli.
+2. English Oak seed 7 önizlemesini Pin A ile sabitle. B seed 42 ve farklı boyla
+   güncellensin. A'nın seed, boy, üçgen ve yaprak değerleri korunmalı. Her iki
+   görünümden sürükleme, yaw, zoom ve Reset view aynı kare çiftini güncellemeli.
+   True scale açıkken metre başına piksel sayısı eşit, kapalıyken kadrajlar bağımsız olmalı.
+3. Dar ve geniş panelde desteklenen ölçekleri, klavye ve fareyi dene. Hızlı değişiklik,
+   duraklatma, yeniden sabitleme, karşılaştırmayı kapatma ve iş sürerken paneli kapatıp
+   açma sonrasında eski çift görünmemeli. Edit selected ve Cancel edits sahneyi korumalı.
+
+## VEG2c · Plant Generator hızlı düzenleme (kabul açık)
+
+Studio x64 Release artımlı derlemesinden sonra English Oak ile dar ve geniş panelde,
+desteklenen UI ölçeklerinde fare ve klavyeyle kontrol et.
+
+1. Seed, Height, Crown spread ve Leaf density ilk kartta birer kez görünmeli.
+   Sürükle ve Ctrl+tıklama ile sayı gir. Sınır dışı giriş şema sınırında kalmalı.
+   Hızlı seed değişiminde yalnız son tarif önizlenmeli.
+2. Aramada hem leafSize hem Leaf size aynı alanı bulmalı. Değiştirilenleri filtrele,
+   varsayılana döndür ve filtreleri temizle. Filtreleme taslağı değiştirmemeli.
+3. Edit selected ile aç, bir hızlı alan ve bir ayrıntı değiştir. Cancel edits eski
+   ağacı korumalı. Tekrar düzenleyip Apply changes, undo/redo ve RTP kaydet/aç dene.
+   vegetation.scene_get ile parametreleri karşılaştır. GLB kaydı gerekmemeli.
+
+## VEG2b · Bağlı scatter ve kullanılmayan malzemeler
+
+**2026-12-20 · İlk canlı koşu.** Gecikmesiz undo/redo sırasında Studio 0xc0000005 ile kapandı. PDB konumu EmbreeBVH::build OpenMP vertex kopyası (+0x683e75 RVA). 1,25 s aralıklı tanı koşusunda iki grupta dörder yerleşim, her grubun 84 baytlık verisi, maskeler, LOD ve rüzgâr ayarları korundu. Bağımsızlaştırma, ana nesneyi silme, gruptan düzenleme ve yeniden açma geçti. Material görünümünde ağaçlar göründü. Aynı dağıtım seed'i nedeniyle konumlar çakıştı. Yeniden açınca hedef adı ve türü kayıptı, Fill başarısız oldu.
+
+**Malzeme ölçümü.** Eski Oak.rtp kopyasında 18 doku 9'a düştü. material_preview_lighting_preset=3 yanlışlıkla ID 3'ü korudu. Yalnız bu ayarın 0 yapıldığı ayrı kopyada 6 doku kaldı ve .bin 22.615.125 bayttan 15.465.083 bayta indi. Bu ölçüm düzeltme öncesi tanı koşusudur.
+
+1. Yeni x64 Release Studio derlemesi bekliyor. Async BVH okuması ve bitki geometri değişimi eşzamanlı çalışmayacak şekilde korundu. Malzeme ID alanları ayrıldı. Scatter hedef türü ve adı her iki RTP okuyucusuna eklendi. Geçersiz hedefte Fill mevcut dağılımı silmez. Eski RTP'de kayıpsa hedef yeniden seçilmeli. Player ortak InstanceManager.cpp değişikliğini sonraki derlemede alır.
+2. Yeni ve boş Studio projesinde ayrı terminalden `python -B scripts/test/test_vegetation_scene.py --scatter` çalıştır. Açık panel denemesi sırasında çalıştırma. Test yalnız boş veya tek Default_Cube bulunan adsız projeyi kabul eder. docs/dev/.captures içinde benzersiz dizine üç RTP yazar ve sonuncusunu açar. Beklenen son satır `VEG2b scatter and material save PASSED` ile başlar.
+3. Testi gecikme eklemeden çalıştır. Artık dağıtım seed'leri farklı, önceki iki malzeme slotu boşaltılıyor ve yeniden açılışta hedef doğrulanıyor. Sonra tekrar Fill dene. Eski Oak.rtp kopyasını önizleme ışık ayarı 3 olarak farklı adla kaydet. Yalnız iki etkin ağaç malzemesinin 6 dokusu kalmalı. Aradaki sayısal kimlikler dokusuz yer tutucu olarak kalabilir.
+4. Scatter ve Terrain Foliage katmanlarında birer kaynağı sahneden bağla. Elle boya ve sil. Ana ağacı taşı, ölçekle, adını değiştir ve Apply yap. Dağılım, kök teması, silinen alanlar ve bağımsız kaynak korunmalı. Raster ve RT görünümünü yakın/uzak LOD geçişinde denetle. Plant... menüsünden Edit plant, Refresh linked groups ve Make independent işlemlerini dene. Dar/geniş panel, farklı UI ölçekleri, fare ve klavye açık kabul.
+5. Player için Water testi tamamlandıktan sonra orphan.rtp'yi aç. Harici GLB olmadan iki grup görüntülenmeli, orijinde fazladan ağaç görünmemeli. Gömülü Python kabulünde VEG_HANDOFF içindeki bağlantı çağrılarını dene.
+
+## VEG2a · GLB olmadan sahne
+
+**2026-12-20 canlı sonuç** · Studio x64 Release ile 2. adım geçti. Ayrı deneme RTP'sinde English Oak seed 7 tek mesh, 215508 üçgen, 273967 vertex. UUID, revizyon, dönüşüm ve sınırlar yeniden açılışta aynı. Kabuk, yaprak ve opacity bağlantıları ile viewport görünümü doğrulandı. Birincil seçimden okuma, seed 8 uygulama, undo ve silmeyi geri alma geçti. GLB yazılmadı. Panel, gömülü Python, Player ve tür paritesi açık.
+
+**Takip** · Seed 42 ve 43 sonrası seed 7 kaydında bulunan eski malzemeler için kayıt filtresi VEG2b ile eklendi. Canlı karşılaştırma üstte.
+
+1. Alttaki VEG1g parite testini çalıştır. Studio x64 Release artımlı derle. Yeni VegetationScene.cpp yalnız Studio projesindedir. Ortak ProjectManager.cpp Player derlemesinde de yeniden işlenecek.
+2. Boş bir deneme sahnesinde başka değişiklik yapmadan ayrı terminalden `python -B scripts/test/test_vegetation_scene.py` çalıştır. Beklenen `VEG2a scene IPC PASSED`. Test ekleme, konum, düzenleme, hatalı istek, eski revizyon, undo/redo, ad değiştirme, kopya ve kütüphaneyi kontrol eder. Oluşturduğu nesneleri siler, geçmiş değişir.
+3. Plant Generator → Add to scene. Dosya yazmadan tek ağaç oluşmalı. Taşı, döndür, ölçekle, adını değiştir. Hiyerarşiden seçip Edit selected ile aç. Seed değiştir, Cancel edits ile doğrula. Tekrar açıp Apply changes yap. Transform korunmalı. Undo/redo, çoğaltma, silme ve geri alma sonrasında tarifi kontrol et. Dar/geniş panel, UI ölçekleri, klavye ve fare ile tekrarla.
+4. Deneme projesini yeni RTP olarak kaydet, kapat ve yeniden aç. UUID, revizyon, yaprak saydamlığı, kabuk, dönüşüm ve tekrar düzenlemeyi denetle. Python'da `rt.vegetation.scene_get()` ile seçimi doğrula. Player'da aynı proje GLB olmadan açılmalı. Tek ağaçta otomatik mevsim ve scatter rüzgârı henüz beklenmiyor. `Cd` vertex renklerinin yeniden açılışta kaybı bilinen sınırlama.
+5. Save to library ile isteğe bağlı GLB akışını ayrı bir adla doğrula. Var olan Smoke_Oak varlıklarını değiştirme.
+
+## VEG1g · Scots Pine ve Weeping Willow
+
+Depo kökünde `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/vegetation/run_species_tests.ps1` çalıştırılır. Studio açık kalabilir. Betik bağımsız C++ testlerini geçici dizinde derler. Kütüphaneye yazmaz. Beklenen son satır `VEG1g ALL PASSED`. Bir fark çıkarsa ilk başarısız tür, dal veya tampon adıyla fark miktarını kaydet.
+
+1. Odun testi dal izlerini, RNG akışlarını, indeksleri, geometriyi ve dal kimliklerini denetler.
+2. Yaprak testi konum, normal, renk, UV ve doku kanallarını karşılaştırır.
+3. Varlık testi üç GLB dosyasını geri okur. Seed 1 için meşe 215.772, çam 144.976, söğüt 178.860 üçgen beklenir.
+4. Parite ve meşe kabulü geçince tür listesini aç, Studio x64 Release artımlı derlemede keşif, önizleme, ayrı isimle kayıt, yeniden açma, sahneye yerleştirme ve scatter kontrollerini tekrarla. Player üretici içermiyor.
+
+## VEG2 · Plant Generator canlı önizleme · 2026-12-20
+
+**1. adım geçti.** Kullanıcının derlediği Studio'da Test-VegetationPreview.ps1 ALL PASSED. Harici rt_ipc.py ile 320 × 320 JPEG çözümü, seed 7 tekrarı, açı, zoom ve seed farkları doğrulandı. Kütüphane listesi değişmedi. English Oak için 1, 7, 8 ve 42 seed değerlerinde 0–165° arası 15° aralıkla 48 görüntüde preview_ms medyanı 69 ms, en yüksek 77 ms. Bu süre yalnız çizim ve JPEG kodlamasını ölçer. Panel FPS ölçümü değildir. 2–5 ve bağımsız test açık.
+
+Bağımsız C++ testi için geliştirici terminalinde `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/vegetation/run_asset_test.ps1` çalıştırılabilir. Kamera hareketiyle geometri tekrar kullanılmalı, iptal edilmiş tarif mevcut ağacı korumalı. Bu betik kendi test yürütülebilirini derler. Studio derlemesinden bağımsızdır.
+
+1. Studio x64 Release artımlı derleme. Yeni shader veya proje girdisi yok. Studio açıkken ayrı terminalde `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ipc/Test-VegetationPreview.ps1` çalıştır. Son satır `ALL PASSED` olmalı. Eski meşe testi bu kontrolü kapsamıyor.
+2. View → Plant Generator. Kaydetmeden meşe görünmeli. Seed ve boyu hızlı değiştir, son tarif görünmeli. Fare ile yatay sürükle, Zoom ve Yaw değerlerini klavyeden gir, Reset view ile geri dön. Live preview kapalıyken görüntü sabit kalmalı. Tekrar açınca güncellenmeli.
+3. Dar ve geniş panelde tüm UI ölçeklerinde fare ve klavyeyi dene. Üretim sırasında kapatıp aç. Kütüphane ve sahne önizleme boyunca değişmemeli. Kayıt için Output bölümünü aç. Sahneye ekleme ve mevcut dosyayı değiştirme başlangıçta kapalıdır.
+4. Python için `rt.vegetation.build("English Oak", {"seed": 7}, save=False, preview={"yaw": 32, "zoom": 1})` yanıtında `jpeg_hex`, `preview_ms` ve `stats` olmalı. IPC aynı alanları kabul eder. Geçersiz zoom için hata alanı `preview.zoom` olmalı.
+5. Boş test sahnesinde yeni bir adla kayıt başlatırken Place in scene seç. Kayıt sırasında konumu değiştir. Ağaç ilk konuma eklenmeli. Yazım başladıktan sonra iptal edilirse dosya kalabilir, sahneye eklenmemeli.
+
+## Bitki üreticisi uygulamada (VEG1 · 1b–1f + panel) — 2026-12-20 (GENİŞ ARTIMLI: `scene_ui.h`)
+
+**20 Aralık kontrolü.** Kullanıcı Studio IPC testinin tüm kontrollerden geçtiğini bildirdi. Codex oluşan Smoke_Oak.glb dosyasını English Oak, seed 7 referansıyla tekrar okudu. `check_asset.py` başarılı, alfa eşiğinde taraf değiştiren piksel oranı %0. Panel, RT görünümü, sahneye scatter yerleşimi ve ayrı bir saydam modelin yeniden dışa aktarımı henüz canlı doğrulanmadı.
+
+**Açık kabul** · Studio IPC için 2. adım geçti. Player derleme sonucu ayrıca teyit edilmeli. 3–7 yanında boş bir test projesinde kütüphaneden eklenen meşeyi kaydet, kapat ve yeniden aç. Konum, boyut, materyaller ve tarif bağlantısını karşılaştır. Python üzerinden de aynı seed ile kayıtsız üretimi ve hatalı alan yanıtını doğrula. 1g referans testi çevrimdışıdır ve Windows derlemesi gerektirmez.
+
+Ajan Studio'yu derlemedi; değişen dosyalar `cl /Zs` sözdizimi denetiminden ve dört bağımsız bitki testinden geçti.
+Aşağıdaki 1b ve 1c maddelerinin Studio derlemesi adımları bu partinin içindedir. Sıra: bağımsız ve hızlı görülen önce.
+
+1. **Derleme 0 hata** (Studio ve Player). Bozuksa: LNK2019 `rtapi::vegetation…` ya da `Vegetation::…` = proje dosyasında
+   eksik kaynak; yalnız Player'da `dispatchVegetationIpc` = `StudioOnlyIpcHost.cpp` derlenmemiş.
+2. **Boş sahnede duman testi** (Studio açık):
+   `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ipc/Test-VegetationBuild.ps1`
+   Görmen gereken: son satır `ALL PASSED`. Kütüphanede `Smoke Oak` kalır, sahnedeki ağaç silinir (`-Keep` bırakır). Bozuksa:
+   - `refuses, field` satırı = hata yanıtında `field` yok; IPC taşıması (`errorResponse`) ya da eski exe.
+   - `visible to the scatter library` = katalog yenilenmedi. `bounds match` = içe aktarmada pivot ya da ölçek kaydı.
+   - `leaf material is cut out` = glTF `MASK` okunmadı; yaprak kartları dikdörtgen görünür.
+3. **Panel.** View → Plant Generator, Seed değiştir, Generate and save. Görmen gereken: pencere donmaz, meşe sahnede ve
+   Asset Browser'da görünür, Edit tarifi geri yükler. Bozuksa: donma = üretim arka planda değil; Asset Browser'da yok =
+   `rescanAssetLibrary` çalışmadı.
+4. **Yakından ve uzaktan bak** (Solid/Material, sonra RT). Gövde dibi yere oturmalı, yaprak kenarları kesik olmalı.
+   Kabuk ışığı ters kabartıyorsa normal haritasının yeşil yönü yanlıştır.
+5. **Scatter:** meşeyi kütüphaneden bir gruba ekle. Gövde tabanı yüzeyde olmalı. Havada ya da gömülüyse `asset-origin` okunmuyor.
+6. ★ **Sinsi:** ağaç doğru görünür ama **taç içi koyuluğu ve renk çeşitliliği yoktur.** Bunlar köşe rengindedir (`COLOR_0`),
+   renderer bunu henüz çizmez (Codex, VEG3). Şimdilik beklenen durum budur, "tamam" sayma.
+7. ★ **Sinsi:** mevcut bir `.glb`'yi yeniden dışa aktar. Alfa kesimli malzeme artık `MASK` yazar (önceden `BLEND`);
+   gerçekten saydam malzeme `BLEND` kalmalı.
+
+## Meşe gövdesi, dalları, yakası, kökleri ve kapakları (VEG1 · 1c) — 2026-12-20 (ARTIMLI: 4 yeni .cpp)
+
+Ajan Studio'yu derlemedi. Sıra: bağımsız ve hızlı görülen önce.
+
+1. ✔ **2026-12-20 ALL PASSED** (ajan koştu). **Bağımsız test:**
+   `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/vegetation/run_wood_test.ps1`
+   Görmen gereken: beş senaryoda her satır `0 different`. Bozuksa: ilk `limb …` FAIL satırı sapmanın başladığı dalı gösterir;
+   `stream` FAIL = RNG çekilişi kaymış; yalnız `position`/`joint` farkı = yaka ya da kabartma.
+2. **Studio derlemesi 0 hata.** Yeni `.cpp`'ler: `Vegetation/PttBark`, `PttGrow`, `PttWood`, `VegetationBuild` (1b'nin üçüyle birlikte).
+   Hiçbir yerden çağrılmıyorlar, uygulamada görünür değişiklik YOK. Bozuksa: LNK2019 `Vegetation::` = proje dosyasında eksik kaynak.
+3. ★ **Sinsi:** `0 different` yerine küçük sayılar eşiğin altında kalıp test yine geçebilir. Bu derleyici ya da bayrak değişimidir;
+   sayı büyüyorsa bana söyle.
+
+## Bitki üretici ilkelleri ve meşe tarifi (VEG1 · 1b) — 2026-12-20 (ARTIMLI: 3 yeni .cpp, mevcut dosya değişmedi)
+
+Ajan C++ derlemedi. Sıra: bağımsız ve hızlı görülen önce.
+
+1. ✔ **2026-12-20 ALL PASSED** (ajan koştu). **Bağımsız test** (Studio derlemesi gerekmez, yalnız 4 dosya derler):
+   `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/vegetation/run_primitives_test.ps1`
+   Görmen gereken: tablo ve son satırda `ALL PASSED`. Bozuksa:
+   - `rng` / `noise` / `cells` / `normalize` FAIL = port hatası; 1c'ye geçilmez.
+   - Yalnız `math …` FAIL = C çalışma zamanı V8'den beklenenden çok ayrışıyor, port hatası değil; tabloyu bana gönder.
+   - `recipe …` FAIL = tarif çözümü ya da sayı metni farklı; satır ilk ayrışan yeri gösterir.
+2. **Tablodaki `different` ve `max ulps` sütunlarını not et.** `math hypot` 0 olmalı; diğer `math` satırlarında 0–2 ulp beklenir.
+3. **Studio derlemesi 0 hata.** Yeni `.cpp`'ler: `Vegetation/PttCurve`, `PttNoise`, `Recipe`. Hiçbir yerden çağrılmıyorlar,
+   uygulamada görünür değişiklik YOK. Bozuksa: `PttRecipePresets.inl` bulunamadı = `src/Vegetation` eksik.
+4. ★ **Sinsi:** test geçer ama `kind` satırlarından biri yoksa referans dosyası eksiktir. Test bunu FAIL sayar; tabloda 21 tür olmalı.
+
+## MSVC uyarı temizliği — 2026-12-16 (TAM DERLEME: yaygın başlıklar değişti)
+
+Son günlükte 4.808 uyarı satırı = 147 benzersiz yer. Hepsi kapatıldı; davranış değişikliği YALNIZ iki gerçek hatada.
+Sıra: bağımsız ve hızlı görülen önce.
+
+1. **Derleme 0 hata, uyarı sayısı.** `x64/Release/RayTrophiStudio.log` içinde `warning C` say. Görmen gereken:
+   C4099/C4244/C4305/C4267/C4551/C4834/C4849/C4359/C4005/C4101/C4390/C4530 ve D9035 yok (ya da yalnız bu günlükte hiç
+   derlenmemiş dosyalardan birkaç yeni yer). Bozuksa: LNK2019 `SceneData`/`TerrainObject`/`InstanceGroup`/`Mesh` içeren
+   bir sembol = eski .obj (MSVC struct/class anahtarını ada gömer) → TAM yeniden derleme; C2xxx = yama hatası, bana söyle.
+2. **Player projesi.** `gen_player_vcxproj.py` yeniden üretildi; `/Zc:forScope-` kalktı, 11 UV `.cpp` öğesine
+   `ExceptionHandling=Sync` + `RT_PCH_SKIP` eklendi (`UvAttributeUpdate.cpp` ve `MaterialUvSamplingUI.cpp` kaynaklı
+   `<chrono>` C4530 kapatıldı) VE Studio'da olup Player'da eksik olan 5 dosya eklendi (GameNpcDecision, HudBriefing,
+   HudMenuDefaults, PlayerOperatorDisplayVisualUI, PlayerOperatorLoadingUI; Core sırası değişti). Bozuksa: çift sembol
+   = o dosyalar Player'a başka yoldan da giriyor.
+3. **★ Sıvı/tane splat boyutu (gerçek hata).** `DomainSplatRenderBridge.inl`: `const float d = ...(domains[d], ...)`
+   başlatıcısındaki `d` yeni (başlatılmamış) float'u okuyordu → domain indeksi çöp, UB. Artık `splat_d`. Görmen
+   gereken: birden fazla domain'li sahnede splat'lar kendi domain'inin boyut/şeklini alır. ★ Sinsi olan: tek domain'de
+   çoğunlukla "doğru" görünüyordu (çöp float → 0'a yuvarlanırsa domains[0]); fark çok domain'li sahnede çıkar.
+4. **Model/doku içe aktarma kimliği.** `ProjectManager` model/doku id'si uint64'ten uint32'ye kesiliyordu; artık uint64
+   (worker_id hep 0 olduğundan bugün aynı sayı, paket yolu `models/0001/...` değişmez). Bozuksa: içe aktarılan
+   model/dokunun paket klasörü numarası farklı = beklenmedik.
+5. **OptiX (bakım modu) hızlı bakış.** `OPTIX_CHECK` artık `optixGetErrorName/String`'i doğrudan çağırır; `SbtRecord`
+   hizası `max(16, alignof(T))` (önceki fiili düzen aynı). Görmen gereken: OptiX render açılır, aynı görüntü.
+6. Geri kalanlar (f soneki, static_cast, ön bildirim anahtarı, `M_PI` #undef, ölü `if (false);`, MSVC'de `collapse(2)`
+   yerine düz `parallel for` — MSVC zaten yok sayıyordu) davranışı değiştirmez; ayrı kontrol gerekmez.
+
+## Fener altında karda paralelkenar bloklar = kar ayrıntısı DEĞER gürültüsüydü — 2026-12-16 (YALNIZ SHADER, Player yeniden açılınca)
+
+Önceki madde (türev TBN Gram-Schmidt) canlıda ölçüldü: bloklar SÜRDÜ — o düzeltme doğru ama kök değil.
+A/B (fener dairesi, kontrast germe, yüksek geçirgen YOK): TAA kapalı / normal_map kapalı (artık arazi normalini de
+kapatıyor) / gölge kapalı → bloklar var; ışık döngüsü kapalı → bloklar ORTAM ışığında en belirgin (normal taşıyor).
+Elenenler: üçgen/Gouraud (yükseklik haritasıyla çevrimdışı benzetimde yol ortası pürüzsüz), 8 bit PNG yedeği
+(SceneLog: rthm yüklendi), kar alanı hücreleri (field_sample düzgün), TAA.
+Kök: `weatherSurfaceHeight` kar dalı 4 oktav `pd_vnoise3` (DEĞER gürültüsü); normal 0,62 m sonlu farktan. Değer
+gürültüsünün türevi her kafes düzleminde sıfır → normal kafesi çizer; kafes rüzgâr eksenine dönük → çapraz
+paralelkenarlar. Çevrimdışı benzetim: eski = düz kafes çizgileri, yeni = organik.
+Düzeltme: `weatherGradNoise3` (Perlin gradyan, tam sayı hash, quintic) + her oktav ayrı açıyla döndürülmüş (drift
+rüzgâr boyunca gerili kalır). Dağıtılan spv: material_preview_frag/_sphere_frag/_covered (+vk11), closesthit.
+★ Panel yalanları: profil `textures` anahtarı arazi katman dokularını KAPATMIYOR (normal_map'inki bu partide bağlandı).
+Not: A/B'ler sırasında malzeme boru hattı her profil değişiminde yeniden kuruluyor (SceneLog, 17 kez, ≤3 s) — beklenen.
+
+1. Fener açık, karlı yol: daire içinde düz kenarlı paralelkenar/şerit bloklar yok; yerine yumuşak dalgalı kar.
+2. Güneşli/eğik ışıkta karlı yamaç: rüzgâr sırtları (drift) hâlâ görünür olmalı (kar düzleşmemeli).
+3. ★ Sinsi: kar kabartısı belirgin şekilde ZAYIFLADI ya da GÜÇLENDİYSE gradyan gürültüsünün genliği (×0,75) ayarlı
+   değil — hata değil kalibrasyon; ölçüp söyle.
+4. RT modunda (closesthit) karlı zemin de aynı yumuşak görünmeli.
+★ SONUÇ (Player 16:33, spv 16:29; kamera 8.8, 4.0, 100.9): fener dairesinde ve gölgesiz tam karede düz kenarlı
+blok/şerit YOK, yalnız organik dalgalanma → raster DOĞRULANDI. RT modu bakılmadı.
+Kalan AÇIK: kameranın ~2–2,6 m çevresinde içi daha koyu dairesel sınır, düz görüntüde de seçiliyor — yakın kar
+yaması (snow_patch.vert, 5 cm dörtgenler, 2,10–2,60 m solma) ya da 0,1↔0,5 m alan geçişi. → KULLANICI: bu oyuncuyu izleyen ışığın etkisi, KASITLI; hata değil.
+
+
+## Işıklı karda arazi üçgen kenarları = türev TBN normale dik değildi — 2026-12-16 (YALNIZ SHADER, Player yeniden açılınca)
+
+Kullanıcı: fener açıkken bantlar küçülüp çoğalıyor. Ölçüm (kamera 14.5, 3.6, 93.1; kar 1,0):
+- Fener dairesinde ve shadows kapalıyken bütün zeminde keskin kenarlı düz çokgenler; en güçlü kenarlar 1 m arazi
+  ızgarasının x / z / köşegen (i0–i2) çizgilerine oturuyor (kesir ≈ 0). Kar alanı field_sample: kar 1,0, yükseklik
+  araziyle ±1 cm — alan verisi DÜZGÜN, kaynak değil.
+- `applyNormalMapGrad`: T/B = dFdx/dFdy(worldPos) → üçgenin DÜZ yüzünde; aradeğerlenmiş N'ye dik yapılmıyordu.
+  xz düzlemsel UV'li arazide T.y = yüz eğimi → her üçgen kenarında sıçrar. Kar albedosu düz olduğu için görünür.
+- ★ Panel yalanı: arazi katman normali `MP_PROF_NORMAL_MAP`'e bağlı DEĞİLDİ → "normal_map kapalı" A/B'leri
+  çizgileri gösterdi ve yanlış ipucu verdi. Artık bağlı.
+Düzeltme: T Gram-Schmidt ile N'ye dik, B = ±cross(N,T) (el yönü korunur) — TÜM normal haritalı malzemeleri etkiler.
+Dağıtılan spv: material_preview_frag/_sphere_frag/_covered (+vk11).
+
+1. Fener açık, karlı yolda: daire içinde düz kenarlı çapraz şeritler kaybolmalı.
+2. Karsız zemin/duvar normal haritaları eskisi gibi kabartılı görünmeli (yön ters dönmemeli).
+3. ★ Sinsi: normal haritalı bir nesnede kabartı İÇERİ/DIŞARI ters döndüyse B el yönü hatalı; tümsek oyuk gibi görünür.
+4. Ayrı açık bulgu: kameranın ~2,35–2,95 m çevresinde kar alanı 0,1↔0,5 m geçişinde bir HALKA (yüksek geçirgen
+   filtrede belirgin). Gözle görünüyorsa ayrı iş.
+
+
+## Karda eş parlaklık bantları = 8 bit niceleme, dither yoktu — 2026-12-16 (YALNIZ SHADER, Player yeniden açılınca)
+
+Kar geçici açılıp (surface=snow, amount 0,8, −4 °C; kullanıcı açık bırakılmasını istedi) ölçüldü:
+- 1 m üçgen ızgarası karlı kareye izdüşürüldü → çizgiler ÇAKIŞMIYOR (üçgen/Gouraud hipotezi YANLIŞ).
+- Çizgiler TAA kapalı, normal_map kapalı, shadows kapalı iken de aynı; light_loop kapalı iken de var.
+- Geri okunan karede parlaklık 160→173 arası tam 1 LSB basamaklarla, her basamak 8–24 px → pürüzsüz kar
+  gradyanının 8 bit nicelemesi; çıkış zincirinde (raster_post / raster_post_fast / tonemap) hiç dither yoktu.
+Düzeltme: `post_chain.glsl::rtDither8` (piksel anahtarlı üçgen ±1 LSB, zamansal değil) üç çıkış yazımında.
+Dağıtılan spv: raster_post, raster_post_fast_frag (+vk11), tonemap (+vk11). post_chain'i içeren
+material_preview_* yeniden derlenmedi (yardımcıyı kullanmıyorlar, davranış aynı).
+
+1. Aynı yerde karlı yolda/yamaçta sert sınırlı eş parlaklık bantları kaybolmalı; yerine görünmez ince gren.
+2. Gökyüzü gradyanı da bantsız olmalı (yan fayda).
+3. ★ Sinsi: 1 LSB gren koyu sahnede (gece) görünür "kumlanma" gibi algılanırsa genliği yarıya indir; bantlar
+   sürüyorsa çıkış sonradan başka bir 8 bit kopyadan (ör. yükseltici/keskinleştirme) geçiyor demektir.
+Not: aynı gün yazılan fieldTap toleransı + smoothstep alan ağırlıkları ayrı ve geçerli (o bloklar weather
+kapalıyken yok oluyordu); bu bantlar onlardan bağımsız.
+★ SONUÇ (Player 16:13, spv 16:12; kamera 6.5, 4.2, 105.8; kar 1,0, −14 °C, alacakaranlık): yüksek geçirgen
+karede yoğun kontur bantları YOK, yalnız ayak izleri ve birkaç yumuşak leke. KESİN DEĞİL: ışık/saat önceki
+ölçümden farklı ve viewport.get_screenshot JPEG q80 → ±1 LSB greni siler; render.probe Player'da yok.
+Kayıpsız doğrulama için Player'a PNG/ham okuma (veya render.probe) açılması gerekir.
+
+
+## Karlı yamaçta sert sınırlı bloklar / kontur bantları — 2026-12-16 (YALNIZ SHADER, Player yeniden açılınca)
+
+✔ Önceki madde (yolda şeritli ışık = TAA half derinlik) kullanıcı tarafından DOĞRULANDI.
+Bulgu (Player, RoadValley, kar): yüksek geçirgen filtrede yolda/yamaçta eş yükselti benzeri bantlar ve
+sert sınırlı bloklar. Profil A/B: light_loop/terrain kapalı → bantlar duruyor; normal_map kapalı → büyük
+köşeli bloklar belirginleşiyor. Arazi yüksekliği tam float (256 bin değer, basamak yok), mesh normalleri
+alan üzerinden pürüzsüz → geometri değil.
+Aday kök: `WeatherSurfaceField.glsl::fieldTap` hücre yüksekliği toleransı sabit 0,12–0,34 m; 0,5 m ve 2 m
+ızgaralarda eğimde komşu hücreler bu bandı aşıyor → hücreler eş yükselti bantları halinde genel örtüye
+düşüyor. Düzeltme: tolerans + 0,5·aralık (0,1 m ızgara neredeyse aynı; 2 m: 1,12–1,84 m).
+Dağıtılan spv: material_preview_frag/_sphere_frag/_covered (+vk11), closesthit. 
+★ SONUÇ (Player 15:54 yeniden açıldı, kamera 22.1, 3.3, 86.9): eş yükselti KONTUR bantları gitti. Kalan:
+yolu kesen DÜZ KENARLI dünyaya hizalı dikdörtgen bloklar. Profil A/B: weather kapalı → yok; shadows/normal_map/
+ambient kapalı → var; light_loop kapalı → zayıf. Yani kar alanı hücreleri (0,5 m / 2 m ızgara) — bilinear
+aradeğerlemenin hücre sınırında kırılan eğimi. Önerilen sonraki adım: fieldLevel ağırlıklarını smoothstep
+(C1) yapmak — YAZILDI (2026-12-16): fieldLevel ağırlıkları w = f²(3−2f), 0,1 m iz eğimi aynı yamadan
+türetiliyor (dw/df = 6f(1−f)). Aynı spv seti yeniden derlendi. Kontrol: aynı açıdan yolu kesen düz kenarlı
+dikdörtgen bloklar kaybolmalı; ★ ayak izleri biraz daha "yuvarlak" görünebilir (hücre içi eğim tepe yaptı) —
+izler bozulduysa yalnız base 0 (0,1 m) için bilinear'a dönülür.
+★ SONUÇ (Player 16:02, kamera 21.1, 3.2, 84.9): yolu kesen dikdörtgen kar blokları GİTTİ. Kalan ince düz
+çizgiler weather/normal_map/light_loop kapalıyken de AYNI → kar değil, geometri (üçgen kenarı / vertex normal
+aradeğerlemesi). Ayrı iş; açık.
+★ Kullanıcı: kar örtüsü kaldırılınca çizgi YOK. Bulgu: arazi 512² yükseklik haritası yol bölgesinde pürüzsüz
+(kırık yok); mesh 1 m ızgara, köşegen i0–i2. Karda N ≈ köşe normali (bury 0,96 → support = vWorldNormal),
+albedo düz → üçgen içinde doğrusal normal aradeğerlemesinin kenarlarda kırılan eğimi (Gouraud/Mach bandı) görünür;
+karsız zeminde normal haritası + doku bunu örter. 1 m ızgara izdüşümü ekran görüntüsüne çizildi; karlı karede
+çakışma henüz DOĞRULANMADI (kar kapalıydı).
+
+1. Aynı yerde (kamera ~21.8, 3.3, 86) yol ve yamaçta kar pürüzsüz; sert sınırlı blok/bant yok.
+2. Yakın (<3 m) ayak izi / kar izleri eskisi gibi.
+3. ★ Sinsi: köprü/masa üstü gibi zeminden 1–2 m yüksek yüzeylerde, 9 m'den uzakta, zemindeki kar/su örtüsü
+   görünürse tolerans fazla geniş (2 m ızgara). Bloklar sürüyorsa bu aday YANLIŞ: sıradaki şüpheli normal
+   haritası (normal_map kapalıyken bantlar kayboluyordu) — zemin katmanının döşenen normal dokusu.
+
+
+## Yolda bloklu/şeritli ışık = TAA geçmişi (half derinlik) — 2026-12-16 (YALNIZ SHADER, Player yeniden açılınca)
+
+Kanıt: yola ateş (game.input_inject fire), sonraki karelerde isabet ışığı ince YATAY şeritlerle sönüyor;
+`viewport.set_taa enabled=false` iken şerit YOK (ışık temiz söner). Lamba/şimşek/namlu: aynı mekanizma.
+Önceki "güneş acne / uzak sırt / bulut interleave" teşhisleri YANLIŞTI.
+Kök (raster_taa.comp): geçmiş derinliği raw half; [0.5,1) aralığında adım 2^-11. Birkaç metredeki yol
+derinliği ~0,998 → bir half adımı ≈0,4 log2 "sıçrama" → `split` (ağaç/sırt siluet ayrımı) düz yolda
+half-eşit bantlarda >0 → mixedSky KIRPILMAMIŞ eski geçmişi %94 geri karıştırıyor → sönen ışık şeritte kalıyor.
+Düzeltme: split *= smoothstep(2,4, |Δdepth|·2048) (birkaç half adımından küçük fark siluet değil).
+Ek: clipHistory karanlık+durağan luminans geri eklemesi büyük ışık değişiminde (|fazla|/kutu > ~1,75) söner.
+raster_taa.spv (+vk11) dağıtıldı. ★ TAA pipeline canlı yeniden kurulmuyor — Player'ı yeniden aç.
+
+1. Yola ateş et / lamba yanıp sönsün: şerit olmamalı; ışık 1–3 karede pürüzsüz sönmeli.
+2. Uzak ağaç–sırt siluetlerinde (yaprak arası gökyüzü) eskisi gibi titreme/hayalet OLMAMALI (split hâlâ
+   gerçek derinlik boşluklarında çalışıyor).
+3. ★ Sinsi: iğne yaprak arası ince parlak boşluklar daha çok kıpırdıyorsa clipHistory eşiği (0,75–1,75) dar.
+4. Önceki partideki güneş gölgesi eğim sapması (material_preview_shadow_data) bu hatayla İLGİSİZ çıktı;
+   zararsız ama doğrulanmadı — öğlen gölgeleri bozuksa geri alınacak aday o.
+
+
+## Atış takılması — geçici VFX kaynakları — 2026-12-16 (C++, derleme bekliyor; 2. tur)
+
+Ölçüm (Player, RoadValley 720p, game.input_inject fire): atıştan sonraki karede render CPU 2 → ~150 ms
+(frame_timings `taa` evresi CPU p95 149 ms; GPU aynı). Kök: `TransientVfxRaster` alan/descriptor/pipeline
+kaynaklarını efekt sönünce bırakıyor, sonraki atışta yeniden kuruyordu. 1. tur 30 s tutma ekledi;
+kullanıcı derledi: ilk atış hâlâ takılıyor (beklenen: ilk kurulum).
+2. tur: süre sınırı TAMAMEN söküldü (retainUntil yok) — kaynaklar yalnız hedef/çözünürlük değişince veya
+viewport kapanınca bırakılır. Ayrıca record() boş karede de kaynakları KURAR (önceden ısıtma): kurulum
+viewport'un ilk karesinde, atışta değil. Alan 44³ RGBA8 ≈ 340 KB.
+
+1. Sahne açılıp ilk atış: takılma olmamalı. Ölçüm: viewport.reset_frame_timings, tek atış, 1 s sonra
+   frame_cpu_p95_ms ~2–3 ms (önceden ~150). Aralıklı tek atışlarda da aynı.
+2. Açılışın ilk karesi bir kez ~150 ms daha uzun olabilir (kurulum oraya taşındı) — normal.
+3. ★ Sinsi: pencere boyutu değişince kaynaklar bırakılıp sonraki karede yeniden kurulur; boyut
+   değiştirdikten hemen sonra bir takılma regresyon değildir. İlk atış HÂLÂ takılıyorsa artık bu yol
+   değil: sıradaki şüpheli tembel derlenen sim çekirdekleri (SceneLog "remaining compile on first
+   dispatch") ve namlu ışığının ilk açılışı.
 ## Alçak güneşte zemin şeritleri — eğime bağlı güneş gölge sapması — 2026-12-15 (YALNIZ SHADER, Player yeniden açılınca)
 
 Belirti (RoadValley, saat ~17.3, güneş ~11°): bozuk lamba (`ss_valley_pole_2`) sönünce kar zemininde

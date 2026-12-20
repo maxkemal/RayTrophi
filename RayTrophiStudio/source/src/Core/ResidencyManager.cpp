@@ -1,12 +1,104 @@
 #include "Core/ResidencyManager.h"
 #include "Scene/SpatialChunkIndex.h"
-
+#include "Viewport/ScatterPagePool.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <mutex>
+#include <unordered_map>
 #include <vector>
 
 namespace Streaming {
+
+namespace Pages {
+namespace {
+
+// updateCamera and GPU feedback run on the same render thread. Cache only
+// compact cell keys, never duplicate mesh streams. Configuration or scene
+// changes on another thread invalidate hints before the next lookup.
+struct CellHints {
+    uint64_t serial = 0;
+    float inverseSize = 0;
+    bool active = false;
+    std::unordered_map<uint64_t, size_t> index;
+    std::vector<uint32_t> scores;
+
+    void prepare(uint64_t revision, const SpatialChunkIndex& grid) {
+        if (serial == revision) {
+            return;
+        }
+        inverseSize = 1.f / grid.cellSize();
+        index.clear();
+        index.reserve(grid.cellCount());
+        scores.resize(grid.cellCount());
+        for (size_t i = 0; i < grid.cellCount(); ++i) {
+            index.emplace(packCellKey(grid.cells()[i].key), i);
+        }
+        serial = revision;
+    }
+
+    void set(size_t i, ResidencyTier tier, float weight) {
+        if (tier == ResidencyTier::Unloaded) {
+            scores[i] = 0;
+            return;
+        }
+        const float bounded = (std::min)(1.5f, (std::max)(0.f, weight));
+        const uint32_t base = tier == ResidencyTier::Fine ? 32768u : 1u;
+        scores[i] = base + static_cast<uint32_t>(bounded * 21844.f);
+    }
+};
+
+thread_local CellHints hints;
+std::atomic<uint64_t> revision{1};
+std::atomic<uint64_t> estimatedCells{0};
+std::atomic<uint64_t> reservedRam{0}, reservedVram{0};
+
+void invalidateHints() {
+    estimatedCells.store(0, std::memory_order_release);
+    revision.fetch_add(1, std::memory_order_release);
+}
+
+} // namespace
+
+void accountArena(uint64_t ram, uint64_t vram, bool acquire) {
+    if (acquire) {
+        reservedRam.fetch_add(ram,std::memory_order_relaxed);
+        reservedVram.fetch_add(vram,std::memory_order_relaxed);
+    } else {
+        reservedRam.fetch_sub(ram,std::memory_order_relaxed);
+        reservedVram.fetch_sub(vram,std::memory_order_relaxed);
+    }
+}
+
+BudgetCaps budgetCaps() {
+    hints.active = true;
+    const auto cfg = ResidencyManager::instance().config();
+    const auto cells = estimatedCells.load(std::memory_order_acquire);
+    const auto available = [cells](uint32_t mb) -> uint64_t {
+        const uint64_t bytes = uint64_t(mb) << 20;
+        return cells < bytes ? bytes - cells : 0;
+    };
+    const auto left = [](uint64_t cap, uint64_t used) { return used < cap ? cap-used : uint64_t(0); };
+    return {left(available(cfg.ram_budget_mb),reservedRam.load()),
+            left(available(cfg.vram_budget_mb),reservedVram.load()),cfg.enabled};
+}
+
+uint32_t cellPriority(float x, float z) {
+    if (!hints.active || hints.serial != revision.load(std::memory_order_acquire)) {
+        return 0;
+    }
+    const float cx = std::floor(x * hints.inverseSize);
+    const float cz = std::floor(z * hints.inverseSize);
+    constexpr float bound = 2147483648.f;
+    if (!(cx >= -bound && cx < bound && cz >= -bound && cz < bound)) {
+        return 0;
+    }
+    const auto key = packCellKey({static_cast<int32_t>(cx), static_cast<int32_t>(cz)});
+    const auto found = hints.index.find(key);
+    return found == hints.index.end() ? 0u : hints.scores[found->second];
+}
+
+} // namespace Pages
 
 struct ResidencyManager::Impl {
     mutable std::mutex mutex;
@@ -43,6 +135,9 @@ void ResidencyManager::configure(const ResidencyConfig& cfg) {
     c.vram_budget_mb = (std::max)(64u, (std::min)(65536u, c.vram_budget_mb));
     c.ram_budget_mb = (std::max)(128u, (std::min)(131072u, c.ram_budget_mb));
     const bool cellSizeChanged = std::abs(c.cell_size_m - impl_->config.cell_size_m) > 1e-3f;
+    if (c.enabled != impl_->config.enabled || cellSizeChanged) {
+        Pages::invalidateHints();
+    }
     impl_->config = c;
     if (cellSizeChanged) {
         // Force index rebuild on next update.
@@ -62,6 +157,7 @@ std::uint64_t ResidencyManager::indexedGeneration() const {
 
 void ResidencyManager::clear() {
     std::lock_guard<std::mutex> lock(impl_->mutex);
+    Pages::invalidateHints();
     impl_->index.clear();
     impl_->states.clear();
     impl_->indexGeneration = 0;
@@ -69,6 +165,7 @@ void ResidencyManager::clear() {
 
 void ResidencyManager::rebuildIndex(const SceneData& scene, std::uint64_t geometryGeneration) {
     std::lock_guard<std::mutex> lock(impl_->mutex);
+    Pages::invalidateHints();
     impl_->index.rebuild(scene, impl_->config.cell_size_m);
     impl_->states.assign(impl_->index.cellCount(), Impl::CellState{});
     impl_->indexGeneration = geometryGeneration ? geometryGeneration : 1ull;
@@ -97,6 +194,11 @@ void ResidencyManager::updateCamera(float camX, float camY, float camZ,
     const float fwdLen = std::sqrt(fwdX * fwdX + fwdY * fwdY + fwdZ * fwdZ);
     const float fx = fwdLen > 1e-5f ? (fwdX / fwdLen) : 0.0f;
     const float fz = fwdLen > 1e-5f ? (fwdZ / fwdLen) : 1.0f;
+
+    auto* hints = Pages::hints.active && impl_->indexGeneration ? &Pages::hints : nullptr;
+    if (hints) {
+        hints->prepare(Pages::revision.load(std::memory_order_acquire), impl_->index);
+    }
 
     // 1. Evaluate desired residency per cell:
     //    - Coarse: 360-degree distance ring (never misses 180-deg turns or shadows)
@@ -137,6 +239,9 @@ void ResidencyManager::updateCamera(float camX, float camY, float camZ,
             st.lastTouchedFrame = frameIndex;
         }
 
+        if (hints) {
+            hints->set(i, st.tier, st.lastPriority);
+        }
         if (st.tier == ResidencyTier::Fine) {
             residentBytes += c.estimatedFineBytes;
         } else if (st.tier == ResidencyTier::Coarse) {
@@ -148,8 +253,13 @@ void ResidencyManager::updateCamera(float camX, float camY, float camZ,
     //    Only demote/evict when resident usage exceeds the high watermark,
     //    trimming down to the 80% low watermark. Out-of-ring cells are reclaimed
     //    first, then oldest LRU / lowest priority.
-    const std::uint64_t highWatermark =
-        static_cast<std::uint64_t>(cfg.vram_budget_mb) * 1024ull * 1024ull;
+    const auto remaining = [](uint32_t mb, uint64_t reserved) {
+        const uint64_t bytes = uint64_t(mb)<<20;
+        return reserved < bytes ? bytes-reserved : uint64_t(0);
+    };
+    uint64_t highWatermark = remaining(cfg.vram_budget_mb,Pages::reservedVram.load());
+    if (const auto staging = Pages::reservedRam.load())
+        highWatermark = (std::min)(highWatermark,remaining(cfg.ram_budget_mb,staging));
     const std::uint64_t lowWatermark = (highWatermark * 4ull) / 5ull;
     if (residentBytes > highWatermark) {
         std::vector<std::size_t> order(cells.size());
@@ -175,6 +285,9 @@ void ResidencyManager::updateCamera(float camX, float camY, float camZ,
                     ? (cells[idx].estimatedFineBytes - cells[idx].estimatedCoarseBytes)
                     : 0ull;
                 st.tier = ResidencyTier::Coarse;
+                if (hints) {
+                    hints->set(idx, st.tier, st.lastPriority);
+                }
                 residentBytes = residentBytes > saved ? (residentBytes - saved) : 0ull;
                 ++impl_->lruEvictionsTotal;
             }
@@ -185,11 +298,15 @@ void ResidencyManager::updateCamera(float camX, float camY, float camZ,
             if (st.tier == ResidencyTier::Coarse) {
                 const std::uint64_t saved = cells[idx].estimatedCoarseBytes;
                 st.tier = ResidencyTier::Unloaded;
+                if (hints) {
+                    hints->set(idx, st.tier, st.lastPriority);
+                }
                 residentBytes = residentBytes > saved ? (residentBytes - saved) : 0ull;
                 ++impl_->lruEvictionsTotal;
             }
         }
     }
+    Pages::estimatedCells.store(residentBytes, std::memory_order_release);
 }
 
 ResidencyStatus ResidencyManager::status() const {
@@ -231,3 +348,5 @@ ResidencyStatus ResidencyManager::status() const {
 }
 
 } // namespace Streaming
+
+#include "../Viewport/ScatterPagePool.inl"

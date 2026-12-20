@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="external" />
@@ -71,6 +71,7 @@
     <Filter Include="source\src\Utils" />
     <Filter Include="source\src\UV" />
     <Filter Include="source\src\Viewport" />
+    <Filter Include="source\src\Water" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="external\imgui-knobs\imgui-knobs.cpp">
@@ -970,6 +971,9 @@
     <ClCompile Include="source\src\Api\RtApiPlayerOperator.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiPlayerProject.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiPost.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1081,6 +1085,9 @@
     <ClCompile Include="source\src\Api\RtApiTerrain.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiTextureBake.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiUiState.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -1091,6 +1098,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiViewport.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiWater.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiWeatherEffects.cpp">
@@ -1250,6 +1260,9 @@
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcViewportCutout.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcWater.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcWorkflowRecipes.cpp">
@@ -1447,6 +1460,9 @@
     <ClCompile Include="source\src\Core\AimDof.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\AnimationBinaryCodec.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\AppFrame.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1459,6 +1475,9 @@
     <ClCompile Include="source\src\Core\Autosave.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Core\FastEmbeddedTextureCache.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Core\FatalSignalTrace.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
@@ -1469,6 +1488,9 @@
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\Localization.cpp">
+      <Filter>source\src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Core\MappedReadOnlyFile.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\PlayerAtmosphere.cpp">
@@ -1496,15 +1518,6 @@
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\ProjectRigidConstraints.cpp">
-      <Filter>source\src\Core</Filter>
-    </ClCompile>
-    <ClCompile Include="source\src\Core\MappedReadOnlyFile.cpp">
-      <Filter>source\src\Core</Filter>
-    </ClCompile>
-    <ClCompile Include="source\src\Core\FastEmbeddedTextureCache.cpp">
-      <Filter>source\src\Core</Filter>
-    </ClCompile>
-    <ClCompile Include="source\src\Core\AnimationBinaryCodec.cpp">
       <Filter>source\src\Core</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Core\ProjectTimelineReset.cpp">
@@ -1609,10 +1622,13 @@
     <ClCompile Include="source\src\Game\GameNpc.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
-    <ClCompile Include="source\src\Game\GameNpcPerception.cpp">
+    <ClCompile Include="source\src\Game\GameNpcDecision.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameNpcLocomotion.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\GameNpcPerception.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\GameNpcTactics.cpp">
@@ -1651,16 +1667,25 @@
     <ClCompile Include="source\src\Game\HudAnimation.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\HudBriefing.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\HudCanvas.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\HudImages.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Game\HudMenuDefaults.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Game\InputMap.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\InputRecorder.cpp">
+      <Filter>source\src\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Game\NpcBelief.cpp">
       <Filter>source\src\Game</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp">
@@ -2153,6 +2178,9 @@
       <Filter>source\src\Physics\Fluid</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\MatterGrainMpmContact.cpp">
+      <Filter>source\src\Physics\Fluid</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Physics\Fluid\MatterGrainObjectBvh.cpp">
       <Filter>source\src\Physics\Fluid</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Physics\Fluid\MatterGrainParams.cpp">
@@ -2857,6 +2885,9 @@
     <ClCompile Include="source\src\UI\PlayerOperatorCameraUI.cpp">
       <Filter>source\src\UI</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\UI\PlayerOperatorDisplayVisualUI.cpp">
+      <Filter>source\src\UI</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorGameUI.cpp">
       <Filter>source\src\UI</Filter>
     </ClCompile>
@@ -2867,6 +2898,9 @@
       <Filter>source\src\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorLibraryUI.cpp">
+      <Filter>source\src\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\PlayerOperatorLoadingUI.cpp">
       <Filter>source\src\UI</Filter>
     </ClCompile>
     <ClCompile Include="source\src\UI\PlayerOperatorMultisensorUI.cpp">
@@ -2914,6 +2948,9 @@
     <ClCompile Include="source\src\Utils\PerfProfile.cpp">
       <Filter>source\src\Utils</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Utils\PlayerTextureBin.cpp">
+      <Filter>source\src\Utils</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Utils\SceneCommand.cpp">
       <Filter>source\src\Utils</Filter>
     </ClCompile>
@@ -2924,6 +2961,9 @@
       <Filter>source\src\Utils</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Utils\SceneSerializer.cpp">
+      <Filter>source\src\Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Utils\TextureBakeService.cpp">
       <Filter>source\src\Utils</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Utils\TextureCompressionCache.cpp">
@@ -3096,6 +3136,42 @@
     </ClCompile>
     <ClCompile Include="source\src\Viewport\ViewportSceneSync.cpp">
       <Filter>source\src\Viewport</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterCascadeManager.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterGpuResources.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterInteractionQueue.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterPhysicsBridge.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterQuery.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterRiverMesh.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterShoreField.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterShoreline.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterSpectrum.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterUnderwater.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterVulkanRenderer.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterWorld.cpp">
+      <Filter>source\src\Water</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

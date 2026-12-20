@@ -51,6 +51,9 @@ enum class RasterStage : std::uint32_t {
     ShadowAtlas,
     CloudRaster,       // cloud march, temporal resolve and cloud shadow updates
     TransmissionPrep,  // screen-space thickness prepass for refraction
+    // Water V4 FFT spectrum + IFFT + combine + SWE (skipped when water time and
+    // layout did not change; ran=false then).
+    WaterWaves,
     DepthPrepass,
     RtShadow,          // ray-query screen visibility dispatch
     ScreenGiTrace,
@@ -70,6 +73,10 @@ enum class RasterStage : std::uint32_t {
     //   ayirt edemez.
     ReflectionFilter,
     Transmission,
+    TransientVfx,      // transient VFX raster (splash/dust sprites) into HDR
+    // Water surface drawn at render resolution BEFORE the FSR upscale. The
+    // non-FSR path draws it later (WaterSurface); a path reports only its own.
+    WaterSurfaceFsr,
     // ★★★ TAA AYRI olculur. Maliyeti iki parcali (dispatch + tam cozunurluk
     //   kopyasi) ve post'un icine katlanirsa "post pahalilasmis" diye okunur.
     //   Ayrica TAA yakinsarken viewport HER KARE cizer: o donemin bedelini
@@ -80,6 +87,8 @@ enum class RasterStage : std::uint32_t {
     //   cloud/precipitation transport over opaque pixels, or the display
     //   transform itself paid it.
     AerialFroxel,      // aerial perspective + height fog froxel build
+    WaterSurface,      // water surface + rivers, non-FSR path (after TAA)
+    WaterUnderwater,   // underwater fog/meniscus composite (camera below or at the surface)
     CloudScene,        // cloud_scene.comp: clouds, rain curtain, near drops over opaque pixels
     Post,              // HDR -> LDR display transform + DoF
     Overlay,           // LDR pass: grid, gizmos, hair, particles, edit overlay

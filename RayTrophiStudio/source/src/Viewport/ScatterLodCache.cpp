@@ -90,6 +90,7 @@ std::uint64_t computeKey(const ScatterLodBuilder::Input& in,
                          std::uint32_t seed) {
     std::uint64_t h = 1469598103934665603ull;
     h = fnvMixPod(h, kCacheFormatVersion);
+    h = fnvMixPod(h, static_cast<std::uint8_t>(in.foliage));
     h = fnvMixPod(h, keep);
     h = fnvMixPod(h, seed);
     h = fnvMixPod(h, static_cast<std::uint64_t>(in.vertexCount));

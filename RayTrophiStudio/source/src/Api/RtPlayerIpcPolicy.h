@@ -38,6 +38,7 @@ inline bool supportsMethod(const std::string &method) {
          // builds the same probe field, and a flicker there must be measurable.
          method == "rayfusion.probe_field" ||
          method == "rayfusion.core_status" || method == "rayfusion.scene_as" ||
+         method == "rayfusion.raster_controls" || method == "rayfusion.set_raster_controls" ||
          method == "rayfusion.bake_counters" ||
          // Read-only scene values: the simulation clock moves bodies in the
          // Player, and a test that cannot read the simulated pose cannot
@@ -93,6 +94,8 @@ inline bool supportsMethod(const std::string &method) {
          method == "viewport.set_shadow_cascades" ||
          method == "viewport.reload_shaders" ||
          method == "viewport.set_hiz_occlusion" ||
+         method == "streaming.geometry.status" ||
+         method == "streaming.geometry.configure" ||
          method == "viewport.streaming_status" ||
          method == "viewport.configure_streaming" ||
          method == "viewport.meshlet_stats" ||

@@ -72,6 +72,14 @@
     <ClCompile Include="source\src\Api\RtApiGamePools.cpp" />
     <ClCompile Include="source\src\Game\HudImages.cpp" />
     <ClCompile Include="source\src\Game\HudAnimation.cpp" />
+    <ClCompile Include="source\src\Game\HudMenuDefaults.cpp" />
+    <ClInclude Include="source\include\Game\HudMenuDefaults.h" />
+    <ClCompile Include="source\src\Game\HudBriefing.cpp" />
+    <ClInclude Include="source\include\Game\HudBriefing.h" />
+    <ClCompile Include="source\src\UI\PlayerOperatorDisplayVisualUI.cpp" />
+    <ClInclude Include="source\src\UI\PlayerOperatorDisplayVisualUI.h" />
+    <ClCompile Include="source\src\UI\PlayerOperatorLoadingUI.cpp" />
+    <ClInclude Include="source\include\UI\PlayerOperatorLoadingUI.h" />
     <ClCompile Include="source\src\UI\HudCanvasEditorIconAnim.cpp" />
     <ClCompile Include="source\src\Api\RtIpcGame.cpp" />
     <ClCompile Include="source\src\Api\RtIpcPhysicalAnimation.cpp" />
@@ -82,6 +90,9 @@
     <ClCompile Include="source\src\Api\RtPythonPhysicalAnimation.cpp" />
     <None Include="source\src\Physics\Fluid\APICFluidStep.inl" />
     <None Include="source\shaders\acoustic_diffuse.glsl" />
+    <Filter Include="Kaynak Dosyalar\Vegetation">
+      <UniqueIdentifier>{6f0c2f52-6a0e-4c1d-9d35-2b1a7e51c0a4}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Kaynak Dosyalar">
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
@@ -3361,6 +3372,48 @@
     </ClCompile>
     <ClCompile Include="source\src\Viewport\ScatterLodBuilder.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\PttCurve.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\PttNoise.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\PttBark.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\PttGrow.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\PttWood.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiVegetation.cpp">
+      <Filter>Kaynak Dosyalar\Source_file</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtIpcVegetation.cpp">
+      <Filter>Kaynak Dosyalar\Source_file</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtPythonVegetation.cpp">
+      <Filter>Kaynak Dosyalar\Source_file</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\UI\VegetationUI.cpp">
+      <Filter>Kaynak Dosyalar\Source_file</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\PttLeaves.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\PttMaps.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\VegetationAsset.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\Recipe.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Vegetation\VegetationBuild.cpp">
+      <Filter>Kaynak Dosyalar\Vegetation</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Viewport\FoliageWindBake.cpp">
       <Filter>Kaynak Dosyalar\UI</Filter>

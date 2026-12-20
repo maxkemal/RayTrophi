@@ -19,11 +19,13 @@
 #include "Core/AppWindow.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
 #include "Viewport/PlayerSwapchainPresenter.h"
+#include "Viewport/ScatterPageControls.h"
 #endif
 #include "Core/AppFrame.h"
 #include "Core/Localization.h"
 #include "Core/PlayerBoundedCamera.h"
 #include "Core/PlayerGameSettings.h"
+#include "PlayerExitAudio.h"
 #include "Core/PlayerOperator.h"
 #include "Core/PlayerRenderExtent.h"
 #include "Core/PlayerResolutionMenu.h"
@@ -37,13 +39,17 @@
 #include "Game/GameModule.h"
 #include "Game/GameRuntime.h"
 #include "Game/GameStateMachine.h"
+#include "Game/HudBriefing.h"
 #include "Game/HudCanvas.h"
 #include "Game/InputMap.h"
 #include "PlayerOperatorTouch.h"
 #include "PlayerStartupFailureTouch.h"
 #include "UI/PlayerKidLauncher.h"
 #include "UI/PlayerOperatorUI.h"
+#include "UI/PlayerOperatorLoadingUI.h"
 #include "UI/PlayerRenderHud.h"
+#include "Water/WaterInteractionQueue.h"
+#include "Water/WaterWorld.h"
 
 #ifdef __ANDROID__
 #include "UI/AndroidPerfHud.h"
@@ -81,6 +87,7 @@
 #include "imgui.h"
 
 #include <algorithm>
+#include <limits>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -1291,9 +1298,6 @@ int main(int argc, char *argv[]) {
                   // dialog
         }
 #endif
-        if (!AppRuntime::playerOperatorOpen()) {
-          return;
-        }
         const auto now = Clock::now();
         if (AppRuntime::playerSceneLoad().stage() != "check_project" &&
             now - last < std::chrono::milliseconds(50)) {
@@ -1309,6 +1313,7 @@ int main(int argc, char *argv[]) {
 #endif
         frame_cycle.beginUiFrame(false);
         AppRuntime::drawPlayerOperator(renderer);
+        AppRuntime::drawPlayerLoadingOverlay();
         frame_cycle.endUiFrame();
         frame_cycle.present();
       });
@@ -1367,6 +1372,8 @@ int main(int argc, char *argv[]) {
       cam_ctrl.resetHome(active_model_path, *state->scene.camera);
     }
   };
+  bool open_main_menu_after_drop = false;
+  bool drop_saw_loading = false;
   std::uint64_t hud_revision = Game::hudCanvas().revision();
   bool hud_was_modal = false;
   while (running) {
@@ -1414,6 +1421,9 @@ int main(int argc, char *argv[]) {
             rtapi::playerOperator("library.open", {{"path", path}}, output);
         if (!loaded.ok) {
           SCENE_LOG_WARN("[Player] " + loaded.error);
+        } else {
+          open_main_menu_after_drop = true;
+          drop_saw_loading = false;
         }
         frame_cycle.requestRedraw();
       }
@@ -1450,6 +1460,11 @@ int main(int argc, char *argv[]) {
       hud_input_blocked |= AppRuntime::kidLauncherPaused();
 #endif
       if (Game::hudCanvas().routeMenuInput(event, hud_input_blocked)) {
+        frame_cycle.requestRedraw();
+        continue;
+      }
+      if (Game::hudBriefing().routeInput(
+              event, hud_input_blocked || Game::hudCanvas().menuBlocksGameplay())) {
         frame_cycle.requestRedraw();
         continue;
       }
@@ -1506,7 +1521,8 @@ int main(int argc, char *argv[]) {
       const bool map_touch_captured =
           event.type == SDL_FINGERDOWN && io.WantCaptureMouse;
       const bool input_map_blocked =
-          Game::hudCanvas().menuBlocksGameplay() || !viewer->hasScene() ||
+          Game::hudCanvas().menuBlocksGameplay() ||
+          Game::hudBriefing().locksGameplay() || !viewer->hasScene() ||
           debug_camera || display.resolution_menu ||
           AppRuntime::playerOperatorOpen() ||
           AppRuntime::playerSceneLoad().busy() || map_keyboard_captured ||
@@ -1649,6 +1665,26 @@ int main(int argc, char *argv[]) {
       hud_revision = Game::hudCanvas().revision();
       frame_cycle.requestRedraw();
     }
+    if (AppRuntime::playerSceneLoad().busy() || Game::hudBriefing().active()) {
+      frame_cycle.requestRedraw();
+    }
+    if (open_main_menu_after_drop &&
+        (viewer->asyncOpenInFlight() || AppRuntime::playerSceneLoad().busy() ||
+         Game::modulesSetupPending())) {
+      drop_saw_loading = true;
+    }
+    if (open_main_menu_after_drop && drop_saw_loading && viewer->hasScene() &&
+        viewer->hasFrame() && !viewer->asyncOpenInFlight() &&
+        !AppRuntime::playerSceneLoad().busy() &&
+        !Game::modulesSetupPending()) {
+      open_main_menu_after_drop = false;
+      drop_saw_loading = false;
+      if (Game::hudCanvas().openMenuPage("main")) {
+        Game::setRuntimePaused(true);
+        character_mouse_suppressed = true;
+        frame_cycle.requestRedraw();
+      }
+    }
     const bool hud_modal = Game::hudCanvas().menuBlocksGameplay();
     if (hud_modal && !hud_was_modal) {
       Game::releaseInputMapActions();
@@ -1683,8 +1719,8 @@ int main(int argc, char *argv[]) {
     // the controller while it is open); it does not freeze the character, so IPC
     // input (game.input_inject) keeps driving the game behind it.
     AppRuntime::characterController().setSuspended(
-        gameplay_paused || debug_camera || display.resolution_menu ||
-        AppRuntime::playerVideoCardEnabled());
+        gameplay_paused || Game::hudBriefing().locksGameplay() || debug_camera ||
+        display.resolution_menu || AppRuntime::playerVideoCardEnabled());
     if (!gameplay_paused && !debug_camera && viewer->hasScene() &&
         state->scene.camera &&
         !AppRuntime::characterController().config().enabled &&
@@ -1698,9 +1734,25 @@ int main(int argc, char *argv[]) {
       }
     }
     const auto advance_start = Clock::now();
-    if (!native_pause && (!hud_modal || AppRuntime::playerSceneLoad().busy() ||
-                          Game::modulesSetupPending())) {
-      viewer->advanceRuntime(dt_seconds);
+    if (!gameplay_paused || AppRuntime::playerSceneLoad().busy() ||
+        Game::modulesSetupPending()) {
+      if (!native_pause) {
+        viewer->advanceRuntime(dt_seconds);
+      }
+      // Water V4 clock (W0): game time, frozen with the game. Realtime adds dt;
+      // Timeline follows the accumulated runtime (the Player has no timeline
+      // scrubber, so "timeline" means the game's own clock here).
+      if (!gameplay_paused && !native_pause &&
+          !Water::WaterWorld::global().bodies().empty()) {
+        static double player_water_runtime = 0.0;
+        const double step = std::min(static_cast<double>(dt_seconds), 0.25);
+        player_water_runtime += step;
+        Water::WaterWorld::global().advanceRealtime(step);
+        Water::WaterWorld::global().syncTimeline(player_water_runtime);
+      }
+    } else if (viewer->hasScene()) {
+      // Flush pending Stop/Restart snapshot resets immediately even while frozen.
+      Game::gameStateTick(state->scene, dt_seconds);
     }
     if (AppRuntime::playerSceneLoad().busy() &&
         AppRuntime::playerSceneLoad().stage() == "first_frame") {
@@ -1719,13 +1771,27 @@ int main(int argc, char *argv[]) {
           display.applyFullscreen(next);
           frame_cycle.requestRedraw();
         }
+      } else if (request.type == "operator") {
+        AppRuntime::showPlayerOperator(request.mode.empty() ? "games"
+                                                            : request.mode);
+        frame_cycle.requestRedraw();
       } else if (request.type == "quit") {
         SDL_Event quit{};
         quit.type = SDL_QUIT;
         SDL_PushEvent(&quit);
       }
     }
-    if (display.continuous) {
+    // Water redraws only when its time moved (or a wave probe waits): a
+    // paused game or a Static sea lets the viewport idle.
+    static double player_water_time_seen = std::numeric_limits<double>::quiet_NaN();
+    bool water_needs_frame = false;
+    if (!Water::WaterWorld::global().bodies().empty()) {
+      const double water_now = Water::WaterWorld::global().timeSeconds();
+      water_needs_frame = !(water_now == player_water_time_seen) ||
+                          Water::WaterWaveProbeMailbox::global().pending();
+      player_water_time_seen = water_now;
+    }
+    if (display.continuous || water_needs_frame) {
       viewer->forceRedraw();
     }
 
@@ -1747,6 +1813,7 @@ int main(int argc, char *argv[]) {
         (frame_cycle.isForeground() || capture_requested ||
          display.continuous || AppRuntime::playerSceneLoad().busy())) {
       const auto render_start = Clock::now();
+      if (!AppRuntime::playerSceneLoad().busy()) Streaming::Pages::refreshSceneIndex();
       image_updated = viewer->render(original_surface, raytrace_texture);
       breakdown.render_ms = millisecondsBetween(render_start, Clock::now());
       breakdown.rendered = true;
@@ -1816,6 +1883,7 @@ int main(int argc, char *argv[]) {
       drawStartupFailureNotice(notice);
       if (!isFatalStartupNotice(startupNotice)) {
         AppRuntime::drawPlayerOperator(renderer);
+        AppRuntime::drawPlayerLoadingOverlay();
       }
 #else
       if (display.hud) {
@@ -1823,8 +1891,9 @@ int main(int argc, char *argv[]) {
       }
       drawStartupFailureNotice(classifyStartupNotice(*viewer));
       AppRuntime::drawPlayerOperator(renderer);
+      AppRuntime::drawPlayerLoadingOverlay();
 #endif
-      if (!gameplay_paused && !debug_camera && state->scene.camera) {
+      if (!gameplay_paused && !debug_camera && viewer->hasScene() && state->scene.camera) {
         Game::drawPlayerInteractionHint(*state->scene.camera);
       }
       frame_cycle.endUiFrame();
@@ -1908,6 +1977,9 @@ int main(int argc, char *argv[]) {
   // window or Windows wait cursor while Vulkan/scene teardown runs. The HWND
   // stays valid until destroyMainWindowAndImGui() destroys it after Vulkan.
   const auto shutdown_t0 = Clock::now();
+  if (!viewer->asyncOpenInFlight()) {
+    AppRuntime::silencePlayerExit(state->scene.audio.get());
+  }
 #ifndef __ANDROID__
   if (character_mouse_relative) {
     SDL_SetRelativeMouseMode(SDL_FALSE);

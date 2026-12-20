@@ -207,7 +207,7 @@ static json vec3ToJson(const Vec3& v) {
 // Helper: JSON to Vec3 (with defaults)
 static Vec3 jsonToVec3(const json& j, const Vec3& defaultVal = Vec3(0,0,0)) {
     if (j.is_array() && j.size() >= 3)
-        return Vec3(j[0].get<double>(), j[1].get<double>(), j[2].get<double>());
+        return Vec3(j[0].get<float>(), j[1].get<float>(), j[2].get<float>());
     return defaultVal;
 }
 
@@ -217,7 +217,7 @@ static json vec2ToJson(const Vec2& v) {
 
 static Vec2 jsonToVec2(const json& j, const Vec2& defaultVal = Vec2(0, 0)) {
     if (j.is_array() && j.size() >= 2) {
-        return Vec2(j[0].get<double>(), j[1].get<double>());
+        return Vec2(j[0].get<float>(), j[1].get<float>());
     }
     return defaultVal;
 }

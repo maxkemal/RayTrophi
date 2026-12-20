@@ -1,4 +1,5 @@
 #include "RtPythonStreaming.h"
+#include "ScatterPageApi.h"
 
 #include "Api/RtApiViewport.h"
 #include "RtPyCommon.h"
@@ -13,7 +14,33 @@ namespace py = pybind11;
 
 namespace rtpy {
 
-void registerStreamingBindings(py::module_& viewport) {
+void registerStreamingBindings(py::module_& module, py::module_& viewport) {
+    auto streaming = module.def_submodule("streaming", "Resource streaming");
+    auto geometry = streaming.def_submodule("geometry", "Paged scatter geometry");
+    geometry.def("status", []() {
+        nlohmann::json data;
+        requireResult(Streaming::Pages::status(data));
+        return py::module_::import("json").attr("loads")(data.dump());
+    }, "Requested and bound page settings, fallback reason and main-pass counters.");
+    geometry.def("configure", [](const py::kwargs& kwargs) {
+        auto patch = nlohmann::json::object();
+        for (auto item : kwargs) {
+            const auto key = py::cast<std::string>(item.first);
+            if (py::isinstance<py::bool_>(item.second)) {
+                patch[key] = py::cast<bool>(item.second);
+            } else if (py::isinstance<py::int_>(item.second)) {
+                patch[key] = py::cast<int64_t>(item.second);
+            } else {
+                // Preserve strict type rejection in the common validator.
+                patch[key] = nullptr;
+            }
+        }
+        nlohmann::json data;
+        const auto result = Streaming::Pages::configure(patch, data);
+        if (!result.ok) throw py::value_error(result.error);
+        return py::module_::import("json").attr("loads")(data.dump());
+    }, "Set enabled, page_kib, vram_mib, ram_mib, reads and uploads. Only quotas apply live.");
+
     viewport.def("streaming_status", []() {
         rtapi::StreamingStatusInfo s;
         requireResult(rtapi::getStreamingStatus(s));
@@ -62,6 +89,9 @@ void registerStreamingBindings(py::module_& viewport) {
         d["lod0_meshlets"] = m.lod0_meshlets;
         d["lod1_meshlets"] = m.lod1_meshlets;
         d["total_meshlets"] = m.total_meshlets;
+        d["meshlets_per_level"] = m.meshlets_per_level;
+        d["triangles_per_level"] = m.triangles_per_level;
+        d["lod_regions"] = m.lod_regions;
         d["cache_hit"] = m.cache_hit;
         d["cache_dir"] = m.cache_dir;
         return d;
@@ -105,6 +135,7 @@ void registerStreamingBindings(py::module_& viewport) {
         d["visible_meshlets"] = s.visible_meshlets;
         d["lod0_drawn"] = s.lod0_drawn;
         d["lod1_drawn"] = s.lod1_drawn;
+        d["lod2_plus_drawn"] = s.lod2_plus_drawn;
         d["lod_skipped"] = s.lod_skipped;
         d["frustum_culled"] = s.frustum_culled;
         d["cone_culled"] = s.cone_culled;
@@ -244,6 +275,7 @@ void registerStreamingBindings(py::module_& viewport) {
         d["pixels_shaded"] = s.pixels_shaded;
         d["lod0_pixels"] = s.lod0_pixels;
         d["lod1_pixels"] = s.lod1_pixels;
+        d["lod2_plus_pixels"] = s.lod2_plus_pixels;
         d["coverage_pct"] = s.coverage_pct;
         return d;
     }, "Return Faz 4B 64-bit Visibility Buffer status and telemetry.");

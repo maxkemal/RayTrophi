@@ -1,0 +1,51 @@
+#version 450
+#extension GL_GOOGLE_include_directive : enable
+
+#include "water_common.glsl"
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, rg32f) uniform readonly image2D uInput;
+layout(set = 0, binding = 1, rg32f) uniform writeonly image2D uOutput;
+
+layout(push_constant) uniform PushConstants {
+    uint resolution;
+    uint stage;     // 0 .. log2(N)-1
+    uint direction; // 0 = horizontal, 1 = vertical
+    uint pingPong;
+} pc;
+
+// Stockham auto-sort Radix-2 inverse DFT (natural input -> natural output).
+// Requires NO bit-reversal permutation pass.
+void main() {
+    uvec2 coord = gl_GlobalInvocationID.xy;
+    if (coord.x >= pc.resolution || coord.y >= pc.resolution) {
+        return;
+    }
+
+    uint outIdx = (pc.direction == 0u) ? coord.x : coord.y;
+    uint halfSpan = 1u << pc.stage;
+    uint blockSize = halfSpan << 1u;
+
+    uint q = outIdx >> (pc.stage + 1u);
+    uint local = outIdx & (blockSize - 1u);
+    uint p = local & (halfSpan - 1u);
+    bool isUpper = (local < halfSpan);
+
+    uint i0 = (q << pc.stage) + p;
+    uint i1 = i0 + (pc.resolution >> 1u);
+
+    float angle = WATER_V4_TAU * float(p) / float(blockSize);
+    vec2 twiddle = waterCexp(angle);
+
+    ivec2 pos0 = (pc.direction == 0u) ? ivec2(int(i0), int(coord.y))
+                                      : ivec2(int(coord.x), int(i0));
+    ivec2 pos1 = (pc.direction == 0u) ? ivec2(int(i1), int(coord.y))
+                                      : ivec2(int(coord.x), int(i1));
+
+    vec2 a = imageLoad(uInput, pos0).xy;
+    vec2 b = waterCmul(twiddle, imageLoad(uInput, pos1).xy);
+    vec2 result = isUpper ? (a + b) : (a - b);
+
+    imageStore(uOutput, ivec2(coord), vec4(result, 0.0, 0.0));
+}

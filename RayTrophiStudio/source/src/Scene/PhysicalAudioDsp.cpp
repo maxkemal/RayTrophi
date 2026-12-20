@@ -22,8 +22,8 @@ PhysicalAudioDsp::PhysicalAudioDsp(const nlohmann::json& recipe) {
         return;
     }
     const std::string material = recipe.at("resonator");
-    const float base = material == "metal" ? 520 : material == "glass" ? 820 :
-        material == "stone" ? 310 : 190;
+    const float base = material == "metal" ? 520.0f : material == "glass" ? 820.0f :
+        material == "stone" ? 310.0f : 190.0f;
     const float size = recipe.at("size_m").get<float>();
     const float decay = recipe.at("decay_seconds").get<float>();
     for (std::size_t index = 0; index < modes_.size(); ++index) {

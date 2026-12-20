@@ -269,7 +269,7 @@ public:
      void activateEditWorkspace(UIContext& ctx);
      void activateSculptWorkspace(UIContext& ctx);
      void drawPaintPanel(UIContext& ctx);      // Lightweight paint workflow panel
-     void drawTerrainPaintPanel(UIContext& ctx, class TerrainObject* terrain);
+     void drawTerrainPaintPanel(UIContext& ctx, struct TerrainObject* terrain);
      void drawMeshPaintPanel(UIContext& ctx, const std::shared_ptr<class Triangle>& meshTriangle);
      void drawPaintBrushDock(UIContext& ctx);
      void drawPaintBrushControls(UIContext& ctx, const std::shared_ptr<class Triangle>& meshTriangle, bool rightDockOnly = false);
@@ -1642,7 +1642,7 @@ private:
         size_t facade_nodes = 0;   // distinct node names still emitting facades
     };
     SceneGeometryStats scene_geometry_stats;
-    void refreshSceneGeometryStats(class SceneData& scene);
+    void refreshSceneGeometryStats(struct SceneData& scene);
     // Sequential cache for ImGui Clipper (Visualization)
     std::vector<std::pair<std::string, std::vector<std::pair<int, std::shared_ptr<class Triangle>>>>> mesh_ui_cache;
     
@@ -1772,6 +1772,11 @@ private:
 
 public:
     void releaseTerrainNodePreviewTexture() { terrainNodeEditorUI.releaseMaskPreviewTexture(); }
+
+    // Rescans the Asset Browser's library in the background, after a tool wrote an asset.
+    void rescanAssetLibrary() {
+        if (!asset_registry.getRootPath().empty()) startAsyncAssetLibraryRefresh(getActiveAssetLibraryRoot());
+    }
 
     std::filesystem::path getActiveAssetLibraryRoot() const {
         if (active_asset_library_index >= 0 &&

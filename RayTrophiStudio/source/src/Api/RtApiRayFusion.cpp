@@ -2,13 +2,36 @@
 #include "Api/RtApiRender.h"
 #include "Api/RtApiScreenGi.h"
 #include "Api/RtApiRayFusion.h"
+#include "Viewport/RasterControls.h"
 #include "Backend/IBackend.h"
 #include "RayFusion/ProbeField.h"
+#include "RayFusion/ShadowDiagnostics.h"
 #include <exception>
 #include <functional>
 
 namespace rtapi {
 void forEachViewportBackend(const std::function<void(Backend::IBackend&)>& fn);
+
+RasterControls rasterControls() {
+    namespace rc = Backend::RasterControls;
+    const auto flags = rc::read();
+    return {(flags & rc::timing) != 0, (flags & rc::diagnostics) != 0,
+            (flags & rc::bands) != 0};
+}
+
+RasterControls setRasterControls(RasterControls settings) {
+    namespace rc = Backend::RasterControls;
+    const uint32_t next = (settings.gpu_timing ? rc::timing : 0u) |
+                          (settings.diagnostics ? rc::diagnostics : 0u) |
+                          (settings.bands ? rc::bands : 0u);
+    if (rc::requested.exchange(next, std::memory_order_relaxed) != next) {
+        forEachViewportBackend([](Backend::IBackend& backend) {
+            backend.resetRasterStageTimings();
+        });
+    }
+    return settings;
+}
+
 
 // ★★★★★ RAYFUSION SETTER'LARI VIEWPORT'U BACKEND ICINDE DIRTY EDER, burada
 //   DEGIL. Bu dosyada bir kez `g_ctx->start_render = true` yazan bir yardimci
@@ -95,6 +118,15 @@ RayFusionSceneASInfo rayFusionSceneASStatus() {
             out.vram_usage_bytes = as.vram_usage_bytes;
             out.vram_budget_bytes = as.vram_budget_bytes;
         }
+        // Fast Raster can own scatter results without ever having built a TLAS.
+        const auto shadow = RayFusion::ShadowSnapshots::instance().read(&backend);
+        if ((Backend::RasterControls::read() & Backend::RasterControls::diagnostics) &&
+            (answered || shadow.scatterLod1Instances || shadow.scatterLod2Instances)) {
+            out.scatter_band_triangles_skipped = shadow.scatterBandTrianglesSkipped;
+            out.scatter_bands_skipped = shadow.scatterBandsSkipped;
+            out.scatter_lod1_instances = shadow.scatterLod1Instances;
+            out.scatter_lod2_instances = shadow.scatterLod2Instances;
+        }
         if (!answered || found) return;
         found = true;
         out.ready = as.ready;
@@ -110,6 +142,34 @@ RayFusionSceneASInfo rayFusionSceneASStatus() {
         out.instance_signature = as.instance_signature;
         out.signature_ms = as.signature_ms;
         out.tlas_only_refreshes = as.tlas_only_refreshes;
+        out.tlas_recorded_refreshes = as.tlas_recorded_refreshes;
+        out.tlas_sync_rebuilds = as.tlas_sync_rebuilds;
+        out.shadow_source_instances = shadow.sourceInstances;
+        out.shadow_selected_instances = shadow.selectedInstances;
+        out.shadow_excluded_instances = shadow.excludedInstances;
+        out.shadow_fallback_instances = shadow.fallbackInstances;
+        out.shadow_receiver_radius = shadow.receiverRadius;
+        out.shadow_receiver_regions = shadow.shadowReceiverRegions;
+        out.shadow_receiver_samples = shadow.shadowReceiverSamples;
+        out.shadow_overflow_samples = shadow.shadowOverflowSamples;
+        out.tlas_patched_instances = shadow.tlasPatchedInstances;
+        out.tlas_reused_instances = shadow.tlasReusedInstances;
+        out.shadow_wind_instances = shadow.windInstances;
+        out.shadow_lod1_instances = shadow.reducedInstances;
+        out.shadow_private_bytes = shadow.privateBytes;
+        out.shadow_triangles_saved = shadow.trianglesSaved;
+        out.shadow_group_width = shadow.groupWidth;
+        out.shadow_extra_instances = shadow.extraInstances;
+        out.shadow_grouped_instances = shadow.groupedInstances;
+        out.shadow_group_box_pairs = shadow.groupBoxPairs;
+        out.shadow_group_box_overlaps = shadow.groupBoxOverlaps;
+        out.shadow_blas_bytes = shadow.blasBytes;
+        out.shadow_blas_builds = shadow.blasBuilds;
+        out.shadow_blas_failures = shadow.blasFailures;
+        out.shadow_group_publications = shadow.groupPublications;
+        out.shadow_group_pending = shadow.groupPending;
+        out.shadow_transfer_mode = shadow.transferMode;
+        out.shadow_plan_reserved_bytes = shadow.planReservedBytes;
         out.instances_hidden = as.instances_hidden;
         out.blas_indexed = as.blas_indexed;
         out.blas_flat = as.blas_flat;

@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,8 @@ class FluidParticles;
 class MatterGrainMpmContact;
 struct APICSolverParams;
 struct MatterGrainCommonDriver;
+struct MatterGrainStaticTree;
+struct MatterGrainObjectCache;
 
 // Opt-in dry DEM candidate. Physical radius is independent of render detail.
 struct MatterGrainParams {
@@ -369,6 +372,11 @@ struct MatterGrainStepReport {
     uint32_t sleeping_grains = 0;
     // Moving colliders and force fields seen by this step.
     std::size_t collider_faces = 0;
+    uint32_t collider_objects = 0;
+    uint32_t collider_blas_builds = 0;
+    uint32_t collider_raw_objects = 0;
+    uint32_t collider_refit_dispatches = 0;
+    std::size_t collider_upload_bytes = 0;
     std::size_t ice_faces = 0;        // of collider_faces: held (frozen) liquid
     std::size_t closed_collider_faces = 0;  // of collider_faces: on a closed shell (one-sided)
     double pore_heat_mixed_j = 0.0;   // heat absorbed water brought into grains
@@ -478,6 +486,10 @@ struct MatterGrainGpuRuntime {
     // Float offset of the vertex velocities in `triangles` (0 = static).
     uint32_t collider_velocity_offset = 0;
     bool collider_uploaded = false;
+    std::shared_ptr<const MatterGrainStaticTree> collider_static_tree;
+    std::shared_ptr<MatterGrainObjectCache> collider_objects;
+    ComputeBufferHandle collider_instances;
+    std::size_t collider_instance_bytes = 0;
     // Contacts per grain the CFL assumes next frame: last frame's measured
     // maximum + 4, clamped to [12, kMatterGrainContactBudget]. A frame that
     // measures more is re-run at the full budget (stepMatterGrainGpu).
@@ -534,6 +546,9 @@ struct MatterGrainMotion {
     // The shader places each triangle at end - v * (frame time left), so the
     // collider sweeps through the substeps instead of jumping per frame.
     std::vector<Vec3> triangle_velocity;
+    // Nonempty face ranges, ordered as the flat triangles.
+    std::vector<uint32_t> collider_starts;
+    std::vector<std::string> collider_keys;
     // Force-field acceleration per grain (m/s^2), held over the frame.
     std::vector<Vec3> external_acceleration;
 };

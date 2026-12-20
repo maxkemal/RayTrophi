@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Atmosphere/ObjectSnow.h"
+#include "Animation/BoneAttachment.h"
 #include "Atmosphere/SurfaceShelter.h"
 #include "HittableList.h"
 #include "TerrainManager.h"
@@ -10,6 +11,7 @@
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace atmosphere::surface {
@@ -41,6 +43,7 @@ class ObjectSnowGrid {
         AABB box;
         const void* geometry = nullptr;
         size_t indices = 0;
+        float stableAfter = 0.f;
     };
     struct Tile {
         int id;
@@ -60,6 +63,8 @@ class ObjectSnowGrid {
     float nextRefresh = 0;
     bool built = false;
     size_t lastSize = 0;
+    unsigned excludedAttachments = 0;
+    unsigned excludedMoving = 0;
 
     static uint32_t word(float value) {
         uint32_t out;
@@ -441,6 +446,14 @@ class ObjectSnowGrid {
     }
 
 public:
+    unsigned attachmentSkips() const {
+        return excludedAttachments;
+    }
+
+    unsigned movingSkips() const {
+        return excludedMoving;
+    }
+
     // Project exposed low obstacles downwind. Cache in world cells, including
     // supports beyond the draw budget. Only rebuild on a meaningful wind change.
     void projectWind(float x, float z, float speed) {
@@ -527,22 +540,48 @@ public:
         strength = -1.f;
         fine.assign(resolution * resolution, Point{});
         samples.assign(side * side, Sample{});
+        // Rigid attachments can have no skin weights of their own. Never bake them
+        // into the static world patch, even on the first frame or while held still.
+        std::unordered_set<std::string> attached;
+        for (const auto& link : BoneAttachment::list()) {
+            if (link.enabled) {
+                attached.insert(link.object_name);
+            }
+        }
+        excludedAttachments = 0;
+        excludedMoving = 0;
         for (const auto& object : scene.objects) {
             auto mesh = std::dynamic_pointer_cast<TriangleMesh>(object);
             if (!mesh || !mesh->visible || !mesh->geometry || !mesh->transform ||
                 mesh->terrain_id >= 0 || mesh->transient || mesh->num_triangles() > 100000) {
                 continue;
             }
+            if (attached.count(mesh->nodeName)) {
+                ++excludedAttachments;
+                bounds.erase(mesh.get());
+                continue;
+            }
             auto& entry = bounds[mesh.get()];
-            if (entry.mesh.expired() || !sameTransform(entry, *mesh)) {
+            const bool fresh = entry.mesh.expired();
+            if (fresh || !sameTransform(entry, *mesh)) {
                 if (mesh->hasSkinWeights() || !mesh->bounding_box(0.f, 0.f, entry.box)) {
                     bounds.erase(mesh.get());
                     continue;
                 }
-                entry.matrix = mesh->transform->getFinal();
+                const auto& matrix = mesh->transform->getFinal();
+                const bool dynamicPose = std::memcmp(
+                    matrix.m, mesh->transform->base.m, sizeof(matrix.m)) != 0;
+                entry.stableAfter = (!fresh || dynamicPose) ? time + 2.f : time;
+                entry.matrix = matrix;
                 entry.geometry = mesh->geometry.get();
                 entry.indices = mesh->geometry->indices.size();
                 entry.mesh = mesh;
+            }
+            // Exclude moving supports from moved() as well as rasterization. A later
+            // periodic refresh can admit them again once the transform settles.
+            if (time < entry.stableAfter) {
+                ++excludedMoving;
+                continue;
             }
             const auto& box = entry.box;
             if (box.min.x > left + 16 || box.max.x < left || box.min.z > top + 16 ||

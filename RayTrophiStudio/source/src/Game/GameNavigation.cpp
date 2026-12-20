@@ -5,6 +5,7 @@
 #include "Matrix4x4.h"
 #include "RigidBodySystem.h"
 #include "../Physics/Jolt/JoltWorld.h"
+#include "../Physics/Jolt/FractureFooting.h"
 #include "Transform.h"
 #include "TriangleMesh.h"
 #include "globals.h"
@@ -175,6 +176,12 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     std::unordered_set<std::string> ignored(
         resolved.ignore_entities.begin(), resolved.ignore_entities.end()
     );
+    // Bake the permanent floor. Live capsule casts still see intact bodies.
+    for (const auto& body : scene.rigid_bodies) {
+        if (RayTrophiSim::smallFracturePiece(body) && !body.source_name.empty()) {
+            ignored.insert(body.source_name);
+        }
+    }
 
     const bool auto_bounds = (resolved.bounds_max.x <= resolved.bounds_min.x) ||
                              (resolved.bounds_max.z <= resolved.bounds_min.z);
@@ -348,6 +355,7 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
     // Walks a column downward with repeated raycasts and collects every
     // upward-facing, non-ignored surface height (descending order).
     std::vector<float> candidates;
+    std::vector<RayTrophiSim::JoltIntegration::JoltBodyHandle> skipped;
     auto collectColumn = [&](float wx, float wz, bool& saw_any_hit) {
         candidates.clear();
         saw_any_hit = false;
@@ -359,22 +367,20 @@ bool NavigationGrid::bake(const SceneData& scene, const NavGridConfig& cfg, std:
         // carried the leap past the floor top, the floor was never recorded and the
         // cell around every NPC baked blocked (Son Sinyal: a 2 x 2 m hole in the
         // grid that followed the sentry).
-        RayTrophiSim::JoltIntegration::JoltBodyHandle skip_body =
-            RayTrophiSim::JoltIntegration::kInvalidBody;
+        // Keep every ignored piece in this column so adjacent shards cannot
+        // alternate as the closest hit and hide the ground underneath.
+        skipped.clear();
         for (int it = 0; it < 64 && oy > ray_bottom + 1.0e-3f; ++it) {
             RayTrophiSim::JoltIntegration::RaycastHit hit;
             const Vec3 origin(wx, oy, wz);
-            const bool any = skip_body != RayTrophiSim::JoltIntegration::kInvalidBody
-                ? jolt->raycastIgnoring(origin, Vec3(0.0f, -1.0f, 0.0f), oy - ray_bottom, skip_body, hit)
-                : jolt->raycast(origin, Vec3(0.0f, -1.0f, 0.0f), oy - ray_bottom, hit);
+            const bool any = jolt->raycastIgnoring(
+                origin, Vec3(0.0f, -1.0f, 0.0f), oy - ray_bottom,
+                RayTrophiSim::JoltIntegration::kInvalidBody, hit, false, &skipped);
             if (!any) {
                 break;
             }
             if (bodyIgnored(hit.body)) {
-                if (hit.body == skip_body) {
-                    break; // defensive: the filter did not apply
-                }
-                skip_body = hit.body; // recast from the same height through it
+                skipped.push_back(hit.body);
                 continue;
             }
             if (hit.distance < 1.0e-4f && it > 0) {

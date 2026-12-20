@@ -246,6 +246,9 @@ struct MeshletStatsInfo {
     uint32_t    lod0_meshlets = 0;
     uint32_t    lod1_meshlets = 0;
     uint32_t    total_meshlets = 0;
+    std::vector<uint32_t> meshlets_per_level;
+    std::vector<uint32_t> triangles_per_level;
+    uint32_t    lod_regions = 0;
     bool        cache_hit = false;
     std::string cache_dir;
 };
@@ -272,6 +275,7 @@ struct MegaBufferStatsInfo {
     uint32_t visible_meshlets = 0;
     uint32_t lod0_drawn = 0;
     uint32_t lod1_drawn = 0;
+    uint32_t lod2_plus_drawn = 0;
     uint32_t lod_skipped = 0;
     uint32_t frustum_culled = 0;
     uint32_t cone_culled = 0;
@@ -343,6 +347,7 @@ struct VisBufferStatsInfo {
     uint32_t    pixels_shaded = 0;
     uint32_t    lod0_pixels   = 0;
     uint32_t    lod1_pixels   = 0;
+    uint32_t    lod2_plus_pixels = 0;
     float       coverage_pct  = 0.0f;
 };
 Result getVisBufferStats(VisBufferStatsInfo& out);

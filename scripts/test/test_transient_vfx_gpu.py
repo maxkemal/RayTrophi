@@ -32,6 +32,20 @@ EXECUTION_MODE_LOCAL_SIZE = 17
 
 
 SPECS = {
+    "vfx_bloom.spv": {
+        "source": "vfx_bloom.comp",
+        "stage": "compute",
+        "bindings": (0, 1),
+        "push_offsets": (0, 8, 16, 20, 24),
+        "local_size": (8, 8, 1),
+    },
+    "transient_vfx_points.spv": {
+        "source": "transient_vfx_points.vert",
+        "stage": "vertex",
+        "bindings": (4,),
+        "push_offsets": (0, 64, 80, 96, 112),
+        "local_size": None,
+    },
     "transient_vfx_detail.spv": {
         "source": "transient_vfx_detail.vert",
         "stage": "vertex",
@@ -92,6 +106,13 @@ SPECS = {
         "source": "transient_vfx_frag.frag",
         "stage": "fragment",
         "bindings": (3,),
+        "push_offsets": (0, 64, 80, 96, 112),
+        "local_size": None,
+    },
+    "transient_vfx_cache.spv": {
+        "source": "transient_vfx_frag.frag",
+        "stage": "fragment",
+        "bindings": (1, 2, 4, 5),
         "push_offsets": (0, 64, 80, 96, 112),
         "local_size": None,
     },

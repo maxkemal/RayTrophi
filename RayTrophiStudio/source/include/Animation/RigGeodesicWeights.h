@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-class SceneData;
+struct SceneData;
 
 namespace RigAuthoring {
 // Geodesic voxel binding (after Dionne & de Lasa 2013): the bound meshes are voxelized (surface

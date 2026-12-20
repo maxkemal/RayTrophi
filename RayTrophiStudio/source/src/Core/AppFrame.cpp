@@ -6,6 +6,7 @@
 
 #include "Api/RtApiCore.h"
 #include "Api/RtIpc.h"
+#include "Game/HudBriefing.h"
 #include "Game/HudCanvas.h"
 
 #ifdef RT_PLAYER
@@ -151,6 +152,9 @@ void FrameCycle::beginUiFrame(bool draw_runtime_overlays) {
 #endif
         {
             Game::hudCanvas().draw();
+            if (!Game::hudCanvas().menuBlocksGameplay()) {
+                Game::hudBriefing().draw();
+            }
         }
     }
     const bool draw_perception = draw_runtime_overlays && original_surface &&

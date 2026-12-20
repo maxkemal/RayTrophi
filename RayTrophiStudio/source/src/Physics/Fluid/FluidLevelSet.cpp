@@ -806,7 +806,11 @@ bool buildCompositionGrid(const FluidParticles& particles,
     }
 
 #ifdef _OPENMP
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for schedule(dynamic, 8) num_threads(thread_cap)
+#else
     #pragma omp parallel for collapse(3) schedule(dynamic, 8) num_threads(thread_cap)
+#endif
 #endif
     for (int k = 0; k < nz; ++k) {
         for (int j = 0; j < ny; ++j) {

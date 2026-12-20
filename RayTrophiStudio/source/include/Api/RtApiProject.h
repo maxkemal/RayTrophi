@@ -22,6 +22,45 @@ namespace rtapi {
 std::string currentProjectPath();
 Result saveProject(const std::string& filepath = {});
 
+// Writes a separate PC Player package with eligible DDS textures embedded.
+// The source project's path and modified state remain unchanged.
+Result savePlayerProject(const std::string& filepath, bool overwrite = false);
+// The menu submits the same export against a snapshot of the saved files.
+Result beginPlayerProjectSave(const std::string& filepath);
+bool playerProjectSaveRunning();
+std::optional<Result> pollPlayerProjectSave();
+
+// Incremental BC texture bake. The service reuses validated entries and reports
+// progress without exposing its worker-thread implementation to IPC callers.
+struct TextureBakeStatus {
+    bool running = false;
+    int done = 0;
+    int total = 0;
+    int reused = 0;
+    int migrated = 0;
+    int built = 0;
+    int failed = 0;
+    bool project_changed = false;
+    bool locked = false;
+
+    template<class Dictionary>
+    Dictionary asDictionary() const {
+        Dictionary output;
+        output["running"] = running;
+        output["done"] = done;
+        output["total"] = total;
+        output["reused"] = reused;
+        output["migrated"] = migrated;
+        output["built"] = built;
+        output["failed"] = failed;
+        output["project_changed"] = project_changed;
+        output["locked"] = locked;
+        return output;
+    }
+};
+Result textureBakeStart();
+Result textureBakeStatus(TextureBakeStatus& out);
+
 // Autosave. Ayar, geri yukleme yolu ve Hub dugmesi vardi; dosyayi YAZAN
 // kimse yoktu (2026-09-16). Status yalnizca ayari degil SONUCU raporlar:
 // write_count 0 iken skipped_unmodified buyuyorsa arizali olan autosave

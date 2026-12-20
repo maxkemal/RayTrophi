@@ -9,7 +9,7 @@ Camera::Camera(Vec3 lookfrom, Vec3 lookat, Vec3 vup, float vfov, float aspect, f
     blade_count(blade_count), fov(vfov), origin(lookfrom)
 {
     lens_radius = aperture * 0.5f;
-    near_dist = 0.1; // Yakın mesafe, genellikle 0.1 olarak ayarlanır
+    near_dist = 0.1f; // Yakın mesafe, genellikle 0.1 olarak ayarlanır
     far_dist = 20000.0f; // Uzak mesafe artırıldı (20km) - CPU volume rendering sorunu için
     // far_dist = focus_dist * 2.0; // REMOVED: Broken logic that clips rendering at 20m if focus is 10m
     update_camera_vectors();
@@ -126,8 +126,8 @@ void Camera::update_camera_vectors() {
     u = u.normalize();
     v = Vec3::cross(w, u).normalize();
 
-    float theta = vfov * static_cast<float>(M_PI) / 180.0;
-    float half_height = tan(theta / 2.0);
+    float theta = vfov * static_cast<float>(M_PI) / 180.0f;
+    float half_height = std::tan(theta * 0.5f);
     float half_width = aspect_ratio * half_height;
 
     horizontal = 2.0f * half_width * focus_dist * u;

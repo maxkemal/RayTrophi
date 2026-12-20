@@ -1,4 +1,8 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "Fluid/MatterGrainColliderBvh.h"
+#include "../../RayTrophiStudio/source/src/Physics/Fluid/MatterGrainTopology.h"
 #include "Fluid/MatterGrain.h"
 #include "SurfaceMeshCache.h"
 
@@ -72,6 +76,13 @@ int main() {
     // The root holds the deepest start: face 99 began at y = -49.5.
     assert(result.nodes[0].low[1] <= -49.5f + 1e-4f);
     assert(matterGrainColliderFingerprint(many, &velocity) != matterGrainColliderFingerprint(many));
+    const auto originalKey = matterGrainColliderFingerprint(many, &velocity);
+    auto edited = many;
+    edited[42].p1.z += .001f;
+    assert(originalKey != matterGrainColliderFingerprint(edited, &velocity));
+    auto newSpeed = velocity;
+    newSpeed[7].x = .001f;
+    assert(originalKey != matterGrainColliderFingerprint(many, &newSpeed));
     std::vector<Vec3> short_velocity(3);
     assert(!buildMatterGrainColliderBvh(many, result, error, &short_velocity, .5f));
     // Closed shells are one-sided: an outward tetrahedron is flagged closed,
@@ -96,8 +107,68 @@ int main() {
         assert((patch & kMatterGrainPatchClosed) != 0u && (patch & kMatterGrainPatchInward) != 0u);
     }
     const std::vector<SurfaceMeshTriangle> open(outward.begin(), outward.begin() + 3);
+    // Separate object ranges can form a single closed shell. A topology edit
+    // to the last range must clear stale one-sided bits on the first range.
+    MatterGrainColliderBvh part, lid;
+    assert(buildGrainObjectTree(open, part, error));
+    assert(buildGrainObjectTree({outward.back()}, lid, error));
+    const auto shells = grainReferenceShells(outward);
+    assignGrainShells(part, 0, shells);
+    assignGrainShells(lid, 3, shells);
+    assert(part.closed_faces == 3 && lid.closed_faces == 1);
+    assignGrainShells(part, 0, grainReferenceShells(open));
+    assert(part.closed_faces == 0);
+    for (auto patch : part.surface_patches) {
+        assert(patch < kMatterGrainPatchClosed);
+    }
     assert(buildMatterGrainColliderBvh(open, result, error));
     assert(result.closed_faces == 0);
     for (auto patch : result.surface_patches) assert(patch < kMatterGrainPatchClosed);
+    // A moving tetrahedron interleaved with fixed faces. Keep the extent
+    // constant so a new position tests reuse independently of weld tolerance.
+    auto mixed = many;
+    for (const auto& face : outward) {
+        const Vec3 offset(10, 2, 0);
+        mixed.insert(mixed.begin() + 1,
+            tri(face.p0 + offset, face.p1 + offset, face.p2 + offset));
+    }
+    std::vector<Vec3> speeds(mixed.size() * 3, Vec3(0.0f));
+    std::fill(speeds.begin() + 3, speeds.begin() + 15, Vec3(2, 0, 0));
+    MatterGrainColliderUpdate cold, warm, changed;
+    assert(prepareMatterGrainColliders(mixed, &speeds, .5f, nullptr, cold, error));
+    assert(!cold.partial && cold.fixed && cold.data.closed_faces == 4);
+    assert(cold.data.nodes.size() < 2 * mixed.size());
+    assert(cold.data.velocities.size() == 3 * mixed.size());
+    for (std::size_t i = 0; i < many.size(); ++i) {
+        assert(cold.data.velocities[i * 3].x == 0);
+    }
+    for (std::size_t f = 1; f <= 4; ++f) {
+        mixed[f].p0.x += 1;
+        mixed[f].p1.x += 1;
+        mixed[f].p2.x += 1;
+    }
+    assert(prepareMatterGrainColliders(mixed, &speeds, .5f, cold.fixed, warm, error));
+    assert(warm.partial && warm.fixed == cold.fixed && warm.data.closed_faces == 4);
+    assert(warm.data.vertices.size() == 12 && warm.data.nodes.size() == 1);
+    assert(warm.data.nodes[0].low[0] == 10 && warm.data.nodes[0].high[0] == 12);
+    assert(warm.data.nodes[0].first == (0x80000000u | 100u));
+    assert(warm.root.second + warm.data.nodes.size() == cold.data.nodes.size());
+    assert(buildMatterGrainColliderBvh(mixed, result, error, &speeds, .5f));
+    std::vector<uint32_t> reference(mixed.size());
+    for (std::size_t i = 0; i < mixed.size(); ++i) {
+        reference[result.source_faces[i]] = result.surface_patches[i];
+    }
+    for (std::size_t i = 0; i < mixed.size(); ++i) {
+        assert(reference[cold.data.source_faces[i]] == cold.data.surface_patches[i]);
+    }
+    mixed[6].p1.x += .125f;
+    assert(prepareMatterGrainColliders(mixed, &speeds, .5f, warm.fixed, changed, error));
+    assert(!changed.partial && changed.fixed != warm.fixed);
+    // A shared seam needs the global patch and shell builder.
+    std::vector<Vec3> seam(6, Vec3(0.0f));
+    seam[3] = Vec3(1, 0, 0);
+    assert(prepareMatterGrainColliders({a, b}, &seam, .5f, nullptr, changed, error));
+    assert(!changed.fixed && !changed.partial);
+    assert(changed.data.surface_patches[0] == changed.data.surface_patches[1]);
     std::printf("PASS grain collider BVH (patches, transactional, sweep bounds, velocities, shells)\n");
 }

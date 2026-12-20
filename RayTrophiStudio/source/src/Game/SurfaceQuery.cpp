@@ -3,6 +3,8 @@
 #include "RigidBodySystem.h"
 #include "../Physics/Jolt/JoltWorld.h"
 #include "TerrainManager.h"
+#include "Water/WaterQuery.h"
+#include "Water/WaterWorld.h"
 #include "scene_data.h"
 
 #include <algorithm>
@@ -60,6 +62,20 @@ SurfaceSample querySurface(const SceneData &scene, float world_x, float world_z)
                 out.wetness = 1.0f;
                 break;
             }
+        }
+    }
+
+    // Check unified Water V4 bodies (Ocean, Lake, River; excludes Clip volumes).
+    const Water::WaterWorld& waterWorld = Water::WaterWorld::global();
+    if (!waterWorld.bodies().empty()) {
+        const float sampleY = out.valid ? out.height : 0.0f;
+        const Water::WaterQuerySample ws =
+            Water::queryWaterAt(waterWorld, Vec3(world_x, sampleY, world_z));
+        if (ws.valid && !ws.clipped && (!out.valid || out.height <= ws.height + 0.15f)) {
+            out.valid = true;
+            out.material_tag = "water";
+            out.friction_multiplier = 0.60f;
+            out.wetness = 1.0f;
         }
     }
 

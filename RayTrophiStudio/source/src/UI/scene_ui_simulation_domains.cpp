@@ -1,4 +1,5 @@
 #include "MixedGpuStageUI.h"
+#include "VfxDomainUI.h"
 #include "LiquidEmissionControls.h"
 #include "MatterSeedSourcesUI.h"
 #include "DomainCreationUI.h"
@@ -239,6 +240,7 @@ void drawSimulationDomainControls(
         }
 
         auto& domain = domains[static_cast<std::size_t>(selected_domain_index)];
+        VfxDomainUI::inspector(domain.name);
         // The one view decision (FluidViewResolver). Every "what is drawn" line
         // and every per-view section below reads this; none re-derives it from
         // the mode combo or the bindings.

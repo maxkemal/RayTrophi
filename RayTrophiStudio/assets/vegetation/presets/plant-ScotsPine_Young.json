@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Scots Pine",
+  "parameters": {
+    "seed": 4107,
+    "height": 7.8,
+    "radius": 0.16,
+    "bend": 0.12,
+    "irregularity": 0.34,
+    "flare": 0.32,
+    "branches": 18,
+    "start": 0.22,
+    "spread": 0.36,
+    "lift": 0.62,
+    "twist": 0.38,
+    "forks": 6,
+    "density": 1.15,
+    "leafSize": 0.195,
+    "droop": 0.08,
+    "scars": 0.15,
+    "lichen": 0.1,
+    "weathering": 0.2,
+    "barkTransition": 0.72,
+    "twigSmooth": 0.56,
+    "leaf": "#5d8439"
+  }
+}

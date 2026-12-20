@@ -121,6 +121,15 @@ vec3 omega(uint i, uint bank) {
 bool finiteGrainVector(vec3 value) {
     return !any(isnan(value)) && !any(isinf(value));
 }
+#ifdef GRAIN_STEP
+// Opt-in on the last integration dispatch only. The hash slots are dead
+// after list construction and the next frame always rebuilds the hash.
+const uint SPIN_EXPORT = 0x80000000u;
+bool exportSpin() {
+    return (pc.meta.y & SPIN_EXPORT) != 0u && pc.substep.x == pc.substep.w &&
+        writeBank() == 0u && uint(bucket_slots.length()) / 3u >= pc.meta.x;
+}
+#endif
 void store(uint i, uint bank, vec3 x, vec3 v, vec3 w) {
     if (bank == 0u) {
         for (uint k=0u; k<3u; ++k) {
@@ -131,6 +140,13 @@ void store(uint i, uint bank, vec3 x, vec3 v, vec3 w) {
         affines[b]=0.0; affines[b+1]=w.z; affines[b+2]=-w.y;
         affines[b+3]=-w.z; affines[b+4]=0.0; affines[b+5]=w.x;
         affines[b+6]=w.y; affines[b+7]=-w.x; affines[b+8]=0.0;
+#ifdef GRAIN_STEP
+        if (exportSpin()) {
+            bucket_slots[3u*i] = floatBitsToUint(w.x);
+            bucket_slots[3u*i+1u] = floatBitsToUint(w.y);
+            bucket_slots[3u*i+2u] = floatBitsToUint(w.z);
+        }
+#endif
         return;
     }
     for (uint k=0u; k<3u; ++k) {
@@ -551,7 +567,7 @@ void main() {
     }
     classifyGrainWork(i);
 #elif defined(GRAIN_STEP)
-    if (work_index == 0u) diagnostics[1] = REVISION;
+    if (work_index == 0u) diagnostics[1] = REVISION | (exportSpin() ? SPIN_EXPORT : 0u);
     if (uint(diagnostics.length()) >= AUDIO_HEADER_WORDS && diagnostics[45] != 0u) {
         if (work_index >= diagnostics[46]) return;
         i = floatBitsToUint(scratch[9u * pc.meta.x + work_index]);
@@ -636,7 +652,11 @@ void main() {
     grainSleepProbeCount(1u);
     vec3 f = vec3(0.0), t = vec3(0.0);
     uint list_base = i*(listCapacity()+1u);
-    uint listed = neighbour_list[list_base];
+    // list_build overwrites the whole count (including this private bit)
+    // on every rebuild, always including the first substep of a frame.
+    const uint CLEAR_OF_MESH = 0x80000000u;
+    uint list_header = neighbour_list[list_base];
+    uint listed = list_header & ~CLEAR_OF_MESH;
     g_scanned += listed;
     for (uint s=0u; s<listed; ++s) {
         g_pair_dynamic_impulse = vec3(0.0);
@@ -645,16 +665,17 @@ void main() {
         g_pair_forecast_angular_impulse = vec3(0.0);
         g_bridge_forecast_impulse = vec3(0.0);
         uint j = neighbour_list[list_base+1u+s];
-        // A slow heavy grain can still move a light neighbour. Do not gate
-        // transfer by the source's sleep speed; gate by the recipient's response.
+        vec3 separation = p-position(j,bank);
+        float d = length(separation);
+        float rj = radius(j);
+        float sum_radius = r + rj;
+        // Skin-only candidates cannot transfer contact or bridge impulses.
+        if (d >= sum_radius && d >= sum_radius + pc.wet.z) continue;
+        // A slow heavy grain can still move a light neighbour.
         g_probe_sleep_transfer = sleepOn() &&
             (dot(v,v) > 0.0 || dot(w,w) > 0.0 || !can_sleep) &&
             (history_blocks[restWordOf(j)] & ~AUDIT) >= sleepRestLimit();
-        vec3 separation = p-position(j,bank);
-        float d = length(separation);
         uint bridges_before = g_bridges;
-        float rj = radius(j);
-        float sum_radius = r + rj;
         float effective_radius = r * rj / sum_radius;
         if (d < sum_radius+pc.wet.z && d > 1e-9) {
             bridge(i,j,d,separation/d,2.0*effective_radius,f);
@@ -699,34 +720,41 @@ void main() {
         contact(i,WALL_KEY|uint(2*axis+side),n,r-distance,arm,v+cross(w,arm),w,ii,0.0,r,
             im+r*r*ii,im,f,t);
     }
-    // Balanced BVH, up to four independent support features. Connected
-    // coplanar triangles share one patch; a common edge/vertex is not doubled.
-    vec3 manifold_n[4];
-    float manifold_d[4];
-    uint manifold_key[4];
-    vec3 manifold_v[4];
-    vec3 patch_n[8];
-    float patch_d[8];
-    uint patch_id[8];
-    vec3 patch_v[8];
+    // One list serves both patch selection and support resolution. Deduplicate
+    // before charging a slot, retaining distinct normals and moving walls.
+    const uint support_limit = 12u;
+    vec3 manifold_n[support_limit];
+    float manifold_d[support_limit];
+    uint manifold_key[support_limit];
+    vec3 manifold_v[support_limit];
     // Moving colliders: a face sits at end - v * (frame time left), so it
     // sweeps through the substeps; the wall velocity at the contact point
     // enters the relative velocity (friction drags grains along, a foot
     // pushes them away). Static scenes read no velocity.
     uint velocity_offset = floatBitsToUint(pc.wet.w);
     float time_left = float(pc.substep.w+1u-pc.substep.x)*pc.step_contact.x;
-    uint patch_count = 0u;
     uint manifold_count = 0u;
     uint stack[64];
     uint size = 0u;
-    if (pc.meta.w > 0u) stack[size++] = 0u;
+    // Swept node bounds cover the full frame. At list build time, prove
+    // that every rejected subtree also misses the sphere expanded by half
+    // the Verlet skin. Until the next rebuild the centre stays in that ball.
+    bool traverse = pc.meta.w > 0u && (list_header & CLEAR_OF_MESH) == 0u;
+    bool clear_mesh = traverse && rebuildNow();
+    float clearance = r + 0.251 * pc.low_radius.w + 1e-6 * r;
+    if (traverse) stack[size++] = 0u;
     while (size > 0u) {
         ColliderNode node = nodes[stack[--size]];
         ++g_nodes;
         vec3 gap = max(max(node.low-p,p-node.high),vec3(0.0));
-        if (dot(gap,gap) >= r*r) continue;
+        float gap2 = dot(gap,gap);
+        if (gap2 >= r*r) {
+            clear_mesh = clear_mesh && gap2 > clearance * clearance;
+            continue;
+        }
         if ((node.first & 0x80000000u) == 0u) {
             if (size+2u > 64u) {
+                clear_mesh = false;
                 atomicOr(diagnostics[0],2u);
                 break;
             }
@@ -734,6 +762,7 @@ void main() {
             stack[size++] = node.first;
             continue;
         }
+        clear_mesh = false;
         uint start = node.first & 0x7fffffffu;
         for (uint k=start; k<start+node.second; ++k) {
             uint b = 9u*k;
@@ -792,69 +821,70 @@ void main() {
                 float wc = den > 1e-20 ? (d00*d21-d01*d20)/den : 0.0;
                 wall = (1.0-wb-wc)*va+wb*vb+wc*vc;
             }
-            // Adjacent faces of a tessellated curve (each its own patch) reach
-            // the grain through the same shared edge/vertex: one feature, one
-            // slot. A sphere pole fans 24 faces into one point.
-            bool same_feature = false;
-            for (uint m=0u; m<patch_count; ++m) {
-                if (patch_id[m] != patches[k] && dot(patch_n[m],n) > .99999 &&
-                    abs(patch_d[m]-d) < r*1e-4) { same_feature = true; break; }
+            // Compare unsigned distance *within* a patch. A negative distance
+            // marks the inside of a closed shell, not a farther triangle winning.
+            uint key = PATCH_KEY | (shell & 0x3fffffffu);
+            uint slot = manifold_count;
+            uint equivalent = manifold_count;
+            for (uint m = 0u; m < manifold_count; ++m) {
+                if (manifold_key[m] == key) {
+                    slot = m;
+                    break;
+                }
+                vec3 dv = manifold_v[m] - wall;
+                if (dot(manifold_n[m], n) > .99999 &&
+                    abs(manifold_d[m] - d) < r * 1e-4 && dot(dv, dv) < 1e-8) {
+                    equivalent = m;
+                }
             }
-            if (same_feature) continue;
-            uint slot = patch_count;
-            for (uint m=0u; m<patch_count; ++m) {
-                if (patch_id[m] == patches[k]) { slot = m; break; }
+            if (slot < manifold_count) {
+                if (abs(d) >= abs(manifold_d[slot])) continue;
+            } else if (equivalent < manifold_count) {
+                if (key >= manifold_key[equivalent]) continue;
+                slot = equivalent;
+            } else if (manifold_count == support_limit) {
+                // Independent features still compete by signed penetration.
+                uint farthest = 0u;
+                for (uint m = 1u; m < support_limit; ++m) {
+                    if (manifold_d[m] > manifold_d[farthest] ||
+                        (manifold_d[m] == manifold_d[farthest] &&
+                         manifold_key[m] > manifold_key[farthest])) farthest = m;
+                }
+                atomicAdd(diagnostics[6], 1u);
+                if (d > manifold_d[farthest] ||
+                    (d == manifold_d[farthest] && key >= manifold_key[farthest])) continue;
+                slot = farthest;
+            } else {
+                ++manifold_count;
             }
-            if (slot == patch_count && patch_count == 8u) {
-                // Full: keep the eight deepest features (counted, not fatal).
-                uint far = 0u;
-                for (uint m=1u; m<8u; ++m) if (patch_d[m] > patch_d[far]) far = m;
-                atomicAdd(diagnostics[6],1u);
-                if (d >= patch_d[far]) continue;
-                slot = far;
-                patch_n[slot] = n;
-                patch_d[slot] = d;
-                patch_id[slot] = patches[k];
-                patch_v[slot] = wall;
-            } else if (slot == patch_count) {
-                ++patch_count;
-                patch_n[slot] = n;
-                patch_d[slot] = d;
-                patch_id[slot] = patches[k];
-                patch_v[slot] = wall;
-            } else if (d < patch_d[slot]) {
-                patch_n[slot] = n;
-                patch_d[slot] = d;
-                patch_v[slot] = wall;
-            }
+            manifold_n[slot] = n;
+            manifold_d[slot] = d;
+            manifold_key[slot] = key;
+            manifold_v[slot] = wall;
         }
     }
-    // Deduplicate common edges/vertices after each patch's closest point
-    // is known; replacing a candidate cannot lose a patch's membership.
-    for (uint k=0u; k<patch_count; ++k) {
-        bool duplicate = false;
-        for (uint m=0u; m<manifold_count; ++m) {
-            if (dot(manifold_n[m],patch_n[k]) > .99999 &&
-                abs(manifold_d[m]-patch_d[k]) < r*1e-4) { duplicate = true; break; }
+    // A later triangle can move the closest point onto a shared edge.
+    // Compact again so this feature cannot apply the same force twice.
+    uint unique_count = 0u;
+    for (uint k = 0u; k < manifold_count; ++k) {
+        uint slot = unique_count;
+        for (uint m = 0u; m < unique_count; ++m) {
+            vec3 dv = manifold_v[m] - manifold_v[k];
+            if (dot(manifold_n[m], manifold_n[k]) > .99999 &&
+                abs(manifold_d[m] - manifold_d[k]) < r * 1e-4 && dot(dv, dv) < 1e-8) {
+                slot = m;
+                break;
+            }
         }
-        if (duplicate) continue;
-        if (manifold_count == 4u) {
-            // Keep the four deepest supports (counted, not fatal).
-            uint far = 0u;
-            for (uint m=1u; m<4u; ++m) if (manifold_d[m] > manifold_d[far]) far = m;
-            atomicAdd(diagnostics[6],1u);
-            if (patch_d[k] >= manifold_d[far]) continue;
-            manifold_n[far] = patch_n[k];
-            manifold_d[far] = patch_d[k];
-            manifold_v[far] = patch_v[k];
-            manifold_key[far] = PATCH_KEY|(patch_id[k] & 0x3fffffffu);
-            continue;
-        }
-        manifold_n[manifold_count] = patch_n[k];
-        manifold_d[manifold_count] = patch_d[k];
-        manifold_v[manifold_count] = patch_v[k];
-        manifold_key[manifold_count++] = PATCH_KEY|(patch_id[k] & 0x3fffffffu);
+        if (slot < unique_count && manifold_key[slot] <= manifold_key[k]) continue;
+        if (slot == unique_count) ++unique_count;
+        manifold_n[slot] = manifold_n[k];
+        manifold_d[slot] = manifold_d[k];
+        manifold_key[slot] = manifold_key[k];
+        manifold_v[slot] = manifold_v[k];
     }
+    manifold_count = unique_count;
+    if (clear_mesh) neighbour_list[list_base] = listed | CLEAR_OF_MESH;
     for (uint m=0u; m<manifold_count; ++m) {
         if (probe_contacts) {
             probe_collider_overlap = max(probe_collider_overlap, (r - manifold_d[m]) / r);

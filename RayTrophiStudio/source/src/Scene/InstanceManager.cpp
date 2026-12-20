@@ -713,6 +713,9 @@ json InstanceManager::serialize(std::ostream* binaryOut) {
         json j_group;
         j_group["id"] = group.id;
         j_group["name"] = group.name;
+        j_group["target_type"] = group.target_type == InstanceGroup::TargetType::MESH
+            ? "mesh" : "terrain";
+        j_group["target_node_name"] = group.target_node_name;
         
         // Group Settings
         // Note: Using correct member names from InstanceGroup.h
@@ -966,6 +969,12 @@ void InstanceManager::deserialize(const json& j, SceneData& scene) {
         InstanceGroup group;
         group.id = j_group.value("id", next_group_id++);
         group.name = j_group.value("name", "Foliage Layer");
+        if (j_group.contains("target_type") && j_group["target_type"] == "mesh") {
+            group.target_type = InstanceGroup::TargetType::MESH;
+        }
+        if (j_group.contains("target_node_name") && j_group["target_node_name"].is_string()) {
+            group.target_node_name = j_group["target_node_name"].get<std::string>();
+        }
         if (group.id >= next_group_id) next_group_id = group.id + 1;
         
         // Settings
@@ -1209,6 +1218,13 @@ void InstanceManager::deserializeFast(simdjson::dom::element el, SceneData& scen
         InstanceGroup group;
         { simdjson::dom::element v; if (!j_group["id"].get(v)) group.id = (int)sj_int(v); else group.id = next_group_id++; }
         { simdjson::dom::element v; if (!j_group["name"].get(v)) group.name = sj_str(v, "Foliage Layer"); else group.name = "Foliage Layer"; }
+        simdjson::dom::element target;
+        if (!j_group["target_type"].get(target) && sj_str(target) == "mesh") {
+            group.target_type = InstanceGroup::TargetType::MESH;
+        }
+        if (!j_group["target_node_name"].get(target)) {
+            group.target_node_name = sj_str(target);
+        }
         if (group.id >= next_group_id) next_group_id = group.id + 1;
 
         // Settings
@@ -1472,6 +1488,7 @@ void InstanceManager::rebuildSceneObjects(SceneData& scene) {
 
             Vec3 mesh_center = (mesh_bbox_min + mesh_bbox_max) * 0.5f;
             mesh_center.y = mesh_bbox_min.y; // Pivot at Bottom-Center (Crucial for foliage)
+            if (source.asset_origin) mesh_center = Vec3(0.0f);
             source.mesh_center = mesh_center;
 
             auto centered_tris = std::make_shared<std::vector<std::shared_ptr<Triangle>>>();

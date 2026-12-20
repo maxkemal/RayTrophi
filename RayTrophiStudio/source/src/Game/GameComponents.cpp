@@ -1,4 +1,5 @@
 #include "Game/GameComponents.h"
+#include "Game/NpcGroupTags.h"
 #include "Game/GameRuntime.h"
 #include "Matrix4x4.h"
 #include "RigidBodySystem.h"
@@ -506,6 +507,11 @@ bool EntityComponentRegistry::parseEntitySpec(const std::string &entity_id,
         }
     }
 
+    NpcGroupTags groupTags;
+    if (!parseNpcGroupTags(rec.tags, groupTags)) {
+        error = "invalid_npc_group_tags: " + entity_id;
+        return false;
+    }
     out = std::move(rec);
     return true;
 }
@@ -697,6 +703,16 @@ bool EntityComponentRegistry::addTag(const std::string &entity_id, const std::st
                                      std::string &error) {
     if (entity_id.empty() || tag.empty()) {
         error = "invalid_entity_or_tag";
+        return false;
+    }
+    const auto* current = find(entity_id);
+    auto tags = current ? current->tags : std::vector<std::string>{};
+    if (std::find(tags.begin(), tags.end(), tag) == tags.end()) {
+        tags.push_back(tag);
+    }
+    NpcGroupTags parsed;
+    if (!parseNpcGroupTags(tags, parsed)) {
+        error = "invalid_npc_group_tags: " + entity_id;
         return false;
     }
     auto &rec = entities_[entity_id];

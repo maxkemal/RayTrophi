@@ -64,6 +64,7 @@ struct ScatterSource {
     // from a scene object (legacy/current manual scatter workflow).
     std::string asset_id;
     std::string asset_relative_path;
+    bool asset_origin = false; // sidecar placementPivot.mode, derived on library load
     // Canonical source geometry. Flat scene objects stay O(mesh-count) here;
     // `triangles` is retained only for legacy triangle-soup projects.
     std::vector<std::shared_ptr<TriangleMesh>> flat_meshes;

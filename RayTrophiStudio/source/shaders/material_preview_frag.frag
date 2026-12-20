@@ -42,7 +42,11 @@ layout(constant_id = 8) const bool RT_SPEC_OPT_TEX      = true;
 layout(constant_id = 9) const bool RT_SPEC_CLEARCOAT      = true;
 // Active material texture array page count (1..32). Specializing to the scene's
 // actual page count lets the driver fold unused textureGrad/Lod switch cases.
+#ifdef RT_MATERIAL_PAGES_64
+layout(constant_id = 10) const uint RT_SPEC_TEX_PAGES     = 64u;
+#else
 layout(constant_id = 10) const uint RT_SPEC_TEX_PAGES     = 32u;
+#endif
 #define RT_SPEC_HAS_TEX_PAGES 1
 // Wet paint canvas overlay (mat.paint_base_tex != 0). Off when no bound
 // material uses a paint base texture.
@@ -905,6 +909,16 @@ mediump vec3 applyNormalMapGrad(mediump vec3 N, vec3 worldPos, vec2 duv1, vec2 d
     float invDet = 1.0 / det;
     mediump vec3 T = normalize((duv2.y * dp1 - duv1.y * dp2) * invDet);
     mediump vec3 B = -normalize((-duv2.x * dp1 + duv1.x * dp2) * invDet);
+    // Gram-Schmidt onto the INTERPOLATED normal. dp1/dp2 span the flat face, so
+    // the raw T/B carry the face slope and jump at every triangle edge. Planar
+    // xz-mapped terrain showed those jumps as hard-edged world-grid bands under
+    // a flashlight on snow (RoadValley 2026-12-16); B keeps its handedness.
+    vec3 Tn = T - N * dot(N, T);
+    if (dot(Tn, Tn) > 1e-8) {
+        T = normalize(Tn);
+        vec3 Bn = cross(N, T);
+        B = dot(Bn, B) < 0.0 ? -Bn : Bn;
+    }
 
     mediump vec3 tNormal = decodeNormalMapSample(nmSample, matFlags);
     tNormal.xy *= max(strength, 0.0);
@@ -950,6 +964,67 @@ vec3 previewRigColor(uint preset, int i) {
 }
 
 #include "SnowPowder.glsl"
+// Binding 23 holds either RT light/depth pairs or packed raster D32 words.
+// Both snapshots belong to this frame, never to a live depth attachment.
+float gtaoDepth(int index, bool packedDepth) {
+    if (packedDepth)
+        return uintBitsToFloat(rtShadowPixels[index >> 1][index & 1]);
+    return uintBitsToFloat(rtShadowPixels[index].y);
+}
+
+// Two view-space slices, two radial taps per horizon.
+float previewGtao(vec3 N, vec3 V) {
+    bool packedDepth = rtShadowMeta.x == 0x414f4431u;
+    if ((!packedDepth && rtShadowMeta.x != 0x52545349u) || (vMaterialID & 0x80000000u) != 0u)
+        return 1.0;
+    ivec2 size = ivec2(rtShadowMeta.yz), p = ivec2(gl_FragCoord.xy);
+    if (any(greaterThanEqual(p, size))) return 1.0;
+    int center = p.y * size.x + p.x;
+    float d = gtaoDepth(center, packedDepth);
+    float z = 1.0 / gl_FragCoord.w;
+    if (abs(d - gl_FragCoord.z) > 2e-7 || d >= 1.0 || z > 36.0 || z < 0.15)
+        return 1.0;
+    mat4 rows = transpose(pc.viewProj);
+    vec3 forward = rows[3].xyz;
+    if (dot(forward, forward) < 0.9) return 1.0;
+    vec3 ray = (vWorldPos - pc.cameraPos.xyz) / z;
+    float nv = max(dot(N, V), 0.001);
+    float sum = 0.0;
+    for (int axis = 0; axis < 2; ++axis) {
+        vec3 row = rows[axis].xyz;
+        vec3 basis = row - forward * dot(row, forward);
+        vec3 stepRay = basis * (2.0 / (float(size[axis]) * max(dot(basis, basis), 1e-6)));
+        vec3 tangent = normalize(stepRay - V * dot(stepRay, V));
+        float nt = dot(N, tangent);
+        float tilt = atan(nt, nv);
+        float radius = clamp(0.45 / (length(stepRay) * z), 3.0, 36.0);
+        for (int side = -1; side <= 1; side += 2) {
+            float s = float(side);
+            float end = 1.57079633 + s * tilt;
+            float horizon = end;
+            for (int tap = 0; tap < 2; ++tap) {
+                int offset = side * int(round(radius * (tap == 0 ? 0.22 : 0.78)));
+                int q = p[axis] + offset;
+                if (q < 0 || q >= size[axis]) continue;
+                float depth = gtaoDepth(center + offset * (axis == 0 ? 1 : size.x), packedDepth);
+                if (depth >= 1.0) continue;
+                // Perspective depth difference cancels the far-plane term (near = 1 cm).
+                float invZ = 1.0 / z + (d - depth) * 100.0;
+                if (invZ <= 0.0) continue;
+                float sampleZ = 1.0 / invZ;
+                vec3 delta = ray * (sampleZ - z) + stepRay * (float(offset) * sampleZ);
+                float dist2 = dot(delta, delta);
+                float angle = acos(clamp(dot(delta, V) * inversesqrt(max(dist2, 1e-10)), -1.0, 1.0));
+                horizon = min(horizon, mix(angle + 0.06, end, smoothstep(0.025, 0.25, dist2)));
+            }
+            // Integral of cos(theta - tilt) * sin(theta) over the occluded arc.
+            sum += 0.25 * (nv + length(vec2(nv, nt)) * cos(2.0 * horizon - s * tilt)
+                         + 2.0 * (end - horizon) * s * nt);
+        }
+    }
+    return 1.0 - 0.78 * clamp(0.5 * sum, 0.0, 0.60) * (1.0 - smoothstep(24.0, 36.0, z));
+}
+
 void main() {
 #ifdef RT_SPHERE_IMPOSTOR
     vec3 rayDirection = normalize(vSphereFar - vSphereNear);
@@ -1178,7 +1253,7 @@ void main() {
             }
 
             // Apply blended normal first (derivative TBN — no surfaceTBN available in raster)
-            if (anyNormalTex) {
+            if (anyNormalTex && !mpProfileOff(MP_PROF_NORMAL_MAP)) {
                 vec3 nts = normalize(blendNormal_ts);
                 // Already in tangent space, fully decoded — re-encode to [0,1] and
                 // pass flags=0 so applyNormalMap takes the plain decode path
@@ -1592,8 +1667,13 @@ void main() {
     // are skipped before any light data is fetched.
     uint clusterMask = (lightingPreset == 3u) ? previewClusterLightMask(vWorldPos) : 0xffffffffu;
     if (mpProfileOff(MP_PROF_LIGHT_LOOP)) lightLoopCount = 0;
-    for (int i = 0; i < lightLoopCount; ++i) {
-        if ((clusterMask & (1u << uint(i))) == 0u) continue;
+    // Enumerate only active slots, in the original accumulation order.
+    uint lightBits = lightLoopCount == 32 ? 0xffffffffu : (1u << uint(lightLoopCount)) - 1u;
+    mediump vec3 averageFresnel = F0 + (vec3(1.0) - F0) * (1.0 / 21.0);
+    mediump vec3 diffuseBrdf = (vec3(1.0) - averageFresnel) * (1.0 / PI);
+    bool backlit = RT_SPEC_EXT_LOBES && (sssAmount > 0.0 || translucency > 0.0);
+    for (uint remaining = clusterMask & lightBits; remaining != 0u; remaining &= remaining - 1u) {
+        int i = findLSB(remaining);
         mediump vec3 L;
         mediump vec3 radiance;
         if (lightingPreset == 3u) {
@@ -1606,8 +1686,13 @@ void main() {
             // (SSS wrap / translucency) is compiled in: skip its shadow lookup.
             if (!RT_SPEC_EXT_LOBES && dot(N, L) <= (powder ? -0.32 : 0.0)) continue;
             relevanceBits |= (1u << uint(i));
-            if (!mpProfileOff(MP_PROF_SHADOWS))
-                radiance *= evaluatePreviewShadow(uint(i), vWorldPos, N, L, lightPos);
+            // Preserve relevance feedback even if no lobe can receive this light.
+            if (!backlit && !powder && dot(N, L) <= 0.0) continue;
+            if (!mpProfileOff(MP_PROF_SHADOWS)) {
+                mediump float visibility = evaluatePreviewShadow(uint(i), vWorldPos, N, L, lightPos);
+                if (visibility == 0.0) continue;
+                radiance *= visibility;
+            }
         } else {
             L        = previewRigDir(lightingPreset, i);
             radiance = previewRigColor(lightingPreset, i) * previewRigIntensity(lightingPreset, i);
@@ -1622,8 +1707,6 @@ void main() {
         mediump vec3 sssNdotL = RT_SPEC_EXT_LOBES
             ? max((vec3(rawNdotL) + sssWrap) / (vec3(1.0) + sssWrap), vec3(0.0))
             : vec3(0.0);
-        mediump vec3 Favg = F0 + (vec3(1.0) - F0) * (1.0 / 21.0);
-        mediump vec3 diffuseBrdf = (vec3(1.0) - Favg) * (1.0 / PI);
 
         // Clearcoat is a top layer, not an additive glow: coat Fresnel removes
         // energy from the base lobes before its own GGX reflection is added.
@@ -1708,7 +1791,7 @@ void main() {
     // kilometres wide; its specular highlight is the sky reflection's job).
     if (RT_SPEC_WEATHER && lightingPreset == 3u) {
         vec3 flashE = previewLightningIrradiance(vWorldPos, N);
-        if (any(greaterThan(flashE, vec3(0.0)))) {
+        if (any(greaterThan(flashE, vec3(0.0))) && weatherSkyExposed(vWorldPos + N * .08)) {
             mediump vec3 Favg = F0 + (vec3(1.0) - F0) * (1.0 / 21.0);
             diffuseLit += (vec3(1.0) - Favg) * (1.0 / PI) * flashE * diffuseSurface *
                           (1.0 - translucency);
@@ -1741,8 +1824,29 @@ void main() {
                     skyVisibility = rfSpecularSkyVisibility(vWorldPos, N, N);
 
                 mediump vec3 fallbackIrradiance = texture(worldIrradiance, worldDirToUV(N)).rgb * intensity;
-                if (RT_SPEC_RAYFUSION_GI && rfSampleProbeField(vWorldPos, N, probeIrradiance))
+                bool probeLit = RT_SPEC_RAYFUSION_GI && rfSampleProbeField(vWorldPos, N, probeIrradiance);
+                if (probeLit)
                     fallbackIrradiance = probeIrradiance * intensity;
+                // Ground and card bases share a low, sky-lit diffuse return.
+                // Use height above the instance pivot in metres, so scaling a
+                // grass clump does not scale the contact zone. GTAO follows
+                // this term and still attenuates the whole diffuse response.
+                bool terrain = RT_SPEC_TERRAIN && (matFlags & FLAG_TERRAIN) != 0u;
+                bool card = (matFlags & MATERIAL_FLAGS_PREVIEW_CUTOUT) != 0u;
+                if (!probeLit && !isImpostor && (terrain || card) &&
+                    metallic < 0.1 && transmission < 0.001 && roughness > 0.25) {
+                    vec3 sky = textureLod(worldIrradiance, vec2(0.5, 0.04), 0.0).rgb * intensity;
+                    vec3 ground = textureLod(worldIrradiance, vec2(0.5, 0.96), 0.0).rgb * intensity;
+                    ground = max(ground, 0.16 * sky);
+                    vec3 wrap = mix(ground, sky, 0.5 - 0.35 * N.y);
+                    vec3 groundFill = 0.16 * mix(ground, sky, 0.5);
+                    float lift = terrain ? 0.0 : smoothstep(0.025, 0.38, vWorldPos.y - vObjectOrigin.y);
+                    vec3 fill = mix(groundFill, 0.55 * wrap, lift);
+                    float env = dot(fallbackIrradiance * diffuseColor, vec3(0.2126, 0.7152, 0.0722));
+                    float direct = dot(diffuseLit, vec3(0.2126, 0.7152, 0.0722));
+                    float shade = env / max(env + direct, 1e-5);
+                    fallbackIrradiance += shade * min(fill, mix(0.16, 1.1, lift) * fallbackIrradiance);
+                }
                 fallbackIrradiance *= skyVisibility;
                 irradiance = screenGiValid ? mix(fallbackIrradiance, irradiance, screenGiConfidence) : fallbackIrradiance;
             }
@@ -1865,6 +1969,10 @@ void main() {
     // Keep the diffuse sub-layer energy split consistent outside direct
     // lights too. Environment back-lighting is deliberately a bounded lookup,
     // not screen refraction or a claim of thick-transmission parity.
+#if !defined(RT_SPHERE_IMPOSTOR) && !defined(RT_DISABLE_PREVIEW_GTAO)
+    if (lightingPreset == 3u && opacity >= 0.999 && transmission < 0.001 && !mpProfileOff(MP_PROF_AMBIENT))
+        ambient *= previewGtao(N, V);
+#endif
     ambient = ambient * (1.0 - translucency);
     if (translucency > 0.0 && any(notEqual(diffuseColor, vec3(0.0)))) {
         vec3 backEnvironment = lightingPreset == 3u

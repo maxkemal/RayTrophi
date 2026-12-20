@@ -94,6 +94,8 @@
 #include "RtPythonPhysicalAnimation.h"
 #include "RtPythonBoneAttachment.h"
 #include "RtPythonStreaming.h"
+#include "RtPythonVegetation.h"
+#include "RtPythonWater.h"
 #include "RtPythonExternalBody.h"
 #include "RtPythonGame.h"
 #include "RtPythonKinematicCollider.h"
@@ -6338,6 +6340,19 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     project.def("save", [](const std::string& path) {
         requireResult(rtapi::saveProject(path));
     }, py::arg("path") = std::string());
+#ifndef RT_PLAYER
+    project.def("save_player", [](const std::string& path, bool overwrite) {
+        requireResult(rtapi::savePlayerProject(path, overwrite));
+    }, py::arg("path"), py::arg("overwrite") = false);
+#endif
+    project.def("texture_bake", []() {
+        requireResult(rtapi::textureBakeStart());
+    });
+    project.def("texture_bake_status", []() -> py::dict {
+        rtapi::TextureBakeStatus st;
+        requireResult(rtapi::textureBakeStatus(st));
+        return st.asDictionary<py::dict>();
+    });
     project.def("autosave_now", [](const std::string& reason) -> py::dict {
         rtapi::AutosaveStatus st;
         requireResult(rtapi::autosaveNow(reason, st));
@@ -8070,7 +8085,9 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
         return d;
     }, "Hi-Z occlusion culling request, active status, and occluded instance count.");
 
-    rtpy::registerStreamingBindings(viewport);
+    rtpy::registerStreamingBindings(module, viewport);
+    rtpy::registerVegetationBindings(module);
+    rtpy::registerWaterBindings(module);
 
     viewport.def("set_raster_gpu_instancing", [](bool enabled) {
         requireResult(rtapi::setRasterGpuInstancing(enabled));

@@ -1,11 +1,13 @@
 ﻿#include "TextureCompressionCache.h"
 #include "ProjectManager.h"
+#include "TextureBcMip.h"
 
-#include <DirectXTex.h>
+#include "TextureBc7Gpu.h"
+#include "TextureCacheStore.h"
+#include "PlayerTextureBin.h"
 
 #include <algorithm>
 #include <cctype>
-#include <fstream>
 #include <sstream>
 
 namespace {
@@ -38,6 +40,9 @@ namespace {
             << (tex.is_gray_scale ? 1 : 0) << '|'
             << (tex.is_hdr ? 1 : 0);
 
+        // Managed cache entries contain a complete mip chain.
+        oss << "|mip_chain_v2";
+
         if (!tex.name.empty()) {
             try {
                 const auto mod = fs::last_write_time(tex.name).time_since_epoch().count();
@@ -49,8 +54,8 @@ namespace {
         return std::hash<std::string>{}(oss.str());
     }
 
-    std::optional<fs::path> getManagedProjectTextureCacheDirectory() {
-        const std::string currentProjectPath = ProjectManager::getInstance().getCurrentFilePath();
+    std::optional<fs::path> getManagedProjectTextureCacheDirectory(
+        const std::string& currentProjectPath = ProjectManager::getInstance().getCurrentFilePath()) {
         if (currentProjectPath.empty()) return std::nullopt;
 
         fs::path projectPath(currentProjectPath);
@@ -69,11 +74,12 @@ namespace {
         TextureType type,
         bool srgb,
         TextureCompressionTarget target,
-        uint8_t sourceChannel = 0)
+        uint8_t sourceChannel,
+        const std::string& project = ProjectManager::getInstance().getCurrentFilePath())
     {
         if (tex.name.empty() || target == TextureCompressionTarget::None) return std::nullopt;
 
-        const auto cacheDir = getManagedProjectTextureCacheDirectory();
+        const auto cacheDir = getManagedProjectTextureCacheDirectory(project);
         if (!cacheDir) return std::nullopt;
 
         const uint64_t identity = hashTextureCacheIdentity(tex, type, srgb, target, sourceChannel);
@@ -92,42 +98,6 @@ namespace {
         candidate.target = target;
         candidate.srgb = srgb;
         return candidate;
-    }
-
-    // Returns the DXGI format written in a DDS file header, or DXGI_FORMAT_UNKNOWN on failure.
-    // Handles both legacy FourCC (ATI1/ATI2/BC4U/BC5U) and DX10-extended headers (required for BC7).
-    DXGI_FORMAT peekDDSFormat(const fs::path& ddsPath) {
-        std::ifstream f(ddsPath, std::ios::binary);
-        if (!f) return DXGI_FORMAT_UNKNOWN;
-
-        uint32_t magic = 0;
-        f.read(reinterpret_cast<char*>(&magic), 4);
-        if (magic != 0x20534444u) return DXGI_FORMAT_UNKNOWN; // 'DDS '
-
-        // DDS_HEADER.ddpfPixelFormat.dwFourCC is at byte offset:
-        //   4 (magic) + 72 (bytes into DDS_HEADER to reach ddpfPixelFormat) + 8 (dwSize+dwFlags) = 84
-        f.seekg(84);
-        uint32_t fourCC = 0;
-        f.read(reinterpret_cast<char*>(&fourCC), 4);
-        if (!f) return DXGI_FORMAT_UNKNOWN;
-
-        constexpr uint32_t kDX10 = 0x30315844u; // 'DX10'
-        constexpr uint32_t kATI1 = 0x31495441u; // 'ATI1' (BC4)
-        constexpr uint32_t kBC4U = 0x55344342u; // 'BC4U'
-        constexpr uint32_t kATI2 = 0x32495441u; // 'ATI2' (BC5)
-        constexpr uint32_t kBC5U = 0x55354342u; // 'BC5U'
-
-        if (fourCC == kDX10) {
-            // DDS_HEADER_DXT10 starts at byte 4 (magic) + 124 (header) = 128; first field is dxgiFormat.
-            f.seekg(128);
-            uint32_t dxgi = 0;
-            f.read(reinterpret_cast<char*>(&dxgi), 4);
-            if (!f) return DXGI_FORMAT_UNKNOWN;
-            return static_cast<DXGI_FORMAT>(dxgi);
-        }
-        if (fourCC == kATI1 || fourCC == kBC4U) return DXGI_FORMAT_BC4_UNORM;
-        if (fourCC == kATI2 || fourCC == kBC5U) return DXGI_FORMAT_BC5_UNORM;
-        return DXGI_FORMAT_UNKNOWN;
     }
 
     DXGI_FORMAT dxgiFormatForTarget(TextureCompressionTarget target, bool srgb) {
@@ -158,14 +128,8 @@ namespace {
         // Validate that the adjacent DDS was actually compressed with the expected format.
         // Without this, a BC4 roughness.dds sitting next to roughness.png would be consumed
         // as a BC7 roughness texture, making the shader read .g/.b = 0.
-        const DXGI_FORMAT actualFmt   = peekDDSFormat(ddsPath);
         const DXGI_FORMAT expectedFmt = dxgiFormatForTarget(target, srgb);
-        // BC7 has sRGB and linear variants — accept either since the app controls gamma at upload.
-        const DXGI_FORMAT altFmt = (target == TextureCompressionTarget::BC7)
-            ? dxgiFormatForTarget(target, !srgb)
-            : DXGI_FORMAT_UNKNOWN;
-        if (actualFmt == DXGI_FORMAT_UNKNOWN ||
-            (actualFmt != expectedFmt && actualFmt != altFmt)) {
+        if (!TextureBcMip::validFile(ddsPath, tex.width, tex.height, expectedFmt)) {
             return std::nullopt;
         }
 
@@ -179,8 +143,10 @@ namespace {
     // channel: 0=R, 1=G, 2=B, 3=A — must match pbr_texture_policy.glsl
     bool buildScalarSourceImage(const Texture& tex, std::vector<uint8_t>& bytes, DirectX::Image& image, uint8_t channel = 0) {
         if (tex.width <= 0 || tex.height <= 0 || tex.pixels.empty()) return false;
-        bytes.resize(static_cast<size_t>(tex.width) * static_cast<size_t>(tex.height));
-        for (size_t i = 0; i < tex.pixels.size(); ++i) {
+        const size_t pixelCount = static_cast<size_t>(tex.width) * static_cast<size_t>(tex.height);
+        if (tex.pixels.size() < pixelCount) return false;
+        bytes.resize(pixelCount);
+        for (size_t i = 0; i < pixelCount; ++i) {
             switch (channel) {
                 case 1:  bytes[i] = tex.pixels[i].g; break;
                 case 2:  bytes[i] = tex.pixels[i].b; break;
@@ -201,8 +167,10 @@ namespace {
     // BC5: extract only RG channels (normal map XY — Z reconstructed in shader)
     bool buildNormalSourceImage(const Texture& tex, std::vector<uint8_t>& bytes, DirectX::Image& image) {
         if (tex.width <= 0 || tex.height <= 0 || tex.pixels.empty()) return false;
-        bytes.resize(static_cast<size_t>(tex.width) * static_cast<size_t>(tex.height) * 2ull);
-        for (size_t i = 0; i < tex.pixels.size(); ++i) {
+        const size_t pixelCount = static_cast<size_t>(tex.width) * static_cast<size_t>(tex.height);
+        if (tex.pixels.size() < pixelCount) return false;
+        bytes.resize(pixelCount * 2ull);
+        for (size_t i = 0; i < pixelCount; ++i) {
             bytes[i * 2 + 0] = tex.pixels[i].r;
             bytes[i * 2 + 1] = tex.pixels[i].g;
         }
@@ -219,8 +187,10 @@ namespace {
     // consistent with BC7_UNORM_SRGB on the Vulkan side (prevents double-gamma shift).
     bool buildColorSourceImage(const Texture& tex, std::vector<uint8_t>& bytes, DirectX::Image& image, bool srgb) {
         if (tex.width <= 0 || tex.height <= 0 || tex.pixels.empty()) return false;
-        bytes.resize(static_cast<size_t>(tex.width) * static_cast<size_t>(tex.height) * 4ull);
-        for (size_t i = 0; i < tex.pixels.size(); ++i) {
+        const size_t pixelCount = static_cast<size_t>(tex.width) * static_cast<size_t>(tex.height);
+        if (tex.pixels.size() < pixelCount) return false;
+        bytes.resize(pixelCount * 4ull);
+        for (size_t i = 0; i < pixelCount; ++i) {
             bytes[i * 4 + 0] = tex.pixels[i].r;
             bytes[i * 4 + 1] = tex.pixels[i].g;
             bytes[i * 4 + 2] = tex.pixels[i].b;
@@ -245,7 +215,9 @@ namespace {
         std::string* outReason)
     {
         const DXGI_FORMAT targetFormat = dxgiFormatForTarget(target, srgb);
-        if (targetFormat == DXGI_FORMAT_UNKNOWN) {
+        if (targetFormat == DXGI_FORMAT_UNKNOWN || tex.is_hdr ||
+            (srgb && target != TextureCompressionTarget::BC7) ||
+            !TextureBcMip::layout(tex.width, tex.height, targetFormat).count) {
             if (outReason) *outReason = "Unsupported compression target.";
             return false;
         }
@@ -265,33 +237,47 @@ namespace {
             return false;
         }
 
-        DirectX::TexMetadata metadata{};
-        metadata.width = sourceImage.width;
-        metadata.height = sourceImage.height;
-        metadata.depth = 1;
-        metadata.arraySize = 1;
-        metadata.mipLevels = 1;
-        metadata.miscFlags = 0;
-        metadata.miscFlags2 = 0;
-        metadata.dimension = DirectX::TEX_DIMENSION_TEXTURE2D;
-        metadata.format = sourceImage.format;
+        DirectX::ScratchImage mipImage;
+        // Use the CPU filter for consistent linear-light colour and separate alpha.
+        const auto mipFilter = static_cast<DirectX::TEX_FILTER_FLAGS>(
+            DirectX::TEX_FILTER_FORCE_NON_WIC | DirectX::TEX_FILTER_SEPARATE_ALPHA |
+            (srgb ? DirectX::TEX_FILTER_SRGB : DirectX::TEX_FILTER_DEFAULT));
+        const HRESULT mipHr = sourceImage.width == 1 && sourceImage.height == 1
+            ? mipImage.InitializeFromImage(sourceImage)
+            : DirectX::GenerateMipMaps(sourceImage, mipFilter, 0, mipImage);
+        if (FAILED(mipHr)) {
+            if (outReason) {
+                *outReason = "DirectXTex mip generation failed (HRESULT=" +
+                    std::to_string(static_cast<unsigned long>(mipHr)) + ").";
+            }
+            return false;
+        }
 
-        // BC7_QUICK: ~10x faster encoder. PARALLEL: uses all cores within one texture.
-        // Bake thread limits to 2 concurrent calls so total threads stay reasonable.
-        const DirectX::TEX_COMPRESS_FLAGS compressFlags =
-            (target == TextureCompressionTarget::BC7)
-                ? static_cast<DirectX::TEX_COMPRESS_FLAGS>(DirectX::TEX_COMPRESS_BC7_QUICK | DirectX::TEX_COMPRESS_PARALLEL)
-                : DirectX::TEX_COMPRESS_PARALLEL;
-
+        // Publish only a complete chain. A failed GPU attempt leaves this empty.
         DirectX::ScratchImage compressedImage;
-        const HRESULT hr = DirectX::Compress(
-            &sourceImage,
-            1,
-            metadata,
-            targetFormat,
-            compressFlags,
-            1.0f,
-            compressedImage);
+        const auto compress = [&](DirectX::TEX_COMPRESS_FLAGS flags) {
+            return DirectX::Compress(mipImage.GetImages(), mipImage.GetImageCount(),
+                                     mipImage.GetMetadata(), targetFormat, flags,
+                                     1.0f, compressedImage);
+        };
+        HRESULT hr = S_OK;
+        const auto result = TextureBc7Gpu::tryChain(mipImage, targetFormat, compressedImage);
+        if (result == TextureBc7Gpu::Result::KeepOriginal) {
+            const std::string reason = "BC7 quality limit after GPU retry, keeping source: " +
+                                       tex.name;
+            SCENE_LOG_WARN("[Texture Bake] " + reason);
+            if (outReason) {
+                *outReason = reason;
+            }
+            return false;
+        }
+        if (result == TextureBc7Gpu::Result::CpuFallback) {
+            hr = compress(DirectX::TEX_COMPRESS_PARALLEL);
+        }
+        if (hr == E_NOTIMPL) {
+            // DirectXTex builds without OpenMP still support the serial encoder.
+            hr = compress(DirectX::TEX_COMPRESS_DEFAULT);
+        }
         if (FAILED(hr)) {
             if (outReason) {
                 *outReason = "DirectXTex compression failed (HRESULT=" + std::to_string(static_cast<unsigned long>(hr)) + ").";
@@ -319,12 +305,22 @@ namespace {
             return false;
         }
 
+        if (!TextureBcMip::validFile(outputPath, tex.width, tex.height, targetFormat)) {
+            if (outReason) {
+                *outReason = "DDS format, size or mip chain validation failed.";
+            }
+            return false;
+        }
         return true;
     }
 }
 
 std::optional<std::filesystem::path> getProjectTextureCacheDirectory() {
-    return getManagedProjectTextureCacheDirectory();
+    try {
+        return TextureCacheStore::root();
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
 }
 
 bool clearProjectTextureCache(std::string* outReason) {
@@ -339,7 +335,7 @@ bool clearProjectTextureCache(std::string* outReason) {
             if (outReason) *outReason = "Project cache folder does not exist yet.";
             return true;
         }
-        fs::remove_all(cacheDir->parent_path());
+        fs::remove_all(*cacheDir);
         return true;
     } catch (const std::exception& e) {
         if (outReason) *outReason = std::string("Failed to clear project cache: ") + e.what();
@@ -347,74 +343,188 @@ bool clearProjectTextureCache(std::string* outReason) {
     }
 }
 
-std::optional<TextureCompressedCacheCandidate> findCompressedTextureCacheCandidate(
-    const Texture& tex,
-    TextureType type,
-    bool srgb)
-{
-    const TextureCompressionPlan plan = buildTextureCompressionPlan(&tex, type);
-    if (plan.preferredTarget == TextureCompressionTarget::None) return std::nullopt;
+namespace {
+    namespace Store = TextureCacheStore;
 
-    if (auto adjacent = findAdjacentDDSCandidate(tex, plan.preferredTarget, srgb)) {
-        return adjacent;
-    }
-
-    if (auto managed = makeManagedCacheCandidate(tex, type, srgb, plan.preferredTarget, plan.sourceChannel)) {
-        if (fs::exists(managed->ddsPath)) {
-            return managed;
+    // A legacy name is eligible for adoption only once. In particular, after a
+    // paint/save edit the old name must never satisfy a different pixel digest.
+    fs::path adoptionRecord(fs::path legacy) {
+        // The legacy DDS may already use 259 characters. The record and its
+        // atomic writer's temporary suffix must both use extended Win32 paths.
+        legacy += L".v3";
+        const auto absolute = fs::absolute(legacy).lexically_normal().make_preferred().wstring();
+        if (absolute.rfind(L"\\\\?\\", 0) == 0) {
+            return absolute;
         }
+        if (absolute.rfind(L"\\\\", 0) == 0) {
+            return L"\\\\?\\UNC\\" + absolute.substr(2);
+        }
+        return L"\\\\?\\" + absolute;
     }
 
-    return std::nullopt;
+    bool canAdopt(const fs::path& path, const std::string& id) {
+        const auto record = adoptionRecord(path);
+        if (!fs::exists(record)) {
+            return true;
+        }
+        // A moved project or a cleared shared store may still have the original DDS.
+        std::ifstream input(record, std::ios::binary);
+        std::string previous(64, '\0');
+        return input.read(previous.data(), 64) && input.peek() == EOF && previous == id;
+    }
+
+    std::optional<TextureCompressedCacheCandidate> lookup(
+        const Texture& tex, TextureType type, bool srgb, bool allowAdjacent)
+    {
+        const auto plan = buildTextureCompressionPlan(&tex, type);
+        const auto target = plan.preferredTarget;
+        const auto format = dxgiFormatForTarget(target, srgb);
+        const auto id = Store::key(tex, type, srgb, plan, format);
+        if (id.empty()) {
+            return std::nullopt;
+        }
+        const auto file = Store::object(id);
+        if (Store::valid(file, id, tex, format)) {
+            return TextureCompressedCacheCandidate{file, target, srgb};
+        }
+        if (tex.isSaveDirty() || fs::exists(file) || fs::exists(Store::receipt(file))) {
+            return std::nullopt;
+        }
+        auto legacy = makeManagedCacheCandidate(tex, type, srgb, target, plan.sourceChannel);
+        if (legacy && fs::exists(legacy->ddsPath)) {
+            if (!canAdopt(legacy->ddsPath, id)) {
+                return std::nullopt;
+            }
+            if (Store::matchesLegacy(legacy->ddsPath, tex, format, plan.sourceChannel)) {
+                return legacy;
+            }
+        }
+        if (allowAdjacent && (target != TextureCompressionTarget::BC4 || tex.is_gray_scale)) {
+            return findAdjacentDDSCandidate(tex, target, srgb);
+        }
+        return std::nullopt;
+    }
 }
 
-bool tryBuildCompressedTextureCache(
+std::optional<TextureCompressedCacheCandidate> findCompressedTextureCacheCandidate(
+    const Texture& tex, TextureType type, bool srgb)
+{
+    try {
+#ifdef RT_PLAYER
+        std::optional<TextureCompressedCacheCandidate> embedded;
+        if (PlayerTextureBin::resolve(tex, type, srgb, embedded)) {
+            return embedded;
+        }
+#endif
+        return lookup(tex, type, srgb, true);
+    } catch (const std::exception&) {
+        // Unavailable user profile, permissions or a concurrent cleanup: upload source.
+        return std::nullopt;
+    }
+}
+
+bool tryBuildProjectTextureCache(
+    const std::string& project,
     const Texture& tex,
     TextureType type,
     bool srgb,
     TextureCompressedCacheCandidate& outCandidate,
     std::string* outReason)
 {
-    const TextureCompressionPlan plan = buildTextureCompressionPlan(&tex, type);
-    if (plan.preferredTarget == TextureCompressionTarget::None) {
-        if (outReason) *outReason = "Texture type is not eligible for compression cache.";
-        return false;
-    }
-
-    auto managed = makeManagedCacheCandidate(tex, type, srgb, plan.preferredTarget, plan.sourceChannel);
-    if (!managed) {
-        if (outReason) *outReason = "Managed project cache path is unavailable for this texture.";
-        return false;
-    }
-
-    if (fs::exists(managed->ddsPath)) {
-        outCandidate = *managed;
-        if (outReason) *outReason = "Compressed cache already exists.";
+    try {
+        const auto plan = buildTextureCompressionPlan(&tex, type);
+        const auto target = plan.preferredTarget;
+        const auto format = dxgiFormatForTarget(target, srgb);
+        const auto id = Store::key(tex, type, srgb, plan, format);
+        if (id.empty()) {
+            if (outReason) {
+                *outReason = "Unsupported texture or unavailable source pixels.";
+            }
+            return false;
+        }
+        const auto file = Store::object(id);
+        auto legacy = makeManagedCacheCandidate(tex, type, srgb, target, plan.sourceChannel, project);
+        const bool unclaimed = legacy && fs::exists(legacy->ddsPath) &&
+                               !fs::exists(adoptionRecord(legacy->ddsPath));
+        // A published, verified object is immutable. Duplicate material slots
+        // must not queue behind a writer when the payload is already available.
+        bool hit = Store::valid(file, id, tex, format);
+        std::optional<Store::WriterLock> writer;
+        if (!hit) {
+            writer.emplace(id);
+            writer->acquireUnlessPublished(file, id, tex, format);
+            // Another process or the other worker may have finished meanwhile.
+            hit = !writer->ownsLock() || Store::valid(file, id, tex, format);
+        }
+        bool migrated = false;
+        if (!hit) {
+            fs::create_directories(file.parent_path());
+            Store::Temporary tmp(file);
+            if (legacy && !tex.isSaveDirty() && !fs::exists(file) &&
+                !fs::exists(Store::receipt(file)) && fs::exists(legacy->ddsPath) &&
+                canAdopt(legacy->ddsPath, id) &&
+                Store::matchesLegacy(legacy->ddsPath, tex, format, plan.sourceChannel)) {
+                // Keep older players working. Same-volume links consume no extra payload.
+                std::error_code ec;
+                fs::create_hard_link(legacy->ddsPath, tmp.path, ec);
+                if (ec) {
+                    fs::copy_file(legacy->ddsPath, tmp.path);
+                }
+                migrated = true;
+            } else if (!buildCompressedCacheFile(tex, target, srgb, plan.sourceChannel,
+                                                 tmp.path, outReason)) {
+                return false;
+            }
+            if (!TextureBcMip::validFile(tmp.path, tex.width, tex.height, format) ||
+                Store::key(tex, type, srgb, plan, format) != id) {
+                throw std::runtime_error("Texture changed during bake or invalid DDS output.");
+            }
+            const auto digest = Store::checksum(tmp.path, id);
+            if (digest.empty()) {
+                throw std::runtime_error("Could not checksum texture cache object.");
+            }
+            tmp.publish(file);
+            Store::writeRecord(Store::receipt(file), digest);
+        }
+        writer.reset();
+        if (unclaimed) {
+            Store::writeRecord(adoptionRecord(legacy->ddsPath), id);
+        }
+        outCandidate = {file, target, srgb};
+        if (outReason) {
+            *outReason = hit ? "reused" : migrated ? "migrated" : "built";
+        }
         return true;
-    }
-
-    if (!buildCompressedCacheFile(tex, plan.preferredTarget, srgb, plan.sourceChannel, managed->ddsPath, outReason)) {
+    } catch (const std::exception& e) {
+        if (outReason) {
+            *outReason = e.what();
+        }
         return false;
     }
+}
 
-    outCandidate = *managed;
-    return true;
+bool tryBuildCompressedTextureCache(
+    const Texture& tex, TextureType type, bool srgb,
+    TextureCompressedCacheCandidate& outCandidate, std::string* outReason)
+{
+    return tryBuildProjectTextureCache(ProjectManager::getInstance().getCurrentFilePath(),
+                                       tex, type, srgb, outCandidate, outReason);
 }
 
 std::string queryManagedCacheTag(const Texture& tex, TextureType type) {
-    const TextureCompressionPlan plan = buildTextureCompressionPlan(&tex, type);
-    if (plan.preferredTarget == TextureCompressionTarget::None) return {};
-
-    for (const bool srgb : {false, true}) {
-        const auto c = makeManagedCacheCandidate(tex, type, srgb, plan.preferredTarget, plan.sourceChannel);
-        if (c && fs::exists(c->ddsPath)) {
-            switch (plan.preferredTarget) {
+    try {
+        const bool srgb = (type == TextureType::Albedo || type == TextureType::Emission) &&
+                          tex.is_srgb;
+        if (const auto candidate = lookup(tex, type, srgb, false)) {
+            switch (candidate->target) {
                 case TextureCompressionTarget::BC7: return "BC7";
                 case TextureCompressionTarget::BC5: return "BC5";
                 case TextureCompressionTarget::BC4: return "BC4";
-                default: return {};
+                default: break;
             }
         }
+    } catch (const std::exception&) {
+        return {};
     }
     return {};
 }
@@ -429,7 +539,7 @@ size_t invalidateManagedTextureCacheForTexture(const Texture& tex) {
     if (!fs::exists(*cacheDir, ec) || ec) return 0;
 
     // Cache filenames are written as `<stem>.<bc4|bc5|bc7>.<srgb|linear>.<hex>.dds`.
-    // The texture identity hash binds metadata only (no pixel content), so after a
+    // Only legacy objects need invalidation. Their key omits pixels, so after a
     // paint stroke the same hash would still resolve to the stale on-disk DDS.
     // Match by stem prefix so we cover BC4/BC5/BC7 + sRGB/linear variants the
     // texture may have spawned at different upload sites.

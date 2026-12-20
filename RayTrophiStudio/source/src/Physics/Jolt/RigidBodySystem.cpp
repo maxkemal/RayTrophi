@@ -1,4 +1,7 @@
 #include "RigidBodySystem.h"
+#include "FractureFooting.h"
+#include "Water/WaterQuery.h"
+#include "Water/WaterWorld.h"
 
 #include "RigidConstraintSet.h"
 #include "JoltWorld.h"  // pure RT-typed wrapper (no Jolt headers leak in here)
@@ -297,7 +300,7 @@ void RigidBodySystem::ensureBodyCreated(RigidBodyObject& rb) {
         rb.handle = JoltIntegration::kInvalidBody;
     }
 
-    rb.handle = world_->createBody(desc);
+    rb.handle = world_->createBody(desc, rb.broken && smallFracturePiece(rb));
     rb.created = (rb.handle != JoltIntegration::kInvalidBody);
     if (rb.created) {
         // B0 = the body's actual world pose right after creation (matches what we
@@ -469,8 +472,22 @@ void RigidBodySystem::applyFluidCoupling(RigidBodyObject& rb, float dt) {
     for (int p = 0; p < count; ++p) {
         const Vec3 wp = B_origin + B * local_pts[p];  // centre + rotated offset
         FluidSample s;
-        if (!fluid_sampler_(wp, s) || !s.valid) continue;
-        if (!std::isfinite(s.signed_distance)) continue;  // bad sample guard
+        bool hasSample = fluid_sampler_ && fluid_sampler_(wp, s) && s.valid &&
+                         std::isfinite(s.signed_distance);
+        const Water::WaterWorld& waterWorld = Water::WaterWorld::global();
+        if (!waterWorld.bodies().empty()) {
+            const Water::WaterQuerySample ws = Water::queryWaterAt(waterWorld, wp);
+            if (ws.valid && !ws.clipped) {
+                const float waterSd = wp.y - ws.height;
+                if (!hasSample || waterSd < s.signed_distance) {
+                    s.signed_distance = waterSd;
+                    s.velocity = ws.flowVelocity;
+                    s.valid = true;
+                    hasSample = true;
+                }
+            }
+        }
+        if (!hasSample) continue;
         dbg_min_sd = std::min(dbg_min_sd, s.signed_distance);
 
         // Submerged weight 0..1 across the band centred on the surface
@@ -764,7 +781,8 @@ void RigidBodySystem::step(const SimulationContext& ctx) {
     // step. Reads the fluid state left by the previous frame (this system runs
     // at order 50, before the fluid solver at 100), a standard one-frame lag.
     bool any_coupled = false;
-    if (fluid_sampler_) {
+    const bool hasWaterV4 = !Water::WaterWorld::global().bodies().empty();
+    if (fluid_sampler_ || hasWaterV4) {
         for (const RigidBodyObject& rb : *bodies_) {
             if (rb.enabled && rb.created && rb.dynamic && rb.kind == BodyKind::Rigid &&
                 rb.motion_type == RigidBodyMotionType::Dynamic && rb.fluid_coupling_enabled) {

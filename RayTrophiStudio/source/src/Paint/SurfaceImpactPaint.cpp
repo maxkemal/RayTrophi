@@ -35,7 +35,7 @@ namespace {
 using json = nlohmann::json;
 constexpr const char* kModule = "surface_paint";
 constexpr std::size_t kBaseSurfaces = 24;
-constexpr std::size_t kMaxSurfaces = 40;
+constexpr std::size_t kMaxSurfaces = 4096;
 constexpr std::array<const char*, 6> kProfileNames{
     "legacy", "painted_steel", "rubber", "concrete", "wood", "scorched_steel"
 };
@@ -247,25 +247,10 @@ bool insertTarget(SceneData& scene, const json& config, std::string& error) {
             return true;
         }
     }
-    const std::size_t poolCap = (std::max)(
-        kMaxSurfaces, static_cast<std::size_t>(Paint::ImpactPaintPool::instance().capacity()));
-    // Eviction invalidates the old end iterator. Existing rows never evict.
     const bool inserting = found == targets().end();
-    if (inserting && targets().size() >= poolCap) {
-        std::string victimObj;
-        int victimMat = 0;
-        if (!Paint::ImpactPaintPool::instance().pickEvictionVictim(victimObj, victimMat)) {
-            error = "impact_paint_surface_limit";
-            return false;
-        }
-        paint.removeSurface(victimObj, victimMat, &scene);
-        targets().erase(
-            std::remove_if(targets().begin(), targets().end(), [&](const Target& row) {
-                return row.object == victimObj && row.material_id == victimMat;
-            }),
-            targets().end());
-        Paint::ImpactPaintPool::instance().removeSlot(victimObj, victimMat);
-        Paint::ImpactPaintPool::instance().noteRecycled();
+    if (inserting && targets().size() >= kMaxSurfaces) {
+        error = "impact_paint_surface_limit";
+        return false;
     }
 #ifndef RT_PLAYER
     AppRuntime::bindStudioGamePaintDevice(scene);
@@ -313,9 +298,6 @@ bool insertTarget(SceneData& scene, const json& config, std::string& error) {
     } else {
         *found = target;
     }
-    Paint::ImpactPaintPool::instance().registerSlot(
-        target.object, target.material_id, target.resolution,
-        settings.roughness_channel || settings.height_normal_channel, false);
     // An impact mark lives in a GPU atlas. Keep the Vulkan simulation context
     // resident even between transient particle bursts that would retire it.
     scene.keep_surface_paint_compute = true;
@@ -512,9 +494,7 @@ bool stampImpactPaint(SceneData& scene, const json& config, std::string& error) 
     dab.facing = true;
     dab.impact_object = object;
     dab.impact_material_id = target->material_id;
-    Paint::ImpactPaintPool::instance().touchSlot(object, target->material_id);
-    paint.queueDab(dab);
-    return true;
+    return paint.queueImpact(dab, error);
 }
 
 void registerSurfaceImpactPaint(Game::ModuleRegistry& registry) {

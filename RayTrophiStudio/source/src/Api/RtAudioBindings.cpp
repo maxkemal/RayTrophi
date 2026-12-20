@@ -121,7 +121,7 @@ struct RegisterAudioMethods {
             {"enabled", "bool", false, "Manually collect domain physics audio telemetry; default off",
                 "false", nullptr},
             {"preset", "string", false, "Offline procedural preset", "metal",
-                "tone|wind|metal|wood|balloon_pop|door_latch|zone_chime|pulse_transient|"
+                "tone|wind|breath|metal|wood|balloon_pop|door_latch|zone_chime|pulse_transient|"
                 "thunder|rain|storm_wind|step_ground|step_grass|step_rock|step_mud|step_ice|"
                 "step_snow|step_snow_packed|step_water|step_wood|step_metal|step_concrete|step_wet"},
             {"seed", "int", false, "Deterministic uint32 synthesis seed", "1", nullptr},

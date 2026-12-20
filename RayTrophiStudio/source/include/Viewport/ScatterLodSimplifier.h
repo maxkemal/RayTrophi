@@ -23,9 +23,13 @@ namespace ScatterLodSimplifier {
 // Simplifies `in` down to roughly `keep` * sourceTriangles using iterative
 // QEM edge collapse. Returns false if the mesh cannot be reduced below
 // ScatterLodBuilder::kMaxTriangleRatio of its source triangles.
+// With regionError, preserve the input indexing and lock all open edges.
+// The returned value is the peak square-root QEM residual for this step.
 bool simplify(const ScatterLodBuilder::Input& in,
               float keep,
               ScatterLodBuilder::Output& out,
-              std::string* why = nullptr);
+              std::string* why = nullptr,
+              float* regionError = nullptr,
+              std::vector<std::uint32_t>* boundaryIds = nullptr);
 
 } // namespace ScatterLodSimplifier

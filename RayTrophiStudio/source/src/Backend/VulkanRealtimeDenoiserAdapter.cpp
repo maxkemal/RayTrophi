@@ -3,6 +3,8 @@
 #include "Api/RtApiRealtimeDenoiser.h"
 #if defined(RT_PLAYER) && defined(_WIN32)
 #include "Viewport/PlayerSwapchainPresenter.h"
+#include "FullRtGeometryRelease.h"
+#include "MeshModifiers.h"
 #endif
 #include "globals.h"
 
@@ -41,6 +43,62 @@ void VulkanBackendAdapter::enterDirectRtPresentation() {
     drainInteractiveViewportInFlight();
     yieldRayFusionSceneAS();
     setViewportMode(ViewportMode::Rendered);
+}
+
+void VulkanBackendAdapter::reclaimRayFusionSceneAS() {
+    std::lock_guard<std::recursive_mutex> lock(m_mutex);
+#if defined(RT_PLAYER) && defined(_WIN32)
+    // Only the Windows Player lends the same device to the direct renderer.
+    // The viewer has already left Rendered and will rebuild raster meshes next.
+    // Studio's separately owned render device must never be cleared here.
+    if (m_rayFusionSceneASYielded && m_viewportMode != ViewportMode::Rendered &&
+        m_device && m_device->isInitialized() && !g_vulkan_device_lost) {
+        m_device->waitIdle();
+        FullRtGeometry::releaseTlas(*m_device);
+        FullRtGeometry::releaseBlas(*m_device);
+        m_device->m_rtPipelineReady = false;
+        m_device->m_tlasInstanceCount = 0;
+        m_device->m_tlasSupportsUpdate = false;
+        m_device->m_motionLastCpuInstances.clear();
+        m_device->m_motionLastSource = -1;
+        m_device->m_motionLastCount = 0;
+        m_device->m_motionActiveInstances = 0;
+        m_device->m_motionPrevValid = false;
+        ++m_device->m_motionInstanceSerial;
+        m_motionHistory.invalidate();
+        m_meshRegistry.clear();
+        m_blasMaterialBounds.clear();
+        m_blasBuiltNonOpaque.clear();
+        m_blasMaterialIds.clear();
+        m_vkInstances.clear();
+        m_instanceSources.clear();
+        m_instance_sync_cache.clear();
+        m_hairVkInstances.clear();
+        m_hairGroomRegistry.clear();
+        m_hairTopologySignature = 0;
+        m_hairGpuActive = false;
+        m_hairDirtyGpu = false;
+        m_hairGpuWorstSegments = 0;
+        m_meshBlasCount = 0;
+        m_tlasVolumeSlotCount = 0;
+        m_publishedVolumeByKey.clear();
+        m_publishedVolumeKeyOrder.clear();
+        m_volumeBlasIndex = UINT32_MAX;
+        m_foamSphereBlasIndex = UINT32_MAX;
+        m_foamSpherePoolCapacity = 0;
+        m_foamSphereTlasIndex = UINT32_MAX;
+        m_topology_dirty = true;
+        m_geometryBuiltWithPointiness = false;
+        m_geometryBuiltWithAttributes = false;
+        for (const auto id : m_deviceResidentReleaseQueue) {
+            MeshModifiers::CCDeviceGeometry geometry;
+            geometry.bufferId = id;
+            MeshModifiers::releaseCCDeviceGeometry(geometry);
+        }
+        m_deviceResidentReleaseQueue.clear();
+    }
+#endif
+    m_rayFusionSceneASYielded = false;
 }
 
 bool VulkanBackendAdapter::hasDirectRtGeometry() const {

@@ -1,4 +1,6 @@
 #include "Game/GameNpcLocomotion.h"
+#include "NpcCrowd.h"
+#include "../Atmosphere/NpcSnowContact.h"
 
 #include "Animation/BoneAttachment.h"
 #include "Animation/PhysicalAnimation.h"
@@ -50,6 +52,8 @@ struct GeometryCacheEntry {
 };
 
 struct NpcLocomotionRuntime {
+    bool left_foot = false;
+    float crowd_radius_m = 0.f;
     NpcSimTier tier = NpcSimTier::Full;
     double last_sim_time_s = -1e9;
     double next_reduced_time_s = -1e9;
@@ -58,6 +62,7 @@ struct NpcLocomotionRuntime {
     float last_player_dist_m = 0.0f;
     float phase_offset_01 = 0.0f;
 
+    std::string start_status = "pending";
     float smoothed_speed_mps = 0.0f;
     bool is_moving_anim = false;
     bool is_stuck = false;
@@ -79,6 +84,15 @@ struct NpcLocomotionRuntime {
     Vec3 smooth_heading{0.0f, 0.0f, 0.0f};
     bool has_smooth_heading = false;
     double blocked_streak_s = 0.0;
+    Vec3 travel_intent{0.f};
+    double intent_time = -1e9;
+    double yield_until = -1e9;
+    double yield_retry = -1e9;
+    bool yielding = false;
+    bool queue_behind = false;
+    int yield_side = 1;
+    unsigned yield_count = 0;
+    std::string yield_to;
 
     // Patrol dwell & weather shelter duty state.
     double dwell_until_s = -1e9;
@@ -239,9 +253,7 @@ bool joltSegmentBlocked(SceneData& scene,
             ? RayTrophiSim::JoltIntegration::kInvalidBody
             : cache.ignore_handles.front();
     RayTrophiSim::JoltIntegration::RaycastHit hit;
-    const bool hit_any = (skip != RayTrophiSim::JoltIntegration::kInvalidBody)
-        ? world->raycastIgnoring(origin, dir, dist, skip, hit)
-        : world->raycast(origin, dir, dist, hit);
+    const bool hit_any = world->raycastIgnoring(origin, dir, dist, skip, hit, true);
     if (!hit_any) {
         return false;
     }
@@ -264,9 +276,8 @@ void snapInteriorFloor(SceneData& scene,
                 : cache.ignore_handles.front();
         const Vec3 origin(pos.x, pos.y + 0.65f, pos.z);
         RayTrophiSim::JoltIntegration::RaycastHit hit;
-        const bool hit_any = (skip != RayTrophiSim::JoltIntegration::kInvalidBody)
-            ? world->raycastIgnoring(origin, Vec3(0.0f, -1.0f, 0.0f), 1.50f, skip, hit)
-            : world->raycast(origin, Vec3(0.0f, -1.0f, 0.0f), 1.50f, hit);
+        const bool hit_any = world->raycastIgnoring(
+            origin, Vec3(0.0f, -1.0f, 0.0f), 1.50f, skip, hit, true);
         if (hit_any && hit.normal.y >= 0.65f &&
             cache.self_names.count(scene.rigid_body_system->sourceNameForHandle(hit.body)) == 0) {
             if (std::abs(hit.point.y - pos.y) <= 0.65f) {
@@ -393,6 +404,7 @@ nlohmann::json npcSimLodStatusJson() {
         {"regional_fine_nav", cfg.regional_fine_nav},
         {"weather_duty_enabled", cfg.weather_duty_enabled},
         {"patrol_dwell_s", cfg.patrol_dwell_s},
+        {"crowd_rejected_probes", npcCrowd().refused},
         {"tier_counts", {
             {"full", full_count},
             {"reduced", reduced_count},
@@ -489,6 +501,7 @@ NpcTierDecision evaluateNpcSimTier(const std::string& entity_id,
     NpcTierDecision decision;
     const auto& cfg = mutableConfig();
     auto& rt = runtimeMap()[entity_id];
+    rt.crowd_radius_m = npcCrowd().currentRadius();
     if (rt.last_sim_time_s < -1e8) {
         rt.phase_offset_01 = hashPhase01(entity_id);
         rt.last_sim_time_s = current_time_s;
@@ -549,6 +562,11 @@ NpcTierDecision evaluateNpcSimTier(const std::string& entity_id,
     const NpcSimTier prev_tier = rt.tier;
     rt.tier = target_tier;
     decision.tier = target_tier;
+    rt.yielding = false;
+    if (target_tier != NpcSimTier::Full) {
+        rt.intent_time = -1e9;
+        rt.yield_until = -1e9;
+    }
 
     if (target_tier == NpcSimTier::Sleep) {
         if (prev_tier != NpcSimTier::Sleep) {
@@ -629,6 +647,9 @@ bool fastForwardSleepingNpc(const SceneData& scene,
         const float nx = in_out_pos.x + (dx / dist) * step;
         const float nz = in_out_pos.z + (dz / dist) * step;
         const float ny = snapGroundHeight(scene, nx, nz, in_out_pos.y);
+        if (!npcCrowd().permits(Vec3(nx, ny, nz), nullptr, true)) {
+            return false;
+        }
         in_out_pos = Vec3(nx, ny, nz);
         in_out_yaw = std::atan2(dx, dz);
         if (step >= dist - 0.45f) {
@@ -663,6 +684,7 @@ bool fastForwardSleepingNpc(const SceneData& scene,
 
     Vec3 cur = in_out_pos;
     float heading_yaw = in_out_yaw;
+    bool ended = false;
     bool moved = false;
     const int max_hops = n + 2;
     for (int hop = 0; hop < max_hops && budget > 0.05f; ++hop) {
@@ -689,7 +711,7 @@ bool fastForwardSleepingNpc(const SceneData& scene,
         } else if (npc.loop_patrol) {
             wp_idx = 0;
         } else {
-            npc.state = "idle";
+            ended = true;
             break;
         }
     }
@@ -699,12 +721,84 @@ bool fastForwardSleepingNpc(const SceneData& scene,
     }
 
     cur.y = snapGroundHeight(scene, cur.x, cur.z, in_out_pos.y);
+    if (!npcCrowd().permits(cur, nullptr, true)) {
+        return false;
+    }
+    if (ended) {
+        npc.state = "idle";
+    }
     in_out_pos = cur;
     in_out_yaw = heading_yaw;
     npc.waypoint_index = wp_idx;
     npc.current_path.clear();
     npc.path_index = 0;
     return true;
+}
+
+bool recoverNpcStart(SceneData& scene, const std::string& id, const std::string& character,
+                     float radius, float height, Vec3& feet) {
+    auto& rt = runtimeMap()[id];
+    if (rt.start_status != "pending" || !navigation().isBaked()) {
+        return false;
+    }
+    auto* world = scene.rigid_body_system ? scene.rigid_body_system->sharedWorld() : nullptr;
+    Vec3 test = feet;
+    if (navigation().isWalkable(feet.x, feet.z) &&
+        navigation().tryMoveAlongSurface(test, feet.x, feet.z)) {
+        rt.start_status = "valid";
+        return false;
+    }
+    if (!world || height <= kAgentStepClearance || radius <= 0.f) {
+        rt.start_status = "unchecked";
+        return false;
+    }
+    ensureSelfColliderCache(scene, id, character, rt.collider_cache);
+    const float h = height - kAgentStepClearance;
+    const float r = (std::min)(radius, h * 0.5f);
+    const Vec3 offset(0.f, kAgentStepClearance + 0.5f * h, 0.f);
+    std::vector<RayTrophiSim::JoltIntegration::RaycastHit> hits;
+    auto clear = [&](const Vec3& origin, const Vec3& dir, float distance, bool landing) {
+        world->capsuleCastAll(origin + offset, r, h, dir, distance,
+                              rt.collider_cache.ignore_handles, hits);
+        for (const auto& hit : hits) {
+            if (rt.collider_cache.self_names.count(
+                    scene.rigid_body_system->sourceNameForHandle(hit.body))) {
+                continue;
+            }
+            if (landing || hit.distance > 1.e-4f || hit.normal.dot(dir) < -0.05f) {
+                return false;
+            }
+        }
+        return true;
+    };
+    // Stay on this floor. Never relax the normal step limit or cross a wall.
+    for (int ring = 1; ring <= 7; ++ring) {
+        for (int i = 0; i < 16; ++i) {
+            const float a = i * kPi / 8.f;
+            Vec3 candidate = feet + Vec3(std::cos(a), 0.f, std::sin(a)) * (0.35f * ring);
+            if (!navigation().isWalkable(candidate.x, candidate.z) ||
+                !navigation().tryMoveAlongSurface(candidate, candidate.x, candidate.z) ||
+                std::abs(candidate.y - feet.y) > 0.35f) {
+                continue;
+            }
+            snapInteriorFloor(scene, world, rt.collider_cache, candidate);
+            test = candidate;
+            if (std::abs(candidate.y - feet.y) > 0.35f ||
+                !navigation().tryMoveAlongSurface(test, candidate.x, candidate.z) ||
+                !npcCrowd().permits(candidate, nullptr, true)) {
+                continue;
+            }
+            const Vec3 delta = candidate - feet;
+            if (clear(feet, delta / delta.length(), delta.length(), false) &&
+                clear(candidate, Vec3(0.f, 1.f, 0.f), kAgentSkin, true)) {
+                rt.start_status = "recovered";
+                feet = candidate;
+                return true;
+            }
+        }
+    }
+    rt.start_status = "no_safe_start";
+    return false;
 }
 
 NpcMoveResult moveNpcWithAvoidance(SceneData& scene,
@@ -732,7 +826,7 @@ NpcMoveResult moveNpcWithAvoidance(SceneData& scene,
     // Jolt horizontal wall raycast when NavGrid is coarse or the cell is unwalkable
     // (prevents indoor NPCs from walking into thin interior walls or sinking into floors).
     auto* world = scene.rigid_body_system ? scene.rigid_body_system->sharedWorld() : nullptr;
-    if (tier == NpcSimTier::Reduced) {
+    if (tier == NpcSimTier::Reduced || !world) {
         const bool need_jolt_guard =
             world && (!navigation().isBaked() || navigation().cellSize() > 0.35f ||
                       !navigation().isWalkable(start_pos.x, start_pos.z));
@@ -754,6 +848,9 @@ NpcMoveResult moveNpcWithAvoidance(SceneData& scene,
                 }
                 snapInteriorFloor(scene, world, rt.collider_cache, cand);
             }
+            if (!npcCrowd().permits(cand)) {
+                return false;
+            }
             out_pos = cand;
             return true;
         };
@@ -767,7 +864,10 @@ NpcMoveResult moveNpcWithAvoidance(SceneData& scene,
             return result;
         }
         // Try angled coarse proxy detour (±45 deg).
-        const float angles[2] = {rt.avoid_side * (kPi * 0.25f), -rt.avoid_side * (kPi * 0.25f)};
+        const float angles[] = {
+            rt.avoid_side * (kPi * 0.25f), -rt.avoid_side * (kPi * 0.25f),
+            rt.avoid_side * (kPi * 0.5f), -rt.avoid_side * (kPi * 0.5f)
+        };
         for (float ang : angles) {
             const Vec3 alt_dir = rotateYawXZ(unit_dir, ang);
             Vec3 alt = start_pos;
@@ -786,10 +886,14 @@ NpcMoveResult moveNpcWithAvoidance(SceneData& scene,
 
     // Full tier: Jolt capsule sweep with cached self-collider handles.
     const float capsule_height = body_height - kAgentStepClearance;
-    if (!world || body_radius <= 1e-4f || capsule_height <= 1e-3f) {
+    if (body_radius <= 1e-4f || capsule_height <= 1e-3f) {
         Vec3 next = start_pos;
         if (!navigation().tryMoveAlongSurface(
                 next, start_pos.x + unit_dir.x * step_dist, start_pos.z + unit_dir.z * step_dist)) {
+            result.blocked = true;
+            return result;
+        }
+        if (!npcCrowd().permits(next)) {
             result.blocked = true;
             return result;
         }
@@ -843,7 +947,8 @@ NpcMoveResult moveNpcWithAvoidance(SceneData& scene,
             block_normal = Vec3(-dir_xz.x, 0.0f, -dir_xz.z);
             return false;
         }
-        if (!capsuleClear(start_pos, dir_xz, probe_dist, block_normal)) {
+        if (!npcCrowd().permits(cand, &block_normal) ||
+            !capsuleClear(start_pos, dir_xz, probe_dist, block_normal)) {
             return false;
         }
         snapInteriorFloor(scene, world, rt.collider_cache, cand);
@@ -869,6 +974,60 @@ NpcMoveResult moveNpcWithAvoidance(SceneData& scene,
         }
         return rt.smooth_heading;
     };
+
+    // Let the leader clear a bottleneck. Opposing agents use a stable tie
+    // break and the yielding agent keeps facing down its intended route.
+    rt.travel_intent = unit_dir;
+    rt.intent_time = current_time_s;
+    Vec3 relative(0.f);
+    const auto* ahead = npcCrowd().ahead(unit_dir, .42f, relative);
+    if (ahead && current_time_s >= rt.yield_retry) {
+        const auto it = runtimeMap().find(*ahead);
+        if (it != runtimeMap().end() && current_time_s - it->second.intent_time < .18) {
+            const auto& peer = it->second;
+            const float alignment = unit_dir.dot(peer.travel_intent);
+            const bool following = alignment > .55f && relative.dot(peer.travel_intent) > 0.f;
+            const bool meeting = alignment <= .55f && relative.dot(peer.travel_intent) < 0.f;
+            if (following || (meeting && entity_id > *ahead)) {
+                rt.yield_to = *ahead;
+                rt.queue_behind = following;
+                rt.yield_side = relative.x * unit_dir.z - relative.z * unit_dir.x > 0.f ? -1 : 1;
+                rt.yield_until = current_time_s + (following ? .42 : .72);
+                rt.yield_retry = rt.yield_until + .85;
+                rt.avoid_commit_until_s = -1e9;
+                ++rt.yield_count;
+            }
+        }
+    }
+    if (current_time_s < rt.yield_until && ahead && rt.yield_to == *ahead) {
+        rt.yielding = true;
+        result.used_avoidance = true;
+        if (!rt.queue_behind) {
+            const Vec3 side(unit_dir.z * rt.yield_side, 0.f, -unit_dir.x * rt.yield_side);
+            const float stride = (std::min)(step_dist, eff_dt * 1.45f);
+            for (const Vec3& direction : {side, side * -1.f, unit_dir * -1.f}) {
+                Vec3 candidate = start_pos;
+                Vec3 normal(0.f);
+                if (!tryStepDir(direction, stride, (std::max)(.16f, stride), candidate, normal)) {
+                    continue;
+                }
+                const Vec3 delta = candidate - start_pos;
+                if (delta.dot(direction) < .5f * stride) {
+                    continue;
+                }
+                if (direction.dot(side) < -.5f) {
+                    rt.yield_side *= -1;
+                }
+                in_out_pos = candidate;
+                result.moved = true;
+                result.actual_displacement_m = std::hypot(delta.x, delta.z);
+                result.move_dir = unit_dir;
+                break;
+            }
+        }
+        return result;
+    }
+    rt.yield_until = -1e9;
 
     // If an active detour commitment is running, hold it for at least kAvoidMinHoldS
     // before checking whether the direct path has cleanly reopened (stops boundary ping-pong).
@@ -1007,6 +1166,15 @@ NpcProgressReport updateNpcLocomotionProgress(const std::string& entity_id,
                             (inst_speed >= enter_thresh * 0.75f);
     }
 
+    if (rt.yielding && wants_move) {
+        // Waiting is intentional. Preserve accumulated stall time so the
+        // ordinary repath fallback still fires if the passage stays blocked.
+        rt.is_moving_anim = disp > 1e-4f && inst_speed >= exit_thresh;
+        report.is_moving_anim = rt.is_moving_anim;
+        report.smoothed_speed_mps = rt.smoothed_speed_mps;
+        report.stuck_count = rt.stuck_count;
+        return report;
+    }
     if (!wants_move) {
         rt.stuck_timer_s = 0.0;
         rt.low_speed_timer_s = 0.0;
@@ -1231,22 +1399,39 @@ nlohmann::json npcLocomotionStatusJson(const std::string& entity_id) {
             {"moving", false},
             {"stuck", false},
             {"stuck_count", 0},
+            {"yielding", false},
+            {"yield_count", 0},
+            {"yield_to", ""},
             {"player_dist_m", 0.0f}
         };
     }
     const auto& rt = it->second;
     return nlohmann::json{
         {"tier", npcSimTierName(rt.tier)},
+        {"start_status", rt.start_status},
+        {"crowd_radius_m", rt.crowd_radius_m},
         {"speed_mps", rt.smoothed_speed_mps},
         {"moving", rt.is_moving_anim},
         {"stuck", rt.is_stuck},
         {"stuck_count", rt.stuck_count},
+        {"yielding", rt.yielding},
+        {"yield_count", rt.yield_count},
+        {"yield_to", rt.yielding ? rt.yield_to : std::string()},
         {"avoid_side", rt.avoid_side},
         {"player_dist_m", rt.last_player_dist_m}
     };
 }
 
+void recordNpcFootContact(const std::string& entity_id, const Vec3& feet,
+                          float direction_x, float direction_z) {
+    auto& rt = runtimeMap()[entity_id];
+    rt.left_foot = !rt.left_foot;
+    atmosphere::surface::npcFootstep(
+        feet.x, feet.y, feet.z, direction_x, direction_z, rt.left_foot);
+}
+
 void resetNpcLocomotionRuntime() {
+    npcCrowd().begin();
     runtimeMap().clear();
     geometryCacheMap().clear();
 }

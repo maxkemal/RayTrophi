@@ -1,0 +1,109 @@
+#version 450
+#extension GL_GOOGLE_include_directive : enable
+
+#include "water_rt_shade.glsl"
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D uSceneColor;
+layout(set = 0, binding = 1) uniform sampler2D uSceneDepth;
+layout(set = 0, binding = 2, rgba16f) uniform writeonly image2D uOutColor;
+
+layout(push_constant) uniform UnderwaterPush {
+    vec4 screenSizeInvSize;   // xy = size, zw = 1/size
+    vec4 depthNearFarTimeSub; // x = near, y = far, z = time, w = submergedFactor
+    vec4 absorptionDensity;   // rgb = absorption, w = fogDensity
+    vec4 scatteringGodRay;    // rgb = scattering, w = godRayIntensity
+    vec4 meniscusParams;      // x = waterLineUV, y = thickness, z = causticProj, w = active
+} pc;
+
+// Vulkan [0, 1] depth linearization (standard-Z, LESS_OR_EQUAL), cancellation-free.
+float linearizeDepth(float depthSample, float zNear, float zFar) {
+    float d = clamp(depthSample, 0.0, 1.0);
+    if (isnan(d) || isinf(d)) {
+        return zFar;
+    }
+    float denom = (1.0 - d) * zFar + d * zNear;
+    return (zNear * zFar) / max(denom, 1e-4);
+}
+
+void main() {
+    ivec2 coord = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(pc.screenSizeInvSize.xy);
+    if (coord.x >= size.x || coord.y >= size.y) {
+        return;
+    }
+
+    vec2 uv = (vec2(coord) + 0.5) * pc.screenSizeInvSize.zw;
+    vec4 srcColor = texelFetch(uSceneColor, coord, 0);
+    vec3 safeSrc = waterSanitizeRgb(srcColor.rgb);
+    float subFactor = pc.depthNearFarTimeSub.w;
+    bool meniscusActive = (pc.meniscusParams.w > 0.5);
+
+    // Zero-cost passthrough when camera is completely above water.
+    if (subFactor <= 0.001 && !meniscusActive) {
+        imageStore(uOutColor, coord, vec4(safeSrc, srcColor.a));
+        return;
+    }
+
+    float timeSec = pc.depthNearFarTimeSub.z;
+    float waterLine = pc.meniscusParams.x +
+                      sin(uv.x * 10.0 + timeSec * 1.9) * 0.010 +
+                      cos(uv.x * 23.0 - timeSec * 2.7) * 0.004;
+
+    float pixelSubmerged = meniscusActive
+        ? smoothstep(waterLine - 0.012, waterLine + 0.012, uv.y)
+        : subFactor;
+
+    ivec2 depthSize = textureSize(uSceneDepth, 0);
+    ivec2 depthCoord = clamp(coord, ivec2(0), max(depthSize - 1, ivec2(0)));
+    float rawDepth = texelFetch(uSceneDepth, depthCoord, 0).r;
+    float zNear = max(pc.depthNearFarTimeSub.x, 0.001);
+    float zFar = max(pc.depthNearFarTimeSub.y, zNear + 1.0);
+    float viewDist = clamp(linearizeDepth(rawDepth, zNear, zFar), 0.0, 2000.0);
+
+    // Clean physical Beer-Lambert RGB absorption + rich shallow turquoise -> deep navy gradient.
+    vec3 transmittance = waterBeerLambert(
+        pc.absorptionDensity.rgb, pc.absorptionDensity.w, viewDist);
+    float topGlow = clamp(1.0 - uv.y, 0.0, 1.0);
+    float depthNorm = clamp(viewDist / 38.0, 0.0, 1.0);
+    vec3 shallowTint = pc.scatteringGodRay.rgb * vec3(1.15, 1.48, 1.38);
+    vec3 deepTint = pc.scatteringGodRay.rgb * vec3(0.32, 0.56, 0.72);
+    vec3 fogColor = mix(shallowTint, deepTint, depthNorm) * (0.42 + 0.58 * topGlow);
+
+    // Subtle animated underwater caustics projected on nearby submerged geometry (never on sky).
+    vec3 litSrc = safeSrc;
+    float causticStrength = clamp(pc.meniscusParams.z, 0.0, 2.0);
+    if (causticStrength > 0.01 && rawDepth < 0.99999 && viewDist < 45.0) {
+        vec2 cCoord = (uv - 0.5) * mix(6.0, 18.0, clamp(viewDist / 25.0, 0.0, 1.0));
+        float c1 = waterProjectCaustics(cCoord, timeSec, 1.45, 1.05);
+        float c2 = waterProjectCaustics(cCoord * 1.65 + vec2(3.1, -1.7), timeSec * 0.85, 1.15, 1.35);
+        float causticFade = exp(-viewDist * 0.09) * smoothstep(0.05, 0.8, viewDist);
+        vec3 causticTint = vec3(0.55, 0.95, 1.0);
+        litSrc += (litSrc * 0.65 + vec3(0.08)) * causticTint *
+                  (max(c1, c2 * 0.75) * causticFade * causticStrength * 1.45);
+    }
+
+    // Single attenuation: scene * T + fog * (1 - T) (was scene * T^2, B8).
+    vec3 underColor = litSrc * transmittance + fogColor * (vec3(1.0) - transmittance);
+
+    // Soft broad volumetric sun shafts near the top (no harsh screen-space stripes).
+    float godRayInt = clamp(pc.scatteringGodRay.w, 0.0, 2.0);
+    if (godRayInt > 0.01 && topGlow > 0.05) {
+        float beamA = 0.5 + 0.5 * sin(uv.x * 9.5 + uv.y * 3.8 - timeSec * 0.42);
+        float beamB = 0.5 + 0.5 * cos(uv.x * 5.2 + uv.y * 2.1 + timeSec * 0.27);
+        float softShaft = beamA * beamB * (topGlow * topGlow) * mix(0.25, 1.0, depthNorm);
+        underColor += vec3(0.24, 0.56, 0.66) * (softShaft * godRayInt * 0.28);
+    }
+
+    vec3 finalRgb = mix(safeSrc, underColor, pixelSubmerged);
+
+    // Clean Fresnel meniscus highlight only when camera straddles the waterline.
+    if (meniscusActive) {
+        float edge = 1.0 - smoothstep(0.0, max(pc.meniscusParams.y * 0.65, 0.008), abs(uv.y - waterLine));
+        vec3 meniscusTint = mix(vec3(0.45, 0.78, 0.90), vec3(1.0), 0.35);
+        finalRgb = mix(finalRgb, meniscusTint, edge * 0.65);
+    }
+
+    imageStore(uOutColor, coord, vec4(waterSanitizeRgb(finalRgb), srcColor.a));
+}

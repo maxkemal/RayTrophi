@@ -237,7 +237,7 @@ inline void createDefaultScene(SceneData& scene, Renderer& renderer, Backend::IB
         // Build a local BVH so CPU ray-picking/selection works
         std::vector<std::shared_ptr<Hittable>> cubeHittables(cubeTris->begin(), cubeTris->end());
         auto cubeBVH = std::make_shared<ParallelBVHNode>(
-            cubeHittables, 0, cubeHittables.size(), 0.0, 1.0, 0);
+            cubeHittables, 0, cubeHittables.size(), 0.0f, 1.0f, 0);
 
         auto cubeInstance = std::make_shared<HittableInstance>(
             cubeBVH, cubeTris, cubeTransform->base, "Cube");

@@ -1,4 +1,5 @@
 #include "Game/GameCombat.h"
+#include "NpcVisibility.h"
 
 #include "Animation/BoneAttachment.h"
 #include "Core/PlayerCharacterController.h"
@@ -71,6 +72,10 @@ struct WeaponParams {
 };
 
 struct WeaponRuntime {
+    unsigned repeats = 0;
+    unsigned groups = 0;
+    unsigned series = 0;
+    std::string sequenceTarget;
     float aim_elapsed_s = 0.0f;
     float cooldown_remaining_s = 0.0f;
     std::uint64_t shots = 0;
@@ -83,6 +88,36 @@ struct WeaponRuntime {
     float target_speed_mps = 0.0f;
     std::string state = "idle"; // "idle" | "aiming" | "cooldown"
 };
+
+// Optional, deterministic animation cadence. Keep the authored cooldown and
+// charge each event separately, including events in the same short sequence.
+unsigned nextRepeats(const std::string& id, unsigned group, float fraction) {
+    if (fraction <= .25f || group == 0) {
+        return 0;
+    }
+    std::uint32_t seed = 2166136261u;
+    for (unsigned char ch : id) {
+        seed = (seed ^ ch) * 16777619u;
+    }
+    const unsigned slot = (group + seed % 3u) % 3u;
+    return slot == 0 ? 1u + ((seed + group) & 1u) : 0u;
+}
+
+bool spendAction(const std::string& id, const WeaponParams& params, std::string& error) {
+    if (!params.has_cost || params.cost_resource.empty()) {
+        return true;
+    }
+    std::vector<Event> events;
+    const bool paid = components().resourceConsume(
+        id, params.cost_resource, params.cost_amount, events, error);
+    for (auto& event : events) {
+        postEvent(std::move(event));
+    }
+    if (!paid && error.empty()) {
+        error = "npc_resource_unavailable: " + id;
+    }
+    return paid;
+}
 
 struct PendingRespawn {
     std::string entity;
@@ -241,8 +276,7 @@ std::string bodySourceName(SceneData &scene,
     return scene.rigid_body_system->sourceNameForHandle(handle);
 }
 
-// Raycast against the Jolt world, stepping past the shooter's own body if the muzzle starts
-// inside or grazes the shooter's collider.
+// Repeat from the same origin so thin obstacles touching the actor are preserved.
 bool worldRaycastIgnoringSelf(SceneData &scene,
                               const RayTrophiSim::JoltIntegration::JoltWorld *world,
                               const std::string &self_id,
@@ -255,52 +289,30 @@ bool worldRaycastIgnoringSelf(SceneData &scene,
     if (!world || !world->isInitialized() || max_dist <= 0.0f) {
         return false;
     }
-    float offset = 0.0f;
-    for (int attempt = 0; attempt < 3; ++attempt) {
-        const float remaining = max_dist - offset;
-        if (remaining <= 1e-4f) {
-            return false;
-        }
-        RayTrophiSim::JoltIntegration::RaycastHit hit;
-        if (!world->raycast(origin + dir * offset, dir, remaining, hit)) {
-            return false;
-        }
-        const std::string hit_name = bodySourceName(scene, world, hit.body);
-        const float total_dist = offset + hit.distance;
-        if (hit_name == self_id && !self_id.empty()) {
-            offset = total_dist + 0.05f;
-            continue;
-        }
-        out_dist = total_dist;
-        out_point = hit.point;
-        out_name = hit_name;
-        return true;
-    }
-    return false;
-}
-
-bool hasClearLineOfSight(SceneData &scene,
-                         const RayTrophiSim::JoltIntegration::JoltWorld *world,
-                         const std::string &npc_id,
-                         const std::string &target_id,
-                         const Vec3 &muzzle,
-                         const Vec3 &target_aim,
-                         float dist_to_target) {
-    if (!world || !world->isInitialized() || dist_to_target <= 0.15f) {
-        return true;
-    }
-    const Vec3 dir = (target_aim - muzzle) * (1.0f / dist_to_target);
-    float hit_dist = 0.0f;
-    Vec3 hit_point(0.0f);
-    std::string hit_name;
-    if (!worldRaycastIgnoringSelf(scene, world, npc_id, muzzle, dir, dist_to_target,
-                                  hit_dist, hit_point, hit_name)) {
-        return true;
-    }
-    if (hit_dist < dist_to_target - 0.15f && hit_name != npc_id && hit_name != target_id) {
+    RayTrophiSim::JoltIntegration::RaycastHit hit;
+    if (!world->raycast(origin, dir, max_dist, hit)) {
         return false;
     }
+    out_name = bodySourceName(scene, world, hit.body);
+    if (!self_id.empty() && out_name == self_id) {
+        const auto self_body = hit.body;
+        if (!world->raycastIgnoring(origin, dir, max_dist, self_body, hit)) {
+            out_name.clear();
+            return false;
+        }
+        out_name = bodySourceName(scene, world, hit.body);
+    }
+    out_dist = hit.distance;
+    out_point = hit.point;
     return true;
+}
+
+bool clearActionPath(SceneData &scene, const std::string &actor, const std::string &target,
+                     const Vec3 &feet, const Vec3 &socket, const Vec3 &destination) {
+    // An animated attachment can cross a wall while the character stays outside.
+    const Vec3 centre(feet.x, socket.y, feet.z);
+    return npcSegmentClear(scene, actor, target, socket, destination) &&
+           npcSegmentClear(scene, actor, target, centre, socket);
 }
 
 float pointSegmentDistanceSq(const Vec3 &p, const Vec3 &a, const Vec3 &b) {
@@ -617,7 +629,7 @@ bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponPar
             float cap_t = 0.0f;
             if (intersectRayCapsule(muzzle, ray_dir, cast_range, target.feet, target.radius,
                                     target.height, cap_t) &&
-                (!world_hit || world_name == target_id || cap_t <= world_dist + 0.05f)) {
+                (!world_hit || world_name == target_id || cap_t <= world_dist + 0.001f)) {
                 ray_hits_target = true;
                 hit_dist = cap_t;
                 hit_point = muzzle + ray_dir * cap_t;
@@ -633,7 +645,7 @@ bool fireWeaponShot(SceneData &scene, const std::string &npc_id, const WeaponPar
                 float box_t = 0.0f;
                 if (intersectRayAabb(muzzle, ray_dir, cast_range, target.aabb_min, target.aabb_max,
                                      box_t) &&
-                    (!world_hit || box_t <= world_dist + 0.05f)) {
+                    (!world_hit || box_t <= world_dist + 0.001f)) {
                     ray_hits_target = true;
                     hit_dist = box_t;
                     hit_point = muzzle + ray_dir * box_t;
@@ -753,6 +765,7 @@ bool executeRespawn(SceneData &scene, const PendingRespawn &req, std::string &er
     if (const auto wit = state().weapons.find(req.entity); wit != state().weapons.end()) {
         wit->second.aim_elapsed_s = 0.0f;
         wit->second.cooldown_remaining_s = 0.0f;
+        wit->second.repeats = 0;
         wit->second.state = "idle";
     }
 
@@ -840,13 +853,15 @@ void tick(SceneData &scene, float dt) {
         }
     });
 
-    const auto *world = resolveWorld(scene);
     for (const std::string &npc_id : npc_ids) {
         EntityRecord *rec = components().findMutable(npc_id);
         if (!rec || !rec->npc_agent.enabled || rec->npc_agent.weapon.is_null()) {
             continue;
         }
         WeaponRuntime &rt = s.weapons[npc_id];
+        // Any interrupted tick cancels queued repeats. Restore only after all
+        // current gameplay conditions still hold for the same entity.
+        const unsigned pending = std::exchange(rt.repeats, 0u);
         rt.cooldown_remaining_s = (std::max)(0.0f, rt.cooldown_remaining_s - step);
 
         if (rec->health.enabled && rec->health.dead) {
@@ -856,7 +871,7 @@ void tick(SceneData &scene, float dt) {
         }
 
         const NpcAgentComponent &npc = rec->npc_agent;
-        const bool engages =
+        const bool engages = npc.state != "flee" &&
             (npc.role == "guard" || npc.role == "chase" || npc.state == "chase");
         if (!engages) {
             rt.aim_elapsed_s = 0.0f;
@@ -914,37 +929,68 @@ void tick(SceneData &scene, float dt) {
         const bool aligned = horizontal > 1e-4f &&
             forward >= horizontal * std::cos(half_angle * kPi / 180.0f);
         if (!aligned || dist_to_target > wp.range ||
-            !hasClearLineOfSight(scene, world, npc_id, target_id, muzzle, target.aim_point,
-                                 dist_to_target)) {
+            !clearActionPath(scene, npc_id, target_id, npc_feet, muzzle, target.aim_point)) {
             rt.aim_elapsed_s = 0.0f;
             rt.state = rt.cooldown_remaining_s > 0.0f ? "cooldown" : "idle";
             continue;
         }
 
+        const bool varied = wp.has_cost && components().hasTag(npc_id, "npc_cadence:varied");
+        float remainingFraction = 1.f;
+        if (varied) {
+            const auto pool = rec->resources.find(wp.cost_resource);
+            if (pool == rec->resources.end() ||
+                pool->second.current + 1.e-6f < wp.cost_amount ||
+                pool->second.transfer_remaining_s > 0.f) {
+                rt.aim_elapsed_s = 0.f;
+                rt.state = "idle";
+                continue;
+            }
+            const auto& balance = pool->second;
+            const float capacity = balance.max > 0.f ? balance.max : balance.start;
+            remainingFraction = (balance.current - wp.cost_amount) / (std::max)(capacity, .001f);
+            if (balance.current > .25f * capacity && rt.sequenceTarget == target_id) {
+                rt.repeats = pending;
+            }
+        }
         const float effective_aim_time =
             wp.aim_time_s * cachedNpcAtmosphere(npc_id).aim_time_scale;
         rt.aim_elapsed_s += step;
         rt.state = rt.cooldown_remaining_s > 0.0f ? "cooldown" : "aiming";
-        if (rt.aim_elapsed_s < effective_aim_time || rt.cooldown_remaining_s > 0.0f) {
+        if ((!rt.repeats && rt.aim_elapsed_s < effective_aim_time) ||
+            rt.cooldown_remaining_s > 0.0f) {
             continue;
         }
 
-        if (wp.has_cost && !wp.cost_resource.empty()) {
-            std::vector<Event> emitted;
-            std::string cost_err;
-            const bool paid = components().resourceConsume(
-                npc_id, wp.cost_resource, wp.cost_amount, emitted, cost_err);
-            for (auto &ev : emitted) {
-                postEvent(std::move(ev));
-            }
-            if (!paid) {
-                rt.state = "idle";
-                continue;
-            }
+        std::string costError;
+        if (!spendAction(npc_id, wp, costError)) {
+            rt.repeats = 0;
+            rt.state = "idle";
+            continue;
         }
 
         nlohmann::json shot_report;
-        fireWeaponShot(scene, npc_id, wp, npc_feet, npc_yaw, target_id, target, false, shot_report);
+        if (!fireWeaponShot(scene, npc_id, wp, npc_feet, npc_yaw, target_id, target,
+                            false, shot_report) || !varied) {
+            continue;
+        }
+        const bool continuing = rt.repeats > 0;
+        if (continuing) {
+            --rt.repeats;
+            if (remainingFraction <= .25f) {
+                rt.repeats = 0;
+            }
+        } else {
+            rt.sequenceTarget = target_id;
+            rt.repeats = nextRepeats(npc_id, rt.groups++, remainingFraction);
+            if (rt.repeats) {
+                ++rt.series;
+            }
+        }
+        if (!rt.repeats) {
+            const float rest = remainingFraction <= .25f ? 2.4f : (continuing ? 1.7f : 1.05f);
+            rt.cooldown_remaining_s = (std::max)(rest, wp.cooldown_s);
+        }
     }
 }
 
@@ -1024,6 +1070,23 @@ bool executeRespawnAction(ActionContext &context, std::string &error) {
 }
 
 } // namespace
+
+bool npcSegmentClear(SceneData &scene, const std::string &actor, const std::string &target,
+                     const Vec3 &start, const Vec3 &end) {
+    const Vec3 delta = end - start;
+    const float distance = delta.length();
+    if (distance <= 1e-4f) {
+        return true;
+    }
+    float hit_distance = 0.0f;
+    Vec3 point(0.0f);
+    std::string name;
+    if (!worldRaycastIgnoringSelf(scene, resolveWorld(scene), actor, start, delta / distance,
+                                  distance, hit_distance, point, name)) {
+        return true;
+    }
+    return !target.empty() && name == target;
+}
 
 bool normalizeNpcWeaponJson(const std::string &entity_id, const nlohmann::json &spec,
                             nlohmann::json &out, std::string &error) {
@@ -1262,6 +1325,8 @@ nlohmann::json combatStatus() {
                            {"cooldown_remaining_s", rt.cooldown_remaining_s},
                            {"cooldown_s", wp.cooldown_s},
                            {"shots", rt.shots},
+                           {"series", rt.series},
+                           {"pending_repeats", rt.repeats},
                            {"hits", rt.hits},
                            {"last_hit", rt.last_hit},
                            {"last_fire_time_s", rt.last_fire_time_s}});
@@ -1343,6 +1408,14 @@ bool combatFireNow(SceneData &scene, const std::string &npc, nlohmann::json &rep
         return false;
     }
 
+    const Vec3 socket = resolveLiveMuzzlePoint(scene, rec, wp, npc_feet, npc_yaw);
+    if (!clearActionPath(scene, npc, target_id, npc_feet, socket, target.aim_point)) {
+        error = "combat_path_blocked: " + npc;
+        return false;
+    }
+    if (components().hasTag(npc, "npc_cadence:varied") && !spendAction(npc, wp, error)) {
+        return false;
+    }
     return fireWeaponShot(scene, npc, wp, npc_feet, npc_yaw, target_id, target, true, report);
 }
 

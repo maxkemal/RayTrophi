@@ -259,13 +259,16 @@ Skeleton build(const std::vector<MeshIn>& meshes) {
         s.vertexWords.emplace_back(P[m].size(), packVertex(0u, kNoBranch, 0.0f, 0.0f, 0u));
     }
     if (rep.vertices == 0) return s;
+    const bool assetOrigin = meshes.front().assetOrigin;
+    if (assetOrigin) lo.y = 0.f; // underground roots do not lengthen the wind lever
     const float H = hi.y - lo.y;
     if (!(H > 1e-5f)) return s;
     s.height = H;
     const float diagAll = len(sub(hi, lo));
 
-    // Trunk base: centre of the lowest 4% band.
-    {
+    // Preserve the authored pivot for the whole bark + leaf assembly.
+    if (assetOrigin) s.base = {0.f, 0.f, 0.f};
+    else {
         double sx = 0, sz = 0;
         size_t n = 0;
         const float band = lo.y + 0.04f * H;
@@ -281,7 +284,8 @@ Skeleton build(const std::vector<MeshIn>& meshes) {
         const float band = lo.y + 0.12f * H;
         for (const auto& pm : P)
             for (const F3& q : pm)
-                if (q.y <= band) rs.push_back(radial(q, s.base));
+                if (q.y <= band && (!assetOrigin || q.y >= 0.f))
+                    rs.push_back(radial(q, s.base));
         float med = 0.02f * H;
         if (!rs.empty()) {
             std::nth_element(rs.begin(), rs.begin() + rs.size() / 2, rs.end());

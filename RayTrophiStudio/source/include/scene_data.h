@@ -64,6 +64,7 @@ inline std::atomic<int> g_active_sdf_bakes{0};
 #include "SurfaceMeshCache.h"
 #include "PerfProfile.h"
 #include "Physics/ColliderPerf.h"
+#include "Physics/RigidProxySync.h"
 #include "HittableInstance.h"
 #include "ColliderMeshBVH.h"
 #include "KinematicColliderSource.h"
@@ -1020,16 +1021,8 @@ struct SceneData {
                                       const RayTrophiSim::RigidBodyObject& rb) {
         if (rb.source_name.empty()) return;
 
-        RayTrophiSim::ParticleColliderDesc desc;
-        desc.name = rigidBodyProxyColliderName(rb.source_name);
-        desc.source_mode = RayTrophiSim::ParticleColliderSourceMode::ObjectOBB;
-        desc.source_name = rb.source_name;
-        desc.enabled = rb.enabled;
-        desc.restitution = rb.restitution;
-        desc.friction = rb.friction;
-        desc.thickness = 0.02f;
-        fitParticleColliderToObjectBounds(desc, rb.source_name, true);
-        desc.name = rigidBodyProxyColliderName(rb.source_name);
+        const auto desc = RayTrophiSim::RigidProxySync::fit(
+            *this, rb, rigidBodyProxyColliderName(rb.source_name));
 
         auto& colliders = runtime.colliders();
         for (auto& collider : colliders) {
@@ -1059,8 +1052,8 @@ struct SceneData {
     bool isRigidBodyProxyCollider(const RayTrophiSim::ParticleColliderDesc& collider,
                                   const std::string& node_name) const {
         return !node_name.empty() &&
-               collider.name == rigidBodyProxyColliderName(node_name) &&
-               collider.source_name == node_name;
+               collider.source_name == node_name &&
+               collider.name == rigidBodyProxyColliderName(node_name);
     }
 
     RayTrophiSim::ParticleColliderDesc* findAuthoredColliderForRigidBody(RayTrophiSim::RigidBodyObject& rb) {
@@ -1211,72 +1204,7 @@ struct SceneData {
     }
 
     void syncRigidBodyProxyColliders() {
-        for (auto& rb : rigid_bodies) {
-            if (!rb.enabled) {
-                removeRigidBodyProxyColliders(rb.source_name);
-                continue;
-            }
-            // Only Rigid bodies expose a proxy collider so the fluid/particle
-            // solver can see them. Soft / Cloth bodies are deformable (and not
-            // simulated yet) — a rigid box proxy would misrepresent them.
-            if (rb.kind != RayTrophiSim::BodyKind::Rigid) {
-                removeRigidBodyProxyColliders(rb.source_name);
-                continue;
-            }
-
-            RayTrophiSim::ParticleColliderDesc* authored = nullptr;
-            for (auto& system : particle_systems) {
-                if (!system.runtime) continue;
-                for (auto& collider : system.runtime->colliders()) {
-                    if (!collider.enabled || isRigidBodyProxyCollider(collider, rb.source_name)) continue;
-                    if (!rb.collider_name.empty() && collider.name == rb.collider_name) {
-                        authored = &collider;
-                        break;
-                    }
-                }
-                if (authored) break;
-            }
-            if (!authored) {
-                for (auto& system : particle_systems) {
-                    if (!system.runtime) continue;
-                    for (auto& collider : system.runtime->colliders()) {
-                        if (!collider.enabled || isRigidBodyProxyCollider(collider, rb.source_name)) continue;
-                        if (!rb.source_name.empty() && collider.source_name == rb.source_name) {
-                            authored = &collider;
-                            break;
-                        }
-                    }
-                    if (authored) break;
-                }
-            }
-
-            if (authored) {
-                const std::string authored_name = authored->name;
-                const float authored_friction = authored->friction;
-                const float authored_restitution = authored->restitution;
-                removeRigidBodyProxyColliders(rb.source_name);
-                rb.collider_name = authored_name;
-                rb.friction = authored_friction;
-                rb.restitution = authored_restitution;
-                continue;
-            }
-
-            const std::string proxy_name = rigidBodyProxyColliderName(rb.source_name);
-            for (auto& system : particle_systems) {
-                if (!system.runtime) continue;
-                for (auto& collider : system.runtime->colliders()) {
-                    if (collider.name == proxy_name && collider.source_name == rb.source_name) {
-                        rb.friction = collider.friction;
-                        rb.restitution = collider.restitution;
-                        rb.collider_name = proxy_name;
-                    }
-                }
-            }
-            rb.collider_name = proxy_name;
-            for (auto& system : particle_systems) {
-                if (system.runtime) upsertRigidBodyProxyCollider(*system.runtime, rb);
-            }
-        }
+        RayTrophiSim::RigidProxySync::sync(*this);
     }
 
     // Builds a body pose + half extents from an OBJECT-SPACE box (centre + half
@@ -7445,6 +7373,7 @@ struct SceneData {
             // never progressing. ui_editing is true while a widget is held; we keep
             // showing the current cache until the user lets go, then commit once.
             if (!ui_editing) {
+                RayTrophiSim::RigidProxySync::recordConfigChange(last_sim_rewind_.first_changed_part);
                 syncRigidBodyProxyColliders();
                 // Decide whether the change actually touches a FLUID bake. A far or
                 // static rigid that doesn't overlap any fluid domain only needs the
@@ -7536,7 +7465,10 @@ struct SceneData {
                 // the last one, so the previous-step positions are captured only
                 // ahead of the final step of the batch.
                 if (live_step == steps_to_run - 1) captureSplatInterpolationPrev();
-                simulation_world.stepOnce(realtime_dt);
+                {
+                    RTPERF_FRAME_SCOPE("sim.timeline.live_step");
+                    simulation_world.stepOnce(realtime_dt);
+                }
                 processFractureImpacts();  // live preview: shatter on impact
                 emitCombustionStructuralImpulses(realtime_dt);  // fire -> blast
                 processStructuralImpulseEvents();  // ...and by blast overpressure

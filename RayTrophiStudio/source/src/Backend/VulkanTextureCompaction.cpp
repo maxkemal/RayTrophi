@@ -15,7 +15,7 @@ namespace Backend {
 void VulkanBackendAdapter::compactMaterialTexturesLocked() {
     if (!m_device || !m_device->isInitialized() || m_uploadedImages.empty()) return;
     if (!m_textureStorage) {
-        m_textureStorage = std::make_unique<Backend::MaterialTextureStorage::Storage>();
+        m_textureStorage = std::make_unique<Backend::MaterialTextureStorage::Storage>(*m_device);
     }
 
     // The matcap is held by value without its id; per-texture samplers survive
@@ -65,9 +65,14 @@ void VulkanBackendAdapter::compactMaterialTexturesLocked() {
                    " packed=" + std::to_string(report.texturesPacked) +
                    " skipped=" + std::to_string(report.texturesSkipped) +
                    " pages=" + std::to_string(report.pages) +
+                   " capacity=" + std::to_string(m_textureStorage->pageBudget()) +
                    " over_viewport_budget=" + std::to_string(report.pagesOverViewportBudget) +
                    " allocated_mb=" + std::to_string(report.allocatedBytes >> 20));
 
+    // Failure may return before compact's wait. Protect the resident ref table.
+    if (report.result != VK_SUCCESS) {
+        m_device->waitIdle();
+    }
     // Rewrite every slot even on failure: pending descriptors were cleared above
     // and the handles are either unchanged (failure) or swapped (success).
     for (const auto& [id, img] : m_uploadedImages) {
@@ -77,10 +82,10 @@ void VulkanBackendAdapter::compactMaterialTexturesLocked() {
             m_device->updateRTTextureDescriptor(slot, img);
         }
     }
-    // Material preview set: 32 pages + slot->ref table, rewritten as a whole
+    // Material preview set: pages + slot->ref table, rewritten as a whole
     // (the device is idle). The RayFusion passes follow the generation stamp.
     // Viewport slot->ref table follows the (possibly unchanged) placement. The
-    // device is idle here (compact waited), so the old table can go.
+    // device is idle here, so the resident table can be updated in place.
     m_textureStorage->ensureDescriptorResources(*m_device);
     m_textureStorage->rebuildRefTable(*m_device, m_uploadedImages);
     bool previewSetRewritten = false;

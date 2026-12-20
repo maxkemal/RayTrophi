@@ -26,6 +26,8 @@
 #include "UI/UvEditorUI.h"
 #include "UI/AudioUI.h"
 #include "UI/GameDesignUI.h"
+#include "VfxActorUI.h"
+#include "VfxDomainTick.inl"
 #include "Audio/AcousticRenderDebug.h"
 #include "UI/AudioWorkspaceUI.h"
 #include "UI/AudioHistoryUI.h"
@@ -104,6 +106,7 @@
 #include "Api/RtPython.h"
 #include "Api/RtUi.h"
 #include "Api/RtIpcPanel.h"
+#include "UI/VegetationUI.h"
 #include "Api/RtApiViewport.h"
 #include "Api/RtApiRender.h"
 #include "Api/RtApiUpscale.h"
@@ -1010,7 +1013,7 @@ void SceneUI::drawLogPanelEmbedded()
 
         // Başlığa kısa süreli bildirim ver
         logTitle = "Scene Log  (Copied)";
-        titleResetTime = ImGui::GetTime() + 2.0f;
+        titleResetTime = static_cast<float>(ImGui::GetTime()) + 2.0f;
         titleChanged = true;
     }
 
@@ -1106,8 +1109,8 @@ void SceneUI::drawResolutionPanel(UIContext& ctx)
                 aspect_ratio = ar;
                 pending_resolution_change = true;
 
-                last_applied_width = new_width;
-                last_applied_height = new_height;
+                last_applied_width = static_cast<float>(new_width);
+                last_applied_height = static_cast<float>(new_height);
                 last_applied_aspect_w = aspect_w;
                 last_applied_aspect_h = aspect_h;
             }
@@ -1992,6 +1995,7 @@ static const char* propertyTabRegionId(int tab)
         case 9:  return "properties.system";
         case 10: return "properties.paint";
         case 11: return "properties.scatter";
+        case VegetationUI::tab: return "properties.vegetation";
         case 12: return "properties.stylize";
         case 13: return "properties.sculpt";
         default: return "";
@@ -2244,6 +2248,7 @@ void SceneUI::drawDockSpaceHost(UIContext& ctx)
         ImGui::DockBuilderDockWindow("Agent Chat", dock_left);
         ImGui::DockBuilderDockWindow("Game Inspector", dock_right);
         ImGui::DockBuilderDockWindow("Audio Inspector", dock_right);
+        ImGui::DockBuilderDockWindow("Plant Inspector", dock_right);
         ImGui::DockBuilderDockWindow("Timeline", dock_bottom);
         ImGui::DockBuilderDockWindow("Console", dock_bottom);
         ImGui::DockBuilderDockWindow("Terrain Graph", dock_bottom);
@@ -2270,7 +2275,7 @@ void SceneUI::drawDockSpaceHost(UIContext& ctx)
             }
         }
         // Fallback: scan active right contextual windows to retrieve dock_right_id
-        for (const char* name : {"Game Inspector", "Audio Inspector"}) {
+        for (const char* name : {"Game Inspector", "Audio Inspector", "Plant Inspector"}) {
             ImGuiWindow* win = ImGui::FindWindowByName(name);
             if (win && win->DockNode && !win->DockNode->IsCentralNode()) {
                 dock_right_id = win->DockNode->ID;
@@ -2406,6 +2411,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
         if (tab_to_focus == "Render")     { active_properties_tab = 1; tab_to_focus = ""; }
         if (tab_to_focus == "Terrain")    { active_properties_tab = 2; tab_to_focus = ""; }
         if (tab_to_focus == "Scatter")    { active_properties_tab = 11; tab_to_focus = ""; }
+        if (tab_to_focus == "Vegetation Studio") { active_properties_tab = VegetationUI::tab; tab_to_focus.clear(); }
         if (tab_to_focus == "Water")      { active_properties_tab = 3; tab_to_focus = ""; }
         if (tab_to_focus == "Volumetric" || tab_to_focus == "VDB" || tab_to_focus == "Gas") { active_properties_tab = 4; tab_to_focus = ""; }
         if (tab_to_focus == "Force Field" || tab_to_focus == "Simulation"){ active_properties_tab = 5; tab_to_focus = ""; }
@@ -2443,7 +2449,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
 
         auto drawTabButton = [&](int index, UIWidgets::IconType icon, const char* tooltip) {
             bool is_active = (active_properties_tab == index);
-            constexpr int kPropertyTabCount = 17;
+            constexpr int kPropertyTabCount = VegetationUI::tab + 1;
             if (index < 0 || index >= kPropertyTabCount) {
                 return;
             }
@@ -2527,7 +2533,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
             }
 
             // Draw a circular progress arc as the tab is held
-            if (hold_timers[index] > 0.01f && !properties_tab_popped_[index]) {
+            if (isPoppablePropertyTab(index) && hold_timers[index] > 0.01f && !properties_tab_popped_[index]) {
                 float progress = hold_timers[index] / 2.0f;
                 float endAngle = -1.5707f + progress * 6.2831f;
                 dl->PathClear();
@@ -2613,15 +2619,14 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
                 ? activeTint
                 : ImLerp(idleTint, accent, hover_anim[index]);
 
-            UIWidgets::DrawIcon(
-                icon,
-                ImVec2(
-                    pos.x + (size - iconSize) * 0.5f,
-                    pos.y + (size - iconSize) * 0.5f),
-                iconSize,
-                ImGui::ColorConvertFloat4ToU32(iconTint),
-                1.35f + 0.15f * hover_anim[index]
-            );
+            const ImVec2 origin(pos.x + (size - iconSize) * 0.5f, pos.y + (size - iconSize) * 0.5f);
+            const auto tint = ImGui::ColorConvertFloat4ToU32(iconTint);
+            const float stroke = 1.35f + 0.15f * hover_anim[index];
+            if (index == VegetationUI::tab) {
+                VegetationUI::drawIcon(origin, iconSize, tint, stroke);
+            } else {
+                UIWidgets::DrawIcon(icon, origin, iconSize, tint, stroke);
+            }
 
             if (is_hovered) {
                 ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
@@ -2674,6 +2679,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
         // 3. Environment & Landscape
         if (show_terrain_tab)    drawTabButton(2, UIWidgets::IconType::Terrain,    "Terrain Editor");
         if (show_water_tab)      drawTabButton(3, UIWidgets::IconType::Water,      active_water_subtab == 0 ? "Water" : "River Spline");
+        drawTabButton(VegetationUI::tab, UIWidgets::IconType::Terrain, "Vegetation Studio");
         if (show_scatter_tab)    drawTabButton(11, UIWidgets::IconType::SprayTool, "Scatter (Foliage & Mesh)");
         
         ImGui::Dummy(ImVec2(0.0f, 4.0f));
@@ -2773,6 +2779,7 @@ void SceneUI::drawRenderSettingsPanel(UIContext& ctx, float screen_y)
             // Own tab (not inside Paint Mode, which pins its target): the game
             // design follows the plain selection. Not poppable (popped array is 16).
             case 16: GameDesignUI::drawSection(gameDesignSelectedObject(ctx)); break;
+            case VegetationUI::tab: VegetationUI::drawRail(); break;
             case 0: drawSceneHierarchy(ctx); break;
             case 1:
                 {
@@ -3764,6 +3771,11 @@ void SceneUI::draw(UIContext& ctx)
                       docking_enabled ? dockspace_id : 0, active_properties_tab == 16);
 
     float left_offset = 0.0f;
+    if (VegetationUI::takeOpenRequest()) {
+        showSidePanel = focus_properties_panel_next_frame = true;
+        tab_to_focus.clear();
+        active_properties_tab = VegetationUI::tab;
+    }
     drawPanels(ctx);
     left_offset = showSidePanel ? side_panel_width : 0.0f;
     drawPoppedPropertyWindows(ctx); // detachable Properties sub-tabs (floating/dockable)
@@ -4021,6 +4033,8 @@ void SceneUI::draw(UIContext& ctx)
     
     drawAuxWindows(ctx);
     UvEditorUI::draw(ctx, [this](const char* window) { dockToBottom(window); });
+    VegetationUI::draw(showSidePanel && active_properties_tab == VegetationUI::tab,
+                       docking_enabled ? dock_right_id : 0, docking_enabled ? dockspace_id : 0);
     
     // Global Sun Sync (Light -> Nishita)
     processSunSync(ctx);
@@ -4045,9 +4059,13 @@ void SceneUI::handleEditorShortcuts(UIContext& ctx)
     // EXCEPTION: while the Geometry Graph node editor is focused, Delete/Backspace is claimed
     // by NodeEditorUIV2 for node/link deletion — without this, deleting a node in the graph
     // also deleted the scene object the graph belongs to (same Delete keypress, two listeners).
-    if (!UvEditorUI::capturesShortcuts() && !io.WantTextInput && ctx.selection.hasSelection() &&
+    if (!UvEditorUI::capturesShortcuts() && !io.WantTextInput &&
+        (ctx.selection.hasSelection() || VfxActorUI::active()) &&
         !terrain_graph_focused && !geometry_graph_focused && !material_graph_focused &&
         !anim_graph_focused && !node_editor_focused && !timeline.panel_focused) {
+        if (!block_history_actions) {
+            VfxActorUI::shortcuts(ctx);
+        }
         handleDeleteShortcut(ctx);
     }
 
@@ -5547,6 +5565,13 @@ bool SceneUI::drawOverlays(UIContext& ctx)
     drawFocusPeakingOverlay(ctx);
     drawZebraOverlay(ctx);
     drawAFPointsOverlay(ctx);
+    VfxDomainUI::tick();
+    VfxActorUI::drop(ctx, docking_enabled ? dockspace_id : 0,
+        showSidePanel ? side_panel_width : 0.f, getMainMenuReservedHeight(),
+        right_dock_inset, 24.f + bottom_panel_height, this,
+        [](void* owner, UIContext& context, const ImVec2& mouse, Vec3& hit, Vec3& normal) {
+            return static_cast<SceneUI*>(owner)->raycastViewportPlacement(context, mouse, hit, normal);
+        });
 
     // Asset Browser -> Viewport drag & drop target
     // Keep this path fully dormant unless the asset browser is actually visible.
@@ -5704,6 +5729,9 @@ void SceneUI::handleSceneInteraction(UIContext& ctx, bool gizmo_hit)
     }
 
     if (ctx.scene.initialized && !gizmo_hit) {
+        if (VfxActorUI::pick(ctx, viewport_settings.show_gizmos && ctx.selection.show_gizmo)) {
+            return;
+        }
         handleMouseSelection(ctx);
         handleMarqueeSelection(ctx);
     }

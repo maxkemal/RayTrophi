@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @file TerrainNodesV2.cpp
  * @brief Implementation of terrain nodes using V2 NodeSystem
  */
@@ -21,6 +21,7 @@
 #include "TerrainPaintEvaluation.h"
 #include "TerrainSemanticMap.h"
 #include "RiverSpline.h"
+#include "Water/WaterWorld.h"
 #include "SnowComputeGPU.h"
 #include "globals.h"
 #include "PerfProfile.h"
@@ -5006,6 +5007,23 @@ namespace TerrainNodesV2 {
             surface->generated_feature_id = body.id;
             surface->generated_anchor = body.centroid;
             surface->generated_extent = body.area;
+            {
+                Water::WaterWorld& ww = Water::WaterWorld::global();
+                if (const Water::WaterBody* existing = ww.findBodyByName(surfaceName)) {
+                    (void)ww.removeBody(existing->id);
+                }
+                Water::WaterBody lakeV4;
+                lakeV4.name = surfaceName;
+                lakeV4.kind = Water::WaterBodyKind::Lake;
+                lakeV4.elevation = body.surfaceElevation + surfaceOffsetMeters;
+                lakeV4.defaultDepth = (std::max)(body.maximumDepth, 1.0f);
+                lakeV4.boundsMin = Vec3(body.boundsMin.x, lakeV4.elevation - lakeV4.defaultDepth, body.boundsMin.z);
+                lakeV4.boundsMax = Vec3(body.boundsMax.x, lakeV4.elevation + 1.0f, body.boundsMax.z);
+                lakeV4.legacySourceId = surface->id;
+                Water::applyWaterPreset(Water::WaterPreset::Lake, lakeV4);
+                uint64_t newLakeId = 0;
+                (void)ww.createBody(lakeV4, newLakeId);
+            }
             AuthoredWaterProfile authored;
             authored.surfaceId = surface->id;
             authored.name = surface->name;
@@ -6086,6 +6104,36 @@ namespace TerrainNodesV2 {
                     surface->generated_anchor = pathAnchor;
                     surface->generated_extent = physicalLength;
                 }
+            }
+            {
+                Water::WaterWorld& ww = Water::WaterWorld::global();
+                if (const Water::WaterBody* existing = ww.findBodyByName(river->name)) {
+                    (void)ww.removeBody(existing->id);
+                }
+                Water::WaterBody riverV4;
+                riverV4.name = river->name;
+                riverV4.kind = Water::WaterBodyKind::River;
+                riverV4.inputPriority = 10;
+                riverV4.legacySourceId = river->id;
+                Water::applyWaterPreset(Water::WaterPreset::River, riverV4);
+                for (size_t pi = 0; pi < river->spline.points.size(); ++pi) {
+                    const auto& pt = river->spline.points[pi];
+                    Water::WaterRiverPoint wrp;
+                    wrp.position = pt.position;
+                    wrp.tangentIn = pt.tangentIn;
+                    wrp.tangentOut = pt.tangentOut;
+                    wrp.width = (std::max)(pt.userData1, 0.25f);
+                    wrp.depth = (std::max)(pt.userData2, 0.1f);
+                    if (pi < river->hydraulics.size()) {
+                        wrp.discharge = river->hydraulics[pi].discharge;
+                        wrp.flowSpeed = river->hydraulics[pi].flowSpeed;
+                        wrp.froude = river->hydraulics[pi].froude;
+                        wrp.foamPotential = river->hydraulics[pi].foamPotential;
+                    }
+                    riverV4.riverPoints.push_back(wrp);
+                }
+                uint64_t newRiverId = 0;
+                (void)ww.createBody(riverV4, newRiverId);
             }
             changed = true;
         }

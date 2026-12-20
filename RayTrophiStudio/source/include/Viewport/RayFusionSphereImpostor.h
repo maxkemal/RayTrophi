@@ -103,6 +103,8 @@ public:
      * @brief Destroy the cached HDR pipeline when material specialization changes.
      */
     void invalidateHdrPipeline(VkDevice device);
+    // Pass compatibility changed, but the sphere buffer is still live.
+    void invalidateRenderPasses(VkDevice device);
 
     /**
      * @brief Lazily create the depth-only camera prepass pipeline matching hdrRenderPass.

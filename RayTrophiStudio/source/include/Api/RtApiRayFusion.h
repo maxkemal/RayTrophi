@@ -6,6 +6,15 @@
 #include "RayFusion/ProbeField.h"
 
 namespace rtapi {
+struct RasterControls {
+    bool gpu_timing;
+    bool diagnostics;
+    bool bands;
+};
+
+RasterControls rasterControls();
+RasterControls setRasterControls(RasterControls settings);
+
 struct RayFusionCoreInfo {
     std::string stage = "probe_control_plane";
     bool core_available = true;
@@ -80,6 +89,38 @@ struct RayFusionSceneASInfo {
     uint64_t instance_signature = 0;
     double signature_ms = 0.0;
     uint64_t tlas_only_refreshes = 0;
+    uint64_t tlas_recorded_refreshes = 0;
+    uint64_t tlas_sync_rebuilds = 0;
+    uint64_t shadow_source_instances = 0;
+    uint64_t shadow_selected_instances = 0;
+    uint64_t shadow_excluded_instances = 0;
+    uint64_t shadow_fallback_instances = 0;
+    float shadow_receiver_radius = 0;
+    uint64_t shadow_receiver_regions = 0;
+    uint64_t shadow_receiver_samples = 0;
+    uint64_t shadow_overflow_samples = 0;
+    uint64_t tlas_patched_instances = 0;
+    uint64_t tlas_reused_instances = 0;
+    uint64_t scatter_band_triangles_skipped = 0;
+    uint64_t scatter_bands_skipped = 0;
+    uint64_t scatter_lod1_instances = 0;
+    uint64_t scatter_lod2_instances = 0;
+    uint64_t shadow_wind_instances = 0;
+    uint64_t shadow_lod1_instances = 0;
+    uint64_t shadow_private_bytes = 0;
+    uint64_t shadow_triangles_saved = 0;
+    uint64_t shadow_group_width = 0;
+    uint64_t shadow_extra_instances = 0;
+    uint64_t shadow_grouped_instances = 0;
+    uint64_t shadow_group_box_pairs = 0;
+    uint64_t shadow_group_box_overlaps = 0;
+    uint64_t shadow_blas_bytes = 0;
+    uint64_t shadow_blas_builds = 0;
+    uint64_t shadow_blas_failures = 0;
+    uint64_t shadow_group_publications = 0;
+    uint64_t shadow_group_pending = 0;
+    uint64_t shadow_transfer_mode = 0;
+    uint64_t shadow_plan_reserved_bytes = 0;
     uint32_t instances_hidden = 0;
     // Of blas_count, how many were built from a WELDED (indexed) raster mesh
     // and how many from genuine flat SoA. They must sum to blas_count. A scene

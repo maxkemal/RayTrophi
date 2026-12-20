@@ -1,5 +1,19 @@
 # Player paketleme — tek ortak çıktı
 
+## Oyun dil dosyaları
+
+Studio, oyun tasarımı içeren bir RTP kaydı başarıyla tamamlandığında RTP'nin
+yanındaki `assets/i18n` klasörüne eksik katalogları ekler. Farklı Kaydet
+önce kaynak projenin çevirilerini kullanır. Var olan dosyalar korunur.
+Otomatik kurtarma kopyaları bu klasörü oluşturmaz.
+
+Profil kökündeki dil klasörü önceliklidir. Yoksa ilk sahnenin klasörüne,
+o da yoksa Studio kataloglarına başvurulur. Her paket tek bir dil kümesi
+kullanır. Genel örnek dağıtımı Studio kataloglarını kullanır. Android
+aynı paketin `assets/i18n` içeriğini alır. Yeni dil eklerken `locales.json`
+kaydını ve ilgili JSON dosyasını birlikte güncelleyin. Paketleme eksik
+katalogları bildirir. İngilizce yedek dil olarak gereklidir.
+
 ## Studio'dan Android yayın profili
 
 **Game Editors → Map & NPC AI → Android Release** sekmesinden oyun adını,

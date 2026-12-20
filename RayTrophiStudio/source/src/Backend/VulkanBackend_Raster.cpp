@@ -12,6 +12,8 @@
 // ============================================================================
 
 #include "Backend/VulkanBackend.h"
+#include "Viewport/ScatterLodSource.h"
+#include "../Viewport/RayFusionScatterRevision.h"
 #include "Backend/vulkan_world_data.h"
 #include "Fluid/FluidRenderProxy.h"
 #include "Viewport/RasterInstanceUpload.h"
@@ -72,6 +74,7 @@ void VulkanBackendAdapter::destroyAllRasterMeshes() {
         destroyRasterMesh(mesh);
     }
     m_rasterMeshes.clear();
+    RayFusionScatter::invalidate();
     m_rasterInstances.clear();
     
     if (m_rasterGlobalInstBuf) {
@@ -224,6 +227,7 @@ bool VulkanBackendAdapter::isRasterChunkTooSmallToDraw(const AABB& box) const {
 }
 
 void VulkanBackendAdapter::updateRasterInstanceWorldBBox(RasterInstance& ri) const {
+    RayFusionScatter::changed(ri);
     // Transform local AABB 8 corners to world space, compute enclosing AABB
     const AABB& lb = ri.localBBox;
     if (!lb.is_valid()) {
@@ -434,8 +438,12 @@ void VulkanBackendAdapter::uploadVisibleRasterInstances(RasterMeshBuffer& mesh) 
     }
     // ────────────────────────────────
 
+    const auto* scatterOwner = mesh.isScatterGroup && mesh.scatterGroupId >= 0
+        ? InstanceManager::getInstance().getGroup(mesh.scatterGroupId) : nullptr;
+    const bool foliageBudget = scatterOwner && !scatterOwner->transient &&
+        scatterOwner->wind_settings.enabled && !mesh.scatterLodExempt;
     const bool proxySplitStale =
-        mesh.isScatterGroup &&
+        foliageBudget &&
         !mesh.proxyMeshKey.empty() &&
         (mesh.lastVisibleFrustumRevision != m_rasterFrustumRevision ||
          mesh.lastScatterTriangleTarget != m_rasterScatterTriangleTarget);
@@ -488,7 +496,7 @@ void VulkanBackendAdapter::uploadVisibleRasterInstances(RasterMeshBuffer& mesh) 
     }
 
     std::vector<uint32_t> proxyInstanceIndices;
-    if (mesh.isScatterGroup && m_rasterScatterPaintActive && !mesh.proxyMeshKey.empty()) {
+    if (foliageBudget && m_rasterScatterPaintActive && !mesh.proxyMeshKey.empty()) {
         std::vector<uint32_t> fullInstances;
         fullInstances.reserve(visibleInstanceIndices.size());
         proxyInstanceIndices.reserve(visibleInstanceIndices.size());
@@ -502,8 +510,7 @@ void VulkanBackendAdapter::uploadVisibleRasterInstances(RasterMeshBuffer& mesh) 
             }
         }
         visibleInstanceIndices = std::move(fullInstances);
-    } else if (mesh.isScatterGroup && !mesh.scatterLodExempt &&
-               rasterScatterLodSplitEnabled()) {
+    } else if (foliageBudget && rasterScatterLodSplitEnabled()) {
         const uint64_t trianglesPerInstance = (mesh.indexBuffer.buffer && mesh.indexCount > 0)
             ? (static_cast<uint64_t>(mesh.indexCount) / 3ull)
             : (static_cast<uint64_t>(mesh.vertexCount) / 3ull);
@@ -1562,6 +1569,7 @@ void VulkanBackendAdapter::syncRasterSkinnedVerticesImpl(
         if (meshIt == m_rasterMeshes.end()) continue;
 
         auto& rmb = meshIt->second;
+        if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
         const size_t vertCount = grp.mesh && grp.mesh->geometry
             ? grp.mesh->geometry->indices.size()
             : grp.triangles.size() * 3;
@@ -1661,6 +1669,7 @@ bool VulkanBackendAdapter::updateRasterMeshFromTrianglesImpl(const std::string& 
     if (meshIt == m_rasterMeshes.end()) return false;
 
     auto& rmb = meshIt->second;
+    if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
     const size_t vertCount = triangles.size() * 3;
     const size_t floatCount = vertCount * 3;
 
@@ -1845,6 +1854,7 @@ bool VulkanBackendAdapter::patchRasterMeshTrianglesImpl(
     if (meshIt == m_rasterMeshes.end()) return false;
 
     auto& rmb = meshIt->second;
+    if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
     const size_t expectedVertCount = meshEntries.size() * 3;
     const size_t expectedFloatCount = expectedVertCount * 3;
 
@@ -2140,6 +2150,7 @@ void VulkanBackendAdapter::rebuildRasterCullBindings() {
     if (!m_rasterGpuCull) return;
 
     std::vector<RasterGpuCull::MeshBinding> bindings(m_rasterCullMeshCount);
+    std::vector<const ScatterCutData*> cuts;
     for (const auto& entry : m_rasterMeshes) {
         const RasterMeshBuffer& mesh = entry.second;
         if (mesh.cullMeshIndex == UINT32_MAX ||
@@ -2192,10 +2203,23 @@ void VulkanBackendAdapter::rebuildRasterCullBindings() {
                 }
             }
             const bool splitUseful = !proxyExists || (b.flags & RasterGpuCull::kFlagHasProxy);
-            if (rasterScatterLodSplitEnabled() && splitUseful)
+            const auto* ownerGroup = InstanceManager::getInstance().getGroup(mesh.scatterGroupId);
+            const bool foliageBudget = ownerGroup && !ownerGroup->transient &&
+                ownerGroup->wind_settings.enabled;
+            if (!ownerGroup || !ScatterLod::foliageSource(*ownerGroup)) {
+                b.flags &= ~RasterGpuCull::kFlagHasProxy;
+                b.proxyDrawSlot = RasterGpuCull::kNoSlot;
+            }
+            if (foliageBudget && rasterScatterLodSplitEnabled() && splitUseful)
                 b.flags |= RasterGpuCull::kFlagLodSplit;
             // Screen-size LOD chain: independent of the preset.
             fillScatterLodBinding(mesh, b);
+            if (!mesh.scatterCut.words.empty()) {
+                if (cuts.empty()) cuts.resize(bindings.size());
+                cuts[mesh.cullMeshIndex] = &mesh.scatterCut;
+                SCENE_LOG_INFO("[ScatterCut] mesh=" + std::to_string(mesh.cullMeshIndex)
+                               + " source=" + entry.first);
+            }
         }
     }
 
@@ -2242,7 +2266,7 @@ void VulkanBackendAdapter::rebuildRasterCullBindings() {
     buildFoliageWindTables(bindings);
 
     drainInteractiveViewportInFlight("rebuild_cull_bindings");
-    m_rasterGpuCull->setMeshBindings(bindings);
+    m_rasterGpuCull->setMeshBindings(bindings, cuts);
     m_rasterGpuCull->setBounds(0, m_rasterInstanceBounds.data(),
                                static_cast<uint32_t>(m_rasterInstanceBounds.size() / 4u));
     uploadFoliageWindTables();

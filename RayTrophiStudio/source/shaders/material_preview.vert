@@ -76,37 +76,45 @@ void main() {
     // Grass (analytic) and hierarchical (baked pivots + plant spring) wind;
     // each returns its input unchanged unless the payload is its own kind.
     vec3 hierNormal = inNormal;
-    vec3 windPos = applyFoliageHier(applyFoliageWind(inPosition, packedWind),
-                                    uint(gl_VertexIndex), mat3(model), packedWind, false,
-                                    hierNormal);
+    // raster_cull.comp pairs hierarchical IDs. Analytic grass instead
+    // carries a distinct phase and gust per frame in each model.
+    WindRecord record;
+    bool hierarchical = loadWindRecord(uint(gl_VertexIndex), packedWind,
+                                       vec2(inModelCol1.w, inModelCol2.w), record);
+    vec3 windPos = applyFoliageWind(inPosition, packedWind);
+    if (hierarchical)
+        windPos = evalWindRecord(windPos, record, mat3(model), false, hierNormal);
     vec4 worldPos = model * vec4(windPos, 1.0);
     gl_Position = pc.viewProj * worldPos;
     if (inModelCol1.w > 0.5) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // outside the clip volume: dropped
     }
-    vec4 previous0 = inPreviousModel0;
-    previous0.w = 0.0;
-    vec4 previous1 = inPreviousModel1;
-    previous1.w = 0.0;
-    vec4 previous2 = inPreviousModel2;
-    previous2.w = 0.0;
-    vec4 previous3 = inPreviousModel3;
-    float prevPackedWind = previous3.w;
-    previous3.w = 1.0;
-    mat4 previousModel = mat4(previous0, previous1, previous2, previous3);
+    vPreviousClip = vec4(0.0);
+    vCurrentClip = vec4(0.0);
+    if (pc.cameraPos.w > 0.5 && rayFusionFrame.motionMeta.x > 0.5) {
+        vec4 previous0 = inPreviousModel0;
+        previous0.w = 0.0;
+        vec4 previous1 = inPreviousModel1;
+        previous1.w = 0.0;
+        vec4 previous2 = inPreviousModel2;
+        previous2.w = 0.0;
+        vec4 previous3 = inPreviousModel3;
+        float prevPackedWind = previous3.w;
+        previous3.w = 1.0;
+        mat4 previousModel = mat4(previous0, previous1, previous2, previous3);
 #ifdef RT_SKINNED_MOTION
-    vec3 previousPosition = inPreviousPosition;
+        vec3 previousPosition = inPreviousPosition;
 #else
-    vec3 previousPosition = inPosition;
+        vec3 previousPosition = inPosition;
 #endif
-    vec3 prevHierNormal = inNormal;
-    vec3 prevWindPos = applyFoliageHier(applyFoliageWind(previousPosition, prevPackedWind),
-                                        uint(gl_VertexIndex), mat3(previousModel),
-                                        prevPackedWind, true, prevHierNormal);
-    vPreviousClip = (pc.cameraPos.w > 0.5 && rayFusionFrame.motionMeta.x > 0.5)
-        ? (rayFusionFrame.prevViewProj * (previousModel * vec4(prevWindPos, 1.0)))
-        : vec4(0.0);
-    vCurrentClip = rayFusionFrame.curViewProj * worldPos;
+        vec3 prevWindPos = applyFoliageWind(previousPosition, prevPackedWind);
+        if (hierarchical) {
+            vec3 unusedNormal = inNormal;
+            prevWindPos = evalWindRecord(prevWindPos, record, mat3(previousModel), true, unusedNormal);
+        }
+        vPreviousClip = rayFusionFrame.prevViewProj * (previousModel * vec4(prevWindPos, 1.0));
+        vCurrentClip = rayFusionFrame.curViewProj * worldPos;
+    }
 
     mat3 worldToObject = inverse(mat3(model));
     mat3 normalMatrix = transpose(worldToObject);

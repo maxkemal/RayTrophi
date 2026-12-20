@@ -296,7 +296,21 @@ void registerGameBindings(py::module_ &module) {
         py::arg("operation") = "status", py::arg("config") = py::dict(),
         "Effect presets: status, configure {effects} (Studio, Playtest stopped), "
         "play {preset, position?, normal?, target?}, stop (pulses and VFX), "
-        "preview {action: vfx.spawn}, stop_preview. status.vfx reports instances and GPU bytes.");
+        "preview {action: vfx.spawn}, stop_preview. status.vfx reports instances and GPU bytes. "
+        "VFX bloom 0..2, portal emission 0..8. status.vfx.bloom_levels reports 0, 2 or 4. "
+        "Studio capture.start {domain, name?, frames? 3-80, fps? 10-60, loop?} records "
+        "isolated domain visuals. Use capture.status and capture.cancel. "
+        "Studio solver_capture {domain, lane: gas|liquid|dem} returns a snapshot ID. "
+        "Use solver_read {snapshot, offset} until next == count, then solver_release "
+        "{snapshot} in finally. Gas requires published GPU fields. Studio solver_bake "
+        "{domain, tile, format: bc7|rgba8, density_scale, heat_scale, emission_scale} "
+        "returns two Vulkan-baked layers in payload_hex, bytes, crc32 and grid metadata. "
+        "Studio matter_arm {domain, lane: liquid|dem|mpm, format: surface|points, edge, center, "
+        "half_extent_m, radius_m, dt, foam_gain, isolated?: bool} returns a ticket. "
+        "Step fluid once, then matter_finish {ticket} or matter_cancel {ticket}. "
+        "Surface requires liquid and edge 128. Isolated DEM skips scene colliders. "
+        "asset_info and asset_reload take {cache_asset: 'fx/name.rtvfx'}. Use cache_asset "
+        "on vfx.spawn with the matching kind and playback cache.");
     game.def(
         "pools",
         [](const std::string &operation, const py::dict &config) {
@@ -422,7 +436,8 @@ void registerGameBindings(py::module_ &module) {
             return toPython(output);
         },
         py::arg("operation") = "status", py::arg("config") = py::dict(),
-        "Inspect or control NPC agents: status, set_goal, clear_goal, set_state, set_waypoints.");
+        "NPC operations include status (decision, hearing, locomotion), set_goal, clear_goal, "
+        "set_state, set_waypoints, emit_sound, sim_status and configure_sim.");
     game.def(
         "rl",
         [](const std::string &operation, const py::dict &config) {
@@ -620,6 +635,18 @@ void registerGameBindings(py::module_ &module) {
         "Run a runtime animation on a HUD widget: anim is pulse | flash | blink | enter | exit "
         "(uses the widget's authored `anim` block, else defaults; duration_s 0 = authored). "
         "Does not edit the authored HUD; an exit keeps the widget hidden until enter.");
+    hud.def(
+        "briefing",
+        [](const py::object &config) {
+            nlohmann::json output;
+            nlohmann::json cfg = config.is_none() ? nlohmann::json::object() : fromPython(config);
+            requireResult(rtapi::hudCommand("briefing", cfg, output));
+            return toPython(output);
+        },
+        py::arg("config") = py::none(),
+        "Control the typewriter mission briefing overlay: operation = start | advance | skip | "
+        "stop | status; start accepts lines, anchor (top_right|top_left|center|bottom_center), "
+        "pause_mode (live_locked|frozen|none), chars_per_sec, hold_s, audio_cue, skippable.");
     hud.def(
         "toast",
         [](const std::string &text, double duration_s) {

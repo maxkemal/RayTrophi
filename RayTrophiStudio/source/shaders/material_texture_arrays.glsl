@@ -20,7 +20,11 @@
 // Callers pass the RT material SLOT id stored in the shared material buffer (the
 // same value the bindless path indexes with). The host's slot->ref table maps it
 // to a packed (page << 16 | layer) reference; 0xffffffff = not paged / missing.
+#ifdef RT_MATERIAL_PAGES_64
+const uint MATERIAL_TEXTURE_PAGE_COUNT = 64u;
+#else
 const uint MATERIAL_TEXTURE_PAGE_COUNT = 32u;
+#endif
 
 #ifndef MATERIAL_TEXTURE_REF_BINDING
 #error "MATERIAL_TEXTURE_REF_BINDING must be defined with MATERIAL_TEXTURE_BINDING"
@@ -44,9 +48,9 @@ bool materialTextureMissing(uint slot) {
 #define materialTextureFftValid(ref) materialTextureValid(ref)
 
 layout(set = 0, binding = MATERIAL_TEXTURE_BINDING)
-uniform sampler2DArray materialTexturePages[32];
+uniform sampler2DArray materialTexturePages[MATERIAL_TEXTURE_PAGE_COUNT];
 
-#define MATERIAL_TEXTURE_CASES(M) \
+#define MATERIAL_TEXTURE_LOW_CASES(M) \
     M(0) \
     M(1) \
     M(2) \
@@ -79,6 +83,45 @@ uniform sampler2DArray materialTexturePages[32];
     M(29) \
     M(30) \
     M(31)
+
+#ifdef RT_MATERIAL_PAGES_64
+#define MATERIAL_TEXTURE_CASES(M) \
+    MATERIAL_TEXTURE_LOW_CASES(M) \
+    M(32) \
+    M(33) \
+    M(34) \
+    M(35) \
+    M(36) \
+    M(37) \
+    M(38) \
+    M(39) \
+    M(40) \
+    M(41) \
+    M(42) \
+    M(43) \
+    M(44) \
+    M(45) \
+    M(46) \
+    M(47) \
+    M(48) \
+    M(49) \
+    M(50) \
+    M(51) \
+    M(52) \
+    M(53) \
+    M(54) \
+    M(55) \
+    M(56) \
+    M(57) \
+    M(58) \
+    M(59) \
+    M(60) \
+    M(61) \
+    M(62) \
+    M(63)
+#else
+#define MATERIAL_TEXTURE_CASES(M) MATERIAL_TEXTURE_LOW_CASES(M)
+#endif
 
 vec4 sampleMaterialTextureLod(uint slot, vec2 uv, float lod) {
     const uint ref = materialTextureRef(slot);
@@ -137,6 +180,7 @@ vec4 sampleMaterialTexture(uint slot, vec2 uv) {
 }
 #endif
 
+#undef MATERIAL_TEXTURE_LOW_CASES
 #undef MATERIAL_TEXTURE_CASES
 #endif
 #endif

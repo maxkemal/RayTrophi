@@ -1,3 +1,4 @@
+#include "Backend/VulkanMaterialTextureBinding.h"
 #include "Viewport/RayFusionSphereImpostor.h"
 
 #include "Backend/VulkanBackend.h"
@@ -613,7 +614,7 @@ bool SphereImpostorRenderer::ensureHdrPipeline(VulkanRT::VulkanDevice& device,
     }
 
     const std::string vertPath = shaderDir + "/material_preview_sphere.spv";
-    const std::string fragPath = shaderDir + "/material_preview_sphere_frag.spv";
+    const std::string fragPath = shaderDir + Backend::MaterialTextureBinding::shaderName(device, "/material_preview_sphere_frag.spv");
     if (!std::filesystem::exists(vertPath) || !std::filesystem::exists(fragPath)) {
         SCENE_LOG_WARN("[RayFusionSphereImpostor] Missing HDR sphere shaders: " +
                        vertPath + " / " + fragPath);
@@ -908,17 +909,29 @@ void SphereImpostorRenderer::recordShadowDraw(VkCommandBuffer cmd,
     vkCmdDraw(cmd, 6u, m_sphereCount, 0u, 0u);
 }
 
-void SphereImpostorRenderer::destroy(VkDevice device) {
+void SphereImpostorRenderer::invalidateRenderPasses(VkDevice device) {
+    invalidateHdrPipeline(device);
     if (device != VK_NULL_HANDLE) {
-        if (m_hdrPipeline != VK_NULL_HANDLE) {
-            vkDestroyPipeline(device, m_hdrPipeline, nullptr);
-        }
         if (m_depthPrepassPipeline != VK_NULL_HANDLE) {
             vkDestroyPipeline(device, m_depthPrepassPipeline, nullptr);
         }
         if (m_shadowAtlasPipeline != VK_NULL_HANDLE) {
             vkDestroyPipeline(device, m_shadowAtlasPipeline, nullptr);
         }
+    }
+    m_depthPrepassPipeline = VK_NULL_HANDLE;
+    m_depthPrepassRenderPass = VK_NULL_HANDLE;
+    m_depthPrepassLayout = VK_NULL_HANDLE;
+    m_depthPrepassSamples = VK_SAMPLE_COUNT_1_BIT;
+
+    m_shadowAtlasPipeline = VK_NULL_HANDLE;
+    m_shadowRenderPass = VK_NULL_HANDLE;
+    m_shadowLayout = VK_NULL_HANDLE;
+}
+
+void SphereImpostorRenderer::destroy(VkDevice device) {
+    invalidateRenderPasses(device);
+    if (device != VK_NULL_HANDLE) {
         if (m_mappedPtr != nullptr && m_memory != VK_NULL_HANDLE) {
             vkUnmapMemory(device, m_memory);
         }
@@ -929,21 +942,6 @@ void SphereImpostorRenderer::destroy(VkDevice device) {
             vkFreeMemory(device, m_memory, nullptr);
         }
     }
-
-    m_hdrPipeline = VK_NULL_HANDLE;
-    m_hdrRenderPass = VK_NULL_HANDLE;
-    m_hdrLayout = VK_NULL_HANDLE;
-    m_hdrSamples = VK_SAMPLE_COUNT_1_BIT;
-    m_hdrSpecHash = 0;
-
-    m_depthPrepassPipeline = VK_NULL_HANDLE;
-    m_depthPrepassRenderPass = VK_NULL_HANDLE;
-    m_depthPrepassLayout = VK_NULL_HANDLE;
-    m_depthPrepassSamples = VK_SAMPLE_COUNT_1_BIT;
-
-    m_shadowAtlasPipeline = VK_NULL_HANDLE;
-    m_shadowRenderPass = VK_NULL_HANDLE;
-    m_shadowLayout = VK_NULL_HANDLE;
 
     m_buffer = VK_NULL_HANDLE;
     m_memory = VK_NULL_HANDLE;

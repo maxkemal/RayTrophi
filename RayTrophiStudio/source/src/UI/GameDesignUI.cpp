@@ -1,4 +1,8 @@
 #include "UI/GameDesignUI.h"
+#include "VfxLibraryUI.h"
+#include "../Game/VfxActors.h"
+#include "Api/RtApiGameEffects.h"
+#include "BreathingUI.h"
 #include "UI/GameIdentityUI.h"
 #include "UI/GameObjectivesUI.h"
 #include "UI/GameHazardsUI.h"
@@ -988,9 +992,12 @@ struct EffectPresetDraft {
   std::string name;
   std::string description;
   std::vector<std::string> actions; // one JSON object per entry
+  std::string actorCopyKey;
 };
 
-void drawGameEffects() {
+#include "VfxComposer.inl"
+
+void drawGameEffects(bool inspector = false) {
   auto *context = rtapi::boundContext();
   if (!context) {
     return;
@@ -1006,7 +1013,7 @@ void drawGameEffects() {
   static std::string play_error;
   static std::string new_name;
 
-  if (project != context->active_model_path || loaded != saved) {
+  if (project != context->active_model_path || (!dirty && loaded != saved)) {
     project = context->active_model_path;
     loaded = saved;
     dirty = false;
@@ -1041,7 +1048,7 @@ void drawGameEffects() {
   opts.default_open = !draft.empty();
   opts.tooltip = "Named, reusable action lists played by the effect.play rule "
                  "action (hit flash, pickup sparkle, door slam)";
-  if (!UI::Authoring::beginCard("game_effects", "Effects", opts)) {
+  if (!inspector && !UI::Authoring::beginCard("game_effects", "Effects", opts)) {
     return;
   }
 
@@ -1052,6 +1059,12 @@ void drawGameEffects() {
 
   ImGui::BeginDisabled(playtest);
 
+  if (inspector) {
+      Composer::begin(project, draft, selected, dirty, apply_error);
+  }
+  const bool stale = dirty && loaded != saved;
+  const bool incomplete = dirty && Composer::incomplete(draft);
+  const auto commands = VfxLibraryUI::toolbar(inspector, dirty, apply_error, stale, incomplete);
   std::vector<std::string> names;
   for (const auto &preset : draft) {
     names.push_back(preset.name);
@@ -1088,7 +1101,12 @@ void drawGameEffects() {
 
   if (!draft.empty()) {
     auto &preset = draft[static_cast<size_t>(selected)];
-    ImGui::SameLine();
+    if (inspector) {
+        Composer::link(preset, dirty, apply_error);
+    }
+    if (!inspector) {
+        VfxLibraryUI::beside("Rename to new name");
+    }
     const bool rename_blocked =
         new_name.empty() || name_taken;
     ImGui::BeginDisabled(rename_blocked);
@@ -1098,11 +1116,11 @@ void drawGameEffects() {
       dirty = true;
     }
     ImGui::EndDisabled();
-    ImGui::SameLine();
+    VfxLibraryUI::beside("Delete preset");
     const bool remove_preset = ImGui::Button("Delete preset");
 
     ImGui::PushID(static_cast<int>(selected));
-    UI::Authoring::textRow("effect_desc", "Description", preset.description,
+    dirty |= UI::Authoring::textRow("effect_desc", "Description", preset.description,
                            "what this effect is for");
 
     int remove_at = -1;
@@ -1112,22 +1130,24 @@ void drawGameEffects() {
       ImGui::PushID(static_cast<int>(i));
       ImGui::Separator();
       ImGui::Text("Action %zu", i + 1);
-      ImGui::SameLine();
+      VfxLibraryUI::beside("Up");
       if (ImGui::SmallButton("Up") && i > 0) {
         move_from = static_cast<int>(i);
         move_to = static_cast<int>(i) - 1;
       }
-      ImGui::SameLine();
+      VfxLibraryUI::beside("Down");
       if (ImGui::SmallButton("Down") && i + 1 < preset.actions.size()) {
         move_from = static_cast<int>(i);
         move_to = static_cast<int>(i) + 1;
       }
-      ImGui::SameLine();
+      VfxLibraryUI::beside("Remove");
       if (ImGui::SmallButton("Remove")) {
         remove_at = static_cast<int>(i);
       }
-      dirty |= TransientVfxUI::draw(preset.actions[i]);
-      if (inputMultilineString("##action_json", preset.actions[i],
+      dirty |= TransientVfxUI::draw(preset.actions[i], inspector && i == 0 && Composer::focusCurves,
+                                    inspector ? Composer::actorFor(preset) : std::string());
+      if ((!inspector || ImGui::CollapsingHeader("Action JSON")) &&
+          inputMultilineString("##action_json", preset.actions[i],
                                ImGui::GetTextLineHeight() * 6.0f)) {
         dirty = true;
       }
@@ -1165,10 +1185,13 @@ void drawGameEffects() {
   }
 
   ImGui::BeginDisabled(!dirty);
-  if (ImGui::Button("Discard preset edits")) {
+  if ((!inspector && ImGui::Button("Discard preset edits")) || commands.discard) {
+    apply_error.clear();
+    dirty = false;
     loaded = nullptr;
   }
-  if (ImGui::Button("Apply")) {
+  ImGui::BeginDisabled(stale || incomplete);
+  if ((!inspector && ImGui::Button("Apply")) || commands.apply) {
     apply_error.clear();
     json built = json::object();
     bool ok = true;
@@ -1204,6 +1227,7 @@ void drawGameEffects() {
     }
   }
   ImGui::EndDisabled();
+  ImGui::EndDisabled();
   ImGui::EndDisabled(); // playtest lock
 
   if (!apply_error.empty()) {
@@ -1212,7 +1236,7 @@ void drawGameEffects() {
   }
 
   // Test play: only meaningful while the playtest runs the rule world.
-  ImGui::SameLine();
+  VfxLibraryUI::beside("Play at origin");
   ImGui::BeginDisabled(!playtest || draft.empty() || dirty);
   if (ImGui::Button("Play at origin")) {
     play_error.clear();
@@ -1232,7 +1256,9 @@ void drawGameEffects() {
     ImGui::TextDisabled("Unapplied changes. Apply before playing.");
   }
 
-  UI::Authoring::endCard();
+  if (!inspector) {
+      UI::Authoring::endCard();
+  }
 }
 
 // Entity pools (module game.pools). Pools are defined by `pool:<name>` entity tags, so the
@@ -2468,7 +2494,12 @@ void drawPaintModule(const std::string &selected_object) {
   UI::Authoring::endCard();
 }
 
+
 } // namespace
+
+void drawVfxInspector() {
+    drawGameEffects(true);
+}
 
 void drawSection(const std::string &selected_object) {
   const UI::Authoring::ThemeTokens tokens = UI::Authoring::tokens();
@@ -2557,6 +2588,9 @@ void drawSection(const std::string &selected_object) {
   drawPlayerController(selected_object);
   ImGui::PopID();
 
+  if (const auto* context = rtapi::boundContext()) {
+      drawBreathing(context->active_model_path);
+  }
   ImGui::PushID("game-audio-cue-authoring");
   drawGameAudioCues();
   ImGui::PopID();

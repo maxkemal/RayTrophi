@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Weeping Willow",
+  "parameters": {
+    "seed": 7021,
+    "height": 6.6,
+    "radius": 0.22,
+    "bend": 0.32,
+    "irregularity": 0.38,
+    "flare": 0.34,
+    "branches": 13,
+    "start": 0.26,
+    "spread": 0.44,
+    "lift": 0.76,
+    "twist": 0.42,
+    "forks": 6,
+    "density": 0.96,
+    "leafSize": 0.19,
+    "droop": 0.72,
+    "scars": 0.16,
+    "lichen": 0.04,
+    "weathering": 0.22,
+    "twigSmooth": 0.62,
+    "leaf": "#72943f",
+    "tips": "#d2de78"
+  }
+}

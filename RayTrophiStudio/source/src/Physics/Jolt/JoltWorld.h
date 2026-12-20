@@ -235,7 +235,7 @@ public:
     bool isInitialized() const;
 
     // Body lifecycle
-    JoltBodyHandle createBody(const JoltBodyDesc& desc);
+    JoltBodyHandle createBody(const JoltBodyDesc& desc, bool small_debris = false);
     // Create a deformable soft body from a triangle mesh (see JoltSoftBodyDesc).
     // Returns kInvalidBody on empty/degenerate input. Soft bodies live in the same
     // world as rigid bodies and collide with them automatically.
@@ -272,6 +272,8 @@ public:
     // handle isn't a live soft body or vertex_radius <= 0.
     void solveSoftBodySelfCollisions(JoltBodyHandle handle, float vertex_radius, int iterations = 4);
     void removeBody(JoltBodyHandle handle);
+    // Replace the set of temporarily nonblocking agent bodies, retaining their handles.
+    void syncSuspendedAgents(const std::vector<JoltBodyHandle>& handles);
     void clearBodies();
     std::size_t bodyCount() const;
 
@@ -360,7 +362,9 @@ public:
     bool raycast(const Vec3& origin, const Vec3& direction, float max_distance,
                  RaycastHit& out) const;
     bool raycastIgnoring(const Vec3& origin, const Vec3& direction, float max_distance,
-                         JoltBodyHandle ignore, RaycastHit& out) const;
+                         JoltBodyHandle ignore, RaycastHit& out,
+                         bool character_query = false,
+                         const std::vector<JoltBodyHandle>* extra_ignore = nullptr) const;
 
     // Sweeps a sphere along a world-space ray. This is intended for camera
     // probes and small gameplay actors; it reports the first blocking body.

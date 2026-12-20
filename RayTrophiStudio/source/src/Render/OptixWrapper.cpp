@@ -58,10 +58,8 @@ void reportDisplayPostFailure(const char* site, cudaError_t err, const void* hdr
         if (res != OPTIX_SUCCESS) {                                             \
             const char* name = nullptr;                                         \
             const char* desc = nullptr;                                         \
-            /* OptiX 7/8/9 gibi sürümlerde genelde bu helper'lar mevcut */      \
-            /* Bazı SDK'larda dönüş tipi/fonksiyon farklı olabilir, header'a bak */ \
-            name = optixGetErrorName ? optixGetErrorName(res) : nullptr;        \
-            desc = optixGetErrorString ? optixGetErrorString(res) : nullptr;    \
+            name = optixGetErrorName(res);                                      \
+            desc = optixGetErrorString(res);                                    \
             std::string _optix_err_msg =                                        \
                 std::string("OptiX error ") +                                   \
                 (name ? std::string(name) : std::string("UNKNOWN")) +           \
@@ -1114,7 +1112,7 @@ bool OptixWrapper::isCudaAvailable() {
         testDevice.commit();
         return true; // CUDA destekleniyor
     }
-    catch (const std::exception& e) {
+    catch (const std::exception&) {
         return false; // CUDA desteklenmiyor
     }
 }

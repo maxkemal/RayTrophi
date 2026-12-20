@@ -16,6 +16,7 @@
 #include "Fluid/FluidForceColumns.h"
 #include "Fluid/MatterIceCollider.h"
 #include "Fluid/MatterGpuRuntime.h"
+#include "Fluid/VfxMatterBake.h"
 #include "Fluid/MatterGrainBirth.h"
 #include "Fluid/MatterGrainCoupling.h"
 #include "Fluid/MatterGrainGasCoupling.h"
@@ -32,6 +33,7 @@
 #include "Fluid/MatterLiquidInflow.h"
 #include "Fluid/FluidParticleSolidRecovery.h"
 #include "Fluid/FluidParticleLabelsGpu.h"
+#include "Fluid/FluidPostStepInputs.h"
 #include "Fluid/FluidMistCoupling.h"
 #include "Fluid/FluidMistPhaseExchange.h"
 #include "Fluid/GasSurfaceExchangeGpu.h"
@@ -2802,7 +2804,8 @@ bool runGpuMpmParticleContact(const FluidSim::FluidGrid& grid,
 bool runGpuFluidDensitySplat(SimulationGridDomainState& state,
                              const Fluid::APICSolverParams& params,
                              SimulationComputeContext* compute,
-                             SimulationGridDomainComputeBuffers& gpu_buffers) {
+                             SimulationGridDomainComputeBuffers& gpu_buffers,
+                             ComputeBufferHandle current_positions) {
     auto& grid = state.grid;
     const std::size_t particle_count = state.particles.size();
     if (!compute || !compute->supportsDispatch() || particle_count == 0 ||
@@ -2815,7 +2818,7 @@ bool runGpuFluidDensitySplat(SimulationGridDomainState& state,
     const bool device_resident_positions =
         gpu_buffers.residency.owner == Fluid::ParticleDataOwner::Device &&
         gpu_buffers.fluid_positions.valid();
-    if ((!device_resident_positions &&
+    if ((!current_positions.valid() && !device_resident_positions &&
          !ensureGpuFluidParticleBuffers(state, compute, gpu_buffers,
                                         /*upload_positions_only=*/true,
                                         /*reuse_current_upload=*/true)) ||
@@ -2852,7 +2855,7 @@ bool runGpuFluidDensitySplat(SimulationGridDomainState& state,
     bool ok = compute->dispatch(cmd);
 
     ComputeBufferHandle splat_buffers[2] = {
-        gpu_buffers.fluid_positions,
+        current_positions.valid() ? current_positions : gpu_buffers.fluid_positions,
         gpu_buffers.density
     };
     cmd.kernel = "sim_fluid_density_splat";
@@ -4575,7 +4578,11 @@ bool runGpuBuoyancy(FluidSim::FluidGrid& grid,
     const bool has_temp = !grid.temperature.empty();
 
     const int nx = grid.nx, ny = grid.ny, nz = grid.nz;
+#if defined(_MSC_VER) && !defined(__clang__)
+    #pragma omp parallel for schedule(static)
+#else
     #pragma omp parallel for collapse(2) schedule(static)
+#endif
     for (int k = 0; k < nz; ++k) {
         for (int j = 1; j < ny; ++j) {
             for (int i = 0; i < nx; ++i) {

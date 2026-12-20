@@ -1,4 +1,7 @@
 #include "Core/FastEmbeddedTextureCache.h"
+#if defined(_WIN32) && defined(RT_PLAYER)
+#include "PlayerTextureBin.h"
+#endif
 
 #include "Texture.h"
 
@@ -108,6 +111,11 @@ std::shared_ptr<Texture> decodeTextureFromMemoryFast(const char* data,
     }
 
     static_assert(sizeof(CompactVec4) == 4, "CompactVec4 must be packed RGBA8");
+#if defined(_WIN32) && defined(RT_PLAYER)
+    if (PlayerTextureBin::matches(data, size)) {
+        return PlayerTextureBin::decode(data, size, type, texture_name);
+    }
+#endif
 
     int w = 0;
     int h = 0;

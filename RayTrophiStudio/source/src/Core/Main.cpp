@@ -64,6 +64,9 @@
 #include "Api/RtIpc.h"
 
 #include "EmbreeBVH.h"
+#ifndef RT_PLAYER
+#include "Vegetation/VegetationScene.h"
+#endif
 #include "ParallelBVHNode.h"
 #include "scene_ui_guides.hpp"  // Viewport guides (safe areas, letterbox, grids)
 #include "Template/TemplateSession.h"
@@ -85,6 +88,8 @@
 #include "Volumetric.h"
 #include "TerrainManager.h"
 #include "WaterSystem.h"      // Added for WaterManager
+#include "Water/WaterInteractionQueue.h"
+#include "Water/WaterWorld.h"
 #include "VDBVolumeManager.h"
 
 #include <filesystem>
@@ -3505,7 +3510,7 @@ int main(int argc, char* argv[]) try {
             if (e.type == SDL_MOUSEWHEEL && mouse_control_enabled && scene.camera &&
                 !input_locked && !python_console_captures_input) {
                 if (!ImGui::GetIO().WantCaptureMouse || (ImGuizmo::IsOver() && !ImGuizmo::IsUsing())) {
-                    float scroll_amount = e.wheel.y;
+                    float scroll_amount = static_cast<float>(e.wheel.y);
                     const Uint8* k_state = SDL_GetKeyboardState(NULL);
                     bool is_shift = k_state[SDL_SCANCODE_LSHIFT] || k_state[SDL_SCANCODE_RSHIFT];
                     const float wheel_boost = is_shift ? 3.0f : 1.0f;
@@ -3714,6 +3719,39 @@ int main(int argc, char* argv[]) try {
         // ===================================================================
         static int last_volume_frame = -1;
         int current_volume_frame = ui.timeline.getCurrentFrame();
+
+        // ===================================================================
+        // WATER V4 CLOCK (W0): the ONE place Studio moves water time.
+        // Realtime follows wall time; Timeline follows the frame being shown
+        // or rendered (frame / fps, so a sequence frame always gets the same
+        // waves); Static only moves when a script sets it. Renderers read it.
+        // ===================================================================
+        {
+            Water::WaterWorld& water_world = Water::WaterWorld::global();
+            if (!water_world.bodies().empty()) {
+                // A stall (loading, breakpoint) must not fast-forward the sea.
+                water_world.advanceRealtime(std::min(static_cast<double>(dt), 0.25));
+                const double water_fps = static_cast<double>(std::max(1, render_settings.animation_fps));
+                int water_frame = current_volume_frame;
+                if (g_seq_save_active) {
+                    water_frame = g_seq_save_frame;
+                } else if (rendering_in_progress && ui_ctx.is_animation_mode) {
+                    water_frame = render_settings.animation_current_frame;
+                }
+                water_world.syncTimeline(static_cast<double>(water_frame) / water_fps);
+                // Compared with the time LAST SEEN here, not this frame's
+                // start, so a script's water.set_time between frames redraws
+                // too. Not WaterVulkanRenderer::wantsFrame(): the RT path never
+                // records the wave pass, so that would restart accumulation
+                // every frame on a static sea.
+                static double water_time_seen = std::numeric_limits<double>::quiet_NaN();
+                if (!(water_world.timeSeconds() == water_time_seen) ||
+                    Water::WaterWaveProbeMailbox::global().pending()) {
+                    water_time_seen = water_world.timeSeconds();
+                    start_render = true;
+                }
+            }
+        }
         bool timeline_drives_volumes = false;
         if (!sceneLoadActive) {
             for (const auto& gas : scene.gas_volumes) {
@@ -4971,7 +5009,7 @@ int main(int argc, char* argv[]) try {
                          rendering_stopped_cpu = false;
                          rendering_stopped_gpu = false;
                      }// --- Animation State Update ---
-                    float fps = ui_ctx.render_settings.animation_fps;
+                    float fps = static_cast<float>(ui_ctx.render_settings.animation_fps);
                     if (fps <= 0.0f) fps = 24.0f;
                     int start_f = ui_ctx.render_settings.animation_start_frame;
                     int current_f = ui_ctx.render_settings.animation_playback_frame;
@@ -6554,7 +6592,7 @@ int main(int argc, char* argv[]) try {
             
             // Update 3D Scene State for Live Preview
             if (!rendering_in_progress && scene.initialized) {
-                float fps = ui_ctx.render_settings.animation_fps;
+                float fps = static_cast<float>(ui_ctx.render_settings.animation_fps);
                 if (fps <= 0.0f) fps = 24.0f;
                 
                 int start_frame = ui_ctx.render_settings.animation_start_frame;
@@ -7301,6 +7339,9 @@ int main(int argc, char* argv[]) try {
                 
                 // Capture by MOVE to avoid second copy (Save 1x copy of millions of shared_ptrs)
                 g_bvh_future = std::async(std::launch::async, [objs = std::move(objects_copy), use_embree]() -> std::shared_ptr<Hittable> {
+#ifndef RT_PLAYER
+                     std::lock_guard topologyLock(Vegetation::topologyMutex());
+#endif
                      // Empty scene guard - prevents freeze when last object is deleted
                      if (objs.empty()) {
                          return nullptr;
@@ -7313,7 +7354,7 @@ int main(int argc, char* argv[]) try {
                      } else {
                          // Fallback to ParallelBVH (CPU)
                          // Note: 0.0, 1.0 are time parameters for motion blur (shutter open/close)
-                         return std::make_shared<ParallelBVHNode>(objs, 0, objs.size(), 0.0, 1.0, 0);
+                         return std::make_shared<ParallelBVHNode>(objs, 0, objs.size(), 0.0f, 1.0f, 0);
                      } 
                 });
             }
@@ -7649,6 +7690,11 @@ int main(int argc, char* argv[]) try {
     // Python holds callbacks into rtapi; finalize it before invalidating the
     // facade and before renderer/UI teardown starts.
     rtpython::shutdown();
+    // Release the controller and both owners of the physics world before
+    // static destruction can tear down its default material.
+    Game::resetRuntime();
+    scene.simulation_world.removeSystem(scene.rigid_body_system.get());
+    scene.rigid_body_system.reset();
     rtapi::unbind();
 
     // Explicitly tear down both the active renderer and the suspended OptiX

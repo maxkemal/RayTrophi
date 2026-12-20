@@ -12,7 +12,7 @@
 
 namespace MeshletCache {
 
-inline constexpr std::uint32_t kFormatVersion = 1u;
+inline constexpr std::uint32_t kFormatVersion = 2u;
 
 std::uint64_t computeKey(const ScatterLodBuilder::Input& in);
 bool load(std::uint64_t key, MeshletBuilder::DagOutput& out);

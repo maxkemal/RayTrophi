@@ -1,0 +1,84 @@
+#version 450
+// BC7 mode 6, one 4x4 block per invocation. Two RGBA8 layers are contiguous.
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, std430) readonly buffer Input { uint rgba[]; };
+layout(set = 0, binding = 1, std430) writeonly buffer Output { uvec4 blocks[]; };
+layout(push_constant) uniform Params { uint edge; } pc;
+
+const int weights[16] = int[16](0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64);
+
+int error2(ivec4 delta) {
+    ivec4 squared = delta * delta;
+    return squared.r + squared.g + squared.b + squared.a;
+}
+
+ivec4 endpoint(ivec4 v) {
+    ivec4 even = 2 * ivec4(clamp(roundEven(vec4(v) * 0.5), 0.0, 127.0));
+    ivec4 odd = 2 * ivec4(clamp(roundEven((vec4(v) - 1.0) * 0.5), 0.0, 127.0)) + 1;
+    return error2(odd - v) < error2(even - v) ? odd : even;
+}
+
+void put(inout uvec4 bits, uint at, uint value) {
+    uint word = at / 32u;
+    uint shift = at & 31u;
+    bits[word] |= value << shift;
+    // Only the seven-bit endpoints cross a word boundary.
+    if (shift > 25u && word < 3u) {
+        bits[word + 1u] |= value >> (32u - shift);
+    }
+}
+
+void main() {
+    uint block = gl_GlobalInvocationID.x;
+    uint stride = pc.edge / 4u;
+    if (block >= 2u * stride * stride) {
+        return;
+    }
+    uint base = (block / stride) * 4u * pc.edge + (block % stride) * 4u;
+    ivec4 texels[16];
+    ivec4 lo = ivec4(255);
+    ivec4 hi = ivec4(0);
+    for (uint i = 0u; i < 16u; ++i) {
+        uint p = rgba[base + (i / 4u) * pc.edge + i % 4u];
+        ivec4 v = ivec4((uvec4(p) >> uvec4(0, 8, 16, 24)) & 255u);
+        texels[i] = v;
+        lo = min(lo, v);
+        hi = max(hi, v);
+    }
+    lo = endpoint(lo);
+    hi = endpoint(hi);
+    uint indices[16];
+    for (int i = 0; i < 16; ++i) {
+        int best = 2147483647;
+        for (int k = 0; k < 16; ++k) {
+            int w = weights[k];
+            ivec4 color = (lo * (64 - w) + hi * w + 32) / 64;
+            int error = error2(texels[i] - color);
+            if (error < best) {
+                best = error;
+                indices[i] = uint(k);
+            }
+        }
+    }
+    // Anchor texel has only three bits. Reverse the ramp if its high bit is set.
+    if (indices[0] > 7u) {
+        ivec4 tmp = lo;
+        lo = hi;
+        hi = tmp;
+        for (int i = 0; i < 16; ++i) {
+            indices[i] = 15u - indices[i];
+        }
+    }
+    uvec4 bits = uvec4(64, 0, 0, 0);
+    for (uint c = 0u; c < 4u; ++c) {
+        put(bits, 7u + c * 14u, uint(lo[c]) >> 1u);
+        put(bits, 14u + c * 14u, uint(hi[c]) >> 1u);
+    }
+    put(bits, 63u, uint(lo.r) & 1u);
+    put(bits, 64u, uint(hi.r) & 1u);
+    put(bits, 65u, indices[0]);
+    for (uint i = 1u; i < 16u; ++i) {
+        put(bits, 64u + 4u * i, indices[i]);
+    }
+    blocks[block] = bits;
+}

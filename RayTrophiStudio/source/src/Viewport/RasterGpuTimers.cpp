@@ -1,4 +1,5 @@
 #include "Viewport/RasterGpuTimers.h"
+#include "Viewport/RasterControls.h"
 #include "Backend/VulkanBackend.h"
 
 #include <algorithm>
@@ -13,6 +14,7 @@ const char* rasterStageName(RasterStage stage) {
         case RasterStage::ShadowAtlas:  return "shadow_atlas";
         case RasterStage::CloudRaster:  return "cloud_raster";
         case RasterStage::TransmissionPrep: return "transmission_prep";
+        case RasterStage::WaterWaves:   return "water_waves";
         case RasterStage::Sky:          return "sky";
         case RasterStage::DepthPrepass: return "depth_prepass";
         case RasterStage::RtShadow:     return "rt_shadow";
@@ -23,8 +25,12 @@ const char* rasterStageName(RasterStage stage) {
         case RasterStage::MainPass:     return "main_pass";
         case RasterStage::VolumeSdf:    return "volume_sdf";
         case RasterStage::Transmission: return "transmission";
+        case RasterStage::TransientVfx: return "transient_vfx";
+        case RasterStage::WaterSurfaceFsr: return "water_surface_fsr";
         case RasterStage::Taa:          return "taa";
         case RasterStage::AerialFroxel: return "aerial_froxel";
+        case RasterStage::WaterSurface: return "water_surface";
+        case RasterStage::WaterUnderwater: return "water_underwater";
         case RasterStage::CloudScene:   return "cloud_scene";
         case RasterStage::Post:         return "post";
         case RasterStage::Overlay:      return "overlay";
@@ -98,6 +104,13 @@ void RasterGpuTimers::destroy(VulkanRT::VulkanDevice& device) {
 }
 
 void RasterGpuTimers::beginFrame(VkCommandBuffer cmd) {
+    if (!(RasterControls::read() & RasterControls::timing)) {
+        // No query reset, marks or collection. Do not sample retired slots
+        // from a different experiment after enabling timestamps again.
+        m_open = false;
+        m_slotMarks.fill(0);
+        return;
+    }
     if (!m_supported || m_pool == VK_NULL_HANDLE || cmd == VK_NULL_HANDLE) return;
     m_slot = static_cast<std::uint32_t>(m_frameSerial % kSlotCount);
     // Invalidated BEFORE the reset, not after: if this command buffer is never

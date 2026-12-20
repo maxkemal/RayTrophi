@@ -865,6 +865,7 @@
                     std::string mixed_error;
                     bool ok = false;
                     if (step_params.grain.enabled && i < grid_domain_compute_buffers_.size()) {
+                        const bool isolated = MatterBake::beginGrains(this, grid_domains_[i].name);
                         ok = runMatterGrainStep(state, step_params, mixed_legacy_granular,
                             granular_frame_dt, context.time_seconds, context.compute,
                             grid_domain_compute_buffers_[i],
@@ -879,7 +880,7 @@
                                 fluidDomainAmbientKelvin(grid_domains_[i], world_thermal_),
                                 world_thermal_.ambientNormalized(),
                                 world_thermal_.scale().kelvin_per_unit},
-                            mixed_error);
+                            mixed_error, isolated);
                     } else if (step_params.grain.enabled) {
                         mixed_error = "grain Vulkan compute buffers unavailable";
                     } else if (!fluid_gpu_requested) {
@@ -952,6 +953,10 @@
                         state.fluid_stats.mixed_step_held = true;
                         state.fluid_stats.gpu_status = "Mixed step held: " + mixed_error;
                         SCENE_LOG_WARN(state.fluid_stats.gpu_status);
+                    }
+                    if (ok && i < grid_domain_compute_buffers_.size()) {
+                        MatterBake::capture(this, grid_domains_[i], state, context.compute,
+                                            grid_domain_compute_buffers_[i], step_params.grain.enabled);
                     }
                     g2p_on_gpu = ok && fluid_gpu_requested && !step_params.grain.enabled;
                     particle_tail_on_gpu = ok && fluid_gpu_requested;
@@ -1454,6 +1459,11 @@
             }
 
             if (g2p_on_gpu) {
+                if (particle_tail_on_gpu && granular_substep + 1 == granular_solver_substeps &&
+                    i < grid_domain_compute_buffers_.size()) {
+                    MatterBake::capture(this, grid_domains_[i], state, context.compute,
+                                        grid_domain_compute_buffers_[i], false);
+                }
                 const bool pure_liquid_kept_on_gpu =
                     particle_tail_on_gpu && pure_liquid_device_candidate &&
                     i < grid_domain_compute_buffers_.size();
@@ -1756,6 +1766,7 @@
                 (i < grid_domain_compute_buffers_.size()) &&
                 (grid_domain_compute_buffers_[i].residency.owner ==
                  Fluid::ParticleDataOwner::Device);
+            Fluid::PostStepInputs post_inputs{};
             bool labels_on_gpu = false;
             if (domain_device_owned_post &&
                 grid_domain_compute_buffers_[i].residency.cached_all_splat) {
@@ -1771,11 +1782,13 @@
                      step_params.solid_substance_tags->empty()) &&
                     i < grid_domain_compute_buffers_.size()) {
                     auto& gpu_buffers = grid_domain_compute_buffers_[i];
-                    labels_on_gpu = ensureGpuFluidParticleBuffers(
-                        state, context.compute, gpu_buffers, false) &&
-                        Fluid::updateParticleLabelsGpu(
-                            state, context.compute, gpu_buffers,
-                            state.particle_label_stats);
+                    post_inputs = Fluid::publishedGrainInputs(state, *context.compute, gpu_buffers);
+                    if (!post_inputs.positions.valid() && ensureGpuFluidParticleBuffers(
+                            state, context.compute, gpu_buffers, true)) {
+                        post_inputs = {gpu_buffers.fluid_positions, gpu_buffers.fluid_mass_fraction};
+                    }
+                    labels_on_gpu = Fluid::classifyPostStep(state, context.compute, gpu_buffers,
+                        state.particle_label_stats, post_inputs, true);
                 }
                 if (!labels_on_gpu) {
                     state.particle_label_stats = Fluid::updateParticleLabels(
@@ -1818,10 +1831,15 @@
                     i < grid_domain_compute_buffers_.size()) {
                     auto& gpu_buffers = grid_domain_compute_buffers_[i];
                     if (ensureGridDomainComputeBuffers(*context.compute, gpu_buffers, state.grid)) {
-                        density_on_gpu = runGpuFluidDensitySplat(state,
-                                                                 fluid_params,
-                                                                 context.compute,
-                                                                 gpu_buffers);
+                        // Mist drag changes velocity only. The grid allocator can
+                        // replace buffers on a device switch, so recheck ownership.
+                        const bool valid_positions = post_inputs.positions.valid() &&
+                            (post_inputs.positions.id == gpu_buffers.fluid_positions.id ||
+                             (gpu_buffers.matter_runtime && post_inputs.positions.id ==
+                                gpu_buffers.matter_runtime->grain.positions.id));
+                        density_on_gpu = runGpuFluidDensitySplat(state, fluid_params,
+                            context.compute, gpu_buffers,
+                            valid_positions ? post_inputs.positions : ComputeBufferHandle{});
                         static bool logged_gpu_density_fallback = false;
                         if (!density_on_gpu && !logged_gpu_density_fallback) {
                             SCENE_LOG_WARN("[SimCompute] GPU APIC fluid density splat failed; falling back to CPU NanoVDB density bridge.");

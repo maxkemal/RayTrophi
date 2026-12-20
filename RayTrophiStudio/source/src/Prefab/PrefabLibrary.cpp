@@ -72,7 +72,11 @@ std::string prefabIdFromFilename(const fs::path& candidate) {
     })) {
         return {};
     }
-    const std::string filename(name.begin(), name.end());
+    std::string filename;
+    filename.reserve(name.size());
+    for (const auto codeUnit : name) {
+        filename.push_back(static_cast<char>(codeUnit));
+    }
     if (filename.size() <= kPrefabSuffix.size() || !filename.ends_with(kPrefabSuffix)) {
         return {};
     }

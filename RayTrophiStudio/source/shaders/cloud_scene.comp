@@ -16,6 +16,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #define CLOUD_FOG_TERRAIN
 #define CLOUD_NEAR_SHELTER
 #define CLOUD_PRECIP_SHORT_SEGMENT
+#define CLOUD_SHARE_SHAFT_SUN
+bool nearUnderRoof(vec3 position);
 #include "cloud_rt.glsl"
 #include "raster_sky_history.glsl"
 

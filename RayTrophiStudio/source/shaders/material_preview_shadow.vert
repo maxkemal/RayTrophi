@@ -72,7 +72,8 @@ void main() {
     mat4 model = mat4(modelCol0, modelCol1, modelCol2, modelCol3);
     vec3 hierNormal = vec3(0.0, 1.0, 0.0);  // unused: position path only
     vec3 windPos = applyFoliageHier(applyFoliageWind(inPosition, packedWind),
-                                    uint(gl_VertexIndex), mat3(model), packedWind, false,
+                                    uint(gl_VertexIndex), mat3(model), packedWind,
+                                    vec2(inModelCol1.w, inModelCol2.w), false,
                                     hierNormal);
     vec4 worldPos = model * vec4(windPos, 1.0);
     gl_Position = pc.viewProj * worldPos;

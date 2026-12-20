@@ -96,6 +96,10 @@ void main() {
     if (pc.padding.x != LINKED_LABEL_ABI) return;
     uint id = labelInvocation();
     if (id == 0u) atomicOr(stats[4], 4u);
+    // Optional (index, complete flags) pairs follow the five counters.
+    // Older hosts leave padding.y zero and still expect the original mask.
+    bool deltas = pc.padding.y > 0u && uint(stats.length()) >= 5u + 2u * pc.padding.y;
+    if (id == 0u && deltas) atomicOr(stats[4], 8u);
     if (id >= uint(pc.bin_dim_count.w)) return;
     uint previous = (flags[id] & pc.label_mask) >> pc.label_shift;
     uint label = 0u;
@@ -117,8 +121,15 @@ void main() {
         label = found <= 2u ? pc.spray_label : found >= 6u ? pc.body_label :
             previous == pc.spray_label ? pc.spray_label : pc.body_label;
     }
-    if (label != previous) atomicAdd(stats[2], 1u);
-    flags[id] = (flags[id] & ~pc.label_mask) | ((label << pc.label_shift) & pc.label_mask);
+    uint updated = (flags[id] & ~pc.label_mask) | ((label << pc.label_shift) & pc.label_mask);
+    if (label != previous) {
+        uint slot = atomicAdd(stats[2], 1u);
+        if (deltas && slot < pc.padding.y) {
+            stats[5u + 2u * slot] = id;
+            stats[6u + 2u * slot] = updated;
+        }
+        flags[id] = updated;
+    }
 }
 #endif
 #endif

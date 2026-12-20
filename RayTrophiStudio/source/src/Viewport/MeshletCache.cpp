@@ -13,6 +13,8 @@ constexpr std::uint32_t kMagic = 0x4C4D5452u; // "RTML"
 constexpr std::uint32_t kMaxVerts = 8'000'000u;
 constexpr std::uint32_t kMaxMeshlets = 500'000u;
 
+static_assert(sizeof(MeshletBuilder::MeshletDesc) == 68, "Update .rtmlt v2 layout");
+
 struct FileHeader {
     std::uint32_t magic = kMagic;
     std::uint32_t version = kFormatVersion;
@@ -108,6 +110,10 @@ bool load(std::uint64_t key, MeshletBuilder::DagOutput& out) {
     if (hdr.vertexCount == 0 || hdr.vertexCount > kMaxVerts ||
         hdr.meshletCount == 0 || hdr.meshletCount > kMaxMeshlets) return false;
 
+    if (hdr.uniqueVertIdxCount > hdr.meshletCount * MeshletBuilder::kMaxMeshletVertices ||
+        hdr.localTriIdxCount > hdr.meshletCount * MeshletBuilder::kMaxMeshletTriangles * 3u) {
+        return false;
+    }
     out.positions.resize(static_cast<std::size_t>(hdr.vertexCount) * 3u);
     out.normals.resize(static_cast<std::size_t>(hdr.vertexCount) * 3u);
     if (hdr.hasUvs) out.uvs.resize(static_cast<std::size_t>(hdr.vertexCount) * 2u);
@@ -128,6 +134,25 @@ bool load(std::uint64_t key, MeshletBuilder::DagOutput& out) {
         return false;
     }
 
+    for (const auto& m : out.meshlets) {
+        if (m.groupAnchor >= out.meshlets.size() ||
+            out.meshlets[m.groupAnchor].lodLevel != 0u ||
+            out.meshlets[m.groupAnchor].groupAnchor != m.groupAnchor ||
+            m.lodLevel >= MeshletBuilder::kMaxLevels ||
+            m.vertexCount > MeshletBuilder::kMaxMeshletVertices ||
+            m.triangleCount > MeshletBuilder::kMaxMeshletTriangles ||
+            size_t(m.vertexOffset) + m.vertexCount > out.uniqueVertexIndices.size() ||
+            size_t(m.triangleOffset) + m.triangleCount * 3u > out.localTriangleIndices.size()) {
+            return false;
+        }
+        for (std::uint32_t i = 0; i < m.triangleCount * 3u; ++i) {
+            const auto local = out.localTriangleIndices[m.triangleOffset + i];
+            if (local >= m.vertexCount ||
+                out.uniqueVertexIndices[m.vertexOffset + local] >= hdr.vertexCount) {
+                return false;
+            }
+        }
+    }
     out.sourceTriangles = hdr.sourceTriangles;
     out.lod0Meshlets = hdr.lod0Meshlets;
     out.lod1Meshlets = hdr.lod1Meshlets;
@@ -193,3 +218,5 @@ bool save(std::uint64_t key, const MeshletBuilder::DagOutput& data) {
 }
 
 } // namespace MeshletCache
+
+#include "ScatterPageCache.inl"

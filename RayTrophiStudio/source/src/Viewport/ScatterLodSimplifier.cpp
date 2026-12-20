@@ -263,12 +263,64 @@ bool wouldFlipNormals(const std::vector<Vertex>& verts,
     return checkVertex(u, v) || checkVertex(v, u);
 }
 
+// Reject stale queue edges and pinches. An interior manifold edge has two
+// incident triangles and only their opposite corners as common neighbors.
+bool regionEdgeIsValid(const std::vector<Vertex>& verts, const std::vector<Tri>& tris,
+                       std::uint32_t u, std::uint32_t v) {
+    std::uint32_t opposite[2]{};
+    unsigned count = 0;
+    for (auto ti : verts[u].tris) {
+        const auto& face = tris[ti];
+        if (!face.alive) {
+            continue;
+        }
+        for (int k = 0; k < 3; ++k) {
+            if (face.v[k] == v) {
+                if (count == 2) {
+                    return false;
+                }
+                const auto a = face.v[(k + 1) % 3];
+                opposite[count++] = a == u ? face.v[(k + 2) % 3] : a;
+            }
+        }
+    }
+    if (count != 2 || opposite[0] == opposite[1]) {
+        return false;
+    }
+    for (auto ti : verts[v].tris) {
+        const auto& face = tris[ti];
+        if (!face.alive) {
+            continue;
+        }
+        for (int k = 0; k < 3; ++k) {
+            const auto w = face.v[k];
+            if (w == v || w == u || w == opposite[0] || w == opposite[1]) {
+                continue;
+            }
+            for (auto other : verts[u].tris) {
+                const auto& f = tris[other];
+                if (f.alive && (f.v[0] == w || f.v[1] == w || f.v[2] == w)) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 bool simplify(const ScatterLodBuilder::Input& in,
               float keep,
               ScatterLodBuilder::Output& out,
-              std::string* why) {
+              std::string* why,
+              float* regionError, std::vector<std::uint32_t>* boundaryIds) {
+    if (boundaryIds) boundaryIds->clear();
+    // Regional DAG builds supply already indexed, seam-separated vertices.
+    // Never weld those boundaries or move their endpoints.
+    if (regionError) {
+        *regionError = 0.0f;
+    }
     out = ScatterLodBuilder::Output{};
     if (!in.positions || in.vertexCount == 0) {
         return fail(why, "no_positions");
@@ -325,6 +377,9 @@ bool simplify(const ScatterLodBuilder::Input& in,
             }
             key = (key ^ static_cast<std::uint64_t>(matId)) * 1099511628211ull;
 
+            if (regionError) {
+                key = v;
+            }
             auto [it, inserted] = cells.try_emplace(key, static_cast<std::uint32_t>(verts.size()));
             weld[v] = it->second;
             if (inserted) {
@@ -404,7 +459,8 @@ bool simplify(const ScatterLodBuilder::Input& in,
             const std::uint32_t a = tri.v[e];
             const std::uint32_t b = tri.v[(e + 1) % 3];
             auto it = edgeUseCount.find(edgeKey(a, b));
-            if (it != edgeUseCount.end() && it->second == 1u) {
+            if (it != edgeUseCount.end() &&
+                (it->second == 1u || (regionError && it->second != 2u))) {
                 verts[a].boundary = true;
                 verts[b].boundary = true;
                 const double ex = verts[b].pos[0] - verts[a].pos[0];
@@ -463,8 +519,18 @@ bool simplify(const ScatterLodBuilder::Input& in,
             verts[u].version != top.verU || verts[v].version != top.verV) {
             continue;
         }
+        if (regionError && (verts[u].boundary || verts[v].boundary ||
+                            !regionEdgeIsValid(verts, tris, u, v))) {
+            continue;
+        }
         if (wouldFlipNormals(verts, tris, u, v, top.target)) {
             continue;
+        }
+
+        if (regionError) {
+            // QEM residual in local length units, not a Hausdorff bound.
+            const float residual = static_cast<float>(std::sqrt((std::max)(0.0, top.cost)));
+            *regionError = (std::max)(*regionError, residual);
         }
 
         // Collapse v into u.
@@ -586,6 +652,9 @@ bool simplify(const ScatterLodBuilder::Input& in,
             if (remap[vi] == UINT32_MAX) {
                 remap[vi] = static_cast<std::uint32_t>(out.positions.size() / 3u);
                 const Vertex& vt = verts[vi];
+                // In region mode the weld is identity. Preserve only locked
+                // source IDs so two newly coincident interiors never weld.
+                if (boundaryIds) boundaryIds->push_back(regionError && vt.boundary ? vi : UINT32_MAX);
                 out.positions.push_back(static_cast<float>(vt.pos[0]));
                 out.positions.push_back(static_cast<float>(vt.pos[1]));
                 out.positions.push_back(static_cast<float>(vt.pos[2]));

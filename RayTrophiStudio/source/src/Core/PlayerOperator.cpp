@@ -1125,6 +1125,39 @@ void restorePlayerOperatorToneMapping() {
 
 void tickPlayerOperator() {
     auto &s = state();
+    const auto restoreProjectRenderSettings = [&] {
+        s.render_restored = true;
+        s.render_project = s.current_project;
+        restoreRenderSettings(s);
+    };
+    // Join before accessing scene-owned camera, audio or render settings.
+    const auto finishOpen = [&](const std::string &path, const rtapi::Result &loaded,
+                                std::optional<Game::SceneLoadRequest> &req) {
+        if (req) {
+            Game::finishSceneLoad(*req, loaded.ok);
+            req.reset();
+        }
+        const bool close_console = std::exchange(s.close_console_on_open, false);
+        if (loaded.ok) {
+            s.current_project = pathKey(projectPathFromUtf8(path));
+            // The first frame can run before the next tick. Its HDR pass fixes
+            // the motion attachment layout for the lifetime of this viewport.
+            restoreProjectRenderSettings();
+            if (close_console) {
+                closePlayerOperator();
+            }
+        } else {
+            s.error = loaded.error;
+        }
+    };
+    if (asyncRuntimeProjectInFlight()) {
+        rtapi::Result finished;
+        if (!pollAsyncRuntimeProject(&finished)) {
+            const auto path = std::exchange(s.active_async_open_path, std::string());
+            finishOpen(path, finished, s.active_scene_request);
+        }
+        return;
+    }
     s.camera.tick();
     if (s.loaded && !s.card_light_applied) {
         s.card_light_applied = true;
@@ -1224,38 +1257,12 @@ void tickPlayerOperator() {
         }
     }
     if (!s.render_restored || s.render_project != s.current_project) {
-        s.render_restored = true;
-        s.render_project = s.current_project;
-        restoreRenderSettings(s);
+        restoreProjectRenderSettings();
     } else if (++s.smart_tick >= 30) {
         // The active tier can change without a settings call (a full RT
         // fallback, a device that loses ray query); re-resolve "auto" cheaply.
         s.smart_tick = 0;
         applySmartRender(s, false);
-    }
-    const auto finishOpen = [&](const std::string &path, const rtapi::Result &loaded,
-                                std::optional<Game::SceneLoadRequest> &req) {
-        if (req) {
-            Game::finishSceneLoad(*req, loaded.ok);
-            req.reset();
-        }
-        const bool close_console = std::exchange(s.close_console_on_open, false);
-        if (loaded.ok) {
-            s.current_project = pathKey(projectPathFromUtf8(path));
-            if (close_console) {
-                closePlayerOperator();
-            }
-        } else {
-            s.error = loaded.error;
-        }
-    };
-    if (asyncRuntimeProjectInFlight()) {
-        rtapi::Result finished;
-        if (!pollAsyncRuntimeProject(&finished)) {
-            const auto path = std::exchange(s.active_async_open_path, std::string());
-            finishOpen(path, finished, s.active_scene_request);
-        }
-        return;
     }
     // Game-requested level transition (rules `scene.load`, IPC `game.load_progress`).
     // Consumed here, between frames, never inside the rule that asked for it. The
@@ -1276,6 +1283,9 @@ void tickPlayerOperator() {
             if (!started->ok) {
                 finishOpen(path, *started, sceneRequest);
             } else if (asyncRuntimeProjectInFlight()) {
+                s.current_project.clear();
+                s.audio_project.clear();
+                s.render_project.clear();
                 s.active_async_open_path = path;
                 s.active_scene_request = std::move(sceneRequest);
             } else {
@@ -1311,6 +1321,11 @@ rtapi::Result playerOperatorCommand(UIContext &context, const std::string &opera
                                     const json &config, json &output) {
     try {
         require(config.is_object(), "Operator config must be an object");
+        if (operation == "scene_load.status") {
+            keys(config, {});
+            output = playerSceneLoad().status();
+            return rtapi::Result::success();
+        }
         auto &s = state();
         s.context = &context;
         if (!context.active_model_path.empty()) {

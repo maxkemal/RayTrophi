@@ -4,6 +4,7 @@ param(
     # scripts/compile_player_android_vk11.py to rebuild the Player set for a
     # Vulkan 1.1 target without duplicating this file's per-shader flags.
     [switch]$ListPlan,
+    [switch]$MaterialPagesOnly,
     [switch]$VolumeOnly,
     [switch]$SplitVolumeOnly,
     [ValidateSet('Auto', 'Off', 'Full', 'Modular')]
@@ -20,6 +21,7 @@ if ($VolumeOptimization -eq 'Modular') {
         'Function-boundary experiments remain available only in scripts/test/diagnose_volume_compiler.ps1.')
 }
 $shaderRoot = Join-Path $PSScriptRoot 'source\shaders'
+$vfxAssetRoot = Join-Path $PSScriptRoot 'assets\vfx'
 $compilerPath = $null
 $validatorPath = $null
 . (Join-Path $PSScriptRoot 'compile_volume_modular.ps1')
@@ -163,10 +165,12 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
                 'stylize_post.comp',
                 'particle_viewport.vert', 'particle_viewport_pull.vert', 'particle_viewport_frag.frag',
                 'particle_viewport_compact.comp',
+                'vfx_bloom.comp',
                 'transient_vfx.vert', 'transient_vfx_field.comp', 'transient_vfx_frag.frag',
-                'transient_vfx_detail.vert', 'transient_vfx_detail_frag.frag',
+                'transient_vfx_detail.vert', 'transient_vfx_detail_frag.frag', 'transient_vfx_points.vert',
                 'player_depth_card.vert', 'player_depth_card_frag.frag',
-                'sim_particle_ballistic.comp', 'sim_particle_spawn.comp',
+                'sim_dem_object_refit.comp',
+                'sim_vfx_matter.comp', 'sim_particle_ballistic.comp', 'sim_particle_spawn.comp',
                 'sim_particle_collide.comp', 'sim_particle_force_integrate.comp',
                 'sim_collider_bvh_query.comp', 'paint_wet.comp',
                 'material_preview_ibl.comp', 'material_preview_volume_shadow.comp',
@@ -175,7 +179,7 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
                 'raster_taa.comp', 'raster_fsr_inputs.comp',
                 'reflection_trace.comp',
                 'reflection_filter.comp', 'rayfusion_probe_trace_beta.comp',
-                'rayfusion_rt_shadow.comp', 'screen_gi_trace.comp',
+                'rayfusion_rt_shadow.comp', 'rayfusion_shadow_instances.comp', 'screen_gi_trace.comp',
                 'skinning.comp', 'world_sky_capture.comp',
                 'atmosphere_lut.comp', 'atmosphere_aerial_froxel.comp',
                 'cloud_noise.comp', 'cloud_sample.comp', 'cloud_cells.comp',
@@ -199,6 +203,8 @@ foreach ($extension in @('comp', 'vert', 'frag', 'geom', 'rgen', 'rmiss', 'rchit
         Add-Shader $shader.FullName $shader.BaseName $flags
     }
 }
+Add-Shader (Join-Path $shaderRoot 'raster_cull.comp') 'raster_cull_regions' @(
+    '--target-env=vulkan1.2', '-O', '-DRT_SCATTER_REGIONS=1')
 # Depth prepass: the shadow vertex shader, culling camera-hidden instances instead of
 # shadow-hidden ones (Backend/ObjectRayVisibility.h).
 Add-Shader (Join-Path $shaderRoot 'material_preview_shadow.vert') 'material_preview_depth_prepass' @(
@@ -216,6 +222,8 @@ Add-Shader $vfxFrag 'transient_vfx_nodepth' @('--target-env=vulkan1.2', '-O', '-
 Add-Shader $vfxFrag 'transient_vfx_atlas' @('--target-env=vulkan1.2', '-O', '-DVFX_ATLAS=1')
 Add-Shader $vfxFrag 'transient_vfx_atlas_nodepth' @(
     '--target-env=vulkan1.2', '-O', '-DVFX_ATLAS=1', '-DVFX_NO_DEPTH=1')
+Add-Shader $vfxFrag 'transient_vfx_cache' @(
+    '--target-env=vulkan1.2', '-O', '-DVFX_CACHE=1')
 $splitFlags = @('--target-env=vulkan1.3', '--target-spv=spv1.4')
 $splitFlags += if ($VolumeOptimization -eq 'Off') { '-O0' } else { '-O' }
 Add-Shader (Join-Path $shaderRoot 'volume_closesthit.rchit') 'volume_fog_closesthit' `
@@ -241,6 +249,26 @@ foreach ($name in $windowShaders) {
 }
 Add-Shader (Join-Path $shaderRoot 'material_preview_frag.frag') 'material_preview_covered' @(
     '-DPREVIEW_COVERED_SHADING=1', '--target-env=vulkan1.2', '-O')
+# The portable binaries retain the original 32 combined samplers.
+$pageStages = @(
+    'material_preview_frag', 'material_preview_sphere_frag', 'material_preview_covered',
+    'material_preview_shadow_frag', 'material_preview_sdf_surface', 'screen_gi_trace',
+    'reflection_trace', 'rayfusion_rt_shadow', 'rayfusion_probe_trace_beta'
+)
+$portablePages = @($plan | Where-Object {
+    [IO.Path]::GetFileNameWithoutExtension($_.Target) -in $pageStages
+})
+if ($portablePages.Count -ne $pageStages.Count) { throw 'Incomplete material shader plan' }
+foreach ($item in $portablePages) {
+    $name = [IO.Path]::GetFileNameWithoutExtension($item.Target)
+    Add-Shader $item.Source ($name + '_pages64') ($item.Flags + @('-DRT_MATERIAL_PAGES_64=1'))
+}
+if ($MaterialPagesOnly) {
+    if ($VolumeOnly -or $SplitVolumeOnly) { throw 'Choose a single shader subset' }
+    $plan = @($plan | Where-Object {
+        $_.Target -like '*_pages64.spv' -or [IO.Path]::GetFileNameWithoutExtension($_.Target) -in $pageStages
+    })
+}
 $sculptPath = Join-Path $PSScriptRoot 'shaders\sculpt.comp'
 if (Test-Path -LiteralPath $sculptPath) {
     Add-Shader $sculptPath 'sculpt' @('--target-env=vulkan1.3', '-O')
@@ -342,7 +370,7 @@ try {
 
     foreach ($item in $plan) {
         $isVolume = [IO.Path]::GetFileName($item.Source) -eq 'volume_closesthit.rchit'
-        $validateStage = $isVolume -or [IO.Path]::GetFileName($item.Target) -eq 'raygen.spv'
+        $validateStage = $MaterialPagesOnly -or $isVolume -or [IO.Path]::GetFileName($item.Target) -eq 'raygen.spv'
         if ($isVolume -and $VolumeOptimization -eq 'Modular') {
             Compile-ModularVolumeShader $item.Source $item.Target $item.Flags `
                 -PythonPath $modularPython -OptimizerPath $modularOptimizer `
@@ -353,10 +381,10 @@ try {
                 -ValidateOutput $validateStage
         }
     }
-    if (!$VolumeOnly) { Write-VolumeSplitManifest $shaderRoot }
+    if (!$VolumeOnly -and !$MaterialPagesOnly) { Write-VolumeSplitManifest $shaderRoot }
     # sphere_closesthit.spv: the foam-sphere hit group reuses closesthit.spv (2026-10-13).
     $staleNames = @('gradient_test.spv', 'miss.rmiss.spv', 'raygen.rgen.spv', 'rgen.spv', 'sphere_closesthit.spv', 'volume_closesthit_rayquery.spv')
-    if ($VolumeOnly -or $SplitVolumeOnly) { $staleNames = @() }
+    if ($MaterialPagesOnly -or $VolumeOnly -or $SplitVolumeOnly) { $staleNames = @() }
     foreach ($name in $staleNames) {
         $path = Join-Path $shaderRoot $name
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
@@ -366,7 +394,7 @@ try {
         if (!(Test-Path -LiteralPath $runtimeRoot -PathType Container)) { continue }
         $runtimeShaders = Join-Path $runtimeRoot 'shaders'
         [IO.Directory]::CreateDirectory($runtimeShaders) | Out-Null
-        $artifacts = if ($VolumeOnly -or $SplitVolumeOnly) {
+        $artifacts = if ($MaterialPagesOnly -or $VolumeOnly -or $SplitVolumeOnly) {
             $plan | ForEach-Object { Get-Item -LiteralPath $_.Target }
         } else {
             Get-ChildItem -LiteralPath $shaderRoot -Filter '*.spv' -File
@@ -383,10 +411,33 @@ try {
                 }
             }
         }
-        if (!$VolumeOnly) { Write-VolumeSplitManifest $runtimeShaders }
+        if (!$MaterialPagesOnly -and !$VolumeOnly -and !$SplitVolumeOnly) {
+            $runtimeVfx = Join-Path $runtimeRoot 'assets\vfx'
+            [IO.Directory]::CreateDirectory($runtimeVfx) | Out-Null
+            foreach ($asset in @('transient_vfx.rtvfx', 'transient_vfx_library.rtvfx')) {
+                $vfxAsset = Join-Path $vfxAssetRoot $asset
+                if (!(Test-Path -LiteralPath $vfxAsset -PathType Leaf)) {
+                    # Keep source-tree compatibility for older checkouts.
+                    $vfxAsset = Join-Path $shaderRoot $asset
+                }
+                if (Test-Path -LiteralPath $vfxAsset -PathType Leaf) {
+                    Copy-Item -LiteralPath $vfxAsset -Destination $runtimeVfx -Force
+                }
+            }
+        }
+        if (!$VolumeOnly -and !$MaterialPagesOnly) { Write-VolumeSplitManifest $runtimeShaders }
         foreach ($name in $staleNames) {
             $path = Join-Path $runtimeShaders $name
             if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+        }
+    }
+    # The Windows texture encoder is embedded in the cache writer.
+    if (!$MaterialPagesOnly -and !$VolumeOnly -and !$SplitVolumeOnly) {
+        $bc45Compiler = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\scripts\compile_texture_bc45.py'))
+        $python = (Get-Command python.exe -ErrorAction Stop).Source
+        & $python $bc45Compiler
+        if ($LASTEXITCODE -ne 0) {
+            throw "texture_bc45.hlsl compilation failed (exit $LASTEXITCODE)"
         }
     }
     Write-Host '===== All shaders compiled and deployed successfully ====='

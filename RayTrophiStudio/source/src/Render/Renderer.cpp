@@ -1,6 +1,7 @@
 #include <sstream>
 #include "Backend/LensWeatherGpu.h"
 #include "Game/DynamicTextures.h"
+#include "Game/TransientVfxPose.h"
 #include "Paint/SurfaceImpactPaint.h"
 #include "VolumeTemperatureMapping.h"
 #include "VolumeEmissionTransport.h"
@@ -488,7 +489,7 @@ float cpu_rh_worley(const Vec3& p) {
     for (int z = -1; z <= 1; ++z) {
         for (int y = -1; y <= 1; ++y) {
             for (int x = -1; x <= 1; ++x) {
-                Vec3 g(x, y, z);
+                Vec3 g(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
                 Vec3 o = cpu_rh_hash33(ip + g);
                 d = std::min(d, (g + o - fp).length());
             }
@@ -611,13 +612,13 @@ void Renderer::invalidateCPUDenoisedBuffer() {
     cpu_denoised_valid = false;
 }
 Renderer::Renderer(int image_width, int image_height, int samples_per_pixel, int max_depth)
-    : image_width(image_width), image_height(image_height), aspect_ratio(static_cast<double>(image_width) / image_height), halton_cache(new float[MAX_DIMENSIONS * MAX_SAMPLES_HALTON]), color_processor(image_width, image_height)
+    : image_width(image_width), image_height(image_height), aspect_ratio(static_cast<float>(image_width) / image_height), halton_cache(new float[MAX_DIMENSIONS * MAX_SAMPLES_HALTON]), color_processor(image_width, image_height)
 {
     initialize_halton_cache();
 
     frame_buffer.resize(image_width * image_height);
     sample_counts.resize(image_width * image_height, 0);
-    max_halton_index = MAX_SAMPLES_HALTON - 1; // Halton dizisi i�in maksimum indeks
+    max_halton_index = static_cast<int>(MAX_SAMPLES_HALTON - 1); // Halton dizisi i�in maksimum indeks
 
     // Adaptive sampling i�in bufferlar
     variance_buffer.resize(image_width * image_height, 0.0f);
@@ -631,7 +632,7 @@ Renderer::Renderer(int image_width, int image_height, int samples_per_pixel, int
 void Renderer::resetResolution(int w, int h) {
     image_width = w;
     image_height = h;
-    aspect_ratio = static_cast<double>(image_width) / image_height;
+    aspect_ratio = static_cast<float>(image_width) / image_height;
 
     const size_t pixel_count = w * h;
 
@@ -1191,6 +1192,7 @@ bool Renderer::updateAnimationWithGraph(SceneData& scene, float deltaTime, bool 
         if (BoneAttachment::apply(scene)) {
             anyChanged = true;
         }
+        Game::TransientVfx::syncAttachments(scene, finalBoneMatrices);
     }
 
     if (!anyChanged && !this->finalBoneMatrices.empty()) {
@@ -2063,6 +2065,7 @@ bool Renderer::updateAnimationState(SceneData& scene, float current_time, bool a
     if (BoneAttachment::apply(scene)) {
         geometry_changed = true;
     }
+    Game::TransientVfx::syncAttachments(scene, finalBoneMatrices);
 
     // ===========================================================================
     // HAIR SYSTEM UPDATE (Rigid & Skeletal Synchronization)
@@ -2223,7 +2226,7 @@ void Renderer::rebuildBVH(SceneData& scene, bool use_embree, bool skip_sync) {
         scene.bvh = embree_bvh;
     }
     else {
-        scene.bvh = std::make_shared<ParallelBVHNode>(all_hittables, 0, all_hittables.size(), 0.0, 1.0, 0);
+        scene.bvh = std::make_shared<ParallelBVHNode>(all_hittables, 0, all_hittables.size(), 0.0f, 1.0f, 0);
         SCENE_LOG_INFO("[RayTrophi: RT_BVH]  structure built successfully.");
     }
 
@@ -2966,7 +2969,7 @@ void Renderer::initialize_halton_cache() {
         int base = (d == 0) ? 2 : 3;
         for (size_t i = 0; i < MAX_SAMPLES_HALTON; ++i) {
             // Tek boyutlu array'de 2D array gibi indeksleme
-            halton_cache[d * MAX_SAMPLES_HALTON + i] = halton(i, base);
+            halton_cache[d * MAX_SAMPLES_HALTON + i] = halton(static_cast<int>(i), base);
         }
     }
 }
@@ -2974,7 +2977,7 @@ void Renderer::initialize_halton_cache() {
 float Renderer::get_halton_value(size_t index, int dimension) {
     if (dimension < 0 || dimension >= MAX_DIMENSIONS ||
         index >= MAX_SAMPLES_HALTON) {
-        return halton(index, dimension == 0 ? 2 : 3);
+        return halton(static_cast<int>(index), dimension == 0 ? 2 : 3);
     }
 
     return halton_cache[dimension * MAX_SAMPLES_HALTON + index];
@@ -7327,7 +7330,7 @@ void Renderer::render_progressive_pass(SDL_Surface* surface, SDL_Window* window,
                 // Progressive blend
                 new_total_samples = prev_samples + samples_this_pass;
                 Vec3 prev_color(accum.x, accum.y, accum.z);
-                blended_color = (prev_color * prev_samples + new_color * samples_this_pass) / new_total_samples;
+                blended_color = (prev_color * prev_samples + new_color * static_cast<float>(samples_this_pass)) / new_total_samples;
 
                 accum.x = blended_color.x;
                 accum.y = blended_color.y;
@@ -7352,9 +7355,9 @@ void Renderer::render_progressive_pass(SDL_Surface* surface, SDL_Window* window,
                     Vec3 prev_albedo(accum_albedo.x, accum_albedo.y, accum_albedo.z);
                     Vec3 prev_normal(accum_normal.x, accum_normal.y, accum_normal.z);
                     Vec3 prev_world_position(accum_world_position.x, accum_world_position.y, accum_world_position.z);
-                    Vec3 blended_albedo = (prev_albedo * prev_samples + new_albedo * samples_this_pass) / new_total_samples;
-                    Vec3 blended_normal = (prev_normal * prev_samples + new_normal * samples_this_pass) / new_total_samples;
-                    Vec3 blended_world_position = (prev_world_position * prev_samples + new_world_position * samples_this_pass) / new_total_samples;
+                    Vec3 blended_albedo = (prev_albedo * prev_samples + new_albedo * static_cast<float>(samples_this_pass)) / new_total_samples;
+                    Vec3 blended_normal = (prev_normal * prev_samples + new_normal * static_cast<float>(samples_this_pass)) / new_total_samples;
+                    Vec3 blended_world_position = (prev_world_position * prev_samples + new_world_position * static_cast<float>(samples_this_pass)) / new_total_samples;
                     blended_normal = blended_normal.normalize();
                     accum_depth = (accum_depth * prev_samples + new_depth * samples_this_pass) / new_total_samples;
                     accum_albedo.x = blended_albedo.x;
@@ -8103,7 +8106,9 @@ void Renderer::updateBackendMaterials(SceneData& scene, Backend::IBackend* targe
                     data.flags |= Paint::impactMaterialFlags(static_cast<int>(i));
                 }
                 data.metallicTexChannel  = pbsdf->metallic_tex_channel;
-                data.roughnessTexChannel = pbsdf->roughness_tex_channel;
+                // The shelter slot carries packed RGB heights and must bypass scalar BC4.
+                data.roughnessTexChannel = static_cast<int>(i) == world.getClouds().shelter_material_id
+                    ? 1 : pbsdf->roughness_tex_channel;
                 progPtr = pbsdf->proceduralProgram.get();
             }
             else if (mat->type() == MaterialType::Volumetric) {
@@ -8260,6 +8265,8 @@ void Renderer::updateBackendMaterial(SceneData& scene, uint16_t material_id) {
         capture(pbsdf->normalProperty.texture);
         capture(pbsdf->roughnessProperty.texture);
         capture(pbsdf->metallicProperty.texture);
+        capture(pbsdf->specularProperty.texture);
+        capture(pbsdf->paintBaseTexture);
         capture(pbsdf->emissionProperty.texture);
         capture(pbsdf->opacityProperty.texture);
         capture(pbsdf->transmissionProperty.texture);
@@ -8320,7 +8327,8 @@ void Renderer::updateBackendMaterial(SceneData& scene, uint16_t material_id, Bac
             data.flags |= Paint::impactMaterialFlags(material_id);
         }
         data.metallicTexChannel  = pbsdf->metallic_tex_channel;
-        data.roughnessTexChannel = pbsdf->roughness_tex_channel;
+        data.roughnessTexChannel = material_id == world.getClouds().shelter_material_id
+            ? 1 : pbsdf->roughness_tex_channel;
     }
     else if (mat->type() == MaterialType::Volumetric) {
         const auto* volume = static_cast<const Volumetric*>(mat);

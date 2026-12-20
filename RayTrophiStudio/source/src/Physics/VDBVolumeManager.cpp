@@ -16,10 +16,17 @@
 
 // OpenVDB includes
 // Explicitly include openvdb first
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4251 4275)
+#endif
 #include <openvdb/openvdb.h>
 #include <openvdb/io/File.h>
 #include <openvdb/tools/Dense.h>
 #include <openvdb/tools/Interpolation.h>
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 // Undefine min and max macros that might have been brought in by Windows headers
 #ifdef min
@@ -33,7 +40,14 @@
 // Enable OpenVDB support in NanoVDB tools
 #define NANOVDB_USE_OPENVDB 
 // Use standard CreateNanoGrid (compatible with latest lib)
-#include <nanovdb/tools/CreateNanoGrid.h> 
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4244)
+#endif
+#include <nanovdb/tools/CreateNanoGrid.h>
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 // CUDA
 

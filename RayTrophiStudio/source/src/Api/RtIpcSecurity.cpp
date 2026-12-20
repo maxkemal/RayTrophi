@@ -308,7 +308,21 @@ uint32_t requiredCapabilities(const std::string& method) {
     // export, and a scene-write agent could export without a file capability.
     // autosave_set persists a preference that decides when the app writes
     // the recovery file, so it is gated like the write itself.
-    if (method == "project.save" || method == "project.autosave_now" ||
+    // Plant generator: build writes library files and may place the result in the scene.
+    if (method == "vegetation.build") return SceneWrite | FilesWrite;
+    if (method == "vegetation.add_to_scene") return SceneWrite | FilesRead;
+    if (method == "vegetation.scene_apply") return SceneWrite;
+    if (method == "vegetation.scatter") return SceneWrite;
+    if (method == "vegetation.draft") return SceneWrite;
+    if (method == "vegetation.presets") return FilesRead;
+    if (method == "vegetation.load_preset") return SceneWrite | FilesRead;
+    if (method == "vegetation.save_preset") return SceneWrite | FilesWrite;
+    if (method.rfind("vegetation.", 0) == 0) return Read;
+    if (method == "project.texture_bake_status") return Read;
+    if (method == "project.texture_bake") return SceneWrite | FilesRead | FilesWrite;
+    if (method == "project.save_player") return FilesRead | FilesWrite;
+    if (method == "project.save" ||
+        method == "project.autosave_now" ||
         method == "project.autosave_set" ||
         method == "terrain.export_heightmap" ||
         method == "paint.export_channel" || method == "scene.export_gltf") return FilesWrite;
@@ -344,6 +358,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     // fail-closed, so a namespace missing from this table is silently refused.
     // This includes the raster main-pass GPU samples in viewport.frame_timings.
     if (method.rfind("viewport.", 0) == 0) return Render;
+    if (method.rfind("streaming.geometry.", 0) == 0) return Render;
     // player.* sets and measures the Player's display surface (window mode,
     // render resolution, pacing, frame timing) - the same class as viewport.*.
     if (method.rfind("player.", 0) == 0) return Render;
@@ -396,6 +411,8 @@ uint32_t requiredCapabilities(const std::string& method) {
     //   reddedilir -- hata yok, ipucu yok.
     if (method == "rayfusion.reflections") return Read;
     if (method == "rayfusion.set_reflections") return Render;
+    if (method == "rayfusion.raster_controls") return Read;
+    if (method == "rayfusion.set_raster_controls") return Render;
     if (method == "rayfusion.set_probe_bounce") return Render;
     if (method == "rayfusion.set_probe_overlay" || method == "rayfusion.set_probe_follow_camera") return Render;
     // The probe window decides WHERE indirect light is measured, so moving it
@@ -592,6 +609,11 @@ uint32_t requiredCapabilities(const std::string& method) {
     // Foliage wind diagnostics: bake report and plant spring readback. The
     // probe only arms a GPU copy (no scene state), so both are Read.
     if (method == "scatter.wind_hierarchy" || method == "scatter.wind_probe") return Read;
+    // Water reads that the substring heuristics miss. The wave probe only arms
+    // a GPU copy (no scene state), like scatter.wind_probe.
+    if (method == "water.query" || method == "water.cascade_info" ||
+        method == "water.shore_status" || method == "water.wave_probe")
+        return Read;
     const bool read_method = method == "version" || method == "project.path" ||
         method == "undo_description" || method == "redo_description" ||
         method.find(".get") != std::string::npos || method.find(".list") != std::string::npos ||
@@ -787,7 +809,8 @@ bool authorize(uint32_t capabilities, const std::string& method, std::string& er
 
 bool authorizePath(const std::string& method, const std::string& path,
                    std::string& error) {
-    const bool output = method == "project.save" || method == "terrain.export_heightmap" ||
+    const bool output = method == "project.save" || method == "project.save_player" ||
+                        method == "terrain.export_heightmap" ||
                         method == "paint.export_channel" || method == "render.start" ||
                         method == "render.start_sequence" || method == "ipc.admin.audit.export" ||
                         method == "observe.snapshot";
@@ -798,6 +821,10 @@ bool authorizePath(const std::string& method, const std::string& path,
     const auto root = std::filesystem::weakly_canonical(std::filesystem::path(root_text), ec);
     if (ec) { error = "configured IPC path root is invalid"; return false; }
     std::filesystem::path requested(path);
+    if (method == "project.save_player" && !requested.is_absolute()) {
+        error = "remote Player export requires an absolute path under the export root";
+        return false;
+    }
     if (requested.is_relative()) requested = root / requested;
     const auto canonical = std::filesystem::weakly_canonical(requested, ec);
     if (ec || !pathWithin(canonical, root)) {

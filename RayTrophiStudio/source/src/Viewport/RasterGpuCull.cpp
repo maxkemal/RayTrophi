@@ -1,4 +1,9 @@
 #include "Viewport/RasterGpuCull.h"
+#include "Viewport/ScatterPageCache.h"
+#include "Viewport/ScatterPageControls.h"
+#include "Viewport/ScatterPagePool.h"
+#include <utility>
+#include "Viewport/RasterControls.h"
 #include "Viewport/ViewportPipelineCache.h"
 
 #include "Backend/VulkanBackend.h"
@@ -10,6 +15,9 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <cstdlib>
+
+bool vulkanLegacyMode();
 
 namespace Backend {
 
@@ -68,18 +76,21 @@ struct MeshStateGPU {
     float lastLod2;
     float lastCulled;
     float lastOccluded;
+    uint32_t bandStats[4]{};
 };
-static_assert(sizeof(MeshStateGPU) == 32, "MeshStateGPU must match raster_cull.comp state[]");
+static_assert(sizeof(MeshStateGPU) == 48, "MeshStateGPU must match raster_cull.comp state[]");
 
 // Per-mesh counters (uint): full, proxy, maxDistSqBits, lod1, lod2, culled, occluded, chunkCulled.
 // raster_cull.comp indexes counters[meshIndex * kCounterStride + k].
-constexpr uint32_t kCounterStride = 8;
+constexpr uint32_t kCounterStride = 12;
 
 constexpr uint32_t kLocalSize = 256;
 
+#include "ScatterCutReference.inl"
+
 } // namespace
 
-static_assert(sizeof(RasterGpuCull::MeshBinding) == 112,
+static_assert(sizeof(RasterGpuCull::MeshBinding) == 448,
               "MeshBinding must match the MeshParam struct in raster_cull.comp");
 static_assert(sizeof(RasterGpuCull::WindGroupGPU) == 48,
               "WindGroupGPU must be 3 vec4 (raster_cull.comp windGroups[])");
@@ -94,6 +105,7 @@ struct RasterGpuCull::Impl {
     VulkanRT::VulkanDevice* device = nullptr;
 
     VkPipeline            pipeline       = VK_NULL_HANDLE;
+    VkPipeline            standardPipeline = VK_NULL_HANDLE;
     VkPipelineLayout      pipelineLayout = VK_NULL_HANDLE;
     VkDescriptorSetLayout descLayout     = VK_NULL_HANDLE;
     VkDescriptorPool      descPool       = VK_NULL_HANDLE;
@@ -112,6 +124,12 @@ struct RasterGpuCull::Impl {
     std::array<void*, kSlotCount> resultsMapped{};
     std::array<uint32_t, kSlotCount> resultCounts{};
     uint32_t readableCount = 0;
+    struct CutJob { uint32_t mesh, offset, nextInstance = 0; };
+    VulkanRT::BufferHandle cutReadback{};
+    void* cutMapped = nullptr;
+    CutAudit audit{};
+    std::vector<CutJob> cutJobs;
+    uint32_t cutTick = 0;
 
     std::array<void*, kSlotCount> boundsMapped{};
     std::array<void*, kSlotCount> chunkBoundsMapped{};
@@ -133,6 +151,13 @@ struct RasterGpuCull::Impl {
     uint32_t outCapacity      = 0;   // sikistirilmis cikti yuvasi
     uint32_t meshCapacity     = 0;
     uint32_t drawSlotCapacity = 0;
+    uint32_t bandLimit = 0;
+    uint32_t usedCommands = 0;
+    struct Range {
+        uint32_t base = 0;
+        uint32_t count = 0;
+    };
+    std::vector<Range> ranges;
 
     // Descriptor'i yalnizca kaynak buffer degistiginde yeniden yaz.
     std::array<VkBuffer, kSlotCount> boundSrcInstanceBuffer{};
@@ -290,6 +315,8 @@ struct RasterGpuCull::Impl {
         }
     }
 
+#include "ScatterPageDraw.inl"
+
     void destroyBuffers() {
         if (!device) return;
         auto drop = [&](VulkanRT::BufferHandle& b, void*& mapped) {
@@ -314,15 +341,20 @@ struct RasterGpuCull::Impl {
             boundHiZSampler[s] = VK_NULL_HANDLE;
         }
         readableCount = 0;
+        clearRegions();
+        cutJobs.clear();
         boundsShadow.clear();
         globalsShadowValid = false;
         activeSlot = 0;
         drop(meshParams, meshParamsMapped);
+        drop(cutReadback, cutMapped);
+        audit = {};
         drop(state, stateMapped);
         drop(dstMatrices, none);
         drop(dstPrevious, none);
         drop(counters, none);
         drop(cmds, none);
+        regionCommands = false;
     }
 };
 
@@ -354,7 +386,20 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
     // ---- pipeline (bir kez) ------------------------------------------------
     if (impl_->pipeline == VK_NULL_HANDLE) {
         const std::string spvPath = shaderDir + "/raster_cull.spv";
-        std::vector<uint32_t> spv = loadCullSPV(spvPath);
+        std::vector<uint32_t> spv;
+        impl_->regionShader = false;
+#if !defined(__ANDROID__)
+        const char* draw = std::getenv("RAYTROPHI_SCATTER_CUT_DRAW");
+        const char* probe = std::getenv("RAYTROPHI_SCATTER_DAG_PROBE");
+        if (draw && probe && std::strcmp(draw,"1")==0 && std::strcmp(probe,"2")==0) {
+            spv = loadCullSPV(shaderDir + "/raster_cull_regions.spv");
+            impl_->regionShader = !spv.empty();
+            if (!impl_->regionShader) {
+                SCENE_LOG_WARN("[ScatterDraw] missing variant, using standard draws");
+            }
+        }
+#endif
+        if (spv.empty()) spv = loadCullSPV(spvPath);
         if (spv.empty()) {
             SCENE_LOG_WARN("[RasterCull] raster_cull.spv okunamadi: " + spvPath +
                            " -- GPU culling kapali kalacak.");
@@ -446,6 +491,22 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
             destroy(); return false;
         }
 
+        // Keep ordinary meshes on the smaller kernel. The region variant
+        // needs many more live registers even for lanes that take pass 0.
+        if (impl_->regionShader) {
+            auto standard = loadCullSPV(spvPath);
+            si.codeSize = standard.size()*4;
+            si.pCode = standard.data();
+            if (!standard.empty() && vkCreateShaderModule(vk,&si,nullptr,&sm)==VK_SUCCESS) {
+                ci.stage.module = sm;
+                if (vkCreateComputePipelines(vk,Backend::currentViewportPipelineCache(vk),
+                        1,&ci,nullptr,&impl_->standardPipeline)==VK_SUCCESS)
+                    Backend::markViewportPipelineCacheDirty(vk);
+                else impl_->standardPipeline = VK_NULL_HANDLE;
+                vkDestroyShaderModule(vk,sm,nullptr);
+            }
+        }
+
         std::array<VkDescriptorSetLayout, kSlotCount> layouts{};
         layouts.fill(impl_->descLayout);
         VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
@@ -493,17 +554,42 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         using U = VulkanRT::BufferUsage;
         using M = VulkanRT::MemoryLocation;
 
+        const char* verify = std::getenv("RAYTROPHI_SCATTER_CUT_CHECK");
+        const bool auditing = verify && std::strcmp(verify,"1")==0;
+        // Audit maps include the complete foliage hierarchy and all masks.
+        // Ordinary draws fall back per mesh on overflow.
+        impl_->mapBytes = auditing ? (4u << 20) : (512u << 10);
         for (uint32_t s = 0; s < kSlotCount; ++s) {
             impl_->bounds[s]  = make(uint64_t(newInst) * 16, U::STORAGE, M::CPU_TO_GPU);
             impl_->chunkBounds[s] = make(uint64_t(newChunks) * 16, U::STORAGE, M::CPU_TO_GPU);
-            impl_->globals[s] = make(sizeof(GlobalsGPU), U::STORAGE, M::CPU_TO_GPU);
+            impl_->globals[s] = make(sizeof(GlobalsGPU)+(impl_->regionShader ? impl_->mapBytes : 0u),
+                                     U::STORAGE,M::CPU_TO_GPU);
+            if (!impl_->globals[s].buffer && impl_->regionShader) {
+                impl_->globals[s] = make(sizeof(GlobalsGPU),U::STORAGE,M::CPU_TO_GPU);
+                impl_->regionShader = false;
+            }
             // CPU_TO_GPU selects host-coherent memory on this backend.
             impl_->results[s] = make(uint64_t(newMesh) * sizeof(MeshStateGPU),
                                      U::TRANSFER_DST, M::CPU_TO_GPU);
         }
         impl_->meshParams  = make(uint64_t(newMesh)  * sizeof(MeshBinding), U::STORAGE, M::CPU_TO_GPU);
-        impl_->state = make(uint64_t(newMesh) * sizeof(MeshStateGPU),
+        const uint64_t stateBytes = uint64_t(newMesh) * sizeof(MeshStateGPU);
+        const char* probeMode = std::getenv("RAYTROPHI_SCATTER_DAG_PROBE");
+        const bool probeCuts = probeMode && std::strcmp(probeMode,"2")==0 &&
+                               stateBytes <= (126ull << 20);
+        impl_->state = make(stateBytes + (probeCuts ? ((impl_->regionShader && !auditing) ? 512ull << 10 : 2ull << 20) : 0ull),
                             U::STORAGE | U::TRANSFER_SRC, M::CPU_TO_GPU);
+        if (probeCuts && !impl_->state.buffer)
+            impl_->state = make(stateBytes, U::STORAGE | U::TRANSFER_SRC, M::CPU_TO_GPU);
+        if (probeCuts && auditing && impl_->state.size > stateBytes) {
+            impl_->cutReadback = make(CutAudit::bytes + (impl_->regionShader ? CutAudit::commandBytes : 0),
+                                           U::TRANSFER_DST, M::CPU_TO_GPU);
+            if (impl_->cutReadback.buffer)
+                impl_->cutMapped = device.mapBuffer(impl_->cutReadback);
+            if (!impl_->cutMapped) {
+                SCENE_LOG_WARN("[ScatterCutCheck] readback unavailable");
+            }
+        }
         impl_->dstMatrices = make(uint64_t(newOut)   * 64, U::STORAGE | U::VERTEX, M::GPU_ONLY);
         impl_->dstPrevious = make(uint64_t(newOut) * 64, U::STORAGE | U::VERTEX, M::GPU_ONLY);
         // ★ Mesh basina kCounterStride uint (bkz. kCounterStride);
@@ -511,8 +597,36 @@ bool RasterGpuCull::ensure(VulkanRT::VulkanDevice& device,
         //   disina yazar.
         impl_->counters    = make(uint64_t(newMesh) * kCounterStride * 4u,
                                   U::STORAGE | U::TRANSFER_DST, M::GPU_ONLY);
-        impl_->cmds        = make(uint64_t(newSlots) * kCommandStride,
-                                  U::STORAGE | U::INDIRECT | U::TRANSFER_DST, M::GPU_ONLY);
+        VkPhysicalDeviceFeatures features{};
+        VkPhysicalDeviceProperties props{};
+        vkGetPhysicalDeviceFeatures(device.getPhysicalDevice(), &features);
+        vkGetPhysicalDeviceProperties(device.getPhysicalDevice(), &props);
+        impl_->bandLimit = 0;
+#if !defined(__ANDROID__)
+        // Matches feature enablement at device creation. The original commands
+        // remain available to other passes and to platforms without multi-draw.
+        if (!vulkanLegacyMode() && features.multiDrawIndirect && features.drawIndirectFirstInstance &&
+            (uint64_t(newSlots) + 2ull * newInst) * kCommandStride <=
+                props.limits.maxStorageBufferRange && newInst <= 262144u) {
+            impl_->bandLimit = (std::min)(8192u, props.limits.maxDrawIndirectCount);
+        }
+#endif
+        const auto commandUsage = U::STORAGE | U::INDIRECT | U::TRANSFER_DST;
+        if (impl_->bandLimit) {
+            const uint64_t baseBytes = (uint64_t(newSlots) + 2ull * newInst) * kCommandStride;
+            const uint64_t expanded = baseBytes + 65536ull*kCommandStride;
+            if (impl_->regionShader && expanded <= props.limits.maxStorageBufferRange)
+                impl_->cmds = make(expanded, commandUsage | U::TRANSFER_SRC, M::GPU_ONLY);
+            impl_->regionCommands = impl_->cmds.buffer != VK_NULL_HANDLE;
+            if (!impl_->cmds.buffer)
+                impl_->cmds = make(baseBytes, commandUsage, M::GPU_ONLY);
+            if (!impl_->cmds.buffer) {
+                impl_->bandLimit = 0;
+            }
+        }
+        if (!impl_->bandLimit) {
+            impl_->cmds = make(uint64_t(newSlots) * kCommandStride, commandUsage, M::GPU_ONLY);
+        }
 
         bool slotBuffersOk = true;
         for (uint32_t s = 0; s < kSlotCount; ++s) {
@@ -617,6 +731,13 @@ void RasterGpuCull::setGlobals(const float planes[24],
         g.hiZParams[1] = hiZMip0Height;
         g.hiZParams[2] = hiZMaxMip;
         g.hiZParams[3] = 1.0e-4f;
+        // Capture the draw and compute decisions together for this frame.
+        // Bit 3 identifies the dual index range. Legacy hosts only set bit 0.
+        const auto flags = RasterControls::read();
+        g.hiZEnabled |= 8u | (flags & RasterControls::diagnostics);
+        if (impl_->bandLimit && (flags & RasterControls::bands)) {
+            g.hiZEnabled |= RasterControls::bands;
+        }
     }
     if (windParams4) {
         std::memcpy(g.windParams, windParams4, sizeof(float) * 4);
@@ -625,15 +746,36 @@ void RasterGpuCull::setGlobals(const float planes[24],
     impl_->globalsShadowValid = true;
 }
 
-void RasterGpuCull::setMeshBindings(const std::vector<MeshBinding>& bindings) {
+void RasterGpuCull::setMeshBindings(const std::vector<MeshBinding>& bindings,
+        const std::vector<const ScatterCutData*>& cuts) {
+    impl_->clearRegions();
+    impl_->cutJobs.clear();
+    impl_->cutTick = 0;
+    impl_->audit = {};
     impl_->readableCount = 0;
     impl_->resultCounts.fill(0);
     impl_->bindings = bindings;
     impl_->activeMeshCount =
         (std::min)(static_cast<uint32_t>(bindings.size()), impl_->meshCapacity);
+    impl_->ranges.assign(impl_->drawSlotCapacity, Impl::Range{});
+    impl_->usedCommands = impl_->drawSlotCapacity;
     uint32_t chunkCursor = 0;
     for (uint32_t i = 0; i < impl_->activeMeshCount; ++i) {
         auto& b = impl_->bindings[i];
+        b.bandBase = 0;
+        if (b.instanceCount && b.instanceCount <= impl_->bandLimit &&
+            (b.bands[3] > 0 || b.bands[43] > 0) &&
+            (impl_->usedCommands + uint64_t(b.instanceCount) * 2) * kCommandStride <=
+                impl_->cmds.size) {
+            b.bandBase = impl_->usedCommands;
+            const uint32_t slots[] = {b.lod1DrawSlot, b.lod2DrawSlot};
+            for (uint32_t level = 0; level < 2; ++level) {
+                if (slots[level] < impl_->ranges.size() && b.bands[40 * level + 3] > 0) {
+                    impl_->ranges[slots[level]] = {impl_->usedCommands, b.instanceCount};
+                }
+                impl_->usedCommands += b.instanceCount;
+            }
+        }
         const uint32_t chunks = (b.instanceCount + kLocalSize - 1u) / kLocalSize;
         if (chunks > 0u && chunkCursor + chunks <= impl_->chunkCapacity) {
             b.chunkBase = chunkCursor;
@@ -643,6 +785,48 @@ void RasterGpuCull::setMeshBindings(const std::vector<MeshBinding>& bindings) {
         }
     }
     impl_->totalChunks = chunkCursor;
+    // Called only after draining all slots. State tail is never in the CPU
+    // readback range. Reject an entire prototype if either budget is exhausted.
+    if (impl_->regionShader) impl_->beginPages(cuts);
+    if (!cuts.empty() && impl_->stateMapped) {
+        auto* data = static_cast<uint32_t*>(impl_->stateMapped);
+        uint64_t cursor = uint64_t(impl_->meshCapacity)*sizeof(MeshStateGPU)/4;
+        uint64_t work = 0;
+        const uint64_t cap = impl_->geometryLimit;
+        uint64_t remainingBytes = cap - (std::min)(cap,impl_->geometryBytes);
+        if (impl_->regionCommands && impl_->bandLimit)
+            impl_->regions.resize(impl_->activeMeshCount);
+        for (uint32_t i=0; i<impl_->activeMeshCount && i<cuts.size(); ++i) {
+            if (!cuts[i] || cuts[i]->words.empty() || cuts[i]->words.size()%8) continue;
+            const auto& table = cuts[i]->words;
+            const auto& b = bindings[i];
+            const uint64_t count = table.size()/8;
+            const uint64_t maskWords = ((count+31)/32)*b.instanceCount;
+            const uint64_t end = cursor + 2 + table.size() + maskWords;
+            if (!b.instanceCount || end > impl_->state.size/4 ||
+                work + count*b.instanceCount > 8000000ull ||
+                uint64_t(b.trianglesPerInstance)*b.instanceCount > UINT32_MAX) {
+                SCENE_LOG_INFO("[ScatterCut] budget skip mesh=" + std::to_string(i));
+                continue;
+            }
+            if (!impl_->regions.empty() && end+3 <= impl_->state.size/4 &&
+                impl_->installRegion(i,*cuts[i],uint32_t(cursor+3),remainingBytes))
+                cursor += 3;
+            else if (impl_->regionShader && !impl_->cutMapped)
+                continue; // No draw or audit will consume this mask.
+            impl_->cutJobs.push_back({i,uint32_t(cursor)});
+            data[cursor] = i;
+            data[cursor+1] = uint32_t(count);
+            std::memcpy(data+cursor+2,table.data(),table.size()*4);
+            std::memset(data+cursor+2+table.size(),0,maskWords*4);
+            work += count*b.instanceCount;
+            cursor += 2 + table.size() + maskWords;
+        }
+    }
+    if (impl_->regionShader) impl_->commitPages();
+    if (impl_->cutMapped && !cuts.empty()) {
+        SCENE_LOG_INFO("[ScatterCutCheck] jobs=" + std::to_string(impl_->cutJobs.size()));
+    }
     impl_->boundsFullDirty.fill(true);
     if (!impl_->meshParamsMapped || impl_->activeMeshCount == 0) return;
     std::memcpy(impl_->meshParamsMapped, impl_->bindings.data(),
@@ -672,6 +856,36 @@ void RasterGpuCull::flushSlot(uint32_t slot) {
     const uint32_t s = slot % kSlotCount;
     impl_->activeSlot = s;
     impl_->readableCount = impl_->resultCounts[s];
+    // Slot fence completed. Inspect the old globals and bounds BEFORE upload.
+    if (impl_->audit.slot == s) {
+        const auto& a = impl_->audit;
+        checkCut(a, impl_->cutMapped, static_cast<const uint32_t*>(impl_->stateMapped),
+                 *static_cast<const GlobalsGPU*>(impl_->globalsMapped[s]),
+                 static_cast<const float*>(impl_->boundsMapped[s]),
+                 impl_->bindings[a.mesh].firstInstance, impl_->bindings[a.mesh].instanceCount);
+        if (a.mesh < impl_->regions.size() && impl_->regions[a.mesh].table) {
+            const auto* results = static_cast<const MeshStateGPU*>(impl_->resultsMapped[s]);
+            checkRegionCommands(a,impl_->cutMapped,static_cast<const uint32_t*>(impl_->stateMapped),
+                                static_cast<uint32_t>(results[a.mesh].lastFull),
+                                impl_->bindings[a.mesh].elementCount,
+                                impl_->pageMap(s)+impl_->regions[a.mesh].map,
+                                (impl_->bindings[a.mesh].flags & kFlagIndexed)!=0);
+        }
+        impl_->audit.slot = UINT32_MAX;
+    }
+    impl_->retirePages(s);
+    if (!impl_->cutJobs.empty() && impl_->readableCount && impl_->cutTick++ % 240u == 0) {
+        const auto* result = static_cast<const MeshStateGPU*>(impl_->resultsMapped[s]);
+        for (const auto& job : impl_->cutJobs) {
+            if (!result || job.mesh >= impl_->readableCount) continue;
+            const auto* stats = result[job.mesh].bandStats;
+            SCENE_LOG_INFO("[ScatterCut] mesh=" + std::to_string(job.mesh)
+                + " frustum_instances=" + std::to_string(stats[3])
+                + " selected_tris=" + std::to_string(stats[2])
+                + " source_tris=" + std::to_string(uint64_t(stats[3]) *
+                    impl_->bindings[job.mesh].trianglesPerInstance));
+        }
+    }
     if (impl_->probeMapped[s] && impl_->probeCount[s] > 0) {
         const size_t floats = size_t(impl_->probeCount[s]) * kPlantStateVec4 * 4u;
         impl_->probeSnapshot.resize(floats);
@@ -807,6 +1021,14 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
         impl_->dummyHiZReady = true;
     }
 
+    if (!hiZImageView) {
+        // Drop CPU cache keys only. A rebuilt pyramid can reuse the same handle.
+        for (auto& cached : impl_->boundHiZView) {
+            if (cached != impl_->dummyHiZImage.view) {
+                cached = VK_NULL_HANDLE;
+            }
+        }
+    }
     // Per-slot descriptor set: slot `s` is only written after beginFrame() waited on its fence.
     if (impl_->boundSrcInstanceBuffer[s] != src || impl_->boundPreviousBuffer[s] != previous ||
         impl_->boundHiZView[s] != hiZView || impl_->boundHiZSampler[s] != hiZSamp ||
@@ -873,6 +1095,41 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
             VK_ACCESS_SHADER_WRITE_BIT,
             VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
 
+    // A single optional staging buffer. Round-robin batches keep the CPU
+    // check bounded. Never overwrite a snapshot before its slot is retired.
+    auto& audit = impl_->audit;
+    bool capture = false;
+    if (impl_->cutMapped && !impl_->cutJobs.empty() && audit.slot == UINT32_MAX &&
+        audit.tick++ % 12 == 0) {
+        auto& job = impl_->cutJobs[audit.nextJob++ % impl_->cutJobs.size()];
+        const auto& b = impl_->bindings[job.mesh];
+        const auto* state = static_cast<const uint32_t*>(impl_->stateMapped);
+        const uint32_t nodes = state[job.offset+1];
+        const VkDeviceSize stride = ((nodes+31)/32)*4ull;
+        const uint32_t n = (std::min)(CutAudit::batch, b.instanceCount-job.nextInstance);
+        if (job.mesh < meshes && stride*n <= CutAudit::maskBytes &&
+            uint64_t(b.firstInstance)+b.instanceCount <= impl_->instanceCapacity) {
+            capture = true;
+            audit.passes = 0;
+            audit.slot = s;
+            audit.mesh = job.mesh;
+            audit.table = job.offset;
+            audit.first = job.nextInstance;
+            audit.count = n;
+            job.nextInstance = (job.nextInstance+n) % b.instanceCount;
+            audit.masks = {4ull*(job.offset+2ull+nodes*8ull) + stride*audit.first, 0, stride*n};
+            const VkBufferCopy matrixCopy{64ull*(b.firstInstance+audit.first),
+                                          2*CutAudit::maskBytes, 64ull*n};
+            barrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                    VK_PIPELINE_STAGE_TRANSFER_BIT,
+                    VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                    VK_ACCESS_TRANSFER_READ_BIT);
+            vkCmdCopyBuffer(cmd, impl_->state.buffer, impl_->cutReadback.buffer, 1, &audit.masks);
+            vkCmdCopyBuffer(cmd, src, impl_->cutReadback.buffer, 1, &matrixCopy);
+            // The transfer -> compute barrier below orders history reads before pass 3.
+        }
+    }
+
     // 1) Sayaclari sifirla. Bunu atlamak "her kare bir oncekinin ustune say"
     //    demektir; instanceCount saticak ve cizim bolge disina tasacakti.
     vkCmdFillBuffer(cmd, impl_->counters.buffer, 0,
@@ -886,7 +1143,8 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
     //     kaynagi. Sifir dolgu = elementCount 0, instanceCount 0 = gecerli
     //     no-op. Maliyet birkac KB.
     vkCmdFillBuffer(cmd, impl_->cmds.buffer, 0,
-                    static_cast<VkDeviceSize>(impl_->drawSlotCapacity) * kCommandStride, 0);
+                    static_cast<VkDeviceSize>((impl_->regionActive || (impl_->globalsShadow.hiZEnabled & RasterControls::bands))
+                        ? impl_->usedCommands : impl_->drawSlotCapacity) * kCommandStride, 0);
     // New plant layout: every spring restarts (initialized = 0 -> equilibrium).
     if (impl_->windStateResetPending && impl_->windState.buffer) {
         vkCmdFillBuffer(cmd, impl_->windState.buffer, 0, impl_->windStateBytes, 0);
@@ -896,7 +1154,8 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
             VK_ACCESS_TRANSFER_WRITE_BIT,
             VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
 
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, impl_->pipeline);
+    const VkPipeline standard = impl_->standardPipeline ? impl_->standardPipeline : impl_->pipeline;
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, standard);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, impl_->pipelineLayout,
                             0, 1, &impl_->descSet[s], 0, nullptr);
 
@@ -911,12 +1170,35 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
                 VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
     }
 
+    impl_->preparePages(s);
+    // Separate counter lanes and non-overlapping state tail. The existing
+    // classify -> finalize dependency also publishes these two counters.
+    for (const auto& job : impl_->cutJobs) {
+        if (job.mesh >= meshes) continue;
+        const uint32_t push[2] = {3u, job.offset};
+        vkCmdPushConstants(cmd, impl_->pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT,
+                           0, sizeof(push), push);
+        vkCmdDispatch(cmd,(impl_->bindings[job.mesh].instanceCount+kLocalSize-1)/kLocalSize,1,1);
+    }
+
+    // The region variant consumes pass 3 masks during classification.
+    if (impl_->regionActive)
+        barrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
+
     // 2) pass 0 -- mesh basina bir dispatch (mesh sayisi onlarca mertebesinde;
     //    is instance sayisiyla olcekleniyor, dispatch SAYISIYLA degil).
+    VkPipeline bound = standard;
     for (uint32_t i = 0; i < meshes; ++i) {
         const uint32_t n = impl_->bindings[i].instanceCount;
         if (n == 0) continue;
-        const uint32_t push[2] = { 0u, i };
+        const uint32_t table = impl_->regionActive ? impl_->regions[i].table : 0u;
+        const VkPipeline next = table ? impl_->pipeline : standard;
+        if (bound != next) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, next);
+            bound = next;
+        }
+        const uint32_t push[2] = { table ? 4u+table : 0u, i };
         vkCmdPushConstants(cmd, impl_->pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT,
                            0, sizeof(push), push);
         vkCmdDispatch(cmd, (n + kLocalSize - 1) / kLocalSize, 1, 1);
@@ -925,6 +1207,7 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
     barrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
             VK_ACCESS_SHADER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
 
+    if (bound != standard) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, standard);
     // 3) pass 1 -- indirect komutlar + LOD esigi
     {
         const uint32_t push[2] = { 1u, 0u };
@@ -935,14 +1218,27 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
 
     // Readback goes to the current slot. The CPU reads its prior snapshot while
     // recording, before this command buffer is submitted. Never read live LOD state.
-    barrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+    // Unused indirect slots retain the transfer fill, including when no
+    // invocation survives classification. Publish those zeros as well.
+    barrier(VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_VERTEX_INPUT_BIT |
                 VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
-            VK_ACCESS_SHADER_WRITE_BIT,
+            VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
             VK_ACCESS_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT |
                 VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT);
     const VkBufferCopy copy{0, 0, VkDeviceSize(meshes) * sizeof(MeshStateGPU)};
     vkCmdCopyBuffer(cmd, impl_->state.buffer, impl_->results[s].buffer, 1, &copy);
+    if (capture) {
+        auto selected = audit.masks;
+        selected.dstOffset = CutAudit::maskBytes;
+        vkCmdCopyBuffer(cmd, impl_->state.buffer, impl_->cutReadback.buffer, 1, &selected);
+        if (audit.mesh < impl_->regions.size() && impl_->regions[audit.mesh].table) {
+            const auto& draw = impl_->regions[audit.mesh].draw;
+            const VkBufferCopy copyCommands{draw.commandOffset, CutAudit::bytes,
+                                            VkDeviceSize(draw.count+draw.fallbackCount)*kCommandStride};
+            vkCmdCopyBuffer(cmd, impl_->cmds.buffer, impl_->cutReadback.buffer, 1, &copyCommands);
+        }
+    }
     impl_->probeCount[s] = 0;
     if (impl_->probeReqCount > 0 && impl_->probe[s].buffer &&
         impl_->probeReqFirst < impl_->windPlants) {
@@ -953,13 +1249,44 @@ void RasterGpuCull::record(void* commandBuffer, void* srcInstanceBuffer, uint32_
         impl_->probeFirst[s] = impl_->probeReqFirst;
         impl_->probeCount[s] = n;
     }
-    barrier(VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
-            VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT);
+    barrier(VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT,
+            VK_ACCESS_HOST_READ_BIT);
     impl_->resultCounts[s] = meshes;
 }
 
 void* RasterGpuCull::compactedInstanceBuffer() const { return impl_->dstMatrices.buffer; }
 void* RasterGpuCull::commandBuffer() const { return impl_->cmds.buffer; }
+
+void RasterGpuCull::requestShadowPages(uint32_t mesh) {
+    if (mesh < impl_->regions.size() && impl_->regions[mesh].asset)
+        impl_->regions[mesh].shadowDemand = true;
+}
+
+void RasterGpuCull::noteRegionPass(uint32_t mesh, bool depthOnly) {
+    impl_->regions[mesh].passes[impl_->activeSlot] |= depthOnly ? 1u : 2u;
+    auto& audit = impl_->audit;
+    if (audit.slot == impl_->activeSlot && audit.mesh == mesh)
+        audit.passes |= depthOnly ? 1u : 2u;
+}
+
+const RasterGpuCull::RegionDraw* RasterGpuCull::regionDraw(uint32_t mesh, uint32_t slot) const {
+    if (!impl_->regionActive || mesh >= impl_->regions.size() ||
+        impl_->bindings[mesh].drawSlot != slot || !impl_->regions[mesh].draw.buffer)
+        return nullptr;
+    return &impl_->regions[mesh].draw;
+}
+
+bool RasterGpuCull::bandDraw(uint32_t slot, uint64_t& offset, uint32_t& count) const {
+    if (!impl_->globalsShadowValid ||
+        !(impl_->globalsShadow.hiZEnabled & RasterControls::bands) ||
+        slot >= impl_->ranges.size() || !impl_->ranges[slot].count) {
+        return false;
+    }
+    offset = commandOffset(impl_->ranges[slot].base);
+    count = impl_->ranges[slot].count;
+    return true;
+}
 
 bool RasterGpuCull::readMeshResult(uint32_t meshIndex, MeshResult& out) const {
     const auto* results = static_cast<const MeshStateGPU*>(
@@ -975,6 +1302,10 @@ bool RasterGpuCull::readMeshResult(uint32_t meshIndex, MeshResult& out) const {
     out.lod2Instances  = static_cast<uint32_t>(st->lastLod2);
     out.culledInstances = static_cast<uint32_t>(st->lastCulled);
     out.occludedInstances = static_cast<uint32_t>(st->lastOccluded);
+    out.regionTrianglesSkipped = meshIndex < impl_->regions.size() ?
+        impl_->regions[meshIndex].saved[impl_->activeSlot] : 0u;
+    out.bandTrianglesSkipped = st->bandStats[0];
+    out.bandsSkipped = st->bandStats[1];
     return true;
 }
 
@@ -984,6 +1315,7 @@ void RasterGpuCull::destroy() {
     impl_->destroyBuffers();
     impl_->destroyWind();
     if (vk != VK_NULL_HANDLE) {
+        if (impl_->standardPipeline) vkDestroyPipeline(vk, impl_->standardPipeline, nullptr);
         if (impl_->pipeline)       vkDestroyPipeline(vk, impl_->pipeline, nullptr);
         if (impl_->pipelineLayout) vkDestroyPipelineLayout(vk, impl_->pipelineLayout, nullptr);
         if (impl_->descLayout)     vkDestroyDescriptorSetLayout(vk, impl_->descLayout, nullptr);
@@ -996,6 +1328,7 @@ void RasterGpuCull::destroy() {
     }
     impl_->dummyHiZSampler = VK_NULL_HANDLE;
     impl_->dummyHiZReady = false;
+    impl_->standardPipeline = VK_NULL_HANDLE;
     impl_->pipeline = VK_NULL_HANDLE;
     impl_->pipelineLayout = VK_NULL_HANDLE;
     impl_->descLayout = VK_NULL_HANDLE;

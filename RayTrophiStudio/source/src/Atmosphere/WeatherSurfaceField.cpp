@@ -4,6 +4,7 @@
 #include "TriangleMesh.h"
 #include "SnowTracks.h"
 #include "SnowTrail.h"
+#include "NpcSnowContact.h"
 #include "ObjectSnowGrid.h"
 #include "World.h"
 #include "PerfProfile.h"
@@ -178,6 +179,10 @@ struct Field {
     bool reduced = false;
     bool objectSnow = true;
     SnowTrail trail;
+    unsigned npcBudget = 0;
+    unsigned npcMarks = 0;
+    unsigned npcSkipped = 0;
+    unsigned npcUpdates = 0;
 };
 
 Field field;
@@ -332,7 +337,8 @@ std::shared_ptr<const Packet> snapshot() {
 }
 
 static void applyContact(Grid& grid, const SnowTrail::Contact& mark, bool fresh) {
-    const auto [x, y, z, fx, fz, depth] = mark;
+    const auto [x, y, z, fx, fz, depth, npc] = mark;
+    (void)npc;
     const int ix = int(std::floor(x / grid.spacing));
     const int iz = int(std::floor(z / grid.spacing));
     for (int j = iz - 2; j <= iz + 2; ++j) {
@@ -401,6 +407,9 @@ void step(const World& world, float x, float z, float dt, bool automatic, bool r
     if (restart || field.type != weather.type) {
         field.hasFoot = false;
         field.trail.contacts.clear();
+        field.npcMarks = 0;
+        field.npcSkipped = 0;
+        field.npcUpdates = 0;
     }
     field.elapsed = 0;
     field.x = x;
@@ -411,6 +420,8 @@ void step(const World& world, float x, float z, float dt, bool automatic, bool r
     field.automatic = automatic;
     field.shelter = clouds.shelter_material_id;
     field.reduced = reduced;
+    field.npcBudget = reduced ? 1u : 2u;
+    ++field.npcUpdates;
     const auto& pr = clouds.precipitation;
     const float rate = clouds.layers[0].enabled && clouds.layers[0].coverage > 0 ?
         pr.rate_mm_h * pr.ground_fraction : 0.f;
@@ -507,6 +518,41 @@ void footsteps(float x, float y, float z) {
     }
 }
 
+void npcFootstep(float x, float y, float z, float fx, float fz, bool left) {
+    if (field.type != WEATHER_SNOW || !std::isfinite(x) || !std::isfinite(y) ||
+        !std::isfinite(z) || !std::isfinite(fx) || !std::isfinite(fz)) {
+        return;
+    }
+    const float side = left ? 0.105f : -0.105f;
+    x += fz * side;
+    z -= fx * side;
+    const float dx = x - field.x;
+    const float dz = z - field.z;
+    const float range = field.reduced ? 3.f : 7.5f;
+    if (dx * dx + dz * dz > range * range) {
+        return;
+    }
+    auto& nearGrid = field.grids[0];
+    const Cell* support = nearGrid.sample(x, z);
+    if (!support) {
+        support = field.grids[1].sample(x, z);
+    }
+    if (!support || support->covered || support->snow <= 0.01f ||
+        std::abs(support->ground - y) > 0.32f) {
+        return;
+    }
+    if (!field.npcBudget) {
+        ++field.npcSkipped;
+        return;
+    }
+    --field.npcBudget;
+    ++field.npcMarks;
+    const SnowTrail::Contact mark{x, support->ground, z, fx, fz, 0.8f, true};
+    field.trail.add(mark);
+    applyContact(nearGrid, mark, true);
+    // The next field update publishes the existing packet once for all contacts.
+}
+
 ContactWeather sampleContact(float x, float y, float z) {
     ContactWeather result;
     if (field.type == WEATHER_NONE) {
@@ -553,7 +599,13 @@ Json status() {
     return {{"active", field.type != 0}, {"center", {field.x, field.z}},
             {"snow_patch_ready", ready}, {"snow_patch_spacing_m", 0.05f},
             {"snow_trail_contacts", field.trail.contacts.size()},
+            {"npc_snow_marks", field.npcMarks},
+            {"npc_snow_budget_skips", field.npcSkipped},
+            {"npc_snow_updates", field.npcUpdates},
+            {"npc_snow_budget_per_update", field.reduced ? 1 : 2},
             {"object_snow_quads", objects ? objects->count() : 0u},
+            {"object_snow_attachment_skips", objectGrid.attachmentSkips()},
+            {"object_snow_moving_skips", objectGrid.movingSkips()},
             {"object_snow_enabled", field.objectSnow},
             {"rate_mm_h", field.rain}, {"update_hz", field.reduced ? 4 : 10},
             {"cells", Packet::cells}, {"packet_bytes", sizeof(Packet)}};

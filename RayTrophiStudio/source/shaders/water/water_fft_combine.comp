@@ -1,0 +1,89 @@
+#version 450
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, rg32f) uniform readonly image2D uHeight;
+layout(set = 0, binding = 1, rg32f) uniform readonly image2D uDispX;
+layout(set = 0, binding = 2, rg32f) uniform readonly image2D uDispZ;
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D uOutAnimatedWaves;
+layout(set = 0, binding = 4, r16f) uniform image2D uFoam;
+
+layout(push_constant) uniform PushConstants {
+    uint  resolution;
+    uint  sliceIndex;
+    float patchSize;
+    float choppiness;
+    float jacobianThreshold;
+    float foamDecayRate;
+    float deltaTime;     // water-time step; 0 = held, < 0 = discontinuity (drop history)
+    float heightSigma;   // expected height sigma of this cascade (m), > 0
+} pc;
+
+// Stockham IFFT outputs directly in natural spatial order (no sign-flip needed).
+float readWrappedReal(ivec2 p, uint channel) {
+    int N = int(pc.resolution);
+    ivec2 wrapped = ivec2((p.x + N) & (N - 1), (p.y + N) & (N - 1));
+    float v = 0.0;
+    if (channel == 0u) {
+        v = imageLoad(uHeight, wrapped).x;
+    } else if (channel == 1u) {
+        v = imageLoad(uDispX, wrapped).x;
+    } else {
+        v = imageLoad(uDispZ, wrapped).x;
+    }
+    if (isnan(v) || isinf(v)) {
+        return 0.0;
+    }
+    // NaN/overflow guard only: physical heights are metres now and a 30 m/s
+    // storm swell legitimately exceeds the old +-12 m clamp.
+    return clamp(v, -64.0, 64.0);
+}
+
+void main() {
+    ivec2 coord = ivec2(gl_GlobalInvocationID.xy);
+    if (coord.x >= int(pc.resolution) || coord.y >= int(pc.resolution)) {
+        return;
+    }
+
+    float dy = readWrappedReal(coord, 0u);
+    float dx = readWrappedReal(coord, 1u) * pc.choppiness;
+    float dz = readWrappedReal(coord, 2u) * pc.choppiness;
+
+    // Analytic Jacobian determinant of horizontal displacement field:
+    // J < threshold indicates wave crest pinching/folding -> whitewater foam.
+    float texel = max(pc.patchSize / float(pc.resolution), 1e-3);
+    float invTwoTexel = 0.5 / texel;
+
+    float dDx_dx = (readWrappedReal(coord + ivec2(1, 0), 1u) -
+                    readWrappedReal(coord - ivec2(1, 0), 1u)) * pc.choppiness * invTwoTexel;
+    float dDx_dz = (readWrappedReal(coord + ivec2(0, 1), 1u) -
+                    readWrappedReal(coord - ivec2(0, 1), 1u)) * pc.choppiness * invTwoTexel;
+    float dDz_dx = (readWrappedReal(coord + ivec2(1, 0), 2u) -
+                    readWrappedReal(coord - ivec2(1, 0), 2u)) * pc.choppiness * invTwoTexel;
+    float dDz_dz = (readWrappedReal(coord + ivec2(0, 1), 2u) -
+                    readWrappedReal(coord - ivec2(0, 1), 2u)) * pc.choppiness * invTwoTexel;
+
+    float jacobian = (1.0 + dDx_dx) * (1.0 + dDz_dz) - dDx_dz * dDz_dx;
+    // Whitecaps = folding (Jacobian below threshold) ON a crest. The crest gate
+    // is relative to this cascade's sigma, so the same sea state foams the same
+    // way at any wind. The old height-only "peakFoam" term (absolute 0.16 m)
+    // is gone: a tall smooth swell does not break.
+    float sigma = max(pc.heightSigma, 1e-4);
+    float crestGate = smoothstep(0.5 * sigma, 1.5 * sigma, dy);
+    float foldEnergy = clamp((pc.jacobianThreshold - jacobian) * 3.0, 0.0, 1.0);
+    float foamGen = clamp(foldEnergy * crestGate, 0.0, 1.0);
+
+    imageStore(uOutAnimatedWaves, coord, vec4(dx, dy, dz, foamGen));
+
+    float nextFoam = foamGen;
+    if (pc.deltaTime >= 0.0) {
+        float prevFoam = imageLoad(uFoam, coord).x;
+        if (isnan(prevFoam) || isinf(prevFoam)) {
+            prevFoam = 0.0;
+        }
+        prevFoam = clamp(prevFoam, 0.0, 1.0);
+        float decayed = max(prevFoam - pc.foamDecayRate * pc.deltaTime, 0.0);
+        nextFoam = clamp(max(decayed, foamGen), 0.0, 1.0);
+    }
+    imageStore(uFoam, coord, vec4(nextFoam, 0.0, 0.0, 0.0));
+}

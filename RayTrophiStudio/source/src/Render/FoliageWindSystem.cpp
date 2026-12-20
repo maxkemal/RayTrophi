@@ -412,10 +412,13 @@ FoliageWindUpdateStats FoliageWindSystem::update(SceneData& scene, float time, B
     g_rasterGpuWindTime.store(time, std::memory_order_release);
     auto& groups = InstanceManager::getInstance().getGroups();
 
-    // Faz 2C: When GPU raster wind is active (and not on CUDA deform), skip the
-    // O(N) CPU per-instance matrix rewrite loop; raster_cull.comp shears the
-    // compacted matrices directly on the GPU with zero PCIe upload.
-    if (isRasterGpuWindEnabled() && !backendSupportsCudaFoliage(backend)) {
+    // Raster owns wind in the GPU plant tables. Disabling that pass must not
+    // animate instance matrices on the CPU or invalidate the shared TLAS.
+    // The independent CUDA renderer still needs its unsupported-profile fallback.
+    if (!backendSupportsCudaFoliage(backend)) {
+        if (!isRasterGpuWindEnabled()) {
+            return stats;
+        }
         for (const auto& group : groups) {
             if (!group.transient && group.wind_settings.enabled && !group.instances.empty()) {
                 ++stats.enabled_group_count;
@@ -425,7 +428,7 @@ FoliageWindUpdateStats FoliageWindSystem::update(SceneData& scene, float time, B
         return stats;
     }
 
-    bool can_use_cuda_deform = backendSupportsCudaFoliage(backend);
+    bool can_use_cuda_deform = true;
     bool mixed_profiles = false;
     bool has_disabled_populated_group = false;
     bool has_custom_source_profiles = false;

@@ -1,4 +1,4 @@
-﻿#include "Ray.h"
+#include "Ray.h"
 #include "Hittable.h"
 #include <cmath>
 #include <algorithm>
@@ -74,13 +74,13 @@ Vec3 Dielectric::calculate_refracted_attenuation(const Vec3& base_color, double 
 
     // Beer-Lambert yasasına göre zayıflama
     // Malzeme için yaklaşık absorpsiyon katsayısı
-    Vec3 absorption_coef(0.1, 0.08, 0.12); // RGB için farklı absorpsiyon değerleri
+    Vec3 absorption_coef(0.1f, 0.08f, 0.12f); // RGB için farklı absorpsiyon değerleri
 
     // Exponential decay: e^(-absorption * thickness)
     Vec3 attenuation(
-        exp(-absorption_coef.x * thickness),
-        exp(-absorption_coef.y * thickness),
-        exp(-absorption_coef.z * thickness)
+        static_cast<float>(exp(-absorption_coef.x * thickness)),
+        static_cast<float>(exp(-absorption_coef.y * thickness)),
+        static_cast<float>(exp(-absorption_coef.z * thickness))
     );
 
     return apply_tint(refracted_color * attenuation);
@@ -99,7 +99,7 @@ Vec3 Dielectric::apply_scratches(const Vec3& color, const Vec3& point) const {
     float turb_val = noise.turb(scaled_point * 2.0f, 4); // Daha detaylı çizikler için turbulence
 
     // Çiziklerin yönünü belirle
-    Vec3 direction_point = point * 0.1; // Daha geniş ölçekte yön değişimi için
+    Vec3 direction_point = point * 0.1f; // Daha geniş ölçekte yön değişimi için
     float angle = noise.noise(direction_point) * M_PI;
     Vec3 scratch_direction(std::cos(angle), std::sin(angle), 0.0f);
 
@@ -115,17 +115,17 @@ Vec3 Dielectric::apply_scratches(const Vec3& color, const Vec3& point) const {
         scratch_strength = (pattern - scratch_threshold) / (1.0f - scratch_threshold);
 
         // Non-linear scratch effect için üstel fonksiyon
-        scratch_strength = std::pow(scratch_strength, 1.5);
+        scratch_strength = std::pow(scratch_strength, 1.5f);
 
         // Yöne bağlı faktörü ekle
-        double directional_factor = std::abs(Vec3::dot(
+        float directional_factor = std::abs(Vec3::dot(
             scratch_direction,
             Vec3(point.x, point.y, 0.0f).normalize()
         ));
         scratch_strength *= (0.7f + 0.3f * directional_factor);
 
         // Turbulence ile detay ekle
-        scratch_strength *= (1.0 + 0.2f * turb_val);
+        scratch_strength *= (1.0f + 0.2f * turb_val);
     }
 
     // Scratch rengi için temel beyaz highlight
@@ -135,14 +135,14 @@ Vec3 Dielectric::apply_scratches(const Vec3& color, const Vec3& point) const {
     scratch_color = scratch_color * (0.9f + 0.1f * pattern);
 
     // Final renk karışımını hesapla
-    Vec3 final_color = color * (1.0f - scratch_strength * 0.4) +
-        scratch_color * scratch_strength * 0.4;
+    Vec3 final_color = color * (1.0f - scratch_strength * 0.4f) +
+        scratch_color * scratch_strength * 0.4f;
 
     // Hafif kontrast ayarı
     final_color = Vec3(
         std::pow(final_color.x, 1.05f),
         std::pow(final_color.y, 1.05f),
-        std::pow(final_color.z, 1.05)
+        std::pow(final_color.z, 1.05f)
     );
 
     return Vec3::clamp(final_color, 0.0f, 1.0f);

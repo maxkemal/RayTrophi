@@ -15,6 +15,7 @@
     "src/Viewport/*",
     "src/Render/*",
     "src/Atmosphere/*",
+    "src/Water/*",
     "src/PostProcess/*",
     "src/Hair/*",
     "src/Math/*",
@@ -81,7 +82,9 @@
     "src/Template/UserTemplateManager.cpp",
     "src/Template/TemplateUiStateAdapter.cpp",
     "src/Api/RtApiTemplates.cpp",
-    "src/Api/RtIpcTemplates.cpp"
+    "src/Api/RtIpcTemplates.cpp",
+    "src/Api/RtApiVegetation.cpp",
+    "src/Api/RtIpcVegetation.cpp"
   ],
   "baseline": {
     "cuda_optix": 0,

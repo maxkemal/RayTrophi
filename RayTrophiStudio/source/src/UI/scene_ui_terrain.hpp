@@ -12,6 +12,7 @@
 #define SCENE_UI_TERRAIN_HPP
 
 #include "scene_ui.h"
+#include "Viewport/ScatterLodSource.h"
 #include "SceneSelection.h"
 #include "Api/RtApiScatter.h"
 #include "MaterialManager.h" // Added for material selection
@@ -26,6 +27,7 @@
 #include "InstanceManager.h"
 #include "InstanceGroup.h"
 #include "FoliageAssetLibrary.h"
+#include "Vegetation/VegetationScatter.h"
 #include "RiverSpline.h"
 #include <thread>
 #include <chrono>
@@ -525,14 +527,14 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                     // "Flow/River" while Auto Splat and Surface Composer both
                     // wrote soil there and kept flow in the semantic map, so
                     // the label sent artists to the wrong channel.
-                    if (i == 0) { layerName = "Layer 0 - Splat R (Grass/Flat)"; layerColor = ImVec4(0.5, 0.8, 0.5, 1); }
-                    else if (i == 1) { layerName = "Layer 1 - Splat G (Rock/Slope)"; layerColor = ImVec4(0.6, 0.6, 0.6, 1); }
-                    else if (i == 2) { layerName = "Layer 2 - Splat B (Snow/Peak)"; layerColor = ImVec4(0.9, 0.9, 1.0, 1); }
-                    else if (i == 3) { layerName = "Layer 3 - Splat A (Soil)"; layerColor = ImVec4(0.75, 0.6, 0.4, 1); }
-                    else if (i == 4) { layerName = "Overlay 4 - Flow (River Bed)"; layerColor = ImVec4(0.5, 0.7, 1.0, 1); }
-                    else if (i == 5) { layerName = "Overlay 5 - Wetness"; layerColor = ImVec4(0.45, 0.6, 0.8, 1); }
-                    else if (i == 6) { layerName = "Overlay 6 - Ice"; layerColor = ImVec4(0.7, 0.85, 0.95, 1); }
-                    else { layerName = "Overlay 7 - Hardness"; layerColor = ImVec4(0.65, 0.62, 0.58, 1); }
+                    if (i == 0) { layerName = "Layer 0 - Splat R (Grass/Flat)"; layerColor = ImVec4(0.5f, 0.8f, 0.5f, 1); }
+                    else if (i == 1) { layerName = "Layer 1 - Splat G (Rock/Slope)"; layerColor = ImVec4(0.6f, 0.6f, 0.6f, 1); }
+                    else if (i == 2) { layerName = "Layer 2 - Splat B (Snow/Peak)"; layerColor = ImVec4(0.9f, 0.9f, 1.0f, 1); }
+                    else if (i == 3) { layerName = "Layer 3 - Splat A (Soil)"; layerColor = ImVec4(0.75f, 0.6f, 0.4f, 1); }
+                    else if (i == 4) { layerName = "Overlay 4 - Flow (River Bed)"; layerColor = ImVec4(0.5f, 0.7f, 1.0f, 1); }
+                    else if (i == 5) { layerName = "Overlay 5 - Wetness"; layerColor = ImVec4(0.45f, 0.6f, 0.8f, 1); }
+                    else if (i == 6) { layerName = "Overlay 6 - Ice"; layerColor = ImVec4(0.7f, 0.85f, 0.95f, 1); }
+                    else { layerName = "Overlay 7 - Hardness"; layerColor = ImVec4(0.65f, 0.62f, 0.58f, 1); }
 
                     // Use a plain collapsing header here because the embedded material
                     // editor already manages its own section stack and styling.
@@ -723,8 +725,6 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                         }
                     }
                     
-                    // FOLIAGE UI INTEGRATION (Disabled - Moved to Central Section)
-                    if (false);
                     
                     ImGui::Separator();
                 }
@@ -1037,6 +1037,7 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                         if (!flatMeshes.empty()) group.sources.emplace_back(sourceName, flatMeshes);
                         else if (!legacyTriangles.empty()) group.sources.emplace_back(sourceName, legacyTriangles);
                         else return;
+                        Vegetation::linkSource(group.sources.back());
                         group.gpu_dirty = true;
                     };
                     auto findAssetRecord = [&](const std::string& relativePath) -> const AssetRecord* {
@@ -1201,6 +1202,7 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                                 ImGui::TableNextColumn();
                                 ImGui::TextUnformatted(source.name.c_str());
                                 if (asset) showAssetPreview(*asset);
+                                VegetationUI::sourceActions(group.id, sourceIndex, source);
                                 ImGui::TableNextColumn();
                                 ImGui::SetNextItemWidth(58.0f);
                                 if (ImGui::DragFloat("##Weight", &source.weight,
@@ -2001,7 +2003,8 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                             // rebuilds the LOD meshes from either side.
                             ImGui::SeparatorText("LOD Chain");
                             const bool foliage = !group.transient && group.wind_settings.enabled;
-                            const ScatterLod::Resolved eff = ScatterLod::resolve(group.lod, foliage);
+                            const ScatterLod::Resolved eff = ScatterLod::resolve(
+                                group.lod, ScatterLod::foliageSource(group));
                             const char* const lodModes[] = {"Auto", "Custom", "Off"};
                             int lodMode = static_cast<int>(ScatterLod::modeOf(group.lod));
                             ScatterLod::Settings edit = group.lod;
@@ -2012,7 +2015,7 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                             }
                             if (ImGui::IsItemHovered()) {
                                 ImGui::SetTooltip("Thinned LOD1/LOD2 meshes and the proxy card, chosen by projected size.\n"
-                                                  "Auto: built-in thresholds; proxy card only for wind foliage.\n"
+                                                  "Auto: built-in thresholds; proxy for foliage and linked plants.\n"
                                                   "Custom: the values below. Off: source mesh at every distance.");
                             }
                             if (ScatterLod::modeOf(group.lod) == ScatterLod::Mode::Custom) {

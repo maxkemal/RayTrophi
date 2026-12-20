@@ -54,6 +54,18 @@ class RasterDetail(unittest.TestCase):
             new = max(base, motion * (.32 + .30 * reactive))
             self.assertLessEqual(history(new), history(base))
 
+    def test_camera_pan(self):
+        self.assertIn("float travel = smoothstep(0.15, 1.75, motionPx)", SHADER)
+        self.assertIn("blend = max(blend, travel * mix(0.22, 0.36, max(reactive, disagreement)))", SHADER)
+        self.assertIn("mix(0.42, 0.24, travel) * edge", SHADER)
+        def response(px, mismatch, base=.125):
+            u = min(1, max(0, (px - .15) / 1.6))
+            return max(base, u*u*(3-2*u)*(.22 + .14*mismatch))
+        self.assertEqual(response(.1, 1, 1/32), 1/32)
+        self.assertGreater(response(2, 0), .125)
+        self.assertGreater(response(2, 1), response(2, 0))
+        self.assertEqual(response(4, 1, .62), .62)
+
     def test_shader_contract(self):
         self.assertIn("bitfieldReverse(behind) >> 23u", SHADER)
         self.assertIn("float(bitCount(pairs) >= 2)", SHADER)

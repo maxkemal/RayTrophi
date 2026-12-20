@@ -504,7 +504,7 @@ void EmbreeBVH::build(const std::vector<std::shared_ptr<Hittable>>& objects) {
     // 4. Build VDB Volumes (User Geometry)
     if (!vdb_objects.empty()) {
         RTCGeometry vdb_geom = rtcNewGeometry(device, RTC_GEOMETRY_TYPE_USER);
-        rtcSetGeometryUserPrimitiveCount(vdb_geom, vdb_objects.size());
+        rtcSetGeometryUserPrimitiveCount(vdb_geom, static_cast<unsigned int>(vdb_objects.size()));
         rtcSetGeometryUserData(vdb_geom, this);
         
         rtcSetGeometryBoundsFunction(vdb_geom, userBoundsFunc, nullptr);

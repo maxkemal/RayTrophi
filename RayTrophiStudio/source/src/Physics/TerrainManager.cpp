@@ -1069,7 +1069,11 @@ void TerrainManager::updateTerrainMesh(TerrainObject* terrain, bool signalRebuil
         // vector assignment.
         geo.indices.resize(required_triangle_count * 3ull);
         uint32_t* I = geo.indices.data();
+#if defined(_MSC_VER) && !defined(__clang__)
+        #pragma omp parallel for  // MSVC OpenMP 2.0 has no collapse()
+#else
         #pragma omp parallel for collapse(2)
+#endif
         for (int z = 0; z < (h - 1); z++) {
             for (int x = 0; x < (w - 1); x++) {
                 const size_t tri_idx = (static_cast<size_t>(z) * (w - 1) + x) * 2;
@@ -6164,7 +6168,11 @@ void TerrainManager::calculateFlowMap(TerrainObject* terrain) {
     std::vector<float> diffuseFlow = flow;
     for (int dPass = 0; dPass < 1; dPass++) {
         std::vector<float> temp = diffuseFlow;
+#if defined(_MSC_VER) && !defined(__clang__)
+        #pragma omp parallel for  // MSVC OpenMP 2.0 has no collapse()
+#else
         #pragma omp parallel for collapse(2)
+#endif
         for (int y = 1; y < h - 1; y++) {
             for (int x = 1; x < w - 1; x++) {
                 int idx = y * w + x;

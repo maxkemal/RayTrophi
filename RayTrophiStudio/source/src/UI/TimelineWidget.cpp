@@ -2519,7 +2519,7 @@ void TimelineWidget::handleScrubbing(ImVec2 canvas_pos, float canvas_width) {
 // FRAME <-> PIXEL CONVERSION
 // ============================================================================
 int TimelineWidget::frameToPixelX(int frame, float canvas_width) const {
-    float frame_range = end_frame - start_frame;
+    float frame_range = static_cast<float>(end_frame - start_frame);
     if (frame_range <= 0) return 0;
     
     float t = (frame - start_frame - pan_offset) / frame_range;
@@ -2527,7 +2527,7 @@ int TimelineWidget::frameToPixelX(int frame, float canvas_width) const {
 }
 
 int TimelineWidget::pixelXToFrame(float x, float canvas_width) const {
-    float frame_range = end_frame - start_frame;
+    float frame_range = static_cast<float>(end_frame - start_frame);
     if (canvas_width <= 0 || zoom <= 0) return start_frame;
     
     float t = x / (canvas_width * zoom);
@@ -4296,7 +4296,7 @@ void TimelineWidget::drawGraphChannelList(UIContext& ctx, float list_width) {
     }
 
     for (size_t g = 0; g < groups.size(); ++g) {
-        ImGui::PushID(g);
+        ImGui::PushID(static_cast<int>(g));
         auto& group = groups[g];
         
         bool group_vis = false;

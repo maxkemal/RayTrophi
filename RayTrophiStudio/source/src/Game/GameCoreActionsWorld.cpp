@@ -35,6 +35,7 @@
 #include "Audio/AudioService.h"
 #include "scene_data.h"
 #include "globals.h"
+#include "NpcBlast.h"
 
 #include <algorithm>
 #include <cmath>
@@ -146,6 +147,94 @@ void restoreRuntimeEntities(SceneData &scene) {
 
 void registerCoreWorldActions(const char *module, std::vector<ActionSpec> &actions) {
     const std::string kModule = module;
+
+    actions.push_back({
+        "npc.blast", kModule,
+        [](nlohmann::json& a, std::string& error) {
+            if (!jsonOnlyKeys(a, {"type", "position", "radius", "damage", "speed",
+                                  "ignite_radius"}, error)) {
+                return false;
+            }
+            if (!vectorOrEventReference(a, "position", "$position") ||
+                !a.contains("radius") || !jsonScalar(a["radius"], .05, 250.) ||
+                !a.contains("damage") || !jsonScalar(a["damage"], 0., 1.e6) ||
+                !a.contains("speed") || !jsonScalar(a["speed"], 0., 20.) ||
+                !optionalScalar(a, "ignite_radius", 0., a["radius"].get<double>())) {
+                error = "invalid_npc_blast";
+                return false;
+            }
+            return true;
+        },
+        [](ActionContext& context, std::string& error) {
+            const auto& a = context.command.action;
+            const auto& source = context.command.event;
+            const Vec3 origin = a["position"].is_string()
+                ? Vec3(source.position[0], source.position[1], source.position[2])
+                : toVec3(a["position"]);
+            if (!std::isfinite(origin.length_squared())) {
+                error = "invalid_npc_blast_origin";
+                return false;
+            }
+            const float radius = a["radius"].get<float>();
+            const float ignite = a.value("ignite_radius", 0.f);
+            components().visitNpcAgents([&](const EntityRecord& rec) {
+                if (!rec.health.enabled || rec.health.dead ||
+                    source.time_s < rec.health.invulnerable_until_s) {
+                    return;
+                }
+                const auto& id = rec.entity_id;
+                const auto& geo = resolveCachedNpcGeometry(context.scene, id,
+                                                           rec.npc_agent.character);
+                if (geo.meshes.empty()) {
+                    return;
+                }
+                const auto matrix = geo.meshes.front()->transform->getFinal();
+                const Vec3 feet = matrix.transform_point(geo.local_foot);
+                const float height = rec.npc_agent.agent_height > 0.f
+                    ? rec.npc_agent.agent_height : geo.mesh_height;
+                const Vec3 chest = feet + Vec3(0.f, height * .62f, 0.f);
+                const Vec3 delta = chest - origin;
+                const float distance = delta.length();
+                if (!(distance < radius)) {
+                    return;
+                }
+                const float strength = 1.f - distance / radius;
+                const float speed = strength * a["speed"].get<float>();
+                const float damage = strength * a["damage"].get<float>();
+                const float horizontal = std::hypot(delta.x, delta.z);
+                const Vec3 dir = horizontal > .001f
+                    ? Vec3(delta.x, 0.f, delta.z) / horizontal : Vec3(0.f, 0.f, 1.f);
+                if (speed > .15f) {
+                    auto& flight = NpcBlast::flights[id];
+                    flight.velocity = dir * speed;
+                    flight.velocity.y = (std::min)(3.6f, speed * .43f);
+                    flight.elapsed = 0.f;
+                }
+                std::vector<Event> events;
+                if (damage > 0.f) {
+                    std::string ignored;
+                    components().applyDamage(id, damage, source.time_s, events, ignored);
+                }
+                if (distance < ignite) {
+                    Event fire;
+                    fire.type = "npc.ignited";
+                    fire.target = id;
+                    fire.time_s = source.time_s;
+                    fire.value = strength;
+                    events.push_back(std::move(fire));
+                }
+                for (auto& event : events) {
+                    event.position[0] = chest.x;
+                    event.position[1] = chest.y;
+                    event.position[2] = chest.z;
+                    event.normal[0] = -dir.x;
+                    event.normal[1] = 0.f;
+                    event.normal[2] = -dir.z;
+                    postEvent(std::move(event));
+                }
+            });
+            return true;
+        }});
 
     actions.push_back({
         "light.camera_spot", kModule,

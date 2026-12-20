@@ -117,6 +117,26 @@ def required(method, namespaces):
                   "game.load_progress", "game.dynamic_textures"):
         return "FilesRead|SceneWrite"
     # One method, `operation` picks save/load: graded for the worst operation.
+    if method == "vegetation.presets":
+        return "FilesRead"
+    if method == "vegetation.load_preset":
+        return "SceneWrite|FilesRead"
+    if method == "vegetation.save_preset":
+        return "SceneWrite|FilesWrite"
+    if method == "vegetation.build":
+        return "SceneWrite|FilesWrite"
+    if method == "vegetation.add_to_scene":
+        return "SceneWrite|FilesRead"
+    if method in ("vegetation.scene_apply", "vegetation.scatter", "vegetation.draft"):
+        return "SceneWrite"
+    if method.startswith("vegetation."):
+        return "Read"
+    if method == "project.texture_bake_status":
+        return "Read"
+    if method == "project.texture_bake":
+        return "SceneWrite|FilesRead|FilesWrite"
+    if method == "project.save_player":
+        return "FilesRead|FilesWrite"
     if method == "game.input_record":
         return "SceneWrite|FilesRead|FilesWrite"
     # Progress saves live in the per-game pref folder, never a caller path.
@@ -192,14 +212,14 @@ def required(method, namespaces):
         return "Read"
     if method in ("rayfusion.core_status", "rayfusion.validate_core",
                   "rayfusion.probe_field", "rayfusion.scene_as", "rayfusion.bake_counters", "rayfusion.screen_gi",
-                  "rayfusion.reflections"):
+                  "rayfusion.reflections", "rayfusion.raster_controls"):
         return "Read"
     # Selecting the probe producer changes what the viewport renders.
     # ... and so does moving the window that decides WHERE it is measured.
     if method in ("rayfusion.set_probe_producer", "rayfusion.set_probe_bounce",
                   "rayfusion.set_probe_overlay", "rayfusion.set_probe_follow_camera",
                   "rayfusion.set_probe_grid", "rayfusion.set_screen_gi",
-                  "rayfusion.set_reflections"):
+                  "rayfusion.set_reflections", "rayfusion.set_raster_controls"):
         return "Render"
     if method in ("mesh.profile.sweep.preview", "mesh.profile.sweep.self_test",
                   "mesh.profile.revolve.preview", "mesh.profile.revolve.self_test",
@@ -229,7 +249,7 @@ def required(method, namespaces):
     # exception). Must come BEFORE the ".status" read heuristic below, or only
     # the query half of the namespace is classified and the command half falls
     # through to None — which is how this mirror first went stale.
-    if method.startswith("viewport."):
+    if method.startswith("viewport.") or method.startswith("streaming.geometry."):
         return "Render"
     # player.* sets and measures the Player's display surface, like viewport.*.
     if method.startswith("player."):
@@ -289,6 +309,9 @@ def required(method, namespaces):
     if method == "sim.domain_snapshot":
         return "SceneWrite|FilesRead|FilesWrite"
     if method in ("scatter.wind_hierarchy", "scatter.wind_probe"):
+        return "Read"
+    if method in ("water.query", "water.cascade_info", "water.shore_status",
+                  "water.wave_probe"):
         return "Read"
     # agent.chat_send posts into the user's chat panel under a sender name the
     # caller chooses, and agent.send_prompt queues work for another agent, so

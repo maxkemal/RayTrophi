@@ -29,6 +29,21 @@ def placeholders(value):
 
 
 class CatalogContracts(unittest.TestCase):
+    def test_saved_game_catalogs_and_package_selection(self):
+        core = ROOT / "RayTrophiStudio/source/src/Core"
+        save = (core / "ProjectManager.cpp").read_text(encoding="utf-8")
+        committed = save[save.index("fs::rename(temp_json_path, final_json_path)"):]
+        self.assertLess(committed.index("if (!as_copy)"), committed.index("seedProjectCatalogs("))
+        self.assertIn("saved_game_design.is_object()", committed)
+        seed = (core / "ProjectCatalogs.h").read_text(encoding="utf-8")
+        self.assertIn('project.parent_path() / "assets/i18n"', seed)
+        self.assertIn("fs::copy_options::skip_existing", seed)
+        self.assertNotIn("overwrite_existing", seed)
+        package = (ROOT / "scripts/package_player.ps1").read_text(encoding="utf-8-sig")
+        self.assertIn("Get-PlayerLocaleFiles $localeOwner", package)
+        self.assertIn("$localeOwner = $scenePlans[0].Source", package)
+        self.assertIn("$localeOwner = $profileRoot", package)
+
     def test_registry_and_complete_turkish_coverage(self):
         registry = read(ASSETS / "locales.json")
         codes = [entry["code"] for entry in registry["locales"]]

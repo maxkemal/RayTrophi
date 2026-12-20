@@ -15,6 +15,9 @@
 #include "Api/RtApiCamera.h"
 #include "Api/RtApiRender.h"
 #include "Api/RtApiScatter.h"
+#ifndef RT_PLAYER
+#include "Vegetation/VegetationScatter.h"
+#endif
 #include "Api/RtApiScene.h"
 #include "Api/RtApiMaterial.h"
 #include "Api/RtApiPhysics.h"
@@ -3506,6 +3509,9 @@ Result addScatterSource(const std::string& group_id_or_name, const std::string& 
     }
     if (!source.flat_meshes.empty()) source.triangles.clear();
     source.computeCenter();
+#ifndef RT_PLAYER
+    Vegetation::linkSource(source);
+#endif
 
     group->sources.push_back(std::move(source));
     return Result::success();
@@ -3624,8 +3630,6 @@ Result fillScatterGroup(const std::string& group_id_or_name, int& out_spawned) {
 
     if (group->sources.empty()) return Result::fail("scatter group has no source meshes: " + group->name);
 
-    group->clearInstances();
-
     if (group->target_type == InstanceGroup::TargetType::MESH) {
         if (group->target_node_name.empty()) return Result::fail("scatter group has no target mesh node name");
 
@@ -3644,11 +3648,13 @@ Result fillScatterGroup(const std::string& group_id_or_name, int& out_spawned) {
         }
         if (surfaceTris.empty()) return Result::fail("target surface mesh has no triangles: " + group->target_node_name);
 
+        group->clearInstances();
         out_spawned = group->scatterFillMesh(surfaceTris);
     } else if (group->target_type == InstanceGroup::TargetType::TERRAIN) {
         if (group->target_node_name.empty()) return Result::fail("scatter group has no target terrain node name");
         TerrainObject* terrain = TerrainManager::getInstance().getTerrainByName(group->target_node_name);
         if (!terrain) return Result::fail("target terrain not found: " + group->target_node_name);
+        group->clearInstances();
         out_spawned = group->scatterFillTerrain(terrain);
     } else {
         return Result::fail("unsupported scatter target type");

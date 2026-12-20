@@ -36,7 +36,7 @@ float shape(const json& module, double phase) {
         return static_cast<float>(1 - 4 * std::abs(phase - 0.5));
     }
     if (wave == "square") {
-        return phase < module.value("pulse_width", 0.5) ? 1 : -1;
+        return phase < module.value("pulse_width", 0.5) ? 1.0f : -1.0f;
     }
     return static_cast<float>(std::sin(2 * pi * phase));
 }

@@ -709,6 +709,7 @@ void GltfReader::emitPrimitive(const cgltf_node* node,
     const cgltf_accessor* posAcc = nullptr;
     const cgltf_accessor* nrmAcc = nullptr;
     const cgltf_accessor* uvAcc = nullptr;
+    const cgltf_accessor* colorAcc = nullptr;
     const cgltf_accessor* jointAcc = nullptr;
     const cgltf_accessor* weightAcc = nullptr;
 
@@ -729,6 +730,7 @@ void GltfReader::emitPrimitive(const cgltf_node* node,
                 if (attr.index == 0) uvSet0 = attr.data;
                 if (attr.index == wantedUvSet) uvAcc = attr.data;
                 break;
+            case cgltf_attribute_type_color:    if (attr.index == 0) colorAcc = attr.data; break;
             case cgltf_attribute_type_joints:   if (attr.index == 0) jointAcc = attr.data; break;
             case cgltf_attribute_type_weights:  if (attr.index == 0) weightAcc = attr.data; break;
             default: break;
@@ -836,6 +838,24 @@ void GltfReader::emitPrimitive(const cgltf_node* node,
         for (size_t v = 0; v < vCount; ++v) uvs[v].y = 1.0f - uvs[v].y;
     } else {
         for (size_t v = 0; v < vCount; ++v) uvs[v] = Vec2(0.0f, 0.0f);
+    }
+
+    // COLOR_0 is linear and multiplies the base colour. It is kept as the same "Cd"
+    // attribute the OBJ and FBX readers publish; a mesh without it means white.
+    // Vertex alpha is not stored: it must not move the MASK cutoff of the texture.
+    if (colorAcc && colorAcc->count == posAcc->count &&
+        (colorAcc->type == cgltf_type_vec3 || colorAcc->type == cgltf_type_vec4)) {
+        triMesh->geometry->add_attribute<Vec3>("Cd");
+        if (Vec3* colors = triMesh->geometry->get_attribute_data_mut<Vec3>("Cd")) {
+            if (colorAcc->type == cgltf_type_vec3) {
+                cgltf_accessor_unpack_floats(colorAcc, &colors[0].x, vCount * 3);
+            } else {
+                std::vector<float> rgba(vCount * 4, 1.0f);
+                cgltf_accessor_unpack_floats(colorAcc, rgba.data(), rgba.size());
+                for (size_t v = 0; v < vCount; ++v)
+                    colors[v] = Vec3(rgba[v * 4], rgba[v * 4 + 1], rgba[v * 4 + 2]);
+            }
+        }
     }
 
     const uint16_t materialId = prim.material ? materialIdFor(prim.material) : (uint16_t)0;

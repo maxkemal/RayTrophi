@@ -70,10 +70,9 @@ profile kopyalanmaz. Eksik ses paketi proje açılırken uyarı verir.
 RTP kaydı yalnızca yazılabilir yerel dosya ve dizinde çalışır. Android'de
 pakete gömülü veya salt okunur projeler için cihaz profilini kullanın.
 Açılıştan sonra diskte değişen projenin üzerine yazılmaz. Önce profil
-kaydedip projeyi yeniden açın. Sadece ana RTP belgesi yenilenir. Önceki
-ana dosyanın tek yedeği `<dosya>.rtp.atmosphere.bak` olur. BIN ve shared
-dosyaları aynı kalır. Yedeği geri yüklemek için Player ve Studio'da
-projeyi kapatıp aynı yan dosyalarla eşleştiğini kontrol edin.
+kaydedip projeyi yeniden açın. Geçici dosya başarıyla yazıldıktan sonra
+ana RTP belgesinin yerini alır. Kalıcı yedek oluşturulmaz. BIN ve shared
+dosyaları aynı kalır.
 
 Python ve IPC için örnek işlemler aşağıdadır. IPC'de `player.operator`
 metoduna aynı işlem adı ve `config` nesnesi verilir.
@@ -411,7 +410,7 @@ fog_density ve temperature_c anahtarlanabilir. Boş timeline durdurur.
 `python -B scripts/test/test_player_atmosphere_profiles.py --live` boşta
 olan Player'da geçici bir profil ile yükleme, geri alma, ad çakışması ve
 silme işlemlerini sınar. Projeye yazmaz. Test kopyasında panelden kayıt
-yaptıktan sonra aynı betiği `--check-backup proje.rtp` ile çalıştırın.
+yaptıktan sonra aynı betiği `--compare orijinal.rtp kopya.rtp` ile çalıştırın.
 Projeyi yeniden açıp saat, sis, fırtına ve ses düzeyini kontrol edin.
 
 `python -B scripts/test/test_player_atmosphere.py` kayıt ve metinleri kontrol eder.

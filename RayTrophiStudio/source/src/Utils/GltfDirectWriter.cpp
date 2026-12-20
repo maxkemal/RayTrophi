@@ -1240,11 +1240,15 @@ int GltfWriter::materialIndexFor(uint16_t materialId) {
         // scalar - a fully-textured cutout has opacity == 1.0 and would still
         // have exported as OPAQUE.
         //
-        // BLEND, not MASK: RayTrophi's opacity is a continuous value
-        // (MaterialProperty::evaluateOpacity) and the path tracer treats it that
-        // way, so a cutoff here would be a look change disguised as a format
-        // choice. A viewer that prefers MASK can threshold it.
-        if (alphaBakedIntoBaseColor || opacity < 1.0f) {
+        // BLEND for continuous opacity (MaterialProperty::evaluateOpacity): the path
+        // tracer treats it that way, so a cutoff would be a look change disguised as
+        // a format choice. A material authored as a cutout uses the engine's fixed 0.5
+        // threshold (surface_coverage.h) and goes out as MASK, or it would come back
+        // as a blended material.
+        if (alphaBakedIntoBaseColor && pMat && pMat->coverage.alphaCutout) {
+            m["alphaMode"] = "MASK";
+            m["alphaCutoff"] = 0.5f;
+        } else if (alphaBakedIntoBaseColor || opacity < 1.0f) {
             m["alphaMode"] = "BLEND";
         }
 
@@ -1460,6 +1464,12 @@ bool GltfWriter::buildFlatPrimitives(const FlatEntry& e, json& primitives, bool&
             const uint64_t off = plan_.add(std::move(up));
             const int view = addBufferView(off, e.vertexCount * sizeof(Vec2), kTargetArrayBuffer);
             attributes["TEXCOORD_0"] = addAccessor(view, kCompFloat, e.vertexCount, "VEC2");
+        }
+        // Linear vertex colour, as read by the importers.
+        if (const Vec3* Cd = g.get_attribute_data<Vec3>("Cd"); Cd && g.get_vertex_count() == e.vertexCount) {
+            const uint64_t off = plan_.addRaw(Cd, e.vertexCount * sizeof(Vec3));
+            const int view = addBufferView(off, e.vertexCount * sizeof(Vec3), kTargetArrayBuffer);
+            attributes["COLOR_0"] = addAccessor(view, kCompFloat, e.vertexCount, "VEC3");
         }
 
         const bool wantSkin = settings_.export_skinning && !g.skin_weights.empty() &&

@@ -2,6 +2,7 @@
 // (docs/dev/MESHLET_STREAMING_ROADMAP.md, Faz 2A + Faz 3A).
 
 #include "RtApiInternal.h"
+#include "ScatterPageControls.inl"
 
 #include "Core/ResidencyManager.h"
 #include "FoliageWindSystem.h"
@@ -25,6 +26,18 @@
 #include <unordered_set>
 #include <vector>
 #include "Api/RtApiViewport.h"
+
+// Player main thread, after loading and before rendering. The ordinary
+// streaming status call owns scene indexing for both IPC and Python.
+void Streaming::Pages::refreshSceneIndex() {
+    if (!controlState().supported || !config().enabled) return;
+    auto& manager = Streaming::ResidencyManager::instance();
+    const auto gen = g_scene_geometry_generation.load(std::memory_order_acquire);
+    if (manager.indexedGeneration() != (gen ? gen : 1ull)) {
+        rtapi::StreamingStatusInfo info{};
+        (void)rtapi::getStreamingStatus(info);
+    }
+}
 
 namespace rtapi {
 
@@ -177,6 +190,19 @@ Result buildMeshletStats(const std::string& object_name, MeshletStatsInfo& out) 
     out.source_triangles = dag.sourceTriangles;
     out.lod0_meshlets = dag.lod0Meshlets;
     out.lod1_meshlets = dag.lod1Meshlets;
+    for (std::size_t i = 0; i < dag.meshlets.size(); ++i) {
+        const auto& meshlet = dag.meshlets[i];
+        const auto level = meshlet.lodLevel;
+        if (out.meshlets_per_level.size() <= level) {
+            out.meshlets_per_level.resize(level + 1u);
+            out.triangles_per_level.resize(level + 1u);
+        }
+        ++out.meshlets_per_level[level];
+        out.triangles_per_level[level] += meshlet.triangleCount;
+        if (meshlet.groupAnchor == i && meshlet.parentError < 1.0e20f) {
+            ++out.lod_regions;
+        }
+    }
     out.total_meshlets = static_cast<std::uint32_t>(dag.meshlets.size());
     out.cache_hit = cacheHit;
     out.cache_dir = MeshletCache::cacheDirectory();
@@ -185,8 +211,8 @@ Result buildMeshletStats(const std::string& object_name, MeshletStatsInfo& out) 
 
 Result setRasterGpuWind(bool enabled) {
     FoliageWindSystem::setRasterGpuWindEnabled(enabled);
-    SCENE_LOG_INFO(std::string("[Viewport] GPU compute foliage wind ") +
-                   (enabled ? "ACIK." : "KAPALI (CPU wind)."));
+    SCENE_LOG_INFO(enabled ? "[Viewport] GPU foliage wind enabled."
+                           : "[Viewport] Raster wind disabled. Foliage remains static.");
     return Result::success();
 }
 
@@ -223,6 +249,8 @@ MegaBufferStatsInfo toApiStats(const Backend::MegaBufferStats& s) {
     out.visible_meshlets = s.visible_meshlets;
     out.lod0_drawn = s.lod0_drawn;
     out.lod1_drawn = s.lod1_drawn;
+    const auto firstTwo = s.lod0_drawn + s.lod1_drawn;
+    out.lod2_plus_drawn = s.visible_meshlets > firstTwo ? s.visible_meshlets - firstTwo : 0u;
     out.lod_skipped = s.lod_skipped;
     out.frustum_culled = s.frustum_culled;
     out.cone_culled = s.cone_culled;
@@ -522,6 +550,8 @@ VisBufferStatsInfo toApiVisStats(const Backend::VisBufferStats& s) {
     out.pixels_shaded = s.pixels_shaded;
     out.lod0_pixels   = s.lod0_pixels;
     out.lod1_pixels   = s.lod1_pixels;
+    const auto firstTwo = s.lod0_pixels + s.lod1_pixels;
+    out.lod2_plus_pixels = s.pixels_shaded > firstTwo ? s.pixels_shaded - firstTwo : 0u;
     out.coverage_pct  = s.coverage_pct;
     return out;
 }

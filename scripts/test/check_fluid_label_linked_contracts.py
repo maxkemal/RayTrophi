@@ -87,9 +87,9 @@ def check_source_contracts():
     for stage, bindings, bit in [('clear', 2, 1), ('scatter', 5, 2), ('classify', 6, 4)]:
         name = 'sim_fluid_label_link_' + stage
         assert 'cmd.kernel = "' + name + '";' in host
-        entry = next(line for line in backend.splitlines() if f'"{name}"' in line)
-        assert ''.join(entry.split()) == (
-            '{"' + name + '","' + name + '.spv",' + str(bindings) + ',80},')
+        # Registry initializers can span lines. Check the complete ABI row.
+        entry = '{"' + name + '","' + name + '.spv",' + str(bindings) + ',80},'
+        assert entry in ''.join(backend.split())
         assert f'#define LABEL_LINK_{stage.upper()}' in read('shaders/' + name + '.comp')
         assert ('stats[4] = 1u' if bit == 1 else f'atomicOr(stats[4], {bit}u)') in shader
     assert 'next_index[id] = previous;' in shader
@@ -98,6 +98,10 @@ def check_source_contracts():
     assert 'pc.bin_min_cap.w' not in shader
     assert shader.count('pc.padding.x != LINKED_LABEL_ABI') == 3
     assert '(flags[id] & ~pc.label_mask)' in shader
+    assert 'atomicAdd(stats[2], 1u)' in shader
+    assert 'if (gpu_stats[2] != 0u)' in host
+    assert 'grain.published_ids != p.particle_id' in host
+    assert 'std::memcmp(grain.published_positions.data(), p.position.data()' in host
     # Actual measured 100k fixture: 1.5x grow policy on next/count/flag scratch.
     old_items = 1322093184
     next_bytes = 100000 * 4 * 3 // 2

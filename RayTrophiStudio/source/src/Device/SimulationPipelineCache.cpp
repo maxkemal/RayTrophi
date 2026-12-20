@@ -147,7 +147,8 @@ SimulationPipelineCache::~SimulationPipelineCache() {
 bool SimulationPipelineCache::open(VkDevice device,
                                    VkPhysicalDevice physical_device,
                                    uint64_t shader_stamp,
-                                   const char* cache_prefix) {
+                                   const char* cache_prefix,
+                                   uint64_t compatible_seed_limit) {
     close();
     m_device = device;
     m_stamp = shader_stamp;
@@ -189,7 +190,13 @@ bool SimulationPipelineCache::open(VkDevice device,
                 }
             }
             std::error_code ec;
-            if (saved_stamp == shader_stamp && shader_stamp != 0) {
+            // Vulkan keys each pipeline by its actual shader modules and state.
+            // Reuse unaffected entries across unrelated shader edits, bounding
+            // stale growth by starting fresh after the seed limit is reached.
+            const bool same = saved_stamp == shader_stamp && shader_stamp != 0;
+            const bool compatible = !same && compatible_seed_limit && saved_stamp &&
+                shader_stamp && fs::file_size(file, ec) <= compatible_seed_limit && !ec;
+            if (same || compatible) {
                 std::ifstream in(file, std::ios::binary);
                 if (in) {
                     blob.assign(std::istreambuf_iterator<char>(in),

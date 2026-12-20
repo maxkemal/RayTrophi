@@ -2,8 +2,12 @@
 #define WEATHER_SHELTER_GLSL
 // A dedicated data material shares the existing linear texture path on Vulkan
 // and Android. No extra descriptor, shadow pass or per-frame height upload.
+#ifdef WEATHER_SHELTER_PREVIEW
+bool weatherSkyExposed(vec3 position) {
+#else
 bool weatherReachesSurface(vec3 position) {
     if (!weatherSurfaceActive()) return false;
+#endif
 #ifdef WEATHER_SHELTER_PREVIEW
     int slot = int(WEATHER_DATA.flags.y) - 1;
     if (slot < 0) return true;
@@ -34,4 +38,9 @@ bool weatherReachesSurface(vec3 position) {
     uint code = bytes.r + 256u * bytes.g;
     return code == 0u || position.y + 0.065 >= float(code) / 128.0 - 128.0;
 }
+#ifdef WEATHER_SHELTER_PREVIEW
+bool weatherReachesSurface(vec3 position) {
+    return weatherSurfaceActive() && weatherSkyExposed(position);
+}
+#endif
 #endif

@@ -55,7 +55,7 @@ void setMaterialPreviewTransmissionPipeline(
 void VulkanBackendAdapter::createMaterialPreviewCoveredPipeline(
     const VkGraphicsPipelineCreateInfo& base, const std::string& shaderDir) {
     if (!m_device || base.stageCount != 2 || !base.pDepthStencilState) return;
-    const auto path = std::filesystem::path(shaderDir) / "material_preview_covered.spv";
+    const auto path = std::filesystem::path(shaderDir) / Backend::MaterialTextureBinding::shaderName(*m_device, "material_preview_covered.spv");
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     if (!file) { SCENE_LOG_WARN("[Coverage] material_preview_covered.spv missing; using regular material shading."); return; }
     const auto length = file.tellg();
@@ -108,7 +108,7 @@ void VulkanBackendAdapter::destroyMaterialPreviewCoveredPipeline() {
 //   buffer, short cache) the bit stays on.
 void VulkanViewportBackend::fillMaterialPreviewSpec(uint32_t mask, MaterialPreviewSpecStorage& out,
                                                     uint32_t texPages) {
-    const uint32_t clampedPages = (std::max)(1u, (std::min)(texPages, Backend::MaterialTextureBinding::kPageCount));
+    const uint32_t clampedPages = (std::max)(1u, (std::min)(texPages, Backend::MaterialTextureBinding::kWidePages));
     const uint32_t boolBits[10] = {
         kMpSpecTerrain, kMpSpecGraph, kMpSpecWeather, kMpSpecGlass,
         kMpSpecExtLobes, kMpSpecAltLighting, kMpSpecFallbackSky, kMpSpecRayFusionGi,
@@ -125,7 +125,7 @@ void VulkanViewportBackend::fillMaterialPreviewSpec(uint32_t mask, MaterialPrevi
         out.entries[i].offset = static_cast<uint32_t>(i * sizeof(uint32_t));
         out.entries[i].size = sizeof(uint32_t);
     }
-    // constant_id = 10: RT_SPEC_TEX_PAGES (uint, 1..32)
+    // constant_id = 10: RT_SPEC_TEX_PAGES (uint, 1..device page budget)
     out.values[10] = clampedPages;
     out.entries[10].constantID = 10u;
     out.entries[10].offset = static_cast<uint32_t>(10u * sizeof(uint32_t));
@@ -153,14 +153,20 @@ void VulkanViewportBackend::fillMaterialPreviewSpec(uint32_t mask, MaterialPrevi
 }
 
 uint32_t VulkanViewportBackend::materialPreviewActiveTexPages() const {
+    // Runtime paint and impacts can append pages during play. The wide PC layout
+    // already binds every slot, so compile its full range once at startup.
+    if (m_interactiveViewport.materialPreviewTextureArrayLen ==
+        Backend::MaterialTextureBinding::kWidePages) {
+        return Backend::MaterialTextureBinding::kWidePages;
+    }
     if (m_externalMaterialBuffer != VK_NULL_HANDLE) {
-        return Backend::MaterialTextureBinding::kPageCount;
+        return m_interactiveViewport.materialPreviewTextureArrayLen;
     }
     if (!m_textureStorage) {
         return 1u;
     }
     const uint32_t pages = static_cast<uint32_t>(m_textureStorage->pages().size());
-    return (std::max)(1u, (std::min)(pages, Backend::MaterialTextureBinding::kPageCount));
+    return (std::max)(1u, (std::min)(pages, m_interactiveViewport.materialPreviewTextureArrayLen));
 }
 
 uint32_t VulkanViewportBackend::materialPreviewSceneFeatureMask() const {
@@ -312,6 +318,33 @@ uint32_t VulkanViewportBackend::materialPreviewSceneFeatureMask() const {
 }
 
 struct VulkanViewportBackend::MaterialPreviewSpecRecipe {
+    // One inactive pair covers dry / wet toggles. Its lifetime is scoped to
+    // this device, shader recipe, pipeline layout and render pass.
+    struct Variant {
+        uint32_t mask = 0;
+        uint32_t pages = 0;
+        uint64_t profile = 0;
+        VkPipeline opaque = VK_NULL_HANDLE;
+        VkPipeline covered = VK_NULL_HANDLE;
+    };
+    VkDevice device = VK_NULL_HANDLE;
+    uint64_t activeProfile = 0;
+    Variant parked;
+
+    void discardParked() {
+        if (parked.covered) {
+            vkDestroyPipeline(device, parked.covered, nullptr);
+        }
+        if (parked.opaque) {
+            vkDestroyPipeline(device, parked.opaque, nullptr);
+        }
+        parked = {};
+    }
+
+    ~MaterialPreviewSpecRecipe() {
+        discardParked();
+    }
+
     std::string shaderDir;
     VkPipeline pipeline = VK_NULL_HANDLE;   // the main pipeline this recipe built/captured
     VkPipelineVertexInputStateCreateInfo vertexInput{};
@@ -352,7 +385,7 @@ void VulkanViewportBackend::captureMaterialPreviewSpecRecipe(
     uint32_t texPages) {
     m_mpSpecRecipe.reset();
     m_mpSpecMask = mask;
-    m_mpSpecTexPages = (std::max)(1u, (std::min)(texPages, Backend::MaterialTextureBinding::kPageCount));
+    m_mpSpecTexPages = (std::max)(1u, (std::min)(texPages, m_interactiveViewport.materialPreviewTextureArrayLen));
     m_mpSpecShrinkFrames = 0;
     // Deep copy of the state blocks the material pipeline is built from. Any
     // extension chain or pointer this copy does not own disables the rebuild
@@ -376,6 +409,8 @@ void VulkanViewportBackend::captureMaterialPreviewSpecRecipe(
         return;
     }
     auto recipe = std::make_shared<MaterialPreviewSpecRecipe>();
+    recipe->device = m_device->getDevice();
+    recipe->activeProfile = MaterialPreviewProfile::currentKey();
     recipe->shaderDir = shaderDir;
     recipe->pipeline = m_interactiveViewport.materialPreviewPipeline;
     recipe->vertexInput = *base.pVertexInputState;
@@ -398,6 +433,7 @@ void VulkanViewportBackend::captureMaterialPreviewSpecRecipe(
         base.pDynamicState->pDynamicStates + base.pDynamicState->dynamicStateCount);
     recipe->info = base;
     recipe->link();
+    MaterialPreviewProfile::markApplied(recipe->activeProfile);
     m_mpSpecRecipe = std::move(recipe);
     m_mpSpecFailed = false;
     SCENE_LOG_INFO("[MaterialSpec] material pipeline built with terrain=" +
@@ -470,7 +506,7 @@ void VulkanViewportBackend::serviceMaterialPreviewFeatureSpec() {
         next = m_mpSpecMask | want;
         nextPages = (std::max)(m_mpSpecTexPages, wantPages);
         m_mpSpecShrinkFrames = 0;
-    } else if (profileKey != MaterialPreviewProfile::appliedKey()) {
+    } else if (profileKey != m_mpSpecRecipe->activeProfile) {
         // Measurement profile changed (viewport.set_shading_profile): rebuild
         // now with the scene mask unchanged, no settle delay.
         m_mpSpecShrinkFrames = 0;
@@ -495,13 +531,44 @@ void VulkanViewportBackend::serviceMaterialPreviewFeatureSpec() {
 
     const auto started = std::chrono::steady_clock::now();
     MaterialPreviewSpecRecipe& recipe = *m_mpSpecRecipe;
+    auto activate = [&](VkPipeline opaque, VkPipeline covered) {
+        drainInteractiveViewportInFlight("material_variant");
+        destroyMaterialPreviewGlassPipelines();
+        if (m_rayFusionSpheres) {
+            m_rayFusionSpheres->invalidateHdrPipeline(recipe.device);
+        }
+        recipe.parked = {m_mpSpecMask, m_mpSpecTexPages, recipe.activeProfile,
+                         iv.materialPreviewPipeline, iv.materialPreviewCoveredPipeline};
+        iv.materialPreviewPipeline = opaque;
+        iv.materialPreviewCoveredPipeline = covered;
+        recipe.pipeline = opaque;
+        recipe.activeProfile = profileKey;
+    };
+    const auto& parked = recipe.parked;
+    if (parked.opaque && parked.mask == next && parked.pages == nextPages &&
+        parked.profile == profileKey) {
+        activate(parked.opaque, parked.covered);
+        m_mpSpecMask = next;
+        m_mpSpecTexPages = nextPages;
+        MaterialPreviewProfile::markApplied(profileKey);
+        ensureMaterialPreviewGlassPipelines();
+        iv.dirty = true;
+        m_currentSamples = 0;
+        const double ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - started).count();
+        rtperf::recordFast("viewport.material_spec.cache_hit", ms);
+        rtperf::recordFast("viewport.material_spec.mask." + specMaskName(next), 0.0);
+        SCENE_LOG_INFO("[MaterialSpec] cache hit " + specMaskName(next) +
+                       " in " + std::to_string(ms) + " ms");
+        return;
+    }
     const std::filesystem::path dir(recipe.shaderDir);
     std::vector<uint32_t> vertWords, fragWords;
     VkDevice device = m_device->getDevice();
     const char* vertexShader = recipe.bindings.size() == 7
         ? "material_preview_skinned_motion.spv" : "material_preview.spv";
     if (!readSpirv(dir / vertexShader, vertWords) ||
-        !readSpirv(dir / "material_preview_frag.spv", fragWords)) {
+        !readSpirv(dir / Backend::MaterialTextureBinding::shaderName(*m_device, "material_preview_frag.spv"), fragWords)) {
         m_mpSpecFailed = true;
         SCENE_LOG_ERROR("[MaterialSpec] material_preview SPIR-V unreadable; cannot rebuild for " +
                         specMaskName(next) + ". Material shading may miss a feature.");
@@ -543,16 +610,9 @@ void VulkanViewportBackend::serviceMaterialPreviewFeatureSpec() {
             device, Backend::currentViewportPipelineCache(device), 1, &info, nullptr, &out);
         if (result == VK_SUCCESS) {
             Backend::markViewportPipelineCacheDirty(device);
-            // The in-flight frames still read the old pipelines.
-            drainInteractiveViewportInFlight();
-            if (iv.materialPreviewPipeline) vkDestroyPipeline(device, iv.materialPreviewPipeline, nullptr);
-            destroyMaterialPreviewCoveredPipeline();
-            destroyMaterialPreviewGlassPipelines();
-            if (m_rayFusionSpheres) {
-                m_rayFusionSpheres->invalidateHdrPipeline(device);
-            }
-            iv.materialPreviewPipeline = out;
-            recipe.pipeline = out;
+            // Inactive handles were drained on the preceding switch.
+            recipe.discardParked();
+            activate(out, VK_NULL_HANDLE);
             // Copies stages[1] (and with it the specialization) into the
             // EQUAL / early-tests variant.
             createMaterialPreviewCoveredPipeline(info, recipe.shaderDir);
@@ -563,12 +623,12 @@ void VulkanViewportBackend::serviceMaterialPreviewFeatureSpec() {
 
     VkPipeline pipeline = VK_NULL_HANDLE;
     VkResult result = (vert && frag) ? build(next, nextPages, pipeline) : VK_ERROR_INITIALIZATION_FAILED;
-    if (result != VK_SUCCESS && (next != kMpSpecAll || nextPages != Backend::MaterialTextureBinding::kPageCount) &&
+    if (result != VK_SUCCESS && (next != kMpSpecAll || nextPages != m_interactiveViewport.materialPreviewTextureArrayLen) &&
         vert && frag) {
         // The full shader is what the session ran before O3; prefer it over a
         // pipeline that lacks a reachable branch.
         next = kMpSpecAll;
-        nextPages = Backend::MaterialTextureBinding::kPageCount;
+        nextPages = m_interactiveViewport.materialPreviewTextureArrayLen;
         result = build(next, nextPages, pipeline);
     }
     if (vert) vkDestroyShaderModule(device, vert, nullptr);
@@ -657,7 +717,7 @@ void VulkanViewportBackend::ensureMaterialPreviewGlassPipelines() {
     const char* vertexShader = recipe.bindings.size() == 7
         ? "material_preview_skinned_motion.spv" : "material_preview.spv";
     if (!readSpirv(dir / vertexShader, vertWords) ||
-        !readSpirv(dir / "material_preview_frag.spv", fragWords)) {
+        !readSpirv(dir / Backend::MaterialTextureBinding::shaderName(*m_device, "material_preview_frag.spv"), fragWords)) {
         return;
     }
     auto makeModule = [&](const std::vector<uint32_t>& words) {

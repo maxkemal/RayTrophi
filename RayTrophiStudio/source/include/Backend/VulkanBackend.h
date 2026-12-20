@@ -716,7 +716,8 @@ public:
     uint32_t createTriangleBLAS_Device(const BufferHandle& vertices, uint32_t vertexCount,
                                        uint32_t vertexStride, const BufferHandle& indices,
                                        uint32_t indexCount, uint64_t* outAsBytes,
-                                       bool allowUpdate = false);
+                                       bool allowUpdate = false,
+                                       uint64_t buildBudget = UINT64_MAX);
     // Records a refit of a BLAS created with allowUpdate over vertex data the
     // DEVICE has already rewritten -- no CPU upload, unlike updateBLAS(), which
     // takes CPU pointers and would push a base pose over the skinned result.
@@ -1069,7 +1070,7 @@ public:
     /**
      * @brief End recording and submit commands  
      */
-    void endSingleTimeCommands(VkCommandBuffer cmdBuf);
+    bool endSingleTimeCommands(VkCommandBuffer cmdBuf);
 
     /**
      * @brief Submit without waiting. The command buffer and its fence are
@@ -1193,6 +1194,7 @@ public:
     VkInstance getInstance() const { return m_instance; }
     VkQueue getComputeQueue() const { return m_computeQueue; }
     uint32_t getComputeQueueFamily() const { return m_computeQueueFamily; }
+    uint32_t shadowTransferFamily() const { return m_shadowTransferFamily; }
     bool supportsGraphicsQueue() const { return m_queueSupportsGraphics; }
 
     // ★★★ THE SIMULATION COMPUTE CONTEXT IS A SINGLE GLOBAL, AND THIS PROCESS
@@ -1299,7 +1301,9 @@ public:
         uint64_t bytes = 0;
         VramCategory category = VramCategory::Other;
         bool deviceLocal = false;
+        bool hostVisible = false;
     };
+    bool canMapBufferMemory(VkDeviceMemory memory) const;
     mutable std::mutex m_vramTrackMutex;
     std::unordered_map<VkDeviceMemory, TrackedAllocation> m_vramTracked;
     // BLAS compaction. A build that asks for compaction records a
@@ -1734,6 +1738,7 @@ private:
 
     VkQueue m_computeQueue = VK_NULL_HANDLE;
     uint32_t m_computeQueueFamily = 0;
+    uint32_t m_shadowTransferFamily = UINT32_MAX;
     bool m_queueSupportsGraphics = false;
     // Latched at device creation so the context can be re-published later, when
     // this device has to adopt an orphaned simulation context. These say what
@@ -1937,6 +1942,7 @@ class MaterialPreviewTransmissionResources;
 class MaterialPreviewIblResources;
 class MaterialPreviewProbeResources;
 class RayFusionSceneASResources;
+struct ShadowGroupPlan;
 class RayFusionProbeTraceResources;
 class MaterialPreviewRtShadowResources;
 class ScreenGiResources;
@@ -3636,6 +3642,7 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         AABB shadowSkinLocalBounds;
         bool shadowSkinBoundsValid = false;
         uint64_t shadowGeometryRevision = 0;
+        std::shared_ptr<const ShadowGroupPlan> shadowGroups;
         bool shadowSkinWorldBounds(const Matrix4x4& transform, AABB& out) const;
         VulkanRT::BufferHandle normalBuffer;   // float3 normals  (GPU_ONLY)
         VulkanRT::BufferHandle uvBuffer;       // float2 UVs (GPU_ONLY) — for MaterialPreview
@@ -3672,8 +3679,14 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         //   UV patching and the CPU cull path all skip it on that flag).
         //   scatterLodLevel says which one: 1, 2 = thinned, 3 = proxy card.
         std::array<std::string, 2> lodMeshKeys;
+        Backend::ScatterCutData scatterCut; // optional prototype, never per instance
         std::string scatterLodOwnerKey;
         uint8_t scatterLodLevel = 0;
+        // A fresh generation even if Vulkan recycles the same addresses.
+        uint64_t shadowLodGeneration = 0;
+        uint64_t shadowOwnerRevision = 0;
+        uint32_t shadowRigidMaterial = UINT32_MAX;
+        std::array<float, 40> scatterBands{}; // 8 local spheres + branch displacement
         // Owner side: InstanceGroup id, for the group's ScatterLod settings.
         int scatterGroupId = -1;
         std::vector<uint32_t> instanceIndices;  // indices into m_rasterInstances
@@ -3829,7 +3842,10 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
     bool m_rtShadowHasMaterialPrograms = false;
     void updateRtShadowMaterialPrograms(const std::vector<uint32_t>& words);
     bool ensureRtShadowResources(uint32_t width, uint32_t height);
-    bool prepareRtShadowFrame(VkCommandBuffer cmd, uint32_t width, uint32_t height, bool eligible);
+    bool collectRtShadowTables();
+    void prefetchRtShadowTables();
+    bool prepareRtShadowFrame(VkCommandBuffer cmd, uint32_t width, uint32_t height,
+                              uint32_t frameSlot, bool eligible);
     void resumeRtShadowShading(VkCommandBuffer cmd, const Matrix4x4& viewProj,
                                const VkRenderPassBeginInfo& original);
     void destroyRtShadowResources();
@@ -4333,6 +4349,7 @@ private:
     uint32_t m_rasterHiZPrevW = 0;
     uint32_t m_rasterHiZPrevH = 0;
     std::unique_ptr<MeshletMegaBuffer> m_meshletMegaBuffer;
+    mutable std::recursive_mutex m_meshletPageMutex;
     std::unique_ptr<MeshletVisibilityBuffer> m_meshletVisBuffer;
     float m_rasterPrevWindTime = 0.0f;
     uint32_t m_rasterCullDrawSlotCount = 0;

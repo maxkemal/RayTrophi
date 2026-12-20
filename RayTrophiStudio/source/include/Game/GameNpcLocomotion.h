@@ -115,6 +115,9 @@ bool fastForwardSleepingNpc(const SceneData& scene,
 // - Full: Jolt capsule sweep -> meaningful tangent slide -> +-30/60/90 deg whiskers
 //   with short detour commitment to prevent oscillation.
 // - Reduced: coarse NavGrid surface proxy (no per-tick Jolt capsule casts).
+bool recoverNpcStart(SceneData& scene, const std::string& id, const std::string& character,
+                     float radius, float height, Vec3& feet);
+
 NpcMoveResult moveNpcWithAvoidance(SceneData& scene,
                                    const std::string& entity_id,
                                    const std::string& character_id,
@@ -169,6 +172,8 @@ bool shouldUpdateNpcAnimation(const std::string& entity_id, double current_time_
 // Per-entity diagnostic JSON included under `agents[id].locomotion` in npcStatusJson.
 nlohmann::json npcLocomotionStatusJson(const std::string& entity_id);
 
+void recordNpcFootContact(const std::string& entity_id, const Vec3& feet,
+                          float direction_x, float direction_z);
 void resetNpcLocomotionRuntime();
 
 } // namespace Game

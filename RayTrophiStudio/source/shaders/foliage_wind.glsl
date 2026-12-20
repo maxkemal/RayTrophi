@@ -135,6 +135,65 @@ vec3 rtLoadVec3(uint w) {
                 uintBitsToFloat(hwStatic[w + 2u]));
 }
 
+// The cull pass writes the same hierarchical source and LOD to both
+// streams. Share the dependent table reads, never the spring samples.
+struct WindRecord {
+    vec3 base, up, pivot, axis;
+    float height;
+    uint weights, branch;
+    vec4 current, previous, loads, directions;
+    vec2 scales;
+};
+bool loadWindRecord(uint vertexIndex, float packedWind, vec2 lookup, out WindRecord r) {
+    uint payload;
+    if (!unpackHierWind(packedWind, payload)) return false;
+    uint plant, rec;
+    if (lookup.x < 0.0 && lookup.y < 0.0) {
+        // raster_cull already resolved this exact source and LOD.
+        plant = uint(-lookup.x) - 1u;
+        rec = uint(-lookup.y) - 1u;
+    } else {
+        // Direct atlas draws, hidden flags and large tables use the original lookup.
+        uint src = payload >> 2u;
+        if (src >= hwStatic[3]) return false;
+        uint se = hwStatic[2] + src * 2u;
+        plant = hwStatic[se];
+        uint mesh = hwStatic[se + 1u];
+        if (plant >= hwStatic[0] || mesh >= hwStatic[5]) return false;
+        rec = hwStatic[hwStatic[4] + mesh * 4u + (payload & 3u)];
+        if (rec == RT_HWIND_NONE) return false;
+    }
+
+    uint vcount = hwStatic[rec];
+    uint bcount = hwStatic[rec + 1u];
+    r.base = rtLoadVec3(rec + 2u);
+    r.up = rtLoadVec3(rec + 5u);
+    r.height = max(uintBitsToFloat(hwStatic[rec + 8u]), 1e-4);
+
+    uint ps = plant * RT_HWIND_STATE_VEC4;
+    r.current = hwState[ps];
+    r.previous = hwState[ps + 1u];
+    r.loads = hwState[ps + 2u];
+    r.directions = hwState[ps + 3u];
+    r.scales = hwState[ps + 4u].zw;
+    r.weights = 0u;
+    // Packed phase, order and flex occupy only the low 18 bits.
+    r.branch = RT_HWIND_NONE;
+    r.pivot = r.axis = vec3(0.0);
+    if (vertexIndex < vcount) {
+        uint w = hwStatic[rec + RT_HWIND_HEADER_WORDS + bcount * RT_HWIND_BRANCH_WORDS + vertexIndex];
+        uint bi = (w >> 2u) & 4095u;
+        if (bi < bcount) {
+            uint bw = rec + RT_HWIND_HEADER_WORDS + bi * RT_HWIND_BRANCH_WORDS;
+            r.weights = w;
+            r.pivot = rtLoadVec3(bw);
+            r.axis = rtLoadVec3(bw + 4u);
+            r.branch = hwStatic[bw + 7u];
+        }
+    }
+    return true;
+}
+
 // Hierarchical deformation in the DRAWN mesh's vertex space.
 //   M   : the instance's linear part (vertex-local -> world), current or previous
 //   prev: evaluate the previous frame's state (motion vectors)
@@ -143,39 +202,19 @@ vec3 rtLoadVec3(uint w) {
 // ★ The position path must stay identical in every caller (main pass, depth
 //   prepass, shadow): gl_Position is invariant and the prepass depth must match
 //   bit for bit. The normal is a separate output a caller may ignore.
-vec3 applyFoliageHier(vec3 pos, uint vertexIndex, mat3 M, float packedWind, bool prev,
+vec3 evalWindRecord(vec3 pos, WindRecord r, mat3 M, bool prev,
                       inout vec3 nrm) {
-    uint payload;
-    if (!unpackHierWind(packedWind, payload)) return pos;
-    uint src = payload >> 2u;
-    uint level = payload & 3u;
-    if (src >= hwStatic[3]) return pos;
-    uint se = hwStatic[2] + src * 2u;
-    uint plant = hwStatic[se];
-    uint mesh = hwStatic[se + 1u];
-    if (plant >= hwStatic[0] || mesh >= hwStatic[5]) return pos;
-    uint rec = hwStatic[hwStatic[4] + mesh * 4u + level];
-    if (rec == RT_HWIND_NONE) return pos;
-
-    uint vcount = hwStatic[rec];
-    uint bcount = hwStatic[rec + 1u];
-    vec3 base = rtLoadVec3(rec + 2u);
-    vec3 up = rtLoadVec3(rec + 5u);
-    float H = max(uintBitsToFloat(hwStatic[rec + 8u]), 1e-4);
-
-    uint ps = plant * RT_HWIND_STATE_VEC4;
-    vec4 A = hwState[ps];
-    vec4 B = hwState[ps + 1u];
-    vec4 C = hwState[ps + 2u];
-    vec4 D = hwState[ps + 3u];
-    vec4 E = hwState[ps + 4u];
-    vec2 theta = prev ? B.xy : A.xy;
-    vec2 omega = prev ? B.zw : A.zw;
-    float load = prev ? C.y : C.x;
-    float phase = prev ? C.w : C.z;
-    vec2 fdir = prev ? D.zw : D.xy;
-    float branchScale = E.z;
-    float leafScale = E.w;
+    vec3 base = r.base;
+    vec3 up = r.up;
+    float H = r.height;
+    vec4 state = prev ? r.previous : r.current;
+    vec2 theta = state.xy;
+    vec2 omega = state.zw;
+    float load = prev ? r.loads.y : r.loads.x;
+    float phase = prev ? r.loads.w : r.loads.z;
+    vec2 fdir = prev ? r.directions.zw : r.directions.xy;
+    float branchScale = r.scales.x;
+    float leafScale = r.scales.y;
 
     // World (horizontal) vectors -> vertex space. For a similarity transform
     // M^-1 = M^T / s^2: the transpose gives the direction, angles are kept.
@@ -200,58 +239,54 @@ vec3 applyFoliageHier(vec3 pos, uint vertexIndex, mat3 M, float packedWind, bool
     vec3 p = pos;
     float hRest = dot(pos - base, up);
 
-    if (vertexIndex < vcount) {
-        uint w = hwStatic[rec + RT_HWIND_HEADER_WORDS + bcount * RT_HWIND_BRANCH_WORDS + vertexIndex];
+    if (r.branch != RT_HWIND_NONE) {
+        uint w = r.weights;
         uint lvl = w & 3u;
-        uint bi = (w >> 2u) & 4095u;
         float t = float((w >> 14u) & 63u) * (1.0 / 63.0);
         float leafW = float((w >> 20u) & 63u) * (1.0 / 63.0);
         float lph = float((w >> 26u) & 63u) * (6.28318530718 / 64.0);
-        if (bi < bcount) {
-            uint bw = rec + RT_HWIND_HEADER_WORDS + bi * RT_HWIND_BRANCH_WORDS;
-            vec3 pivot = rtLoadVec3(bw);
-            vec3 axis = rtLoadVec3(bw + 4u);
-            uint pk = hwStatic[bw + 7u];
-            float bph = float(pk & 255u) * (6.28318530718 / 256.0);
-            // k 1 = trunk-scale branch, 2 = small branch: a bit quicker, never
-            // a full octave (that read as flicker).
-            // ★ Every multiple of `phase` here must be a multiple of 0.05 --
-            //   the phase wraps at RT_HWIND_PHASE_PERIOD = 20 x 2pi.
-            float k = ((pk >> 8u) & 3u) >= 2u ? 1.45 : 1.0;
-            float flex = float((pk >> 10u) & 255u) * (2.0 / 255.0);
+        vec3 pivot = r.pivot;
+        vec3 axis = r.axis;
+        uint pk = r.branch;
+        float bph = float(pk & 255u) * (6.28318530718 / 256.0);
+        // k 1 = trunk-scale branch, 2 = small branch: a bit quicker, never
+        // a full octave (that read as flicker).
+        // ★ Every multiple of `phase` here must be a multiple of 0.05 --
+        //   the phase wraps at RT_HWIND_PHASE_PERIOD = 20 x 2pi.
+        float k = ((pk >> 8u) & 3u) >= 2u ? 1.45 : 1.0;
+        float flex = float((pk >> 10u) & 255u) * (2.0 / 255.0);
 
-            // Leaf flutter about the stem: per-leaf direction and phase.
-            if (lvl == 2u && leafW > 0.0) {
-                float f = 0.6 * sin(phase * 2.5 + lph) + 0.4 * sin(phase * 4.1 + lph * 2.0);
-                vec3 flr = W * 0.4 + side * cos(lph * 3.0) + up * (0.6 * sin(lph * 5.0));
-                float fll = length(flr);
-                vec3 fl = fll > 1e-5 ? flr / fll : side;
-                // Leaf-sized amplitude (a few cm), not plant-height sized.
-                float leafAmp = clamp(0.004 * H, 0.004, 0.04);
-                p += fl * (f * leafAmp * sqrt(max(load, 0.0)) * leafW * leafScale);
-            }
+        // Leaf flutter about the stem: per-leaf direction and phase.
+        if (lvl == 2u && leafW > 0.0) {
+            float f = 0.6 * sin(phase * 2.5 + lph) + 0.4 * sin(phase * 4.1 + lph * 2.0);
+            vec3 flr = W * 0.4 + side * cos(lph * 3.0) + up * (0.6 * sin(lph * 5.0));
+            float fll = length(flr);
+            vec3 fl = fll > 1e-5 ? flr / fll : side;
+            // Leaf-sized amplitude (a few cm), not plant-height sized.
+            float leafAmp = clamp(0.004 * H, 0.004, 0.04);
+            p += fl * (f * leafAmp * sqrt(max(load, 0.0)) * leafW * leafScale);
+        }
 
-            // Branch: bend toward the wind's component across the branch,
-            // trail the trunk's angular velocity (inertia), bob vertically.
-            float osc = 0.55 + 0.45 * sin(phase * k + bph);
-            vec3 bend = (W - axis * dot(W, axis)) * (load * 0.10 * flex * osc);
-            vec3 Ob = O - axis * dot(O, axis);
-            float obLen = length(Ob);
-            if (obLen > 0.5) Ob *= 0.5 / obLen;
-            bend -= Ob * 0.06;
-            bend += (up - axis * dot(up, axis)) *
-                    (0.04 * load * flex * sin(phase * (k + 0.5) + bph * 1.7));
-            bend *= branchScale;
-            float bl = length(bend);
-            if (bl > 1e-6) {
-                vec3 rax = cross(axis, bend / bl);
-                float raxLen = length(rax);
-                if (raxLen > 1e-6) {
-                    rax /= raxLen;
-                    float ang = min(bl, 0.30) * (0.3 + 0.7 * t);
-                    p = pivot + rtRotate(p - pivot, rax, ang);
-                    nrm = rtRotate(nrm, rax, ang);
-                }
+        // Branch: bend toward the wind's component across the branch,
+        // trail the trunk's angular velocity (inertia), bob vertically.
+        float osc = 0.55 + 0.45 * sin(phase * k + bph);
+        vec3 bend = (W - axis * dot(W, axis)) * (load * 0.10 * flex * osc);
+        vec3 Ob = O - axis * dot(O, axis);
+        float obLen = length(Ob);
+        if (obLen > 0.5) Ob *= 0.5 / obLen;
+        bend -= Ob * 0.06;
+        bend += (up - axis * dot(up, axis)) *
+                (0.04 * load * flex * sin(phase * (k + 0.5) + bph * 1.7));
+        bend *= branchScale;
+        float bl = length(bend);
+        if (bl > 1e-6) {
+            vec3 rax = cross(axis, bend / bl);
+            float raxLen = length(rax);
+            if (raxLen > 1e-6) {
+                rax /= raxLen;
+                float ang = min(bl, 0.30) * (0.3 + 0.7 * t);
+                p = pivot + rtRotate(p - pivot, rax, ang);
+                nrm = rtRotate(nrm, rax, ang);
             }
         }
     }
@@ -267,6 +302,13 @@ vec3 applyFoliageHier(vec3 pos, uint vertexIndex, mat3 M, float packedWind, bool
         nrm = rtRotate(nrm, rax, ang);
     }
     return p;
+}
+
+vec3 applyFoliageHier(vec3 pos, uint vertexIndex, mat3 M, float packedWind, vec2 lookup, bool prev,
+                      inout vec3 nrm) {
+    WindRecord r;
+    if (!loadWindRecord(vertexIndex, packedWind, lookup, r)) return pos;
+    return evalWindRecord(pos, r, M, prev, nrm);
 }
 #endif // RT_FOLIAGE_WIND_VERTEX
 

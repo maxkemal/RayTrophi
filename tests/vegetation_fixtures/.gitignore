@@ -1,0 +1,2 @@
+# Upstream checkout and full buffer dumps stay local; only *.summary.json is committed.
+local/

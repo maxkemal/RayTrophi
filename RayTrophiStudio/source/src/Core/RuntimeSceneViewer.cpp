@@ -557,9 +557,8 @@ rtapi::Result RuntimeSceneViewer::prepareOpenState(const std::string& path) {
     history_.clear();
     context_.selection.clearSelection();
     g_dense_mesh_as_hittable = true;
-    for (const auto& hooks : Game::registry().hooks()) {
-        if (hooks.before_project_open) hooks.before_project_open();
-    }
+    // ProjectManager::newProject owns before_project_open. Some of those
+    // hooks free GPU images and must run only after the previous frame drains.
     AppRuntime::characterController().configure({});
     return rtapi::Result::success();
 }
@@ -639,12 +638,22 @@ rtapi::Result RuntimeSceneViewer::beginOpenProjectAsync(const std::string& path)
         return prep;
     }
     auto& load = playerSceneLoad();
-    // Clear previous scene and Vulkan resources on the main thread before spawning
-    // the background worker so the worker never touches Vulkan or SDL.
+    // The worker reads into this empty scene while the main thread continues
+    // to present the loading overlay. It cannot reset the viewport a second time.
     if (backend_) {
         backend_->waitForCompletion();
     }
+    if (deviceLost()) {
+        last_open_error_ = "Vulkan device lost before scene reset";
+        load.finish(last_open_error_);
+        return rtapi::Result::fail(last_open_error_);
+    }
     ProjectManager::getInstance().newProject(context_.scene, context_.renderer, false);
+    if (deviceLost()) {
+        last_open_error_ = "Vulkan device lost during scene reset";
+        load.finish(last_open_error_);
+        return rtapi::Result::fail(last_open_error_);
+    }
     load.checkpointAsync(15, "project_data", "Reading project file...");
 
     async_open_path_ = path;
@@ -660,7 +669,7 @@ rtapi::Result RuntimeSceneViewer::beginOpenProjectAsync(const std::string& path)
                 [](int progress, const std::string& detail) {
                     playerSceneLoad().checkpointAsync(15 + progress * 55 / 100,
                                                       mapProjectLoadStage(progress), detail);
-                });
+                }, ProjectManager::SceneReset::AlreadyResetOnMainThread);
         } catch (const std::exception& e) {
             async_open_ok_ = false;
             async_open_exception_ = e.what();
@@ -684,6 +693,10 @@ bool RuntimeSceneViewer::pollAsyncOpenProject(rtapi::Result* finished_result) {
         async_open_thread_.join();
     }
     async_open_in_flight_ = false;
+    if (deviceLost()) {
+        async_open_ok_ = false;
+        async_open_exception_ = "Vulkan device lost while loading project";
+    }
     if (!async_open_exception_.empty()) {
         error_ = "Player project initialization failed: " + async_open_exception_;
     }

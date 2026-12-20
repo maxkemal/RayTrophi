@@ -56,6 +56,7 @@ struct PlayerSwapchainPresenter::State {
         VkCommandBuffer command = VK_NULL_HANDLE;
         VkSemaphore acquired = VK_NULL_HANDLE;
         VkFence fence = VK_NULL_HANDLE;
+        VkImage submittedSource = VK_NULL_HANDLE;
     };
 
     struct Target {
@@ -337,12 +338,27 @@ void PlayerSwapchainPresenter::publish(const VulkanRT::ImageHandle& image) {
 
 void PlayerSwapchainPresenter::discard(VkImage image) {
     auto& s = state();
-    if (!image || s.source != image) {
+    if (!image) {
         return;
     }
-    s.source = VK_NULL_HANDLE;
-    if (!g_vulkan_device_lost) {
-        check(vkQueueWaitIdle(s.queue), "Player viewport image retirement");
+    if (s.source == image) {
+        s.source = VK_NULL_HANDLE;
+        s.sourceExtent = {};
+    }
+    // publish() may have moved on to a different source while the previous
+    // blit is still queued. The blit fence, not the latest publication, owns
+    // that read. Presentation itself consumes only the swapchain target.
+    for (auto& frame : s.frames) {
+        if (frame.submittedSource != image || g_vulkan_device_lost) {
+            continue;
+        }
+        const auto result = VulkanRT::waitFenceBounded(
+            s.device, frame.fence, "Player viewport image retirement");
+        if (!check(result, "Player viewport image retirement")) {
+            s.failed = true;
+            return;
+        }
+        frame.submittedSource = VK_NULL_HANDLE;
     }
 }
 
@@ -721,6 +737,7 @@ bool PlayerSwapchainPresenter::present() {
         s.failed = true;
         return false;
     }
+    frame.submittedSource = VK_NULL_HANDLE;
     auto& crumbs = VulkanRT::rasterFrameBreadcrumbs();
     crumbs.beginSubmit();
     crumbs.mark(frame.command, "player_swapchain");
@@ -751,6 +768,7 @@ bool PlayerSwapchainPresenter::present() {
         s.failed = true;
         return false;
     }
+    frame.submittedSource = s.source;
     s.nextFrame = (s.nextFrame + 1) % s.frames.size();
 
     VkPresentInfoKHR present{};

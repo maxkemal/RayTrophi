@@ -4,6 +4,7 @@
 #include "imgui.h"
 #include "scene_data.h"
 #include "WaterSystem.h"
+#include "scene_ui_water_v4.hpp"
 #include "MeshModifiers.h"
 #include "TriangleMesh.h"
 #include "ProjectManager.h"
@@ -274,6 +275,27 @@ bool SceneUI::drawWaterSurfaceMaterialEditor(UIContext& ctx, WaterSurface& surfa
 }
 
 void SceneUI::drawWaterPanel(UIContext& ctx) {
+    static int waterTab = 0; // 0 = Water V4 (Unified), 1 = Legacy Water V3
+    if (ImGui::BeginTabBar("WaterSystemTabs")) {
+        if (ImGui::BeginTabItem("Water V4 (Unified)")) {
+            waterTab = 0;
+            static WaterUI::WaterV4PanelState v4State;
+            if (WaterUI::drawWaterV4Panel(v4State)) {
+                ProjectManager::getInstance().markModified();
+                ctx.start_render = true;
+            }
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Legacy V3")) {
+            waterTab = 1;
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
+    if (waterTab == 0) {
+        return;
+    }
+
     ImGui::TextColored(ImVec4(0.25f, 0.78f, 1.0f, 1.0f), "WATER V3 / VULKAN RT");
     ImGui::TextDisabled("Hydrology mesh + material shading + optional topology-stable Wave Deform.");
     ImGui::Separator();

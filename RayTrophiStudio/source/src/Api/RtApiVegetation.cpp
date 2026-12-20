@@ -1,0 +1,807 @@
+#include "Api/RtApiVegetation.h"
+#include "../Vegetation/TreeProfiles.h"
+#include "UI/VegetationUI.h"
+
+#include "Api/RtApiScene.h"
+#include "AssetRegistry.h"
+#include "FoliageAssetLibrary.h"
+#include "Matrix4x4.h"
+#include "RtApiInternal.h"
+#include "Vegetation/VegetationAsset.h"
+#include "Vegetation/VegetationDraft.h"
+#include "scene_ui.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <random>
+#include <set>
+#include <system_error>
+
+Vegetation::Draft& Vegetation::editorDraft() {
+    static Draft draft;
+    return draft;
+}
+
+namespace rtapi {
+namespace {
+
+using json = nlohmann::json;
+namespace fs = std::filesystem;
+
+// Under trees/, which the repository ignores: generated plants stay on this machine.
+constexpr const char* kFolder = "vegetation/trees/Generated";
+
+json toJson(const Vegetation::RecipeValue& value) {
+    if (const double* number = std::get_if<double>(&value)) {
+        if (*number == std::floor(*number) && std::abs(*number) < 1e9) return static_cast<int64_t>(*number);
+        return *number;
+    }
+    if (const std::string* text = std::get_if<std::string>(&value)) return *text;
+    if (const bool* flag = std::get_if<bool>(&value)) return *flag;
+    return nullptr;
+}
+
+std::string dump(const json& value) { return value.dump(-1, ' ', false, json::error_handler_t::replace); }
+
+const std::vector<std::string>& parameterGroups() {
+    static const std::vector<std::string> groups = {
+        "Quick edit", "Trunk and branches", "Leaves", "Bark", "Flowers and fruit"
+    };
+    return groups;
+}
+
+const char* parameterGroup(const std::string& name) {
+    if (name == "meshQuality" || name == "seed" || name == "height" ||
+        name == "spread" || name == "density") {
+        return "Quick edit";
+    }
+    static const std::set<std::string> leaves = {
+        "leafSize", "droop", "shape", "leaf", "tips", "veins", "underside", "undersideMix", "transmission",
+        "margin", "toothDepth", "asymmetry", "apex", "basalNotch", "splitTip", "taper", "venation", "veinWidth",
+        "arrangement", "whorlSize", "terminalLeaf", "lobeDepth", "pinnae", "needleBundle", "needleRise", "scaleRows",
+        "autumn", "autumnColour", "variation", "resolution", "cardLeaves", "branchCards"};
+    static const std::set<std::string> bark = {
+        "barkType", "weathering", "spots", "bark", "ridges", "scars", "lichen", "roughness", "grooveScale",
+        "grooveDepth", "grainLean", "peelLift", "peelAmount", "youngBark", "twigSmooth"};
+    if (name.rfind("organ", 0) == 0) {
+        return "Flowers and fruit";
+    }
+    if (leaves.count(name) || name.rfind("leaf", 0) == 0) {
+        return "Leaves";
+    }
+    if (bark.count(name) || name.rfind("bark", 0) == 0) {
+        return "Bark";
+    }
+    return "Trunk and branches";
+}
+
+const Vegetation::RecipeField* findField(const std::string& name) {
+    for (const auto& field : Vegetation::recipeFields())
+        if (field.name == name) return &field;
+    return nullptr;
+}
+
+std::string expected(const Vegetation::RecipeField& field) {
+    using Kind = Vegetation::RecipeField::Kind;
+    switch (field.kind) {
+    case Kind::Number: return "a number from " + dump(field.lo) + " to " + dump(field.hi);
+    case Kind::OptionalNumber: return "null or a number from " + dump(field.lo) + " to " + dump(field.hi);
+    case Kind::Colour: return "a colour like #4e752d";
+    case Kind::Species: return "a species from vegetation.species";
+    default: {
+        std::string text = "one of";
+        for (const auto& choice : field.choices) text += " " + dump(toJson(choice));
+        return text;
+    }
+    }
+}
+
+// Names the parameter at fault, so a caller can correct it without parsing the sentence.
+Result refuse(const std::string& field, const std::string& reason, json& out) {
+    out = json::object();
+    if (!field.empty()) out["field"] = field;
+    return Result::fail(field.empty() ? reason : field + ": " + reason);
+}
+
+Result resolve(const std::string& species, const json& parameters, Vegetation::Recipe& recipe, json& out) {
+    const auto& known = Vegetation::speciesNames();
+    if (std::find(known.begin(), known.end(), species) == known.end())
+        return refuse("species", "not available: \"" + species + "\"; see vegetation.species", out);
+    Vegetation::RecipeInput input;
+    for (auto it = parameters.begin(); it != parameters.end(); ++it) {
+        const std::string& key = it.key();
+        const json& value = it.value();
+        const auto* field = findField(key);
+        if (key == "species") {
+            if (!value.is_string() || value.get_ref<const std::string&>() != species)
+                return refuse("species", "parameters name another species", out);
+            continue;
+        }
+        if (value.is_null()) input.emplace_back(key, nullptr);
+        else if (value.is_boolean()) input.emplace_back(key, value.get<bool>());
+        else if (value.is_number()) input.emplace_back(key, value.get<double>());
+        else if (value.is_string()) input.emplace_back(key, value.get<std::string>());
+        else if (field) return refuse(key, "expected " + expected(*field), out);
+        else return refuse(key, "unknown, or a feature that is not available yet", out);
+        // Checked one at a time, so the message of a failure belongs to this parameter.
+        Vegetation::Recipe trial;
+        std::string error;
+        if (!Vegetation::makeRecipe({{"species", species}, input.back()}, trial, error))
+            return refuse(key, field ? "expected " + expected(*field) : error, out);
+    }
+    input.emplace_back("species", species);
+    std::string error;
+    if (!Vegetation::makeRecipe(input, recipe, error)) return refuse({}, error, out);
+    const std::string unported = Vegetation::unportedFeature(recipe);
+    if (unported.empty()) return Result::success();
+    const size_t colon = unported.find(": ");
+    if (colon == std::string::npos) return refuse({}, unported, out);
+    return refuse(unported.substr(0, colon), unported.substr(colon + 2), out);
+}
+
+json recipeJson(const Vegetation::Recipe& recipe) { return json::parse(Vegetation::toJson(recipe), nullptr, false); }
+
+fs::path folder() {
+    const fs::path root = AssetRegistry::resolveDefaultRoot();
+    return root.empty() ? fs::path() : root / kFolder;
+}
+
+// "asset" is the file stem or the library path returned by vegetation.build; only the generated
+// folder is ever opened.
+Result locate(const std::string& asset, fs::path& glb) {
+    const size_t slash = asset.find_last_of("/\\");
+    std::string stem = slash == std::string::npos ? asset : asset.substr(slash + 1);
+    if (stem.size() > 4 && stem.compare(stem.size() - 4, 4, ".glb") == 0) stem.resize(stem.size() - 4);
+    const fs::path directory = folder();
+    if (stem.empty() || stem != Vegetation::assetStem(stem) || directory.empty())
+        return Result::fail("asset: not a generated plant: " + asset);
+    glb = directory / (stem + ".glb");
+    std::error_code ec;
+    if (!fs::is_regular_file(glb, ec) || !fs::is_regular_file(directory / (stem + ".recipe.json"), ec))
+        return Result::fail("asset: not a generated plant: " + asset);
+    return Result::success();
+}
+
+json readJson(const fs::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    return file ? json::parse(file, nullptr, false) : json();
+}
+
+std::string text(const json& object, const char* key) {
+    return object.is_object() && object.contains(key) && object[key].is_string() ? object[key].get<std::string>()
+                                                                                 : std::string();
+}
+
+std::string relativePath(const fs::path& glb) { return std::string(kFolder) + "/" + glb.filename().string(); }
+
+} // namespace
+
+static Result shuffleDraftSeed(Vegetation::Draft& draft, json& out) {
+    Vegetation::Recipe defaults;
+    const auto result = resolve(draft.species, json::object(), defaults, out);
+    if (!result.ok) {
+        return result;
+    }
+    const auto* seed = findField("seed");
+    if (!seed || seed->hi <= seed->lo) {
+        return refuse("seed", "No alternative seeds available", out);
+    }
+    // Independent of the generator's deterministic per-recipe random stream.
+    static std::mt19937 engine(static_cast<unsigned>(
+        std::chrono::steady_clock::now().time_since_epoch().count()));
+    const int fallback = static_cast<int>(defaults.seed);
+    json next = draft.parameters();
+    const int current = next.value("seed", fallback);
+    std::uniform_int_distribution<int> pick(static_cast<int>(seed->lo),
+                                            static_cast<int>(seed->hi) - 1);
+    const int candidate = pick(engine);
+    const int selected = candidate >= current ? candidate + 1 : candidate;
+    if (selected == fallback) {
+        next.erase("seed");
+    } else {
+        next["seed"] = selected;
+    }
+    draft.replace(std::move(next));
+    return Result::success();
+}
+
+Result vegetationDraft(const json& request, json& out) {
+    out = json::object();
+    constexpr auto actions = "expected open, get, set, reset, undo, redo, shuffle, mesh, scene, focus or restore";
+    if (!request.is_object() || (request.contains("action") && !request["action"].is_string())) {
+        return refuse("action", actions, out);
+    }
+    const auto action = request.value("action", "get");
+    if (action != "open" && action != "get" && action != "set" && action != "reset" &&
+        action != "undo" && action != "redo" && action != "shuffle" &&
+        action != "mesh" && action != "scene" && action != "focus" && action != "restore") {
+        return refuse("action", actions, out);
+    }
+    if (action == "set" && (!request.contains("parameters") || !request["parameters"].is_object())) {
+        return refuse("parameters", "expected all draft overrides as an object", out);
+    }
+    if (action != "set" && request.contains("parameters")) {
+        return refuse("parameters", "only valid with set", out);
+    }
+    if (request.contains("species") && (action != "set" || !request["species"].is_string())) {
+        return refuse("species", "expected a catalog name with set", out);
+    }
+    if (request.contains("group")) {
+        const auto group = text(request, "group");
+        const auto& groups = parameterGroups();
+        if (action != "reset" || std::find(groups.begin(), groups.end(), group) == groups.end()) {
+            return refuse("group", "use reset with a group from vegetation.parameters", out);
+        }
+    }
+    auto& draft = Vegetation::editorDraft();
+    if (action == "open") {
+        const auto& catalog = Vegetation::speciesNames();
+        if (catalog.empty()) {
+            return refuse({}, "No plant profiles installed.", out);
+        }
+        if (draft.species.empty()) {
+            draft.begin(catalog.front(), json::object());
+        }
+        VegetationUI::open();
+    }
+    if (draft.species.empty()) {
+        return refuse({}, "Use action=open to start Vegetation Studio.", out);
+    }
+    if (action != "get" && action != "open") {
+        if (!request.contains("revision") || !request["revision"].is_number_integer()) {
+            return refuse("revision", "read the current draft revision first", out);
+        }
+        if (request["revision"] != draft.revision || draft.busy) {
+            return refuse({}, "Draft changed or busy. Read the draft again.", out);
+        }
+        if (action == "set") {
+            Vegetation::Recipe recipe;
+            const auto species = request.value("species", draft.species);
+            const auto result = resolve(species, request["parameters"], recipe, out);
+            if (!result.ok) {
+                return result;
+            }
+            json schema;
+            const auto fields = vegetationParameters(species, schema);
+            if (!fields.ok) {
+                return fields;
+            }
+            const auto used = recipeJson(recipe);
+            json overrides = json::object();
+            for (const auto& field : schema["parameters"]) {
+                const auto& key = field["name"].get_ref<const std::string&>();
+                if (used.contains(key) && used[key] != field["default"]) {
+                    overrides[key] = used[key];
+                }
+            }
+            draft.replaceRecipe(species, std::move(overrides));
+        } else if (action == "mesh" || action == "scene") {
+            draft.setMeshView(action == "mesh");
+        } else if (action == "focus" || action == "restore") {
+            draft.setFocused(action == "focus");
+        } else if (action == "shuffle") {
+            const auto result = shuffleDraftSeed(draft, out);
+            if (!result.ok) {
+                return result;
+            }
+        } else if (action == "reset") {
+            json next = json::object();
+            if (request.contains("group")) {
+                const auto group = text(request, "group");
+                for (const auto& item : draft.parameters().items()) {
+                    if (group != parameterGroup(item.key())) {
+                        next[item.key()] = item.value();
+                    }
+                }
+            }
+            draft.replace(std::move(next));
+        } else if (!draft.step(action == "redo")) {
+            return refuse({}, "No draft step available for " + action, out);
+        }
+    }
+    out = {{"species", draft.species}, {"parameters", draft.parameters()},
+           {"revision", draft.revision}, {"busy", draft.busy}, {"focused", draft.focused},
+           {"workspace", draft.meshView ? "mesh" : "scene"},
+           {"undo_count", draft.undoCount()}, {"redo_count", draft.redoCount()}};
+    return Result::success();
+}
+
+namespace {
+
+fs::path presetFolder() {
+    const auto root = AssetRegistry::resolveDefaultRoot();
+    return root.empty() ? fs::path() : fs::path(root) / "vegetation" / "presets";
+}
+
+bool validPresetName(const std::string& name) {
+    return !name.empty() && name.size() <= 64 &&
+           name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                  "0123456789_-") == std::string::npos;
+}
+
+constexpr auto presetPrefix = "plant-";
+
+Result readPreset(const fs::path& path, json& doc, json& out) {
+    std::error_code ec;
+    if (!fs::is_regular_file(fs::symlink_status(path, ec)) ||
+        fs::file_size(path, ec) > 65536 || ec) {
+        return refuse("preset", "expected an existing file up to 64 KiB", out);
+    }
+    doc = readJson(path);
+    if (!doc.is_object() || !doc.contains("version") || doc["version"] != 1 ||
+        text(doc, "generator") != Vegetation::kUpstreamRevision ||
+        text(doc, "species").empty() || !doc.contains("parameters") ||
+        !doc["parameters"].is_object()) {
+        return refuse("preset", "invalid recipe or incompatible generator/version", out);
+    }
+    Vegetation::Recipe recipe;
+    return resolve(text(doc, "species"), doc.at("parameters"), recipe, out);
+}
+
+Result presetPath(const json& request, fs::path& path, json& out) {
+    const auto name = text(request, "preset");
+    if (!validPresetName(name)) {
+        return refuse("preset", "use 1-64 letters (A-Z, a-z), digits, _ or -", out);
+    }
+    const auto& draft = Vegetation::editorDraft();
+    if (!request.contains("revision") || !request["revision"].is_number_integer()) {
+        return refuse("revision", "read the current draft revision first", out);
+    }
+    if (draft.species.empty() || draft.busy || request["revision"] != draft.revision) {
+        return refuse({}, "Open Vegetation Studio and read the idle draft again.", out);
+    }
+    const auto dir = presetFolder();
+    if (dir.empty()) {
+        return refuse({}, "No asset directory available.", out);
+    }
+    path = dir / (presetPrefix + name + ".json");
+    return Result::success();
+}
+
+} // namespace
+
+Result vegetationPresets(json& out) {
+    const auto dir = presetFolder();
+    std::error_code ec;
+    if (dir.empty()) {
+        return refuse({}, "No asset directory available.", out);
+    }
+    std::vector<std::string> names;
+    json rejected = json::object();
+    if (fs::exists(dir, ec)) {
+        fs::directory_iterator it(dir, ec), end;
+        for (; !ec && it != end; it.increment(ec)) {
+            const auto& path = it->path();
+            if (path.extension() != ".json" || !fs::is_regular_file(it->symlink_status(ec))) {
+                continue;
+            }
+            const auto stem = path.stem().generic_u8string();
+            const std::string file(stem.begin(), stem.end());
+            if (file.rfind(presetPrefix, 0) == 0) {
+                const auto name = file.substr(std::char_traits<char>::length(presetPrefix));
+                if (validPresetName(name)) {
+                    json doc, details;
+                    const auto checked = readPreset(path, doc, details);
+                    if (checked.ok) {
+                        names.push_back(name);
+                    } else {
+                        rejected[name] = checked.error;
+                    }
+                }
+            }
+        }
+    }
+    if (ec) {
+        return refuse({}, "Cannot read vegetation/presets.", out);
+    }
+    std::sort(names.begin(), names.end());
+    out = {{"presets", names}, {"rejected", std::move(rejected)},
+           {"version", 1}, {"generator", Vegetation::kUpstreamRevision}};
+    return Result::success();
+}
+
+Result vegetationSavePreset(const json& request, json& out) {
+    fs::path path;
+    const auto status = presetPath(request, path, out);
+    if (!status.ok) {
+        return status;
+    }
+    const auto& draft = Vegetation::editorDraft();
+    Vegetation::Recipe recipe;
+    const auto checked = resolve(draft.species, draft.parameters(), recipe, out);
+    if (!checked.ok) {
+        return checked;
+    }
+    const json document = {{"version", 1}, {"generator", Vegetation::kUpstreamRevision},
+                           {"species", draft.species}, {"parameters", draft.parameters()}};
+    const auto bytes = document.dump(2) + "\n";
+    std::error_code ec;
+    fs::create_directories(path.parent_path(), ec);
+    if (ec) {
+        return refuse({}, "Cannot create vegetation/presets.", out);
+    }
+    // Exclusive creation also protects existing presets from concurrent writers.
+#ifdef _WIN32
+    auto* file = _wfopen(path.c_str(), L"wbx");
+#else
+    auto* file = std::fopen(path.c_str(), "wbx");
+#endif
+    if (!file) {
+        return refuse("preset", "choose a new name or check directory permissions", out);
+    }
+    const auto written = std::fwrite(bytes.data(), 1, bytes.size(), file);
+    if (std::fclose(file) != 0 || written != bytes.size()) {
+        fs::remove(path, ec);
+        return refuse({}, "Could not finish writing preset. Check disk space.", out);
+    }
+    return vegetationDraft(json::object(), out);
+}
+
+Result vegetationLoadPreset(const json& request, json& out) {
+    fs::path path;
+    const auto status = presetPath(request, path, out);
+    if (!status.ok) {
+        return status;
+    }
+    json doc;
+    const auto checked = readPreset(path, doc, out);
+    if (!checked.ok) {
+        return checked;
+    }
+    return vegetationDraft({{"action", "set"}, {"revision", request["revision"]},
+                            {"species", doc["species"]}, {"parameters", doc["parameters"]}}, out);
+}
+
+Result vegetationSpecies(json& out) {
+    const auto& species = Vegetation::speciesNames();
+    json forms = json::object();
+    for (const auto& name : species) {
+        forms[name] = Vegetation::growthFormName(Vegetation::treeProfile(name).form);
+    }
+    out = {{"species", species}, {"generator", Vegetation::kUpstreamRevision},
+           {"growth_forms", std::move(forms)}};
+    return Result::success();
+}
+
+Result vegetationParameters(const std::string& species, json& out) {
+    using Kind = Vegetation::RecipeField::Kind;
+    Vegetation::Recipe recipe;
+    if (const Result r = resolve(species, json::object(), recipe, out); !r.ok) return r;
+    json defaults = recipeJson(recipe);
+    defaults["meshQuality"] = recipe.meshQuality;
+    const auto generated = [&species](const std::string& name, const Vegetation::RecipeValue& value) {
+        Vegetation::Recipe trial;
+        std::string error;
+        return Vegetation::makeRecipe({{"species", species}, {name, value}}, trial, error) &&
+               Vegetation::unportedFeature(trial).empty();
+    };
+    json list = json::array();
+    for (const auto& field : Vegetation::recipeFields()) {
+        if (field.kind == Kind::Species) continue;
+        static constexpr const char* kTypes[] = {"number", "optional_number", "choice", "choice", "colour", "choice"};
+        json entry = {{"name", field.name}, {"type", kTypes[static_cast<size_t>(field.kind)]}};
+        entry["group"] = parameterGroup(field.name);
+        static const std::set<std::string> surfaceFields = {
+            "roughness", "resolution", "leafRoughness", "leafOpacity", "transmission",
+            "undersideMix", "variation", "veins", "veinWidth", "autumn"
+        };
+        const bool surface = field.kind == Kind::Colour || entry["group"] == "Bark" ||
+                             surfaceFields.count(field.name) != 0;
+        entry["inspector"] = surface ? "material" : "shape";
+        entry["default"] = defaults.contains(field.name) ? defaults[field.name] : json();
+        if (field.kind == Kind::Number || field.kind == Kind::OptionalNumber) {
+            entry["min"] = field.lo;
+            entry["max"] = field.hi;
+            entry["integer"] = field.integer;
+            // Some parameters belong to a feature that is not ported, such as pinnae.
+            if (!generated(field.name, field.hi)) entry["available"] = json::array({entry["default"]});
+        }
+        if (!field.choices.empty()) {
+            json choices = json::array(), available = json::array();
+            for (const auto& choice : field.choices) {
+                choices.push_back(toJson(choice));
+                if (generated(field.name, choice)) available.push_back(choices.back());
+            }
+            if (available.size() != choices.size()) entry["available"] = available;
+            entry["choices"] = std::move(choices);
+        }
+        list.push_back(std::move(entry));
+    }
+    const auto& profile = Vegetation::treeProfile(species);
+    out = {{"species", species}, {"growth_form", Vegetation::growthFormName(profile.form)},
+           {"groups", parameterGroups()}, {"parameters", std::move(list)}};
+    return Result::success();
+}
+
+Result vegetationList(json& out) {
+    std::vector<std::pair<fs::file_time_type, json>> found;
+    const fs::path directory = folder();
+    std::error_code ec;
+    if (!directory.empty() && fs::is_directory(directory, ec)) {
+        for (fs::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec)) {
+            if (it->path().extension() != ".glb") continue;
+            fs::path recipePath = it->path(), sidecar = it->path();
+            recipePath.replace_extension(".recipe.json");
+            sidecar.replace_extension(".asset.json");
+            const json source = readJson(recipePath), meta = readJson(sidecar);
+            if (!source.is_object() || !source.contains("recipe")) continue;
+            json entry = {{"asset", relativePath(it->path())},
+                          {"name", text(source, "name")},
+                          {"species", text(source["recipe"], "species")}};
+            for (const char* key : {"dimensions", "metrics"})
+                if (meta.is_object() && meta.contains(key)) entry[key] = meta[key];
+            std::error_code ignored;
+            found.emplace_back(fs::last_write_time(it->path(), ignored), std::move(entry));
+        }
+    }
+    std::stable_sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    out = {{"assets", json::array()}};
+    for (auto& entry : found) out["assets"].push_back(std::move(entry.second));
+    return Result::success();
+}
+
+Result vegetationRecipe(const std::string& asset, json& out) {
+    fs::path path;
+    if (const Result r = locate(asset, path); !r.ok) return refuse("asset", r.error.substr(7), out);
+    const std::string relative = relativePath(path);
+    path.replace_extension(".recipe.json");
+    const json source = readJson(path);
+    if (!source.is_object() || !source.contains("recipe") || !source["recipe"].is_object())
+        return refuse("asset", "the recipe file is damaged: " + asset, out);
+    json parameters = source["recipe"];
+    const std::string species = text(parameters, "species");
+    parameters.erase("species");
+    out = {{"asset", relative}, {"name", text(source, "name")}, {"species", species}, {"parameters", parameters}};
+    return Result::success();
+}
+
+Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* cancel,
+                       Vegetation::PreviewCache* cache, Vegetation::PreviewCache* referenceCache) {
+    out = json::object();
+    if (!request.is_object() || !request.contains("species") || !request["species"].is_string())
+        return refuse("species", "required text", out);
+    for (const char* key : {"save", "overwrite"})
+        if (request.contains(key) && !request[key].is_boolean()) return refuse(key, "expected true or false", out);
+    if (request.contains("name") && !request["name"].is_string()) return refuse("name", "expected text", out);
+    if (request.contains("parameters") && !request["parameters"].is_object())
+        return refuse("parameters", "expected an object", out);
+    const std::string species = request["species"].get<std::string>();
+    const json parameters = request.contains("parameters") ? request["parameters"] : json::object();
+    const bool save = !request.contains("save") || request["save"].get<bool>();
+    const bool preview = request.contains("preview");
+    float yaw = 32.0f;
+    float pitch = 0.0f;
+    bool perspective = false;
+    bool impostor = false;
+    float zoom = 1.0f;
+    bool trueScale = false;
+    json reference;
+    if (preview) {
+        const auto& view = request["preview"];
+        if (!view.is_object()) {
+            return refuse("preview", "expected a preview settings object", out);
+        }
+        if (save) {
+            return refuse("save", "set save=false for a preview", out);
+        }
+        for (auto it = view.begin(); it != view.end(); ++it) {
+            const std::string field = "preview." + it.key();
+            if (it.key() == "reference") {
+                const auto& ref = it.value();
+                if (!ref.is_object()) {
+                    return refuse(field, "expected a recipe object", out);
+                }
+                for (auto key = ref.begin(); key != ref.end(); ++key) {
+                    if (key.key() != "species" && key.key() != "parameters") {
+                        return refuse(field + "." + key.key(), "unknown reference setting", out);
+                    }
+                }
+                if (cache && (!referenceCache || cache == referenceCache)) {
+                    return refuse(field, "two distinct preview caches required", out);
+                }
+                reference = ref;
+                reference["save"] = false;
+                continue;
+            }
+            if (it.key() == "true_scale") {
+                if (!view.contains("reference") || !it.value().is_boolean()) {
+                    return refuse(field, "expected a boolean and preview.reference", out);
+                }
+                trueScale = it.value().get<bool>();
+                continue;
+            }
+            if (it.key() == "perspective" || it.key() == "impostor") {
+                if (!it.value().is_boolean()) {
+                    return refuse(field, "expected a boolean", out);
+                }
+                (it.key() == "perspective" ? perspective : impostor) = it.value().get<bool>();
+                continue;
+            }
+            if (it.key() != "yaw" && it.key() != "zoom" && it.key() != "pitch") {
+                return refuse(field, "unknown camera setting", out);
+            }
+            if (!it.value().is_number()) {
+                return refuse(field, "expected a number", out);
+            }
+            const float value = it.value().get<float>();
+            if (it.key() == "yaw") {
+                if (!std::isfinite(value) || std::abs(value) > 360.0f) {
+                    return refuse(field, "expected -360 to 360 degrees", out);
+                }
+                yaw = value;
+            } else if (it.key() == "pitch") {
+                if (!std::isfinite(value) || std::abs(value) > 90.0f) {
+                    return refuse(field, "expected -90 to 90 degrees", out);
+                }
+                pitch = value;
+            } else {
+                if (!std::isfinite(value) || value < 0.5f || value > 3.0f) {
+                    return refuse(field, "expected 0.5 to 3", out);
+                }
+                zoom = value;
+            }
+        }
+        if (impostor && (perspective || pitch != 0.0f || zoom != 1.0f || !reference.is_null())) {
+            return refuse("preview.impostor", "use yaw only, without a reference", out);
+        }
+    }
+
+    Vegetation::Recipe recipe;
+    if (const Result r = resolve(species, parameters, recipe, out); !r.ok) return r;
+
+    const auto milliseconds = [](auto from, auto to) {
+        return std::round(std::chrono::duration<double, std::milli>(to - from).count());
+    };
+    const auto begin = std::chrono::steady_clock::now();
+    Vegetation::PreviewCache local;
+    auto& prepared = !save && cache ? *cache : local;
+    const auto error = prepared.prepare(recipe, cancel);
+    if (!error.empty()) {
+        return refuse({}, error, out);
+    }
+    const auto& plant = prepared.plant;
+    const auto built = std::chrono::steady_clock::now();
+
+    // Out-of-range numbers are clamped, as upstream does; the caller is told which ones.
+    const json used = recipeJson(recipe);
+    json adjusted = json::array();
+    for (auto it = parameters.begin(); it != parameters.end(); ++it)
+        if (it.value().is_number() && used.contains(it.key()) && used[it.key()].is_number() &&
+            used[it.key()].get<double>() != it.value().get<double>())
+            adjusted.push_back({{"field", it.key()}, {"requested", it.value()}, {"used", used[it.key()]}});
+
+    json stats = {{"triangles", prepared.triangles}, {"vertices", prepared.vertices},
+                  {"leaves", plant.leaves}, {"limbs", plant.limbs.size()},
+                  {"bounds_min", prepared.boundsMin}, {"bounds_max", prepared.boundsMax},
+                  {"build_ms", milliseconds(begin, built)}};
+    stats["mesh_quality"] = recipe.meshQuality;
+    stats["wood_triangles"] = 0;
+    stats["leaf_triangles"] = 0;
+    for (const auto& part : plant.parts) {
+        const auto key = part.slot == Vegetation::Slot::Bark ? "wood_triangles" : "leaf_triangles";
+        stats[key] = stats.at(key).get<size_t>() + part.indices.size() / 3u;
+    }
+    json done = {{"species", species}, {"recipe", used}, {"adjusted", adjusted},
+                 {"stats", std::move(stats)}};
+    if (!save) {
+        if (preview) {
+            Vegetation::PreviewCache localA;
+            auto& pinned = referenceCache ? *referenceCache : localA;
+            float sharedSpan = 0.0f;
+            if (!reference.is_null()) {
+                // Only species and parameters are accepted above. This call cannot save or nest.
+                json a;
+                const auto result = vegetationBuild(reference, a, cancel, &pinned);
+                if (!result.ok) {
+                    const auto field = a.value("field", "");
+                    return refuse(field.empty() ? "preview.reference" : "preview.reference." + field,
+                                  result.error, out);
+                }
+                done["reference"] = std::move(a);
+                if (trueScale) {
+                    sharedSpan = std::max(prepared.cameraSpan(pitch, perspective),
+                                          pinned.cameraSpan(pitch, perspective));
+                }
+            }
+            const auto render = [&](Vegetation::PreviewCache& model, json& target) {
+                const auto start = std::chrono::steady_clock::now();
+                const float scale = trueScale
+                    ? zoom * model.cameraSpan(pitch, perspective) / sharedSpan : zoom;
+                auto pixels = model.render(yaw, scale, !cache, cancel, pitch, perspective, impostor);
+                if (pixels.empty()) {
+                    return false;
+                }
+                target["preview_ms"] = milliseconds(start, std::chrono::steady_clock::now());
+                if (cache) {
+                    model.rgb = std::move(pixels);
+                    return true;
+                }
+                const auto encode = [](const std::vector<uint8_t>& bytes) {
+                    constexpr char hex[] = "0123456789abcdef";
+                    std::string encoded;
+                    encoded.reserve(2 * bytes.size());
+                    for (uint8_t byte : bytes) {
+                        encoded.push_back(hex[byte >> 4]);
+                        encoded.push_back(hex[byte & 15]);
+                    }
+                    return encoded;
+                };
+                target["jpeg_hex"] = encode(pixels);
+                if (impostor) {
+                    const auto tile = model.viewPng();
+                    if (tile.empty()) {
+                        return false;
+                    }
+                    target["impostor"] = {{"index", model.viewIndex},
+                                          {"views", Vegetation::PreviewCache::directions},
+                                          {"span_m", model.cardSpan / 0.92f},
+                                          {"png_hex", encode(tile)}};
+                }
+                return true;
+            };
+            if (!render(prepared, done) ||
+                (!reference.is_null() && !render(pinned, done["reference"]))) {
+                return refuse("preview", "Preview cancelled or image encoding failed", out);
+            }
+        }
+        out = std::move(done);
+        return Result::success();
+    }
+
+    Vegetation::AssetRequest target;
+    target.directory = folder();
+    if (target.directory.empty()) return refuse({}, "The asset library folder was not found", out);
+    target.name = request.contains("name") ? request["name"].get<std::string>() : std::string();
+    if (target.name.empty()) target.name = species + " " + std::to_string(static_cast<int64_t>(recipe.seed));
+    target.stem = Vegetation::assetStem(target.name);
+    target.overwrite = request.contains("overwrite") && request["overwrite"].get<bool>();
+    if (cancel && cancel->load()) {
+        return refuse({}, "Cancelled", out);
+    }
+    const Vegetation::AssetInfo info = Vegetation::writeAsset(plant, target);
+    if (!info.ok()) {
+        const bool nameFault = info.error.rfind("name: ", 0) == 0;
+        return refuse(nameFault ? "name" : "", nameFault ? info.error.substr(6) : info.error, out);
+    }
+    done["asset"] = relativePath(info.path);
+    done["name"] = target.name;
+    done["stats"]["file_bytes"] = info.bytes;
+    done["stats"]["write_ms"] = milliseconds(built, std::chrono::steady_clock::now());
+    out = std::move(done);
+    return Result::success();
+}
+
+Result vegetationPublish() {
+    FoliageAssets::catalog(true);
+    ui.rescanAssetLibrary();
+    return Result::success();
+}
+
+Result vegetationAddToScene(const std::string& asset, const Vec3& position, json& out) {
+    if (!g_ctx) return notBound();
+    fs::path path;
+    if (const Result r = locate(asset, path); !r.ok) return refuse("asset", r.error.substr(7), out);
+    const std::vector<std::string> listed = listObjects();
+    const std::set<std::string> before(listed.begin(), listed.end());
+    if (const Result r = importModel(path.string()); !r.ok) return r;
+    json names = json::array();
+    for (const std::string& name : listObjects()) {
+        if (before.count(name)) continue;
+        names.push_back(name);
+        Matrix4x4 transform = Matrix4x4::identity();
+        if (const Result r = getObjectTransform(name, transform); !r.ok) return r;
+        transform.m[0][3] += position.x;
+        transform.m[1][3] += position.y;
+        transform.m[2][3] += position.z;
+        if (const Result r = setObjectTransform(name, transform); !r.ok) return r;
+    }
+    if (names.empty()) return Result::fail("The plant was imported but no new object appeared: " + asset);
+    out = {{"objects", std::move(names)}};
+    return Result::success();
+}
+
+} // namespace rtapi

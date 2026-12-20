@@ -6,6 +6,9 @@
 
 #include "scene_ui.h"
 #include "UI/AudioUI.h"
+#ifndef RT_PLAYER
+#include "Vegetation/VegetationScene.h"
+#endif
 #include "renderer.h"
 #include "OptixWrapper.h"
 #include "ColorProcessingParams.h"
@@ -2385,6 +2388,9 @@ void SceneUI::triggerDuplicate(UIContext& ctx) {
                     newMesh->geometry = std::make_shared<DNA::GeometryDetail>(*srcFlat->geometry);
                     newMesh->nodeName = newName;
                     newMesh->prefabSourceId = srcFlat->prefabSourceId;
+#ifndef RT_PLAYER
+                    Vegetation::duplicateSceneMesh(srcFlat, newMesh);
+#endif
                     matter::copyObjectSubstance(ctx.scene, targetName, newName);
                     auto newFlatTransform = std::make_shared<Transform>();
                     if (srcFlat->transform) *newFlatTransform = *srcFlat->transform;

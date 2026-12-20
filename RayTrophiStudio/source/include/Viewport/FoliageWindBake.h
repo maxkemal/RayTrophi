@@ -69,6 +69,7 @@ struct MeshIn {
     const uint32_t* indices = nullptr; // optional; null = sequential triangles
     size_t indexCount = 0;
     Affine toPlant;                    // vertex-local -> plant space
+    bool assetOrigin = false;          // shared authored root in plant space
 };
 
 struct Branch {

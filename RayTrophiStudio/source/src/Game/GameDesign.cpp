@@ -12,6 +12,7 @@
 #include "Game/GameRuntime.h"
 #include "Game/GameScript.h"
 #include "Game/HudCanvas.h"
+#include "Game/HudMenuDefaults.h"
 #include "Game/InputMap.h"
 #include "globals.h"
 #include "scene_data.h"
@@ -429,12 +430,18 @@ bool setAuthoredHud(const json &hud, std::string &error) {
   if (hud.is_null()) {
     authored_hud = json::array();
     hudCanvas().clear();
+#ifdef RT_PLAYER
+    ensureDefaultPlayerMenu(hudCanvas());
+#endif
     return true;
   }
   if (!hudCanvas().configureFromJson(hud, error)) {
     return false;
   }
   authored_hud = hudCanvas().toAuthoredJson();
+#ifdef RT_PLAYER
+  ensureDefaultPlayerMenu(hudCanvas());
+#endif
   return true;
 }
 
@@ -631,6 +638,7 @@ bool setAuthoredCharacterController(SceneData &scene, const json &config,
                                     std::string &error) {
   try {
     const auto profile = AppRuntime::parseCharacterControllerConfig(config);
+    AppRuntime::validateScatterContacts(profile);
     if (profile.enabled && !profile.character.empty()) {
       const auto actor = std::find_if(
           scene.importedModelContexts.begin(),

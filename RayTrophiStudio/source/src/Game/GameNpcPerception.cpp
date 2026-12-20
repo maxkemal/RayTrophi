@@ -39,6 +39,7 @@ std::unordered_map<std::string, ShelterCacheEntry> g_shelter_cache;
 std::unordered_map<std::string, AtmosCacheEntry> g_atmos_cache;
 std::unordered_map<std::string, NpcHearingRuntime> g_hearing_cache;
 std::vector<NpcSoundStimulus> g_pending_sounds;
+std::unordered_map<std::string, double> last_alert_time;
 
 bool checkSheltered(SceneData& scene,
                     const std::string& entity_id,
@@ -378,14 +379,13 @@ void propagateNpcAlert(const std::string& source_entity,
     if (radius_m <= 0.1f) {
         return;
     }
-    static std::map<std::string, double, std::less<>> s_last_alert_time;
     {
         std::lock_guard<std::mutex> lock(g_perception_mutex);
-        const auto it = s_last_alert_time.find(source_entity);
-        if (it != s_last_alert_time.end() && (current_time_s - it->second) < 1.5) {
+        const auto it = last_alert_time.find(source_entity);
+        if (it != last_alert_time.end() && (current_time_s - it->second) < 1.5) {
             return;
         }
-        s_last_alert_time[source_entity] = current_time_s;
+        last_alert_time[source_entity] = current_time_s;
     }
     NpcSoundStimulus stim;
     stim.position = alert_pos;
@@ -540,15 +540,7 @@ bool processNpcHearing(SceneData& scene,
         npc.has_alert_pos = true;
     }
 
-    if (npc.investigate_sounds && !npc.has_target_sight) {
-        npc.move_goal = bestStim->position;
-        npc.has_move_goal = true;
-        npc.state = "move_to";
-        npc.current_path.clear();
-        npc.path_index = 0;
-        npc.next_repath_time_s = 0.0;
-    }
-
+    // The decision layer owns goals and arbitrates commands, sight and sound.
     return true;
 }
 
@@ -575,6 +567,7 @@ void resetNpcPerception() {
     g_atmos_cache.clear();
     g_hearing_cache.clear();
     g_pending_sounds.clear();
+    last_alert_time.clear();
 }
 
 } // namespace Game

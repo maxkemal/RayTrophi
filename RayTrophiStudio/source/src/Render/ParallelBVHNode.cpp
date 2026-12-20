@@ -159,7 +159,7 @@ ParallelBVHNode* ParallelBVHNode::init(const std::vector<std::shared_ptr<Hittabl
     }
 
     bool can_parallelize = object_span >= MIN_OBJECTS_PER_THREAD &&
-        active_threads < std::thread::hardware_concurrency();
+        active_threads < static_cast<int>(std::thread::hardware_concurrency());
 
     if (can_parallelize) {
         active_threads++;

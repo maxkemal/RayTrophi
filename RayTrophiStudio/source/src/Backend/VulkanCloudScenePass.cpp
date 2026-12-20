@@ -4,6 +4,7 @@
 #include "Backend/CloudParams.h"
 #include "LightInfluence.h"
 #include "SnowLocalLights.h"
+#include "CloudSceneBuild.h"
 #include "SpotLight.h"
 
 #include <algorithm>
@@ -105,7 +106,10 @@ void VulkanBackendAdapter::recordCloudScenePass(VkCommandBuffer cmd, uint32_t wi
         m_camera.orthographic || m_viewportMode != ViewportMode::MaterialPreview) {
         return;
     }
-    if (cmd && m_device->m_cloudRasterFrameBuf.buffer &&
+    if (!cmd || !CloudSceneBuild::request(*m_device)) {
+        return;
+    }
+    if (m_device->m_cloudRasterFrameBuf.buffer &&
         m_cachedClouds.precipitation.near_enabled) {
         const Vec3 forward = (m_camera.lookAt - m_camera.origin).normalize();
         uploadSnowLights(cmd, m_device->m_cloudRasterFrameBuf.buffer,

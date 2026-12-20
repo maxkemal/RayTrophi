@@ -254,7 +254,6 @@
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>RtPch.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>RtPch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
-      <ForceConformanceInForLoopScope>false</ForceConformanceInForLoopScope>
       <SupportJustMyCode>false</SupportJustMyCode>
       <BasicRuntimeChecks>Default</BasicRuntimeChecks>
       <AdditionalOptions>/bigobj /FS /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
@@ -310,7 +309,6 @@
       <ForcedIncludeFiles>RtPch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <EnableParallelCodeGeneration>false</EnableParallelCodeGeneration>
       <Optimization>MaxSpeed</Optimization>
-      <ForceConformanceInForLoopScope>false</ForceConformanceInForLoopScope>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <WholeProgramOptimization>false</WholeProgramOptimization>
       <EnableFiberSafeOptimizations>true</EnableFiberSafeOptimizations>
@@ -352,7 +350,6 @@
       <ForcedIncludeFiles>RtPch.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <EnableParallelCodeGeneration>false</EnableParallelCodeGeneration>
       <Optimization>MaxSpeed</Optimization>
-      <ForceConformanceInForLoopScope>false</ForceConformanceInForLoopScope>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <WholeProgramOptimization>false</WholeProgramOptimization>
       <EnableFiberSafeOptimizations>true</EnableFiberSafeOptimizations>
@@ -588,6 +585,45 @@
     <ClInclude Include="source\include\Viewport\ScatterLod.h" />
     <ClInclude Include="source\include\Viewport\ScatterLodBuilder.h" />
     <ClInclude Include="source\include\Viewport\FoliageWindBake.h" />
+    <ClInclude Include="source\include\Vegetation\GrassTuft.h" />
+    <ClInclude Include="source\include\Vegetation\PttBark.h" />
+    <ClInclude Include="source\include\Vegetation\PttColor.h" />
+    <ClInclude Include="source\include\Vegetation\PttCurve.h" />
+    <ClInclude Include="source\include\Vegetation\PttGrow.h" />
+    <ClInclude Include="source\include\Vegetation\PttGrowShared.h" />
+    <ClInclude Include="source\include\Vegetation\PttMath.h" />
+    <ClInclude Include="source\include\Vegetation\PttNoise.h" />
+    <ClInclude Include="source\include\Vegetation\PttRandom.h" />
+    <ClInclude Include="source\include\Api\RtApiVegetation.h" />
+    <ClInclude Include="source\include\Api\RtApiWater.h" />
+    <ClInclude Include="source\include\Water\WaterCascadeManager.h" />
+    <ClInclude Include="source\include\Water\WaterGpuAbi.h" />
+    <ClInclude Include="source\include\Water\WaterPhysicsBridge.h" />
+    <ClInclude Include="source\include\Water\WaterQuery.h" />
+    <ClInclude Include="source\include\Water\WaterSpectrum.h" />
+    <ClInclude Include="source\include\Water\WaterGpuResources.h" />
+    <ClInclude Include="source\include\Water\WaterRiverMesh.h" />
+    <ClInclude Include="source\include\Water\WaterInteractionQueue.h" />
+    <ClInclude Include="source\include\Water\WaterShoreField.h" />
+    <ClInclude Include="source\include\Water\WaterShoreline.h" />
+    <ClInclude Include="source\include\Water\WaterTypes.h" />
+    <ClInclude Include="source\include\Water\WaterUnderwater.h" />
+    <ClInclude Include="source\include\Water\WaterVulkanRenderer.h" />
+    <ClInclude Include="source\include\Water\WaterWorld.h" />
+    <ClInclude Include="source\include\UI\VegetationUI.h" />
+    <ClInclude Include="source\include\Vegetation\PttFoliage.h" />
+    <ClInclude Include="source\include\Vegetation\VegetationAsset.h" />
+    <ClInclude Include="source\include\Vegetation\VegetationScene.h" />
+    <ClInclude Include="source\include\Vegetation\VegetationMaterials.h" />
+    <ClInclude Include="source\include\Vegetation\PlantSourceIO.h" />
+    <ClInclude Include="source\include\Vegetation\VegetationScatter.h" />
+    <ClInclude Include="source\src\Api\RtIpcVegetation.h" />
+    <ClInclude Include="source\src\Api\RtIpcWater.h" />
+    <ClInclude Include="source\src\Api\RtPythonVegetation.h" />
+    <ClInclude Include="source\src\Api\RtPythonWater.h" />
+    <ClInclude Include="source\src\UI\scene_ui_water_v4.hpp" />
+    <ClInclude Include="source\include\Vegetation\Recipe.h" />
+    <ClInclude Include="source\include\Vegetation\VegetationBuild.h" />
     <ClInclude Include="source\include\Viewport\FoliageWindStats.h" />
     <ClInclude Include="source\include\Viewport\ScatterLodSimplifier.h" />
     <ClInclude Include="source\include\Viewport\ScatterLodCache.h" />
@@ -2405,6 +2441,39 @@
     <ClCompile Include="source\src\Api\RtApiStreaming.cpp" />
     <ClCompile Include="source\src\Viewport\ScatterLodBuilder.cpp" />
     <ClCompile Include="source\src\Viewport\FoliageWindBake.cpp" />
+    <ClCompile Include="source\src\Vegetation\PttBark.cpp" />
+    <ClCompile Include="source\src\Vegetation\PttCurve.cpp" />
+    <ClCompile Include="source\src\Vegetation\GrassTuft.cpp" />
+    <ClCompile Include="source\src\Vegetation\PttGrow.cpp" />
+    <ClCompile Include="source\src\Vegetation\PttNoise.cpp" />
+    <ClCompile Include="source\src\Vegetation\PttWood.cpp" />
+    <ClCompile Include="source\src\Api\RtApiVegetation.cpp" />
+    <ClCompile Include="source\src\Api\RtApiWater.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcVegetation.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcWater.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonVegetation.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonWater.cpp" />
+    <ClCompile Include="source\src\Water\WaterCascadeManager.cpp" />
+    <ClCompile Include="source\src\Water\WaterPhysicsBridge.cpp" />
+    <ClCompile Include="source\src\Water\WaterQuery.cpp" />
+    <ClCompile Include="source\src\Water\WaterSpectrum.cpp" />
+    <ClCompile Include="source\src\Water\WaterGpuResources.cpp" />
+    <ClCompile Include="source\src\Water\WaterRiverMesh.cpp" />
+    <ClCompile Include="source\src\Water\WaterInteractionQueue.cpp" />
+    <ClCompile Include="source\src\Water\WaterShoreField.cpp" />
+    <ClCompile Include="source\src\Water\WaterShoreline.cpp" />
+    <ClCompile Include="source\src\Water\WaterUnderwater.cpp" />
+    <ClCompile Include="source\src\Water\WaterVulkanRenderer.cpp" />
+    <ClCompile Include="source\src\Water\WaterWorld.cpp" />
+    <ClCompile Include="source\src\UI\VegetationUI.cpp" />
+    <ClCompile Include="source\src\Vegetation\PttLeaves.cpp" />
+    <ClCompile Include="source\src\Vegetation\PttMaps.cpp" />
+    <ClCompile Include="source\src\Vegetation\VegetationAsset.cpp" />
+    <ClCompile Include="source\src\Vegetation\VegetationScene.cpp" />
+    <ClCompile Include="source\src\Vegetation\VegetationMaterials.cpp" />
+    <ClCompile Include="source\src\Vegetation\VegetationScatter.cpp" />
+    <ClCompile Include="source\src\Vegetation\Recipe.cpp" />
+    <ClCompile Include="source\src\Vegetation\VegetationBuild.cpp" />
     <ClCompile Include="source\src\Viewport\ScatterLodSimplifier.cpp" />
     <ClCompile Include="source\src\Viewport\ScatterLodCache.cpp" />
     <ClCompile Include="source\src\Viewport\RasterGpuTimers.cpp" />
@@ -2861,6 +2930,8 @@
     <ClCompile Include="source\src\Game\GameComponents.cpp" />
     <ClCompile Include="source\src\Game\GameNavigation.cpp" />
     <ClCompile Include="source\src\Game\GameNpc.cpp" />
+    <ClCompile Include="source\src\Game\GameNpcDecision.cpp" />
+    <ClCompile Include="source\src\Game\NpcBelief.cpp" />
     <ClCompile Include="source\src\Game\GameNpcLocomotion.cpp" />
     <ClCompile Include="source\src\Game\GameNpcPerception.cpp" />
     <ClCompile Include="source\src\Game\GameNpcTactics.cpp" />
@@ -2917,6 +2988,10 @@
     <ClCompile Include="source\src\Game\GameIdentity.cpp" />
     <ClCompile Include="source\src\Game\PlaytestSnapshot.cpp" />
     <ClCompile Include="source\src\Game\HudCanvas.cpp" />
+    <ClCompile Include="source\src\Game\HudMenuDefaults.cpp" />
+    <ClInclude Include="source\include\Game\HudMenuDefaults.h" />
+    <ClCompile Include="source\src\Game\HudBriefing.cpp" />
+    <ClInclude Include="source\include\Game\HudBriefing.h" />
     <ClCompile Include="source\src\Game\SurfaceQuery.cpp" />
     <ClCompile Include="source\src\Game\GameSimBridge.cpp" />
     <ClCompile Include="source\src\Api\RtApiBodyPose.cpp" />
@@ -2993,6 +3068,18 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <ClCompile Include="source\src\UI\PlayerOperatorDisplayVisualUI.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClInclude Include="source\src\UI\PlayerOperatorDisplayVisualUI.h" />
+    <ClCompile Include="source\src\UI\PlayerOperatorLoadingUI.cpp">
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClInclude Include="source\include\UI\PlayerOperatorLoadingUI.h" />
     <ClCompile Include="source\src\UI\PlayerAtmosphereUI.cpp">
       <ExceptionHandling>Sync</ExceptionHandling>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -3005,6 +3092,8 @@
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcBodyPose.cpp" />
     <ClCompile Include="source\src\Api\RtApiGame.cpp" />
+    <ClCompile Include="source\src\Api\RtApiTextureBake.cpp" />
+    <ClCompile Include="source\src\Api\RtApiPlayerProject.cpp" />
     <ClCompile Include="source\src\Api\RtApiPhysicalAnimation.cpp" />
     <ClCompile Include="source\src\Api\RtApiBoneAttachment.cpp" />
     <ClCompile Include="source\src\Api\RtApiGameEffects.cpp" />
@@ -3625,6 +3714,8 @@
     <ClCompile Include="source\src\Render\Texture.cpp" />
     <ClCompile Include="source\src\Render\TextureCuda.cpp" />
     <ClCompile Include="source\src\Utils\TextureCompressionCache.cpp" />
+    <ClCompile Include="source\src\Utils\PlayerTextureBin.cpp" />
+    <ClCompile Include="source\src\Utils\TextureBakeService.cpp" />
     <ClCompile Include="source\src\Core\ThreadLocalRNG.cpp" />
     <ClCompile Include="source\src\UI\TimelineWidget.cpp" />
     <ClCompile Include="source\src\Scene\Triangle.cpp" />
@@ -4170,6 +4261,7 @@
     <ClInclude Include="source\include\Fluid\MatterGrainStages.h" />
     <ClCompile Include="source\src\Physics\Fluid\ColliderGpuQuery.cpp" />
     <ClCompile Include="source\src\Physics\Fluid\MatterGrainColliderBvh.cpp" />
+    <ClCompile Include="source\src\Physics\Fluid\MatterGrainObjectBvh.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source\include\Audio\AudioService.h" />
@@ -4943,46 +5035,67 @@
     <ClInclude Include="source\src\Api\RtUvBindings.h" />
     <ClCompile Include="source\src\UV\UvLayout.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UV\UvService.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UV\UvAttributeUpdate.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_UvUpdate.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Render\OptixWrapper_UvUpdate.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClInclude Include="source\include\UV\UvAttributeUpdate.h" />
     <ClCompile Include="source\src\UV\UvXatlasBackend.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\UvEditorUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UI\UvTexturePreview.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtUvBindings.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
-    
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Api\RtIpcUv.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source\include\UI\MaterialUvSamplingUI.h" />
     <ClCompile Include="source\src\UI\MaterialUvSamplingUI.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\UV\UvProjection.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

@@ -49,6 +49,9 @@ struct Input {
     std::size_t vertexCount = 0;
     const std::uint32_t* indices = nullptr; // null => sequential triangles
     std::size_t indexCount = 0;
+    // Only authored vegetation may drop disconnected pieces. A rigid mesh
+    // with multiple islands (e.g. windows or gravel) keeps them all.
+    bool foliage = false;
 };
 
 struct Output {

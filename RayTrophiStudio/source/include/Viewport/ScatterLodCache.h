@@ -15,7 +15,7 @@
 
 namespace ScatterLodCache {
 
-inline constexpr std::uint32_t kCacheFormatVersion = 1u;
+inline constexpr std::uint32_t kCacheFormatVersion = 3u;
 
 // Computes a deterministic 64-bit key for the source geometry + build params.
 std::uint64_t computeKey(const ScatterLodBuilder::Input& in,

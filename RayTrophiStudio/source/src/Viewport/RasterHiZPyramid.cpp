@@ -132,6 +132,9 @@ bool RasterHiZPyramid::isValid() const {
 
 void RasterHiZPyramid::invalidate() {
     impl_->valid = false;
+    // Resizes can keep the same mip dimensions and recycle the depth view handle.
+    // Force a fresh mip-zero descriptor on the next build after the frame drain.
+    impl_->boundDepthView = VK_NULL_HANDLE;
 }
 
 void* RasterHiZPyramid::imageView() const { return impl_->fullView; }

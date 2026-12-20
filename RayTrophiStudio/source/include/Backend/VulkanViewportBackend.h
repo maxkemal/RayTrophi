@@ -20,6 +20,7 @@ class VulkanViewportBackend final : public VulkanBackendAdapter {
 public:
     VulkanViewportBackend() = default;
     ~VulkanViewportBackend() override;
+    bool needsViewportRender() const override;
     const char* sceneTextureOwnerScope() const override { return "VulkanViewportBackend"; }
 
     // Set external material buffer from the render backend for MaterialPreview mode.
@@ -216,6 +217,7 @@ protected:
     bool rasterHdrPassAvailable() const;
     const char* rasterFsrEligibilityReason() const;
     void syncRasterTemporalSettings();
+    void releaseRasterTargets(bool keepPipeline, bool preserveScene);
     bool prepareRasterFsr(const std::string& shaderDir, float jitter[2]);
     bool recordRasterFsr(VkCommandBuffer cmd, bool frameRing, const float jitter[2]);
     void destroyRasterFsr();

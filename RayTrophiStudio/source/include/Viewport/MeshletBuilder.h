@@ -1,7 +1,7 @@
 #pragma once
 
 // ===========================================================================
-// MeshletBuilder: 64-vertex / 124-triangle Meshlet & 2-level Cluster DAG
+// MeshletBuilder: 64-vertex / 124-triangle Meshlet & adaptive Cluster DAG
 // generator (docs/dev/MESHLET_STREAMING_ROADMAP.md, Faz 3A).
 //
 // Zero external dependencies (portable Windows x64 + Android NDK), built on
@@ -11,6 +11,7 @@
 // ===========================================================================
 
 #include "Viewport/ScatterLodBuilder.h"
+#include "Viewport/ScatterCutData.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -31,7 +32,8 @@ struct MeshletDesc {
     float         boundRadius    = 0.0f;
     float         coneAxis[3]    = {0.0f, 1.0f, 0.0f};
     float         coneCutoff     = 1.0f; // >= 1.0 => cannot backface-cone cull
-    std::uint32_t lodLevel       = 0;    // 0 = leaf, 1 = simplified parent
+    std::uint32_t lodLevel       = 0;    // 0 = leaf, higher levels share a regional cut
+    std::uint32_t groupAnchor    = 0;    // LOD0 representative in this DAG
     float         error          = 0.0f;
     float         parentError    = 1.0e30f;
     std::uint32_t matId          = 0;
@@ -52,9 +54,17 @@ struct DagOutput {
 };
 
 // Partitions `in` into spatially coherent LOD0 meshlets and builds a simplified
-// LOD1 parent cluster layer when the mesh is large enough (>= 4 LOD0 meshlets).
+// chain per region. Regions unable to preserve their borders stay at LOD0.
+inline constexpr std::uint32_t kMaxLevels = 6u;
 bool buildDag(const ScatterLodBuilder::Input& in,
               DagOutput& out,
               std::string* why = nullptr);
+
+// Scatter experiment uses narrower regions without changing existing cache entries.
+bool buildScatterDag(const ScatterLodBuilder::Input& in, DagOutput& out, std::string* why);
+
+// Preorder table with optional draw streams. Temporary geometry never enters the v2 cache.
+bool buildScatterHierarchy(const ScatterLodBuilder::Input& in,
+                           Backend::ScatterCutData& result, bool retainDraw, bool exact, std::string* why);
 
 } // namespace MeshletBuilder

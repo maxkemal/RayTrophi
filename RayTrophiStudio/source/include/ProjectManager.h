@@ -86,11 +86,13 @@ public:
     // Synchronize ProjectData with live SceneData (Captures moves, deletes, etc.)
     void syncProjectToScene(SceneData& scene);
     
-    // Load project from .rtp file
-    // Clears current scene and loads everything from package
+    // The async Player reader receives a scene already reset on the render thread.
+    // All other callers retain the normal reset after validating the package.
+    enum class SceneReset { OnOpen, AlreadyResetOnMainThread };
     bool openProject(const std::string& filepath, SceneData& scene, 
                      RenderSettings& settings, Renderer& renderer, Backend::IBackend* backend,
-                     std::function<void(int, const std::string&)> progress_callback = nullptr);
+                     std::function<void(int, const std::string&)> progress_callback = nullptr,
+                     SceneReset reset = SceneReset::OnOpen);
     
     // ========================================================================
     // Asset Import (adds to current project, doesn't clear scene)
@@ -149,7 +151,7 @@ private:
     ProjectManager& operator=(const ProjectManager&) = delete;
     
     // Internal helpers
-    std::string generatePackagePath(const std::string& original_path, const std::string& folder, uint32_t id);
+    std::string generatePackagePath(const std::string& original_path, const std::string& folder, uint64_t id);
     bool writeZipPackage(const std::string& filepath);
     bool readZipPackage(const std::string& filepath);
     

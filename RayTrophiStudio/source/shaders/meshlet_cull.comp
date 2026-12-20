@@ -22,7 +22,7 @@ struct MeshletGpuDesc {
     uint  firstIndex;    // global Mega-Buffer index offset
     uint  indexCount;    // triangleCount * 3
     int   vertexOffset;  // global Mega-Buffer vertex offset
-    uint  lodLevel;      // 0 = leaf, 1 = simplified parent
+    uint  lodLevel;      // 0 = leaf, 1..5 = coarser layers
     float error;         // geometric error (world units)
     float parentError;   // parent geometric error (1e30 for root)
     uint  flags;         // bit0 = active
@@ -110,7 +110,31 @@ bool occludedByHiZ(vec3 center, float radius) {
     float d01 = textureLod(hiZTex, vec2(uvMin.x, uvMax.y), mip).r;
     float d11 = textureLod(hiZTex, vec2(uvMax.x, uvMax.y), mip).r;
     float hiZMax = max(max(d00, d10), max(d01, d11));
-    return minNdc.z > hiZMax + g.hiZParams.w;
+    if (minNdc.z > hiZMax + g.hiZParams.w) return true;
+    // A meshlet behind a ridge may share its coarse cell
+    // with sky. Refine only for a stationary eye and a padded footprint.
+    // A newly exposed or partially uncovered cell keeps the whole meshlet.
+    if (maxSpan < 2.0) return false;
+    vec4 eye = vp * vec4(g.cameraPos.xyz, 1.0);
+    if (length(vec3(eye.xy, eye.w)) > 0.001) return false;
+    vec2 pad = 2.0 / g.hiZParams.xy;
+    if (any(lessThan(uvMin, pad)) || any(greaterThan(uvMax, 1.0 - pad))) return false;
+
+    // Standard Z loses resolution with distance. A constant 1e-4 prevents
+    // even a 100 m ridge from hiding anything with the 0.01 m near plane.
+    float bias = clamp(0.08 * (1.0 - minNdc.z), 2e-6, g.hiZParams.w);
+    int level = int(clamp(ceil(log2((maxSpan + 4.0) / 3.0)), 0.0, g.hiZParams.z));
+    ivec2 dim = textureSize(hiZTex, level);
+    ivec2 lo = max(ivec2(0), ivec2(floor((uvMin - pad) * vec2(dim))));
+    ivec2 hi = min(dim - 1, ivec2(floor((uvMax + pad) * vec2(dim))));
+    if (any(greaterThan(hi - lo, ivec2(3)))) return false;
+    for (int y = lo.y; y <= hi.y; ++y) {
+        for (int x = lo.x; x <= hi.x; ++x) {
+            float depth = texelFetch(hiZTex, ivec2(x, y), level).r;
+            if (!(minNdc.z > depth + bias)) return false;
+        }
+    }
+    return true;
 }
 
 void main() {
@@ -125,7 +149,12 @@ void main() {
 
     // 1. Screen-space DAG cut: select the coarsest level whose error <= threshold.
     vec3 toCenter = center - g.cameraPos.xyz;
-    float dist = max(length(toCenter) - radius, 0.05);
+    // A shared distance makes the child and parent predicates complementary.
+    // Legacy descriptors have only bit 0 set and use their own sphere.
+    uint encoded = m.flags >> 1u;
+    uint anchor = encoded == 0u ? idx : encoded - 1u;
+    vec4 region = meshlets[anchor].boundSphere;
+    float dist = max(length(region.xyz - g.cameraPos.xyz) - region.w, 0.05);
     float errScale = g.lodPixelScale / dist;
     float thresh = max(g.cameraPos.w, 0.5);
     float projErr = m.error * errScale;
@@ -175,7 +204,9 @@ void main() {
     }
     if (m.lodLevel == 0u) {
         atomicAdd(counters[1], 1u);
-    } else {
+    } else if (m.lodLevel == 1u) {
         atomicAdd(counters[2], 1u);
+    } else {
+        atomicAdd(counters[7], 1u);
     }
 }

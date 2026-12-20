@@ -504,13 +504,8 @@ bool VulkanBackendAdapter::ensureWorldSkyCaptureResources(const std::string& sha
     state->skyCapture.sampler = makeIblSampler(device, 0.0f, true);
     if (!state->skyCapture.sampler) return false;
 
-    VkCommandBuffer transition = m_device->beginSingleTimeCommands();
-    if (transition == VK_NULL_HANDLE) return false;
-    recordIblImageBarrier(transition, state->skyCapture.image, 1,
-                          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                          VK_IMAGE_LAYOUT_GENERAL);
-    m_device->endSingleTimeCommands(transition);
-
+    // createImage2D already initialized the single-level storage image in GENERAL.
+    // Only the mipmapped prefilter above starts in TRANSFER_DST_OPTIMAL.
     state->skyReady = true;
     return true;
 }

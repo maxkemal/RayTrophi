@@ -116,6 +116,7 @@ layout(set = 0, binding = 1) uniform accelerationStructureEXT topLevelAS;
 // Material struct — single source of truth shared by every material-reading shader.
 #include "material_struct.glsl"
 #include "water_v3.glsl"
+#include "water/water_rt_bridge.glsl"
 
 float wrapRepeat(float x) {
     float r = mod(x, 1.0);
@@ -2009,16 +2010,28 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
     // Must run BEFORE transmission/direct-lighting/diffuse paths.
     // ----------------------------------------------------------
     if (isWaterMaterial) {
+        vec3 rtWaterNormal = worldNormal;
+        if (!waterUsesFFT) {
+            GpuWaterBodyParams w4Body;
+            if (waterV4FindBody(hitPos, w4Body) && !waterV4BodyClipsPoint(hitPos)) {
+                rtWaterNormal = waterV4EvaluateNormal(
+                    hitPos.xz, length(hitPos - gl_WorldRayOriginEXT), cam.waterTime, worldNormal);
+                float w4Foam = waterV4SampleFoamEnergy(hitPos.xz, cam.waterTime, w4Body.foamParams.x);
+                if (w4Foam > 0.01) {
+                    payload.radiance += vec3(0.88, 0.93, 0.97) * w4Foam * 0.45;
+                }
+            }
+        }
         vec3 waterFlowTangent = surfaceTangent;
         vec3 waterCrossTangent = surfaceBitangent;
         if ((mat.flags & MAT_FLAG_WATER_RIVER) != 0u && dot(hitWaterA.xy, hitWaterA.xy) > 1e-6) {
             vec3 objectFlow = normalize(vec3(hitWaterA.x, 0.0, hitWaterA.y));
             waterFlowTangent = normalize(mat3(gl_ObjectToWorldEXT) * objectFlow);
-            waterFlowTangent = normalize(waterFlowTangent - worldNormal * dot(waterFlowTangent, worldNormal));
-            waterCrossTangent = normalize(cross(worldNormal, waterFlowTangent));
+            waterFlowTangent = normalize(waterFlowTangent - rtWaterNormal * dot(waterFlowTangent, rtWaterNormal));
+            waterCrossTangent = normalize(cross(rtWaterNormal, waterFlowTangent));
         }
         scatterWater(
-            hitPos, worldNormal, geomNormal, rayDir,
+            hitPos, rtWaterNormal, geomNormal, rayDir,
             ((mat.flags & MAT_FLAG_WATER_RIVER) != 0u) ? 2u :
             (((mat.flags & MAT_FLAG_WATER_LAKE) != 0u) ? 1u : 0u),
             rawUV, waterFlowTangent, waterCrossTangent,

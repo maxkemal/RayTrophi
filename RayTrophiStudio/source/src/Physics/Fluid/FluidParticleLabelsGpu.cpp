@@ -1,4 +1,6 @@
 #include "Fluid/FluidParticleLabelsGpu.h"
+#include "FluidPostStepInputs.h"
+#include "Fluid/MatterGpuRuntime.h"
 
 #include "ParticleSimulation.h"
 #include "SimulationCompute.h"
@@ -7,6 +9,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <vector>
 
@@ -63,10 +66,43 @@ bool ensureBuffer(SimulationComputeContext& compute, ComputeBufferHandle& handle
 
 } // namespace
 
+PostStepInputs publishedGrainInputs(const SimulationGridDomainState& state,
+                                   SimulationComputeContext& compute,
+                                   const SimulationGridDomainComputeBuffers& buffers) {
+    const auto& p = state.particles;
+    const auto count = p.size();
+    if (!buffers.matter_runtime || !count || state.fluid_stats.grain_report.grains != count ||
+        buffers.backend != compute.backendType() || p.particle_id.size() != count) {
+        return {};
+    }
+    const auto& grain = buffers.matter_runtime->grain;
+    // Compaction, mixed-owner merge and host projection can change the array
+    // after DEM publishes. Counts alone cannot establish a matching snapshot.
+    if (grain.history_fresh || grain.published_ids != p.particle_id ||
+        grain.published_positions.size() != count ||
+        std::memcmp(grain.published_positions.data(), p.position.data(),
+                    count * sizeof(Vec3)) != 0 ||
+        !grain.positions.valid() || !grain.scratch.valid() ||
+        compute.getBufferSize(grain.positions) < count * sizeof(Vec3) ||
+        compute.getBufferSize(grain.scratch) < count * sizeof(float)) {
+        return {};
+    }
+    // The even substep count leaves bank 0 canonical. Bank 1 is transient
+    // and is overwritten before its first read in the next solve.
+    return {grain.positions, grain.scratch};
+}
+
 bool updateParticleLabelsGpu(SimulationGridDomainState& state,
                              SimulationComputeContext* compute,
                              SimulationGridDomainComputeBuffers& buffers,
                              ParticleLabelStepStats& stats) {
+    return classifyPostStep(state, compute, buffers, stats,
+                            {buffers.fluid_positions, buffers.fluid_mass_fraction}, false);
+}
+
+bool classifyPostStep(SimulationGridDomainState& state, SimulationComputeContext* compute,
+                      SimulationGridDomainComputeBuffers& buffers, ParticleLabelStepStats& stats,
+                      PostStepInputs inputs, bool upload_fractions) {
     using Clock = std::chrono::steady_clock;
     const auto begin = Clock::now();
     auto& particles = state.particles;
@@ -75,7 +111,8 @@ bool updateParticleLabelsGpu(SimulationGridDomainState& state,
         !compute->supportsDispatch() || count == 0 || state.grid.nx <= 0 ||
         state.grid.ny <= 0 || state.grid.nz <= 0 ||
         !(state.voxel_size > 0.0f) || !std::isfinite(state.voxel_size) ||
-        !buffers.fluid_positions.valid()) {
+        !inputs.positions.valid() || !inputs.fractions.valid() ||
+        (upload_fractions && particles.mass_fraction.size() < count)) {
         return false;
     }
     particles.flags.resize(count, 0u);
@@ -115,6 +152,11 @@ bool updateParticleLabelsGpu(SimulationGridDomainState& state,
     const std::size_t item_bytes = count * sizeof(uint32_t);
     const std::size_t flag_bytes = count * sizeof(uint32_t);
     constexpr std::size_t stat_bytes = 5u * sizeof(uint32_t);
+    constexpr uint32_t delta_capacity = 32;
+    const bool sparse = count > 2 * delta_capacity && stats.on_gpu &&
+        stats.particles == count && stats.changed <= delta_capacity;
+    c.padding[1] = sparse ? delta_capacity : 0u;
+    uint32_t gpu_stats[5 + 2 * delta_capacity] = {};
     const auto max_buffer = compute->caps().max_storage_buffer_bytes;
     if ((max_buffer && (item_bytes > max_buffer || count_bytes > max_buffer ||
                         flag_bytes > max_buffer))) {
@@ -127,13 +169,16 @@ bool updateParticleLabelsGpu(SimulationGridDomainState& state,
         !ensureBuffer(*compute, buffers.label_flags, buffers.label_flag_capacity,
                       flag_bytes, "FluidLabelFlags") ||
         !ensureBuffer(*compute, buffers.label_stats, buffers.label_stat_capacity,
-                      stat_bytes, "FluidLabelStats")) {
+                      sizeof(gpu_stats), "FluidLabelStats")) {
         return false;
     }
-    uint32_t gpu_stats[5] = {};
     compute->beginTransferBatch();
     bool uploaded = compute->uploadBuffer(buffers.label_flags, particles.flags.data(), flag_bytes) &&
         compute->uploadBuffer(buffers.label_stats, gpu_stats, stat_bytes);
+    if (uploaded && upload_fractions) {
+        uploaded = compute->uploadBuffer(inputs.fractions, particles.mass_fraction.data(),
+                                         count * sizeof(float));
+    }
     uploaded = compute->endTransferBatch() && uploaded;
     if (!uploaded) {
         return false;
@@ -150,9 +195,9 @@ bool updateParticleLabelsGpu(SimulationGridDomainState& state,
     if (!compute->dispatch(cmd)) return false;
 
     ComputeBufferHandle scatter_buffers[] = {
-        buffers.fluid_positions, buffers.label_bin_counts,
+        inputs.positions, buffers.label_bin_counts,
         buffers.label_bin_items, buffers.label_stats,
-        buffers.fluid_mass_fraction
+        inputs.fractions
     };
     cmd.kernel = "sim_fluid_label_link_scatter";
     cmd.buffers = scatter_buffers;
@@ -161,9 +206,9 @@ bool updateParticleLabelsGpu(SimulationGridDomainState& state,
     if (!compute->dispatch(cmd)) return false;
 
     ComputeBufferHandle classify_buffers[] = {
-        buffers.fluid_positions, buffers.label_flags, buffers.label_bin_counts,
+        inputs.positions, buffers.label_flags, buffers.label_bin_counts,
         buffers.label_bin_items, buffers.label_stats,
-        buffers.fluid_mass_fraction
+        inputs.fractions
     };
     cmd.kernel = "sim_fluid_label_link_classify";
     cmd.buffers = classify_buffers;
@@ -171,17 +216,46 @@ bool updateParticleLabelsGpu(SimulationGridDomainState& state,
     if (!compute->dispatch(cmd)) return false;
 
     static thread_local std::vector<uint32_t> result;
-    result.resize(count);
+    // Predict transfer size only. The current count decides publication.
+    if (!sparse) {
+        result.resize(count);
+    }
     compute->beginTransferBatch();
-    bool ok = compute->downloadBuffer(buffers.label_flags, result.data(), flag_bytes) &&
-              compute->downloadBuffer(buffers.label_stats, gpu_stats, stat_bytes);
+    bool ok = compute->downloadBuffer(buffers.label_stats, gpu_stats,
+                                     sparse ? sizeof(gpu_stats) : stat_bytes);
+    if (ok && !sparse) {
+        ok = compute->downloadBuffer(buffers.label_flags, result.data(), flag_bytes);
+    }
     ok = compute->endTransferBatch() && ok;
     // All three new entry points must have run. Missing/stale modules fall back
     // before publishing flags; legacy fixed-slot shaders never bind this layout.
-    if (!ok || gpu_stats[0] != 0u || gpu_stats[4] != 7u) {
+    const bool has_deltas = sparse && gpu_stats[4] == 15u;
+    if (!ok || gpu_stats[0] != 0u || gpu_stats[2] > count ||
+        (!has_deltas && gpu_stats[4] != 7u)) {
         return false;
     }
-    particles.flags.assign(result.begin(), result.end());
+    if (has_deltas && gpu_stats[2] <= delta_capacity) {
+        // Validate every index before touching the canonical flags.
+        for (uint32_t j = 0; j < gpu_stats[2]; ++j) {
+            if (gpu_stats[5 + 2 * j] >= count) {
+                return false;
+            }
+        }
+        for (uint32_t j = 0; j < gpu_stats[2]; ++j) {
+            particles.flags[gpu_stats[5 + 2 * j]] = gpu_stats[6 + 2 * j];
+        }
+    } else if (gpu_stats[2] != 0u) {
+        if (sparse) {
+            // Overflow or an older compatible shader: read the complete result.
+            result.resize(count);
+            compute->beginTransferBatch();
+            ok = compute->downloadBuffer(buffers.label_flags, result.data(), flag_bytes);
+            if (!compute->endTransferBatch() || !ok) {
+                return false;
+            }
+        }
+        particles.flags.assign(result.begin(), result.end());
+    }
     stats = {};
     stats.on_gpu = true;
     stats.particles = count;

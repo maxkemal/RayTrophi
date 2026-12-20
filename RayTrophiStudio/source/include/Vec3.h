@@ -21,6 +21,7 @@
 #include <stdexcept> // Hata yönetimi için
 
 // M_PI'yi float olarak tanımla
+#undef M_PI  // <cmath> with _USE_MATH_DEFINES may have defined the double one
 #define M_PI 3.14159265358979323846f
 
 class Vec3 {

@@ -188,7 +188,9 @@ bool applyPatch(VolumeShader& shader, const nlohmann::json& patch) {
 template <typename Bins>
 void drawHistogram(const char* id, const Bins& bins) {
     if (bins.empty()) return;
-    std::vector<float> values(bins.begin(), bins.end());
+    std::vector<float> values;
+    values.reserve(bins.size());
+    for (const auto bin : bins) values.push_back(static_cast<float>(bin));
     ImGui::PlotHistogram(id, values.data(), static_cast<int>(values.size()), 0, nullptr,
         0.0f, FLT_MAX, ImVec2(-1.0f, 48.0f * ImGui::GetFontSize() / 13.0f));
 }

@@ -1,4 +1,326 @@
 {
+  "vegetation.presets": {
+    "summary": "List local vegetation recipe names, format version and generator revision.",
+    "tags": "vegetation|preset"
+  },
+  "vegetation.save_preset": {
+    "summary": "Save the current draft as a new JSON preset without exporting geometry.",
+    "notes": "Read vegetation.draft with action=open first. Existing files are never replaced. Undo does not delete files.",
+    "params": {
+      "preset": {
+        "type": "string",
+        "required": true,
+        "description": "New name, 1-64 ASCII letters, digits, hyphens or underscores"
+      },
+      "revision": {
+        "type": "int",
+        "required": true,
+        "description": "Current draft revision"
+      }
+    },
+    "tags": "vegetation|preset"
+  },
+  "vegetation.load_preset": {
+    "summary": "Load a local recipe into the current draft in one undoable step.",
+    "notes": "Scene geometry changes only on Apply. Read vegetation.presets and vegetation.draft first.",
+    "params": {
+      "preset": {
+        "type": "string",
+        "required": true,
+        "description": "Name from vegetation.presets"
+      },
+      "revision": {
+        "type": "int",
+        "required": true,
+        "description": "Current draft revision"
+      }
+    },
+    "tags": "vegetation|preset"
+  },
+  "vegetation.draft": {
+    "summary": "Open Vegetation Studio or edit its draft without applying it to the scene.",
+    "notes": "Open selects the vegetation tab and returns its current draft. Mesh and scene select the workspace without editing the recipe. Focus temporarily enlarges the preview. Restore returns to the selected workspace. Changes require the current revision. Set replaces all overrides. Undo and redo affect only this draft.",
+    "params": {
+      "action": {
+        "type": "string",
+        "required": false,
+        "description": "open, get (default), set, reset, undo, redo, shuffle seed (shuffle), mesh, scene, focus or restore"
+      },
+      "revision": {
+        "type": "int",
+        "required": false,
+        "description": "required for mutations"
+      },
+      "parameters": {
+        "type": "object",
+        "required": false,
+        "description": "complete overrides for set"
+      },
+      "species": {
+        "type": "string",
+        "required": false,
+        "description": "optional catalog name for set"
+      },
+      "group": {
+        "type": "string",
+        "required": false,
+        "description": "Limit reset to one group returned by vegetation.parameters"
+      }
+    },
+    "tags": "vegetation|draft|undo|redo"
+  },
+  "vegetation.scatter": {
+    "summary": "Inspect, refresh, detach or vary an editable plant in a scatter or foliage group.",
+    "notes": "Use distribution with group and source_id to inspect state and terrain fields. Bind links a source and updates group rules without changing placements. Refill replaces every placement in a linked terrain group. Both support scene undo. Get returns a recipe usable with vegetation.scene_apply even after deleting the scene object. Detach creates an independent editable source without moving placements.",
+    "params": {
+      "group": {
+        "type": "string",
+        "required": true,
+        "description": "group name or ID as text"
+      },
+      "slot": {
+        "type": "int",
+        "required": false,
+        "description": "zero-based source index for get, refresh, detach or variants"
+      },
+      "expected": {
+        "type": "object",
+        "required": false,
+        "description": "state returned by distribution, required for bind and refill"
+      },
+      "rules": {
+        "type": "object",
+        "required": false,
+        "description": "bind only, patch of state.rules. Empty mask clears a field."
+      },
+      "action": {
+        "type": "string",
+        "required": false,
+        "description": "get (default), refresh, detach, variants, distribution, bind or refill"
+      },
+      "source_id": {
+        "type": "string",
+        "required": false,
+        "description": "required for mutations"
+      },
+      "revision": {
+        "type": "int",
+        "required": false,
+        "description": "plant revision required for variants"
+      },
+      "count": {
+        "type": "int",
+        "required": false,
+        "description": "2-4 including the original, default 3"
+      },
+      "amount": {
+        "type": "number",
+        "required": false,
+        "description": "overall variation 0-1, default 0.65"
+      },
+      "shape": {
+        "type": "number",
+        "required": false,
+        "description": "shape multiplier 0-1, default 1"
+      },
+      "color": {
+        "type": "number",
+        "required": false,
+        "description": "leaf and bark multiplier 0-1, default 1"
+      }
+    },
+    "tags": "vegetation|scatter|foliage"
+  },
+  "vegetation.scene_get": {
+    "summary": "Read an editable plant by name or selection.",
+    "notes": "Returns object, source_id, revision, species and parameters.",
+    "params": {
+      "object": {
+        "type": "string",
+        "required": false,
+        "description": "primary selection if omitted"
+      }
+    },
+    "tags": "vegetation|scene"
+  },
+  "vegetation.scene_apply": {
+    "summary": "Create or update an editable scene plant without exporting files.",
+    "notes": "Create with name and position. For edits supply object, source_id and revision from scene_get. Parameters replace all overrides.",
+    "params": {
+      "species": {
+        "type": "string",
+        "required": true,
+        "description": "available species"
+      },
+      "parameters": {
+        "type": "object",
+        "required": false,
+        "description": "recipe overrides, required for edits"
+      },
+      "name": {
+        "type": "string",
+        "required": false,
+        "description": "new object name"
+      },
+      "position": {
+        "type": "vec3",
+        "required": false,
+        "description": "trunk base in metres"
+      },
+      "object": {
+        "type": "string",
+        "required": false,
+        "description": "existing plant"
+      },
+      "source_id": {
+        "type": "string",
+        "required": false,
+        "description": "plant identifier"
+      },
+      "revision": {
+        "type": "int",
+        "required": false,
+        "description": "expected revision"
+      }
+    },
+    "tags": "vegetation|scene"
+  },
+  "vegetation.species": {
+    "summary": "List the plant species that can be generated.",
+    "notes": "Use a returned name as species in vegetation.parameters and vegetation.build.",
+    "tags": "vegetation|generator"
+  },
+  "vegetation.parameters": {
+    "summary": "Describe every recipe parameter of a species.",
+    "notes": "Each entry has name, type, default and min/max/integer or choices. When present, available lists the only values that can be generated today; other values are refused. Lengths are metres.",
+    "params": {
+      "species": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "vegetation|generator"
+  },
+  "vegetation.list": {
+    "summary": "List generated plants in the asset library, newest first.",
+    "notes": "asset is the library path accepted by vegetation.recipe, vegetation.add_to_scene and scatter.add_library_source.",
+    "tags": "vegetation|assets"
+  },
+  "vegetation.recipe": {
+    "summary": "Read the stored recipe of a generated plant.",
+    "notes": "parameters can be edited and passed back to vegetation.build with the same name and overwrite true.",
+    "params": {
+      "asset": {
+        "type": "string",
+        "required": true
+      }
+    },
+    "tags": "vegetation|assets"
+  },
+  "vegetation.build": {
+    "summary": "Generate a plant and write it to the asset library.",
+    "notes": "Writes glb, asset.json, recipe.json and a jpg preview under vegetation/trees/Generated. Deterministic: the same recipe gives the same files. Out-of-range numbers are clamped and reported in adjusted; a wrong type, unknown parameter or unavailable feature fails with code invalid_parameter and the parameter name in field. With save=false, omit preview to measure or pass a preview object to return jpeg_hex and preview_ms without saving. stats has triangles, vertices, leaves, limbs, bounds and timings. Generation does not block the window; inside batch it does.",
+    "params": {
+      "preview": {
+        "type": "object",
+        "required": false,
+        "description": "save=false only. yaw in degrees (-360..360), zoom 0.5..3"
+      },
+      "species": {
+        "type": "string",
+        "required": true
+      },
+      "parameters": {
+        "type": "object",
+        "required": false,
+        "description": "overrides of the species defaults, see vegetation.parameters"
+      },
+      "name": {
+        "type": "string",
+        "required": false,
+        "description": "object and file name; default is species and seed"
+      },
+      "overwrite": {
+        "type": "bool",
+        "required": false,
+        "default": "false",
+        "description": "replace a generated plant of the same name"
+      },
+      "save": {
+        "type": "bool",
+        "required": false,
+        "default": "true"
+      },
+      "add_to_scene": {
+        "type": "bool",
+        "required": false,
+        "default": "false"
+      },
+      "position": {
+        "type": "vec3",
+        "required": false,
+        "description": "trunk base, metres"
+      }
+    },
+    "tags": "vegetation|generator|assets"
+  },
+  "vegetation.add_to_scene": {
+    "summary": "Import a generated plant as a scene object.",
+    "notes": "Returns the new object names. For many copies use scatter.add_library_source instead.",
+    "params": {
+      "asset": {
+        "type": "string",
+        "required": true
+      },
+      "position": {
+        "type": "vec3",
+        "required": false,
+        "description": "trunk base, metres"
+      }
+    },
+    "tags": "vegetation|scene"
+  },
+  "streaming.geometry.status": {
+    "summary": "Inspect paged scatter geometry budgets and counters.",
+    "notes": "config is requested, bound is the last binding configuration with live quotas. binding_pending flags a rebuild. Triangle, original, missing, culled and overflow counts cover the main camera pass since binding reset.",
+    "tags": "scatter|meshlet|residency"
+  },
+  "streaming.geometry.configure": {
+    "summary": "Atomically update paged scatter geometry settings.",
+    "notes": "Reads and uploads apply per frame. Other settings require a new scene binding. Enabling requires desktop launch with RAYTROPHI_SCATTER_DAG_PROBE=2 and RAYTROPHI_SCATTER_CUT_DRAW=1.",
+    "params": {
+      "enabled": {
+        "type": "boolean",
+        "required": false
+      },
+      "page_kib": {
+        "type": "integer",
+        "required": false,
+        "description": "64 or 128 KiB"
+      },
+      "vram_mib": {
+        "type": "integer",
+        "required": false,
+        "description": "1 to 1024 MiB"
+      },
+      "ram_mib": {
+        "type": "integer",
+        "required": false,
+        "description": "1 to 1024 MiB"
+      },
+      "reads": {
+        "type": "integer",
+        "required": false,
+        "description": "1 to 256 reads per frame"
+      },
+      "uploads": {
+        "type": "integer",
+        "required": false,
+        "description": "1 to 256 uploads per frame"
+      }
+    },
+    "tags": "scatter|meshlet|residency"
+  },
   "hud.status": {
     "summary": "Read HUD widgets and optionally resolve live bindings and layout",
     "notes": "Returns the authored widgets and transient menu {page,gameplay_hud}. With canvas_size, preview returns each widget's id, rect [x,y,width,height], visibility, safe-area containment, resolved text and progress fraction where applicable. The safe_rect [x,y,width,height] uses at least 5 percent per edge. safe_insets [left,top,right,bottom] simulates additional device margins in logical pixels. menu_page gameplay|main|pause|settings selects the preview without changing the runtime page. A draft widget is validated without modifying authored state. message_time_s samples toast transitions from 0 to 3 seconds. HUD bindings include entity:<id>.health and .health_max, and any resource: entity:<id>.<resource>, <resource>_max (or <resource>.max), <resource>.transferring, .full, .empty, .start, .transfer_remaining_s, plus entity:<id>.dead. The player:ammo/reserve/magazine/reloading/needs_reload/exhausted bindings were removed; use entity bindings. Crosshair styles are classic, gap and hit. Widget type panel is a transparent-by-default container: field parent (widget id) nests a widget, style {padding [x,y], radius, border_width, fill solid|fade_right|fade_left|fade_up|fade_down + fill_end colour (default bg_color at alpha 0), accent {side left|right|top|bottom, width px, color}, text_effect {mode none|shadow|outline, color, offset px}}; text widgets are transparent by default with a shadow text_effect and text_valign top|middle|bottom (default middle) positions text vertically. visible_expr supports &&, ||, !, parentheses and comparisons == != < <= > >= against numbers ('.' decimal), e.g. \"entity:player.ammo > 0 && !entity:player.ammo.transferring\". Widget types icon and icon_counter draw project-relative images (png/jpg/jpeg/tga/bmp, no '..'): fields icon, empty_icon (counter), uv [u0,v0,u1,v1] or cell [col,row] + grid [cols,rows], tint, empty_tint, keep_aspect, and for icon_counter value_var/max_var/max_value (max 64 slots), direction right|left|up|down, wrap, spacing, slot_size [w,h]. Any non-toast widget may carry anim {on_change {kind pulse|flash, scale, color, duration_s}, below {threshold | threshold_ratio, kind blink, rate_hz, color}, enter/exit {kind fade|slide, from [dx,dy], duration_s}} driven by value_var and visibility edges. The status reports animations (per widget with an animation in flight, plus held_hidden) and missing_images [{widget, field, path, reason not_found|decode_failed|not_set}]; a missing image draws nothing and is otherwise silent.",
@@ -363,7 +685,7 @@
     "related": "input.body_proxies"
   },
   "game.session": {
-    "summary": "Control game sessions and edit project module Inspector settings",
+    "summary": "Control sessions and module settings. Player breathing uses breathing.status, breathing.configure (Studio profile patch) and breathing.preview (profile and effort 0..1).",
     "notes": "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), goal null or {metric: module metric name <=64, at_least: finite number} (null: duration only; reaching it posts goal.reached target=metric and ends play), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play, resource.add {entity,resource,delta}, resource.set {entity,resource,value?,max?}, resource.transfer {entity,from,to,amount?,duration_s?} (entity accepts $target; same semantics as game.components resource_*), sim.emit_burst and light.set accept position \"$position\", direction \"$normal\" and normal_offset (m along the event normal), camera.shake {amplitude_m, angle_deg, duration_s, frequency_hz, value_scale (>0: scale by event.value*value_scale, clamped 0..4)}. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only. module_inspector.status takes an empty config and lists enabled Inspector modules with id, label, typed fields, available, values and message. Studio module_inspector.configure takes {module,values} and atomically applies a validated patch of module-defined fields, with undo/redo and persistence through the module's existing RTP sections. Player supports status only for Inspector operations. Player profile: operation controller.status returns {character_controller} (RTP game_design.character_controller, renamed from third_person_controller 2026-12-08); controller.configure takes the same object: enabled, view third_person|first_person, character (optional for first_person), spawn, colliders, move_speed, run_speed, third_person{distance,height,shoulder,smoothing}, first_person{eye_height,crouch_eye_height,fov_deg (0 keeps camera),pitch_min_deg,pitch_max_deg,body hidden|visible|shadow_only (shadow_only: camera-blind, shadow kept; scene.set_ray_visibility), head_bob{amplitude m (0 off),sway m,cycle_length m}, land_dip{per_speed m per m/s (0 off),max m,recover_s}, view_model{object scene object name (\"\" = off),offset [x,y,z] camera space m each +-2 (x right, y up, z back),rotation_deg [x,y,z] each +-360,fov_deg (0 = camera FOV, else 10..150),depth_scale 0.01..1 (default 0.05; pulls the item toward the eye),clearance{length_m 0..2 (0 = off; true-scale probe reach from the steady eye),radius_m 0.005..0.3,raise_deg 0..80 (muzzle-up tilt),retract_m 0..2 (0 = 60% of length_m),response_s 0..1,fire_block 0..1.01 (obstruction >= this refuses fire with character.fire_blocked other=clearance; >1 = never)},flash_object scene object shown during a shot (\"\" = none),flash_duration_s,character (imported character whose animator plays the view-model clips; \"\" = object),animations{state idle|walk|draw|fire|reload|aim_in|aim_out -> {clip exact clip name,speed 0.05..4 (1),blend_s 0..2 (0.1)}; draw/fire/reload/aim_* are one-shots that return to idle/walk, fire restarts each shot, priority reload>fire>draw>aim>walk/idle; unknown state keys are errors, clip existence is checked at Playtest start and reported in status}},lean{distance_m (0 = lean off),transition_s,roll_deg,clearance_m}}, gamepad{enabled,deadzone,look_speed_deg,response_exponent,invert_y}, fire{range m 0..1000 (0 = fire off),cooldown_s 0..10 (0.15),automatic bool (false),mode_var optional scene boolean name (true = held repeat, false = single, unset or non-boolean uses automatic),cost{entity (empty = shooter),resource (empty = free fire),amount (default 1)}} (fire.ammunition was removed and is now an error; a shot the resource cannot pay posts character.fire_blocked target=shooter other=resource; reload input posts character.reload, and reloading is a rule: character.reload -> resource.transfer), aim{fov_deg 0 or 5..150 (0 = no zoom),transition_s 0..2 (0.12),look_scale 0.05..2 (1)}, input_bindings (actions forward|back|left|right|sprint|interact|jump|crouch|fire|aim|reload; fire_mouse/aim_mouse none|left|middle|right, default none; reload default key R; gamepad RT fire, LT aim, X reload), mouse_*, reach_*, capsule_radius/height, jump_speed, gravity, max_slope_deg, step_height (a prop this tall is climbed, not pushed), mass_kg (70), push_strength_n (100; max force for shoving dynamic bodies, 0 = none), colliders (array of mesh names = include list, or {mode: list|all_static, include, exclude}; all_static makes every visible mesh without a rigid body a static collider except exclude, the view-model and the character body, include still forces names in, authored doors must be in exclude; unlisted meshes in list mode have NO physics), ground_snap, ground_accel/ground_decel (0 = instant), air_control, coyote_time_s, jump_buffer_s, crouch_height (0 = off), crouch_speed, crouch_toggle, crouch_transition_s, footstep_stride, world_center. Events: character.jumped, character.landed (value = fall speed m/s), character.crouched (value 1/0), character.footstep (value = speed). Fire ray from the steady eye vs. Jolt colliders (controller colliders, one body per object, plus scene rigid bodies): character.fire (target = shooter, other = hit object, value 1 hit / 0 miss), character.hit (target = hit object name, other = shooter, value = distance, position/normal = hit), character.aim (value 1/0), character.reload. Flat camera_distance/height/shoulder/smoothing are rejected.",
     "params": {
       "operation": {
@@ -5855,6 +6177,16 @@
     "tags": "rayfusion|probe|sky|ibl|bake|counters|flicker|status",
     "related": "rayfusion.probe_field|rayfusion.scene_as|viewport.frame_telemetry"
   },
+  "rayfusion.raster_controls": {
+    "summary": "Read the process-local raster profiling and indexed LOD draw switches.",
+    "notes": "Returns requested gpu_timing, diagnostics and bands. Bands require Hi-Z and supported desktop indirect draws.",
+    "related": "rayfusion.set_raster_controls|viewport.frame_timings"
+  },
+  "rayfusion.set_raster_controls": {
+    "summary": "Set GPU timestamps, extra diagnostics and partial indexed LOD draws independently.",
+    "notes": "All three booleans are required. Changing them resets the timing window. No project edits. CPU timing and essential visibility counters remain active.",
+    "related": "rayfusion.raster_controls|viewport.frame_timings"
+  },
   "rayfusion.scene_as": {
     "summary": "Acceleration structure residency in the raster viewport: BLAS/instance counts, bytes and build cost.",
     "notes": "Step 2. 'hardware_rt' false means this GPU or driver declined ray tracing, so every ray-based RayFusion step is blocked here and the UI disables them with this reason - 'cannot' and 'has not built yet' are different states and must not be shown the same way. 'as_bytes' is the memory the viewport keeps resident whether or not a ray is traced this frame; that residency, not the tracing, is the cost that has to be budgeted. REBUILD GATE: 'geometry_signature' (the mesh set) and 'instance_signature' (placements) are what trigger work, NOT 'built_geometry_generation' - that global counter is reported for reference only, because scene.delete removes an object from the drawn image without bumping it, and a generation-gated structure kept a DELETED object with no error. A change in the geometry signature rebuilds every BLAS; a change in only the instance signature refreshes the TLAS alone and increments 'tlas_only_refreshes'. 'signature_ms' is what the gate itself costs each frame. 'builds' rising while only the camera moves is a bug. 'instances_skipped' above zero means the instance cap was hit, so part of the raster image is NOT in the traced scene - probe rays read those directions as empty. 'meshes_skipped' counts meshes with no device address or too few vertices. Scatter impostor proxies are excluded on purpose: tracing a camera-facing billboard would put it into the world the rays see. A raster instance whose mesh is gone is skipped rather than traced against a stale BLAS. DELETE IS A HIDE, NOT AN ERASE: scene.delete sets the raster instance mask to 0 and leaves both the mesh and the instance resident so undo is instant, which is why the global geometry generation does not move. Those instances are counted in 'instances_hidden' and are excluded from the TLAS, so 'instance_count' FALLS on delete. 'blas_count' does NOT fall: BLAS residency mirrors raster residency (the hidden mesh still holds its vertex buffer), so it is a memory number, not a scene-content number. VRAM HANDOFF: while the viewport shows Rendered the dedicated viewport device releases this AS so the render backend (same GPU) gets the memory; 'yielded' is true then, 'yields' counts releases, and 'ready' false with that reason is the CORRECT state, not a failure. Returning to a raster mode lifts the gate and the AS rebuilds lazily. 'vram_usage_bytes'/'vram_budget_bytes' are the driver's device-local numbers for the WHOLE PROCESS (every VkDevice); 'vram_measured' false means VK_EXT_memory_budget is missing and the zeros are not a reading. Measure the handoff by reading this in Solid, switching to Rendered, waiting a frame, and reading again: usage must fall by about 'as_bytes'.",
@@ -9189,7 +9521,7 @@
     "related": "scene.set_ray_visibility|scene.get_visible"
   },
   "game.effects": {
-    "summary": "Effect presets, light pulses and finite VFX. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. stop_preview ends previews. status.vfx reports active, gpu_bytes, draw_lights, draw_particles and peak_steps.",
+    "summary": "Effect presets, light pulses and finite VFX. Studio capture.start {domain, name?, frames? 3-80, fps? 10-60, loop?} records isolated gas, liquid and DEM visuals. capture.status and capture.cancel take {}. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust|flash|liquid|dem|portal, bloom? (0..2), emission? (portal only, 0..8), cache_asset?, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. Fire, smoke, explosion and steam accept playback volume|cache|hybrid and light_direction sun or a nonzero xyz vector. stop_preview ends previews. status.vfx reports active, gpu_bytes, cache_format, cache_issue, cache_draws, draw_lights, draw_particles and peak_steps. Studio solver_capture {domain, lane: gas|liquid|dem} returns snapshot, version, source, count, channels. Gas requires published GPU density and temperature. Liquid and DEM require a single matching particle owner. solver_read {snapshot, offset} returns up to 16384 rows as interleaved f32le_hex. Start at 0, repeat with next until count. Always solver_release {snapshot} in finally. One active snapshot, 120 s idle timeout. Studio solver_bake {domain, tile: 64..128 multiple of 4, format: bc7|rgba8, density_scale, heat_scale, emission_scale} bakes one published Vulkan gas frame. Returns two tiled layers in payload_hex, bytes, crc32, version, shape, origin, voxel_m and dispatch_readback_ms. Use scripts/vfx/gpu_solver_bake.py for 48 steps. Studio matter_arm {domain, lane: liquid|dem|mpm, format: surface|points, edge, center, half_extent_m, radius_m, dt, foam_gain, isolated?: bool} returns a ticket. Step fluid once then matter_finish {ticket} or matter_cancel {ticket}. MPM requires points and a pure GPU MPM tail. Liquid surface requires edge 128. Isolated DEM omits scene and kinematic colliders. Independent RTVFX004: asset_info or asset_reload {cache_asset: fx/name.rtvfx}. Supply the matching kind on vfx.spawn. File playback defaults to cache, gas also supports hybrid. Liquid and DEM require a file. status.vfx.assets reports resident, bytes, draws and issue.",
     "notes": "Operations: status -> {presets, active_pulses [{light, remaining_s, peak, rest}], played, authored}; configure {effects: {<name>: {actions: [...], description?}}} replaces game_design.effects (Studio, Playtest stopped; every action is validated by its own rule-action validator; effect.play inside a preset is refused; <=64 presets, <=32 actions each); play {preset, position?[x,y,z], normal?[x,y,z], target?} runs a preset now as if an event fired there ($position/$normal/$target in the preset resolve from it); stop ends running light pulses and restores resting intensities. Rule actions: effect.play {preset, position? ([x,y,z] or \"$position\"), normal? ([x,y,z] or \"$normal\")} runs a preset with the triggering event (overrides replace its position/normal); light.pulse {lights: name or [pool <=16], intensity, duration_s 0.01..30, falloff 0.1..8 (default 2), color?, position? ($position or [x,y,z]), normal_offset? (needs $position)} takes a free light from the pool (else reuses the oldest pulse), sets it to intensity and fades it back to its resting intensity.",
     "related": "game.rules_v2|game.session|game.components"
   },
@@ -9280,5 +9612,23 @@
     "summary": "Rebuild cloud compute pipelines (cloud_scene, cloud_raster, cloud_resolve, cloud_shadow, cloud_cells, cloud_volume_gen) from the shader directory without restarting; names=[] reloads all.",
     "notes": "For same-session shader A/B: weather advects, so before/after across a restart measures a different sky. The new .spv must keep bindings and push constants. Waits for the device to go idle.",
     "related": "viewport.frame_timings|viewport.reset_frame_timings"
+  },
+  "water.set_time": {
+    "summary": "Set Water V4 time mode (static|realtime|timeline) and/or time",
+    "notes": "W0: the app clock owns water time. realtime advances from the main loop (paused game = held sea); timeline is frame / fps of the shown or rendered frame, so time_seconds/advance_seconds are REJECTED in timeline mode (invalid_state) instead of being overwritten next frame; static only moves when set here. advance_seconds is an explicit step (frame-stepping a static sea). Waves are a pure function of (time, layout): the same time gives the same GPU buffer (check with water.wave_probe hash).",
+    "tags": "water|time|timeline|determinism",
+    "related": "water.wave_probe|water.status"
+  },
+  "water.wave_probe": {
+    "summary": "Arm or read the GPU wave-buffer probe: measured Hm0 and sigma per cascade vs the spectrum, foam cover, determinism hash",
+    "notes": "Call with {arm:true}, then poll without arm until valid=true and serial equals the returned request (about 3 drawn frames; needs the raster viewport to draw). hm0_measured_m = 4*sqrt(sum of cascade variances) over the 128^2 buffers; expected.hm0_grid_m is what that grid should give for the first body. A single snapshot scatters about 4-8 percent around it: average several water times before judging. hash is FNV-1a 64 over the raw half-float buffer: same time_seconds and layout_version -> same hash. waves_computed_this_frame=false means the buffer was reused because time did not change. Only the first water body drives the FFT (W0).",
+    "tags": "water|waves|probe|measure|determinism|qa",
+    "related": "water.set_time|water.get|water.list"
+  },
+  "water.get": {
+    "summary": "Return one Water V4 body; 'derived' reports the sea state its waves produce",
+    "notes": "derived (read-only, never saved): hm0_m (significant wave height of the JONSWAP+TMA spectrum, 4*sqrt(m0)), hm0_grid_m (what the 3x128^2 FFT grid can represent), cascade_sigma_m, peak_period_s, peak_wavelength_m. Check hm0_m after a parameter change instead of judging height by eye. waves.height_scale multiplies the PHYSICAL spectrum (1 = what wind/fetch/depth give); the pre-W0 'amplitude' field is rejected.",
+    "tags": "water|get|waves|hm0",
+    "related": "water.list|water.wave_probe"
   }
 }

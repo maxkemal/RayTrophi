@@ -371,6 +371,23 @@ void drawNpcRosterTab(const UI::Authoring::ThemeTokens& t) {
 
             ImGui::TableSetColumnIndex(1);
             ImGui::TextUnformatted(ag.value("role", std::string("patrol")).c_str());
+            json team = json::object();
+            if (ag.contains("decision") && ag["decision"].is_object()) {
+                const json candidate = ag["decision"].value("team", json::object());
+                if (candidate.is_object()) {
+                    team = candidate;
+                }
+            }
+            const std::string group = team.value("group", std::string());
+            if (!group.empty()) {
+                ImGui::TextDisabled("%s%s%s", group.c_str(),
+                                    team.value("leader", std::string()).empty() ? "" : " | ",
+                                    team.value("leader", std::string()).c_str());
+            }
+            const std::string duty = team.value("duty", std::string());
+            if (!duty.empty() && duty != "auto") {
+                ImGui::TextDisabled("duty: %s", duty.c_str());
+            }
 
             ImGui::TableSetColumnIndex(2);
             UI::Authoring::chip(ag.value("state", std::string("idle")).c_str(), t.accent);

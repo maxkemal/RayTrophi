@@ -1,3 +1,4 @@
+#include "Backend/VulkanMaterialTextureBinding.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "Backend/VulkanBackend.h"
 #include "Backend/VulkanViewportBackend.h"
@@ -477,7 +478,7 @@ bool VulkanBackendAdapter::ensureMaterialPreviewShadowResources(const std::strin
     // allocating and destroying a large depth image on every resource check.
     const auto opaqueWords = loadSpv(shaderDir + "/material_preview_shadow_opaque.spv");
     const auto alphaVertWords = loadSpv(shaderDir + "/material_preview_shadow.spv");
-    const auto alphaFragWords = loadSpv(shaderDir + "/material_preview_shadow_frag.spv");
+    const auto alphaFragWords = loadSpv(shaderDir + Backend::MaterialTextureBinding::shaderName(*m_device, "/material_preview_shadow_frag.spv"));
     const auto skyVertWords = loadSpv(shaderDir + "/material_preview_sky_vert.spv");
     const auto skyFragWords = loadSpv(shaderDir + "/material_preview_sky.spv");
     if (opaqueWords.empty() || alphaVertWords.empty() || alphaFragWords.empty() ||
@@ -1515,8 +1516,10 @@ void VulkanBackendAdapter::updateMaterialPreviewShadowWorldBindings() {
     // probe field, or GPU acoustics) is actually enabled. When all are off
     // (the default Player raster path), skip BLAS refit and TLAS refresh
     // completely; turning any feature on later lazily rebuilds on that frame.
+    RtShadowCoverage requestedCoverage{};
+    std::string shadowReason;
     const bool needsRayFusionAS = allowsPresentationRayFusionAS() &&
-        (m_rtShadowAllowed ||
+        (rtShadowCoveredLight(requestedCoverage, shadowReason) ||
          m_screenGiSettings.enabled ||
          m_reflectionSettings.enabled ||
          RayFusion::playerProbeFieldEnabled() ||

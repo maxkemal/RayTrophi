@@ -114,7 +114,14 @@ vec3 clipHistory(vec3 history, vec3 lo, vec3 hi, float still) {
     float excess = h.x - clipped.x;
     float limit = 0.035 + 0.65 * max(0.0, clipped.x);
     float shadow = 1.0 - smoothstep(0.10, 0.42, clipped.x);
-    clipped.x += 0.82 * still * shadow * clamp(excess, -limit, limit);
+    // A sub-pixel gap leaves the history within ~1x of the box; a light that
+    // switched on or off (muzzle flash, impact, flickering lamp, lightning)
+    // leaves it many times brighter or darker. Retaining 82 % of THAT kept the
+    // dead light on a dark road for ~8 frames, broken into horizontal bands
+    // (Player RoadValley, 2026-12-16; gone with TAA off).
+    float relative = abs(excess) / (abs(clipped.x) + 0.02);
+    float gap = 1.0 - smoothstep(0.75, 1.75, relative);
+    clipped.x += 0.82 * still * shadow * gap * clamp(excess, -limit, limit);
     return max(yCoCgToRgb(clipped), vec3(0.0));
 }
 
@@ -244,6 +251,8 @@ void main() {
     vec2 size = vec2(pc.width, pc.height);
     float prevAlpha = texelFetch(inHistory, ivec2(prevUv * size), 0).a;
     float motionPx = length(delta * size);
+    // Screen travel includes camera pans even when relativeSpeed is zero.
+    float travel = smoothstep(0.15, 1.75, motionPx);
     // Translating the camera barely moves the sky. Check the previous
     // foreground's parallax before retaining its colour and fog coverage.
     if (currentDepth >= 1.0 && prevAlpha != 1.0) {
@@ -311,7 +320,7 @@ void main() {
             // from the existing footprint instead of a single jittered tap.
             vec3 local = max(yCoCgToRgb(sum / 9.0), vec3(0.0));
             float edge = smoothstep(0.12, 0.55, contrast);
-            imageStore(outResolved, p, vec4(mix(current, local, 0.42 * edge),
+            imageStore(outResolved, p, vec4(mix(current, local, mix(0.42, 0.24, travel) * edge),
                 writeSkyHistory(currentDepth, 1.0, 0.0)));
             return;
         }
@@ -356,6 +365,14 @@ void main() {
         float oldLog = -log2(1.0 - priorDepth);
         float newLog = -log2(1.0 - currentDepth);
         split = smoothstep(0.15, 0.75, abs(oldLog - newLog)) * still;
+        // The raw-half history depth has a 2^-11 step in [0.5, 1). A road a
+        // few metres away sits at depth ~0.998, where one step is a 0.4 log2
+        // "jump": flat ground read as a tree/ridge split in bands of equal
+        // half value, and mixedSky fed back the UNCLAMPED history there --
+        // horizontal stripes of a light that had just gone out (Player
+        // RoadValley, 2026-12-16). Only a depth gap of several half steps is
+        // a real silhouette.
+        split *= smoothstep(2.0, 4.0, abs(priorDepth - currentDepth) * 2048.0);
         // writeSkyHistory already smooths pairs in the long-range format.
         if (prevAlpha <= 1.0 || prevAlpha >= 2.0 || currentDepth < 0.999) {
             // Advance past half a packed depth bin so it cannot stick.
@@ -422,6 +439,10 @@ void main() {
     // response where the previous colour falls outside the local range.
     float reactive = smoothstep(0.01, 0.1, mismatch);
     blend = max(blend, mix(0.20, 0.55, reactive) * objectWeight);
+    // Limit repeated resampling during pans. Trust the current tap more
+    // when the reprojected colour disagrees, keeping subpixel edges stable.
+    float disagreement = smoothstep(0.04, 0.25, change / max(boxMax.x + boxMin.x, 0.04));
+    blend = max(blend, travel * mix(0.22, 0.36, max(reactive, disagreement)));
     blend = max(blend, 0.62 * boundary);
     // Swaying near foliage moves only a fraction of a pixel per frame, below
     // objectWeight's ramp, so it accumulated ~16-24 frames of slightly

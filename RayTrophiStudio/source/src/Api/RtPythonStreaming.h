@@ -4,6 +4,6 @@
 
 namespace rtpy {
 
-void registerStreamingBindings(pybind11::module_& viewport);
+void registerStreamingBindings(pybind11::module_& module, pybind11::module_& viewport);
 
 } // namespace rtpy

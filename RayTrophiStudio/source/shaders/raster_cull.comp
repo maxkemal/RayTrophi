@@ -90,7 +90,9 @@ struct MeshParam {
     float cullPx;
     uint  chunkBase;
     uint  windGroup;           // index into windGroups[] (NO_SLOT = no wind)
-    uint  windReserved;
+    uint bandBase;
+    float bands[80];
+    vec4 autoHalfExtent;
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer SrcMatrices { vec4 srcMat[]; };
@@ -99,7 +101,11 @@ layout(set = 0, binding = 2, std430) readonly buffer MeshParams  { MeshParam mes
 layout(set = 0, binding = 3, std430) writeonly buffer DstMatrices { vec4 dstMat[]; };
 layout(set = 0, binding = 4, std430) buffer Counters             { uint counters[]; };
 layout(set = 0, binding = 5, std430) writeonly buffer Commands   { uint cmds[]; };
+#ifdef RT_SCATTER_REGIONS
+layout(set = 0, binding = 6, std430) buffer Globals {
+#else
 layout(set = 0, binding = 6, std430) readonly buffer Globals {
+#endif
     vec4  planes[6];               // xyz = normalize edilmis normal, w = d
     vec4  cameraPos;               // xyz
     uint  scatterTriangleTarget;
@@ -119,6 +125,9 @@ layout(set = 0, binding = 6, std430) readonly buffer Globals {
     vec4  hiZPrevViewProj[4];
     vec4  hiZParams; // x = mip0W, y = mip0H, z = maxMip, w = depthBias
     vec4  windParams; // x = windTime, y = prevWindTime, z = windDirX, w = windDirZ
+#ifdef RT_SCATTER_REGIONS
+    uint region[];
+#endif
 } g;
 struct MeshStateEntry {
     // a: x = lodDistSq (kareler arasi tasinir), y = son tam sayisi,
@@ -126,13 +135,14 @@ struct MeshStateEntry {
     // b: x = son LOD1 sayisi, y = son LOD2 sayisi
     vec4 a;
     vec4 b;
+    uvec4 bandStats;
 };
 layout(set = 0, binding = 7, std430) buffer MeshState {
     MeshStateEntry state[];
 };
 // Per-mesh counters: full, proxy, maxDistSqBits, lod1, lod2, culled, occluded, chunkCulled.
 // Must match kCounterStride in RasterGpuCull.cpp.
-const uint COUNTER_STRIDE = 8u;
+const uint COUNTER_STRIDE = 12u;
 const uint C_FULL = 0u;
 const uint C_PROXY = 1u;
 const uint C_MAXDIST = 2u;
@@ -187,7 +197,7 @@ bool insideFrustum(vec3 center, float radius) {
 // Projects the 8 corners of the expanded world AABB through prevViewProj; any
 // corner crossing the previous near plane or outside the previous viewport keeps
 // the instance visible (zero pop-in on fast turns or close objects).
-bool occludedByHiZ(vec3 center, float radius) {
+bool occludedByHiZ(vec3 center, float radius, bool refine) {
     if (g.hiZEnabled == 0u || radius <= 0.0) return false;
     mat4 vp = mat4(g.hiZPrevViewProj[0], g.hiZPrevViewProj[1],
                    g.hiZPrevViewProj[2], g.hiZPrevViewProj[3]);
@@ -219,22 +229,245 @@ bool occludedByHiZ(vec3 center, float radius) {
     float d01 = textureLod(hiZTex, vec2(uvMin.x, uvMax.y), mip).r;
     float d11 = textureLod(hiZTex, vec2(uvMax.x, uvMax.y), mip).r;
     float hiZMax = max(max(d00, d10), max(d01, d11));
-    return minNdc.z > hiZMax + g.hiZParams.w;
+    if (minNdc.z > hiZMax + g.hiZParams.w) return true;
+    // Full-screen LOD scatter behind a ridge often shares a coarse cell
+    // with sky. Refine only for a stationary eye and a padded footprint.
+    // Keep the original path for moving cameras, chunks and ordinary meshes.
+    if (!refine || maxSpan < 2.0) return false;
+    vec4 eye = vp * vec4(g.cameraPos.xyz, 1.0);
+    if (length(vec3(eye.xy, eye.w)) > 0.001) return false;
+    vec2 pad = 2.0 / g.hiZParams.xy;
+    if (any(lessThan(uvMin, pad)) || any(greaterThan(uvMax, 1.0 - pad))) return false;
+
+    // Standard Z loses resolution with distance. A constant 1e-4 prevents
+    // even a 100 m ridge from hiding anything with the 0.01 m near plane.
+    float bias = clamp(0.08 * (1.0 - minNdc.z), 2e-6, g.hiZParams.w);
+    int level = int(clamp(ceil(log2((maxSpan + 4.0) / 3.0)), 0.0, g.hiZParams.z));
+    ivec2 dim = textureSize(hiZTex, level);
+    ivec2 lo = max(ivec2(0), ivec2(floor((uvMin - pad) * vec2(dim))));
+    ivec2 hi = min(dim - 1, ivec2(floor((uvMax + pad) * vec2(dim))));
+    if (any(greaterThan(hi - lo, ivec2(3)))) return false;
+    for (int y = lo.y; y <= hi.y; ++y) {
+        for (int x = lo.x; x <= hi.x; ++x) {
+            float depth = texelFetch(hiZTex, ivec2(x, y), level).r;
+            if (!(minNdc.z > depth + bias)) return false;
+        }
+    }
+    return true;
 }
+
+// Side planes only. Project the wind-expanded local sphere onto each
+// current plane, including nonuniform scale and shear. Pad by two pixels
+// for projection jitter; do not use the previous Hi-Z frustum for this.
+bool bandOutsideView(vec3 world, float radius, mat3 rows, float extent) {
+    if (!(g.lodPixelScale > 0.0)) return false;
+    float pad = 0.05 + 2.0 * (length(world - g.cameraPos.xyz) + 1.733 * extent) / g.lodPixelScale;
+    for (int side = 0; side < 4; ++side) {
+        vec4 plane = g.planes[side];
+        float distance = dot(plane.xyz, world) + plane.w;
+        if (distance < -pad && distance < -pad - radius * length(rows * plane.xyz))
+            return true;
+    }
+    return false;
+}
+
+// Indexed LOD ranges are local to an instance. Retain everything between
+// the first and last visible bands, including holes in the silhouette.
+void writeBands(uint mesh, uint src, uint level, uint relative, mat3 model, vec4 translation) {
+    uint offset = (level - 1u) * 40u;
+    if (meshes[mesh].bandBase == 0u || !(meshes[mesh].bands[offset+3u] > 0.0)) return;
+    uint base = meshes[mesh].bandBase + (level - 1u) * meshes[mesh].instanceCount;
+    uint count = (level == 1u ? meshes[mesh].lod1ElementCount : meshes[mesh].lod2ElementCount) / 3u;
+    uint first = 8u, last = 0u;
+    float theta = 0.0, leaf = 0.0;
+    vec3 pivot = vec3(0);
+    mat4 previousVP = mat4(g.hiZPrevViewProj[0], g.hiZPrevViewProj[1],
+                           g.hiZPrevViewProj[2], g.hiZPrevViewProj[3]);
+    vec4 eye = previousVP * vec4(g.cameraPos.xyz, 1.0);
+    bool stable = length(vec3(eye.xy, eye.w)) <= 0.001;
+    bool animated = translation.w < 0.0;
+    bool valid = !animated;
+    uint payload;
+    if (animated && meshes[mesh].windGroup != NO_SLOT && unpackHierWind(translation.w, payload) && src < ws[3]) {
+        uint plant = ws[ws[2] + src * 2u];
+        uint rec = ws[ws[4] + mesh * 4u + level];
+        if (plant < ws[0] && rec != NO_SLOT && meshes[mesh].bands[offset+4u] >= 0.0) {
+            pivot = uintBitsToFloat(uvec3(ws[rec+2u],ws[rec+3u],ws[rec+4u]));
+            uint k = plant * RT_HWIND_STATE_VEC4;
+            theta = length(plantState[k].xy);
+            leaf = 0.041 * sqrt(max(0.0, plantState[k+2u].x)) * abs(plantState[k+4u].w);
+            valid = true;
+        }
+    }
+    // Maximum row length bounds the per-axis extent even with shear.
+    mat3 rows = transpose(model);
+    float scale = max(length(rows[0]), max(length(rows[1]), length(rows[2])));
+    // Once the first visible band is found, walk back from the top.
+    // Interior holes cannot change a contiguous indexed draw.
+    if (!stable || !valid) {
+        first = 0u;
+        last = 8u;
+    }
+    for (uint step = 0u; step < 8u && last < 8u; ++step) {
+        bool fromTop = first < 8u;
+        uint j = fromTop ? 8u - (step - first) : step;
+        uint i = offset + j * 5u;
+        vec3 c = vec3(meshes[mesh].bands[i], meshes[mesh].bands[i+1u], meshes[mesh].bands[i+2u]);
+        float r = meshes[mesh].bands[i+3u];
+        float arm = meshes[mesh].bands[i+4u];
+        bool safe = !animated || arm >= 0.0;
+        if (animated) {
+            r += arm + 1.31 * leaf;
+            r += theta * (length(c - pivot) + r);
+        }
+        vec3 world = model * c + translation.xyz;
+        float extent = scale * r + 0.05;
+        if (safe && extent > 0.0 && !isinf(extent) &&
+            !any(isnan(world)) && !any(isinf(world)) &&
+            (bandOutsideView(world, r, rows, extent) ||
+             occludedByHiZ(world, extent, true))) continue;
+        last = j + 1u;
+        if (fromTop) break;
+        first = j;
+    }
+    uint start = count * first / 8u;
+    uint end = max(start, count * last / 8u);
+    uint o = 5u * (base + relative);
+    cmds[o] = (end - start) * 3u;
+    cmds[o+1u] = end > start ? 1u : 0u;
+    uint sortedBase = (g.hiZEnabled & 8u) != 0u ? count : 0u;
+    cmds[o+2u] = (sortedBase + start) * 3u;
+    cmds[o+3u] = 0u;
+    cmds[o+4u] = relative;
+    if (end - start < count) {
+        // Needed by the normal viewport triangle total even outside profiling.
+        atomicAdd(counters[mesh * COUNTER_STRIDE + 8u], count - (end - start));
+        if ((g.hiZEnabled & 2u) != 0u) {
+            atomicAdd(counters[mesh * COUNTER_STRIDE + 9u], first + (last > 0u ? 8u-last : 0u));
+        }
+    }
+}
+
+#ifdef RT_SCATTER_REGIONS
+layout(set=0, binding=7, std430) buffer CutStorage { uint cutWords[]; };
+
+// Slot-local maps follow the 240-byte globals. Each node stores firstIndex,
+// vertexOffset, indexCount and request priority. Only this invocation writes
+// its source block. Its transform index belongs to the compacted stream.
+void regionCommand(uint command, uint first, uint amount, uint vertex, uint relative) {
+    uint o = command * 5u;
+    cmds[o] = amount;
+    cmds[o+1u] = amount == 0u ? 0u : 1u;
+    cmds[o+2u] = first;
+    cmds[o+3u] = vertex;
+    cmds[o+4u] = relative;
+}
+
+void writeRegions(uint base, uint local, uint relative, uint fullCount,
+                  mat3 model, vec3 translation) {
+    uint map = cutWords[base-3u], flags = g.region[map];
+    bool paged = (flags & 1u) != 0u;
+    bool animated = meshes[pc.meshIndex].windGroup != NO_SLOT;
+    uint stride = cutWords[base-1u];
+    uint start = cutWords[base-2u] + local*stride;
+    uint count = cutWords[base+1u], words = (count+31u)/32u;
+    uint nodes = base+2u, masks = nodes + 8u*count + local*words;
+    uint instances = meshes[pc.meshIndex].instanceCount;
+    uint status = map+12u+4u*count+local;
+    uint visible = map+12u+4u*count+instances+local*words;
+    uint history = visible+instances*words;
+    uint first = 0u, amount = 0u, used = 0u, vertex = 0u;
+    uint selected = 0u, rejected = 0u;
+    uvec3 levels = uvec3(0u);
+    bool missing = false, overflow = false;
+    mat3 rows = transpose(model);
+    float scale = max(length(rows[0]), max(length(rows[1]), length(rows[2])));
+    float distanceToEye = length(translation-g.cameraPos.xyz);
+    uint priority = 1u + uint(65534.0 / (1.0 + distanceToEye * 0.02));
+    for (uint w=0u; w<words; ++w) {
+        uint mask = cutWords[masks+w], kept = 0u, occluded = 0u;
+        uint prev = g.region[history+w];
+        while (mask != 0u) {
+            uint bit = uint(findLSB(mask));
+            uint i = w*32u + bit;
+            mask &= mask-1u;
+            uint p = nodes + 8u*i, loc = map+12u+i*4u;
+            uint packedCount = g.region[loc+2u];
+            uint n = packedCount & 0x3fffffffu;
+            if (!animated && g.lodPixelScale > 0.0) {
+                vec3 c = uintBitsToFloat(uvec3(cutWords[p],cutWords[p+1u],cutWords[p+2u]));
+                float r = uintBitsToFloat(cutWords[p+3u]);
+                vec3 world = model*c + translation;
+                float extent = r*scale + 0.05;
+                bool outside = bandOutsideView(world,r,rows,extent);
+                if (!outside && (flags & 4u) != 0u && occludedByHiZ(world,extent,true)) {
+                    occluded |= 1u<<bit;
+                    outside = (prev & (1u<<bit)) != 0u;
+                }
+                if (outside) { rejected += n; continue; }
+            }
+            kept |= 1u<<bit;
+            ++levels[packedCount>>30u];
+            uint next = g.region[loc], v = g.region[loc+1u];
+            if (paged) atomicMax(g.region[loc+3u],priority);
+            if (next == NO_SLOT) { missing = true; continue; }
+            if (overflow || missing) continue;
+            if (amount != 0u && (first+amount != next || v != vertex)) {
+                if (used+1u >= stride) { overflow = true; continue; }
+                regionCommand(start+used,first,amount,vertex,relative);
+                ++used;
+                amount = 0u;
+            }
+            if (amount == 0u) { first = next; vertex = v; }
+            amount += n;
+            selected += n;
+        }
+        g.region[visible+w] = kept;
+        g.region[history+w] = occluded;
+    }
+    uint tag = relative+1u;
+    if (missing || overflow) {
+        // A partial instance must never survive a failed substitution.
+        for (uint j=0u; j<used; ++j) regionCommand(start+j,0u,0u,0u,0u);
+        if (paged) {
+            uint fallback = cutWords[base-2u]+instances*stride+local;
+            if ((meshes[pc.meshIndex].flags & FLAG_INDEXED) != 0u)
+                regionCommand(fallback,0u,fullCount,0u,relative);
+            else regionCommand(fallback,0u,fullCount,relative,0u);
+        } else regionCommand(start,0u,fullCount,0u,relative);
+        tag |= 0x80000000u;
+        if (missing) atomicAdd(g.region[map+4u],1u);
+        else atomicAdd(g.region[map+3u],1u);
+        selected = fullCount;
+        rejected = 0u;
+    } else if (amount != 0u) regionCommand(start+used,first,amount,vertex,relative);
+    if (!missing && !overflow) {
+        atomicAdd(g.region[map+8u],levels.x);
+        atomicAdd(g.region[map+9u],levels.y);
+        atomicAdd(g.region[map+10u],levels.z);
+    }
+    g.region[status] = tag;
+    atomicAdd(g.region[map+1u],selected/3u);
+    atomicAdd(g.region[map+2u],fullCount/3u);
+    atomicAdd(g.region[map+5u],rejected/3u);
+    atomicAdd(g.region[map+6u],1u);
+    atomicMax(g.region[map+7u], (priority<<16u) | local);
+}
+#endif
 
 shared bool s_chunkVisible;
 
 void classify(uint meshIndex) {
-    MeshParam p = meshes[meshIndex];
+    // Read individual fields so each lane need not load all 16 band bounds.
     // Hierarchical 256-instance workgroup chunk culling (frustum + Hi-Z).
     if (gl_LocalInvocationID.x == 0u) {
         bool vis = true;
-        if (p.instanceCount >= 256u) {
-            vec4 cb = chunkBounds[p.chunkBase + gl_WorkGroupID.x];
+        if (meshes[meshIndex].instanceCount >= 256u) {
+            vec4 cb = chunkBounds[meshes[meshIndex].chunkBase + gl_WorkGroupID.x];
             if (cb.w < 0.0) {
                 vis = false;
             } else if (cb.w > 0.0 && cb.w < 1.0e6) {
-                if (!insideFrustum(cb.xyz, cb.w) || occludedByHiZ(cb.xyz, cb.w)) {
+                if (!insideFrustum(cb.xyz, cb.w) || occludedByHiZ(cb.xyz, cb.w, false)) {
                     vis = false;
                 }
             }
@@ -242,7 +475,7 @@ void classify(uint meshIndex) {
         s_chunkVisible = vis;
         if (!vis) {
             uint wgBase = gl_WorkGroupID.x * 256u;
-            uint rem = p.instanceCount > wgBase ? (p.instanceCount - wgBase) : 0u;
+            uint rem = meshes[meshIndex].instanceCount > wgBase ? (meshes[meshIndex].instanceCount - wgBase) : 0u;
             uint chunkN = min(256u, rem);
             atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_CHUNK_CULLED], chunkN);
         }
@@ -251,16 +484,16 @@ void classify(uint meshIndex) {
     if (!s_chunkVisible) return;
 
     uint local = gl_GlobalInvocationID.x;
-    if (local >= p.instanceCount) return;
+    if (local >= meshes[meshIndex].instanceCount) return;
 
-    uint src = p.firstInstance + local;
+    uint src = meshes[meshIndex].firstInstance + local;
     vec4 b = bounds[src];
 
     // radius < 0 => gizli instance (mask == 0). Eskiden sifir matris yazilip
     // dejenere ucgen olarak GPU'ya gonderiliyordu; artik hic gonderilmiyor.
     if (b.w < 0.0) return;
     if (!insideFrustum(b.xyz, b.w)) return;
-    if (occludedByHiZ(b.xyz, b.w)) {
+    if (occludedByHiZ(b.xyz, b.w, (meshes[meshIndex].flags & FLAG_SCREEN_LOD) != 0u)) {
         atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_OCCLUDED], 1u);
         return;
     }
@@ -282,25 +515,41 @@ void classify(uint meshIndex) {
     //   band. The hash input is salted so this band does not line up with
     //   the budget band below (both would flip the same instances first).
     uint level = 0u;
-    if ((p.flags & FLAG_SCREEN_LOD) != 0u && g.lodPixelScale > 0.0) {
+    if ((meshes[meshIndex].flags & FLAG_SCREEN_LOD) != 0u && g.lodPixelScale > 0.0) {
         float j = 1.0 + g.screenLodBandWidth * (hash01(src ^ 0x9E3779B9u) * 2.0 - 1.0);
         float diam = 2.0 * b.w * g.lodPixelScale;
         float lhs = diam * diam;
-        if (p.cullPx > 0.0 && lhs < (p.cullPx * j) * (p.cullPx * j) * distSq) {
+        if (meshes[meshIndex].cullPx > 0.0 && lhs < (meshes[meshIndex].cullPx * j) * (meshes[meshIndex].cullPx * j) * distSq) {
             atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_CULLED], 1u);
             return;
         }
-        if (p.proxyPx > 0.0 && lhs < (p.proxyPx * j) * (p.proxyPx * j) * distSq) {
+        // Enclose the transformed source box directly. Rotation can inflate
+        // the world AABB. Keep close, impostor and discard decisions unchanged.
+        float meshLhs = lhs;
+        if (meshes[meshIndex].autoHalfExtent.w > 0.0 && distSq > 16.0*b.w*b.w) {
+            vec3 x = srcMat[src*4u].xyz * meshes[meshIndex].autoHalfExtent.x;
+            vec3 y = srcMat[src*4u+1u].xyz * meshes[meshIndex].autoHalfExtent.y;
+            vec3 z = srcMat[src*4u+2u].xyz * meshes[meshIndex].autoHalfExtent.z;
+            float r = max(max(length(x+y+z), length(x+y-z)),
+                          max(length(x-y+z), length(x-y-z)));
+            float d = sqrt(distSq);
+            if (r > 0.0 && r < b.w) {
+                float fitted = clamp(r*d/(d-r), 0.85*b.w, b.w);
+                float px = 2.0 * fitted * g.lodPixelScale;
+                meshLhs = px * px;
+            }
+        }
+        if (meshes[meshIndex].proxyPx > 0.0 && lhs < (meshes[meshIndex].proxyPx * j) * (meshes[meshIndex].proxyPx * j) * distSq) {
             level = 3u;
-        } else if (p.lod2Px > 0.0 && lhs < (p.lod2Px * j) * (p.lod2Px * j) * distSq) {
+        } else if (meshes[meshIndex].lod2Px > 0.0 && meshLhs < (meshes[meshIndex].lod2Px * j) * (meshes[meshIndex].lod2Px * j) * distSq) {
             level = 2u;
-        } else if (p.lod1Px > 0.0 && lhs < (p.lod1Px * j) * (p.lod1Px * j) * distSq) {
+        } else if (meshes[meshIndex].lod1Px > 0.0 && meshLhs < (meshes[meshIndex].lod1Px * j) * (meshes[meshIndex].lod1Px * j) * distSq) {
             level = 1u;
         }
     }
 
     bool toProxy = false;
-    if ((p.flags & FLAG_LOD_SPLIT) != 0u) {
+    if ((meshes[meshIndex].flags & FLAG_LOD_SPLIT) != 0u) {
         // ★★★ GECIS BANDI. Sert bir esikte bir kumenin TAMAMI ayni karede
         //   takla atar; sahnede suprulen gorunur bir cizgi olusur. Daha
         //   kotusu: butun instance'lar yaklasik AYNI mesafede olan TEKDUZE
@@ -324,11 +573,11 @@ void classify(uint meshIndex) {
     // to the next FINER level: missing LOD data must never hide a plant.
     // (Only the budget demotion below may drop an instance, as it always did.)
     if (!toProxy && level == 3u) {
-        if ((p.flags & FLAG_HAS_PROXY) != 0u) toProxy = true;
+        if ((meshes[meshIndex].flags & FLAG_HAS_PROXY) != 0u) toProxy = true;
         else level = 2u;
     }
-    if (!toProxy && level == 2u && p.lod2DrawSlot == NO_SLOT) level = 1u;
-    if (!toProxy && level == 1u && p.lod1DrawSlot == NO_SLOT) level = 0u;
+    if (!toProxy && level == 2u && meshes[meshIndex].lod2DrawSlot == NO_SLOT) level = 1u;
+    if (!toProxy && level == 1u && meshes[meshIndex].lod1DrawSlot == NO_SLOT) level = 0u;
 
     // ★★★ Tam ve proxy AYRI cikti bolgelerine, ikisi de ONDEN doldurulur.
     //     Tabanlarin ikisi de CPU'da BILINIR, ve bu bilerek boyle:
@@ -344,17 +593,17 @@ void classify(uint meshIndex) {
         // gorur. Ama proxy mesh'i yoksa CIZILMEZ -- eski CPU davranisinin
         // aynisi: butce disi instance dusurulur.
         uint n = atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_PROXY], 1u);
-        if ((p.flags & FLAG_HAS_PROXY) == 0u) return;
-        slot = p.proxyOutBase + n;
+        if ((meshes[meshIndex].flags & FLAG_HAS_PROXY) == 0u) return;
+        slot = meshes[meshIndex].proxyOutBase + n;
     } else if (level == 2u) {
         uint n = atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_LOD2], 1u);
-        slot = p.lod2OutBase + n;
+        slot = meshes[meshIndex].lod2OutBase + n;
     } else if (level == 1u) {
         uint n = atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_LOD1], 1u);
-        slot = p.lod1OutBase + n;
+        slot = meshes[meshIndex].lod1OutBase + n;
     } else {
         uint n = atomicAdd(counters[meshIndex * COUNTER_STRIDE + C_FULL], 1u);
-        slot = p.outBase + n;
+        slot = meshes[meshIndex].outBase + n;
     }
 
     uint s = src * 4u;
@@ -367,7 +616,7 @@ void classify(uint meshIndex) {
     vec4 p1 = previousMat[s + 1u];
     vec4 p2 = previousMat[s + 2u];
     vec4 p3 = previousMat[s + 3u];
-    if (p.windGroup != NO_SLOT) {
+    if (meshes[meshIndex].windGroup != NO_SLOT) {
         uint plant = NO_SLOT;
         if (src < ws[3]) plant = ws[ws[2] + src * 2u];
         uint drawLevel = toProxy ? 3u : level;
@@ -384,11 +633,20 @@ void classify(uint meshIndex) {
                 float hw = packHierWind(src * 4u + drawLevel);
                 c3.w = hw;
                 p3.w = hw;
+                // In the compacted copy only, visible flags may carry negative
+                // exact integers. Hidden flags stay 1. All visibility tests are
+                // > 0.5 and transform consumers zero these two components.
+                uint rec = ws[ws[4] + pc.meshIndex * 4u + drawLevel];
+                if (c1.w == 0.0 && c2.w == 0.0 && plant < 0x1000000u &&
+                    rec < 0x1000000u && ws[ws[2] + src * 2u + 1u] == pc.meshIndex) {
+                    c1.w = -float(plant + 1u);
+                    c2.w = -float(rec + 1u);
+                }
             }
         } else if (plant == NO_SLOT) {
             // Grass: analytic, stateless; strength rides the shared gust field.
-            vec4 G0 = windGroups[p.windGroup * 3u];
-            vec4 G1 = windGroups[p.windGroup * 3u + 1u];
+            vec4 G0 = windGroups[meshes[meshIndex].windGroup * 3u];
+            vec4 G1 = windGroups[meshes[meshIndex].windGroup * 3u + 1u];
             float distFade = 1.0 - smoothstep(900.0, 2025.0, distSq);
             if (distFade > 0.001 && G0.z > 0.0 && G0.w > 0.0) {
                 vec2 dir = G0.xy;
@@ -409,6 +667,17 @@ void classify(uint meshIndex) {
                                        clamp(G0.z * distFade * uPrev * uPrev, 0.0, 1.0), angle01);
             }
         }
+    }
+#ifdef RT_SCATTER_REGIONS
+    if (pc.pass >= 4u && !toProxy && level == 0u)
+        writeRegions(pc.pass-4u, local, slot-meshes[meshIndex].outBase,
+                     meshes[meshIndex].elementCount, mat3(c0.xyz,c1.xyz,c2.xyz),c3.xyz);
+#endif
+    bool drawBands = g.hiZEnabled == 1u || (g.hiZEnabled & 4u) != 0u;
+    if (drawBands && !toProxy && (level == 1u || level == 2u) &&
+        meshes[meshIndex].bandBase != 0u) {
+        uint relative = slot - (level == 1u ? meshes[meshIndex].lod1OutBase : meshes[meshIndex].lod2OutBase);
+        writeBands(meshIndex, src, level, relative, mat3(c0.xyz, c1.xyz, c2.xyz), c3);
     }
     dstMat[d0 + 0u] = c0;
     dstMat[d0 + 1u] = c1;
@@ -463,6 +732,7 @@ void finalize(uint meshIndex) {
     st.y = float(full);
     st.z = float(proxy);
     st.w = float(full + proxy + lod1 + lod2);
+    entry.bandStats = uvec4(counters[base+8u], counters[base+9u], counters[base+10u], counters[base+11u]);
     entry.b = vec4(float(lod1), float(lod2), float(culled), float(occluded));
 
     if ((p.flags & FLAG_LOD_SPLIT) != 0u && p.trianglesPerInstance > 0u) {
@@ -641,9 +911,70 @@ void integratePlant(uint i) {
     plantState[s + 5u] = vec4(gust, crossG, L, 0.0);
 }
 
+// Pass 3, optional scatter cut evaluation. Alias only the private tail beyond
+// state[meshCapacity]. No indirect commands or compacted matrices are modified.
+#ifndef RT_SCATTER_REGIONS
+layout(set=0, binding=7, std430) buffer CutStorage { uint cutWords[]; };
+#endif
+
+void selectRegions(uint base) {
+    uint mesh = cutWords[base];
+    uint count = cutWords[base+1u];
+    uint local = gl_GlobalInvocationID.x;
+    if (mesh >= g.meshCount || local >= meshes[mesh].instanceCount) return;
+    uint src = meshes[mesh].firstInstance + local;
+    vec4 sphere = bounds[src];
+    if (sphere.w < 0.0 || !insideFrustum(sphere.xyz, sphere.w)) return;
+    uint s = src*4u;
+    mat3 model = mat3(srcMat[s].xyz,srcMat[s+1u].xyz,srcMat[s+2u].xyz);
+    mat3 gram = transpose(model)*model;
+    vec3 sums = abs(gram[0])+abs(gram[1])+abs(gram[2]);
+    float stretch = sqrt(max(max(sums.x,sums.y),sums.z));
+    vec3 offset = srcMat[s+3u].xyz - g.cameraPos.xyz;
+    uint nodes = base+2u;
+    uint words = (count+31u)/32u;
+    uint masks = nodes+count*8u + local*words;
+    uint triangles = 0u;
+    uint i = 0u;
+    // One invocation owns all words of an instance. Clear skipped descendants
+    // even when a subtree spans multiple words.
+    for (uint w=0u; w<words; ++w) {
+        uint prior = cutWords[masks+w];
+        uint chosen = 0u;
+        uint limit = min(count,(w+1u)*32u);
+        while (i < limit) {
+            uint p = nodes+i*8u;
+            uint end = cutWords[p+6u];
+            uint bit = 1u << (i & 31u);
+            bool take = end == i+1u;
+            if (!take && g.lodPixelScale > 0.0 && stretch > 0.0) {
+                vec3 center = uintBitsToFloat(uvec3(cutWords[p],cutWords[p+1u],cutWords[p+2u]));
+                float z = dot(g.planes[4].xyz,model*center+offset)
+                        - stretch*uintBitsToFloat(cutWords[p+3u]);
+                float errorPxZ = uintBitsToFloat(cutWords[p+4u])*stretch*g.lodPixelScale;
+                take = z > 0.0 && errorPxZ <= z*((prior & bit)!=0u ? 1.0 : 0.85);
+            }
+            if (take) {
+                chosen |= bit;
+                triangles += cutWords[p+5u];
+                i = end;
+            } else ++i;
+        }
+        cutWords[masks+w] = chosen;
+    }
+    atomicAdd(counters[mesh*COUNTER_STRIDE+10u],triangles);
+    atomicAdd(counters[mesh*COUNTER_STRIDE+11u],1u);
+}
+
 void main() {
-    if (pc.pass == 2u) {
+    if (pc.pass == 3u) {
+        selectRegions(pc.meshIndex);
+    } else if (pc.pass == 2u) {
         integratePlant(gl_GlobalInvocationID.x);
+#ifdef RT_SCATTER_REGIONS
+    } else if (pc.pass >= 4u) {
+        classify(pc.meshIndex);
+#endif
     } else if (pc.pass == 0u) {
         classify(pc.meshIndex);
     } else {

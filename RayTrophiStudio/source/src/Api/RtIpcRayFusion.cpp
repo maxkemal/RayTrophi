@@ -10,6 +10,11 @@
 #include <stdexcept>
 
 namespace {
+nlohmann::json rasterControlsJson(rtapi::RasterControls settings) {
+    return {{"gpu_timing", settings.gpu_timing}, {"diagnostics", settings.diagnostics},
+            {"bands", settings.bands}};
+}
+
 bool requireBool(const nlohmann::json& params, const char* key) {
     if (!params.contains(key) || !params[key].is_boolean())
         throw std::invalid_argument(std::string("required boolean parameter: ") + key);
@@ -202,6 +207,27 @@ bool dispatchRayFusionIpc(const std::string& method, const nlohmann::json& param
         });
         return true;
     }
+    if (method == "rayfusion.raster_controls") {
+        if (!params.empty()) {
+            throw std::invalid_argument("rayfusion.raster_controls takes no parameters");
+        }
+        result = enqueue([](UIContext&) {
+            return rasterControlsJson(rtapi::rasterControls());
+        });
+        return true;
+    }
+    if (method == "rayfusion.set_raster_controls") {
+        const bool timing = requireBool(params, "gpu_timing");
+        const bool diagnostics = requireBool(params, "diagnostics");
+        const bool bands = requireBool(params, "bands");
+        if (params.size() != 3) {
+            throw std::invalid_argument("expected only gpu_timing, diagnostics and bands");
+        }
+        result = enqueue([=](UIContext&) {
+            return rasterControlsJson(rtapi::setRasterControls({timing, diagnostics, bands}));
+        });
+        return true;
+    }
     if (method == "rayfusion.scene_as") {
         if (!params.empty()) throw std::invalid_argument("rayfusion.scene_as takes no parameters");
         result = enqueue([](UIContext&) {
@@ -217,6 +243,38 @@ bool dispatchRayFusionIpc(const std::string& method, const nlohmann::json& param
                 {"instance_signature", a.instance_signature},
                 {"signature_ms", a.signature_ms},
                 {"tlas_only_refreshes", a.tlas_only_refreshes},
+                {"tlas_recorded_refreshes", a.tlas_recorded_refreshes},
+                {"tlas_sync_rebuilds", a.tlas_sync_rebuilds},
+                {"shadow_source_instances", a.shadow_source_instances},
+                {"shadow_selected_instances", a.shadow_selected_instances},
+                {"shadow_excluded_instances", a.shadow_excluded_instances},
+                {"shadow_fallback_instances", a.shadow_fallback_instances},
+                {"shadow_receiver_radius", a.shadow_receiver_radius},
+                {"shadow_receiver_regions", a.shadow_receiver_regions},
+                {"shadow_receiver_samples", a.shadow_receiver_samples},
+                {"shadow_overflow_samples", a.shadow_overflow_samples},
+                {"tlas_patched_instances", a.tlas_patched_instances},
+                {"tlas_reused_instances", a.tlas_reused_instances},
+                {"scatter_band_triangles_skipped", a.scatter_band_triangles_skipped},
+                {"scatter_bands_skipped", a.scatter_bands_skipped},
+                {"scatter_lod1_instances", a.scatter_lod1_instances},
+                {"scatter_lod2_instances", a.scatter_lod2_instances},
+                {"shadow_wind_instances", a.shadow_wind_instances},
+                {"shadow_lod1_instances", a.shadow_lod1_instances},
+                {"shadow_private_bytes", a.shadow_private_bytes},
+                {"shadow_triangles_saved", a.shadow_triangles_saved},
+                {"shadow_group_width", a.shadow_group_width},
+                {"shadow_extra_instances", a.shadow_extra_instances},
+                {"shadow_grouped_instances", a.shadow_grouped_instances},
+                {"shadow_group_box_pairs", a.shadow_group_box_pairs},
+                {"shadow_group_box_overlaps", a.shadow_group_box_overlaps},
+                {"shadow_blas_bytes", a.shadow_blas_bytes},
+                {"shadow_blas_builds", a.shadow_blas_builds},
+                {"shadow_blas_failures", a.shadow_blas_failures},
+                {"shadow_group_publications", a.shadow_group_publications},
+                {"shadow_group_pending", a.shadow_group_pending},
+                {"shadow_transfer_mode", a.shadow_transfer_mode},
+                {"shadow_plan_reserved_bytes", a.shadow_plan_reserved_bytes},
                 {"instances_hidden", a.instances_hidden},
                 {"blas_indexed", a.blas_indexed},
                 {"blas_flat", a.blas_flat},

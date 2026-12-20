@@ -1228,7 +1228,7 @@ bool SceneSerializer::Deserialize(SceneData& scene, RenderSettings& settings, Re
     simdjson::dom::element cam;
     if (!root["camera"].get(cam)) {
         if (!scene.camera) {
-             scene.camera = std::make_shared<Camera>(Vec3(0,0,5), Vec3(0,0,0), Vec3(0,1,0), 60.0, 1.0, 0.0, 1.0, 5);
+             scene.camera = std::make_shared<Camera>(Vec3(0,0,5), Vec3(0,0,0), Vec3(0,1,0), 60.0f, 1.0f, 0.0f, 1.0f, 5);
         }
         scene.camera->lookfrom = sjsonToVec3(cam["lookfrom"]);
         scene.camera->lookat = sjsonToVec3(cam["lookat"]);
@@ -1239,7 +1239,7 @@ bool SceneSerializer::Deserialize(SceneData& scene, RenderSettings& settings, Re
         cam["aperture"].get(aperture);
         cam["focus_dist"].get(focus_dist);
         
-        scene.camera->vfov = vfov;
+        scene.camera->vfov = static_cast<float>(vfov);
         scene.camera->aperture = (float)aperture;
         // ★★★ ESKI dosyalarin tek kapali-anahtari "aciklik = 0" idi; alan
         //   yoksa NIYETI o sekilde okuruz. Sabit bir `true`, DoF'u kapatmis

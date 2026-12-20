@@ -3,6 +3,7 @@
 #include "../Vec3.h"
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -43,6 +44,25 @@ bool buildMatterGrainColliderBvh(const std::vector<SurfaceMeshTriangle>& triangl
                                 float sweep_seconds = 0.0f);
 uint64_t matterGrainColliderFingerprint(const std::vector<SurfaceMeshTriangle>& triangles,
                                         const std::vector<Vec3>* velocities = nullptr);
+
+struct MatterGrainStaticTree {
+    MatterGrainColliderBvh tree;
+    double weld_tolerance = 0;
+};
+
+// Mixed layout: root, static nodes, swept nodes. Both vertex streams and
+// patches place static faces first. On a hit only the swept suffix is returned.
+struct MatterGrainColliderUpdate {
+    std::shared_ptr<const MatterGrainStaticTree> fixed;
+    MatterGrainColliderBvh data;
+    MatterGrainBvhNode root;
+    bool partial = false;
+};
+
+bool prepareMatterGrainColliders(const std::vector<SurfaceMeshTriangle>& triangles,
+    const std::vector<Vec3>* velocities, float dt,
+    const std::shared_ptr<const MatterGrainStaticTree>& resident,
+    MatterGrainColliderUpdate& update, std::string& error);
 
 } // namespace Fluid
 } // namespace RayTrophiSim

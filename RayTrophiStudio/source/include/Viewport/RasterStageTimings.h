@@ -136,7 +136,9 @@ public:
     // bir stage ekleyip burayi unutmak DERLEME hatasi verir, sessiz bir kayma
     // degil. (Bu satir 2026-09-14'te tam olarak oyle yakalandi.)
     // 2026-12-15: 18 -> 20 (AerialFroxel, CloudScene).
-    static constexpr std::size_t kStageCount = 20; // RasterStage::Count
+    // 2026-12-20: 20 -> 25 (WaterWaves, TransientVfx, WaterSurfaceFsr,
+    // WaterSurface, WaterUnderwater).
+    static constexpr std::size_t kStageCount = 25; // RasterStage::Count
 
     void reset(std::uint64_t lastRecordedGpuFrame);
     // One frame. `gpuAvailable` false means this frame's marks had not retired

@@ -368,6 +368,7 @@ std::vector<std::string> knownRegions() {
         "properties.system",
         "properties.paint",
         "properties.scatter",
+        "properties.vegetation",
         "properties.stylize",
         "properties.sculpt",
         // Main menu bar.

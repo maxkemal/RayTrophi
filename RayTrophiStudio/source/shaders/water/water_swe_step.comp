@@ -1,0 +1,66 @@
+#version 450
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+// Active-pixel 2D Shallow Water Equations (SWE) step.
+//   binding 0: previous state RG16F (x = height offset, y = vertical velocity)
+//   binding 1: depth mask R16F (meters; <= minActiveDepth skips simulation)
+//   binding 2: dynamic object impulse R16F (boat wakes, footsteps, impacts)
+//   binding 3: next state RG16F
+layout(set = 0, binding = 0, rg16f) uniform readonly image2D uStatePrev;
+layout(set = 0, binding = 1, r16f) uniform readonly image2D uDepth;
+layout(set = 0, binding = 2, r16f) uniform readonly image2D uDynamicImpulse;
+layout(set = 0, binding = 3, rg16f) uniform writeonly image2D uStateNext;
+
+layout(push_constant) uniform SwePush {
+    uint  resolution;
+    float cellSizeMeters;
+    float deltaTime;
+    float gravity;
+    float damping;
+    float waveSpeedClamp;
+    float minActiveDepth;
+    float pad0;
+} pc;
+
+void main() {
+    ivec2 coord = ivec2(gl_GlobalInvocationID.xy);
+    int res = int(pc.resolution);
+    if (coord.x >= res || coord.y >= res) {
+        return;
+    }
+
+    float depth = imageLoad(uDepth, coord).x;
+    float impulse = imageLoad(uDynamicImpulse, coord).x;
+
+    // Active-pixel optimization: skip dry cells with no incoming impulse.
+    if (depth <= pc.minActiveDepth && abs(impulse) <= 1e-5) {
+        imageStore(uStateNext, coord, vec4(0.0));
+        return;
+    }
+
+    vec2 center = imageLoad(uStatePrev, coord).xy;
+    ivec2 cL = ivec2(max(coord.x - 1, 0), coord.y);
+    ivec2 cR = ivec2(min(coord.x + 1, res - 1), coord.y);
+    ivec2 cD = ivec2(coord.x, max(coord.y - 1, 0));
+    ivec2 cU = ivec2(coord.x, min(coord.y + 1, res - 1));
+
+    float hL = imageLoad(uStatePrev, cL).x;
+    float hR = imageLoad(uStatePrev, cR).x;
+    float hD = imageLoad(uStatePrev, cD).x;
+    float hU = imageLoad(uStatePrev, cU).x;
+
+    float cellSize = max(pc.cellSizeMeters, 0.05);
+    float dt = clamp(pc.deltaTime, 0.0, 0.05);
+
+    // Shallow-water wave speed c = sqrt(g * h), clamped for CFL stability.
+    float c = min(sqrt(max(pc.gravity * max(depth, 0.01), 0.0)), max(pc.waveSpeedClamp, 0.1));
+    float maxStableC = 0.45 * cellSize / max(dt, 1e-4);
+    c = min(c, maxStableC);
+
+    float laplacian = (hL + hR + hD + hU - 4.0 * center.x) / (cellSize * cellSize);
+    float nextVel = (center.y + c * c * laplacian * dt + impulse) * clamp(pc.damping, 0.5, 1.0);
+    float nextHeight = clamp(center.x + nextVel * dt, -4.0, 4.0);
+
+    imageStore(uStateNext, coord, vec4(nextHeight, nextVel, 0.0, 0.0));
+}

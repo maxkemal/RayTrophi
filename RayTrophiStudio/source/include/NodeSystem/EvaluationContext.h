@@ -89,7 +89,7 @@ namespace NodeSystem {
         template<typename T>
         bool hasDomainContext() const {
             try {
-                std::any_cast<T*>(domainContext_);
+                (void)std::any_cast<T*>(domainContext_);
                 return true;
             } catch (...) {
                 return false;

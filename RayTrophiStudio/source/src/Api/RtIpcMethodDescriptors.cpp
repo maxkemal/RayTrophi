@@ -3318,7 +3318,7 @@ static const MethodParam params_game_effects[] = {
 };
 static const MethodDescriptor desc_game_effects = {
     "game.effects", "game",
-    "Effect presets, light pulses and finite VFX. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. stop_preview ends previews. status.vfx reports active, gpu_bytes, draw_lights, draw_particles and peak_steps.",
+    "Effect presets, light pulses and finite VFX. Studio capture.start {domain, name?, frames? 3-80, fps? 10-60, loop?} records isolated gas, liquid and DEM visuals. capture.status and capture.cancel take {}. preview {action: {type: vfx.spawn, kind: fire|smoke|explosion|steam|dust|flash|liquid|dem|portal, bloom? (0..2), emission? (portal only, 0..8), cache_asset?, position?, radius?, duration_s?, delay_s?, offset?, wind?, seed?, particles?, light_gain?, quality?, physics_response?, min_impact?}, event?: {type: physics.impact|fracture.broken, value, position?, normal?}}. Fire, smoke, explosion and steam accept playback volume|cache|hybrid and light_direction sun or a nonzero xyz vector. stop_preview ends previews. status.vfx reports active, gpu_bytes, cache_format, cache_issue, cache_draws, draw_lights, draw_particles and peak_steps. Studio solver_capture {domain, lane: gas|liquid|dem} returns snapshot, version, source, count, channels. Gas requires published GPU density and temperature. Liquid and DEM require a single matching particle owner. solver_read {snapshot, offset} returns up to 16384 rows as interleaved f32le_hex. Start at 0, repeat with next until count. Always solver_release {snapshot} in finally. One active snapshot, 120 s idle timeout. Studio solver_bake {domain, tile: 64..128 multiple of 4, format: bc7|rgba8, density_scale, heat_scale, emission_scale} bakes one published Vulkan gas frame. Returns two tiled layers in payload_hex, bytes, crc32, version, shape, origin, voxel_m and dispatch_readback_ms. Use scripts/vfx/gpu_solver_bake.py for 48 steps. Studio matter_arm {domain, lane: liquid|dem|mpm, format: surface|points, edge, center, half_extent_m, radius_m, dt, foam_gain, isolated?: bool} returns a ticket. Step fluid once then matter_finish {ticket} or matter_cancel {ticket}. MPM requires points and a pure GPU MPM tail. Liquid surface requires edge 128. Isolated DEM omits scene and kinematic colliders. Independent RTVFX004: asset_info or asset_reload {cache_asset: fx/name.rtvfx}. Supply the matching kind on vfx.spawn. File playback defaults to cache, gas also supports hybrid. Liquid and DEM require a file. status.vfx.assets reports resident, bytes, draws and issue.",
     "Operations: status -> {presets, active_pulses [{light, remaining_s, peak, rest}], played, authored}; configure {effects: {<name>: {actions: [...], description?}}} replaces game_design.effects (Studio, Playtest stopped; every action is validated by its own rule-action validator; effect.play inside a preset is refused; <=64 presets, <=32 actions each); play {preset, position?[x,y,z], normal?[x,y,z], target?} runs a preset now as if an event fired there ($position/$normal/$target in the preset resolve from it); stop ends running light pulses and restores resting intensities. Rule actions: effect.play {preset, position? ([x,y,z] or \"$position\"), normal? ([x,y,z] or \"$normal\")} runs a preset with the triggering event (overrides replace its position/normal); light.pulse {lights: name or [pool <=16], intensity, duration_s 0.01..30, falloff 0.1..8 (default 2), color?, position? ($position or [x,y,z]), normal_offset? (needs $position)} takes a free light from the pool (else reuses the oldest pulse), sets it to intensity and fades it back to its resting intensity.",
     "write", "SceneWrite", false, "any",
     "game|effects",
@@ -3687,7 +3687,7 @@ static const MethodParam params_game_session[] = {
 };
 static const MethodDescriptor desc_game_session = {
     "game.session", "game",
-    "Control game sessions and edit project module Inspector settings",
+    "Control sessions and module settings. Player breathing uses breathing.status, breathing.configure (Studio profile patch) and breathing.preview (profile and effort 0..1).",
     "operation status/configure/start/stop/reset. Configure config: duration_seconds 0.25..3600 (180), finale_seconds (8), reset_seconds (3), goal null or {metric: module metric name <=64, at_least: finite number} (null: duration only; reaching it posts goal.reached target=metric and ends play), auto_start boolean (false), rules array <=128, zones array <=32, contact_targets flat mesh names <=64. Rules id/event/action, optional state/target/min_value/cooldown_seconds/min_persons/group_window_seconds. Actions paint.dab, paint.reset, balloon.burst, audio.play, resource.add {entity,resource,delta}, resource.set {entity,resource,value?,max?}, resource.transfer {entity,from,to,amount?,duration_s?} (entity accepts $target; same semantics as game.components resource_*), sim.emit_burst and light.set accept position \"$position\", direction \"$normal\" and normal_offset (m along the event normal), camera.shake {amplitude_m, angle_deg, duration_s, frequency_hz, value_scale (>0: scale by event.value*value_scale, clamped 0..4)}. States attract/playing/finale/resetting. Stop/reset enter resetting and clear paint on the next live tick. Shared main-thread live scene clock, dt capped at 0.25 s; transient configuration not project-persisted. The command endpoint requires SceneWrite even for status. Action room.reset (2026-11-16) = paint cleared AND popped balloons respawned (paint.wet_demo reset); the session's resetting state now emits room.reset instead of paint.reset. paint.reset still clears paint only. module_inspector.status takes an empty config and lists enabled Inspector modules with id, label, typed fields, available, values and message. Studio module_inspector.configure takes {module,values} and atomically applies a validated patch of module-defined fields, with undo/redo and persistence through the module's existing RTP sections. Player supports status only for Inspector operations. Player profile: operation controller.status returns {character_controller} (RTP game_design.character_controller, renamed from third_person_controller 2026-12-08); controller.configure takes the same object: enabled, view third_person|first_person, character (optional for first_person), spawn, colliders, move_speed, run_speed, third_person{distance,height,shoulder,smoothing}, first_person{eye_height,crouch_eye_height,fov_deg (0 keeps camera),pitch_min_deg,pitch_max_deg,body hidden|visible|shadow_only (shadow_only: camera-blind, shadow kept; scene.set_ray_visibility), head_bob{amplitude m (0 off),sway m,cycle_length m}, land_dip{per_speed m per m/s (0 off),max m,recover_s}, view_model{object scene object name (\"\" = off),offset [x,y,z] camera space m each +-2 (x right, y up, z back),rotation_deg [x,y,z] each +-360,fov_deg (0 = camera FOV, else 10..150),depth_scale 0.01..1 (default 0.05; pulls the item toward the eye),clearance{length_m 0..2 (0 = off; true-scale probe reach from the steady eye),radius_m 0.005..0.3,raise_deg 0..80 (muzzle-up tilt),retract_m 0..2 (0 = 60% of length_m),response_s 0..1,fire_block 0..1.01 (obstruction >= this refuses fire with character.fire_blocked other=clearance; >1 = never)},flash_object scene object shown during a shot (\"\" = none),flash_duration_s,character (imported character whose animator plays the view-model clips; \"\" = object),animations{state idle|walk|draw|fire|reload|aim_in|aim_out -> {clip exact clip name,speed 0.05..4 (1),blend_s 0..2 (0.1)}; draw/fire/reload/aim_* are one-shots that return to idle/walk, fire restarts each shot, priority reload>fire>draw>aim>walk/idle; unknown state keys are errors, clip existence is checked at Playtest start and reported in status}},lean{distance_m (0 = lean off),transition_s,roll_deg,clearance_m}}, gamepad{enabled,deadzone,look_speed_deg,response_exponent,invert_y}, fire{range m 0..1000 (0 = fire off),cooldown_s 0..10 (0.15),automatic bool (false),mode_var optional scene boolean name (true = held repeat, false = single, unset or non-boolean uses automatic),cost{entity (empty = shooter),resource (empty = free fire),amount (default 1)}} (fire.ammunition was removed and is now an error; a shot the resource cannot pay posts character.fire_blocked target=shooter other=resource; reload input posts character.reload, and reloading is a rule: character.reload -> resource.transfer), aim{fov_deg 0 or 5..150 (0 = no zoom),transition_s 0..2 (0.12),look_scale 0.05..2 (1)}, input_bindings (actions forward|back|left|right|sprint|interact|jump|crouch|fire|aim|reload; fire_mouse/aim_mouse none|left|middle|right, default none; reload default key R; gamepad RT fire, LT aim, X reload), mouse_*, reach_*, capsule_radius/height, jump_speed, gravity, max_slope_deg, step_height (a prop this tall is climbed, not pushed), mass_kg (70), push_strength_n (100; max force for shoving dynamic bodies, 0 = none), colliders (array of mesh names = include list, or {mode: list|all_static, include, exclude}; all_static makes every visible mesh without a rigid body a static collider except exclude, the view-model and the character body, include still forces names in, authored doors must be in exclude; unlisted meshes in list mode have NO physics), ground_snap, ground_accel/ground_decel (0 = instant), air_control, coyote_time_s, jump_buffer_s, crouch_height (0 = off), crouch_speed, crouch_toggle, crouch_transition_s, footstep_stride, world_center. Events: character.jumped, character.landed (value = fall speed m/s), character.crouched (value 1/0), character.footstep (value = speed). Fire ray from the steady eye vs. Jolt colliders (controller colliders, one body per object, plus scene rigid bodies): character.fire (target = shooter, other = hit object, value 1 hit / 0 miss), character.hit (target = hit object name, other = shooter, value = distance, position/normal = hit), character.aim (value 1/0), character.reload. Flat camera_distance/height/shoulder/smoothing are rejected.",
     "write", "SceneWrite", false, "any",
     "game|session",
@@ -4554,6 +4554,19 @@ static const MethodDescriptor desc_hud_apply_template = {
     true
 };
 static const MethodRegistration reg_hud_apply_template(desc_hud_apply_template);
+
+static const MethodDescriptor desc_hud_briefing = {
+    "hud.briefing", "hud",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "hud|briefing",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_hud_briefing(desc_hud_briefing);
 
 static const MethodDescriptor desc_hud_clear = {
     "hud.clear", "hud",
@@ -8784,6 +8797,49 @@ static const MethodDescriptor desc_project_save = {
 };
 static const MethodRegistration reg_project_save(desc_project_save);
 
+static const MethodParam params_project_save_player[] = {
+    {"path", "string", true, "", nullptr, nullptr, "string", false},
+    {"overwrite", "bool", false, "", "false", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_project_save_player = {
+    "project.save_player", "project",
+    nullptr,
+    nullptr,
+    "write", "FilesRead|FilesWrite", false, "any",
+    "project|save|player",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_project_save_player, 2,
+    false
+};
+static const MethodRegistration reg_project_save_player(desc_project_save_player);
+
+static const MethodDescriptor desc_project_texture_bake = {
+    "project.texture_bake", "project",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite|FilesRead|FilesWrite", false, "any",
+    "project|texture|bake",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_project_texture_bake(desc_project_texture_bake);
+
+static const MethodDescriptor desc_project_texture_bake_status = {
+    "project.texture_bake_status", "project",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "project|texture|bake|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_project_texture_bake_status(desc_project_texture_bake_status);
+
 static const MethodDescriptor desc_rayfusion_bake_counters = {
     "rayfusion.bake_counters", "rayfusion",
     "Process-wide counters for the sky/IBL bake and RayFusion probe-field invalidations; a rate that tracks the frame counter is a per-frame rebake.",
@@ -8822,6 +8878,19 @@ static const MethodDescriptor desc_rayfusion_probe_field = {
     true
 };
 static const MethodRegistration reg_rayfusion_probe_field(desc_rayfusion_probe_field);
+
+static const MethodDescriptor desc_rayfusion_raster_controls = {
+    "rayfusion.raster_controls", "rayfusion",
+    "Read the process-local raster profiling and indexed LOD draw switches.",
+    "Returns requested gpu_timing, diagnostics and bands. Bands require Hi-Z and supported desktop indirect draws.",
+    "read", "Read", false, "any",
+    "rayfusion|raster|controls",
+    "rayfusion.set_raster_controls|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_rayfusion_raster_controls(desc_rayfusion_raster_controls);
 
 static const MethodDescriptor desc_rayfusion_reflections = {
     "rayfusion.reflections", "rayfusion",
@@ -8945,6 +9014,24 @@ static const MethodDescriptor desc_rayfusion_set_probe_producer = {
     true
 };
 static const MethodRegistration reg_rayfusion_set_probe_producer(desc_rayfusion_set_probe_producer);
+
+static const MethodParam params_rayfusion_set_raster_controls[] = {
+    {"bands", "bool", true, "", nullptr, nullptr, "bool", false},
+    {"diagnostics", "bool", true, "", nullptr, nullptr, "bool", false},
+    {"gpu_timing", "bool", true, "", nullptr, nullptr, "bool", false},
+};
+static const MethodDescriptor desc_rayfusion_set_raster_controls = {
+    "rayfusion.set_raster_controls", "rayfusion",
+    "Set GPU timestamps, extra diagnostics and partial indexed LOD draws independently.",
+    "All three booleans are required. Changing them resets the timing window. No project edits. CPU timing and essential visibility counters remain active.",
+    "render", "Render", false, "any",
+    "rayfusion|set|raster|controls",
+    "rayfusion.raster_controls|viewport.frame_timings",
+    nullptr, nullptr, nullptr, nullptr,
+    params_rayfusion_set_raster_controls, 3,
+    true
+};
+static const MethodRegistration reg_rayfusion_set_raster_controls(desc_rayfusion_set_raster_controls);
 
 static const MethodParam params_rayfusion_set_reflections[] = {
     {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
@@ -13227,6 +13314,40 @@ static const MethodDescriptor desc_spline_subdivide = {
 };
 static const MethodRegistration reg_spline_subdivide(desc_spline_subdivide);
 
+static const MethodParam params_streaming_geometry_configure[] = {
+    {"enabled", "boolean", false, "", nullptr, nullptr, nullptr, false},
+    {"page_kib", "integer", false, "64 or 128 KiB", nullptr, nullptr, nullptr, false},
+    {"vram_mib", "integer", false, "1 to 1024 MiB", nullptr, nullptr, nullptr, false},
+    {"ram_mib", "integer", false, "1 to 1024 MiB", nullptr, nullptr, nullptr, false},
+    {"reads", "integer", false, "1 to 256 reads per frame", nullptr, nullptr, nullptr, false},
+    {"uploads", "integer", false, "1 to 256 uploads per frame", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_streaming_geometry_configure = {
+    "streaming.geometry.configure", "streaming",
+    "Atomically update paged scatter geometry settings.",
+    "Reads and uploads apply per frame. Other settings require a new scene binding. Enabling requires desktop launch with RAYTROPHI_SCATTER_DAG_PROBE=2 and RAYTROPHI_SCATTER_CUT_DRAW=1.",
+    "render", "Render", false, "any",
+    "streaming|geometry|configure|scatter|meshlet|residency",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_streaming_geometry_configure, 6,
+    true
+};
+static const MethodRegistration reg_streaming_geometry_configure(desc_streaming_geometry_configure);
+
+static const MethodDescriptor desc_streaming_geometry_status = {
+    "streaming.geometry.status", "streaming",
+    "Inspect paged scatter geometry budgets and counters.",
+    "config is requested, bound is the last binding configuration with live quotas. binding_pending flags a rebuild. Triangle, original, missing, culled and overflow counts cover the main camera pass since binding reset.",
+    "render", "Render", false, "any",
+    "streaming|geometry|status|scatter|meshlet|residency",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_streaming_geometry_status(desc_streaming_geometry_status);
+
 static const MethodParam params_substance_adopt_object[] = {
     {"object", "string", true, "Canonical flat mesh node name", nullptr, nullptr, "string", true},
 };
@@ -14437,6 +14558,230 @@ static const MethodDescriptor desc_undo_description = {
 };
 static const MethodRegistration reg_undo_description(desc_undo_description);
 
+static const MethodParam params_vegetation_add_to_scene[] = {
+    {"position", "vec3", false, "trunk base, metres", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_add_to_scene = {
+    "vegetation.add_to_scene", "vegetation",
+    "Import a generated plant as a scene object.",
+    "Returns the new object names. For many copies use scatter.add_library_source instead.",
+    "write", "SceneWrite|FilesRead", false, "any",
+    "vegetation|add|to|scene",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_add_to_scene, 1,
+    true
+};
+static const MethodRegistration reg_vegetation_add_to_scene(desc_vegetation_add_to_scene);
+
+static const MethodParam params_vegetation_build[] = {
+    {"preview", "object", false, "save=false only. yaw in degrees (-360..360), zoom 0.5..3", nullptr, nullptr, nullptr, false},
+    {"save", "bool", false, "", "true", nullptr, nullptr, false},
+    {"add_to_scene", "bool", false, "", "false", nullptr, "bool", false},
+    {"position", "vec3", false, "trunk base, metres", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_build = {
+    "vegetation.build", "vegetation",
+    "Generate a plant and write it to the asset library.",
+    "Writes glb, asset.json, recipe.json and a jpg preview under vegetation/trees/Generated. Deterministic: the same recipe gives the same files. Out-of-range numbers are clamped and reported in adjusted; a wrong type, unknown parameter or unavailable feature fails with code invalid_parameter and the parameter name in field. With save=false, omit preview to measure or pass a preview object to return jpeg_hex and preview_ms without saving. stats has triangles, vertices, leaves, limbs, bounds and timings. Generation does not block the window; inside batch it does.",
+    "write", "SceneWrite|FilesWrite", false, "any",
+    "vegetation|build|generator|assets",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_build, 4,
+    true
+};
+static const MethodRegistration reg_vegetation_build(desc_vegetation_build);
+
+static const MethodParam params_vegetation_draft[] = {
+    {"action", "string", false, "open, get (default), set, reset, undo, redo, shuffle seed (shuffle), mesh, scene, focus or restore", nullptr, nullptr, nullptr, false},
+    {"revision", "int", false, "required for mutations", nullptr, nullptr, nullptr, false},
+    {"parameters", "object", false, "complete overrides for set", nullptr, nullptr, nullptr, false},
+    {"species", "string", false, "optional catalog name for set", nullptr, nullptr, nullptr, false},
+    {"group", "string", false, "Limit reset to one group returned by vegetation.parameters", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_draft = {
+    "vegetation.draft", "vegetation",
+    "Open Vegetation Studio or edit its draft without applying it to the scene.",
+    "Open selects the vegetation tab and returns its current draft. Mesh and scene select the workspace without editing the recipe. Focus temporarily enlarges the preview. Restore returns to the selected workspace. Changes require the current revision. Set replaces all overrides. Undo and redo affect only this draft.",
+    "write", "SceneWrite", false, "any",
+    "vegetation|draft|undo|redo",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_draft, 5,
+    true
+};
+static const MethodRegistration reg_vegetation_draft(desc_vegetation_draft);
+
+static const MethodDescriptor desc_vegetation_list = {
+    "vegetation.list", "vegetation",
+    "List generated plants in the asset library, newest first.",
+    "asset is the library path accepted by vegetation.recipe, vegetation.add_to_scene and scatter.add_library_source.",
+    "read", "Read", false, "any",
+    "vegetation|list|assets",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_vegetation_list(desc_vegetation_list);
+
+static const MethodParam params_vegetation_load_preset[] = {
+    {"preset", "string", true, "Name from vegetation.presets", nullptr, nullptr, nullptr, false},
+    {"revision", "int", true, "Current draft revision", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_load_preset = {
+    "vegetation.load_preset", "vegetation",
+    "Load a local recipe into the current draft in one undoable step.",
+    "Scene geometry changes only on Apply. Read vegetation.presets and vegetation.draft first.",
+    "write", "SceneWrite|FilesRead", false, "any",
+    "vegetation|load|preset",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_load_preset, 2,
+    true
+};
+static const MethodRegistration reg_vegetation_load_preset(desc_vegetation_load_preset);
+
+static const MethodParam params_vegetation_parameters[] = {
+    {"species", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_vegetation_parameters = {
+    "vegetation.parameters", "vegetation",
+    "Describe every recipe parameter of a species.",
+    "Each entry has name, type, default and min/max/integer or choices. When present, available lists the only values that can be generated today; other values are refused. Lengths are metres.",
+    "read", "Read", false, "any",
+    "vegetation|parameters|generator",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_parameters, 1,
+    true
+};
+static const MethodRegistration reg_vegetation_parameters(desc_vegetation_parameters);
+
+static const MethodDescriptor desc_vegetation_presets = {
+    "vegetation.presets", "vegetation",
+    "List local vegetation recipe names, format version and generator revision.",
+    nullptr,
+    "write", "FilesRead", false, "any",
+    "vegetation|presets|preset",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_vegetation_presets(desc_vegetation_presets);
+
+static const MethodParam params_vegetation_recipe[] = {
+    {"asset", "string", true, "", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_vegetation_recipe = {
+    "vegetation.recipe", "vegetation",
+    "Read the stored recipe of a generated plant.",
+    "parameters can be edited and passed back to vegetation.build with the same name and overwrite true.",
+    "read", "Read", false, "any",
+    "vegetation|recipe|assets",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_recipe, 1,
+    true
+};
+static const MethodRegistration reg_vegetation_recipe(desc_vegetation_recipe);
+
+static const MethodParam params_vegetation_save_preset[] = {
+    {"preset", "string", true, "New name, 1-64 ASCII letters, digits, hyphens or underscores", nullptr, nullptr, nullptr, false},
+    {"revision", "int", true, "Current draft revision", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_save_preset = {
+    "vegetation.save_preset", "vegetation",
+    "Save the current draft as a new JSON preset without exporting geometry.",
+    "Read vegetation.draft with action=open first. Existing files are never replaced. Undo does not delete files.",
+    "write", "SceneWrite|FilesWrite", false, "any",
+    "vegetation|save|preset",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_save_preset, 2,
+    true
+};
+static const MethodRegistration reg_vegetation_save_preset(desc_vegetation_save_preset);
+
+static const MethodParam params_vegetation_scatter[] = {
+    {"group", "string", true, "group name or ID as text", nullptr, nullptr, nullptr, false},
+    {"slot", "int", false, "zero-based source index for get, refresh, detach or variants", nullptr, nullptr, nullptr, false},
+    {"expected", "object", false, "state returned by distribution, required for bind and refill", nullptr, nullptr, nullptr, false},
+    {"rules", "object", false, "bind only, patch of state.rules. Empty mask clears a field.", nullptr, nullptr, nullptr, false},
+    {"action", "string", false, "get (default), refresh, detach, variants, distribution, bind or refill", nullptr, nullptr, nullptr, false},
+    {"source_id", "string", false, "required for mutations", nullptr, nullptr, nullptr, false},
+    {"revision", "int", false, "plant revision required for variants", nullptr, nullptr, nullptr, false},
+    {"count", "int", false, "2-4 including the original, default 3", nullptr, nullptr, nullptr, false},
+    {"amount", "number", false, "overall variation 0-1, default 0.65", nullptr, nullptr, nullptr, false},
+    {"shape", "number", false, "shape multiplier 0-1, default 1", nullptr, nullptr, nullptr, false},
+    {"color", "number", false, "leaf and bark multiplier 0-1, default 1", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_scatter = {
+    "vegetation.scatter", "vegetation",
+    "Inspect, refresh, detach or vary an editable plant in a scatter or foliage group.",
+    "Use distribution with group and source_id to inspect state and terrain fields. Bind links a source and updates group rules without changing placements. Refill replaces every placement in a linked terrain group. Both support scene undo. Get returns a recipe usable with vegetation.scene_apply even after deleting the scene object. Detach creates an independent editable source without moving placements.",
+    "write", "SceneWrite", false, "any",
+    "vegetation|scatter|foliage",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_scatter, 11,
+    true
+};
+static const MethodRegistration reg_vegetation_scatter(desc_vegetation_scatter);
+
+static const MethodParam params_vegetation_scene_apply[] = {
+    {"species", "string", true, "available species", nullptr, nullptr, nullptr, false},
+    {"parameters", "object", false, "recipe overrides, required for edits", nullptr, nullptr, nullptr, false},
+    {"name", "string", false, "new object name", nullptr, nullptr, nullptr, false},
+    {"position", "vec3", false, "trunk base in metres", nullptr, nullptr, nullptr, false},
+    {"object", "string", false, "existing plant", nullptr, nullptr, nullptr, false},
+    {"source_id", "string", false, "plant identifier", nullptr, nullptr, nullptr, false},
+    {"revision", "int", false, "expected revision", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_scene_apply = {
+    "vegetation.scene_apply", "vegetation",
+    "Create or update an editable scene plant without exporting files.",
+    "Create with name and position. For edits supply object, source_id and revision from scene_get. Parameters replace all overrides.",
+    "write", "SceneWrite", false, "any",
+    "vegetation|scene|apply",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_scene_apply, 7,
+    true
+};
+static const MethodRegistration reg_vegetation_scene_apply(desc_vegetation_scene_apply);
+
+static const MethodParam params_vegetation_scene_get[] = {
+    {"object", "string", false, "primary selection if omitted", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_scene_get = {
+    "vegetation.scene_get", "vegetation",
+    "Read an editable plant by name or selection.",
+    "Returns object, source_id, revision, species and parameters.",
+    "read", "Read", false, "any",
+    "vegetation|scene|get",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_scene_get, 1,
+    true
+};
+static const MethodRegistration reg_vegetation_scene_get(desc_vegetation_scene_get);
+
+static const MethodDescriptor desc_vegetation_species = {
+    "vegetation.species", "vegetation",
+    "List the plant species that can be generated.",
+    "Use a returned name as species in vegetation.parameters and vegetation.build.",
+    "read", "Read", false, "any",
+    "vegetation|species|generator",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_vegetation_species(desc_vegetation_species);
+
 static const MethodDescriptor desc_version = {
     "version", "version",
     "Return the RayTrophi Studio version string",
@@ -14506,6 +14851,7 @@ static const MethodParam params_viewport_configure_texture_streaming[] = {
     {"base_mip_size", "float", false, "", nullptr, nullptr, "number", false},
     {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
     {"high_watermark_pct", "float", false, "", nullptr, nullptr, "number", false},
+    {"impact_pool_budget_mb", "float", false, "", nullptr, nullptr, "number", false},
     {"impact_pool_capacity", "float", false, "", nullptr, nullptr, "number", false},
     {"impact_pool_lru_recycle", "bool", false, "", nullptr, nullptr, "bool", false},
     {"low_watermark_pct", "float", false, "", nullptr, nullptr, "number", false},
@@ -14520,7 +14866,7 @@ static const MethodDescriptor desc_viewport_configure_texture_streaming = {
     "viewport|configure|texture|streaming",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    params_viewport_configure_texture_streaming, 8,
+    params_viewport_configure_texture_streaming, 9,
     false
 };
 static const MethodRegistration reg_viewport_configure_texture_streaming(desc_viewport_configure_texture_streaming);
@@ -14931,6 +15277,10 @@ static const MethodDescriptor desc_viewport_set_gizmo_occlusion = {
 };
 static const MethodRegistration reg_viewport_set_gizmo_occlusion(desc_viewport_set_gizmo_occlusion);
 
+static const MethodParam params_viewport_set_gpu_wind[] = {
+    {"enabled", "bool", false, "", nullptr, nullptr, "bool", false},
+    {"min_hierarchical_height", "float", false, "", nullptr, nullptr, "number", false},
+};
 static const MethodDescriptor desc_viewport_set_gpu_wind = {
     "viewport.set_gpu_wind", "viewport",
     nullptr,
@@ -14939,7 +15289,7 @@ static const MethodDescriptor desc_viewport_set_gpu_wind = {
     "viewport|set|gpu|wind",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
-    nullptr, 0,
+    params_viewport_set_gpu_wind, 2,
     false
 };
 static const MethodRegistration reg_viewport_set_gpu_wind(desc_viewport_set_gpu_wind);
@@ -15311,6 +15661,56 @@ static const MethodDescriptor desc_viewport_vis_buffer_stats = {
 };
 static const MethodRegistration reg_viewport_vis_buffer_stats(desc_viewport_vis_buffer_stats);
 
+static const MethodParam params_water_cascade_info[] = {
+    {"camera_position", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_cascade_info = {
+    "water.cascade_info", "water",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "water|cascade|info",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_cascade_info, 1,
+    false
+};
+static const MethodRegistration reg_water_cascade_info(desc_water_cascade_info);
+
+static const MethodParam params_water_create[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_create = {
+    "water.create", "water",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "water|create",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_create, 2,
+    false
+};
+static const MethodRegistration reg_water_create(desc_water_create);
+
+static const MethodParam params_water_get[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_get = {
+    "water.get", "water",
+    "Return one Water V4 body; 'derived' reports the sea state its waves produce",
+    "derived (read-only, never saved): hm0_m (significant wave height of the JONSWAP+TMA spectrum, 4*sqrt(m0)), hm0_grid_m (what the 3x128^2 FFT grid can represent), cascade_sigma_m, peak_period_s, peak_wavelength_m. Check hm0_m after a parameter change instead of judging height by eye. waves.height_scale multiplies the PHYSICAL spectrum (1 = what wind/fetch/depth give); the pre-W0 'amplitude' field is rejected.",
+    "read", "Read", false, "any",
+    "water|get|waves|hm0",
+    "water.list|water.wave_probe",
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_get, 2,
+    true
+};
+static const MethodRegistration reg_water_get(desc_water_get);
+
 static const MethodParam params_water_get_wind[] = {
     {"surface", "string", true, "Water surface id or name", nullptr, nullptr, "string", false},
 };
@@ -15326,6 +15726,105 @@ static const MethodDescriptor desc_water_get_wind = {
     true
 };
 static const MethodRegistration reg_water_get_wind(desc_water_get_wind);
+
+static const MethodDescriptor desc_water_list = {
+    "water.list", "water",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "water|list",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_water_list(desc_water_list);
+
+static const MethodParam params_water_query[] = {
+    {"expected_layout_version", "float", false, "", nullptr, nullptr, "number", false},
+    {"include_waves", "bool", false, "", "true", nullptr, "bool", false},
+    {"respect_clip_volumes", "bool", false, "", "true", nullptr, "bool", false},
+};
+static const MethodDescriptor desc_water_query = {
+    "water.query", "water",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "water|query",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_query, 3,
+    false
+};
+static const MethodRegistration reg_water_query(desc_water_query);
+
+static const MethodParam params_water_remove[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_remove = {
+    "water.remove", "water",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "water|remove",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_remove, 2,
+    false
+};
+static const MethodRegistration reg_water_remove(desc_water_remove);
+
+static const MethodParam params_water_set_cascade[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_set_cascade = {
+    "water.set_cascade", "water",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "water|set|cascade",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_set_cascade, 2,
+    false
+};
+static const MethodRegistration reg_water_set_cascade(desc_water_set_cascade);
+
+static const MethodParam params_water_set_preset[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_set_preset = {
+    "water.set_preset", "water",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "water|set|preset",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_set_preset, 2,
+    false
+};
+static const MethodRegistration reg_water_set_preset(desc_water_set_preset);
+
+static const MethodParam params_water_set_time[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_set_time = {
+    "water.set_time", "water",
+    "Set Water V4 time mode (static|realtime|timeline) and/or time",
+    "W0: the app clock owns water time. realtime advances from the main loop (paused game = held sea); timeline is frame / fps of the shown or rendered frame, so time_seconds/advance_seconds are REJECTED in timeline mode (invalid_state) instead of being overwritten next frame; static only moves when set here. advance_seconds is an explicit step (frame-stepping a static sea). Waves are a pure function of (time, layout): the same time gives the same GPU buffer (check with water.wave_probe hash).",
+    "write", "SceneWrite", false, "any",
+    "water|set|time|timeline|determinism",
+    "water.wave_probe|water.status",
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_set_time, 2,
+    true
+};
+static const MethodRegistration reg_water_set_time(desc_water_set_time);
 
 static const MethodParam params_water_set_wind[] = {
     {"surface", "string", true, "Water surface id or name", nullptr, nullptr, "string", false},
@@ -15345,6 +15844,83 @@ static const MethodDescriptor desc_water_set_wind = {
     true
 };
 static const MethodRegistration reg_water_set_wind(desc_water_set_wind);
+
+static const MethodDescriptor desc_water_shore_status = {
+    "water.shore_status", "water",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "water|shore|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_water_shore_status(desc_water_shore_status);
+
+static const MethodDescriptor desc_water_status = {
+    "water.status", "water",
+    nullptr,
+    nullptr,
+    "read", "Read", false, "any",
+    "water|status",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    false
+};
+static const MethodRegistration reg_water_status(desc_water_status);
+
+static const MethodParam params_water_update[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_update = {
+    "water.update", "water",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "water|update",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_update, 2,
+    false
+};
+static const MethodRegistration reg_water_update(desc_water_update);
+
+static const MethodParam params_water_wake_impulse[] = {
+    {"radius_meters", "float", false, "", "1.0", nullptr, "number", false},
+    {"strength", "float", false, "", "0.5", nullptr, "number", false},
+};
+static const MethodDescriptor desc_water_wake_impulse = {
+    "water.wake_impulse", "water",
+    nullptr,
+    nullptr,
+    "write", "SceneWrite", false, "any",
+    "water|wake|impulse",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_wake_impulse, 2,
+    false
+};
+static const MethodRegistration reg_water_wake_impulse(desc_water_wake_impulse);
+
+static const MethodParam params_water_wave_probe[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_wave_probe = {
+    "water.wave_probe", "water",
+    "Arm or read the GPU wave-buffer probe: measured Hm0 and sigma per cascade vs the spectrum, foam cover, determinism hash",
+    "Call with {arm:true}, then poll without arm until valid=true and serial equals the returned request (about 3 drawn frames; needs the raster viewport to draw). hm0_measured_m = 4*sqrt(sum of cascade variances) over the 128^2 buffers; expected.hm0_grid_m is what that grid should give for the first body. A single snapshot scatters about 4-8 percent around it: average several water times before judging. hash is FNV-1a 64 over the raw half-float buffer: same time_seconds and layout_version -> same hash. waves_computed_this_frame=false means the buffer was reused because time did not change. Only the first water body drives the FFT (W0).",
+    "read", "Read", false, "any",
+    "water|wave|probe|waves|measure|determinism|qa",
+    "water.set_time|water.get|water.list",
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_wave_probe, 2,
+    true
+};
+static const MethodRegistration reg_water_wave_probe(desc_water_wave_probe);
 
 static const MethodParam params_world_apply_cloud_preset[] = {
     {"preset", "string", true, "Preset name", nullptr, nullptr, "string", false},

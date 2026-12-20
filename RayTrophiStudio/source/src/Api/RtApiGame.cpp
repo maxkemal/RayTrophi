@@ -16,6 +16,7 @@
 #include "Game/GameNpc.h"
 #include "Game/GameNpcLocomotion.h"
 #include "Game/GameNpcPerception.h"
+#include "../Game/NpcBelief.h"
 #include "Game/GameRl.h"
 #include "Game/GameRulesV2.h"
 #include "Game/GameRuntime.h"
@@ -43,6 +44,7 @@ extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
 #include "UI/SimulationTransport.h"
 #include "globals.h"
 #include "scene_ui.h"
+#include "BreathingCommand.h"
 
 #include <chrono>
 #include <cmath>
@@ -60,13 +62,18 @@ Result gameSessionCommand(const std::string &operation, const nlohmann::json &co
     if (!g_ctx) {
         return notBound();
     }
-    const bool read_only = operation == "status" || operation == "controller.status" ||
+    const bool read_only = operation == "status" || operation == "breathing.status" ||
+                           operation == "controller.status" ||
                            operation == "interaction.status" || operation == "authored.status" ||
                            operation == "audio_cues.status" || operation == "module_inspector.status";
     if (!read_only && renderJobActive()) {
         return Result::fail("scene is locked by the final render job");
     }
     try {
+        if (operation == "breathing.status" || operation == "breathing.configure" ||
+            operation == "breathing.preview") {
+            return BreathingCommand::command(operation, config, output);
+        }
         if (operation == "module_inspector.status") {
             if (!config.is_object() || !config.empty()) {
                 return Result::fail("module_inspector.status takes no settings");
@@ -366,10 +373,11 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
         return notBound();
     }
     const bool transport = operation == "pause" || operation == "resume" ||
-        operation == "step" || operation == "eject" || operation == "possess";
+        operation == "restart" || operation == "step" || operation == "eject" ||
+        operation == "possess";
     if (!transport && operation != "start" && operation != "stop" && operation != "status") {
-        return Result::fail("operation must be start, stop, status, pause, resume, step, "
-                            "eject or possess");
+        return Result::fail("operation must be start, stop, status, pause, resume, restart, "
+                            "step, eject or possess");
     }
     Game::PlaytestState &p = Game::playtest();
     if (operation != "status" && (renderJobActive() || rendering_in_progress.load())) {
@@ -393,6 +401,34 @@ Result gamePlaytest(const std::string &operation, nlohmann::json &output) {
             p.paused = false;
             p.step_pending = false;
             p.stepping_frame = false;
+        } else if (operation == "restart") {
+            Game::releaseInputMapActions();
+            Game::releaseStudioPlaytestInput(true);
+            p.paused = false;
+            p.ejected = false;
+            p.step_pending = false;
+            p.stepping_frame = false;
+            Game::restoreRuntimeEntities(g_ctx->scene);
+            Game::playtestSnapshot().restore(g_ctx->scene, true);
+            msfClearIgnitionFields();
+            resetFluidSimulation();
+            for (const auto &hooks : Game::registry().hooks()) {
+                if (!Game::registry().isModuleEnabled(hooks.module)) {
+                    continue;
+                }
+                if (hooks.playtest_stop) {
+                    hooks.playtest_stop(g_ctx->scene);
+                }
+                if (hooks.playtest_start) {
+                    hooks.playtest_start(g_ctx->scene);
+                }
+            }
+            auto &controller = AppRuntime::characterController();
+            if (controller.ready() && controller.config().has_spawn) {
+                (void)controller.teleport(controller.config().spawn);
+            }
+            Game::hudCanvas().resetMenu();
+            p.started_seconds = steadySeconds();
         } else if (operation == "step") {
             if (!p.paused || p.step_pending) {
                 return Result::fail("step requires paused Playtest with no queued step");
@@ -1461,6 +1497,13 @@ Result gameNpcCommand(const std::string &operation, const nlohmann::json &config
     if (operation == "emit_sound") {
         std::string error;
         if (!Game::emitNpcSoundFromJson(config, Game::runtimeClockSeconds(), output, error)) {
+            return Result::fail(error);
+        }
+        return Result::success();
+    }
+    if (operation == "emit_clue") {
+        std::string error;
+        if (!Game::emitNpcClueFromJson(config, Game::runtimeClockSeconds(), output, error)) {
             return Result::fail(error);
         }
         return Result::success();

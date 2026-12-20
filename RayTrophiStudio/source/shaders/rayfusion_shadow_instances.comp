@@ -1,0 +1,61 @@
+#version 460
+
+// Shadow-only VkAccelerationStructureInstanceKHR records. Four 16-byte words:
+// three row-major affine rows, then custom index/mask, flags/SBT and BLAS address.
+layout(local_size_x = 64) in;
+struct Instance { vec4 x; vec4 y; vec4 z; uvec4 tail; };
+layout(std430, binding = 0) readonly buffer Rest { Instance rest[]; };
+layout(std430, binding = 1) readonly buffer Changes { uvec4 edits[]; };
+layout(std430, binding = 2) readonly buffer Plants { vec4 state[]; };
+layout(std430, binding = 3) readonly buffer Hierarchy { uint words[]; };
+layout(std430, binding = 4) writeonly buffer Shadow { Instance shadow[]; };
+layout(push_constant) uniform Limits { uint count; } pc;
+
+vec3 load3(uint offset) {
+    return uintBitsToFloat(uvec3(words[offset], words[offset + 1u], words[offset + 2u]));
+}
+
+// Rotate the local geometry about the same root as the raster vertex shader.
+// One affine instance approximates the trunk at crown height. Leaf and branch
+// flutter remain vertex detail in the raster passes.
+void sway(inout Instance inst, uint src) {
+    if (src == 0xffffffffu || src >= words[3]) return;
+    uint se = words[2] + src * 2u;
+    uint plant = words[se];
+    uint mesh = words[se + 1u];
+    if (plant >= words[0] || mesh >= words[5]) return;
+    uint record = words[words[4] + mesh * 4u];
+    if (record == 0xffffffffu) return;
+    vec3 base = load3(record + 2u);
+    vec3 up = load3(record + 5u);
+    vec2 theta = state[plant * 6u].xy;
+    float angle = length(theta);
+    if (!(angle > 1e-7) || isinf(angle)) return;
+
+    mat3 mt = mat3(inst.x.xyz, inst.y.xyz, inst.z.xyz);
+    vec3 t = mt * vec3(theta.x, 0.0, theta.y);
+    t -= up * dot(t, up);
+    if (length(t) <= 1e-10) return;
+    vec3 axis = cross(up, normalize(t));
+    float c = cos(angle);
+    float s = sin(angle);
+    for (int i = 0; i < 3; ++i) {
+        vec3 row = mt[i];
+        // Row times R equals transpose(R) times the column.
+        mt[i] = row * c - cross(axis, row) * s + axis * dot(axis, row) * (1.0 - c);
+    }
+    inst.x = vec4(mt[0], inst.x.w + dot(inst.x.xyz - mt[0], base));
+    inst.y = vec4(mt[1], inst.y.w + dot(inst.y.xyz - mt[1], base));
+    inst.z = vec4(mt[2], inst.z.w + dot(inst.z.xyz - mt[2], base));
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= pc.count) return;
+    uvec4 edit = edits[i];
+    // Dense destination, original TLAS record, independent wind source.
+    Instance inst = rest[edit.y == 0u ? i : edit.y - 1u];
+    if (any(notEqual(edit.zw, uvec2(0)))) inst.tail.zw = edit.zw;
+    if (edit.x != 0xffffffffu) sway(inst, edit.x);
+    shadow[i] = inst;
+}

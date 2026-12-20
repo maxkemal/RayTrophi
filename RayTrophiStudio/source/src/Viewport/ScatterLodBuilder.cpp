@@ -100,6 +100,8 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
     struct Comp {
         double area = 0.0;
         double cx = 0.0, cy = 0.0, cz = 0.0;
+        float scale = 1.0f;
+        float bottom = 1e30f, top = -1e30f;
         bool anchor = false;
         bool kept = false;
     };
@@ -123,6 +125,8 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
         // weight so a zero-area component keeps a defined centroid.
         const double area = (std::max)(0.5 * std::sqrt(nx * nx + ny * ny + nz * nz), 1e-12);
         Comp& c = comps[ci];
+        c.bottom = (std::min)({c.bottom, p0[1], p1[1], p2[1]});
+        c.top = (std::max)({c.top, p0[1], p1[1], p2[1]});
         c.area += area;
         c.cx += area * (p0[0] + p1[0] + p2[0]) / 3.0;
         c.cy += area * (p0[1] + p1[1] + p2[1]) / 3.0;
@@ -130,6 +134,8 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
         totalArea += area;
     }
     out.components = comps.size();
+    if (!in.foliage && comps.size() != 1)
+        return fail(why, "rigid_islands");
     if (comps.size() < kMinComponents) {
         if (ScatterLodSimplifier::simplify(in, keep, out, why)) {
             out.components = comps.size();
@@ -147,7 +153,12 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
     std::vector<std::uint32_t> order;
     order.reserve(comps.size());
     for (std::uint32_t i = 0; i < comps.size(); ++i) {
-        comps[i].anchor = comps[i].area >= kAnchorAreaShare * totalArea;
+        // A narrow trunk can account for very little of a dense canopy's
+        // area. Protect the root and tall connected sections at both levels.
+        const float height = hi[1]-lo[1];
+        const bool structural = triCount >= 8000 && height > cell &&
+            (comps[i].bottom <= lo[1]+cell || comps[i].top-comps[i].bottom >= height*0.25f);
+        comps[i].anchor = structural || comps[i].area >= kAnchorAreaShare * totalArea;
         if (comps[i].anchor) {
             comps[i].kept = true;
         } else {
@@ -188,7 +199,43 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
     // --- 4. output: compact vertices, widen thinnable pieces -----------------
     std::vector<std::uint32_t> remap(in.vertexCount, UINT32_MAX);
     out.indices.reserve(keptTris * 3u);
-    const float w = out.widen;
+    // Bound compensation by the original crown at each height. Use one
+    // scale for a whole connected piece so cards stay planar and UVs intact.
+    constexpr int bands = 16;
+    constexpr int directions[][2] = {
+        {1,0},{2,1},{1,1},{1,2},{0,1},{-1,2},{-1,1},{-2,1},
+        {-1,0},{-2,-1},{-1,-1},{-1,-2},{0,-1},{1,-2},{1,-1},{2,-1}
+    };
+    constexpr int sides = sizeof(directions) / sizeof(directions[0]);
+    double hull[bands][sides];
+    for (auto& band : hull) for (double& d : band) d = -1e100;
+    const double invHeight = bands / (std::max)(1e-12, double(hi[1])-lo[1]);
+    auto bandOf = [&](float y) {
+        return (std::min)(bands-1, int((double(y)-lo[1])*invHeight));
+    };
+    for (std::size_t i = 0; i < triCount*3; ++i) {
+        const float* p = in.positions + corner(i)*3u;
+        auto& limits = hull[bandOf(p[1])];
+        for (int j = 0; j < sides; ++j) {
+            const auto& n = directions[j];
+            limits[j] = (std::max)(limits[j], double(p[0])*n[0] + double(p[2])*n[1]);
+        }
+    }
+    for (Comp& c : comps) if (!c.anchor) c.scale = out.widen;
+    for (std::size_t i = 0; i < triCount*3; ++i) {
+        Comp& c = comps[triComp[i/3]];
+        if (!c.kept || c.scale <= 1.0f) continue;
+        const float* p = in.positions + corner(i)*3u;
+        const auto& limits = hull[bandOf(p[1])];
+        for (int j = 0; j < sides; ++j) {
+            const auto& n = directions[j];
+            const double delta = (p[0]-c.cx)*n[0] + (p[2]-c.cz)*n[1];
+            if (delta <= 0.0) continue;
+            const double margin = limits[j] - (double(p[0])*n[0] + double(p[2])*n[1]);
+            if (margin < delta*(c.scale-1.0))
+                c.scale = static_cast<float>(1.0 + margin/delta);
+        }
+    }
     for (std::size_t t = 0; t < triCount; ++t) {
         const Comp& c = comps[triComp[t]];
         if (!c.kept) continue;
@@ -197,7 +244,7 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
             if (remap[v] == UINT32_MAX) {
                 remap[v] = static_cast<std::uint32_t>(out.positions.size() / 3u);
                 const float* p = in.positions + v * 3u;
-                const float s = c.anchor ? 1.0f : w;
+                const float s = c.scale;
                 out.positions.push_back(static_cast<float>(c.cx + (p[0] - c.cx) * s));
                 out.positions.push_back(p[1]);
                 out.positions.push_back(static_cast<float>(c.cz + (p[2] - c.cz) * s));

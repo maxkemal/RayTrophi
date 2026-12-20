@@ -76,7 +76,8 @@ struct RasterViewportFrameRing::Impl {
 
         VkDevice vkDevice = device->getDevice();
         for (Slot& slot : slots) {
-            if (slot.inFlight && slot.fence != VK_NULL_HANDLE && !g_vulkan_device_lost) {
+            if (slot.inFlight && slot.fence != VK_NULL_HANDLE && !g_vulkan_device_lost &&
+                vkGetFenceStatus(vkDevice, slot.fence) != VK_SUCCESS) {
                 // ★★★ Never UINT64_MAX here. MEASURED 2026-11-17 (cdb on a hung
                 //   Studio after a device loss): the NVIDIA driver spun forever
                 //   in this wait (SwitchToThread loop) instead of returning

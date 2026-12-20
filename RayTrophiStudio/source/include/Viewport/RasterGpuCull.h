@@ -37,6 +37,7 @@
 // ===========================================================================
 
 #include <cstdint>
+#include "Viewport/ScatterCutData.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -111,7 +112,9 @@ public:
         // Grass reads its strength/speed/direction from the group EVERY frame,
         // so a wind edit no longer rebuilds (and drains) the bindings.
         uint32_t windGroup            = kNoSlot;
-        uint32_t windReserved         = 0;
+        uint32_t bandBase = 0;
+        float bands[80]{};
+        float autoHalfExtent[4]{};
     };
 
     // ---- hierarchical foliage wind (foliage_wind.glsl) ---------------------
@@ -168,6 +171,9 @@ public:
         uint32_t lod2Instances = 0;
         uint32_t culledInstances = 0;
         uint32_t occludedInstances = 0;
+        uint32_t regionTrianglesSkipped = 0;
+        uint32_t bandTrianglesSkipped = 0;
+        uint32_t bandsSkipped = 0;
     };
 
     RasterGpuCull();
@@ -219,7 +225,8 @@ public:
                     float hiZMaxMip = 0.0f,
                     const float* windParams4 = nullptr);
 
-    void setMeshBindings(const std::vector<MeshBinding>& bindings);
+    void setMeshBindings(const std::vector<MeshBinding>& bindings,
+                         const std::vector<const ScatterCutData*>& cuts = {});
 
     // Hierarchical wind static tables (plant descriptors, src -> plant,
     // mesh -> baked records). GPU_ONLY upload; the CALLER must have drained
@@ -264,6 +271,17 @@ public:
 
     void* compactedInstanceBuffer() const;   // VkBuffer
     void* compactedPreviousBuffer() const;
+    struct RegionDraw {
+        void* buffer = nullptr;
+        uint64_t commandOffset = 0;
+        uint32_t count = 0, vertices = 0, material = UINT32_MAX;
+        uint32_t fallbackCount = 0;
+        bool exact = false;
+    };
+    void requestShadowPages(uint32_t mesh);
+    void noteRegionPass(uint32_t mesh, bool depthOnly);
+    const RegionDraw* regionDraw(uint32_t mesh, uint32_t drawSlot) const;
+    bool bandDraw(uint32_t slot, uint64_t& offset, uint32_t& count) const;
     void* commandBuffer() const;             // VkBuffer (indirect)
     static uint64_t commandOffset(uint32_t drawSlot) {
         return static_cast<uint64_t>(drawSlot) * kCommandStride;

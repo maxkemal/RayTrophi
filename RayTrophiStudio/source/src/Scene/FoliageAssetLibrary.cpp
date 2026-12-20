@@ -1,8 +1,12 @@
 #include "FoliageAssetLibrary.h"
 
 #include "Import/ModelImport.h"
-#include "Triangle.h"   // CachedGeometry stores facades; ModelImport.h only forward-declares
+#include "Triangle.h"
+#include "TriangleMesh.h"
+#include <unordered_set>
 #include "MaterialManager.h"
+#include "json.hpp"
+#include <fstream>
 
 #include <algorithm>
 #include <cstdint>
@@ -22,7 +26,7 @@ struct CachedGeometry {
     // pointing at whatever now occupies those slots -- terrain layers, usually.
     // Cheap to reload, impossible to notice when wrong.
     uint64_t material_generation = 0;
-    std::vector<std::shared_ptr<Triangle>> triangles;
+    std::vector<std::shared_ptr<TriangleMesh>> meshes;
 };
 
 AssetRegistry g_catalog;
@@ -152,6 +156,19 @@ std::vector<const AssetRecord*> recommendedAssets(
     return result;
 }
 
+// Resolve on every load, even on a geometry cache hit. Do not infer
+// a trunk location from an asymmetric crown or buried roots.
+static bool usesAssetOrigin(std::filesystem::path path) {
+    path.replace_extension(".asset.json");
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return false;
+    const auto meta = nlohmann::json::parse(file, nullptr, false);
+    if (!meta.is_object() || !meta.contains("placementPivot")) return false;
+    const auto& pivot = meta.at("placementPivot");
+    return pivot.is_object() && pivot.contains("mode") &&
+           pivot.at("mode") == "asset-origin";
+}
+
 bool loadScatterSource(const std::string& relativeEntryPath,
                        const std::string& displayName,
                        float weight,
@@ -194,15 +211,8 @@ bool loadScatterSource(const std::string& relativeEntryPath,
         opts.loadSkinning   = false;
         opts.loadCameras    = false;
         opts.loadLights     = false;
-        // ★★ PER-FACE FACADES ARE REQUIRED HERE, not representative ones.
-        // A library prototype is NOT a scene world object, so it has no entry in
-        // the backend mesh registry — and that registry is where
-        // ScatterSource::flat_meshes gets its BLAS from (VulkanBackend.cpp: no
-        // registry hit -> `continue` -> an invisible forest, which is exactly the
-        // EXT_mesh_gpu_instancing failure this batch already paid for once).
-        // Library foliage therefore uses the facade shape, and InstanceManager
-        // bakes its centred copies by walking source.triangles ONE AT A TIME.
-        opts.emitSingleFacadePerMesh = false;
+        // One import handle per primitive. Retain the entire indexed SoA.
+        opts.emitSingleFacadePerMesh = true;
 
         rtimport::ImportedModel imported;
         std::string importError;
@@ -217,16 +227,44 @@ bool loadScatterSource(const std::string& relativeEntryPath,
         CachedGeometry geometry;
         geometry.timestamp = timestamp;
         geometry.material_generation = materialGeneration;
-        geometry.triangles = std::move(imported.objects);
+        std::unordered_set<const TriangleMesh*> seen;
+        for (const auto& handle : imported.objects) {
+            const auto mesh = handle ? handle->parentMesh : nullptr;
+            if (!mesh || !mesh->geometry) {
+                if (errorMessage) *errorMessage = "Missing indexed foliage geometry: " + key;
+                return false;
+            }
+            if (!seen.insert(mesh.get()).second) continue;
+            const auto& data = *mesh->geometry;
+            const auto n = data.get_vertex_count();
+            if (!n || data.indices.empty() || data.indices.size()%3 ||
+                (!data.get_positions_orig() && !data.get_positions()) ||
+                std::any_of(data.indices.begin(), data.indices.end(),
+                            [n](auto index){ return size_t(index) >= n; })) {
+                if (errorMessage) *errorMessage = "Invalid foliage vertex/index range: " + key;
+                return false;
+            }
+            geometry.meshes.push_back(mesh);
+        }
         cached = g_geometryCache.insert_or_assign(key, std::move(geometry)).first;
     }
 
+    // Source-specific raster keys keep wind groups and LOD thresholds
+    // independent. The immutable indexed geometry remains shared.
+    std::vector<std::shared_ptr<TriangleMesh>> prototypes;
+    prototypes.reserve(cached->second.meshes.size());
+    for (const auto& original : cached->second.meshes) {
+        auto mesh = std::make_shared<TriangleMesh>();
+        mesh->nodeName = original->nodeName.empty() ? importPrefixForAsset(relativeEntryPath)
+                                                    : original->nodeName;
+        mesh->geometry = original->geometry;
+        mesh->transform = original->transform;
+        prototypes.emplace_back(std::move(mesh));
+    }
     outSource = ScatterSource(displayName.empty() ? fullPath.stem().string() : displayName,
-                              cached->second.triangles);
-    // Asset-library foliage is planted from its base, not its centroid. Keep
-    // legacy scene-triangle sources unchanged while giving imported trees and
-    // plants a predictable terrain contact point.
-    if (outSource.has_local_bbox) outSource.mesh_center.y = outSource.local_bbox.min.y;
+                              prototypes);
+    outSource.asset_origin = usesAssetOrigin(fullPath);
+    if (outSource.asset_origin) outSource.mesh_center = Vec3(0.0f);
     outSource.weight = (std::max)(0.0f, weight);
     outSource.asset_relative_path = std::filesystem::path(relativeEntryPath).generic_string();
     outSource.asset_id = fullPath.stem().string();
@@ -251,7 +289,9 @@ void configurePlacement(ScatterSource& source,
                         float yOffsetMax) {
     const float variation = (std::max)(0.0f, (std::min)(heightVariation, 0.95f));
     if (targetHeight > 0.0f && source.has_local_bbox) {
-        const float sourceHeight = source.local_bbox.max.y - source.local_bbox.min.y;
+        // Below-ground roots must not shrink a plant scaled to a target height.
+        const float sourceHeight = source.local_bbox.max.y -
+            (source.asset_origin ? 0.0f : source.local_bbox.min.y);
         if (sourceHeight > 1e-5f) {
             const float baseScale = targetHeight / sourceHeight;
             source.settings.scale_min = (std::max)(0.0001f, baseScale * (1.0f - variation));

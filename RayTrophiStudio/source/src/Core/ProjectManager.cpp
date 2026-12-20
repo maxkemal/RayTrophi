@@ -1,9 +1,17 @@
 #include "ProjectManager.h"
 #include "Core/AnimationBinaryCodec.h"
 #include "Core/FastEmbeddedTextureCache.h"
+#if defined(_WIN32) && defined(RT_PLAYER)
+#include "PlayerTextureBin.h"
+#endif
 #include "Core/MappedReadOnlyFile.h"
 #include "Viewport/ShadowDirtyReasons.h"
 #include "Prefab/PrefabSource.h"
+#include "Vegetation/PlantSourceIO.h"
+#ifndef RT_PLAYER
+#include "Vegetation/VegetationScene.h"
+#include "Vegetation/VegetationMaterials.h"
+#endif
 #include "Prefab/LinkedPrefab.h"
 #include "Animation/AnimationData.h"
 #include "Animation/RigAnatomy.h"
@@ -38,6 +46,7 @@
 #include "OfflineDeviceHooks.h"
 #include "Game/GameModule.h"
 #include "Game/GameDesign.h"
+#include "../Game/VfxDependencies.h"
 #include "Paint/PaintLayerStack.h"
 #include "Paint/WetPaintGpu.h"
 #include "Physics/ParticleSdfLoadDeduplicator.h"
@@ -45,6 +54,7 @@
 #include "PostProcess/PostService.h"
 #include "PrincipledBSDF.h"
 #include "ProjectSimulationCache.h"
+#include "ProjectCatalogs.h"
 #include "ProjectTimelineReset.h"
 #include "RayFusion/ProbeSettings.h"
 #include "Renderer.h"
@@ -53,6 +63,7 @@
 #include "Triangle.h"
 #include "UI/TemplateHubUI.h"
 #include "WaterSystem.h"
+#include "Water/WaterWorld.h"
 #include "globals.h"
 #include "json.hpp"
 #include "simdjson.h"
@@ -1259,7 +1270,7 @@ static std::string readStringBinary(std::istream &in) {
 // Generate internal package path like "models/0001/filename.glb"
 std::string
 ProjectManager::generatePackagePath(const std::string &original_path,
-                                    const std::string &folder, uint32_t id) {
+                                    const std::string &folder, uint64_t id) {
   fs::path orig(original_path);
   std::ostringstream oss;
   // Use subfolders to prevent name collisions and preserve relative paths (e.g.
@@ -1450,6 +1461,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   // turn an unrelated curve into a road.
   TerrainNodesV2::RoadNetworkRegistry::getInstance().clear();
   WaterManager::getInstance().clear();
+  Water::WaterWorld::global().clear();
   TerrainManager::getInstance().removeAllTerrains(scene);
   InstanceManager::getInstance().clearAll(); // Clear foliage/scatter instances
   VDBVolumeManager::getInstance()
@@ -1483,7 +1495,10 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   // drives a full rebuild (Main.cpp syncActiveRenderBackendScene or the
   // g_vulkan_rebuild_pending block), so running it here on the empty pre-load
   // scene is wasted work for foliage-heavy projects.
-  if (!defer_backend_reset && renderer.m_backend) {
+  // Player shares its renderer and viewport. Only the viewport reset below
+  // tears down descriptors before purging their images.
+  if (!defer_backend_reset && renderer.m_backend &&
+      renderer.m_backend != g_viewport_backend.get()) {
     try {
       renderer.m_backend->waitForCompletion();
       if (render_settings.use_vulkan) {
@@ -1503,7 +1518,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   // texture IDs in the viewport's material preview descriptor array, causing
   // old textures to bleed into the new project's Material Preview mode.
   extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;
-  if (g_viewport_backend) {
+  if (!defer_backend_reset && g_viewport_backend) {
     try {
       g_viewport_backend->waitForCompletion();
     } catch (...) {
@@ -1786,6 +1801,9 @@ bool ProjectManager::saveProjectImpl(
       progress_callback(5, "Writing geometry...");
 
     json prefabSources;
+#ifndef RT_PLAYER
+    Vegetation::MaterialSave plantMaterials;
+#endif
     // Write geometry to binary file FIRST
     if (save_settings.save_geometry) {
       ScopedPerfTimer timer("saveProject writeGeometryBinary");
@@ -2107,6 +2125,7 @@ bool ProjectManager::saveProjectImpl(
     if (progress_callback)
       progress_callback(83, "Saving water surfaces...");
     root["water"] = WaterManager::getInstance().serialize();
+    root["water_v4"] = Water::WaterWorld::global().serializeJson();
 
     // RayFusion probe producer: without this the Player re-traced the whole
     // probe field on every open even when Studio had it switched off.
@@ -2136,6 +2155,10 @@ bool ProjectManager::saveProjectImpl(
     // Game design: paint surfaces + their settings, splat rules, balloon demo.
     {
       saved_game_design = Game::saveGameDesign(filepath, source_project_path);
+      if (!Game::VfxDependencies::preflight(saved_game_design, source_project_path, filepath)) {
+          g_project.current_file_path = source_project_path;
+          return false;
+      }
       if (!saved_game_design.is_null()) {
         root["game_design"] = saved_game_design;
       }
@@ -2429,6 +2452,9 @@ bool ProjectManager::saveProjectImpl(
           graph_textures.push_back(std::move(tex));
         }
       }
+#ifndef RT_PLAYER
+      plantMaterials.filter(shared_root, root);
+#endif
       measureBinarySection("textures", [&]() {
         shared_root["textures"] =
             serializeTextures(out_bin, embed_textures, graph_textures);
@@ -2515,6 +2541,9 @@ bool ProjectManager::saveProjectImpl(
   if (!as_copy) {
     g_project.current_file_path = filepath;
     Game::gameDesignSaved(saved_game_design);
+    if (saved_game_design.is_object()) {
+        AppRuntime::seedProjectCatalogs(final_json_path, pathFromUtf8(source_project_path));
+    }
     g_project.is_modified = false;
     raytrophi::templates::TemplateHubUI::instance().addRecentProject(filepath);
   }
@@ -2532,7 +2561,7 @@ bool ProjectManager::saveProjectImpl(
 bool ProjectManager::openProject(
     const std::string &filepath, SceneData &scene, RenderSettings &settings,
     Renderer &renderer, Backend::IBackend *backend,
-    std::function<void(int, const std::string &)> progress_callback) {
+    std::function<void(int, const std::string &)> progress_callback, SceneReset reset) {
   ScopedPerfTimer total_timer("ProjectManager::openProject total");
 
   const bool prev_use_optix = settings.use_optix;
@@ -2558,6 +2587,12 @@ bool ProjectManager::openProject(
                     " | path=" + filepath +
                     (read_error.empty() ? "" : " | read_error=" + read_error));
     return false;
+  }
+
+  simdjson::dom::element clip_design;
+  if (!root["game_design"].get(clip_design) &&
+      !Game::VfxDependencies::preflight(sjsonToNlohmann(clip_design), filepath)) {
+      return false;
   }
 
   simdjson::dom::parser shared_parser;
@@ -2632,19 +2667,32 @@ bool ProjectManager::openProject(
   std::istream &in_bin =
       bin_memstream ? *bin_memstream : static_cast<std::istream &>(bin_file);
 
-  // Clear current project and scene
-  if (progress_callback)
-    progress_callback(5, "Clearing scene...");
-
-  if (backend) {
-    backend->waitForCompletion();
+  if (root["player_texture_package"].error() == simdjson::SUCCESS) {
+#if defined(_WIN32) && defined(RT_PLAYER)
+    uint64_t version = 0;
+    if (root["player_texture_package"].get(version) || version != 1 || !has_shared ||
+        !PlayerTextureBin::validate(sjsonToNlohmann(shared_root), active_bin_data, active_bin_size)) {
+      SCENE_LOG_ERROR("[Player] Invalid or incomplete embedded texture package.");
+      return false;
+    }
+#else
+    SCENE_LOG_ERROR("This copy requires Windows Player. Open the original editable RTP instead.");
+    return false;
+#endif
   }
 
-  const bool had_runtime_scene_content =
-      !scene.world.objects.empty() || !scene.gas_volumes.empty() ||
-      !scene.vdb_volumes.empty() || !scene.lights.empty();
-
-  {
+  // newProject also waits on global Vulkan queues even with a null backend.
+  // The async reader must never repeat it while the loading UI submits frames.
+  if (reset == SceneReset::OnOpen) {
+    if (progress_callback) {
+        progress_callback(5, "Clearing scene...");
+    }
+    if (backend) {
+        backend->waitForCompletion();
+    }
+    const bool had_runtime_scene_content =
+        !scene.world.objects.empty() || !scene.gas_volumes.empty() ||
+        !scene.vdb_volumes.empty() || !scene.lights.empty();
     ScopedPerfTimer timer("openProject reset scene");
     // When opening a project over an existing runtime scene, keep the
     // backend reset so old BLAS/textures are freed before the new load.
@@ -2839,6 +2887,7 @@ bool ProjectManager::openProject(
     loadSplineObjects();
 
     Prefab::loadLinkedSources(sjsonToNlohmann(root["linked_prefab_sources"]));
+    PlantSourceIO::ReadScope plantSources;
     if (is_v3 && has_geometry && has_binary) {
       if (progress_callback)
         progress_callback(10, "Loading geometry...");
@@ -3030,6 +3079,19 @@ bool ProjectManager::openProject(
                                                 scene);
       }
 
+      // Water V4 (unified runtime state; imports legacy v3 if absent)
+      Water::WaterWorld::global().clear();
+      simdjson::dom::element water_v4_el;
+      if (!root["water_v4"].get(water_v4_el)) {
+        const Water::WaterError werr =
+            Water::WaterWorld::global().deserializeJson(sjsonToNlohmann(water_v4_el));
+        if (!werr.ok) {
+          SCENE_LOG_WARN("[ProjectManager] Failed to load water_v4: " + werr.message);
+        }
+      } else if (!root["water"].get(water_el)) {
+        Water::WaterWorld::global().importLegacyWaterJson(sjsonToNlohmann(water_el));
+      }
+
       // Probe producer. A project that stores nothing gets the default, so one
       // project's choice never leaks into the next one opened in this process.
       {
@@ -3090,9 +3152,12 @@ bool ProjectManager::openProject(
       if (!root["rivers"].get(rivers_el)) {
         if (progress_callback)
           progress_callback(76, "Loading river system...");
+        const nlohmann::json rivers_json = sjsonToNlohmann(rivers_el);
         RiverManager::getInstance().clear(&scene);
-        RiverManager::getInstance().deserialize(sjsonToNlohmann(rivers_el),
-                                                scene);
+        RiverManager::getInstance().deserialize(rivers_json, scene);
+        if (root["water_v4"].error() != simdjson::SUCCESS) {
+          Water::WaterWorld::global().importLegacyRiversJson(rivers_json);
+        }
       }
 
       // Road assignments. Stores no curve geometry - only which spline is a
@@ -3111,6 +3176,7 @@ bool ProjectManager::openProject(
           progress_callback(77, "Loading foliage system...");
         ScopedPerfTimer timer("openProject deserialize foliage");
         InstanceManager::getInstance().deserializeFast(inst_el, scene);
+        plantSources.restore();
         if (has_binary) {
           InstanceManager::getInstance().deserializeBinaryInstances(inst_el,
                                                                     in_bin);
@@ -3131,6 +3197,8 @@ bool ProjectManager::openProject(
         Backend::BackendType backendType = Backend::BackendType::CPU_CUSTOM;
         if (backend) {
           backendType = backend->getInfo().type;
+        } else if (g_hasVulkan) {
+          backendType = Backend::BackendType::VULKAN_RT;
         }
         const bool nativeFlatInstances =
             backendType == Backend::BackendType::VULKAN_RT ||
@@ -3466,7 +3534,9 @@ bool ProjectManager::openProject(
           renderer.setHairMaterial(j_hm.get<Hair::HairMaterialParams>());
         }
         renderer.getHairSystem().buildBVH();
-        renderer.uploadHairToGPU();
+        if (reset == SceneReset::OnOpen) {
+            renderer.uploadHairToGPU();
+        }
       }
 
       SCENE_LOG_INFO("[ProjectManager] load step: timeline");
@@ -3895,7 +3965,7 @@ bool ProjectManager::importModel(
     progress_callback(0, "Preparing import...");
 
   // Generate package path and unique ID
-  uint32_t id = g_project.generateModelId();
+  uint64_t id = g_project.generateModelId();
   std::string package_path = generatePackagePath(filepath, "models", id);
   std::string import_prefix = std::to_string(id);
 
@@ -4114,7 +4184,7 @@ bool ProjectManager::importTexture(const std::string &filepath) {
     return false;
   }
 
-  uint32_t id = g_project.generateTextureId();
+  uint64_t id = g_project.generateTextureId();
   std::string package_path = generatePackagePath(filepath, "textures", id);
 
   TextureAssetData tex;
@@ -4306,6 +4376,11 @@ bool ProjectManager::writeGeometryBinary(
   }
 
   // Write transform count and data
+#ifndef RT_PLAYER
+  const size_t sceneMeshCount = flat_meshes.size();
+  Vegetation::appendDetached(flat_meshes);
+  Vegetation::MaterialSave::geometry(flat_meshes, !standalone_triangles.empty());
+#endif
   uint32_t transform_count = static_cast<uint32_t>(transforms.size());
   out.write(reinterpret_cast<const char *>(&transform_count),
             sizeof(transform_count));
@@ -4326,6 +4401,11 @@ bool ProjectManager::writeGeometryBinary(
     const auto &pm = flat_meshes[ordinal];
     PrefabSource::saveMesh(prefabSources, ordinal, *pm);
     Prefab::saveLinkedMesh(prefabSources, ordinal, *pm);
+#ifndef RT_PLAYER
+    Vegetation::saveSceneMesh(prefabSources, ordinal, pm);
+    if (ordinal >= sceneMeshCount)
+      prefabSources[std::to_string(ordinal)]["vegetation_detached"] = true;
+#endif
     // Node name
     writeStringBinary(out, pm->nodeName);
 
@@ -4677,6 +4757,9 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
       triMesh->nodeName = nodeName;
       PrefabSource::loadMesh(prefabSources, mg, *triMesh);
       Prefab::loadLinkedMesh(prefabSources, mg, triMesh);
+#ifndef RT_PLAYER
+      Vegetation::loadSceneMesh(prefabSources, mg, triMesh);
+#endif
       if (tr_idx < transforms.size()) {
         triMesh->transform = transforms[tr_idx];
       }
@@ -4782,9 +4865,12 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
           }
         }
       }
+      if (PlantSourceIO::ReadScope::capture(prefabSources, mg, triMesh)) continue;
       // Prefabs are authored as flat meshes even when legacy emission is enabled.
       const bool emit_flat =
-          (g_dense_mesh_as_hittable || !triMesh->prefabSourceId.empty()) && numTriangles >= 1;
+          (g_dense_mesh_as_hittable || !triMesh->prefabSourceId.empty() ||
+           (prefabSources.contains(std::to_string(mg)) &&
+            prefabSources.at(std::to_string(mg)).contains("vegetation"))) && numTriangles >= 1;
       if (has_skin && !real_has_skin)
         SCENE_LOG_INFO(std::string("[open-flat] mesh-group node='") + nodeName +
                        "' phantom skin stripped -> FLAT");
@@ -5664,6 +5750,9 @@ json ProjectManager::serializeTextures(
   for (size_t i = 0; i <= materialCount; ++i) {
     PrincipledBSDF *pbsdf = nullptr;
     if (i < materialCount) {
+#ifndef RT_PLAYER
+      if (Vegetation::MaterialSave::omitTextures(i)) continue;
+#endif
       auto mat = mgr.getMaterial(static_cast<uint16_t>(i));
       if (!mat)
         continue;

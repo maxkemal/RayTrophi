@@ -11,15 +11,22 @@
 // ============================================================================
 
 #include "Backend/VulkanBackend.h"
+#include "Viewport/ScatterLodSource.h"
+#include "../Viewport/ScatterLodSlices.h"
+#include "../Viewport/ScatterDagProbe.h"
 #include "FoliageWindSystem.h"
 #include "InstanceManager.h"
 #include "Viewport/ScatterLod.h"
 #include "Viewport/ScatterLodBuilder.h"
 #include "Viewport/ScatterLodCache.h"
+#include "Viewport/MeshletCache.h"
+#include "Viewport/ScatterPageCache.h"
+#include "Viewport/ScatterPageControls.h"
 #include "globals.h"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -30,8 +37,10 @@ namespace Backend {
 
 namespace {
 
+#include "../Viewport/ScatterPageBuild.inl"
+
 bool isFoliage(const InstanceGroup& group) {
-    return !group.transient && group.wind_settings.enabled;
+    return ScatterLod::foliageSource(group);
 }
 
 // Template: RasterMeshBuffer is a protected nested type of the adapter.
@@ -76,6 +85,7 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         RasterMeshBuffer& src = srcIt->second;
         src.scatterGroupId = group.id;
         src.lodMeshKeys = {};
+        src.scatterCut = {};
         if (group.transient || src.hasSkinning || src.cpuPositions.empty()) return;
     }
 
@@ -83,9 +93,8 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
     // threshold only rebinds. Only the keep fractions need a mesh rebuild.
     const ScatterLod::Resolved lod = ScatterLod::resolve(group.lod, isFoliage(group));
 
-    // Copy what the builder reads: m_rasterMeshes gains entries below, and
-    // although node references survive a rehash, nothing here should depend
-    // on that.
+    // This synchronous builder borrows the owner's arrays. unordered_map inserts
+    // can invalidate iterators but preserve references to the source element.
     const RasterMeshBuffer& src = srcIt->second;
     const size_t vertexCount = src.cpuPositions.size() / 3u;
     const bool indexed = src.indexBuffer.buffer && src.indexCount > 0;
@@ -100,22 +109,29 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
     }
     if (!indexed && src.vertexCount != vertexCount) return;
 
-    const std::vector<float> positions = src.cpuPositions;
-    const std::vector<float> normals =
-        src.cpuNormals.size() >= vertexCount * 3u ? src.cpuNormals : std::vector<float>{};
-    const std::vector<float> uvs =
-        src.cpuUVs.size() >= vertexCount * 2u ? src.cpuUVs : std::vector<float>{};
-    const std::vector<uint32_t> matIds =
-        src.cpuMatIds.size() >= vertexCount ? src.cpuMatIds : std::vector<uint32_t>{};
-
+    const auto& matIds = src.cpuMatIds;
     ScatterLodBuilder::Input in;
-    in.positions = positions.data();
-    in.normals = normals.empty() ? nullptr : normals.data();
-    in.uvs = uvs.empty() ? nullptr : uvs.data();
-    in.matIds = matIds.empty() ? nullptr : matIds.data();
+    in.positions = src.cpuPositions.data();
+    in.normals = src.cpuNormals.size() >= vertexCount * 3u ? src.cpuNormals.data() : nullptr;
+    in.uvs = src.cpuUVs.size() >= vertexCount * 2u ? src.cpuUVs.data() : nullptr;
+    in.matIds = matIds.size() >= vertexCount ? matIds.data() : nullptr;
     in.vertexCount = vertexCount;
     in.indices = indexed ? indices : nullptr;
     in.indexCount = indexed ? indexCount : 0u;
+    in.foliage = isFoliage(group);
+    if (!in.foliage) {
+        // Unknown, cutout or multi-material assemblies keep source geometry.
+        // In particular never simplify glass, fences or separate building parts.
+        if (!in.matIds ||
+            std::any_of(matIds.begin(),matIds.end(),
+                        [&](uint32_t id) { return id != matIds.front(); })) return;
+        // Material upload can follow mesh construction. Check again at binding.
+        if (matIds.front() < m_cachedGpuMaterials.size()) {
+            const auto& mat = m_cachedGpuMaterials[matIds.front()];
+            if ((mat.flags & MATERIAL_FLAGS_PREVIEW_CUTOUT) || mat.opacity_tex ||
+                !(mat.opacity >= 1.f) || mat.transmission_tex || mat.transmission != 0.f) return;
+        }
+    }
 
     const size_t sourceTris = indexed ? indexCount / 3u : vertexCount / 3u;
     // Stable across sessions (no pointers): the same source thins the same way.
@@ -124,6 +140,39 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
     std::array<std::string, 2> builtKeys{};
     std::string report = "[ScatterLod] '" + group.name + "' " + sourceMeshKey + ": " +
                          std::to_string(sourceTris) + " tris";
+    if (const char* probe = std::getenv("RAYTROPHI_SCATTER_DAG_PROBE");
+        probe && std::strcmp(probe, "1") == 0) {
+        double stretch = 0;
+        for (const auto& instance : group.instances) {
+            const auto& scale = instance.scale;
+            stretch = (std::max)({stretch, std::abs(double(scale.x)),
+                                  std::abs(double(scale.y)), std::abs(double(scale.z))});
+        }
+        report += ScatterDagProbe::inspect(in, group.instances.empty() ? 1.0 : stretch);
+    }
+    else if (probe && std::strcmp(probe, "2") == 0) {
+        auto& cut = srcIt->second.scatterCut;
+        const char* draw = std::getenv("RAYTROPHI_SCATTER_CUT_DRAW");
+        const bool retain = draw && std::strcmp(draw,"1")==0 && in.normals && in.uvs && in.matIds;
+        const bool exact = retain && (isFoliage(group) ||
+            std::any_of(matIds.begin(),matIds.end(),[&](uint32_t id) {
+                return id != matIds.front() || (id < m_cachedGpuMaterials.size() &&
+                       (m_cachedGpuMaterials[id].flags & MATERIAL_FLAGS_PREVIEW_CUTOUT));
+            }));
+        std::string detail;
+        // Exact foliage produces the same triangles as the classic draw.
+        // Keep the full mask comparison available in audit mode only.
+        const char* audit = std::getenv("RAYTROPHI_SCATTER_CUT_CHECK");
+        if (exact && !(audit && std::strcmp(audit,"1")==0)) {
+            cut = {};
+            report += " | source_coverage";
+        }
+        else if (sourceTris < 128 || sourceTris > 250000 || vertexCount > 750000)
+            report += " | regroup=outside_probe_limits";
+        else if (buildScatterPages(in, cut, retain, exact, detail))
+            report += " | regroup_levels=" + detail + " nodes=" + std::to_string(cut.words.size()/8);
+        else report += " | regroup=" + detail;
+    }
     size_t previousTris = sourceTris;
     for (int level = 1; level <= 2; ++level) {
         const float keep = level == 1 ? lod.lod1_keep : lod.lod2_keep;
@@ -147,6 +196,18 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         }
 
         RasterMeshBuffer m;
+        // Ordinary draws, RT and the shadow atlas keep the original vertex
+        // cache order. Only partial draws index the second, sorted range.
+        std::vector<uint32_t> drawIndices;
+#if !defined(__ANDROID__)
+        if (in.foliage && !out.usedSimplifier && out.indices.size() >= 2048u * 3u && out.indices.size() <= 3000000u) {
+            drawIndices = out.indices;
+            ScatterSlices::partition(out, m.scatterBands.data());
+            if (m.scatterBands[3] > 0.f) {
+                drawIndices.insert(drawIndices.end(), out.indices.begin(), out.indices.end());
+            }
+        }
+#endif
         m.vertexCount = static_cast<uint32_t>(out.positions.size() / 3u);
         auto makeBuffer = [&](size_t bytes, VulkanRT::BufferUsage usage, const void* data) {
             VulkanRT::BufferCreateInfo ci{};
@@ -170,8 +231,14 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         if (out.matIds.size() == m.vertexCount)
             m.matIdBuffer = makeBuffer(out.matIds.size() * sizeof(uint32_t),
                                        U::VERTEX | U::TRANSFER_DST, out.matIds.data());
-        m.indexBuffer = makeBuffer(out.indices.size() * sizeof(uint32_t),
-                                   U::INDEX | U::TRANSFER_DST, out.indices.data());
+        const auto& uploadIndices = drawIndices.empty() ? out.indices : drawIndices;
+        m.indexBuffer = makeBuffer(uploadIndices.size() * sizeof(uint32_t),
+                                   U::INDEX | U::TRANSFER_DST, uploadIndices.data());
+        if (!m.indexBuffer.buffer && m.scatterBands[3] > 0.f) {
+            m.scatterBands.fill(0.f);
+            m.indexBuffer = makeBuffer(out.indices.size() * sizeof(uint32_t),
+                                       U::INDEX | U::TRANSFER_DST, uploadIndices.data());
+        }
         if (!m.vertexBuffer.buffer || !m.normalBuffer.buffer || !m.indexBuffer.buffer) {
             destroyRasterMesh(m);
             report += " | lod" + std::to_string(level) + " none (buffer_alloc)";
@@ -196,11 +263,36 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
             hi.z = (std::max)(hi.z, out.positions[i + 2]);
         }
         const std::string key = sourceMeshKey + "::lod" + std::to_string(level);
+        static std::atomic<uint64_t> nextGeneration{1};
+        m.shadowLodGeneration = nextGeneration.fetch_add(1, std::memory_order_relaxed);
+        m.shadowOwnerRevision = src.shadowGeometryRevision;
+        // Both cuts must fit the very same local box before we can bound
+        // the shadow of their union with the placement's world box.
+        const auto bounds = m_rasterMeshBBoxes.find(sourceMeshKey);
+        if (!in.foliage && !group.transient && level == 1 && bounds != m_rasterMeshBBoxes.end() &&
+            bounds->second.is_valid() && out.matIds.size() == m.vertexCount &&
+            std::all_of(out.matIds.begin(), out.matIds.end(),
+                        [&](uint32_t id) { return id == matIds.front(); }) &&
+            std::all_of(out.positions.begin(), out.positions.end(),
+                        [](float x) { return std::isfinite(x); })) {
+            const auto& box = bounds->second;
+            if (lo.x >= box.min.x && lo.y >= box.min.y && lo.z >= box.min.z &&
+                hi.x <= box.max.x && hi.y <= box.max.y && hi.z <= box.max.z) {
+                m.shadowRigidMaterial = matIds.front();
+            }
+        }
         m_rasterMeshBBoxes[key] = AABB(lo, hi);
-        m_rasterMeshes[key] = std::move(m);
+        // Different scatter groups can share one source mesh. The rebuild
+        // drains the device before visiting groups. A plain move assignment
+        // here would orphan the first group's raw Vulkan handles.
+        auto [slot, inserted] = m_rasterMeshes.try_emplace(key);
+        if (!inserted) {
+            destroyRasterMesh(slot->second);
+        }
+        slot->second = std::move(m);
         // The wind bake reads the thinned geometry once (nearest-vertex
         // transfer of the owner's skeleton), then drops it.
-        if (isFoliage(group))
+        if (group.wind_settings.enabled)
             m_foliageWindLodGeometry[key] = FoliageWindLodGeometry{out.positions, out.indices};
         builtKeys[level - 1] = key;
         previousTris = out.triangles;
@@ -215,7 +307,11 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
     }
 
     auto ownerIt = m_rasterMeshes.find(sourceMeshKey);
-    if (ownerIt != m_rasterMeshes.end()) ownerIt->second.lodMeshKeys = builtKeys;
+    if (ownerIt != m_rasterMeshes.end()) {
+        ownerIt->second.lodMeshKeys = builtKeys;
+        if (!in.foliage && builtKeys[0].empty() && builtKeys[1].empty())
+            ownerIt->second.scatterCut = {};
+    }
     SCENE_LOG_INFO(report);
 }
 
@@ -225,6 +321,12 @@ void VulkanBackendAdapter::fillScatterLodBinding(const RasterMeshBuffer& owner,
     const InstanceGroup* group = InstanceManager::getInstance().getGroup(owner.scatterGroupId);
     if (!group || group->transient) return;
 
+    if (!isFoliage(*group)) {
+        if (owner.cpuMatIds.empty() || owner.cpuMatIds.front() >= m_cachedGpuMaterials.size()) return;
+        const auto& mat = m_cachedGpuMaterials[owner.cpuMatIds.front()];
+        if ((mat.flags & MATERIAL_FLAGS_PREVIEW_CUTOUT) || mat.opacity_tex ||
+            !(mat.opacity >= 1.f) || mat.transmission_tex || mat.transmission != 0.f) return;
+    }
     const uint32_t ownerTris = meshTriangles(owner);
     float ownerRadius = 0.0f;
     for (const auto& [k, m] : m_rasterMeshes) {
@@ -232,6 +334,12 @@ void VulkanBackendAdapter::fillScatterLodBinding(const RasterMeshBuffer& owner,
             auto bbIt = m_rasterMeshBBoxes.find(k);
             if (bbIt != m_rasterMeshBBoxes.end() && bbIt->second.is_valid()) {
                 const Vec3 ext = bbIt->second.max - bbIt->second.min;
+                if (ScatterLod::modeOf(group->lod) == ScatterLod::Mode::Auto) {
+                    b.autoHalfExtent[0] = ext.x * 0.5f;
+                    b.autoHalfExtent[1] = ext.y * 0.5f;
+                    b.autoHalfExtent[2] = ext.z * 0.5f;
+                    b.autoHalfExtent[3] = 1.f;
+                }
                 ownerRadius = 0.5f * std::sqrt(ext.x * ext.x + ext.y * ext.y + ext.z * ext.z);
             }
             break;
@@ -251,6 +359,10 @@ void VulkanBackendAdapter::fillScatterLodBinding(const RasterMeshBuffer& owner,
         // Never demote to a level that costs as much as the source.
         if (meshTriangles(m) >= ownerTris) return;
         const bool idx = m.indexBuffer.buffer && m.indexCount > 0;
+        const size_t offset = (&slot == &b.lod1DrawSlot) ? 0 : 40;
+        if (idx && m.indexBuffer.size >= uint64_t(m.indexCount) * 2 * sizeof(uint32_t)) {
+            std::copy(m.scatterBands.begin(), m.scatterBands.end(), b.bands + offset);
+        }
         slot = m.cullDrawSlot;
         elements = idx ? m.indexCount : m.vertexCount;
         flags = idx ? RasterGpuCull::kFlagIndexed : 0u;
@@ -272,6 +384,7 @@ void VulkanBackendAdapter::fillScatterLodBinding(const RasterMeshBuffer& owner,
 bool VulkanBackendAdapter::uploadMeshletToMegaBuffer(const std::string& key,
                                                      const MeshletBuilder::DagOutput& dag,
                                                      const float worldMatrix16[16]) {
+    std::scoped_lock pages(m_meshletPageMutex, m_mutex);
     if (!m_device) return false;
     if (!m_meshletMegaBuffer) {
         m_meshletMegaBuffer = std::make_unique<MeshletMegaBuffer>();
@@ -287,11 +400,12 @@ bool VulkanBackendAdapter::uploadMeshletToMegaBuffer(const std::string& key,
     if (!m_meshletMegaBuffer->ensure(*m_device, shaderDir, 128u)) {
         return false;
     }
-    static uint64_t s_uploadSerial = 0;
+    static std::atomic<uint64_t> s_uploadSerial{0};
     return m_meshletMegaBuffer->uploadDag(key, dag, worldMatrix16, ++s_uploadSerial);
 }
 
 bool VulkanBackendAdapter::setMeshletMegaBufferLive(bool enabled) {
+    std::scoped_lock pages(m_meshletPageMutex, m_mutex);
     if (!m_meshletMegaBuffer) {
         if (!enabled) return true;
         if (!m_device) return false;

@@ -2,6 +2,10 @@
 #include "Viewport/ScatterLodSimplifier.h"
 
 #include <algorithm>
+#include <array>
+#include <numeric>
+#include <cstring>
+#include <utility>
 #include <cmath>
 #include <cstdint>
 #include <unordered_map>
@@ -54,6 +58,7 @@ void emitMeshlet(const std::vector<float>& positions,
     desc.vertexCount = static_cast<std::uint32_t>(mVerts.size());
     desc.triangleOffset = static_cast<std::uint32_t>(out.localTriangleIndices.size());
     desc.triangleCount = static_cast<std::uint32_t>(mTris.size() / 3u);
+    desc.groupAnchor = static_cast<std::uint32_t>(out.meshlets.size());
     desc.lodLevel = lodLevel;
     desc.error = error;
     desc.parentError = parentError;
@@ -238,9 +243,183 @@ std::uint32_t partitionLayer(const float* positions,
     return static_cast<std::uint32_t>(out.meshlets.size() - startCount);
 }
 
+
+// Match attributes exactly for flat triangle streams. In particular, never weld
+// UV islands, different material slots or a hard normal across a regional edge.
+using Index = std::uint32_t;
+using Layer = ScatterLodBuilder::Output;
+
+std::vector<Index> canonicalVertices(const DagOutput& dag) {
+    // Keep scratch storage linear and compact even for a large flat stream.
+    std::vector<Index> ids(dag.positions.size() / 3u);
+    std::vector<Index> order(ids.size());
+    std::iota(order.begin(), order.end(), 0u);
+    const auto key = [&](Index i) {
+        const auto p = i * 3u;
+        const auto uv = i * 2u;
+        return std::array<double, 9>{
+            dag.positions[p], dag.positions[p + 1], dag.positions[p + 2],
+            dag.normals[p], dag.normals[p + 1], dag.normals[p + 2],
+            dag.uvs.empty() ? 0.0 : dag.uvs[uv],
+            dag.uvs.empty() ? 0.0 : dag.uvs[uv + 1],
+            dag.matIds.empty() ? 0.0 : static_cast<double>(dag.matIds[i])
+        };
+    };
+    std::sort(order.begin(), order.end(), [&](Index a, Index b) {
+        return key(a) < key(b);
+    });
+    Index representative = order.front();
+    for (Index v : order) {
+        if (key(v) != key(representative)) {
+            representative = v;
+        }
+        ids[v] = representative;
+    }
+    return ids;
+}
+
+Index cornerId(const DagOutput& dag, const MeshletDesc& m, Index corner) {
+    const auto local = dag.localTriangleIndices[m.triangleOffset + corner];
+    return dag.uniqueVertexIndices[m.vertexOffset + local];
+}
+
+std::vector<std::vector<Index>> adjacentLeaves(const DagOutput& dag,
+                                               const std::vector<Index>& ids) {
+    std::vector<std::vector<Index>> neighbors(dag.lod0Meshlets);
+    std::unordered_map<std::uint64_t, Index> owner;
+    for (Index i = 0; i < dag.lod0Meshlets; ++i) {
+        const auto& m = dag.meshlets[i];
+        for (Index t = 0; t < m.triangleCount * 3u; t += 3u) {
+            for (Index e = 0; e < 3; ++e) {
+                const Index a = ids[cornerId(dag, m, t + e)];
+                const Index b = ids[cornerId(dag, m, t + (e + 1u) % 3u)];
+                const auto key = (std::uint64_t((std::min)(a, b)) << 32) | (std::max)(a, b);
+                const auto [it, inserted] = owner.try_emplace(key, i);
+                const auto j = it->second;
+                if (!inserted && i != j && dag.meshlets[j].matId == m.matId) {
+                    neighbors[i].push_back(j);
+                    neighbors[j].push_back(i);
+                }
+            }
+        }
+    }
+    return neighbors;
+}
+
+Layer extractRegion(const DagOutput& dag, const std::vector<Index>& ids,
+                    const std::vector<Index>& leaves, std::vector<Index>* origin = nullptr) {
+    Layer region;
+    std::unordered_map<Index, Index> local;
+    for (Index i : leaves) {
+        const auto& m = dag.meshlets[i];
+        for (Index c = 0; c < m.triangleCount * 3u; ++c) {
+            const auto v = ids[cornerId(dag, m, c)];
+            auto [it, fresh] = local.try_emplace(v, static_cast<Index>(local.size()));
+            region.indices.push_back(it->second);
+            if (!fresh) {
+                continue;
+            }
+            if (origin) origin->push_back(v);
+            const auto pos = dag.positions.begin() + v * 3u;
+            const auto normal = dag.normals.begin() + v * 3u;
+            region.positions.insert(region.positions.end(), pos, pos + 3);
+            region.normals.insert(region.normals.end(), normal, normal + 3);
+            if (!dag.uvs.empty()) {
+                const auto uv = dag.uvs.begin() + v * 2u;
+                region.uvs.insert(region.uvs.end(), uv, uv + 2);
+            }
+            if (!dag.matIds.empty()) {
+                region.matIds.push_back(dag.matIds[v]);
+            }
+        }
+    }
+    return region;
+}
+
+void buildRegion(DagOutput& out, const std::vector<Index>& ids,
+                 const std::vector<Index>& leaves) {
+    const Index anchor = leaves.front();
+    Layer current = extractRegion(out, ids, leaves);
+    auto previous = leaves;
+    float error = 0.0f;
+    for (Index level = 1; level < kMaxLevels; ++level) {
+        const ScatterLodBuilder::Input input{
+            current.positions.data(), current.normals.data(),
+            current.uvs.empty() ? nullptr : current.uvs.data(),
+            current.matIds.empty() ? nullptr : current.matIds.data(),
+            current.positions.size() / 3u, current.indices.data(), current.indices.size()
+        };
+        Layer next;
+        float residual = 0.0f;
+        if (!ScatterLodSimplifier::simplify(input, 0.5f, next, nullptr, &residual) ||
+            next.indices.size() >= current.indices.size() || !std::isfinite(residual)) {
+            break;
+        }
+        // Keep planar regions' thresholds strictly increasing even for zero QEM.
+        const float floorError = out.meshlets[anchor].boundRadius * 0.001f * float(1u << level);
+        error += (std::max)({residual, floorError, 1e-6f});
+        const Index base = static_cast<Index>(out.positions.size() / 3u);
+        out.positions.insert(out.positions.end(), next.positions.begin(), next.positions.end());
+        out.normals.insert(out.normals.end(), next.normals.begin(), next.normals.end());
+        out.uvs.insert(out.uvs.end(), next.uvs.begin(), next.uvs.end());
+        out.matIds.insert(out.matIds.end(), next.matIds.begin(), next.matIds.end());
+
+        const Index first = static_cast<Index>(out.meshlets.size());
+        const Index count = partitionLayer(
+            next.positions.data(), next.matIds.empty() ? nullptr : next.matIds.data(),
+            next.positions.size() / 3u, next.indices.data(), next.indices.size(),
+            base, level, error, 1.0e30f, out);
+        if (level == 1) {
+            out.lod1Meshlets += count;
+        }
+        for (Index i : previous) {
+            out.meshlets[i].parentError = error;
+            out.meshlets[i].groupAnchor = anchor;
+        }
+        previous.clear();
+        for (Index i = first; i < first + count; ++i) {
+            out.meshlets[i].groupAnchor = anchor;
+            previous.push_back(i);
+        }
+        current = std::move(next);
+    }
+}
+
+void buildRegions(DagOutput& out, std::size_t maxLeaves) {
+    // Independent chains of complete group cuts. Shared edges stay fixed at
+    // every level, so neighboring groups can switch at different distances.
+    if (out.lod0Meshlets < 4u) {
+        return;
+    }
+    const auto ids = canonicalVertices(out);
+    const auto neighbors = adjacentLeaves(out, ids);
+    std::vector<bool> visited(out.lod0Meshlets, false);
+    for (Index seed = 0; seed < out.lod0Meshlets; ++seed) {
+        if (visited[seed]) {
+            continue;
+        }
+        std::vector<Index> leaves{seed};
+        visited[seed] = true;
+        for (std::size_t i = 0; i < leaves.size() && leaves.size() < maxLeaves; ++i) {
+            for (Index n : neighbors[leaves[i]]) {
+                if (!visited[n]) {
+                    visited[n] = true;
+                    leaves.push_back(n);
+                    if (leaves.size() == maxLeaves) {
+                        break;
+                    }
+                }
+            }
+        }
+        if (leaves.size() >= 4u) {
+            buildRegion(out, ids, leaves);
+        }
+    }
+}
+
 } // namespace
 
-bool buildDag(const ScatterLodBuilder::Input& in,
+static bool buildWithRegions(std::size_t maxLeaves, const ScatterLodBuilder::Input& in,
               DagOutput& out,
               std::string* why) {
     out = DagOutput{};
@@ -254,18 +433,26 @@ bool buildDag(const ScatterLodBuilder::Input& in,
         return fail(why, "no_triangles");
     }
 
-    // Compute mesh diagonal for geometric error scale.
-    float lo[3] = {1e30f, 1e30f, 1e30f};
-    float hi[3] = {-1e30f, -1e30f, -1e30f};
-    for (std::size_t v = 0; v < in.vertexCount; ++v) {
-        for (int k = 0; k < 3; ++k) {
-            lo[k] = (std::min)(lo[k], in.positions[v * 3u + k]);
-            hi[k] = (std::max)(hi[k], in.positions[v * 3u + k]);
+    if (cornerCount % 3u != 0u) {
+        return fail(why, "incomplete_triangle");
+    }
+    for (std::size_t i = 0; in.indices && i < cornerCount; ++i) {
+        if (in.indices[i] >= in.vertexCount) {
+            return fail(why, "index_out_of_range");
         }
     }
-    const float diag = std::sqrt((hi[0] - lo[0]) * (hi[0] - lo[0]) +
-                                 (hi[1] - lo[1]) * (hi[1] - lo[1]) +
-                                 (hi[2] - lo[2]) * (hi[2] - lo[2]));
+    for (std::size_t v = 0; v < in.vertexCount; ++v) {
+        for (int axis = 0; axis < 3; ++axis) {
+            if (!std::isfinite(in.positions[v * 3u + axis]) ||
+                (in.normals && !std::isfinite(in.normals[v * 3u + axis]))) {
+                return fail(why, "nonfinite_geometry");
+            }
+        }
+        if (in.uvs && (!std::isfinite(in.uvs[v * 2u]) ||
+                       !std::isfinite(in.uvs[v * 2u + 1u]))) {
+            return fail(why, "nonfinite_uv");
+        }
+    }
 
     // Copy LOD0 vertex pool.
     out.positions.assign(in.positions, in.positions + in.vertexCount * 3u);
@@ -288,37 +475,18 @@ bool buildDag(const ScatterLodBuilder::Input& in,
         in.indices, in.indexCount,
         0u, 0u, 0.0f, 1.0e30f, out);
 
-    // 2. Build LOD1 parent cluster layer via QEM when mesh has >= 4 LOD0 meshlets.
-    if (out.lod0Meshlets >= 4u) {
-        ScatterLodBuilder::Output lod1;
-        std::string qemWhy;
-        if (ScatterLodSimplifier::simplify(in, 0.5f, lod1, &qemWhy) &&
-            !lod1.positions.empty() && !lod1.indices.empty()) {
-            const std::uint32_t lod1BaseVert = static_cast<std::uint32_t>(out.positions.size() / 3u);
-            const std::size_t lod1VertCount = lod1.positions.size() / 3u;
-            out.positions.insert(out.positions.end(), lod1.positions.begin(), lod1.positions.end());
-            out.normals.insert(out.normals.end(), lod1.normals.begin(), lod1.normals.end());
-            if (!out.uvs.empty() && lod1.uvs.size() == lod1VertCount * 2u) {
-                out.uvs.insert(out.uvs.end(), lod1.uvs.begin(), lod1.uvs.end());
-            }
-            if (!out.matIds.empty() && lod1.matIds.size() == lod1VertCount) {
-                out.matIds.insert(out.matIds.end(), lod1.matIds.begin(), lod1.matIds.end());
-            }
-
-            const float lod1Error = (std::max)(diag * 0.01f, 1e-4f);
-            for (std::uint32_t i = 0; i < out.lod0Meshlets; ++i) {
-                out.meshlets[i].parentError = lod1Error;
-            }
-            out.lod1Meshlets = partitionLayer(
-                lod1.positions.data(),
-                lod1.matIds.empty() ? nullptr : lod1.matIds.data(),
-                lod1VertCount,
-                lod1.indices.data(), lod1.indices.size(),
-                lod1BaseVert, 1u, lod1Error, 1.0e30f, out);
-        }
-    }
-
+    if (maxLeaves) buildRegions(out, maxLeaves);
     return !out.meshlets.empty();
 }
+
+bool buildDag(const ScatterLodBuilder::Input& in, DagOutput& out, std::string* why) {
+    return buildWithRegions(24, in, out, why);
+}
+
+bool buildScatterDag(const ScatterLodBuilder::Input& in, DagOutput& out, std::string* why) {
+    return buildWithRegions(8, in, out, why);
+}
+
+#include "ScatterHierarchy.inl"
 
 } // namespace MeshletBuilder

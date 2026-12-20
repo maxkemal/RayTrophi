@@ -4,6 +4,7 @@ Run this script from a separate terminal while the target application is open:
 
     python scripts/test/rt_render_presentation_tiers_ipc.py
     python scripts/test/rt_render_presentation_tiers_ipc.py --player
+    python scripts/test/rt_render_presentation_tiers_ipc.py --player --handoff
 
 Studio exercises tier selection and reports hardware fallbacks.
 Player verifies Fast Raster at entry, permits transient advanced RT requests through
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -95,13 +97,74 @@ def _verify_player(client: rt_ipc.RtIpc) -> None:
     print("[PASS] Player restored to Fast Raster after transient RT testing")
 
 
+def verify_player_handoff(client, timeout=90):
+    """RoadValley on Windows. Require real frames before and after each transition."""
+    def wait_for(tier):
+        deadline = time.monotonic() + timeout
+        while True:
+            status = _status(client, tier)
+            if tier == "full_vulkan_rt":
+                if status["direct_rt_presenting"] and status["direct_rt_frames"] > start:
+                    return
+            else:
+                shadow = client.call("viewport.rt_shadow")
+                scene = client.call("rayfusion.scene_as")
+                if (status["active_tier"] == tier and not status["direct_rt_presenting"]
+                        and status["rayfusion_scene_as"] and scene["ready"]
+                        and not scene["yielded"] and shadow["ready"] and shadow["rays"] > 0):
+                    return
+                status.update(reason=scene["inactive_reason"], shadow=shadow)
+            if time.monotonic() >= deadline:
+                raise AssertionError(status)
+            time.sleep(.2)
+
+    initial = _status(client, "initial")
+    assert initial["hardware_rt"] and initial["ray_query"], initial
+    assert Path(client.call("project.path")).name.lower() == "roadvalley.rtp"
+    hybrid = "hybrid_rayfusion_rt"
+    full = "full_vulkan_rt"
+    original = None
+    try:
+        _set_and_read(client, hybrid)
+        original = client.call("viewport.rt_shadow")["enabled"]
+        client.call("viewport.set_rt_shadow", enabled=True)
+        wait_for(hybrid)
+        for via_fast in (False, True):
+            start = _status(client, "before full")["direct_rt_frames"]
+            _set_and_read(client, full)
+            wait_for(full)
+            if via_fast:
+                _set_and_read(client, "fast_raster")
+                time.sleep(.5)
+            _set_and_read(client, hybrid)
+            wait_for(hybrid)
+            print("PASS Full RT to Hybrid, via Fast Raster =", via_fast)
+    finally:
+        try:
+            if original is not None:
+                _set_and_read(client, hybrid)
+                client.call("viewport.set_rt_shadow", enabled=original)
+        finally:
+            _set_and_read(client, initial["requested_tier"])
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--player", action="store_true", help="Target RayTrophiPlayer pipe")
+    parser.add_argument("--handoff", action="store_true",
+                        help="Exercise live RoadValley Full RT to Hybrid on Windows Player")
     args = parser.parse_args()
+    if args.handoff and not args.player:
+        parser.error("--handoff requires --player")
 
     pipe = rt_ipc.PLAYER_PIPE_NAME if args.player else rt_ipc.PIPE_NAME
     client = rt_ipc.RtIpc(pipe_name=pipe)
+    if args.handoff:
+        try:
+            verify_player_handoff(client)
+            return 0
+        finally:
+            client.close()
     if args.player:
         try:
             _verify_player(client)

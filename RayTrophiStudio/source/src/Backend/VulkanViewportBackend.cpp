@@ -1,4 +1,6 @@
 #include "Backend/VulkanStartupDiagnostics.h"
+#include "../Viewport/RayFusionScatterRevision.h"
+#include "../Viewport/RayFusionShadowGroups.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
 #include "Viewport/PlayerSwapchainPresenter.h"
 #endif
@@ -16,6 +18,8 @@
 #include "Viewport/LowPowerGpuPolicy.h"
 #include "Viewport/RayFusionViewportPasses.h"
 #include "SnowPatch.h"
+#include "ViewportStartupJobs.h"
+#include "CloudSceneBuild.h"
 #include "Viewport/ViewportPipelineCache.h"
 
 #include <stdexcept>
@@ -39,6 +43,8 @@
 #include "Viewport/RasterPostDof.h"
 #include "Viewport/RasterRefitUploads.h"
 #include "Viewport/RasterSkinningBatch.h"
+#include "Water/WaterVulkanRenderer.h"
+#include "Water/WaterWorld.h"
 #include "Viewport/RasterViewportFrameRing.h"
 #include "Viewport/SphereImpostorAvailability.h"
 #include <algorithm>
@@ -68,6 +74,8 @@ extern bool g_vulkan_device_lost;
 extern std::string g_vulkan_device_lost_msg;
 
 namespace Backend {
+#include "../Viewport/ScatterLibraryAudit.inl"
+#include "../Viewport/ScatterPageViewport.inl"
 // Defined in Viewport/MaterialPreviewShadow.cpp. Declared here instead of in
 // VulkanBackend.h so one instrumentation bit does not rebuild everything.
 bool materialPreviewShadowAtlasDrawnLastRecord();
@@ -861,8 +869,15 @@ void VulkanBackendAdapter::updateMaterialPreviewSceneLightBindings() {
 
 void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(
     bool keepPipeline) {
+  releaseRasterTargets(keepPipeline, false);
+}
+
+void VulkanViewportBackend::releaseRasterTargets(bool keepPipeline, bool preserveScene) {
   if (!m_device)
     return;
+  if (!keepPipeline) {
+    Water::WaterVulkanRenderer::global().shutdown();
+  }
 #if defined(RT_PLAYER) && defined(_WIN32)
   if (!keepPipeline && m_device->isInitialized()) {
     if (m_rtBillboards.framebuffer)
@@ -880,9 +895,13 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(
     destroyMaterialPreviewShadowResources();
     destroyMaterialPreviewIblResources();
     destroyMaterialPreviewProbeResources();
-    destroyRayFusionSceneAS();
-    destroyRayFusionSpheres();
-    if (m_rasterSkinningBatch) {
+    if (!preserveScene) {
+      destroyRayFusionSceneAS();
+      destroyRayFusionSpheres();
+    } else if (m_rayFusionSpheres) {
+      m_rayFusionSpheres->invalidateRenderPasses(m_device->getDevice());
+    }
+    if (!preserveScene && m_rasterSkinningBatch) {
       m_rasterSkinningBatch->reset(m_device.get());
     }
   }
@@ -1032,6 +1051,7 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(
   if (!keepPipeline)
     destroyRtShadowResources();
   if (!keepPipeline) {
+    m_mpSpecRecipe.reset();
     snowPatch::destroy(vkDevice, m_snowColor, m_snowDepth);
     destroyMaterialPreviewCoveredPipeline();
     destroyMaterialPreviewGlassPipelines();
@@ -1062,6 +1082,8 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(
         vkDevice, m_interactiveViewport.materialPreviewDescPool, nullptr);
     m_interactiveViewport.materialPreviewDescPool = VK_NULL_HANDLE;
     m_interactiveViewport.materialPreviewDescSet = VK_NULL_HANDLE;
+    m_cloudBoundPreviewSet = VK_NULL_HANDLE;
+    m_cloudShadowBound = false;
   }
   if (m_interactiveViewport.materialPreviewSceneGlobals.buffer &&
       !keepPipeline) {
@@ -1088,7 +1110,7 @@ void VulkanViewportBackend::destroyInteractiveViewportResourcesImpl(
     m_interactiveViewport.hairLineVertexCount = 0;
   }
   destroyParticleBillboardResources(keepPipeline);
-  TransientVfxRaster::release(this);
+  TransientVfxRaster::release(this, keepPipeline);
   // Edit overlay buffers are framebuffer-size independent: keep them alive
   // across viewport resizes (keepPipeline=true), otherwise the UI-side sync
   // state still believes they are uploaded and the overlay silently
@@ -1301,6 +1323,9 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
   //   goruntuleri ornekliyorken destroy/create. "Slider'i tutunca TDR"nin
   //   kaynagi buydu. TABAN SINIFTAKI ayni cagri burada TEKRARLANMALI cunku
   //   bu fonksiyon onu OVERRIDE ediyor, cagirmiyor.
+  VkDevice vkDevice = m_device->getDevice();
+  Backend::acquireViewportPipelineCache(vkDevice, m_device->getPhysicalDevice(),
+                                        shaderDir);
 #ifdef RT_PLAYER
   m_device->loadLensWeatherPipelines(shaderDir);
   if (aerialFroxelWanted(m_cachedWorld)) {
@@ -1308,6 +1333,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
   }
   if (m_cloudStateSet &&
       sharedWeatherCloudRendering(m_cachedWorld, m_cachedClouds)) {
+    RTPERF_FRAME_SCOPE("viewport.cloud.setup");
     ensureCloudPipelines(shaderDir);
   }
 #else
@@ -1331,9 +1357,6 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
     }
   }
 
-  VkDevice vkDevice = m_device->getDevice();
-  Backend::acquireViewportPipelineCache(vkDevice, m_device->getPhysicalDevice(),
-                                        shaderDir);
 
   const bool storeReflectionGbuffer =
       m_device && m_device->getCapabilities().supportsRayQuery;
@@ -1349,7 +1372,9 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
                                      storePreviousClip)) {
     return false;
   }
-  if (m_hdrRenderPassNoMotion == VK_NULL_HANDLE) {
+  // This variant retains color reference 4, even when its storeOp is DONT_CARE.
+  // A framebuffer created with an unused reference must use its original pass.
+  if (m_rasterPreviousClipStored && m_hdrRenderPassNoMotion == VK_NULL_HANDLE) {
     m_hdrRenderPassNoMotion =
         createHdrNoMotionRenderPass(vkDevice, storeReflectionGbuffer, false);
   }
@@ -1675,6 +1700,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
   //   "post gecisi yok" degil. Bu yuzden bir kez uyarilir.
   // ═══════════════════════════════════════════════════════════════════════
   if (m_interactiveViewport.postPipeline == VK_NULL_HANDLE) {
+    RTPERF_FRAME_SCOPE("startup.viewport.post");
     const std::string postPath = shaderDir + "/raster_post.spv";
     std::vector<uint32_t> postSPV;
     if (std::filesystem::exists(postPath))
@@ -1856,13 +1882,14 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
 
   if (m_interactiveViewport.materialPreviewPipeline == VK_NULL_HANDLE &&
       !m_materialPreviewPipelineGaveUp) {
+    RTPERF_FRAME_SCOPE("startup.viewport.material");
     const std::string skinnedMotionPath =
         shaderDir + "/material_preview_skinned_motion.spv";
     m_rasterSkinnedMotionVariant = std::filesystem::exists(skinnedMotionPath);
     const std::string mpVertPath = m_rasterSkinnedMotionVariant
                                        ? skinnedMotionPath
                                        : shaderDir + "/material_preview.spv";
-    const std::string mpFragPath = shaderDir + "/material_preview_frag.spv";
+    const std::string mpFragPath = shaderDir + Backend::MaterialTextureBinding::shaderName(*m_device, "/material_preview_frag.spv");
     const auto &capabilities = m_device->getCapabilities();
     constexpr uint32_t kMpPushBytes = sizeof(RayFusionDrawPush);
     VkPhysicalDeviceProperties mpDevProps{};
@@ -1978,10 +2005,10 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
           mpDslBindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
           mpDslBindings[0].descriptorCount = 1;
           mpDslBindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-          // Binding 1: 32 material texture pages (sampler2DArray);
+          // Binding 1: material texture pages (sampler2DArray);
           // binding 29: their slot->ref table (VulkanMaterialTextureBinding.h).
           mpDslBindings[1] = Backend::MaterialTextureBinding::pagesBinding(
-              1, VK_SHADER_STAGE_FRAGMENT_BIT);
+              *m_device, 1, VK_SHADER_STAGE_FRAGMENT_BIT);
           mpDslBindings[2].binding = 2;
           mpDslBindings[2].descriptorType =
               VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -2104,14 +2131,14 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
               mpDslBindings[binding].descriptorCount = 1;
               mpDslBindings[binding].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
           }
-          // The page count is fixed; only check that the whole layout fits
+          // Check that the selected page layout fits
           // the device limits (0 = it does not).
           const uint32_t mpFit = rayFusionMaterialTextureCapacity(
               mpDevProps.limits, mpDslBindings, 32,
-              Backend::MaterialTextureBinding::kPageCount);
+              mpDslBindings[1].descriptorCount);
           const uint32_t mpTextureArrayLen =
-              (mpFit >= Backend::MaterialTextureBinding::kPageCount)
-                  ? Backend::MaterialTextureBinding::kPageCount
+              (mpFit >= mpDslBindings[1].descriptorCount)
+                  ? mpDslBindings[1].descriptorCount
                   : 0u;
           m_interactiveViewport.materialPreviewTextureArrayLen =
               mpTextureArrayLen;
@@ -2171,7 +2198,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
             mpPoolSizes[0].descriptorCount = 16;
             // +2 for the 2 env map slots at binding 2
             mpPoolSizes[1] =
-                Backend::MaterialTextureBinding::pagesPoolSize(14u);
+                Backend::MaterialTextureBinding::pagesPoolSize(*m_device, 14u);
             mpPoolSizes[2].type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
             mpPoolSizes[2].descriptorCount = 1;
             mpPoolSizes[3] = {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1};
@@ -2416,15 +2443,25 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
                std::to_string((uintptr_t)m_interactiveViewport.materialPreviewDescLayout)
                + " pool=" +
                std::to_string((uintptr_t)m_interactiveViewport.materialPreviewDescPool));*/
-            mpResult = safeCreateMaterialPreviewPipeline(
-                vkDevice, &mpPCI,
-                &m_interactiveViewport.materialPreviewPipeline);
+            mpResult = ViewportStartup::buildMaterials(
+                [&] {
+                    return safeCreateMaterialPreviewPipeline(
+                        vkDevice, &mpPCI, &m_interactiveViewport.materialPreviewPipeline);
+                },
+                [&] { createMaterialPreviewCoveredPipeline(mpPCI, shaderDir); },
+                [&] {
+                    if (!snowPatch::create(vkDevice, mpPCI, mpTextureArrayLen,
+                                           loadViewportSPV(shaderDir + "/snow_patch.spv"),
+                                           safeCreateMaterialPreviewPipeline,
+                                           m_snowColor, m_snowDepth)) {
+                        SCENE_LOG_WARN("[RayFusion] Snow mesh unavailable, using surface shading.");
+                    }
+                },
+                [&] {
+                    destroyMaterialPreviewCoveredPipeline();
+                    snowPatch::destroy(vkDevice, m_snowColor, m_snowDepth);
+                });
             if (mpResult == VK_SUCCESS) {
-              createMaterialPreviewCoveredPipeline(mpPCI, shaderDir);
-              if (!snowPatch::create(vkDevice, mpPCI, loadViewportSPV(shaderDir + "/snow_patch.spv"),
-                                     safeCreateMaterialPreviewPipeline, m_snowColor, m_snowDepth)) {
-                SCENE_LOG_WARN("[RayFusion] Snow mesh unavailable, using surface shading.");
-              }
               captureMaterialPreviewSpecRecipe(mpPCI, shaderDir, mpSpecMask,
                                                mpSpecTexPages);
             }
@@ -2463,7 +2500,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
             const std::string dpVertPath =
                 shaderDir + "/material_preview_depth_prepass.spv";
             const std::string dpFragPath =
-                shaderDir + "/material_preview_shadow_frag.spv";
+                shaderDir + Backend::MaterialTextureBinding::shaderName(*m_device, "/material_preview_shadow_frag.spv");
             if (std::filesystem::exists(dpVertPath) &&
                 std::filesystem::exists(dpFragPath)) {
               std::vector<uint32_t> dpVertSPV = loadViewportSPV(dpVertPath);
@@ -2635,7 +2672,7 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
                   m_interactiveViewport.matcapImage = it->second;
                 }
               }
-              // Binding 1 (32 pages) + 29 (slot->ref table) from the
+              // Binding 1 (pages) + 29 (slot->ref table) from the
               // shared texture storage. Textures uploaded after the last
               // compaction are not paged yet and read as missing until the
               // next one bumps m_textureCacheGeneration.
@@ -3595,7 +3632,15 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
   //   frame still in the ring may be sampling. Validation (VUID-vkDestroyImage
   //   -01000 / vkDestroySampler-01082) caught exactly this just before the
   //   RayFusion -> Rendered device loss; every other destroy site drains first.
-  drainInteractiveViewportInFlight();
+  drainInteractiveViewportInFlight("target_recreate");
+#if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
+  auto &presenter = AppRuntime::PlayerSwapchainPresenter::instance();
+  presenter.discard(m_interactiveViewport.colorImage.image);
+  if (presenter.failed())
+    return false;
+#endif
+  if (g_vulkan_device_lost)
+    return false;
   destroyInteractiveViewportResourcesImpl(true);
   // SCENE_LOG_INFO("[MP-init] step=createImages");
 
@@ -3618,14 +3663,18 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
   // TBDR (Mali-G52): STORAGE_BIT disables AFBC on the 64 bpp HDR target.
   // Only request it when ray-query reflections or volumetric clouds need
   // compute imageStore writes to hdrColorImage.
+#ifndef __ANDROID__
+  const VkImageUsageFlags hdrStorageUsage = VK_IMAGE_USAGE_STORAGE_BIT; // HDR VFX bloom
+#else
   const VkImageUsageFlags hdrStorageUsage =
       (m_device->getCapabilities().supportsRayQuery || m_cloudRtRendering)
           ? VK_IMAGE_USAGE_STORAGE_BIT
           : 0u;
+#endif
   m_interactiveViewport.hdrColorImage = m_device->createImage2D(
       (uint32_t)width, (uint32_t)height, VK_FORMAT_R16G16B16A16_SFLOAT,
       VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
-          VK_IMAGE_USAGE_TRANSFER_DST_BIT | hdrStorageUsage,
+          VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | hdrStorageUsage,
       VK_IMAGE_ASPECT_COLOR_BIT);
   // ★★★ Reflection G-buffer. STORAGE degil SAMPLED: yansima compute'u bunu
   //   texelFetch ile okur, uzerine yazmaz. Basarisizligi olumcul DEGIL --
@@ -3645,11 +3694,10 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
       VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
       VK_IMAGE_ASPECT_COLOR_BIT);
 #ifdef _WIN32
-  // Reduced-scale raster FSR rebuilds the display depth from the render-size
-  // region with a transfer (RasterFsr.cpp). FSR is Windows-only; TBDR targets
-  // keep the attachment free of transfer usage.
+  // FSR writes display depth. Raster GTAO snapshots the scene-size prepass
+  // before opaque shading. Keep transfer usage off tiled mobile targets.
   constexpr VkImageUsageFlags rasterDepthTransferUsage =
-      VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+      VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 #else
   constexpr VkImageUsageFlags rasterDepthTransferUsage = 0u;
 #endif
@@ -3800,9 +3848,17 @@ bool VulkanViewportBackend::ensureInteractiveViewportResourcesImpl(
   return true;
 }
 
+bool VulkanViewportBackend::needsViewportRender() const {
+    return VulkanBackendAdapter::needsViewportRender() ||
+           CloudSceneBuild::ready(m_device.get());
+}
+
 void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
                                                           int height, void *fb,
                                                           void *tex) {
+  if (CloudSceneBuild::publish(m_device.get())) {
+      m_interactiveViewport.dirty = true;
+  }
   if (serviceAcousticGpuRasterIdle())
     return;
   const auto frameStart = std::chrono::steady_clock::now();
@@ -3864,11 +3920,16 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
                                             : VK_NULL_HANDLE);
 #endif
   syncRasterTemporalSettings();
-  const bool resourcesEnsured =
-      ensureInteractiveViewportResourcesImpl(shaderDir, width, height);
+  if (g_vulkan_device_lost) return;
+  const bool resourcesEnsured = [&] {
+      RTPERF_FRAME_SCOPE("viewport.resource_setup");
+      return ensureInteractiveViewportResourcesImpl(shaderDir, width, height);
+  }();
 
 #ifdef RT_PLAYER
   if (!resourcesEnsured) {
+    if (g_vulkan_device_lost)
+      return;
 #ifdef __ANDROID__
     throw std::runtime_error(startup.message(
         "VulkanViewportBackend::ensureInteractiveViewportResourcesImpl "
@@ -4247,7 +4308,11 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
                                     : m_interactiveViewport.colorImage.view,
       {sceneWidth, sceneHeight}, [this]() { drainInteractiveViewportInFlight("vfx_prepare"); },
       m_interactiveViewport.dirty);
-  const bool taaWantsMoreFrames = rasterTaaPending() || !vfxFrame.empty();
+  // The water clock is advanced by the app loop; the viewport only redraws
+  // when the wave buffer is stale (or a wave probe waits for retired frames).
+  const bool waterWantsMoreFrames = Water::WaterVulkanRenderer::global().wantsFrame();
+  const bool taaWantsMoreFrames =
+      rasterTaaPending() || !vfxFrame.empty() || waterWantsMoreFrames;
   if (!m_interactiveViewport.dirty && !taaWantsMoreFrames &&
       !rayFusionProbeUpdatesPending() && camHash == m_lastCameraHash &&
       m_interactiveViewport.width == width &&
@@ -4691,7 +4756,12 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   // Run after light/IBL binding so RT_SPEC_FALLBACK_SKY sees whether
   // prefiltered IBL is ready on frame 0 without a follow-up rebuild.
   serviceMaterialPreviewFeatureSpec();
+#include "CloudRasterBindings.inl"
+  const bool lowPowerCompat = LowPowerGpuPolicy::instance().isCompatActive();
+  const bool cloudsPrepared = prepareCloudRasterBindings(
+      lowPowerCompat ? 0u : sceneWidth, sceneHeight);
 
+  prefetchRtShadowTables();
   double frameRingSlotWaitMs = 0.0;
   bool usingFrameRing = frameRingReady;
 
@@ -4755,15 +4825,14 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   // Per-slot instance matrices / cull bounds: the acquired slot's fence has
   // completed, so its copies can be refreshed from the CPU shadow without
   // waiting on the other in-flight frame.
+  const uint32_t acquiredFrameSlot = usingFrameRing ? m_rasterFrameRing->activeSlot() : 0u;
   {
-    const uint32_t frameSlot =
-        usingFrameRing ? m_rasterFrameRing->activeSlot() : 0u;
     if (!usingFrameRing)
       drainInteractiveViewportInFlight("sync_fallback_flush");
     if (m_rasterGlobalInstBuf && m_rasterGlobalInstBuf->isReady())
-      m_rasterGlobalInstBuf->flushSlot(frameSlot);
+      m_rasterGlobalInstBuf->flushSlot(acquiredFrameSlot);
     if (m_rasterGpuCullActive && m_rasterGpuCull)
-      m_rasterGpuCull->flushSlot(frameSlot);
+      m_rasterGpuCull->flushSlot(acquiredFrameSlot);
   }
   const auto cpuRecordStart = std::chrono::steady_clock::now();
 #ifdef RT_PLAYER
@@ -4898,7 +4967,8 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
       useRasterFsr || (m_taaEnabled && (!m_rasterGlobalInstBuf ||
                                         m_rasterGlobalInstBuf->hasMotion()));
   const VkRenderPass activeHdrPass =
-      (!hdrNeedObjectMotion && m_hdrRenderPassNoMotion != VK_NULL_HANDLE)
+      (m_rasterPreviousClipStored && !hdrNeedObjectMotion &&
+       m_hdrRenderPassNoMotion != VK_NULL_HANDLE)
           ? m_hdrRenderPassNoMotion
           : m_interactiveViewport.hdrRenderPass;
   renderPassInfo.renderPass =
@@ -4925,7 +4995,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   //   that flag true after a frame the ray pass never ran, and the cascade
   //   would stand down for a light nothing was shadowing.
   const bool rtShadowFrame = prepareRtShadowFrame(
-      cmd, sceneWidth, sceneHeight,
+      cmd, sceneWidth, sceneHeight, acquiredFrameSlot,
       useMaterialPreview && hdrPassActive &&
           ::render_settings.material_preview_lighting_preset ==
               MaterialPreviewLightingPreset::Scene &&
@@ -4981,11 +5051,10 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   markRasterStage(cmd, RasterStage::ShadowAtlas, shadowAtlasRan);
   // Clouds (Faz 3c): compute, so before the render pass; the sky pass
   // composites the result. Bypassed when low-power compatibility gate is active.
-  const bool lowPowerCompat = LowPowerGpuPolicy::instance().isCompatActive();
-  if (!lowPowerCompat) {
+  if (cloudsPrepared) {
     recordCloudRasterPass(cmd, sceneWidth, sceneHeight);
   }
-  markRasterStage(cmd, RasterStage::CloudRaster, !lowPowerCompat && cloudRasterWritten());
+  markRasterStage(cmd, RasterStage::CloudRaster, cloudRasterWritten());
   const bool drawSnow = useMaterialPreview && m_snowColor && cloudRasterWritten() &&
                         m_cloudShadowBound && m_cloudBoundPreviewSet ==
                             m_interactiveViewport.materialPreviewDescSet && snowPatch::active();
@@ -4999,6 +5068,19 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   if (!hdrPassActive && particlesCompacted) {
     makeParticleBillboardCompactionVisible(cmd);
   }
+  // ★ W0: no clock here. This used to advance water time by wall-clock dt
+  //   inside command recording, so Timeline mode ran like Realtime and a
+  //   sequence render got whatever time the viewport happened to reach.
+  //   WaterWorld time is set by Main.cpp / PlayerMain.cpp; this only reads it.
+  bool waterWavesRecorded = false;
+  if (!Water::WaterWorld::global().bodies().empty() && m_device) {
+    if (Water::WaterVulkanRenderer::global().ensureInitialized(
+            m_device->getDevice(), m_device->getPhysicalDevice(), shaderDir)) {
+      Water::WaterVulkanRenderer::global().recordWaveComputePass(cmd, m_camera.origin);
+      waterWavesRecorded = true;
+    }
+  }
+  markRasterStage(cmd, RasterStage::WaterWaves, waterWavesRecorded);
   vkCmdBeginRenderPass(cmd, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
   // Sky is drawn after the opaque main pass (before volumes/translucency) with
   // depth test enabled (z = 1.0, LESS_OR_EQUAL) so Early-Z skips occluded
@@ -5178,7 +5260,8 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           if (rmb.cullMeshIndex != UINT32_MAX) {
             RasterGpuCull::MeshResult mr{};
             if (m_rasterGpuCull->readMeshResult(rmb.cullMeshIndex, mr)) {
-              const uint64_t fullTris = trianglesPerInstance * mr.fullInstances;
+              const uint64_t sourceTris = trianglesPerInstance * mr.fullInstances;
+              const uint64_t fullTris = sourceTris - (std::min)(sourceTris,uint64_t(mr.regionTrianglesSkipped));
               visibleFullTriangleTotal += fullTris;
               visibleTriangleTotal += fullTris;
               visibleFullInstanceTotal += mr.fullInstances;
@@ -5208,6 +5291,10 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
                 visibleLodTriangleTotal += lmTri * lodInstances[lv];
                 visibleTriangleTotal += lmTri * lodInstances[lv];
                 visibleLodInstanceTotal += lodInstances[lv];
+              }
+              if (useMaterialPreview && mr.bandTrianglesSkipped <= visibleLodTriangleTotal) {
+                visibleLodTriangleTotal -= mr.bandTrianglesSkipped;
+                visibleTriangleTotal -= mr.bandTrianglesSkipped;
               }
               if (mr.proxyInstances > 0 && !rmb.proxyMeshKey.empty()) {
                 auto pxIt = m_rasterMeshes.find(rmb.proxyMeshKey);
@@ -5253,6 +5340,16 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         //   tasimayanlar iki buffer kontrolunde zaten eleniyor.
         const bool drawWithGBuffer =
             useMaterialPreview && rmb.matIdBuffer.buffer && rmb.uvBuffer.buffer;
+
+        const RasterGpuCull::RegionDraw* region = nullptr;
+        if (drawWithGBuffer && cullDriven && rmb.scatterCut.drawable() &&
+            rmb.isScatterGroup && !rmb.isScatterProxy && !rmb.hasSkinning &&
+            !m_rasterScatterPaintActive && !rmb.previousSkinPositionReady) {
+          const auto* candidate = m_rasterGpuCull->regionDraw(rmb.cullMeshIndex,rmb.cullDrawSlot);
+          if (candidate && !materialPreviewMeshNeedsTransmission(rmb) &&
+              allowScatterRegion(*candidate,rmb,m_cachedGpuMaterials,m_rasterMaterialPrograms,
+                                 m_interactiveViewport)) region = candidate;
+        }
 
         if (drawWithGBuffer) {
           vkCmdBindPipeline(
@@ -5353,6 +5450,20 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           //   bagimlilik yok (bkz. RasterGpuCull.h).
           VkDeviceSize mpOffsets[7] = {
               0, 0, 0, instanceBindOffset, 0, instanceBindOffset, 0};
+          if (region && region->fallbackCount) {
+            vkCmdBindVertexBuffers(cmd,0,m_rasterSkinnedMotionVariant ? 7 : 6,
+                                   mpVertexBuffers,mpOffsets);
+            drawPageFallback(cmd,static_cast<VkBuffer>(m_rasterGpuCull->commandBuffer()),*region,rmb);
+          }
+          if (region && !region->exact) {
+            const auto buffer = static_cast<VkBuffer>(region->buffer);
+            const VkDeviceSize plane = VkDeviceSize(region->vertices)*4;
+            mpVertexBuffers[0] = mpVertexBuffers[1] = mpVertexBuffers[2] =
+                mpVertexBuffers[4] = mpVertexBuffers[6] = buffer;
+            mpOffsets[1] = 3*plane;
+            mpOffsets[2] = 6*plane;
+            mpOffsets[4] = 7*plane;
+          }
           vkCmdBindVertexBuffers(cmd, 0, m_rasterSkinnedMotionVariant ? 7 : 6,
                                  mpVertexBuffers, mpOffsets);
 #ifdef RT_PLAYER
@@ -5413,10 +5524,21 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
               static_cast<VkBuffer>(m_rasterGpuCull->commandBuffer());
           const VkDeviceSize cmdOff = static_cast<VkDeviceSize>(
               RasterGpuCull::commandOffset(rmb.cullDrawSlot));
-          if (rmb.indexBuffer.buffer && rmb.indexCount > 0) {
+          if (region) {
+            vkCmdBindIndexBuffer(cmd, static_cast<VkBuffer>(region->buffer),
+                                 region->exact ? 0 : VkDeviceSize(region->vertices)*36, VK_INDEX_TYPE_UINT32);
+            vkCmdDrawIndexedIndirect(cmd, cmdBuf, region->commandOffset, region->count,
+                                     RasterGpuCull::kCommandStride);
+            m_rasterGpuCull->noteRegionPass(rmb.cullMeshIndex, depthOnlyPass);
+          } else if (rmb.indexBuffer.buffer && rmb.indexCount > 0) {
             vkCmdBindIndexBuffer(cmd, rmb.indexBuffer.buffer, 0,
                                  VK_INDEX_TYPE_UINT32);
-            vkCmdDrawIndexedIndirect(cmd, cmdBuf, cmdOff, 1,
+            uint64_t drawOffset = cmdOff;
+            uint32_t drawCount = 1;
+            if (useMaterialPreview && rmb.isScatterProxy) {
+              m_rasterGpuCull->bandDraw(rmb.cullDrawSlot, drawOffset, drawCount);
+            }
+            vkCmdDrawIndexedIndirect(cmd, cmdBuf, drawOffset, drawCount,
                                      RasterGpuCull::kCommandStride);
           } else {
             vkCmdDrawIndirect(cmd, cmdBuf, cmdOff, 1,
@@ -5756,10 +5878,54 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     markRasterStage(cmd, RasterStage::Transmission, transmissionWork);
     TransientVfxRaster::record(
         this, m_device->getDevice(), m_device->getPhysicalDevice(), cmd, shaderDir,
+        m_interactiveViewport.hdrColorImage.image,
         m_interactiveViewport.hdrColorImage.view, m_interactiveViewport.depthImage.image,
         m_interactiveViewport.depthImage.view, {sceneWidth, sceneHeight},
-        VK_FORMAT_R16G16B16A16_SFLOAT, viewProj, m_camera.origin, vfxFrame,
+        VK_FORMAT_R16G16B16A16_SFLOAT, viewProj, m_camera.origin, vfxFrame, m_cachedLights,
         useRasterFsr || (m_taaEnabled && m_interactiveViewport.taaPipeline != VK_NULL_HANDLE));
+    markRasterStage(cmd, RasterStage::TransientVfx, !vfxFrame.empty());
+
+    auto resolveWaterSun = [&]() {
+      Vec3 dir(0.35f, 0.72f, 0.59f);
+      float intensity = 1.0f;
+      for (const auto& l : m_cachedLights) {
+        if (l && l->type() == LightType::Directional && l->intensity > 0.0f) {
+          Vec3 d = -l->direction;
+          const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+          if (len > 1e-4f) {
+            dir = Vec3(d.x / len, d.y / len, d.z / len);
+            intensity = std::clamp(l->intensity * 0.35f, 0.25f, 3.0f);
+            break;
+          }
+        }
+      }
+      return std::pair<Vec3, float>(dir, intensity);
+    };
+
+    bool waterSurfaceBeforeUpscale = false;
+    if (useRasterFsr &&
+        !Water::WaterWorld::global().bodies().empty() &&
+        Water::WaterVulkanRenderer::global().isReady()) {
+      waterSurfaceBeforeUpscale = true;
+      const auto [waterSunDir, waterSunInt] = resolveWaterSun();
+      float waterViewProj[16];
+      for (int c = 0; c < 4; ++c) {
+        for (int r = 0; r < 4; ++r) {
+          waterViewProj[c * 4 + r] = viewProj.m[r][c];
+        }
+      }
+      Water::WaterVulkanRenderer::global().recordSurfaceDrawPass(
+          cmd, m_interactiveViewport.hdrColorImage.image,
+          m_interactiveViewport.hdrColorImage.view,
+          m_interactiveViewport.depthImage.image,
+          m_interactiveViewport.depthImage.view,
+          (uint32_t)sceneWidth, (uint32_t)sceneHeight,
+          m_camera.origin, waterViewProj, waterSunDir, waterSunInt, 0.01f, 1000000.0f);
+    }
+    // FSR renders water at render resolution BEFORE the upscale; the non-FSR
+    // path draws it after AerialFroxel (WaterSurface). Two stages, so each
+    // path reports its own cost instead of one mark jumping backwards.
+    markRasterStage(cmd, RasterStage::WaterSurfaceFsr, waterSurfaceBeforeUpscale);
 
     // Build conservative Hi-Z max-depth pyramid for NEXT frame's GPU occlusion culling.
     const uint32_t megaMeshlets =
@@ -5786,7 +5952,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         m_rasterHiZHasPrev = true;
       }
     } else if (m_rasterHiZ) {
-      m_rasterHiZ->invalidate();
+      // Policy change only. The depth view is still alive and may be in flight.
       m_rasterHiZHasPrev = false;
     }
 
@@ -5841,6 +6007,37 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
     if (particlesCompacted) {
       makeParticleBillboardCompactionVisible(cmd);
     }
+    bool waterSurfaceAfterTaa = false;
+    bool waterUnderwaterRan = false;
+    if (!Water::WaterWorld::global().bodies().empty() &&
+        Water::WaterVulkanRenderer::global().isReady()) {
+      if (!useRasterFsr) {
+        waterSurfaceAfterTaa = true;
+        const auto [waterSunDir, waterSunInt] = resolveWaterSun();
+        float waterViewProj[16];
+        for (int c = 0; c < 4; ++c) {
+          for (int r = 0; r < 4; ++r) {
+            waterViewProj[c * 4 + r] = viewProjUnjittered.m[r][c];
+          }
+        }
+        Water::WaterVulkanRenderer::global().recordSurfaceDrawPass(
+            cmd, m_interactiveViewport.hdrColorImage.image,
+            m_interactiveViewport.hdrColorImage.view,
+            m_interactiveViewport.depthImage.image,
+            m_interactiveViewport.depthImage.view,
+            (uint32_t)sceneWidth, (uint32_t)sceneHeight,
+            m_camera.origin, waterViewProj, waterSunDir, waterSunInt, 0.01f, 1000000.0f);
+      }
+      markRasterStage(cmd, RasterStage::WaterSurface, waterSurfaceAfterTaa);
+      waterUnderwaterRan = Water::WaterVulkanRenderer::global().recordUnderwaterPass(
+          cmd, m_interactiveViewport.hdrColorImage.image,
+          m_interactiveViewport.hdrColorImage.view,
+          m_interactiveViewport.depthImage.image,
+          m_interactiveViewport.depthImage.view,
+          (uint32_t)sceneWidth, (uint32_t)sceneHeight,
+          m_camera.origin, 0.01f, 1000000.0f);
+    }
+    markRasterStage(cmd, RasterStage::WaterUnderwater, waterUnderwaterRan);
     const bool postOpenedLdrPass = recordRasterPostPass(
         cmd, (uint32_t)width, (uint32_t)height, viewport, scissor);
     markRasterStage(cmd, RasterStage::Post, true);
@@ -6420,9 +6617,10 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
   if (!hdrPassActive) {
     TransientVfxRaster::record(
         this, m_device->getDevice(), m_device->getPhysicalDevice(), cmd, shaderDir,
+        m_interactiveViewport.colorImage.image,
         m_interactiveViewport.colorImage.view, m_interactiveViewport.depthImage.image,
         m_interactiveViewport.depthImage.view, {sceneWidth, sceneHeight},
-        VK_FORMAT_R8G8B8A8_UNORM, viewProj, m_camera.origin, vfxFrame);
+        VK_FORMAT_R8G8B8A8_UNORM, viewProj, m_camera.origin, vfxFrame, m_cachedLights);
   }
 
 #ifndef RT_PLAYER
@@ -6773,6 +6971,7 @@ bool VulkanViewportBackend::updateRasterMeshFromTriangles(
     return false;
 
   auto &rmb = meshIt->second;
+  if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
   const size_t vertCount = triangles.size() * 3;
   const size_t floatCount = vertCount * 3;
   const size_t uvFloatCount = vertCount * 2;
@@ -7509,6 +7708,8 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
   const std::vector<SlotRun> pnRuns = buildRuns(pnLo, pnHi, pnFullDirty);
   const std::vector<SlotRun> uvRuns = buildRuns(uvLo, uvHi, uvFullDirty);
   const std::vector<SlotRun> matRuns = buildRuns(miLo, miHi, matFullDirty);
+  if ((!pnRuns.empty() || !uvRuns.empty() || !matRuns.empty()) && rmb.scatterCut.drawable())
+    rmb.scatterCut = {};
 
   if (!pnRuns.empty()) {
     RTPERF_SCOPE("raster.solid.soa_refit.upload_pos_nrm");
@@ -7644,6 +7845,7 @@ bool VulkanViewportBackend::patchRasterMeshTriangles(
     return false;
 
   auto &rmb = meshIt->second;
+  if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
   const size_t expectedVertCount = meshEntries.size() * 3;
   const size_t expectedFloatCount = expectedVertCount * 3;
 
@@ -9233,6 +9435,7 @@ void VulkanViewportBackend::buildRasterGeometry(
     processObj(objects[i]);
   }
 
+#include "../Viewport/ScatterLibraryRaster.inl"
   for (auto &grp : groups) {
     if (grp.positions.empty())
       continue;
@@ -9409,8 +9612,10 @@ void VulkanViewportBackend::buildRasterGeometry(
     rmb.materialUsage.invalidate();
     rmb.matIdsHashValid = false; // RayFusion bounce signature cache
     rmb.cpuUVs = std::move(grp.uvs);
+    rmb.shadowGroups = Backend::ShadowGroupPlan::make(rmb, grp.indices, grp.transform);
 
     m_rasterMeshes[grp.meshKey] = std::move(rmb);
+    if (static_cast<size_t>(&grp - groups.data()) >= worldGroupCount) continue;
 
     RasterInstance ri;
     ri.meshKey = grp.meshKey;
@@ -9470,6 +9675,15 @@ void VulkanViewportBackend::buildRasterGeometry(
           if (rasterMeshIt == m_rasterMeshes.end())
             continue;
           rasterMeshIt->second.isScatterGroup = true;
+          if (!source.asset_relative_path.empty() && mesh->geometry) {
+            const auto& ids = rasterMeshIt->second.cpuMatIds;
+            const auto& idx = mesh->geometry->indices;
+            const auto at = [&](size_t i) {
+              return i < idx.size()/3 && idx[i*3] < ids.size() ? ids[idx[i*3]] : UINT32_MAX;
+            };
+            auditLibraryPrimitive("raster",group,si,mesh.get(),
+                rasterMeshIt->second.indexCount/3,at,at(0),-1);
+          }
           // ★ Flat SoA kaynagi da proxy alir. Bu satirin yoklugu,
           //   yogun flat scatter'da ucgen butcesinin uygulanacagi ama
           //   demote edilenlerin CIZILMEYECEGI (yani kaybolacagi)
@@ -9894,6 +10108,7 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
             const std::uint8_t policyNow =
                 static_cast<std::uint8_t>(group->localShadowInvalidation());
             if (ri.shadowWind != windNow || ri.localShadowPolicy != policyNow) {
+              RayFusionScatter::changed(ri);
               // The shadow caster hashes read both: rebuild them.
               localDirty.insert(ri.meshKey);
             }
@@ -9942,6 +10157,7 @@ void VulkanViewportBackend::syncRasterInstanceTransforms(
           const uint8_t desiredMask =
               visIt->second ? RayVisibility::maskForNode(ri.nodeName) : 0;
           if (desiredMask != ri.mask) {
+            RayFusionScatter::changed(ri);
             ri.mask = desiredMask;
             localDirty.insert(ri.meshKey);
           }
@@ -10148,6 +10364,7 @@ void VulkanViewportBackend::syncRasterSkinnedVertices(
       continue;
 
     auto &rmb = meshIt->second;
+    if (rmb.scatterCut.drawable()) rmb.scatterCut = {};
     const size_t vertCount = grp.mesh && grp.mesh->geometry
                                  ? grp.mesh->geometry->indices.size()
                                  : grp.triangles.size() * 3;
@@ -11148,7 +11365,7 @@ bool VulkanViewportBackend::recordRasterPostPass(VkCommandBuffer cmd,
       VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
 
   recordCloudScenePass(cmd, width, height, pc.depthA, pc.depthB, pc.depthC);
-  markRasterStage(cmd, RasterStage::CloudScene, m_cloudRtRendering);
+  markRasterStage(cmd, RasterStage::CloudScene, m_cloudRtRendering && cloudSceneDepthAvailable());
 
   m_device->recordLensWeather(cmd, m_interactiveViewport.postPipelineLayout,
                               width, height);

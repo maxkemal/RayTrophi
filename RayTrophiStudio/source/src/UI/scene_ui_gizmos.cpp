@@ -1,4 +1,5 @@
 #include "MatterSeedViewport.h"
+#include "VfxActorUI.h"
 #include "Core/VulkanSceneSync.h"
 // ===============================================================================
 // SCENE UI - GIZMOS & TRANSFORM
@@ -2742,7 +2743,9 @@ void SceneUI::drawTransformGizmo(UIContext& ctx) {
     ImGuizmo::SetRect(0, 0, io.DisplaySize.x, io.DisplaySize.y);
     if (sel.selected.type == SelectableType::AudioSource) return;
 
-    if (!sel.hasSelection() || !sel.show_gizmo || !ctx.scene.camera) return;
+    if ((!sel.hasSelection() && !VfxActorUI::active()) || !sel.show_gizmo || !ctx.scene.camera) {
+        return;
+    }
 
     // Check visibility of selected item
     bool is_visible = true;
@@ -2849,6 +2852,10 @@ void SceneUI::drawTransformGizmo(UIContext& ctx) {
     // �������������������������������������������������������������������������
     // Get Object Matrix
     // �������������������������������������������������������������������������
+    if (VfxActorUI::manipulate(ctx, viewMatrix, projMatrix,
+            rtpython::wantsInputCapture() || rtapi::renderOutputPending())) {
+        return;
+    }
     if (RayTrophiSim::Fluid::manipulateSelectedMatterSeed(ctx, viewMatrix, projMatrix,
             rtpython::wantsInputCapture() || rtapi::renderOutputPending())) {
         is_dragging = ImGuizmo::IsUsing();
@@ -5003,6 +5010,14 @@ void SceneUI::drawSelectionGizmos(UIContext& ctx)
         // Selection/gizmos gone this frame — drop the GPU outline too
         // (drawSelectionBoundingBox, which normally manages it, didn't run).
         outline_vpb->clearSelectionOutline();
+    }
+    if (!ctx.scene.rigView.edit_mode && !ctx.scene.rigView.pose.active && !sculpt_session_active &&
+        viewport_settings.show_gizmos && ctx.selection.show_gizmo && ctx.scene.camera) {
+        VfxActorUI::drawIcons(ctx, projectGizmoWorldPoint,
+            ctx.scene.camera->orthographic && viewport_settings.shading_mode != 2, aspect_ratio);
+        if (!ctx.selection.hasSelection() && VfxActorUI::active()) {
+            drawTransformGizmo(ctx);
+        }
     }
     // GPU edit overlay didn't sync this frame (deselected, edit mode exited,
     // overlay disabled, sculpt stroke) -> clear it from the viewport backend.

@@ -99,7 +99,7 @@ void main() {
     if (m.lodLevel == 0u) {
         atomicAdd(stats[1], 1u);
     } else {
-        atomicAdd(stats[2], 1u);
+        atomicAdd(stats[m.lodLevel == 1u ? 2 : 3], 1u);
     }
 
     uint mode = uint(pc.cameraPos.w + 0.5);
@@ -117,7 +117,10 @@ void main() {
     }
     if (mode == 4u) {
         // LOD level visualization: emerald = LOD0 leaf, amber = LOD1 parent
-        vec3 col = (m.lodLevel == 0u) ? vec3(0.12, 0.78, 0.32) : vec3(0.95, 0.52, 0.08);
+        const vec3 levels[6] = vec3[6](
+            vec3(0.12, 0.78, 0.32), vec3(0.95, 0.52, 0.08), vec3(0.16, 0.57, 1.0),
+            vec3(0.88, 0.21, 0.7), vec3(0.97, 0.91, 0.2), vec3(0.64, 0.36, 1.0));
+        vec3 col = levels[min(m.lodLevel, 5u)];
         imageStore(hdrColorImage, px, vec4(col * 0.85, 1.0));
         return;
     }

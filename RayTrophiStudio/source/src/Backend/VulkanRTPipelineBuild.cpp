@@ -1,4 +1,4 @@
-﻿/*
+/*
  * VulkanDevice ray tracing pipeline build: asynchronous compile, deferred
  * host operations, and a persistent VkPipelineCache.
  *
@@ -394,7 +394,7 @@ bool VulkanDevice::ensureRTPipelineLayouts() {
     // Binding 18: Foam sphere SSBO (intersection + closest-hit)
     // Binding 19: Photon caustic hash grid SSBO (photon raygen writes, camera
     //             raygen debug-reads, closesthit gathers in Dilim 2)
-    VkDescriptorSetLayoutBinding bindings[41] = {};
+    VkDescriptorSetLayoutBinding bindings[44] = {};
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
     bindings[0].descriptorCount = 1;
@@ -607,9 +607,25 @@ bool VulkanDevice::ensureRTPipelineLayouts() {
         bindings[i].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR;
     }
 
+    // Bindings 41-43: Water V4 live FFT & body SSBO bridge (zero duplicate sim).
+    for (uint32_t i = 41; i <= 42; ++i) {
+        bindings[i].binding = i;
+        bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        bindings[i].descriptorCount = 1;
+        bindings[i].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR |
+                                 VK_SHADER_STAGE_MISS_BIT_KHR |
+                                 VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+    }
+    bindings[43].binding = 43;
+    bindings[43].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    bindings[43].descriptorCount = 1;
+    bindings[43].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR |
+                              VK_SHADER_STAGE_MISS_BIT_KHR |
+                              VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+
     VkDescriptorSetLayoutCreateInfo dslCI{};
     dslCI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dslCI.bindingCount =  41;
+    dslCI.bindingCount = 44;
     dslCI.pBindings = bindings;
     // A layout left from an attempt whose pipeline-layout step failed is kept:
     // bindRTDescriptors may already have allocated m_rtDescriptorSet from it.

@@ -64,7 +64,8 @@ namespace Layers {
 static constexpr JPH::ObjectLayer NON_MOVING = 0;
 static constexpr JPH::ObjectLayer MOVING = 1;
 static constexpr JPH::ObjectLayer SENSOR = 2;
-static constexpr JPH::ObjectLayer NUM_LAYERS = 3;
+static constexpr JPH::ObjectLayer SMALL_DEBRIS = 3;
+static constexpr JPH::ObjectLayer NUM_LAYERS = 4;
 }
 
 namespace BroadPhaseLayers {
@@ -98,6 +99,13 @@ public:
 class ObjectLayerPairFilterImpl final : public JPH::ObjectLayerPairFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
+        // Debris still participates in rigid contacts and sensors.
+        if (a == Layers::SMALL_DEBRIS) {
+            a = Layers::MOVING;
+        }
+        if (b == Layers::SMALL_DEBRIS) {
+            b = Layers::MOVING;
+        }
         if (a == Layers::NON_MOVING) return b == Layers::MOVING;
         if (a == Layers::SENSOR) return b == Layers::MOVING;
         if (b == Layers::SENSOR) return a == Layers::MOVING;
@@ -107,9 +115,14 @@ public:
 
 class IgnoreSensorObjectLayerFilter final : public JPH::ObjectLayerFilter {
 public:
+    explicit IgnoreSensorObjectLayerFilter(bool character = false) : character_(character) {}
+
     bool ShouldCollide(JPH::ObjectLayer layer) const override {
-        return layer != Layers::SENSOR;
+        return layer != Layers::SENSOR && (!character_ || layer != Layers::SMALL_DEBRIS);
     }
+
+private:
+    bool character_;
 };
 
 // ---- Contact capture listener --------------------------------------------
@@ -347,6 +360,7 @@ struct JoltWorld::Impl {
 
     std::unique_ptr<JPH::PhysicsSystem> physics_system;
     std::vector<JPH::BodyID> bodies;
+    std::unordered_set<JoltBodyHandle> suspended_agents;
 
     struct ConstraintEntry {
         JPH::Ref<JPH::TwoBodyConstraint> constraint;   // null => free slot
@@ -433,7 +447,7 @@ void JoltWorld::shutdown() {
 
 bool JoltWorld::isInitialized() const { return impl_->initialized; }
 
-JoltBodyHandle JoltWorld::createBody(const JoltBodyDesc& desc) {
+JoltBodyHandle JoltWorld::createBody(const JoltBodyDesc& desc, bool small_debris) {
     if (!impl_->initialized) return kInvalidBody;
 
     // Resolve the effective motion type up front: a Mesh shape needs it to decide
@@ -619,9 +633,10 @@ JoltBodyHandle JoltWorld::createBody(const JoltBodyDesc& desc) {
         ? JPH::EMotionType::Static
         : (is_dynamic ? JPH::EMotionType::Dynamic
                       : (is_kinematic ? JPH::EMotionType::Kinematic : JPH::EMotionType::Static));
+    const auto moving_layer = small_debris ? Layers::SMALL_DEBRIS : Layers::MOVING;
     const JPH::ObjectLayer layer = desc.is_sensor
         ? Layers::SENSOR
-        : ((!force_static && (is_dynamic || is_kinematic)) ? Layers::MOVING : Layers::NON_MOVING);
+        : ((!force_static && (is_dynamic || is_kinematic)) ? moving_layer : Layers::NON_MOVING);
 
     JPH::BodyCreationSettings settings(shape, pos, rot, motion, layer);
     settings.mIsSensor = desc.is_sensor;
@@ -1029,13 +1044,39 @@ void JoltWorld::solveSoftBodySelfCollisions(JoltBodyHandle handle, float vertex_
     }
 }
 
+void JoltWorld::syncSuspendedAgents(const std::vector<JoltBodyHandle>& handles) {
+    if (!impl_->initialized) {
+        return;
+    }
+    auto& suspended = impl_->suspended_agents;
+    auto& bi = impl_->physics_system->GetBodyInterface();
+    for (auto it = suspended.begin(); it != suspended.end();) {
+        if (std::find(handles.begin(), handles.end(), *it) != handles.end()) {
+            ++it;
+            continue;
+        }
+        bi.AddBody(toBodyID(*it), JPH::EActivation::DontActivate);
+        it = suspended.erase(it);
+    }
+    for (const auto handle : handles) {
+        if (handle != kInvalidBody && bi.IsAdded(toBodyID(handle))) {
+            impl_->contact_listener.forgetBody(handle);
+            bi.RemoveBody(toBodyID(handle));
+            suspended.insert(handle);
+        }
+    }
+}
+
 void JoltWorld::removeBody(JoltBodyHandle handle) {
     if (!impl_->initialized || handle == kInvalidBody) return;
     JPH::BodyID id = toBodyID(handle);
     impl_->removeConstraintsOfBody(handle);   // before the body dies (constraints hold raw Body*)
     impl_->contact_listener.forgetBody(handle);
     JPH::BodyInterface& bi = impl_->physics_system->GetBodyInterface();
-    bi.RemoveBody(id);
+    impl_->suspended_agents.erase(handle);
+    if (bi.IsAdded(id)) {
+        bi.RemoveBody(id);
+    }
     bi.DestroyBody(id);
     impl_->bodies.erase(std::remove(impl_->bodies.begin(), impl_->bodies.end(), id),
                         impl_->bodies.end());
@@ -1048,9 +1089,12 @@ void JoltWorld::clearBodies() {
     impl_->contact_listener.forgetAllSensorPairs();
     JPH::BodyInterface& bi = impl_->physics_system->GetBodyInterface();
     for (JPH::BodyID id : impl_->bodies) {
-        bi.RemoveBody(id);
+        if (bi.IsAdded(id)) {
+            bi.RemoveBody(id);
+        }
         bi.DestroyBody(id);
     }
+    impl_->suspended_agents.clear();
     impl_->bodies.clear();
     impl_->soft_settings.clear();  // release shared settings once no body references them
 }
@@ -1089,7 +1133,9 @@ void JoltWorld::setBodyTransform(JoltBodyHandle handle, const Matrix4x4& transfo
     JPH::Quat rot;
     decomposeToJolt(transform, pos, rot);
     JPH::BodyInterface& bi = impl_->physics_system->GetBodyInterface();
-    bi.SetPositionAndRotation(toBodyID(handle), pos, rot, JPH::EActivation::Activate);
+    const auto id = toBodyID(handle);
+    bi.SetPositionAndRotation(id, pos, rot, bi.IsAdded(id)
+        ? JPH::EActivation::Activate : JPH::EActivation::DontActivate);
 }
 
 void JoltWorld::moveKinematic(JoltBodyHandle handle, const Matrix4x4& transform, float dt) {
@@ -1425,8 +1471,27 @@ bool JoltWorld::raycast(const Vec3& origin, const Vec3& direction, float max_dis
     return raycastIgnoring(origin, direction, max_distance, kInvalidBody, out);
 }
 
+namespace {
+class QueryBodyFilter final : public JPH::BodyFilter {
+public:
+    QueryBodyFilter(JoltBodyHandle single, const std::vector<JoltBodyHandle>* more)
+        : single_(single), more_(more) {}
+
+    bool ShouldCollide(const JPH::BodyID& id) const override {
+        const auto handle = id.GetIndexAndSequenceNumber();
+        return handle != single_ &&
+               (!more_ || std::find(more_->begin(), more_->end(), handle) == more_->end());
+    }
+
+private:
+    JoltBodyHandle single_;
+    const std::vector<JoltBodyHandle>* more_;
+};
+} // namespace
+
 bool JoltWorld::raycastIgnoring(const Vec3& origin, const Vec3& direction, float max_distance,
-                                JoltBodyHandle ignore, RaycastHit& out) const {
+                                JoltBodyHandle ignore, RaycastHit& out, bool character_query,
+                                const std::vector<JoltBodyHandle>* extra_ignore) const {
     if (!impl_->initialized || !std::isfinite(max_distance) || max_distance <= 0.0f) {
         return false;
     }
@@ -1436,10 +1501,10 @@ bool JoltWorld::raycastIgnoring(const Vec3& origin, const Vec3& direction, float
     }
     const JPH::RRayCast ray(toJoltR(origin), toJolt(direction * (max_distance / length)));
     JPH::RayCastResult hit;
-    const IgnoreSensorObjectLayerFilter ignore_sensors;
+    const IgnoreSensorObjectLayerFilter ignore_sensors(character_query);
     if (!impl_->physics_system->GetNarrowPhaseQuery().CastRay(
             ray, hit, JPH::BroadPhaseLayerFilter(), ignore_sensors,
-            JPH::IgnoreSingleBodyFilter(JPH::BodyID(ignore)))) {
+            QueryBodyFilter(ignore, extra_ignore))) {
         return false;
     }
     out.body = hit.mBodyID.GetIndexAndSequenceNumber();
@@ -1532,16 +1597,6 @@ std::size_t JoltWorld::capsuleCastAll(const Vec3& center, float radius, float he
     if (!std::isfinite(length) || length <= 1.0e-6f) {
         return 0;
     }
-    class IgnoreBodies final : public JPH::BodyFilter {
-    public:
-        explicit IgnoreBodies(const std::vector<JoltBodyHandle>& ids) : ids_(ids) {}
-        bool ShouldCollide(const JPH::BodyID& id) const override {
-            return std::find(ids_.begin(), ids_.end(), id.GetIndexAndSequenceNumber()) ==
-                   ids_.end();
-        }
-    private:
-        const std::vector<JoltBodyHandle>& ids_;
-    };
     const float half_cylinder = (std::max)(0.0f, 0.5f * height - radius);
     JPH::ShapeRefC shape;
     if (half_cylinder < 1.0e-5f) {
@@ -1555,8 +1610,8 @@ std::size_t JoltWorld::capsuleCastAll(const Vec3& center, float radius, float he
         toJolt(direction * (max_distance / length)));
     JPH::ShapeCastSettings settings;
     JPH::AllHitCollisionCollector<JPH::CastShapeCollector> collector;
-    const IgnoreSensorObjectLayerFilter ignore_sensors;
-    const IgnoreBodies body_filter(ignore);
+    const IgnoreSensorObjectLayerFilter ignore_sensors(true);
+    const QueryBodyFilter body_filter(kInvalidBody, &ignore);
     impl_->physics_system->GetNarrowPhaseQuery().CastShape(
         cast, settings, toJoltR(center), collector, JPH::BroadPhaseLayerFilter(),
         ignore_sensors, body_filter);
@@ -1803,7 +1858,7 @@ bool JoltWorld::stepCharacter(JoltCharacterHandle handle, float dt, const JoltCh
             ch->SetListener(&rest_contacts);
         }
     }
-    const IgnoreSensorObjectLayerFilter ignore_sensors;
+    const IgnoreSensorObjectLayerFilter ignore_sensors(true);
     ch->ExtendedUpdate(dt, gravity, update_settings, JPH::BroadPhaseLayerFilter(),
                        ignore_sensors, JPH::BodyFilter(), JPH::ShapeFilter(),
                        *impl_->temp_allocator);
@@ -1836,7 +1891,7 @@ bool JoltWorld::setCharacterCapsule(JoltCharacterHandle handle, float radius, fl
     // FLT_MAX skips the overlap test; otherwise accept only the usual contact slop.
     const float max_penetration = must_fit
         ? 1.5f * impl_->physics_system->GetPhysicsSettings().mPenetrationSlop : FLT_MAX;
-    const IgnoreSensorObjectLayerFilter ignore_sensors;
+    const IgnoreSensorObjectLayerFilter ignore_sensors(true);
     return ch->SetShape(capsule, max_penetration, JPH::BroadPhaseLayerFilter(), ignore_sensors,
                         JPH::BodyFilter(), JPH::ShapeFilter(), *impl_->temp_allocator);
 }
@@ -1846,7 +1901,7 @@ bool JoltWorld::setCharacterFeet(JoltCharacterHandle handle, const Vec3& feet) {
     if (!ch || !std::isfinite(feet.length_squared())) return false;
     ch->SetPosition(toJoltR(feet));
     ch->SetLinearVelocity(JPH::Vec3::sZero());
-    const IgnoreSensorObjectLayerFilter ignore_sensors;
+    const IgnoreSensorObjectLayerFilter ignore_sensors(true);
     ch->RefreshContacts(JPH::BroadPhaseLayerFilter(), ignore_sensors, JPH::BodyFilter(),
                         JPH::ShapeFilter(), *impl_->temp_allocator);
     return true;

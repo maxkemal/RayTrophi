@@ -1,5 +1,10 @@
 #include "Backend/VulkanBackend.h"
 #include "PerfProfile.h"
+#include "RayFusionShadowBuild.h"
+#include "RayFusionUpload.h"
+#include "RayFusionPlacementDelta.h"
+#include "RayFusionPlacementRoster.h"
+#include "RayFusionShadowGeometry.h"
 #include "globals.h"
 #include "Viewport/RayFusionSphereAS.h"
 #include "Viewport/RayFusionSphereImpostor.h"
@@ -34,7 +39,8 @@ uint32_t VulkanDevice::createTriangleBLAS_Device(const BufferHandle& vertices,
                                                  const BufferHandle& indices,
                                                  uint32_t indexCount,
                                                  uint64_t* outAsBytes,
-                                                 bool allowUpdate) {
+                                                 bool allowUpdate,
+                                                 uint64_t buildBudget) {
     if (outAsBytes) *outAsBytes = 0;
     if (!hasHardwareRT() || !fpCreateAccelerationStructureKHR) return UINT32_MAX;
     if (!vertices.buffer || vertices.deviceAddress == 0 || vertexCount < 3) return UINT32_MAX;
@@ -88,6 +94,14 @@ uint32_t VulkanDevice::createTriangleBLAS_Device(const BufferHandle& vertices,
     fpGetAccelerationStructureBuildSizesKHR(m_device,
         VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &buildInfo, &primitiveCount, &sizeInfo);
 
+    const uint64_t alignment = m_capabilities.minScratchAlignment > 0
+        ? m_capabilities.minScratchAlignment : 128;
+    const auto scratchBytes = (sizeInfo.buildScratchSize + alignment - 1) & ~(alignment - 1);
+    // Private builds reserve room for both sides of a possible compaction.
+    if (scratchBytes > buildBudget ||
+        sizeInfo.accelerationStructureSize > (buildBudget - scratchBytes) / (wantCompaction ? 2 : 1)) {
+        return UINT32_MAX;
+    }
     AccelStructHandle blas{};
     BufferCreateInfo asBufInfo;
     asBufInfo.size = sizeInfo.accelerationStructureSize;
@@ -108,10 +122,8 @@ uint32_t VulkanDevice::createTriangleBLAS_Device(const BufferHandle& vertices,
         return UINT32_MAX;
     }
 
-    const uint64_t alignment = m_capabilities.minScratchAlignment > 0
-        ? m_capabilities.minScratchAlignment : 128;
     BufferCreateInfo scratchCI;
-    scratchCI.size = (sizeInfo.buildScratchSize + alignment - 1) & ~(alignment - 1);
+    scratchCI.size = scratchBytes;
     scratchCI.usage = BufferUsage::STORAGE;
     scratchCI.location = MemoryLocation::GPU_ONLY;
     scratchCI.category = VramCategory::Scratch;
@@ -135,6 +147,13 @@ uint32_t VulkanDevice::createTriangleBLAS_Device(const BufferHandle& vertices,
         destroyBuffer(blas.buffer);
         return UINT32_MAX;
     }
+    VkMemoryBarrier uploaded{};
+    uploaded.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+    uploaded.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    uploaded.dstAccessMask = VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                         0, 1, &uploaded, 0, nullptr, 0, nullptr);
     fpCmdBuildAccelerationStructuresKHR(cmd, 1, &buildInfo, &pRange);
     VkMemoryBarrier buildBarrier{};
     buildBarrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
@@ -144,7 +163,15 @@ uint32_t VulkanDevice::createTriangleBLAS_Device(const BufferHandle& vertices,
                          VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                          0, 1, &buildBarrier, 0, nullptr, 0, nullptr);
     const bool queued = wantCompaction && recordBlasCompactionQuery(cmd, blas.accel);
-    endSingleTimeCommands(cmd);
+    if (!endSingleTimeCommands(cmd)) {
+        if (queued) {
+            m_pendingCompactions.pop_back();
+        }
+        destroyBuffer(scratch);
+        fpDestroyAccelerationStructureKHR(m_device, blas.accel, nullptr);
+        destroyBuffer(blas.buffer);
+        return UINT32_MAX;
+    }
     // The build is complete (endSingleTimeCommands waits), so the scratch is
     // free again. Static geometry is not refit, so keeping it would be a
     // permanent allocation for work that never happens twice. An UPDATABLE
@@ -376,19 +403,11 @@ uint64_t acousticCompatibleGeometrySignature(const Meshes& meshes,
     return signature;
 }
 
-template <typename Instances>
-uint64_t acousticCompatiblePlacementSignature(const Instances& instances,
-    bool environmentOnly = false) {
-    uint64_t signature = 1469598103934665603ull;
-    for (const auto& instance : instances) {
-        if (instance.rayFusionExcluded || (environmentOnly && instance.simPoolSlot)) {
-            continue;
-        }
-        signature = hashMix(signature, instance.meshKey.data(), instance.meshKey.size());
-        signature = hashMix(signature, &instance.transform, sizeof(instance.transform));
-        signature = hashMix(signature, uint64_t(instance.mask));
-    }
-    return signature;
+template<class Placement>
+uint64_t mixPlacement(uint64_t signature, const Placement& instance) {
+    signature = hashMix(signature, instance.meshKey.data(), instance.meshKey.size());
+    signature = hashMix(signature, &instance.transform, sizeof(instance.transform));
+    return hashMix(signature, uint64_t(instance.mask));
 }
 
 bool finiteBox(const AABB& box) {
@@ -486,6 +505,12 @@ void setSkinnedAsPolicy(const SkinnedAsPolicy& policy) {
 
 class RayFusionSceneASResources {
 public:
+    ShadowGeometry shadow;
+    RayFusionPlacementDelta delta;
+    RayFusionPlacementRoster alternate;
+    uint64_t tlasSerial = 0;
+    uint32_t tlasCount = 0;
+    bool placementPending = false;
     std::vector<uint32_t> blasIndices;
     std::unordered_map<std::string, uint32_t> meshToBlas;
     std::vector<std::string> hitMeshKeys; // exact TLAS customIndex order
@@ -553,8 +578,14 @@ public:
     uint64_t tlasOnlyRefreshes = 0;
     // How each TLAS (re)build went out (rebuildRayFusionTLAS): recorded =
     // in place, async, no host wait; sync = drained + synchronous (first build,
-    // instance count change, or a refused recording). A sync count that tracks
+    // capacity growth, or a refused recording). A sync count that tracks
     // placement changes means the no-wait path is not being taken.
+    // Reuse the mesh prefix only. Recreate hair and procedural tails every frame.
+    VulkanRT::TLASCreateInfo placementInputs;
+    uint32_t recordedCapacity = 0;
+    uint64_t baseGeometry = 0;
+    uint64_t basePlacement = 0;
+    bool hasSimulationPool = false;
     uint64_t tlasRecordedRefreshes = 0;
     uint64_t tlasSyncRebuilds = 0;
     uint32_t instancesHidden = 0;
@@ -575,6 +606,14 @@ public:
 
 const SkinnedAsScheduler* rayFusionSkinnedAsScheduler(const RayFusionSceneASResources* state) {
     return state ? &state->skinScheduler : nullptr;
+}
+
+const ShadowGeometry* shadowGeometry(const RayFusionSceneASResources* scene,
+                                     uint64_t serial, uint32_t count) {
+    if (!scene || !scene->ready || scene->tlasSerial != serial || scene->tlasCount != count) {
+        return nullptr;
+    }
+    return &scene->shadow;
 }
 
 bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
@@ -626,19 +665,19 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
         state->inactiveReason = "raster geometry not built yet";
         return false;
     }
-    // Signatures are recomputed every frame on purpose. A gate that is cheaper
-    // than the thing it guards is worth nothing if it can miss a change; the
-    // cost of computing it is reported so it can be judged, not assumed.
+    // Re-read dynamic rows and current geometry every frame. Only stationary
+    // scatter spans with unchanged writer revisions may reuse their digest.
     const auto signatureStart = std::chrono::steady_clock::now();
     std::unordered_set<std::string> rayFusionMeshKeys;
     rayFusionMeshKeys.reserve(m_rasterMeshes.size());
-    for (const auto& instance : m_rasterInstances) {
-        if (instance.rayFusionExcluded) continue;
-        rayFusionMeshKeys.insert(instance.meshKey);
-    }
-    const auto geometrySignature = acousticCompatibleGeometrySignature(
-        m_rasterMeshes, rayFusionMeshKeys);
-    uint64_t instanceSignature = acousticCompatiblePlacementSignature(m_rasterInstances);
+    state->delta.begin(*state, m_hairVkInstances.empty() &&
+        !(m_rayFusionSphereAS && m_rayFusionSphereAS->hasActiveSpheres()));
+    state->delta.scan(*state, m_rasterInstances, rayFusionMeshKeys,
+        [](uint64_t seed, const auto& ri) { return mixPlacement(seed, ri); });
+    auto geometrySignature = acousticCompatibleGeometrySignature(m_rasterMeshes, rayFusionMeshKeys);
+    state->baseGeometry = geometrySignature;
+    // Shadow cuts have independent lifetimes and never invalidate the shared AS.
+    uint64_t instanceSignature = state->basePlacement;
     if (m_rayFusionSphereAS && m_rayFusionSphereAS->hasActiveSpheres()) {
         instanceSignature ^= m_rayFusionSphereAS->version() * 1099511628211ull;
         instanceSignature ^= static_cast<uint64_t>(m_rayFusionSphereAS->sphereCount()) << 32;
@@ -647,25 +686,37 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
     state->lastSignatureMs = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - signatureStart).count();
 
-    if (state->ready && state->geometrySignature == geometrySignature) {
+    if (state->ready && state->geometrySignature == geometrySignature &&
+        state->tlasSerial == m_device->motionInstanceSerial() &&
+        state->tlasCount == m_device->tlasInstanceCount() && m_device->m_motionLastSource == 0) {
+        state->shadow.service(*m_device, m_rasterMeshes, m_cachedGpuMaterials,
+                              rayFusionMeshKeys, m_meshletMegaBuffer.get(),
+                              [&] { drainInteractiveViewportInFlight(); });
         // Deformation first: it is independent of placement, and a mesh can
         // very easily skin without its node transform moving at all (a
         // character animated purely by bones is exactly that case). Handling it
         // only inside the instance-signature branch would mean the commonest
         // skinned scene never refits.
+        state->placementPending = state->instanceSignature != instanceSignature ||
+                                  state->delta.rosterChanged();
         refreshRayFusionSkinnedBLAS();
+        state->placementPending = false;
         // It can give up: a failed top-level refresh leaves a current bottom
         // level under a stale top level, and it clears `ready` to say so. Not
         // re-reading that here would return true on exactly the structure it
         // just declared untraceable.
         if (!state->ready) return false;
-        if (state->instanceSignature == instanceSignature) {
+        if (state->instanceSignature == instanceSignature && !state->delta.rosterChanged()) {
             return true; // camera motion changes neither, and must not rebuild
         }
         // Only placements moved: the BLASes are still correct, so rebuild the
         // TLAS alone. Tearing down every BLAS because an object slid sideways
         // would turn a cheap refresh into the most expensive path there is.
-        const bool built = rebuildRayFusionTLAS();
+        const bool patched = state->delta.submit(*m_device, *state, m_rasterInstances);
+        if (patched) {
+            state->acousticPlacementSignature = state->delta.environmentSignature;
+        }
+        const bool built = patched || rebuildRayFusionTLAS();
         // Accept the signature either way. If every instance is now hidden there
         // is genuinely nothing to trace, and retrying that same conclusion on
         // every frame would burn the loop without ever changing the answer.
@@ -726,6 +777,15 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
     // placement-only refresh could reference a BLAS that no longer exists.
     // blas_count is therefore a RESIDENCY number, and does not fall on delete.
     state->meshToBlas.clear();
+    state->recordedCapacity = 0;
+    state->placementInputs.instances.clear();
+    state->alternate = {};
+    // The shared scene can rebuild because of an unrelated mesh. Its
+    // drained readers no longer hold any private shadow generation.
+    state->shadow.pending.clear();
+    state->shadow.groupDemand.clear();
+    state->shadow.service(*m_device, m_rasterMeshes, m_cachedGpuMaterials,
+                          rayFusionMeshKeys, m_meshletMegaBuffer.get(), [] {});
     state->skinnedBlasIndices.clear();
     state->skinnedMeshKeys.clear();
     auto& meshToBlas = state->meshToBlas;
@@ -917,10 +977,15 @@ void VulkanBackendAdapter::noteSkinnedPose(const std::vector<Matrix4x4>& boneMat
 bool VulkanBackendAdapter::rayFusionSkinnedRefitsPending() const {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
     const auto state = m_rayFusionSceneAS;
-    return m_presentationTier != RenderPresentationTier::Automatic &&
-           allowsPresentationRayFusionAS() && m_rtShadowAllowed &&
-           m_viewportMode == ViewportMode::MaterialPreview &&
-           state && state->ready && state->skinGeneration != m_rasterSkinGeneration;
+    if (m_presentationTier == RenderPresentationTier::Automatic ||
+        !allowsPresentationRayFusionAS() || m_viewportMode != ViewportMode::MaterialPreview ||
+        !state || !state->ready || state->skinGeneration == m_rasterSkinGeneration) {
+        return false;
+    }
+    RtShadowCoverage coverage{};
+    std::string reason;
+    return m_screenGiSettings.enabled || m_reflectionSettings.enabled ||
+           rtShadowCoveredLight(coverage, reason);
 }
 
 // Brings the skinned BLASes up to the pose the skinning compute just wrote.
@@ -1089,6 +1154,11 @@ void VulkanBackendAdapter::refreshRayFusionSkinnedBLAS() {
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
                          VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                          0, 1, &after, 0, nullptr, 0, nullptr);
+    // If placements changed the caller immediately publishes the new array.
+    // Otherwise rebuild bounds directly in this submission, with no host upload.
+    const auto blasDone = std::chrono::steady_clock::now();
+    const bool boundsRecorded = refitted > 0 && !state->placementPending &&
+        ShadowBuild::refreshBounds(*m_device, cmd, state->tlasCount, state->tlasSerial);
     if (!m_device->endSingleTimeCommandsAsync(cmd)) {
         state->skinRefitFailures += refitted;
         state->ready = false;
@@ -1096,7 +1166,9 @@ void VulkanBackendAdapter::refreshRayFusionSkinnedBLAS() {
         return;
     }
     state->skinRefits += refitted;
-    const auto blasDone = std::chrono::steady_clock::now();
+    if (boundsRecorded) {
+        ++state->tlasRecordedRefreshes;
+    }
     // *** The TLAS is NOT independent of a BLAS refit. Each TLAS instance
     //   carries the world AABB of the BLAS as it stood when the TLAS was built,
     //   and traversal rejects a ray on that box before it ever reaches the
@@ -1105,7 +1177,8 @@ void VulkanBackendAdapter::refreshRayFusionSkinnedBLAS() {
     //   that left the box does, which reads as a shadow with a bite out of it
     //   rather than as a missing feature. Refreshing the top level is what
     //   makes the refit above visible to a ray at all.
-    if (refitted > 0 && !rebuildRayFusionTLAS()) {
+    if (refitted > 0 && !boundsRecorded && !state->placementPending &&
+        !rebuildRayFusionTLAS()) {
         // The bottom level is now current but the top level is not, and there
         // is no honest way to trace that. Fall back to a full rebuild next
         // frame rather than serving a half-updated structure.
@@ -1136,83 +1209,115 @@ bool VulkanBackendAdapter::rebuildRayFusionTLAS() {
     auto state = m_rayFusionSceneAS;
     if (!state || !m_device) return false;
 
-    VulkanRT::TLASCreateInfo tlasInfo;
-    tlasInfo.allowUpdate = false;
-    state->hitMeshKeys.clear();
-    state->acousticNodeNames.clear();
-    state->acousticSimulationVisuals.clear();
-    state->hitTransforms.clear();
-    for (auto& traced : state->skinnedSlotInstances) traced.clear();
-    state->instancesSkipped = 0;
-    state->instancesHidden = 0;
-    state->worldBoundsValid = false;
-    for (int axis = 0; axis < 3; ++axis) {
-        state->worldMin[axis] = std::numeric_limits<float>::max();
-        state->worldMax[axis] = -std::numeric_limits<float>::max();
-    }
-    for (const auto& instance : m_rasterInstances) {
-        if (instance.rayFusionExcluded) continue;
-        // *** scene.delete does NOT erase anything: it sets mask = 0 and leaves
-        //   the mesh and the instance resident so undo is instant. The raster
-        //   draw loop skips mask == 0, and the traced scene MUST make the same
-        //   cut -- an object the user deleted may not keep blocking light. A
-        //   masked-out TLAS slot would be equivalent for tracing, but it makes
-        //   instance_count report a scene that is not the one being traced, and
-        //   this repo's most expensive bug class is an instrument that lies.
-        auto it = state->meshToBlas.find(instance.meshKey);
-        if (it == state->meshToBlas.end()) continue; // proxy or skipped mesh
-        if (instance.mask == 0) {
-            // Counted only for instances that would OTHERWISE be traced, so the
-            // number answers "what did visibility remove", not "what is absent".
-            // An empty splat-pool slot is absent, not removed.
-            if (!instance.simPoolSlot) ++state->instancesHidden;
-            continue;
+    RTPERF_FRAME_SCOPE("rayfusion.tlas.placements");
+    auto& tlasInfo = state->placementInputs;
+    const bool simple = m_hairVkInstances.empty() &&
+        !(m_rayFusionSphereAS && m_rayFusionSphereAS->hasActiveSpheres());
+    if (!state->alternate.rotate(*state, m_rasterInstances, simple)) {
+        auto& inputs = tlasInfo.instances;
+        inputs.resize((std::min)(inputs.size(), size_t(state->instanceCount)));
+        inputs.reserve(m_rasterInstances.size() + m_hairVkInstances.size() + 1);
+        uint32_t written = 0;
+        auto lastBlas = state->meshToBlas.end();
+        const std::string* lastMesh = nullptr;
+        state->delta.fixed = {};
+        state->delta.refits = 0;
+        state->delta.staticSlots.clear();
+        state->delta.sameMesh.clear();
+        state->shadow.rasterSlots.clear();
+        state->shadow.byRasterSlot.assign(m_rasterInstances.size(), UINT32_MAX);
+        state->acousticSimulationVisuals.clear();
+        state->hitTransforms.clear();
+        for (auto& traced : state->skinnedSlotInstances) traced.clear();
+        state->instancesSkipped = 0;
+        state->instancesHidden = 0;
+        state->worldBoundsValid = false;
+        for (int axis = 0; axis < 3; ++axis) {
+            state->worldMin[axis] = std::numeric_limits<float>::max();
+            state->worldMax[axis] = -std::numeric_limits<float>::max();
         }
-        if (tlasInfo.instances.size() >= kMaxSceneASInstances) {
-            ++state->instancesSkipped;
-            continue;
-        }
-        VulkanRT::TLASInstance entry;
-        entry.blasIndex = it->second;
-        entry.transform = instance.transform;
-        entry.mask = instance.mask;
-        entry.customIndex = static_cast<uint32_t>(tlasInfo.instances.size());
-        tlasInfo.instances.push_back(entry);
-        if (!state->skinnedSlotByBlasOffset.empty() && !state->blasIndices.empty() &&
-            it->second >= state->blasIndices.front()) {
-            const size_t offset = size_t(it->second - state->blasIndices.front());
-            if (offset < state->skinnedSlotByBlasOffset.size()) {
-                const uint32_t slot = state->skinnedSlotByBlasOffset[offset];
-                if (slot < state->skinnedSlotInstances.size()) {
-                    state->skinnedSlotInstances[slot].push_back(
-                        static_cast<uint32_t>(&instance - m_rasterInstances.data()));
+        for (const auto& instance : m_rasterInstances) {
+            if (instance.rayFusionExcluded) continue;
+            // *** scene.delete does NOT erase anything: it sets mask = 0 and leaves
+            //   the mesh and the instance resident so undo is instant. The raster
+            //   draw loop skips mask == 0, and the traced scene MUST make the same
+            //   cut -- an object the user deleted may not keep blocking light. A
+            //   masked-out TLAS slot would be equivalent for tracing, but it makes
+            //   instance_count report a scene that is not the one being traced, and
+            //   this repo's most expensive bug class is an instrument that lies.
+            if (!lastMesh || *lastMesh != instance.meshKey) {
+                lastBlas = state->meshToBlas.find(instance.meshKey);
+                lastMesh = &instance.meshKey;
+            }
+            const auto it = lastBlas;
+            if (it == state->meshToBlas.end()) continue; // proxy or skipped mesh
+            if (instance.mask == 0) {
+                // Counted only for instances that would OTHERWISE be traced, so the
+                // number answers "what did visibility remove", not "what is absent".
+                // An empty splat-pool slot is absent, not removed.
+                if (!instance.simPoolSlot) ++state->instancesHidden;
+                continue;
+            }
+            if (written >= kMaxSceneASInstances) {
+                ++state->instancesSkipped;
+                continue;
+            }
+            if (written == inputs.size()) {
+                inputs.emplace_back();
+            }
+            auto& entry = inputs[written];
+            entry.blasIndex = it->second;
+            entry.transform = instance.transform;
+            entry.mask = instance.mask;
+            entry.customIndex = written++;
+            if (!state->skinnedSlotByBlasOffset.empty() && !state->blasIndices.empty() &&
+                it->second >= state->blasIndices.front()) {
+                const size_t offset = size_t(it->second - state->blasIndices.front());
+                if (offset < state->skinnedSlotByBlasOffset.size()) {
+                    const uint32_t slot = state->skinnedSlotByBlasOffset[offset];
+                    if (slot < state->skinnedSlotInstances.size()) {
+                        state->skinnedSlotInstances[slot].push_back(
+                            static_cast<uint32_t>(&instance - m_rasterInstances.data()));
+                    }
                 }
             }
+            RayFusionUpload::put(state->hitMeshKeys, entry.customIndex, instance.meshKey);
+            state->shadow.rasterSlots.push_back(
+                static_cast<uint32_t>(&instance - m_rasterInstances.data()));
+            state->shadow.byRasterSlot[state->shadow.rasterSlots.back()] = entry.customIndex;
+            RayFusionUpload::put(state->acousticNodeNames, entry.customIndex, instance.nodeName);
+            state->acousticSimulationVisuals.push_back(instance.simPoolSlot);
+            state->hitTransforms.push_back(instance.transform);
+            state->delta.sameMesh.push_back(entry.customIndex > 0 &&
+                state->hitMeshKeys[entry.customIndex - 1] == instance.meshKey);
+            state->delta.staticSlots.push_back(instance.scatterGroupId >= 0 && !instance.simPoolSlot);
+            if (state->delta.staticSlots.back()) {
+                state->delta.fixed.include(instance.worldBBox);
+            }
+            // `worldBBox` zaten instance kurulurken hesaplanmis; burada yalnizca
+            // indirgeniyor. Sonsuz/NaN bir kutu TEK BASINA butun sahneyi yutar ve
+            // izgarayi olcusuz yapar, o yuzden eleniyor -- sessizce kabul etmek
+            // "izgara neden 10^7 metre" sorusunu birakirdi.
+            const Vec3 lo = instance.worldBBox.min;
+            const Vec3 hi = instance.worldBBox.max;
+            const float mn[3]{lo.x, lo.y, lo.z};
+            const float mx[3]{hi.x, hi.y, hi.z};
+            bool finite = true;
+            for (int axis = 0; axis < 3; ++axis)
+                if (!std::isfinite(mn[axis]) || !std::isfinite(mx[axis]) || mx[axis] < mn[axis])
+                    finite = false;
+            if (!finite) continue;
+            for (int axis = 0; axis < 3; ++axis) {
+                state->worldMin[axis] = (std::min)(state->worldMin[axis], mn[axis]);
+                state->worldMax[axis] = (std::max)(state->worldMax[axis], mx[axis]);
+            }
+            state->worldBoundsValid = true;
         }
-        state->hitMeshKeys.push_back(instance.meshKey);
-        state->acousticNodeNames.push_back(instance.nodeName);
-        state->acousticSimulationVisuals.push_back(instance.simPoolSlot);
-        state->hitTransforms.push_back(instance.transform);
-        // `worldBBox` zaten instance kurulurken hesaplanmis; burada yalnizca
-        // indirgeniyor. Sonsuz/NaN bir kutu TEK BASINA butun sahneyi yutar ve
-        // izgarayi olcusuz yapar, o yuzden eleniyor -- sessizce kabul etmek
-        // "izgara neden 10^7 metre" sorusunu birakirdi.
-        const Vec3 lo = instance.worldBBox.min;
-        const Vec3 hi = instance.worldBBox.max;
-        const float mn[3]{lo.x, lo.y, lo.z};
-        const float mx[3]{hi.x, hi.y, hi.z};
-        bool finite = true;
-        for (int axis = 0; axis < 3; ++axis)
-            if (!std::isfinite(mn[axis]) || !std::isfinite(mx[axis]) || mx[axis] < mn[axis])
-                finite = false;
-        if (!finite) continue;
-        for (int axis = 0; axis < 3; ++axis) {
-            state->worldMin[axis] = (std::min)(state->worldMin[axis], mn[axis]);
-            state->worldMax[axis] = (std::max)(state->worldMax[axis], mx[axis]);
-        }
-        state->worldBoundsValid = true;
+        inputs.resize(written);
+        state->instanceCount = written;
+        state->hitMeshKeys.resize(state->instanceCount);
+        state->acousticNodeNames.resize(state->instanceCount);
     }
-    state->instanceCount = static_cast<uint32_t>(tlasInfo.instances.size());
 
     // ── Hair AABB BLAS instances ────────────────────────────────────
     // Hair BLAS’ları RayFusion TLAS’ına opak occluder olarak eklenir.
@@ -1251,18 +1356,22 @@ bool VulkanBackendAdapter::rebuildRayFusionTLAS() {
     //   to drain every in-flight frame, destroy the TLAS and build a new one
     //   with a synchronous submit: the Player's longest frame was that drain,
     //   4-5 ms idle and 12-17 ms while a pop's simulation filled the queue.
-    //   Same instance count: rebuild the SAME object in place, recorded into an
+    //   Within allocated capacity, rebuild the same object in place using an
     //   async one-shot on the viewport's single queue (createTLAS recorded mode
     //   orders it after in-flight traces and before later frames with barriers
     //   and writes the instance array inside the command buffer). Anything
-    //   else - first build, count change, refused recording - is the old
+    //   else - first build, capacity growth, refused recording - is the old
     //   drained synchronous path, which also re-arms ALLOW_UPDATE.
     tlasInfo.allowUpdate = true;
     const uint32_t wanted = static_cast<uint32_t>(tlasInfo.instances.size());
     // perf.list: "rayfusion.tlas.recorded_refresh" vs "rayfusion.tlas.sync_rebuild"
     // (count = how often, total_ms = host cost; the sync one includes its drain).
     bool recordedRefresh = false;
-    if (m_device->canUpdateTLAS(wanted)) {
+    // BUILD (never UPDATE) permits a different primitive count within
+    // the last synchronous allocation. Only reuse our own live CPU mirror.
+    if (wanted <= state->recordedCapacity && wanted <= 65536 &&
+        state->tlasSerial == m_device->motionInstanceSerial() &&
+        m_device->m_motionLastSource == 0 && m_device->canUpdateTLAS(state->tlasCount)) {
         RTPERF_FRAME_SCOPE("rayfusion.tlas.recorded_refresh");
         if (VkCommandBuffer cmd = m_device->beginSingleTimeCommands()) {
             m_device->createTLAS(tlasInfo, cmd);
@@ -1278,23 +1387,29 @@ bool VulkanBackendAdapter::rebuildRayFusionTLAS() {
         // drain the BLAS teardown needs applies (it waits async one-shots too).
         drainInteractiveViewportInFlight();
         m_device->createTLAS(tlasInfo, VK_NULL_HANDLE);
+        state->recordedCapacity = m_device->canUpdateTLAS(wanted) ? wanted : 0;
         ++state->tlasSyncRebuilds;
     }
-    if (m_device->getTLASHandle() == VK_NULL_HANDLE) {
-        state->inactiveReason = "TLAS creation did not produce a handle";
+    if (m_device->getTLASHandle() == VK_NULL_HANDLE ||
+        m_device->tlasInstanceCount() != wanted) {
+        state->inactiveReason = "TLAS handle or built instance count is invalid";
         return false;
     }
 
-    std::unordered_set<std::string> environmentKeys;
-    for (const auto& instance : m_rasterInstances) {
-        if (!instance.rayFusionExcluded && !instance.simPoolSlot) {
-            environmentKeys.insert(instance.meshKey);
-        }
+    state->tlasSerial = m_device->motionInstanceSerial();
+    state->tlasCount = wanted;
+    state->delta.acceptRoster();
+    // The base signatures precede LOD and procedural additions. Without
+    // pool slots their inputs are identical to the audio environment.
+    state->acousticGeometrySignature = state->baseGeometry;
+    state->acousticPlacementSignature = state->basePlacement;
+    if (state->hasSimulationPool) {
+        std::unordered_set<std::string> environmentKeys;
+        state->delta.scatter.collectEnvironmentKeys(m_rasterInstances, environmentKeys);
+        state->acousticGeometrySignature =
+            acousticCompatibleGeometrySignature(m_rasterMeshes, environmentKeys);
+        state->acousticPlacementSignature = state->delta.environmentSignature;
     }
-    state->acousticGeometrySignature =
-        acousticCompatibleGeometrySignature(m_rasterMeshes, environmentKeys);
-    state->acousticPlacementSignature =
-        acousticCompatiblePlacementSignature(m_rasterInstances, true);
 
     return true;
 }
@@ -1316,7 +1431,8 @@ bool VulkanBackendAdapter::rayFusionAcousticGeometry(audio::AcousticGpuGeometry&
             keys.insert(instance.meshKey);
         }
     }
-    if (acousticCompatiblePlacementSignature(m_rasterInstances, true) !=
+    if (RayFusionScatterRuns::environment(m_rasterInstances,
+            [](uint64_t seed, const auto& ri) { return mixPlacement(seed, ri); }) !=
             state->acousticPlacementSignature ||
         acousticCompatibleGeometrySignature(m_rasterMeshes, keys) !=
             state->acousticGeometrySignature) {
@@ -1375,6 +1491,7 @@ bool VulkanBackendAdapter::rayFusionAcousticGeometry(audio::AcousticGpuGeometry&
 bool VulkanBackendAdapter::getRayFusionHitInstances(
     std::vector<RayFusion::HitInstance>& out) const {
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
+    RTPERF_FRAME_SCOPE("rayfusion.tlas.resolve_hits");
     out.clear();
     const auto state = m_rayFusionSceneAS;
     if (!state || !state->ready) return false;
@@ -1391,7 +1508,14 @@ bool VulkanBackendAdapter::getRayFusionHitInstances(
     std::vector<RayFusion::HitInstance> unique;
     unique.reserve(64u);
     out.reserve(state->hitMeshKeys.size());
+    // The run boundaries were recorded when assigning customIndex. Resolve
+    // addresses afresh for each mesh, even when placement order is unchanged.
+    const auto& runs = state->delta.sameMesh;
     for (const auto& key : state->hitMeshKeys) {
+        if (!out.empty() && out.size() < runs.size() && runs[out.size()]) {
+            out.push_back(out.back());
+            continue;
+        }
         const auto cached = resolved.find(key);
         if (cached != resolved.end()) {
             out.push_back(unique[cached->second]);
@@ -1663,9 +1787,20 @@ bool VulkanBackendAdapter::getRayFusionSceneASStatus(RayFusionSceneASStatus& out
     out.instances_skipped = state->instancesSkipped;
     out.instances_hidden = state->instancesHidden;
     out.blas_indexed = state->blasIndexed;
+    for (const auto& pair : state->shadow.groups) {
+        const auto count = uint32_t(pair.second.parts.size());
+        out.blas_count += count;
+        out.blas_indexed += count;
+    }
+    for (const auto& pair : state->shadow.resident) {
+        if (pair.second.blas.deviceAddress) {
+            ++out.blas_count;
+            ++out.blas_indexed;
+        }
+    }
     out.blas_flat = state->blasFlat;
     out.meshes_skipped = state->meshesSkipped;
-    out.as_bytes = state->asBytes;
+    out.as_bytes = state->asBytes + state->shadow.bytes;
     out.last_build_ms = state->lastBuildMs;
     out.builds = state->builds;
     out.built_geometry_generation = state->builtGeometryGeneration;
@@ -1701,6 +1836,7 @@ void VulkanBackendAdapter::destroyRayFusionSceneAS() {
     if (m_rayFusionSphereAS) {
         m_rayFusionSphereAS->destroy(*m_device);
     }
+    state->shadow.clear(*m_device);
     if (!state->blasIndices.empty()) {
         m_device->destroyOwnedBLASRange(state->blasIndices.front(),
                                         static_cast<uint32_t>(state->blasIndices.size()));
@@ -1818,20 +1954,13 @@ void VulkanBackendAdapter::yieldRayFusionSceneAS() {
     m_rayFusionSceneASYielded = true;
     if (!m_rayFusionSceneAS) return;
     uint64_t released = 0;
-    if (const auto state = m_rayFusionSceneAS) released = state->asBytes;
+    if (const auto state = m_rayFusionSceneAS) released = state->asBytes + state->shadow.bytes;
     // The caller drained this backend; the AS must not be referenced by an
     // in-flight shadow/probe submit when its memory goes.
     destroyRayFusionSceneAS();
     ++m_rayFusionSceneASYields;
     SCENE_LOG_INFO("[RayFusion] scene AS yielded to the render backend: " +
                    std::to_string(released / (1024ull * 1024ull)) + " MB released");
-}
-
-void VulkanBackendAdapter::reclaimRayFusionSceneAS() {
-    std::lock_guard<std::recursive_mutex> lock(m_mutex);
-    // Only lifts the gate; the next ensureRayFusionSceneAS rebuilds lazily
-    // from the (still resident) raster geometry.
-    m_rayFusionSceneASYielded = false;
 }
 
 bool VulkanBackendAdapter::isRayFusionSceneASYielded() const {
