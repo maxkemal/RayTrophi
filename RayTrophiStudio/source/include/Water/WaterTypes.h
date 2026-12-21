@@ -91,6 +91,12 @@ struct WaterCascadeConfig {
     WaterQualityTier qualityTier = WaterQualityTier::GameRaster;
 };
 
+// Renderer limits (K12). Bodies past them are not drawn / not carved; the
+// renderer logs it and water.status reports the ids instead of dropping them
+// silently.
+inline constexpr uint32_t kWaterMaxDrawnBodies = 16;
+inline constexpr uint32_t kWaterMaxClipVolumes = 4;
+
 struct WaterWaveSpectrumDesc {
     float windSpeedMps = 8.0f;
     float windDirectionRad = 0.0f;
@@ -102,8 +108,17 @@ struct WaterWaveSpectrumDesc {
     // different sea for every wind speed. Old files are converted on load.
     float heightScale = 1.0f;
     float choppiness = 1.0f;
-    float frequencyScale = 1.0f;
+    // Artistic slow motion / fast forward of the whole sea (1 = real time).
+    // Applied identically by the GPU FFT and the CPU wave query.
     float timeScale = 1.0f;
+    // Phase seed of the sea (W1). Phases come from (seed, cascade, kx, ky)
+    // integers, so the same seed gives the same sea at every FFT resolution.
+    uint32_t seed = 1;
+    // Separate swell (W1, K6): a narrow-spread JONSWAP wave train from a
+    // distant storm, independent of the local wind. 0 m = no swell.
+    float swellHm0Meters = 0.0f;
+    float swellPeriodSeconds = 12.0f;
+    float swellDirectionRad = 0.0f;
     float shoalingStrength = 0.65f;
     float swashStrength = 0.45f;
     float microRippleStrength = 0.04f;
@@ -195,6 +210,7 @@ struct WaterQuerySample {
     bool submerged = false;
     bool clipped = false;
     uint64_t bodyId = 0;
+    int waveSet = -1; // wave set whose waves were summed (-1 = none)
     WaterBodyKind bodyKind = WaterBodyKind::Ocean;
     float surfaceElevation = 0.0f;
     float waveHeight = 0.0f;

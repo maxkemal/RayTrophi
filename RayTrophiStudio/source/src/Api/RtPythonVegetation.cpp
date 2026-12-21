@@ -34,6 +34,15 @@ void registerVegetationBindings(py::module_& module) {
         requireResult(rtapi::vegetationParameters(species, out));
         return toPython(out);
     }, py::arg("species"), "Every recipe parameter with its range or choices and the species default.");
+    vegetation.def("repair", [](const std::string& asset, bool dryRun) {
+        json out;
+        requireResult(rtapi::vegetationRepair({{"asset", asset}, {"dry_run", dryRun}}, out));
+        if (out.value("writes", 0) > 0) {
+            requireResult(rtapi::vegetationPublish());
+        }
+        return toPython(out);
+    }, py::arg("asset") = "", py::arg("dry_run") = false,
+       "Back up recipes and restore missing files. Pass a generated stem to limit the scan.");
     vegetation.def("list", []() {
         json out;
         requireResult(rtapi::vegetationList(out));
@@ -66,7 +75,9 @@ void registerVegetationBindings(py::module_& module) {
     }, py::arg("species"), py::arg("parameters") = py::dict(), py::arg("name") = "", py::arg("overwrite") = false,
        py::arg("save") = true, py::arg("add_to_scene") = false, py::arg("position") = py::none(),
        py::arg("preview") = py::none(),
-       "Generate a plant. Use save=False, preview=dict(yaw=32, zoom=1) for jpeg_hex.");
+       "Generate a plant. Use save=False, preview=dict(yaw=32, zoom=1) for jpeg_hex. "
+       "preview=dict(impostor=True, atlas=True, mip=0) returns the 4 x 2 RGBA sheet in "
+       "impostor.atlas. Integer mip 0..5 selects 160..5 px per view, also for single cards.");
     vegetation.def("scene_get", [](const std::string& object) {
         json out;
         requireResult(rtapi::vegetationSceneGet(object, out));
@@ -93,7 +104,8 @@ void registerVegetationBindings(py::module_& module) {
         return toPython(out);
     }, py::arg("request") = py::dict(),
        "Open Vegetation Studio with action=open. Read overrides with get. Use revision with set, reset, undo, redo, "
-       "shuffle (seed only), mesh, scene, focus or restore. Set accepts species and all parameter overrides. "
+       "shuffle (seed only), mesh, scene, axes, branch, fan_out, focus or restore. "
+       "Axes returns tree-local paths. Set accepts species and all overrides including branchSplines. "
        "Reset accepts an optional group from parameters.");
     vegetation.def("scatter", [](const py::dict& request) {
         json out;

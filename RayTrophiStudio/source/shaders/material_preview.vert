@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #define RT_FOLIAGE_WIND_VERTEX 1
 #include "foliage_wind.glsl"
+#include "plant_card.glsl"
 
 // Per-vertex attributes
 layout(location = 0) in vec3 inPosition;
@@ -79,11 +80,23 @@ void main() {
     // raster_cull.comp pairs hierarchical IDs. Analytic grass instead
     // carries a distinct phase and gust per frame in each model.
     WindRecord record;
+    bool card = isPlantCard(inMaterialID);
+    vec2 cardUV = vec2(0.0);
+    uint blendBits = 0u;
     bool hierarchical = loadWindRecord(uint(gl_VertexIndex), packedWind,
                                        vec2(inModelCol1.w, inModelCol2.w), record);
-    vec3 windPos = applyFoliageWind(inPosition, packedWind);
-    if (hierarchical)
-        windPos = evalWindRecord(windPos, record, mat3(model), false, hierNormal);
+    vec3 cardRest = inPosition;
+    vec3 windPos = inPosition;
+    if (card) {
+        cardRest = facePlantCard(inPosition, inTexCoord, model, pc.viewProj, pc.cameraPos.xyz,
+                                 cardUV, hierNormal, blendBits);
+        windPos = hierarchical
+            ? bendPlantCard(cardRest, inPosition.y, record, mat3(model), false) : cardRest;
+    } else {
+        windPos = applyFoliageWind(inPosition, packedWind);
+        if (hierarchical)
+            windPos = evalWindRecord(windPos, record, mat3(model), false, hierNormal);
+    }
     vec4 worldPos = model * vec4(windPos, 1.0);
     gl_Position = pc.viewProj * worldPos;
     if (inModelCol1.w > 0.5) {
@@ -107,8 +120,23 @@ void main() {
 #else
         vec3 previousPosition = inPosition;
 #endif
-        vec3 prevWindPos = applyFoliageWind(previousPosition, prevPackedWind);
-        if (hierarchical) {
+        vec3 prevWindPos = cardRest;
+        if (card) {
+            vec4 prevEye = inverse(rayFusionFrame.prevViewProj)[2];
+            vec3 eye = abs(prevEye.w) > 1e-12 ? prevEye.xyz / prevEye.w : pc.cameraPos.xyz;
+            vec2 unusedUV;
+            vec3 unusedNormal;
+            uint unusedBlend;
+            prevWindPos = facePlantCard(inPosition, inTexCoord, previousModel,
+                                        rayFusionFrame.prevViewProj, eye,
+                                        unusedUV, unusedNormal, unusedBlend);
+            if (hierarchical)
+                prevWindPos = bendPlantCard(prevWindPos, inPosition.y, record,
+                                            mat3(previousModel), true);
+        } else {
+            prevWindPos = applyFoliageWind(previousPosition, prevPackedWind);
+        }
+        if (hierarchical && !card) {
             vec3 unusedNormal = inNormal;
             prevWindPos = evalWindRecord(prevWindPos, record, mat3(previousModel), true, unusedNormal);
         }
@@ -126,11 +154,11 @@ void main() {
         worldNormal /= nlen;
     }
     vWorldNormal = worldNormal;
-    vMaterialID  = inMaterialID;
+    vMaterialID = inMaterialID | blendBits;
     // Flip V: Blender/OpenGL UV origin is bottom-left, Vulkan sampler origin is top-left
-    vTexCoord    = vec2(inTexCoord.x, 1.0 - inTexCoord.y);
+    vTexCoord = card ? cardUV : vec2(inTexCoord.x, 1.0 - inTexCoord.y);
     vWorldPos    = worldPos.xyz;
-    vObjectPos   = inPosition;
+    vObjectPos = card ? windPos : inPosition;
     vObjectOrigin = model[3].xyz;
     // RT uses gl_WorldToObjectEXT for resin field anchoring. Carry the same
     // linear transform so the fragment stage converts both the march origin

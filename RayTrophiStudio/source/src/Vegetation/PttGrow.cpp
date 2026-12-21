@@ -11,6 +11,31 @@
 #include <memory>
 
 namespace Vegetation::Ptt {
+
+std::vector<Vec3> woodAxis(const Recipe& recipe, const GrowthTopology& tree,
+                           const GrowthLimb& limb) {
+    const auto* axis = tree.points.data() + limb.firstPoint;
+    const int count = woodSegments(recipe, limb);
+    if (count == limb.segments && limb.end == 1) {
+        return {axis, axis + limb.segments + 1};
+    }
+    // Keep the original rings up to the saw line. Only the last ring moves,
+    // interpolated on the visible mesh segment, even at reduced detail.
+    std::vector<Vec3> points;
+    const double stop = limb.end * count;
+    for (int i = 0; i <= count; ++i) {
+        const auto p = samplePath(axis, limb.segments + 1, double(i) / count);
+        if (i > stop) {
+            if (stop > i - 1) {
+                points.push_back(Vec3(points.back()).lerp(p, stop - (i - 1)));
+            }
+            break;
+        }
+        points.push_back(p);
+    }
+    return points;
+}
+
 namespace {
 
 struct HeightResponse {
@@ -48,6 +73,8 @@ private:
     }
     int limb(LimbKind kind, int parent, double attach, std::string id, const Vec3& origin, const Vec3& delta,
              double radius, int segments, int sides, double arch);
+    double socketRadius(const GrowthLimb& host, double t) const;
+    void sprout(int index, double length, const BranchSpline& guide);
     void smooth(std::vector<Vec3>& points, int segments) const;
     std::vector<Vec3> resampleTrunk(const std::vector<Vec3>& points, int segments) const;
 
@@ -162,6 +189,9 @@ std::vector<Vec3> Grower::resampleTrunk(const std::vector<Vec3>& points, int seg
     return rings;
 }
 
+#include "PttStroke.h"
+#include "PttBranchEdits.h"
+
 bool Grower::run(const std::atomic<bool>* cancel) {
     const auto cancelled = [cancel] { return cancel && cancel->load(std::memory_order_relaxed); };
     const Recipe& p = p_;
@@ -243,10 +273,11 @@ bool Grower::run(const std::atomic<bool>* cancel) {
         const int main = limb(LimbKind::Branch, trunk, t, branchId, base, direction, radius, 12,
                               p.detail == "closeup" ? 24 : 16, arch);
 
+        const double fallbackStart = willow ? 0.5 : pine ? 0.17 : 0.35;
+        const double start = crown ? crown->forkStart.value_or(fallbackStart) : fallbackStart;
         for (int f = 0; f < forks; ++f) {
             const double vr = r();
             const double v = (f + 0.6 + vr * 0.31) / forks;
-            const double start = crown ? crown->forkStart : willow ? 0.5 : pine ? 0.17 : 0.35;
             const double forkAt = start + (1.0 - start) * v;
             const Vec3 anchor = at(main, forkAt);
             const double phiRandom = r();
@@ -345,6 +376,72 @@ bool Grower::run(const std::atomic<bool>* cancel) {
             }
         }
     }
+    // Append after native growth so authoring cannot shift the species RNG stream.
+    for (const auto& guide : p.branchSplines) {
+        if (guide.points.size() < 2 || guide.points.size() > 32 ||
+            !(guide.attach >= 0.02 && guide.attach <= 0.98) || !(guide.radius > 0.0)) {
+            return false;
+        }
+        auto findAxis = [&](const std::string& name) {
+            return std::find_if(out_.limbs.begin(), out_.limbs.end(),
+                [&](const GrowthLimb& axis) { return axis.id == name; });
+        };
+        auto parent = findAxis(guide.parent);
+        if (parent == out_.limbs.end() && recoverableAxis(out_, guide.parent)) {
+            // Match TreeGen's deepest surviving ancestor without rewriting
+            // the original attachment. Restoring counts reconnects the stroke.
+            auto name = guide.parent;
+            while (parent == out_.limbs.end() && name != "t") {
+                name.resize(name.rfind('/'));
+                parent = findAxis(name);
+            }
+            out_.reattachedStrokes.push_back(guide.id);
+        }
+        if (parent == out_.limbs.end() || parent->kind == LimbKind::Root ||
+            parent->kind == LimbKind::Shoot) {
+            return false;
+        }
+        GrowthLimb branch;
+        branch.parent = static_cast<int32_t>(parent - out_.limbs.begin());
+        branch.kind = branch.parent == trunk ? LimbKind::Branch : LimbKind::Fork;
+        branch.level = branch.parent == trunk ? 1 : 2;
+        branch.attach = guide.attach;
+        branch.id = "t/manual" + std::to_string(guide.id);
+        const double socket = socketRadius(*parent, guide.attach);
+        branch.radius = (std::min)(guide.radius, childOriginCap(socket));
+        branch.sides = scaledSides(12, p.ringRes);
+        branch.firstPoint = static_cast<uint32_t>(out_.points.size());
+        const auto host = woodAxis(p, out_, *parent);
+        const auto origin = samplePath(host.data(), int(host.size()), guide.attach);
+        std::vector<Vec3> path;
+        for (const auto& offset : guide.points) {
+            path.push_back({origin.x + offset[0], origin.y + offset[1], origin.z + offset[2]});
+        }
+        if (!guide.brush && guide.smooth && path.size() > 2) {
+            path = catmullRomPoints(path, std::clamp(int(path.size() - 1) * 4, 8, 48));
+        }
+        double length = 0;
+        if (guide.brush) {
+            path = spacedStroke(path, p.height, guide.smooth, length);
+            const double support = parent->radius * (1 - 0.92 * guide.attach);
+            const double want = guide.brush->width * (std::max)(p.height * 0.00065,
+                (std::min)(support * 0.59, length * 0.032));
+            // Even at 300% thickness, leave room for collar, fluting and bark.
+            branch.radius = (std::min)({want, guide.radius, 0.59 * socket});
+            branch.tip = guide.brush->taper;
+            branch.sides = scaledSides(std::clamp(int(jsRound(7 + branch.radius / p.height * 640)),
+                                                   7, 22), p.ringRes);
+        }
+        branch.segments = static_cast<int>(path.size()) - 1;
+        out_.points.insert(out_.points.end(), path.begin(), path.end());
+        const auto index = static_cast<int32_t>(out_.limbs.size());
+        out_.limbs.push_back(std::move(branch));
+        if (guide.brush) {
+            sprout(index, length, guide);
+        } else {
+            out_.shoots.push_back({index, origin, 1.0, true, p.seed + 314159.0 + guide.id * 199.0});
+        }
+    }
     out_.streams.insert(out_.streams.begin(), {p.seed, main_.draws()});
     return !cancelled();
 }
@@ -374,7 +471,10 @@ std::string unportedWoodFeature(const Recipe& p) {
 
 bool growTree(const Recipe& recipe, GrowthTopology& out, const std::atomic<bool>* cancel) {
     out = {};
-    return Grower(recipe, out).run(cancel);
+    if (!Grower(recipe, out).run(cancel)) {
+        return false;
+    }
+    return recipe.branchEdits.empty() || applyBranchEdits(recipe, out);
 }
 
 } // namespace Vegetation::Ptt

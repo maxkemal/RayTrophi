@@ -17,9 +17,12 @@ if (-not (Test-Path (Join-Path $local 'upstream\ptt'))) { throw 'Run: python scr
 $trees = [ordered]@{ Oak = 'English Oak'; Pine = 'Scots Pine'; Willow = 'Weeping Willow' }
 $seeds = @{}
 if ($Candidates) {
-    foreach ($seed in 1, 7, 42) {
-        $trees["Aleppo$seed"] = 'Aleppo Pine'
-        $seeds["Aleppo$seed"] = $seed
+    foreach ($pine in 'Aleppo', 'Chinese', 'Slash', 'Japanese Red', 'Japanese White', 'Limber', 'Virginia') {
+        foreach ($seed in 1, 7, 42) {
+            $key = $pine.Replace(' ', '') + $seed
+            $trees[$key] = "$pine Pine"
+            $seeds[$key] = $seed
+        }
     }
 }
 $folders = @{}
@@ -28,7 +31,7 @@ foreach ($tree in $trees.Keys) {
     $name = $tree.ToLowerInvariant() + '_seed1'
     if ($seeds.ContainsKey($tree)) {
         $seed = $seeds[$tree]
-        $name = "aleppo_seed$seed"
+        $name = ($tree -replace '\d+$', '').ToLowerInvariant() + "_seed$seed"
     }
     $folders[$tree] = $name
     $dump = Join-Path $local $name
@@ -60,11 +63,10 @@ New-Item -ItemType Directory -Path $asset | Out-Null
 & $exe $asset
 $code = $LASTEXITCODE
 foreach ($tree in $trees.Keys) {
-    if ($code -ne 0) { break }
     $dump = Join-Path $local $folders[$tree]
     Write-Host $trees[$tree]
     python (Join-Path $PSScriptRoot 'check_asset.py') $asset "Test_$tree" $dump
-    $code = $LASTEXITCODE
+    if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
 }
 if ($Keep) { Copy-Item -Path (Join-Path $asset 'Test_*.*') -Destination $Keep }
 Remove-Item -LiteralPath $out -Recurse -Force

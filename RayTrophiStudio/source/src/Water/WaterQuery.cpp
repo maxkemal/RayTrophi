@@ -1,10 +1,13 @@
 #include "Water/WaterQuery.h"
 
 #include "Water/WaterSpectrum.h"
+#include "Water/WaterWaveSet.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <memory>
+#include <vector>
 
 namespace Water {
 
@@ -22,81 +25,6 @@ bool insideBounds3D(const WaterBody& body, const Vec3& p) {
     return p.x >= body.boundsMin.x && p.x <= body.boundsMax.x &&
            p.y >= body.boundsMin.y && p.y <= body.boundsMax.y &&
            p.z >= body.boundsMin.z && p.z <= body.boundsMax.z;
-}
-
-// Deterministic multi-band directional wave baseline (double-precision phase).
-// Replaced/augmented by GPU cascade readback in Phase 2/5 while keeping the
-// exact same query contract for buoyancy and submersion checks.
-void evaluateWaveBaseline(const WaterWaveSpectrumDesc& w,
-                          float depthMeters,
-                          float x,
-                          float z,
-                          double timeSec,
-                          float& outHeight,
-                          Vec3& outNormal,
-                          float& outFoam) {
-    // ★ Still four analytic sines, NOT the GPU FFT (W1 replaces this with the
-    //   same spectrum and phases). Only the SIZE is tied to the physical sea:
-    //   the band weights below give sigma = 0.415 * amp, so amp = 0.6 * Hm0
-    //   makes 4 sigma match the spectrum's Hm0 for this body.
-    const float physicalAmp = static_cast<float>(
-        0.6 * waterSpectrumHm0(makeSpectrumInput(w, depthMeters)) *
-        static_cast<double>(w.heightScale));
-    if (physicalAmp <= 1e-5f) {
-        outHeight = 0.0f;
-        outNormal = Vec3(0.0f, 1.0f, 0.0f);
-        outFoam = 0.0f;
-        return;
-    }
-
-    const double t = timeSec * static_cast<double>(w.timeScale);
-    const float cosD = std::cos(w.windDirectionRad);
-    const float sinD = std::sin(w.windDirectionRad);
-
-    struct Band {
-        float dirAngleOffset;
-        float wavelength;
-        float relAmp;
-        float speedMul;
-    };
-    static constexpr Band kBands[4] = {
-        { 0.00f, 18.0f, 0.50f, 1.00f},
-        { 0.35f,  9.5f, 0.25f, 1.25f},
-        {-0.42f,  4.8f, 0.15f, 1.55f},
-        { 0.78f,  2.4f, 0.10f, 1.95f},
-    };
-
-    const float freqScale = (std::max)(w.frequencyScale, 0.05f);
-    double h = 0.0;
-    double dHx = 0.0;
-    double dHz = 0.0;
-    double crestEnergy = 0.0;
-
-    for (const Band& b : kBands) {
-        const float ca = std::cos(b.dirAngleOffset);
-        const float sa = std::sin(b.dirAngleOffset);
-        const float dx = cosD * ca - sinD * sa;
-        const float dz = sinD * ca + cosD * sa;
-        const double k = 6.283185307179586 / static_cast<double>(b.wavelength / freqScale);
-        const double omega = std::sqrt(9.81 * k) * static_cast<double>(b.speedMul);
-        const double phase = k * (static_cast<double>(dx) * static_cast<double>(x) +
-                                  static_cast<double>(dz) * static_cast<double>(z)) - omega * t;
-        const double amp = static_cast<double>(physicalAmp * b.relAmp);
-        const double s = std::sin(phase);
-        const double c = std::cos(phase);
-        h += amp * s;
-        dHx += amp * k * static_cast<double>(dx) * c;
-        dHz += amp * k * static_cast<double>(dz) * c;
-        if (s > 0.55) {
-            crestEnergy += (s - 0.55) * static_cast<double>(b.relAmp);
-        }
-    }
-
-    outHeight = static_cast<float>(h);
-    const Vec3 n(static_cast<float>(-dHx), 1.0f, static_cast<float>(-dHz));
-    const float len = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
-    outNormal = (len > 1e-6f) ? Vec3(n.x / len, n.y / len, n.z / len) : Vec3(0.0f, 1.0f, 0.0f);
-    outFoam = static_cast<float>(std::clamp(crestEnergy * 2.2, 0.0, 1.0));
 }
 
 bool sampleRiverAt(const WaterBody& body,
@@ -153,9 +81,17 @@ bool sampleRiverAt(const WaterBody& body,
 
 } // namespace
 
-WaterQuerySample queryWaterAt(const WaterWorld& world,
-                              const Vec3& worldPos,
-                              const WaterQueryOptions& options) {
+namespace {
+
+// One sampler per wave set at the world's time, built on first use: the time
+// phase of every mode is paid once per call, not once per point.
+using SamplerCache = std::vector<std::unique_ptr<WaterWaveSetSampler>>;
+
+WaterQuerySample queryWithSets(const WaterWorld& world,
+                               const WaterWaveSetTable& sets,
+                               SamplerCache& samplers,
+                               const Vec3& worldPos,
+                               const WaterQueryOptions& options) {
     WaterQuerySample result;
 
     if (options.expectedLayoutVersion != 0 &&
@@ -219,12 +155,26 @@ WaterQuerySample queryWaterAt(const WaterWorld& world,
             continue;
         }
 
+        // W1: the waves of the body's wave set, i.e. the long and mid bands
+        // of the same h0 the GPU FFT animates. Rivers keep no CPU wave (their
+        // ribbon ripple is a few cm of shading), volumes have none.
         float waveH = 0.0f;
         float waveFoam = 0.0f;
         Vec3 waveN(0.0f, 1.0f, 0.0f);
-        if (options.includeWaves && body.kind != WaterBodyKind::Volume) {
-            evaluateWaveBaseline(body.waves, body.defaultDepth, worldPos.x, worldPos.z, timeSec,
-                                 waveH, waveN, waveFoam);
+        int waveSet = -1;
+        if (options.includeWaves) {
+            waveSet = sets.setForBody(body.id);
+            if (waveSet >= 0) {
+                const size_t si = static_cast<size_t>(waveSet);
+                if (samplers.size() < sets.sets.size()) samplers.resize(sets.sets.size());
+                if (!samplers[si]) {
+                    samplers[si] = std::make_unique<WaterWaveSetSampler>(sets.sets[si], timeSec);
+                }
+                const WaterWaveSurface surf = samplers[si]->sample(worldPos.x, worldPos.z);
+                waveH = static_cast<float>(surf.height);
+                waveN = surf.normal;
+                waveFoam = static_cast<float>(surf.foam);
+            }
         }
 
         result.valid = true;
@@ -234,6 +184,7 @@ WaterQuerySample queryWaterAt(const WaterWorld& world,
         result.waveHeight = waveH;
         result.height = baseElev + waveH;
         result.depth = depth;
+        result.waveSet = waveSet;
         result.foam = std::clamp((std::max)(riverFoam, waveFoam) * body.foam.amount * 4.0f,
                                  0.0f, 1.0f);
         result.normal = waveN;
@@ -243,6 +194,28 @@ WaterQuerySample queryWaterAt(const WaterWorld& world,
     }
 
     return result;
+}
+
+} // namespace
+
+WaterQuerySample queryWaterAt(const WaterWorld& world,
+                              const Vec3& worldPos,
+                              const WaterQueryOptions& options) {
+    const std::shared_ptr<const WaterWaveSetTable> sets = acquireWaterWaveSets(world);
+    SamplerCache samplers;
+    return queryWithSets(world, *sets, samplers, worldPos, options);
+}
+
+void queryWaterBatch(const WaterWorld& world,
+                     const std::vector<Vec3>& worldPositions,
+                     std::vector<WaterQuerySample>& out,
+                     const WaterQueryOptions& options) {
+    const std::shared_ptr<const WaterWaveSetTable> sets = acquireWaterWaveSets(world);
+    SamplerCache samplers;
+    out.resize(worldPositions.size());
+    for (size_t i = 0; i < worldPositions.size(); ++i) {
+        out[i] = queryWithSets(world, *sets, samplers, worldPositions[i], options);
+    }
 }
 
 float sampleWaterHeightAt(const WaterWorld& world,

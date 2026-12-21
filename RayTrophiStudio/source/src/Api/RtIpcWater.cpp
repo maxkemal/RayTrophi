@@ -126,6 +126,14 @@ bool dispatchWaterIpc(const std::string& method,
         });
         return true;
     }
+    if (method == "water.query_batch") {
+        // Parsed and validated by the API; one wave-set snapshot for all points.
+        output = enqueue([params](UIContext&) {
+            json out;
+            return reply(rtapi::waterQueryBatch(params, out), out);
+        });
+        return true;
+    }
     if (method == "water.cascade_info") {
         Vec3 camPos(0.0f);
         if (params.contains("camera_position") && !readVec3(params, "camera_position", camPos)) {
@@ -169,10 +177,24 @@ bool dispatchWaterIpc(const std::string& method,
         });
         return true;
     }
-    if (method == "water.shore_status") {
+    if (method == "water.rt_status") {
         output = enqueue([](UIContext&) {
             json out;
-            return reply(rtapi::waterShoreStatus(out), out);
+            return reply(rtapi::waterRtStatus(out), out);
+        });
+        return true;
+    }
+    if (method == "water.shore_status") {
+        output = enqueue([params](UIContext&) {
+            json out;
+            return reply(rtapi::waterShoreStatus(params, out), out);
+        });
+        return true;
+    }
+    if (method == "water.rebuild_shore") {
+        output = enqueue([](UIContext&) {
+            json out;
+            return reply(rtapi::waterRebuildShore(out), out);
         });
         return true;
     }

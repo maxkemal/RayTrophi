@@ -2,8 +2,6 @@
 #extension GL_GOOGLE_include_directive : enable
 
 #include "water_rt_shade.glsl"
-#include "water_shore_flow.glsl"
-#include "water_shore_break.glsl"
 
 layout(location = 0) in vec3 inWorldPos;
 layout(location = 1) in vec2 inWaveUV;
@@ -24,11 +22,25 @@ layout(std140, set = 0, binding = 4) uniform SlwParams {
     vec4 scatteringAniso;    // rgb = scatteringRgb, w = scatteringAnisotropy
     vec4 screenInvSizeDepth; // xy = 1/screenSize, z = nearPlane, w = farPlane
     vec4 foamShoreParams;    // x = foamAmount, y = shoreDistance, z = shoreIntensity, w = roughness
-    vec4 clipMeta;           // x = clipCount (0..4), y = isFiniteLake (0/1), z = wave height sigma (m), w = pad
+    vec4 clipMeta;           // x = clipCount (0..4), y = isFiniteLake (0/1), z = wave height sigma (m), w = first wave layer of the body's set
     vec4 lakeBoundsMin;      // xyz = boundsMin (used when isFiniteLake > 0.5)
     vec4 lakeBoundsMax;      // xyz = boundsMax
     vec4 clipBounds[8];      // pairs: [2*i] = min, [2*i+1] = max
+    vec4 sunRadiance;        // rgb = directional colour x intensity (W2a)
+    vec4 skyEnv;             // x = intensity, y = rotation, z = max lod, w = env bound
+    vec4 skyFallback;        // rgb = constant sky radiance when no env is bound
+    vec4 shoreRegion;        // W4a: originX, originZ, 1/sizeX, 1/sizeZ of the shore field
+    vec4 shoreMeta;          // x = field bound for this body, y = its water elevation, z = SDF range (m)
+    vec4 shoreWave;          // W4a surf: x = Hb (m), y = T (s), z = run-up R (m), w = water time / T
 } pc;
+
+// Prefiltered sky environment RayFusion's surfaces read (W2a).
+layout(set = 0, binding = 5) uniform sampler2D uSkyEnv;
+#include "water_sky_env.glsl"
+
+// Baked shore field (W4a): shore and obstacle foam, world-locked.
+layout(set = 0, binding = 6) uniform sampler2D uShoreField;
+#include "water_shore_field.glsl"
 
 bool isInsideClipVolume(vec3 worldPos) {
     int count = int(pc.clipMeta.x + 0.5);
@@ -68,44 +80,30 @@ vec2 sampleCascadeSlope(float layer, vec2 worldXZ, float patchSize, float texelS
     return vec2(hL - hR, hD - hU) / max(worldDelta, 1e-3);
 }
 
-// 3-cascade real FFT normal with distance-based horizon attenuation (zero tiling).
+// 4-cascade real FFT normal with distance-based horizon attenuation.
+// The body's wave set starts at layer pc.clipMeta.w (W1).
 vec3 computeWaterNormal(vec2 worldXZ, float timeSec, float viewDist) {
     float res = max(float(textureSize(uAnimatedWaves, 0).x), 1.0);
     float texelStep = 1.0 / res;
+    float lb = pc.clipMeta.w;
 
     float detailMask = exp(-viewDist * 0.015);
     float midMask    = exp(-viewDist * 0.004);
     float swellMask  = exp(-viewDist * 0.0008);
+    float longMask   = exp(-viewDist * 0.0002);
 
-    vec2 slope0 = sampleCascadeSlope(0.0, worldXZ, 16.0,  texelStep) * detailMask;
-    vec2 slope1 = sampleCascadeSlope(1.0, worldXZ, 64.0,  texelStep) * midMask;
-    vec2 slope2 = sampleCascadeSlope(2.0, worldXZ, 256.0, texelStep) * swellMask;
+    vec2 slope0 = sampleCascadeSlope(lb + 0.0, worldXZ, 16.0,   texelStep) * detailMask;
+    vec2 slope1 = sampleCascadeSlope(lb + 1.0, worldXZ, 64.0,   texelStep) * midMask;
+    vec2 slope2 = sampleCascadeSlope(lb + 2.0, worldXZ, 256.0,  texelStep) * swellMask;
+    vec2 slope3 = sampleCascadeSlope(lb + 3.0, worldXZ, 1024.0, texelStep) * longMask;
 
     // Fine wind-driven capillary micro-detail (smoothly attenuated to avoid shimmer lines).
     float rippleMask = exp(-viewDist * 0.028);
     vec3 rippleN = waterEvaluateCapillaryNormal(worldXZ, 0.25, timeSec * 1.1, 18.0, 0.028 * rippleMask);
     // No fudge factor: heights are metres since W0, so the FFT slope IS the
     // physical slope (the old x1.65 compensated an unnormalised spectrum).
-    vec2 totalSlope = (slope0 + slope1 + slope2) + (rippleN.xz / max(rippleN.y, 0.1));
+    vec2 totalSlope = (slope0 + slope1 + slope2 + slope3) + (rippleN.xz / max(rippleN.y, 0.1));
     return normalize(vec3(totalSlope.x, 1.0, totalSlope.y));
-}
-
-// Physically-motivated sky reflection gradient driven by live sun elevation.
-vec3 evaluateSkyReflection(vec3 reflDir, vec3 sunDir, float sunIntensity) {
-    float horizon = waterPow(1.0 - clamp(abs(reflDir.y), 0.0, 1.0), 3.5);
-    float sunElev = clamp(sunDir.y, 0.0, 1.0);
-    vec3 zenithDay = vec3(0.07, 0.24, 0.54);
-    vec3 horizonDay = vec3(0.56, 0.73, 0.88);
-    vec3 sunsetTint = vec3(0.95, 0.48, 0.24);
-    float sunsetFactor = waterPow(1.0 - sunElev, 3.0) * smoothstep(-0.05, 0.15, sunDir.y);
-
-    vec3 skyBase = mix(zenithDay, horizonDay, horizon);
-    skyBase = mix(skyBase, sunsetTint, sunsetFactor * horizon * 0.65);
-
-    float sunAlign = max(dot(reflDir, sunDir), 0.0);
-    vec3 sunDisc = mix(vec3(1.0, 0.92, 0.80), sunsetTint, sunsetFactor) *
-                   (waterPow(sunAlign, 64.0) * 0.65 + waterPow(sunAlign, 512.0) * 2.4);
-    return (skyBase * (0.28 + 0.72 * sunElev) + sunDisc) * max(sunIntensity, 0.25);
 }
 
 #ifndef WATER_MOBILE_TIER
@@ -141,6 +139,31 @@ bool traceWaterSsr(vec2 screenUV, float waterLinDepth, vec3 normal, float zNear,
 #endif
 
 void main() {
+    // Scene occlusion, tested HERE: the pass's depth attachment is the water's
+    // own (cleared each frame), so water occludes water. With only the scene
+    // depth (read-only, no writes) every wave behind a crest was drawn too and
+    // the last ring drawn won: flat sky-coloured sheets in the troughs of big
+    // seas at grazing view. Same pixel centre as the hardware test it replaces.
+    //
+    // ★ Not a binary depth test at the shore: where a thin sheet of water lies
+    //   almost on the terrain the two depths differ by less than the TAA
+    //   jitter / depth precision, so a hard test flipped pixels every frame
+    //   (shore flicker, 2026-12-21). Only water clearly BEHIND the scene is
+    //   discarded; the rest fades with the water thickness (edgeAlpha below),
+    //   which is continuous, so the shoreline is stable.
+    float occlTolerance;
+    {
+        ivec2 occlSize = textureSize(uSceneDepth, 0);
+        ivec2 occlPx = clamp(ivec2(gl_FragCoord.xy), ivec2(0), max(occlSize - 1, ivec2(0)));
+        float occlNear = max(pc.screenInvSizeDepth.z, 0.01);
+        float occlFar = max(pc.screenInvSizeDepth.w, occlNear + 1.0);
+        float sceneLin = linearizeDepth(texelFetch(uSceneDepth, occlPx, 0).r, occlNear, occlFar);
+        float waterLin = linearizeDepth(gl_FragCoord.z, occlNear, occlFar);
+        occlTolerance = 0.03 + waterLin * 0.002;
+        if (waterLin > sceneLin + occlTolerance) {
+            discard;
+        }
+    }
     if (pc.clipMeta.y > 0.5) {
         if (inWorldPos.x < pc.lakeBoundsMin.x || inWorldPos.x > pc.lakeBoundsMax.x ||
             inWorldPos.z < pc.lakeBoundsMin.z || inWorldPos.z > pc.lakeBoundsMax.z) {
@@ -159,6 +182,8 @@ void main() {
     ivec2 pxCoord = clamp(ivec2(gl_FragCoord.xy), ivec2(0), max(depthSize - 1, ivec2(0)));
     float sceneLinearDepth = linearizeDepth(texelFetch(uSceneDepth, pxCoord, 0).r, zNear, zFar);
     float waterLinearDepth = linearizeDepth(gl_FragCoord.z, zNear, zFar);
+    // Signed slack inside the tolerance band counts as zero thickness, so the
+    // fade below starts exactly where the discard stops.
     float waterThickness = max(sceneLinearDepth - waterLinearDepth, 0.0);
 
     vec3 toCam = pc.cameraPosTime.xyz - inWorldPos;
@@ -169,6 +194,14 @@ void main() {
         ? (pc.sunDirIntensity.xyz * inversesqrt(sunLen2))
         : vec3(0.35, 0.72, 0.59);
     float timeSec = pc.cameraPosTime.w;
+    // W2a: sun and sky from the scene, as RayFusion surfaces see them. After
+    // sunset both go dark; at dusk both turn red. Nothing here is floored.
+    vec3 sunRad = waterSunRadiance(sunDir);
+    vec3 upLight = waterUpwardLight(sunDir);
+    // Share of the upward light that is direct sun: scales sun-only effects
+    // (caustics) without units, so they fade with the sun, not with exposure.
+    float sunShare = clamp(waterLuminance(sunRad) * max(sunDir.y, 0.0) * (1.0 / WATER_V4_PI) /
+                           max(waterLuminance(upLight), 1e-5), 0.0, 1.0);
 
     // ★ Sample the normal at the UNDISPLACED grid position: the FFT textures
     //   are indexed by rest XZ, and the displaced position samples a different
@@ -188,16 +221,16 @@ void main() {
         float tirReflect = waterFresnelInternal(cosTheta, 1.333);
 
         // Inside the critical cone (~48.6 deg): bright refracted sky/sun window.
-        vec3 skyWindow = evaluateSkyReflection(vec3(viewDir.x, max(-viewDir.y, 0.06), viewDir.z),
-                                               sunDir, pc.sunDirIntensity.w) * 1.45;
+        // n^2 radiance concentration through the window (1.333^2 ~ 1.78, less Fresnel).
+        vec3 skyWindow = waterSkyRadiance(vec3(viewDir.x, max(-viewDir.y, 0.06), viewDir.z), 0.08) * 1.45;
         // Outside the cone: Total Internal Reflection of deep underwater scatter + lively caustics.
-        float rippleShimmer = waterProjectCaustics(inWorldPos.xz, timeSec, 1.6, 1.25) * 0.65;
-        vec3 tirColor = pc.scatteringAniso.rgb * (0.72 + rippleShimmer);
+        float rippleShimmer = waterProjectCaustics(inWorldPos.xz, timeSec, 1.6, 1.25) * 0.65 * sunShare;
+        vec3 tirColor = pc.scatteringAniso.rgb * upLight * (0.72 + rippleShimmer);
 
         float windowRim = smoothstep(0.60, 0.92, 1.0 - tirReflect);
         vec3 underSurf = mix(tirColor, skyWindow, windowRim * 0.92);
         vec3 attn = waterBeerLambert(pc.absorptionDensity.rgb, pc.absorptionDensity.w, viewDist * 0.55);
-        underSurf = mix(pc.scatteringAniso.rgb * 0.46, underSurf, attn);
+        underSurf = mix(pc.scatteringAniso.rgb * upLight * 0.46, underSurf, attn);
         float nearFade = smoothstep(0.0, 0.20, waterThickness);
         outColor = vec4(waterSanitizeRgb(underSurf), 0.96 * nearFade);
         return;
@@ -222,13 +255,15 @@ void main() {
 #ifndef WATER_MOBILE_TIER
     float caustics = waterProjectCaustics(inWorldPos.xz, timeSec, 1.8, 1.25);
     float causticFade = exp(-waterThickness * 0.22);
-    bedColor += bedColor * (caustics * causticFade * 0.45 * pc.sunDirIntensity.w);
+    bedColor += bedColor * (caustics * causticFade * 0.45 * sunShare);
 #endif
 
     // Physical Beer-Lambert absorption + deep scattering.
     vec3 transmittance = waterBeerLambert(
         pc.absorptionDensity.rgb, pc.absorptionDensity.w, waterThickness);
-    vec3 deepScatter = pc.scatteringAniso.rgb * (0.32 + 0.68 * max(sunDir.y, 0.0));
+    // Inscatter of the water column = its albedo-like colour x the light that
+    // reaches it (was a constant 0.32 floor: a lit sea at night).
+    vec3 deepScatter = pc.scatteringAniso.rgb * upLight;
     // Attenuate the bed ONCE: bed * T + inscatter * (1 - T). The old
     // mix(deep, bed * T, T) applied T twice (bed * T^2), so clear shallow water
     // looked like murky deep water (B8).
@@ -238,12 +273,24 @@ void main() {
     float waveSigma = max(pc.clipMeta.z, 1e-3);
     vec3 sss = waterSubsurfaceScattering(
         viewDir, sunDir, normal, pc.scatteringAniso.rgb, pc.scatteringAniso.w,
-        inWaveHeight / waveSigma);
+        inWaveHeight / waveSigma) * sunRad * (1.0 / WATER_V4_PI);
 
     // Schlick Fresnel + live SSR blended into physical sky gradient + dual-lobe GGX glitter.
     float fresnel = waterFresnelDielectric(dot(normal, viewDir), 1.333);
     vec3 reflDir = reflect(-viewDir, normal);
-    vec3 envReflect = evaluateSkyReflection(reflDir, sunDir, pc.sunDirIntensity.w);
+    float rough = max(pc.foamShoreParams.w, 0.015);
+    // Far water averages many wave facets per pixel: read a rougher lobe there
+    // instead of aliasing the mirror mip (sky sparkle at the horizon).
+    float reflRough = clamp(rough + 0.12 * (1.0 - exp(-viewDist * 0.002)), 0.0, 1.0);
+    // The environment holds no sun disc (RayFusion delivers the sun as a light):
+    // the GGX lobes below add it, so it is not counted twice.
+    vec3 envReflect = waterSkyRadiance(vec3(reflDir.x, max(reflDir.y, 0.0), reflDir.z), reflRough);
+    // A reflection ray that points DOWN (grazing view on the far slope of a
+    // wave) hits the next wave, not the sky. The sky function folds it back
+    // with abs(y) to the brightest horizon: flat white facets. Let it see the
+    // water body instead (what the neighbouring wave mostly shows at that angle).
+    float downReflect = smoothstep(0.0, 0.12, -reflDir.y);
+    envReflect = mix(envReflect, deepScatter * 0.8 + envReflect * 0.2, downReflect);
 #ifndef WATER_MOBILE_TIER
     vec3 ssrColor;
     float ssrFade;
@@ -251,16 +298,20 @@ void main() {
         envReflect = mix(envReflect, ssrColor, ssrFade);
     }
 #endif
-    float rough = max(pc.foamShoreParams.w, 0.015);
     float specSharp = waterGgxSpecular(normal, viewDir, sunDir, rough);
     float specBroad = waterGgxSpecular(normal, viewDir, sunDir, min(rough * 4.5, 0.35)) * 0.22;
+    // Fresnel at the half vector: the sun glint is a reflection like the sky.
+    vec3 halfSun = normalize(viewDir + sunDir);
+    float sunFresnel = waterFresnelDielectric(max(dot(halfSun, viewDir), 0.0), 1.333);
     vec3 color = mix(refracted + sss, envReflect, fresnel) +
-                 vec3((specSharp + specBroad) * pc.sunDirIntensity.w * 2.2);
+                 (specSharp + specBroad) * sunFresnel * sunRad;
 
     // Weight detail/mid foam over giant 256m swell foam so whitecaps track wave ridges,
     // not broad drifting clouds, and attenuate gently into the far horizon.
-    float f0 = texture(uFoamMap, vec3(inWorldPos.xz / 16.0,  0.0)).r;
-    float f1 = texture(uFoamMap, vec3(inWorldPos.xz / 64.0,  1.0)).r;
+    // Rest position, like the normal: the foam map is indexed by undisplaced XZ.
+    vec2 restXZ = inWaveUV * 64.0;
+    float f0 = texture(uFoamMap, vec3(restXZ / 16.0,  pc.clipMeta.w + 0.0)).r;
+    float f1 = texture(uFoamMap, vec3(restXZ / 64.0,  pc.clipMeta.w + 1.0)).r;
     float mapFoam = max(f0, f1 * 0.55);
     if (isnan(mapFoam) || isinf(mapFoam)) {
         mapFoam = 0.0;
@@ -270,20 +321,39 @@ void main() {
     // Relative to the sea's own sigma (K3): absolute 0.08..0.28 m meant a pond
     // never showed crest foam and a storm showed it on every bump.
     float crestLock = smoothstep(0.5 * waveSigma, 1.5 * waveSigma, inWaveHeight);
-    float shoreDist = max(pc.foamShoreParams.y, 0.05);
-    WaterShoreBreakSample shoreBreak = waterEvaluateShoreBreak(
-        waterThickness, -waterThickness, timeSec,
-        max(shoreDist * 2.2, 1.5), 1.0, 0.32, 0.85);
-    float rawShoreEnergy = max(shoreBreak.breakingFoam, shoreBreak.recedingFoam) *
-                           pc.foamShoreParams.z * (1.0 - smoothstep(shoreDist * 0.4, shoreDist * 1.8, waterThickness));
-    float rawCrestEnergy = max(inCrestFoam * 0.75, clamp(mapFoam, 0.0, 1.0)) *
-                           pc.foamShoreParams.x * crestLock * max(shoreBreak.waveDamping, 0.25) * foamDistFade;
+    // ★ W4a: shore foam from the BAKED field (bed depth + distance to the
+    //   waterline), not from the screen-space water thickness. The thickness
+    //   is the view ray's length under water: it changes with the camera, so
+    //   the old foam slid along the beach as you moved and sat on every
+    //   shallow-looking pixel (a far flat sea at grazing view). Without a
+    //   field (open sea, or a body the field is not for) there is no shore.
+    vec4 shoreRegion = pc.shoreMeta.x > 0.5 ? pc.shoreRegion : vec4(0.0);
+    WaterShoreSample shoreField = waterSampleShore(uShoreField, shoreRegion, restXZ);
+    WaterSurf surf = waterSurfAt(shoreField, restXZ, pc.shoreWave);
+    // Water column above the ground in WORLD space (the vertex already
+    // carries the swash level), and the pixel footprint for anti-aliasing.
+    float shoreColumn = (inWorldPos.y - pc.shoreMeta.y) - shoreField.ground;
+    float shoreAa = max(fwidth(shoreField.sdf), fwidth(shoreColumn));
+    float shoreWaveDamping;
+    float rawShoreEnergy = waterShoreFoamEnergy(shoreField, surf, pc.shoreWave, restXZ, timeSec,
+                                                shoreColumn, shoreAa,
+                                                pc.foamShoreParams.y, pc.foamShoreParams.z,
+                                                shoreWaveDamping);
+    // Per-pixel only: the vertex foam (inCrestFoam) interpolated over a coarse
+    // clipmap triangle painted it as one flat white facet.
+    float rawCrestEnergy = clamp(mapFoam, 0.0, 1.0) *
+                           pc.foamShoreParams.x * crestLock * max(shoreWaveDamping, 0.25) * foamDistFade;
     float foamMask = waterCellularFoamMask(inWorldPos.xz, timeSec, max(rawCrestEnergy, rawShoreEnergy));
 
-    vec3 foamColor = vec3(0.90, 0.94, 0.97) * (0.42 + 0.58 * max(sunDir.y, 0.0));
+    // Foam is a white diffuse layer: albedo x the light on it (like terrain).
+    vec3 foamColor = vec3(0.90, 0.94, 0.97) * upLight;
     color = mix(color, foamColor, foamMask);
 
     // Soft shoreline alpha feathering (eliminates hard Z-buffer intersection edge).
-    float edgeAlpha = smoothstep(0.0, 0.16, waterThickness);
+    // Fade width grows with distance like the depth tolerance above: at range
+    // a fixed 16 cm band is under one depth step and the edge stair-steps.
+    float edgeAlpha = shoreField.valid > 0.5
+        ? waterShoreEdgeAlpha(shoreColumn, shoreAa)
+        : smoothstep(0.0, 0.16 + occlTolerance * 2.0, waterThickness);
     outColor = vec4(waterSanitizeRgb(color), edgeAlpha);
 }

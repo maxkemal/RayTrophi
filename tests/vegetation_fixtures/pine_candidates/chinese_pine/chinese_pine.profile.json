@@ -1,0 +1,80 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Chinese Pine",
+  "botanicalName": "Pinus tabuliformis",
+  "slug": "chinese_pine",
+  "shape": "pine",
+  "barkType": "plate",
+  "eligibility": {
+    "spire": false,
+    "branchlet": false,
+    "tipSpray": false,
+    "specialGrowBranch": false,
+    "hasTiers": false,
+    "tiers": 0,
+    "bent": true,
+    "clamped113": false
+  },
+  "crownForm": {
+    "stem": 0.79,
+    "widths": [
+      1.0303529411764705,
+      0.9745694117647059,
+      0.76,
+      0.5121082352941176,
+      0.24241176470588235
+    ],
+    "arch": 0.074,
+    "forkStart": null,
+    "forkLift": 0.81,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0
+  },
+  "pineShoot": {
+    "needle": 0.126,
+    "needleMm": 126,
+    "length": 0.6417499999999999,
+    "scale": 2.5669999999999997,
+    "aspect": 0.94,
+    "weep": 0,
+    "width": 0.386,
+    "widthTimesAspect": 0.36284,
+    "rise": 0.46122,
+    "pairs": 8,
+    "tuft": 2,
+    "bent": true,
+    "clamped113": false
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#685c51",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.051904761904762,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.12,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 117010,
+    "height": 17,
+    "radius": 0.43,
+    "bend": 0.46,
+    "start": 0.28,
+    "spread": 0.49,
+    "lift": 0.39,
+    "twist": 0.5782,
+    "branches": 18,
+    "forks": 8,
+    "density": 1.32,
+    "leafSize": 0.25,
+    "droop": 0.16,
+    "leaf": "#325734",
+    "tips": "#8bb46a"
+  }
+}

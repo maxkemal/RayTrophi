@@ -32,11 +32,12 @@ bool validTexture(uint id) {
 
 #include "material_preview_uv.glsl"
 #include "material_preview_opacity.glsl"
+#include "plant_card_sampling.glsl"
 
 void main() {
     bool impostor = (vMaterialID & 0x80000000u) != 0u;
     uint count = max(pc.materialMeta.x, 1u);
-    uint index = min(vMaterialID & 0x7fffffffu, count - 1u);
+    uint index = min(previewMaterialIndex(vMaterialID), count - 1u);
     GpuMaterial mat = materials[index];
     vec2 uv = materialSlotUV(vTexCoord, mat);
     vec2 uvDx = dFdx(uv);
@@ -47,7 +48,9 @@ void main() {
         (((mat.flags & MATERIAL_FLAGS_PREVIEW_CUTOUT) == 0u && mat.opacity < 0.999) || mat.transmission > 0.001 ||
          materialTextureValid(uint(mat.transmission_tex)) || (mat.flags & ((1u << 17u) | (1u << 19u) | (1u << 24u))) != 0u)) discard;
 
-    float opacity = previewSurfaceOpacity(mat, uv, uvDx, uvDy, false);
+    plantCardGradients(vMaterialID, uvDx, uvDy);
+    float cardWeight;
+    float opacity = previewCardOpacity(vMaterialID, mat, uv, uvDx, uvDy, false, cardWeight);
     if (opacity == 0.0) discard;
     // Partial-alpha receivers must not hide the opaque surface behind them.
     if ((pc.materialMeta.y & (1u << 30u)) != 0u && opacity < 0.999) discard;

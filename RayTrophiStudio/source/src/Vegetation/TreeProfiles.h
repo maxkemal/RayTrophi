@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 
@@ -13,7 +14,7 @@ struct CrownForm {
     double stem;
     double widths[5];
     double arch;
-    double forkStart;
+    std::optional<double> forkStart;
     double forkLift;
     bool spire = false;
     int tiers = 0;
@@ -37,9 +38,10 @@ struct PineShootProfile {
 
 // Derived from the donor preset, independent of edits to height and droop.
 constexpr PineShootProfile pineShoot(double needle, double length, double leafSize,
-                                     double width, double weep, double rise) {
+                                     double width, double weep, double rise,
+                                     int pairs = 8, int tuft = 2) {
     return {needle, length, length / leafSize, needle < 0.07 ? 0.74 : 0.94,
-            width, weep, rise, 8, 2};
+            width, weep, rise, pairs, tuft};
 }
 
 struct TreeProfile {
@@ -63,6 +65,10 @@ inline constexpr CrownForm aleppoCrown{
     0.77, {0.86, 0.74, 1.0, 0.76, 0.35}, -0.16, 0.74, 0.78
 };
 
+#ifdef RT_VEG_CANDIDATES
+#include "PttPineCandidates.inl"
+#endif
+
 inline constexpr TreeProfile treeProfiles[] = {
     {"English Oak", GrowthForm::Spreading, "oak", "furrowed",
      9, 0.82, 0.89, 1.21, 1.05, -0.08, 0.35},
@@ -74,6 +80,7 @@ inline constexpr TreeProfile treeProfiles[] = {
      6, 0.97, 0.76, 1.0, 1.0, 0.0, 0.434,
      pineShoot(0.087, 15.0 * 0.29 * 0.151, 0.29, 0.434, (0.35 - 0.27) * 2.4, 0.56),
      &aleppoCrown, true},
+    chinese_pine, slash_pine, japanese_red_pine, japanese_white_pine, limber_pine, virginia_pine,
 #endif
     {"Weeping Willow", GrowthForm::Weeping, "lance", "reticulate",
      5, 0.97, 0.76, 1.08, 1.05, -0.1, 0.1}

@@ -2,6 +2,22 @@
 
 > **Durum:** REFERANS — 2026-12-15 uygulandı: F0+F1+F2 Studio + Player PASS. Kalibrasyon ve faz sarma düzeltmesi kullanıcı tarafından görsel olarak onaylandı.
 
+## Güncel raster yolu ve uzak kartlar
+
+Vulkan raster çiziminde eski CPU sinüs hesabı devre dışıdır.
+FoliageWindSystem::update bu hesap başlamadan döner. GPU rüzgârını kapatmak
+CPU yolunu açmaz. Ayrı CUDA çizicisinin uyumsuz profilleri için CPU yedeği
+korunur. PC'de varsayılan hiyerarşik eşik 0 m, Android ve düşük güç
+uyumluluk modunda 1,2 m'dir. Kullanıcı eşiği değiştirebilir. Hiyerarşi
+dışında kalan kısa çim mesh'leri GPU'daki analitik yolu kullanabilir.
+
+Yönlü uzak kartlarda yalnız GPU yay kaydı kullanılır. raster_cull.comp
+seviye 3 için aynı bitki kimliğini taşır. Kayıtta yalnız gövde başlığı
+bulunur. plant_card.glsl taç hareketini evalWindRecord ile alır ve tabanda
+sıfıra indirir. Kayıt yoksa kart sabit kalır. İki üçgenli kartta ayrı
+dal ve yaprak hareketi yoktur. Kısa bitkilerin mesafe sönümü korunur.
+Bu kart değişikliğinin canlı kabulü henüz yapılmadı.
+
 ## Neden
 
 RoadValley'deki instanced bitki rüzgârı çimde yeterliydi, çalı ve ağaçta değildi:
@@ -20,7 +36,7 @@ Kemik/skin yolu reddedildi: binlerce instance için kemik paleti ve skin compute
    Grup başına tablo (`WindGroupGPU`, 3×vec4: yön, güç, hız, türbülans, dalga boyu, dört tepki çarpanı)
    **her kare** yüklenir. Bu yüzden rüzgâr düzenlemesi artık bağlamayı yeniden kurmuyor. Çim analitik yolda kaldı, ama
    grubun yönünü (6 bit açı) ve hamle (gust) modülasyonunu alıyor.
-2. **F1 — Bitki yayı (GPU durumu):** Dünya yüksekliği ≥ 1,2 m olan her scatter instance bir "bitki"dir. Her bitki için
+2. **F1 — Bitki yayı (GPU durumu)** Dünya yüksekliği etkin hiyerarşi eşiğine ulaşan her uygun scatter örneği bir bitkidir. Her bitki için
    `raster_cull.comp` pass 2 bir 2B sönümlü yayı entegre eder (θ, θ'):
    - θ'' = ω0²(θeq − θ) − 2ζω0θ'
    - θeq = yön · L · uyum · trunk_bend

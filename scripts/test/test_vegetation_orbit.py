@@ -6,6 +6,7 @@ objects are written.
 """
 
 import copy
+import struct
 import sys
 
 from rt_ipc import RtIpc, RtIpcError
@@ -70,6 +71,28 @@ def main():
         assert tile["index"] == 0 and tile["views"] == 8 and tile["span_m"] > 0
         assert tile["png_hex"].startswith("89504e470d0a1a0a")
         assert tile["png_hex"] == yaw_wrap["impostor"]["png_hex"]
+        sheet = build(ipc, {"impostor": True, "atlas": True, "yaw": 30})
+        assert_jpeg(sheet)
+        assert sheet["impostor"]["png_hex"] == yaw_30["impostor"]["png_hex"]
+        atlas = sheet["impostor"]["atlas"]
+        assert (atlas["columns"], atlas["rows"], atlas["yaw_step"]) == (4, 2, 45)
+        assert len(atlas["center_m"]) == 3
+        blob = bytes.fromhex(atlas["png_hex"])
+        assert blob[:8] == bytes.fromhex("89504e470d0a1a0a")
+        assert struct.unpack_from(">II", blob, 16) == (4 * atlas["tile_px"], 2 * atlas["tile_px"])
+        assert blob[25] == 6  # RGBA
+        assert "atlas" not in tile
+        small = build(ipc, {"impostor": True, "atlas": True, "mip": 3, "yaw": 30})["impostor"]
+        assert small["index"] == sheet["impostor"]["index"]
+        assert small["span_m"] == sheet["impostor"]["span_m"]
+        assert small["mip"] == 3 and small["tile_px"] == small["atlas"]["tile_px"] == 20
+        assert struct.unpack_from(">II", bytes.fromhex(small["png_hex"]), 16) == (20, 20)
+        assert struct.unpack_from(">II", bytes.fromhex(small["atlas"]["png_hex"]), 16) == (80, 40)
+        expect_rejected(ipc, {"mip": 0}, "preview.mip")
+        for bad in (-1, 6, 1.5, True, "2", 2**32):
+            expect_rejected(ipc, {"impostor": True, "mip": bad}, "preview.mip")
+        expect_rejected(ipc, {"atlas": True}, "preview.atlas")
+        expect_rejected(ipc, {"impostor": True, "atlas": 1}, "preview.atlas")
 
         # Perspective and impostor are real camera modes and produce a stable
         # JPEG on repetition.  Pitch is expressed in degrees.

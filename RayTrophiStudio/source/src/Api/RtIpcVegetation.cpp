@@ -83,6 +83,26 @@ bool dispatchVegetationIpc(const std::string& method, const json& params,
         output = reply(rtapi::vegetationParameters(species, value), value);
         return true;
     }
+    if (method == "vegetation.repair") {
+        if (params.contains("asset") && !params["asset"].is_string()) {
+            output = invalid("asset", "a generated file stem");
+            return true;
+        }
+        if (params.contains("dry_run") && !params["dry_run"].is_boolean()) {
+            output = invalid("dry_run", "a boolean");
+            return true;
+        }
+        const auto status = rtapi::vegetationRepair(params, value);
+        if (status.ok && value.value("writes", 0) > 0) {
+            output = enqueue([value](UIContext&) {
+                rtapi::vegetationPublish();
+                return value;
+            });
+        } else {
+            output = reply(status, value);
+        }
+        return true;
+    }
     if (method == "vegetation.list") {
         output = reply(rtapi::vegetationList(value), value);
         return true;
@@ -140,7 +160,7 @@ bool dispatchVegetationIpc(const std::string& method, const json& params,
             return true;
         }
         if (params.contains("action") && !params["action"].is_string()) {
-            output = invalid("action", "open, get, set, reset, undo, redo, shuffle, mesh, scene, focus or restore");
+            output = invalid("action", "open, get, set, reset, undo, redo, shuffle, mesh, scene, axes, branch, fan_out, focus or restore");
             return true;
         }
         if (params.contains("revision") && !params["revision"].is_number_integer()) {

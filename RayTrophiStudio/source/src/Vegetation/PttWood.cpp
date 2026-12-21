@@ -101,7 +101,6 @@ private:
 
     double stream(uint32_t mask) const { return static_cast<double>(static_cast<int32_t>(toUint32(p_.seed) ^ mask)); }
     void limb(const GrowthLimb& limb, int parentGrid);
-    std::vector<Vec3> samples(const GrowthLimb& limb) const;
 
     Surface surface(double row, double col) const;
     std::optional<Junction> junction(double t, const std::vector<Vec3>& points, double radius) const;
@@ -130,22 +129,10 @@ private:
 };
 
 // Tessellation changes neither the attachments nor the random streams.
-std::vector<Vec3> WoodMesher::samples(const GrowthLimb& limb) const {
-    const Vec3* axis = &tree_.points[limb.firstPoint];
-    const int count = p_.curveRes == 1.0
-                          ? limb.segments
-                          : (std::max)(2, static_cast<int>(jsRound(limb.segments * p_.curveRes)));
-    if (count == limb.segments) return {axis, axis + limb.segments + 1};
-    std::vector<Vec3> points;
-    for (int i = 0; i <= count; ++i)
-        points.push_back(samplePath(axis, limb.segments + 1, static_cast<double>(i) / count));
-    return points;
-}
-
 void WoodMesher::limb(const GrowthLimb& limb, int parentGrid) {
     const int level = limb.level, sides = limb.sides;
     const double radius = limb.radius, phase = limb.phase, h = p_.height;
-    const std::vector<Vec3> points = samples(limb);
+    const std::vector<Vec3> points = woodAxis(p_, tree_, limb);
     const int segments = static_cast<int>(points.size()) - 1;
 
     const double circumference = kTwoPi * radius;
@@ -167,12 +154,14 @@ void WoodMesher::limb(const GrowthLimb& limb, int parentGrid) {
             if (s) wood_.quad(a - 1u, a, a + stride, a + stride - 1u);
         }
 
-    const double tipFloor = level ? clamp(p_.tipRadius, 0.01, 0.5) : 0.027;
+    const double tipFloor = limb.tip >= 0 ? limb.tip :
+        (level ? clamp(p_.tipRadius, 0.01, 0.5) : 0.027);
     Vec3 axis{1.0, 0.0, 0.0};
     double distance = 0.0;
     for (int i = 0; i <= segments; ++i) {
         const Vec3& point = points[static_cast<size_t>(i)];
-        const double t = static_cast<double>(i) / segments;
+        const double t = limb.end < 1 ?
+            (std::min)(limb.end, double(i) / woodSegments(p_, limb)) : double(i) / segments;
         Vec3 dir = Vec3(points[static_cast<size_t>((std::min)(i + 1, segments))])
                        .sub(points[static_cast<size_t>((std::max)(0, i - 1))]);
         if (dir.lengthSq() < 1e-12) dir.set(0.0, 1.0, 0.0);
@@ -251,7 +240,7 @@ void WoodMesher::limb(const GrowthLimb& limb, int parentGrid) {
     }
 
     // Tip faces follow every grid, so their planar UVs leave the last bark ring alone.
-    if (level && tipFloor > 0.027) {
+    if (level && (tipFloor > 0.027 || limb.end < 1)) {
         TipCap tip;
         tip.rim = start + static_cast<uint32_t>(extra + segments) * stride;
         tip.sides = sides;

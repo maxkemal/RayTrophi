@@ -1,0 +1,224 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "excludes": [
+    "Scots Pine (anchor)",
+    "Aleppo Pine (already tested separately)"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "candidates": [
+    {
+      "species": "Chinese Pine",
+      "slug": "chinese_pine",
+      "tierGroup": "tierless",
+      "tiers": 0,
+      "needleMm": 126,
+      "bent": true,
+      "clamped113": false,
+      "seeds": {
+        "1": {
+          "leaves": 19633,
+          "barkVertices": 32947,
+          "barkTriangles": 47936,
+          "leafVertices": 117798,
+          "leafTriangles": 78532,
+          "totalTriangles": 126468
+        },
+        "7": {
+          "leaves": 19323,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 115938,
+          "leafTriangles": 77292,
+          "totalTriangles": 125388
+        },
+        "42": {
+          "leaves": 19407,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 116442,
+          "leafTriangles": 77628,
+          "totalTriangles": 125724
+        }
+      }
+    },
+    {
+      "species": "Japanese Red Pine",
+      "slug": "japanese_red_pine",
+      "tierGroup": "tiered",
+      "tiers": 6,
+      "needleMm": 93,
+      "bent": true,
+      "clamped113": false,
+      "seeds": {
+        "1": {
+          "leaves": 15432,
+          "barkVertices": 29988,
+          "barkTriangles": 43936,
+          "leafVertices": 92592,
+          "leafTriangles": 61728,
+          "totalTriangles": 105664
+        },
+        "7": {
+          "leaves": 15230,
+          "barkVertices": 29988,
+          "barkTriangles": 43936,
+          "leafVertices": 91380,
+          "leafTriangles": 60920,
+          "totalTriangles": 104856
+        },
+        "42": {
+          "leaves": 15183,
+          "barkVertices": 29988,
+          "barkTriangles": 43936,
+          "leafVertices": 91098,
+          "leafTriangles": 60732,
+          "totalTriangles": 104668
+        }
+      }
+    },
+    {
+      "species": "Japanese White Pine",
+      "slug": "japanese_white_pine",
+      "tierGroup": "tiered",
+      "tiers": 6,
+      "needleMm": 48,
+      "bent": false,
+      "clamped113": false,
+      "seeds": {
+        "1": {
+          "leaves": 25243,
+          "barkVertices": 37442,
+          "barkTriangles": 53824,
+          "leafVertices": 151458,
+          "leafTriangles": 100972,
+          "totalTriangles": 154796
+        },
+        "7": {
+          "leaves": 25067,
+          "barkVertices": 37442,
+          "barkTriangles": 53824,
+          "leafVertices": 150402,
+          "leafTriangles": 100268,
+          "totalTriangles": 154092
+        },
+        "42": {
+          "leaves": 25115,
+          "barkVertices": 37442,
+          "barkTriangles": 53824,
+          "leafVertices": 150690,
+          "leafTriangles": 100460,
+          "totalTriangles": 154284
+        }
+      }
+    },
+    {
+      "species": "Limber Pine",
+      "slug": "limber_pine",
+      "tierGroup": "tiered",
+      "tiers": 5,
+      "needleMm": 57,
+      "bent": false,
+      "clamped113": false,
+      "seeds": {
+        "1": {
+          "leaves": 17435,
+          "barkVertices": 31510,
+          "barkTriangles": 46016,
+          "leafVertices": 104610,
+          "leafTriangles": 69740,
+          "totalTriangles": 115756
+        },
+        "7": {
+          "leaves": 17378,
+          "barkVertices": 31425,
+          "barkTriangles": 45856,
+          "leafVertices": 104268,
+          "leafTriangles": 69512,
+          "totalTriangles": 115368
+        },
+        "42": {
+          "leaves": 17329,
+          "barkVertices": 31510,
+          "barkTriangles": 46016,
+          "leafVertices": 103974,
+          "leafTriangles": 69316,
+          "totalTriangles": 115332
+        }
+      }
+    },
+    {
+      "species": "Slash Pine",
+      "slug": "slash_pine",
+      "tierGroup": "tierless",
+      "tiers": 0,
+      "needleMm": 228,
+      "bent": true,
+      "clamped113": true,
+      "seeds": {
+        "1": {
+          "leaves": 17841,
+          "barkVertices": 34469,
+          "barkTriangles": 50016,
+          "leafVertices": 107046,
+          "leafTriangles": 71364,
+          "totalTriangles": 121380
+        },
+        "7": {
+          "leaves": 17875,
+          "barkVertices": 34469,
+          "barkTriangles": 50016,
+          "leafVertices": 107250,
+          "leafTriangles": 71500,
+          "totalTriangles": 121516
+        },
+        "42": {
+          "leaves": 17980,
+          "barkVertices": 34469,
+          "barkTriangles": 50016,
+          "leafVertices": 107880,
+          "leafTriangles": 71920,
+          "totalTriangles": 121936
+        }
+      }
+    },
+    {
+      "species": "Virginia Pine",
+      "slug": "virginia_pine",
+      "tierGroup": "tiered",
+      "tiers": 5,
+      "needleMm": 53,
+      "bent": false,
+      "clamped113": false,
+      "seeds": {
+        "1": {
+          "leaves": 18478,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 110868,
+          "leafTriangles": 73912,
+          "totalTriangles": 122008
+        },
+        "7": {
+          "leaves": 18415,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 110490,
+          "leafTriangles": 73660,
+          "totalTriangles": 121756
+        },
+        "42": {
+          "leaves": 18371,
+          "barkVertices": 33032,
+          "barkTriangles": 48096,
+          "leafVertices": 110226,
+          "leafTriangles": 73484,
+          "totalTriangles": 121580
+        }
+      }
+    }
+  ]
+}

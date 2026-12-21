@@ -1,4 +1,5 @@
 #include "Vegetation/VegetationBuild.h"
+#include "PlantColourAtlas.h"
 #include "Vegetation/PttFoliage.h"
 #include "Vegetation/PttGrow.h"
 
@@ -8,13 +9,16 @@
 namespace Vegetation {
 
 std::string unportedFeature(const Recipe& recipe) {
+    if (recipe.native) {
+        return {};
+    }
     const std::string wood = Ptt::unportedWoodFeature(recipe);
     return wood.empty() ? Ptt::unportedLeafFeature(recipe) : wood;
 }
 
 // Reduce tessellation and leaf card count on a copy. The authored recipe remains
 // the cache key and the sole input to later edits, so quality never compounds.
-static Recipe meshRecipe(const Recipe& source) {
+Recipe meshRecipe(const Recipe& source) {
     Recipe mesh = source;
     if (source.meshQuality == "reference") {
         return mesh;
@@ -30,6 +34,32 @@ static Recipe meshRecipe(const Recipe& source) {
 
 BuildResult build(const Recipe& recipe, const std::atomic<bool>* cancel) {
     BuildResult result;
+    if (recipe.native) {
+        if (cancel && cancel->load()) {
+            result.error = "Cancelled";
+            return result;
+        }
+        result = recipe.native->generate();
+        if (!result.ok() || (cancel && cancel->load())) {
+            if (result.ok()) {
+                result.error = "Cancelled";
+            }
+            return result;
+        }
+        result.recipeJson = recipe.native->json;
+        result.growthForm = recipe.native->form;
+        for (auto& part : result.parts) {
+            auto& material = result.materials.emplace_back();
+            material.slot = part.slot;
+            if (!PlantColour::bake(part, material.albedo, result.growthForm == "flower")) {
+                result.error = "Missing native colour or UV data.";
+                return result;
+            }
+            material.normal = {1, {128, 128, 255, 255}};
+            material.orm = {1, {255, 205, 0, 255}};
+        }
+        return result;
+    }
     result.recipeJson = toJson(recipe);
     result.generatorVersion = kUpstreamRevision;
     result.error = unportedFeature(recipe);
@@ -57,8 +87,17 @@ BuildResult build(const Recipe& recipe, const std::atomic<bool>* cancel) {
     for (size_t i = 0; i < tree.limbs.size(); ++i) {
         const Ptt::GrowthLimb& limb = tree.limbs[i];
         double length = 0.0;
-        for (uint32_t k = limb.firstPoint; k < limb.firstPoint + static_cast<uint32_t>(limb.segments); ++k)
-            length += tree.points[k].distanceTo(tree.points[k + 1u]);
+        if (limb.end < 1) {
+            const auto visible = Ptt::woodAxis(mesh, tree, limb);
+            for (size_t k = 1; k < visible.size(); ++k) {
+                length += visible[k - 1].distanceTo(visible[k]);
+            }
+        } else {
+            for (int k = 0; k < limb.segments; ++k) {
+                const auto i0 = limb.firstPoint + k;
+                length += tree.points[i0].distanceTo(tree.points[i0 + 1]);
+            }
+        }
         result.limbs.push_back({limb.id, limb.parent, limb.attach, limb.level, limb.radius, length,
                                 wood.limbFirstVertex[i], wood.limbVertices[i]});
     }

@@ -310,6 +310,7 @@ uint32_t requiredCapabilities(const std::string& method) {
     // the recovery file, so it is gated like the write itself.
     // Plant generator: build writes library files and may place the result in the scene.
     if (method == "vegetation.build") return SceneWrite | FilesWrite;
+    if (method == "vegetation.repair") return SceneWrite | FilesRead | FilesWrite;
     if (method == "vegetation.add_to_scene") return SceneWrite | FilesRead;
     if (method == "vegetation.scene_apply") return SceneWrite;
     if (method == "vegetation.scatter") return SceneWrite;
@@ -611,8 +612,9 @@ uint32_t requiredCapabilities(const std::string& method) {
     if (method == "scatter.wind_hierarchy" || method == "scatter.wind_probe") return Read;
     // Water reads that the substring heuristics miss. The wave probe only arms
     // a GPU copy (no scene state), like scatter.wind_probe.
-    if (method == "water.query" || method == "water.cascade_info" ||
-        method == "water.shore_status" || method == "water.wave_probe")
+    if (method == "water.query" || method == "water.query_batch" || method == "water.cascade_info" ||
+        method == "water.shore_status" || method == "water.wave_probe" ||
+        method == "water.rt_status")
         return Read;
     const bool read_method = method == "version" || method == "project.path" ||
         method == "undo_description" || method == "redo_description" ||

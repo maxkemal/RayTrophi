@@ -49,6 +49,7 @@
 #include "UI/PlayerOperatorLoadingUI.h"
 #include "UI/PlayerRenderHud.h"
 #include "Water/WaterInteractionQueue.h"
+#include "Water/WaterShoreBake.h"
 #include "Water/WaterWorld.h"
 
 #ifdef __ANDROID__
@@ -1754,6 +1755,16 @@ int main(int argc, char *argv[]) {
       // Flush pending Stop/Restart snapshot resets immediately even while frozen.
       Game::gameStateTick(state->scene, dt_seconds);
     }
+    // Bodies with inherit_atmosphere follow the climate's surface wind.
+    {
+        const atmosphere::ClimateState& climate = state->ctx.renderer.world.getClimate();
+        Water::WaterWorld::global().inheritAtmosphereWind(
+            climate.wind_direction.x, climate.wind_direction.z, climate.wind_speed_mps);
+    }
+    // W4a: shore field from the static scene, re-baked when it changes.
+    Water::serviceShoreBake(state->scene,
+        std::chrono::duration<double>(Clock::now().time_since_epoch()).count(),
+        AppRuntime::playerSceneLoad().busy());
     if (AppRuntime::playerSceneLoad().busy() &&
         AppRuntime::playerSceneLoad().stage() == "first_frame") {
       // Apply saved gameplay settings before

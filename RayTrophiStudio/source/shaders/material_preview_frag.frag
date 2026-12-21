@@ -933,6 +933,8 @@ vec3 applyNormalMap(vec3 N, vec3 worldPos, vec2 uv, vec3 nmSample, float strengt
 
 #include "raster_material_policy.h"
 #include "material_preview_opacity.glsl"
+#include "plant_card_sampling.glsl"
+#include "plant_card_lighting.glsl"
 
 
 // Studio/matcap rig lights, evaluated on demand (no local arrays: a local
@@ -1075,7 +1077,7 @@ void main() {
     //   sessizce YANLIS materyal okur. Bu attribute'u okuyan baska yer yok;
     //   eklenirse maskeyi de eklemek zorunda.
     bool isImpostor = (vMaterialID & 0x80000000u) != 0u;
-    uint materialIndex = min(vMaterialID & 0x7FFFFFFFu, materialCount - 1u);
+    uint materialIndex = min(previewMaterialIndex(vMaterialID), materialCount - 1u);
     GpuMaterial mat = materials[materialIndex];
     bool powder = RT_SPEC_TERRAIN && RT_SPEC_WEATHER && vObjectRandom == POWDER_TAG;
     if (powder) preparePowder(mat);
@@ -1126,7 +1128,12 @@ void main() {
     // Coverage first: transparent needle/card pixels must not fetch normal,
     // roughness, terrain layers, or evaluate lighting before being discarded.
     // A graph may REPLACE opacity, so only its final output may reject it.
-    mediump float opacity = previewSurfaceOpacity(mat, uv, uvDx, uvDy, isImpostor);
+    bool plantCard = isPlantCard(vMaterialID);
+    CardLighting cardLight = plantCardLighting(vMaterialID, uv, uvDx, uvDy, finishDx, finishDy);
+    plantCardGradients(vMaterialID, uvDx, uvDy);
+    float cardWeight;
+    mediump float opacity = previewCardOpacity(vMaterialID, mat, uv, uvDx, uvDy,
+                                              isImpostor, cardWeight);
     if (graphOffset == MATPROG_NONE) {
         if (opacity == 0.0) discard;
         // Once opacity is sampled, opaque texels of a mixed card can also
@@ -1276,7 +1283,8 @@ void main() {
     } else {
         uint albedoTex = mat.albedo_tex;
         if (validTexture(albedoTex) && !mpProfileOff(MP_PROF_TEXTURES)) {
-            mediump vec4 texAlbedo = sampleMaterialTextureGrad(albedoTex, uv, uvDx, uvDy);
+            mediump vec4 texAlbedo = previewCardAlbedo(vMaterialID, albedoTex, uv,
+                                                       uvDx, uvDy, cardWeight);
             if (RT_SPEC_PAINT_CANVAS && paintCanvas) {
                 uint paintBaseTex = mat.paint_base_tex;
                 if (validTexture(paintBaseTex)) {
@@ -1684,12 +1692,13 @@ void main() {
             if (!evalSceneLight(uint(i), vWorldPos, L, radiance, lightPos)) continue;
             // A light behind the surface adds nothing unless a back-lit lobe
             // (SSS wrap / translucency) is compiled in: skip its shadow lookup.
-            if (!RT_SPEC_EXT_LOBES && dot(N, L) <= (powder ? -0.32 : 0.0)) continue;
+            if (!plantCard && !RT_SPEC_EXT_LOBES && dot(N, L) <= (powder ? -0.32 : 0.0)) continue;
             relevanceBits |= (1u << uint(i));
             // Preserve relevance feedback even if no lobe can receive this light.
-            if (!backlit && !powder && dot(N, L) <= 0.0) continue;
+            if (!plantCard && !backlit && !powder && dot(N, L) <= 0.0) continue;
             if (!mpProfileOff(MP_PROF_SHADOWS)) {
-                mediump float visibility = evaluatePreviewShadow(uint(i), vWorldPos, N, L, lightPos);
+                vec3 receiver = plantCard ? plantShadowPoint(cardLight, vWorldPos, L) : vWorldPos;
+                mediump float visibility = evaluatePreviewShadow(uint(i), receiver, N, L, lightPos);
                 if (visibility == 0.0) continue;
                 radiance *= visibility;
             }
@@ -1723,7 +1732,8 @@ void main() {
             : vec3(1.0);
         mediump float baseLayerWeight = 1.0 - coatFresnel;
         mediump vec3 lightDiffuse = diffuseBrdf * radiance * baseLayerWeight *
-                      (diffuseSurface * (powder ? powderDiffuse(rawNdotL) : vec3(NdotL)) + diffuseSubsurface *
+                      (diffuseSurface * (powder ? powderDiffuse(rawNdotL) :
+                       vec3(plantCard ? plantDiffuse(cardLight, L, rawNdotL) : NdotL)) + diffuseSubsurface *
                        (sssNdotL + sssBackTransmit * max(-rawNdotL, 0.0))) *
                       (1.0 - translucency);
         // Thin-surface transmission is a bounded back-lighting lobe. It does

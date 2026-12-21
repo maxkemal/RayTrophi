@@ -322,7 +322,7 @@ static Result addVariants(InstanceGroup& group, size_t slot, const nlohmann::jso
             return Result::fail("Check the source limit and give the plant a positive weight.");
         }
         if (plant["generator"] != Vegetation::kUpstreamRevision) {
-            return Result::fail("Rebuild this plant with the current generator first.");
+            return Result::fail("Variants require a tree built with the current tree generator.");
         }
         const auto& parameters = plant.at("parameters");
         for (const auto key : {"seed", "height", "radius", "spread", "lean"}) {

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
+#include <vector>
 
 namespace Water {
 
@@ -117,6 +119,7 @@ bool WaterWaveProbeReadback::recordIfRequested(VkDevice device,
                                                VkCommandBuffer cmd,
                                                VkImage wavesImage,
                                                uint32_t resolution,
+                                               uint32_t baseLayer,
                                                uint32_t layers,
                                                uint64_t frame,
                                                double timeSeconds,
@@ -173,7 +176,7 @@ bool WaterWaveProbeReadback::recordIfRequested(VkDevice device,
 
     VkBufferImageCopy region{};
     region.bufferOffset = 0;
-    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, layers};
+    region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, baseLayer, layers};
     region.imageExtent = {resolution, resolution, 1};
     vkCmdCopyImageToBuffer(cmd, wavesImage, VK_IMAGE_LAYOUT_GENERAL, buffer_, 1, &region);
 
@@ -195,7 +198,8 @@ bool WaterWaveProbeReadback::recordIfRequested(VkDevice device,
     pendingMeta_.loopTimeSeconds = loopTimeSeconds;
     pendingMeta_.layoutVersion = layoutVersion;
     pendingMeta_.resolution = resolution;
-    pendingMeta_.cascades = (std::min)(layers, 3u);
+    pendingMeta_.cascades = (std::min)(layers, 4u);
+    pendingMeta_.waveSet = (layers > 0) ? baseLayer / layers : 0;
     pendingMeta_.wavesComputedThisFrame = wavesComputedThisFrame;
     recorded_ = true;
     return true;
@@ -220,6 +224,12 @@ void WaterWaveProbeReadback::poll(uint64_t currentFrame) {
         hash *= 1099511628211ull;
     }
     r.hash = hash;
+
+    auto decoded = std::make_shared<std::vector<float>>(texels * r.cascades * 4u);
+    for (size_t i = 0; i < decoded->size(); ++i) {
+        (*decoded)[i] = halfToFloat(src[i]);
+    }
+    r.texels = decoded;
 
     double totalVar = 0.0;
     for (uint32_t c = 0; c < r.cascades; ++c) {

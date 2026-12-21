@@ -1,4 +1,9 @@
 #include "UI/VegetationUI.h"
+#include "../Vegetation/PlantCatalog.h"
+#include "../Api/PlantDrawAxes.h"
+#include <string_view>
+#include "Camera.h"
+#include "Vegetation/PttCurve.h"
 
 #include "Api/RtApiVegetation.h"
 #include "Api/RtApiCamera.h"
@@ -47,8 +52,11 @@ struct State {
     json target;
     json pendingVariants;
     std::string pendingProject;
+    std::string catalogPlacement;
+    std::string pendingSpecies;
     bool visible = false;
     bool openRequested = false;
+    bool checkLibrary = true;
     bool focusPanels = false;
     bool focusWasActive = false;
     bool loaded = false;
@@ -162,6 +170,8 @@ struct LiveView {
     float pitch = 0.0f;
     bool perspective = false;
     bool impostor = false;
+    bool atlas = false;
+    int mip = 0;
     float zoom = 1.0f;
     bool enabled = true;
     bool dirty = false;
@@ -231,7 +241,11 @@ void schedulePreview() {
     json request = {{"species", state.species}, {"parameters", state.values}, {"save", false},
                     {"preview", {{"yaw", live.yaw}, {"zoom", live.zoom}}}};
     if (live.impostor) {
-        request["preview"] = {{"yaw", live.yaw}, {"impostor", true}};
+        // Keep orbit input continuous, but submit only a change of baked view.
+        using Cache = Vegetation::PreviewCache;
+        const auto yaw = Cache::directionIndex(live.yaw) * Cache::directionStep;
+        request["preview"] = {{"yaw", live.atlas ? 0.f : yaw}, {"impostor", true},
+                              {"atlas", live.atlas}, {"mip", live.mip}};
     } else {
         request["preview"]["pitch"] = live.pitch;
         request["preview"]["perspective"] = live.perspective;
@@ -242,6 +256,13 @@ void schedulePreview() {
     }
     const bool dragging = ImGui::IsAnyItemActive() && ImGui::IsMouseDragging(0);
     if (request != live.requested) {
+        const bool leavingAtlas = live.requested.is_object() &&
+                                  live.requested.contains("preview") &&
+                                  live.requested.at("preview").value("atlas", false) &&
+                                  !request.at("preview").value("atlas", false);
+        if (leavingAtlas && live.job.valid()) {
+            live.stop = true;
+        }
         const bool sameSpecies = live.requested.is_object() &&
                                  live.requested["species"] == state.species;
         if (!sameSpecies || live.requested["parameters"] != state.values) {
@@ -292,7 +313,8 @@ void drawPane(const char* id, const PreviewPane& pane, float side, bool beside, 
     } else {
         draw->AddRectFilled(origin, end, ImGui::GetColorU32(ImGuiCol_FrameBg));
     }
-    if (live.enabled && ImGui::IsItemActive() && ImGui::IsMouseDragging(0)) {
+    if (live.enabled && !(live.impostor && live.atlas) &&
+        ImGui::IsItemActive() && ImGui::IsMouseDragging(0)) {
         const auto delta = ImGui::GetIO().MouseDelta;
         live.yaw = std::remainder(live.yaw + delta.x * 0.8f, 360.0f);
         if (!live.impostor) {
@@ -304,8 +326,13 @@ void drawPane(const char* id, const PreviewPane& pane, float side, bool beside, 
         if (live.ready) {
             ImGui::TextUnformatted(pane.metrics.c_str());
         }
-        ImGui::TextUnformatted(live.impostor ? "Drag horizontally through eight baked views."
-                                             : "Drag to orbit. View... sets exact angles.");
+        if (live.impostor && live.atlas) {
+            ImGui::TextUnformatted("Top row  0, 45, 90, 135 degrees");
+            ImGui::TextUnformatted("Bottom row  180, 225, 270, 315 degrees");
+        } else {
+            ImGui::TextUnformatted(live.impostor ? "Drag horizontally through eight baked views."
+                                                 : "Drag to orbit. View... sets exact angles.");
+        }
         ImGui::EndTooltip();
     }
     if (compact && !live.reference.is_null()) {
@@ -363,6 +390,7 @@ void drawViewSettings() {
         live.pitch = 0.0f;
         live.perspective = false;
         live.impostor = false;
+        live.atlas = false;
         live.zoom = 1.0f;
     }
 
@@ -374,9 +402,21 @@ void drawViewSettings() {
             ImGui::SetTooltip("Match pixels per metre at each orbit centre. Clear to fit separately.");
         }
     }
-    ImGui::SliderFloat("Yaw", &live.yaw, -180, 180, "%.1f deg", ImGuiSliderFlags_AlwaysClamp);
+    if (!live.impostor || !live.atlas) {
+        ImGui::SliderFloat("Yaw", &live.yaw, -180, 180, "%.1f deg", ImGuiSliderFlags_AlwaysClamp);
+    }
     if (!pair) {
         ImGui::Checkbox("Impostor preview (8 views)", &live.impostor);
+        if (live.impostor) {
+            ImGui::Checkbox("Show 4 x 2 atlas", &live.atlas);
+            using Cache = Vegetation::PreviewCache;
+            ImGui::SliderInt("Card mip", &live.mip, 0, Cache::maxMip, "%d",
+                             ImGuiSliderFlags_AlwaysClamp);
+            ImGui::TextDisabled("%d px per view. Set 0 for full size.", Cache::tileSize >> live.mip);
+            if (live.atlas) {
+                ImGui::TextWrapped("Starts at 0 degrees. Each view advances 45 degrees.");
+            }
+        }
     }
     if (!live.impostor) {
         ImGui::Checkbox("Perspective", &live.perspective);
@@ -481,6 +521,7 @@ void drawMeshWorkspace() {
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     if (ImGui::Button(live.impostor ? "Exit impostor" : "Fit")) {
         live.impostor = false;
+        live.atlas = false;
         live.zoom = 1.0f;
     }
     ImGui::SameLine();
@@ -556,105 +597,26 @@ bool loadSchema(const std::string& species) {
     return true;
 }
 
+void cancelSceneEdit();
+void start(bool save, bool scene = false, const std::string& placement = {});
+
 void selectSpecies(const std::string& species) {
-    if (species != state.species && loadSchema(species)) {
+    if (!state.draft.meshView) {
+        if (!running.valid() && !state.draft.busy) {
+            if (state.draft.undoCount() || state.draft.redoCount()) {
+                state.pendingSpecies = species;
+            } else {
+                start(false, true, species);
+            }
+        }
+    } else if (species != state.species && loadSchema(species)) {
         state.draft.replaceRecipe(species, json::object());
     }
 }
 
 std::string searchKey(const std::string& text);
 
-// Catalog cards are selectors. Only the central viewport needs generated geometry.
-void drawGrowthIcon(ImVec2 origin, float size, const std::string& form, ImU32 color) {
-    auto* draw = ImGui::GetWindowDrawList();
-    const auto point = [=](float x, float y) {
-        return ImVec2(origin.x + x * size, origin.y + y * size);
-    };
-    const float stroke = std::max(1.0f, size * 0.065f);
-    draw->AddLine(point(0.5f, 0.4f), point(0.5f, 0.95f), color, stroke);
-    if (form == "conifer") {
-        for (float y : {0.05f, 0.26f, 0.47f}) {
-            const float half = 0.15f + 0.5f * y;
-            draw->AddTriangleFilled(point(0.5f, y), point(0.5f - half, y + 0.32f),
-                                    point(0.5f + half, y + 0.32f), color);
-        }
-    } else if (form == "weeping") {
-        for (float x : {0.1f, 0.26f, 0.74f, 0.9f}) {
-            draw->AddBezierCubic(point(0.5f, 0.5f), point(0.5f, 0), point(x, 0),
-                                 point(x, 0.78f), color, stroke);
-        }
-    } else {
-        draw->AddCircleFilled(point(0.29f, 0.47f), size * 0.23f, color);
-        draw->AddCircleFilled(point(0.71f, 0.47f), size * 0.23f, color);
-        draw->AddCircleFilled(point(0.5f, 0.31f), size * 0.28f, color);
-    }
-}
-
-void drawSpeciesLibrary() {
-    ImGui::Text("Asset library  (%zu)", state.species_names.size());
-    ImGui::SameLine();
-    if (ImGui::SmallButton(state.grid ? "List" : "Grid")) {
-        state.grid = !state.grid;
-    }
-    Form::textRow("speciesFilter", "Search", state.catalogSearch, "Species name");
-    const auto search = searchKey(state.catalogSearch);
-    const float em = ImGui::GetFontSize();
-    const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const float width = ImGui::GetContentRegionAvail().x;
-    const int columns = std::clamp(int((width + gap) / (11 * em + gap)), 1, 4);
-    const float side = std::max(1.0f, (width - gap * (columns - 1)) / columns);
-    int index = 0;
-    ImGui::BeginDisabled(running.valid());
-    for (const auto& species : state.species_names) {
-        if (!search.empty() && searchKey(species).find(search) == std::string::npos) {
-            continue;
-        }
-        const bool selected = state.species == species;
-        if (state.grid && width >= 9 * em) {
-            if (index % columns) {
-                ImGui::SameLine();
-            }
-            const float height = 3.1f * em;
-            const auto pos = ImGui::GetCursorScreenPos();
-            const auto end = ImVec2(pos.x + side, pos.y + height);
-            ImGui::PushID(species.c_str());
-            if (ImGui::Selectable("##card", selected, ImGuiSelectableFlags_None, {side, height})) {
-                selectSpecies(species);
-            }
-            if (ImGui::IsItemVisible()) {
-                auto* draw = ImGui::GetWindowDrawList();
-                const auto form = state.growthForms.value(species, "tree");
-                const auto accent = ImGui::GetColorU32(ImGuiCol_CheckMark);
-                const auto dim = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-                draw->AddRect(pos, end, selected ? accent : ImGui::GetColorU32(ImGuiCol_Border),
-                              4, 0, selected ? 2.0f : 1.0f);
-                drawGrowthIcon({pos.x + 0.4f * em, pos.y + 0.55f * em}, 2 * em, form,
-                               selected ? accent : dim);
-                const float x = pos.x + 2.8f * em;
-                draw->PushClipRect(pos, {end.x - 3, end.y}, true);
-                draw->AddText({x, pos.y + 0.45f * em}, ImGui::GetColorU32(ImGuiCol_Text),
-                              species.c_str());
-                draw->AddText({x, pos.y + 1.65f * em}, dim, form.c_str());
-                draw->PopClipRect();
-            }
-            ImGui::PopID();
-        } else if (ImGui::Selectable(species.c_str(), selected)) {
-            selectSpecies(species);
-        }
-        if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Preview %s defaults. Undo restores your draft.", species.c_str());
-        }
-        ++index;
-    }
-    ImGui::EndDisabled();
-    if (!index) {
-        ImGui::TextWrapped("No matching species.");
-        if (ImGui::SmallButton("Clear search")) {
-            state.catalogSearch.clear();
-        }
-    }
-    ImGui::Separator();
-}
+#include "PlantCatalogPanel.h"
 
 void refreshSaved() {
     json out;
@@ -696,6 +658,13 @@ void openRecipe(const std::string& asset, bool scene = false) {
         if (out["parameters"].contains(name) && out["parameters"][name] != field["default"])
             overrides[name] = out["parameters"][name];
     }
+    if (out["parameters"].contains("branchEdits")) {
+        overrides["branchEdits"] = out["parameters"]["branchEdits"];
+    }
+    if (out["parameters"].contains("branchSplines")) {
+        overrides["branchSplines"] = out["parameters"]["branchSplines"];
+    }
+    cancelSceneEdit();
     state.draft.begin(species, std::move(overrides));
     state.target = scene ? out : json();
     state.name = out[scene ? "display_name" : "name"].get<std::string>();
@@ -708,7 +677,9 @@ void place(const std::string& asset, const Vec3& at) {
     report(rtapi::vegetationAddToScene(asset, at, out), "Placed in the scene");
 }
 
-void start(bool save, bool scene = false) {
+void start(bool save, bool scene, const std::string& placement) {
+    cancelSceneEdit();
+    state.catalogPlacement = placement;
     json request = {{"species", state.species}, {"name", state.name}, {"overwrite", state.overwrite}, {"save", save}};
     request["parameters"] = state.values;
     cancel = false;
@@ -718,7 +689,10 @@ void start(bool save, bool scene = false) {
     if (scene) {
         state.pendingProject = ProjectManager::getInstance().getCurrentFilePath();
         request = {{"species", state.species}, {"parameters", state.values}};
-        if (state.target.is_object()) {
+        if (!placement.empty()) {
+            request = {{"species", placement}, {"parameters", json::object()},
+                       {"position", {state.position[0], state.position[1], state.position[2]}}};
+        } else if (state.target.is_object()) {
             for (auto key : {"object", "source_id", "revision"}) {
                 request[key] = state.target.at(key);
             }
@@ -778,8 +752,18 @@ void finish() {
             return report(result, {});
         }
         state.target = finished.out;
-        state.draft.begin(state.species, state.values);
         state.name = state.target["display_name"].get<std::string>();
+        if (!state.catalogPlacement.empty()) {
+            state.draft.begin(state.catalogPlacement, json::object());
+            loadSchema(state.catalogPlacement);
+            state.stats = state.target["stats"];
+            const auto selected = rtapi::selectObject(state.name);
+            if (!selected.ok) {
+                return report(selected, {});
+            }
+            return report(result, "Added " + state.name + ". Scene Undo removes it.");
+        }
+        state.draft.begin(state.species, state.values);
         return report(result, "Applied to " + state.name);
     }
     if (!finished.out.contains("asset")) return report(finished.result, "Measured; nothing was saved");
@@ -791,6 +775,8 @@ void finish() {
         place(asset, finished.position);
     }
 }
+
+#include "PlantLiveScene.h"
 
 // "trunkNoiseScale" -> "Trunk noise scale"
 std::string label(const std::string& name) {
@@ -900,8 +886,7 @@ void drawField(const json& field) {
         }
     }
     if (name == "meshQuality") {
-        ImGui::TextWrapped("Game and Scatter reduce wood detail and use fewer, larger leaves. "
-                           "Reference restores full detail.");
+        qualityHint();
     }
     if (reset || edited) {
         json next = state.values;
@@ -1026,7 +1011,7 @@ void drawDraftHistory() {
         }
         return clicked;
     };
-    if (button("Undo", draft.undoCount() > 0, "Undo a draft edit. The scene stays unchanged.")) {
+    if (button("Undo", draft.undoCount() > 0, "Undo a draft edit. Live mode also updates the tree.")) {
         draft.step(false);
     }
     if (width > 8 * ImGui::GetFontSize()) {
@@ -1260,11 +1245,18 @@ void drawParameters(bool material) {
     }
 }
 
+#include "PlantRecoveryPanel.h"
+
 void drawSaved() {
     if (!Form::beginCard("saved", "Saved plants")) return;
+    recoveryPanel.draw();
     ImGui::BeginDisabled(running.valid());
     if (state.saved.empty()) ImGui::TextDisabled("Nothing generated yet.");
     std::string opened, placed;
+    const bool scrollSaved = state.saved.size() > 4;
+    if (scrollSaved) {
+        ImGui::BeginChild("##SavedPlantRows", {0, 4.5f * ImGui::GetFrameHeightWithSpacing()});
+    }
     for (const json& entry : state.saved) {
         const std::string asset = entry["asset"].get<std::string>();
         ImGui::PushID(asset.c_str());
@@ -1275,6 +1267,9 @@ void drawSaved() {
         ImGui::TextUnformatted(entry["name"].get_ref<const std::string&>().c_str());
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", asset.c_str());
         ImGui::PopID();
+    }
+    if (scrollSaved) {
+        ImGui::EndChild();
     }
     ImGui::EndDisabled();
     Form::endCard();
@@ -1555,51 +1550,9 @@ void drawDistribution() {
     }
 }
 
-void drawScene() {
-    if (running.valid()) {
-        ImGui::TextDisabled("Generating...");
-        if (UIWidgets::SecondaryButton("Cancel")) cancel = true;
-    } else {
-        if (UIWidgets::SecondaryButton("Edit selected")) {
-            openRecipe("", true);
-        }
-        if (state.target.is_object()) {
-            const auto name = state.target["object"].get<std::string>();
-            const auto display = state.target["display_name"].get<std::string>();
-            ImGui::TextWrapped("Editing %s. Apply replaces generated geometry.", display.c_str());
-            if (name.rfind("plant:", 0) != 0 && UIWidgets::SecondaryButton("Frame in scene")) {
-                json current;
-                auto status = rtapi::vegetationSceneGet(name, current);
-                if (status.ok && current.at("source_id") != state.target.at("source_id")) {
-                    status = rtapi::Result::fail("Plant changed. Use Edit selected again.");
-                }
-                if (status.ok) {
-                    status = rtapi::selectObject(name);
-                }
-                if (status.ok) {
-                    status = rtapi::frameSelected(false);
-                }
-                if (status.ok) {
-                    state.draft.setMeshView(false);
-                }
-                report(status, "Framed the applied plant. Draft changes remain in Mesh.");
-            }
-            if (UIWidgets::PrimaryButton("Apply changes")) {
-                start(false, true);
-            }
-            if (UIWidgets::SecondaryButton("Cancel edits")) {
-                openRecipe(name, true);
-                state.target = nullptr;
-            }
-        } else {
-            Form::textRow("name", "Name", state.name, "Species");
-            Form::vec3Row("position", "Position", state.position);
-            if (UIWidgets::PrimaryButton("Add to scene")) {
-                start(false, true);
-            }
-        }
-    }
-}
+#include "PlantBranchStroke.h"
+#include "PlantBranchPanel.h"
+#include "PlantSelection.h"
 
 void drawOutput() {
     if (!Form::beginCard("output", "Library export (optional GLB)")) return;
@@ -1622,8 +1575,10 @@ void drawOutput() {
 
 } // namespace
 
-void open() {
+void open(bool checkLibrary) {
+    state.checkLibrary = checkLibrary;
     state.presetsLoaded = false;
+    state.pendingSpecies.clear();
     state.openRequested = true;
     state.focusPanels = true;
 }
@@ -1686,7 +1641,9 @@ void sourceActions(int group, int slot, const ScatterSource& source) {
             }
             openRecipe(source.asset_id, true);
         }
-        drawVariantOptions(group, slot, source);
+        if (supportsVariants(source)) {
+            drawVariantOptions(group, slot, source);
+        }
         const bool refresh = ImGui::MenuItem("Refresh linked groups");
         const bool detach = ImGui::MenuItem("Make independent", "Undo available");
         if (refresh || detach) {
@@ -1730,6 +1687,10 @@ bool takeOpenRequest() {
 }
 
 static void drawInspector() {
+    if (supportsBranches() && stroke.mode && sceneEdit.available()) {
+        stroke.inspector();
+        return;
+    }
     ImGui::TextWrapped("%s", state.species.c_str());
     if (!ImGui::BeginTabBar("PlantTools", ImGuiTabBarFlags_FittingPolicyScroll)) {
         return;
@@ -1737,6 +1698,7 @@ static void drawInspector() {
     for (bool material : {false, true}) {
         if (ImGui::BeginTabItem(material ? "Material" : "Shape")) {
             ImGui::BeginDisabled(running.valid());
+            SceneEditGesture gesture;
             drawDraftHistory();
             if (loadSchema(state.species)) {
                 drawParameters(material);
@@ -1773,17 +1735,21 @@ static void drawLibrary() {
             state.draft.setFocused(true);
         }
     } else if (!state.draft.meshView) {
-        ImGui::TextWrapped("Draft edits appear in Mesh. Apply or add to update the scene.");
+        sceneEdit.controls();
     }
     ImGui::BeginDisabled(running.valid());
     if (loadSchema(state.species)) {
+        SceneEditGesture gesture;
         drawQuickEdit();
     }
     ImGui::EndDisabled();
     drawScene();
     ImGui::Separator();
     ImGui::BeginDisabled(running.valid());
-    drawPresets();
+    {
+        SceneEditGesture gesture;
+        drawPresets();
+    }
     ImGui::EndDisabled();
     drawSaved();
 }
@@ -1792,6 +1758,7 @@ void drawRail() {
     if (!state.loaded) {
         load();
     }
+    followTreeSelection();
     ImGui::TextUnformatted("Vegetation Studio");
     ImGui::Separator();
     if (!state.message.empty()) {
@@ -1808,13 +1775,13 @@ void drawRail() {
         }
         return;
     }
-    const char* modes[] = {"Mesh", "Scene"};
-    int workspace = state.draft.meshView ? 0 : 1;
+    const char* modes[] = {"Scene", "Compare"};
+    int workspace = state.draft.meshView ? 1 : 0;
     ImGui::BeginDisabled(state.draft.busy);
     if (Form::segmentedRow("plantWorkspace", "View", &workspace, modes, 2)) {
         json out;
         const auto result = rtapi::vegetationDraft(
-            {{"action", workspace == 0 ? "mesh" : "scene"},
+            {{"action", workspace == 0 ? "scene" : "mesh"},
              {"revision", state.draft.revision}}, out);
         if (!result.ok) {
             report(result, {});
@@ -1883,6 +1850,18 @@ static void placeInspector(unsigned id, bool entering) {
     }
 }
 
+bool branchTools(bool active, const Camera* camera, unsigned dockspace) {
+    const auto* node = dockspace ? ImGui::DockBuilderGetCentralNode(dockspace) : nullptr;
+    const auto* view = ImGui::GetMainViewport();
+    if (!active || !camera || !supportsBranches() || !sceneEdit.available() ||
+        state.target.value("object", "").rfind("plant:", 0) == 0) {
+        stroke.reset();
+        return false;
+    }
+    return stroke.draw(*camera, node ? node->Pos : view->WorkPos,
+                       node ? node->Size : view->WorkSize);
+}
+
 void draw(bool active, unsigned rightDock, unsigned dockspace) {
     const bool entering = active && (!state.visible || state.focusPanels);
     state.visible = active;
@@ -1891,6 +1870,8 @@ void draw(bool active, unsigned rightDock, unsigned dockspace) {
         state.presetsLoaded = false;
     }
     finish(); // also when the window was closed meanwhile
+    recoveryPanel.tick(entering && std::exchange(state.checkLibrary, true));
+    sceneEdit.tick();
     // Both source tables hold references into group.sources while drawing rows.
     // Only append after the table has returned, even when Plant Generator is closed.
     if (state.pendingVariants.is_object()) {
@@ -1906,6 +1887,7 @@ void draw(bool active, unsigned rightDock, unsigned dockspace) {
         (!ImGui::IsMouseDown(ImGuiMouseButton_Left) && !ImGui::IsAnyItemActive())) {
         state.draft.finishGesture();
     }
+    catalogCards.update(state.visible);
     if (live.owner && live.owner != renderer) {
         releasePreview();
     }

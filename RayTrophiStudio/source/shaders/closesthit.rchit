@@ -673,6 +673,9 @@ float rnd(inout uint seed) {
 
 vec3 safeNormalize(vec3 v, vec3 fallback);
 
+// Water V4 W3a: the RT ocean/lake grid (WaterRtSurface.h).
+#include "water/water_rt_surface.glsl"
+
 // ============================================================
 // Ambient Occlusion tracer (material VM's AO op — see MP_HAS_AO above)
 // ============================================================
@@ -1025,6 +1028,18 @@ void shadeSceneHit() {
 
     vec3 hitPos = gl_WorldRayOriginEXT + gl_WorldRayDirectionEXT * gl_HitTEXT;
     vec3 rayDir = normalize(gl_WorldRayDirectionEXT);
+
+    // Water V4 RT surface (W3a): its own interface shading, no material
+    // graph. The geometry UV stream carries the UNDISPLACED world XZ.
+    if (!foamSphereHit && waterV4IsRtSurfaceHit()) {
+        vec2 restXZ = hitPos.xz;
+        if (geo.uvAddr != 0) {
+            UVBuffer rxz = UVBuffer(geo.uvAddr);
+            restXZ = rxz.u[i0] * bary.x + rxz.u[i1] * bary.y + rxz.u[i2] * bary.z;
+        }
+        shadeWaterV4Surface(hitPos, rayDir, geomNormalRaw, restXZ, matIndex);
+        return;
+    }
 
     // Geometry-node Pointiness: same barycentric blend of the same per-vertex attribute the
     // CPU render interpolates (MeshPointiness.h). 0.5 (flat) whenever the block is absent —
@@ -2014,9 +2029,12 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
         if (!waterUsesFFT) {
             GpuWaterBodyParams w4Body;
             if (waterV4FindBody(hitPos, w4Body) && !waterV4BodyClipsPoint(hitPos)) {
+                float w4Layer = waterV4WaveLayerBase(w4Body);
                 rtWaterNormal = waterV4EvaluateNormal(
-                    hitPos.xz, length(hitPos - gl_WorldRayOriginEXT), cam.waterTime, worldNormal);
-                float w4Foam = waterV4SampleFoamEnergy(hitPos.xz, cam.waterTime, w4Body.foamParams.x);
+                    hitPos.xz, length(hitPos - gl_WorldRayOriginEXT), cam.waterTime, worldNormal,
+                    w4Layer);
+                float w4Foam = waterV4SampleFoamEnergy(hitPos.xz, cam.waterTime, w4Body.foamParams.x,
+                                                       w4Layer);
                 if (w4Foam > 0.01) {
                     payload.radiance += vec3(0.88, 0.93, 0.97) * w4Foam * 0.45;
                 }

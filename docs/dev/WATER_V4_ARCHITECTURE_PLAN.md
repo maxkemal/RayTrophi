@@ -1,6 +1,51 @@
 # RayTrophi Water V4 — Birleşik Su Sistemi Mimari Planı
 
-> **Durum:** AKTİF (2026-12-21). W0 derlendi ve sayısal kabulü CANLI geçti; görsel kontroller (yön, tepe biçimi, su altı, sığ su, eski sahne) kullanıcıda. Sıradaki: W1.
+> **Durum:** AKTİF (2026-12-21). W0, W1 + W1c, W3a, W2a CANLI. **W4a YAZILDI, TAM derleme bekliyor** (kıyı alanı sahneden pişirilir, kıyı/engel köpüğü, sığlaşma, ince kıyı titremesi). Sıradaki: W4a kabulü, sonra W4b (hareketli cisim izi, SWE'yi açar), W2b, W3b.
+
+> **★ DEVİR NOTU (2026-12-21, W4a-2 — YAZILDI, derlenmedi)** Kullanıcı W4a'yı derledi: titreme azaldı, köpük izi sınırında kaldı; dalgalar kıyıya hep aynı geliyordu. Eklenen: (1) deniz durumundan surf `ShoreWaveParams` (Hb, T, R=swash·Hb ≤ 2,4 m, faz=su saati/T — RT kamera saati duvar saati olduğu için faz CPU'dan), dalga grupları + kıyı boyu dağılım, yüzey kumda gerçekten tırmanır (clipmap + RT displace `surf.level`); (2) işaretli derinlik (karada −yükseklik), bant 3 m, bant üstü kara kuralı; (3) terrain yükseklik haritasından pişirme (460 ms ölçüm → beklenen onlarca ms), heykel düzenlemesi seyrek hash ile yakalanır; (4) `inherit_atmosphere` bağlandı. Bilinen sınır: suyun TAA hareket vektörü yok → ince köpük TAA'da hâlâ biraz oynar; açık iş: su için reactive/velocity maskesi. Önerilen sonraki: swash çizgisini `atmosphere::surface` ıslaklık alanına su kaynağı olarak vermek (ıslak kum + kuruma); büyük sahnede GPU üstten-raster pişirme veya işçi iş parçacığı.
+>
+> **★ DEVİR NOTU (2026-12-21, W4a partisi — YAZILDI, derlenmedi)**
+> - **Rapor 1 (W4 kapsamı):** kıyı köpüğü ekran kalınlığından türetiliyordu (kamerayla kayıyor, uzak düz denizde her yerde), statik engel etrafında köpük yoktu, kıyı alanı üreticisi yoktu (B7), SWE boşa koşuyordu (B6).
+> - **Rapor 2 (kullanıcı, ara):** RayFusion'da kıyıdaki çok ince su tabakası titriyor. **Kök:** su fragmanı sahne derinliğini İKİLİ test ediyordu (`gl_FragCoord.z > sahne` → discard); su ile zemin neredeyse eş düzlemde iken fark TAA jitter'ı/derinlik hassasiyetinin altında kalıyor, piksel her kare su↔zemin arasında zıplıyordu. Ayrıca açık deniz FFT'si sığda tam boy kalıp çukurlarıyla kumu deliyordu.
+> - **Kodda:** (1) `Water/WaterShoreBake.{h,cpp}`: sahnenin statik, görünür bütün mesh'leri (terrain, kaya, iskele; dinamik/kinematik rigid, trigger, NPC hariç) ilk açık ocean/lake etrafında düğüm merkezli ızgaraya rasterlanır: su düzlemini kesen her üçgenin kesişim doğrusu KARA işaretlenir (dikey kolonlar buradan yakalanır), zemin = su+1 m altındaki en yüksek yüzey. → `buildShoreFieldFromHeightmap` → `WaterInteractionQueue::setShoreField`. Ocean bölgesi = su düzlemini kesen geometrinin kutusu + 40 m; ≤1024 düğüm, hücre ≥ 0,25 m, ≤4096 m. Kare döngüsü (`Main.cpp` su saati bloğu, `PlayerMain.cpp`) `serviceShoreBake` ile 0,25 s'de bir anahtar (geometri nesli + mesh dönüşümleri + gövde düzlemi) kontrol eder, 0,35 s sessizlikte yeniden pişirir. (2) GPU: sabit 1024² RGBA16F kıyı dokusu (derinlik, sdf, kıyı normali) cihaz başına BİR kez oluşturulur — descriptor'lar bir kez yazılır, uçuştaki karenin altından değişmez; farklı boyutlu alan yüklemede yeniden örneklenir. Raster yüzey set binding 6, RT displace binding 1, RT set 0 binding 44; bölge (`shoreRegion`) push / UBO / `GpuWaterBodyParams` ile gelir, 0 = alan yok. (3) Ortak shader `water_shore_field.glsl`: `waterSampleShore`, `waterShoalLimit` (genlik ≤ 0,39·derinlik, McCowan), `waterShoreFoamEnergy` (kırılan tepe + swash + nefes alan temas halkası) — raster ve RT AYNI formül. (4) Titreme: ikili test yerine `waterLin > sceneLin + (3 cm + 0,2 %·mesafe)` → discard, kenar alfa genişliği aynı toleransla büyür (yüzey + nehir). (5) SWE `kSweHasConsumer=false` ile kapalı. (6) IPC: `water.shore_status` gerçek alan + `bake` istatistiği + `points` örneklemesi; yeni `water.rebuild_shore`.
+> - **Arayüz:** `GpuWaterBodyParams` 128 B, displace push 96 B, clipmap push 128 B (tavan), su UBO 352 B; RT set binding 44. TAM derleme.
+> - **Doğrulandı:** bütün değişen shader'lar derlendi + `spirv-val` (raygen, closesthit dahil); /Zs Studio+Player temiz (VulkanBackend.cpp bilinen ffx ortam hatası dışında); IPC denetimi OK; Player vcxproj + Android cmake üretildi. **Canlı test ve görsel yok.**
+> - **Bilerek yapılmadı:** alan yalnız İLK açık ocean/lake için (farklı kottaki ikinci göl alanı okumaz, kıyı köpüğü yok); kıyıya göre yönlü kırılma dalgası (`slopeOffset`) ve ıslaklık bandı (arazi/kaya) bağlanmadı; pişirme ana iş parçacığında (RoadValley ölçümü NEXT_BUILD_CHECKS 6. madde); göl kapalı kıyısı (K9) yok.
+> - **Test:** `scripts/test/test_water_w4a_shore.py` (S1–S5).
+
+> **★ DEVİR NOTU (2026-12-21, W2a partisi — CANLI, kullanıcı görsel onayı Studio + Player)**
+> - **Rapor:** RayFusion'da gün batımı kızıllığında ve gün battıktan sonra deniz gündüz renginde kalıyordu.
+> - **Kök:** `water_raster_slw.frag` gökyüzünü elle yazılmış sabit mavi/turuncu gradyandan hesaplıyordu; `resolveWaterSun` ışığın RENGİNİ okumuyor, şiddeti `clamp(I·0,35, 0,25, 3)` ile tabanlıyordu; derin su saçılımı (0,32) ve köpük (0,42) sabit tabanlıydı → gece de aydınlık deniz. Nehir shader'ında aynısı.
+> - **Kodda:** Su artık RayFusion yüzeylerinin okuduğu şeyle aydınlanıyor: (1) önceden filtrelenmiş ortam (`MaterialPreviewIbl`: HDRI ya da pişirilmiş Physical Sky; aynı UV/döndürme/şiddet, `lod = pürüz × 8`), (2) yönlü ışık `renk × şiddet`, taban yok, ufuk altında 0. Ortak yardımcı `shaders/water/water_sky_env.glsl`. Yansıma = ortamın pürüz lobu (uzakta biraz daha pürüzlü); güneş parıltısı GGX × yarı-vektör Fresnel × güneş; derin saçılım, köpük ve su altı = albedo × (gök ambiyansı + güneş·cos/π); kostik ve su altı pırıltısı güneş payıyla ölçeklenir. IBL hazır değilse: düz renk dünyasında dünya rengi, aksi halde güneşe bağlı loş nötr gök (`source=fallback`).
+> - **Arayüz:** `WaterVulkanRenderer::recordSurfaceDrawPass` artık `sunDir, sunIntensity` yerine `const WaterSkyLighting&` alıyor; UBO 272→320 B (`sunRadiance`, `skyEnv`, `skyFallback`); yüzey seti binding 5, nehir seti binding 3 = gök ortamı. `water.status` → `raster_sky` {source, sun_dir, sun_radiance, env_intensity, fallback_sky}.
+> - **Doğrulandı:** 4 shader varyantı (PC/mobil × yüzey/nehir) `spirv-val` temiz, iki yere kondu; dokunulan .cpp'ler Studio+Player `/Zs` temiz; IPC denetimi OK. **Görsel ve canlı test yok** (C++ derlemesi bekliyor).
+> - **Kalibrasyon riski:** su artık arazi ile aynı ışık ölçeğinde; öğle güneşinde deniz öncekinden daha parlak/koyu görünebilir — bu, `scatteringRgb` ve köpük albedosunun ilk kez gerçek ışıkla buluşması. Güneş parıltısı artık Fresnel'li (dik güneşte %2): önceki yapay ×2,2 yok.
+> - **Açık (W2b):** suya sahne gölgesi ve bulut gölgesi düşmüyor; SSR hâlâ basit 8 adım; RayFusion'ın doğrudan güneşi atmosfer geçirgenliğiyle renklenmiyor (ışığın rengi neyse o — arazi ile tutarlı, ama gün batımı kızıllığını ışık rengi taşımıyorsa yalnız gök yansıması kızarır).
+
+> **★ DEVİR NOTU (2026-12-21, W3a partisi)**
+> - **Kodda:** Mesh'i olmayan okyanus/göl path tracer'da. Gövde başına (en çok 4) kamera merkezli sabit topolojili ızgara: raster clipmap'in aynısı (9 halka × 33², halka0 0,375 m) + ring-8 sınırından 65 km'ye etek (ringIndex 255, yer değiştirmez). `water_rt_displace.comp` dinlenik köşeleri RT cihazının KENDİ FFT'siyle yer değiştirir (clipmap köşe shader'ının portu: çözünürlük sönümü, Jacobian sınırı, göl sınır kırpması), konum (vec3, stride 12) + restXZ (UV akışı) yazar. Prepass iz komut tamponunda: FFT → displace → `recordTriangleBLASRefit` (BUILD) → `VulkanDevice::recordTLASRebuildInPlace`. Yalnız su zamanı/düzeni ya da kırpılmış kamera kökü değişince koşar; durağan deniz birikmeye devam eder. Gövde kümesi değişirse `syncWaterRtFrame` kuyruk dışı TLAS kurar.
+> - **Gölgelendirme:** `closesthit.rchit` V4 dalı (`shaders/water/water_rt_surface.glsl`): FFT normali restXZ'den, köpük difüz lob + NEE, aksi halde dielektrik (IOR 1,333, pürüz 0,02). Ortam `raygen.rgen`'de segment başına: kamera ortamı `waterV4CameraMediumSlot`, kırılmada `PL_WATER_V4_CROSSED` (payload meta bit 31) ile slot değişir; geçirgenlik + iç saçılma segment üzerinde.
+> - **Düzeltilen eski hatalar:** iki VkDevice vardı ve RT bağlamaları 41–43 HER ZAMAN 1×1 düz dummy alıyordu (viewport'un su renderer'ı raster cihazındaydı) → `WaterVulkanRenderer::forRayTracing()` cihaz başına örnek. `shutdown()` RT fallback'ini yanlış cihazla siliyordu.
+> - **Arayüz:** `VulkanBackend.h` düzeni değişti (geniş derleme oldu); TLAS customIndex bit 23 = su ızgarası (`kWaterRtInstanceFlag`); `GpuWaterRtDisplacePush` 80 B; IPC/Python `water.rt_status` (Read).
+> - **Doğrulandı:** dokunulan .cpp'ler `/Zs` temiz (VulkanBackend.cpp hariç: ffx include ortam hatası), shader'lar `spirv-val` temiz, IPC denetimi + rtapi dilim bekçisi PASS, Player projesi güncel. **Kullanıcı derledi, RT modda deniz görsel olarak doğru (2026-12-21).** `scripts/test/test_water_w3a_rt.py` yazıldı, henüz koşturulmadı.
+> - **Bilinen sınırlar (W3b):** gölge ışınları suyu görmez (su altına güneş zayıflaması yalnız iç saçılmadan); pürüz sabit 0,02 (gövde SSBO'sunda yok); kamera ortamı yalnız Ocean/Lake; Player doğrudan-RT kipinde tek cihaz → iki FFT örneği; fazla ızgaralar bir sonraki tam kuruluma kadar mask 0; dalgasız göl kamera testinde set 0 yüksekliğini okur.
+> - **Yeni rapor (kullanıcı, 2026-12-21):** RayFusion'da gün batımı kızıllığı ve gün batımından sonra deniz aynı renkte kalıyor. Kök: `water_raster_slw.frag` gökyüzünü kendi sabit gradyanından hesaplıyor (`evaluateSkyReflection`, elle renkler) ve `resolveWaterSun` ışığın RENGİNİ hiç okumuyor, şiddeti 0,25'in altına indirmiyor. RayFusion'ın materyal shader'ı aynı cihazda `worldPrefiltered`/`worldIrradiance`/atmosfer LUT'larını zaten bağlıyor → W2a.
+
+> **★ DEVİR NOTU (2026-12-21, W1 partisi)**
+> - **Kodda:** CPU'da tamsayı tohumlu `h0` (`WaterWaveSet.{h,cpp}`): faz (seed, kaskad, kx, ky) hash'inden; ω döngü periyoduna kuantalı, CPU'da çift hassasiyetle hesaplanıp GPU'ya `cycles` olarak gidiyor. GPU spektrum shader'ı artık yalnız canlandırıyor (binding 3 h0 tamponu, push 32 B, yarım texel faz kaydırması ile texel j = (j+0,5)L/N). Gövde başına wave set: eşit parametreli gövdeler paylaşır, PC 4 / Android 2 set, taşan gövde set 0 + log + `water.status`. 4. kaskad 1024 m (bantlar 1,40 / 0,35 / 0,0875 rad/m), ayrı ölü dalga (JONSWAP şekli, cos^32 yayılım, derin su Hm0'ına normalize). CPU sorgusu aynı `h0`'ın 1–3 kaskadlarını topluyor (varyansın %99,96'sı, ~1760 mod), yatay kaymayı sabit noktayla ters çeviriyor; `WaterWaveSetSampler` zaman fazını bir kez, konum fazını eksen tablosuyla hesaplıyor. Toplu sorgu `water.query_batch`; `water.wave_probe` gövde seçimi ve `points` ile CPU↔GPU kıyası. `frequencyScale` söküldü (GPU'ya hiç ulaşmıyordu), dosya sürümü 6. K12 sınırları raporlanıyor. Panel: Wave Seed, Swell, set göstergesi. `WaterVulkanRenderer.cpp` bölündü → `WaterVulkanWaves.cpp` + `WaterVulkanInternal.h`.
+> - **Beyaz üçgen raporu (kullanıcı, 2026-12-21):** yüzeye paralel kamera + büyük dalga = kaba clipmap halkaları (96 m aralık) kısa dalgaları geometri olarak örnekliyordu → sivri uçlar, katlanan üçgenler; köşe köpüğü koca üçgene yayılıp düz beyaz yüz oluyordu. Düzeltme: kaskad başına aralık tabanlı yer değiştirme sönümü (halka dikişinde sürekli), köpük piksel başına ve dinlenik konumda.
+> - **Doğrulandı (çevrimdışı):** `tests/water_v4_core_test.cpp` ALL PASSED. Sonuçlar:
+>   - 64² ve 128² `h0` ortak modlarda bit aynı.
+>   - 256 noktada CPU sorgusu ile tam mod toplamı arasında en büyük fark 0,085 m; Hm0 6,25 m, yani %1,4.
+>   - Yalnız ölü dalgada Hm0 2,001 m (istenen 2).
+>   - Sorgu nokta başına 13,6 µs + set ve zaman başına 59 µs. İlk sürüm 210 µs'ydi.
+>   - Dokunulan .cpp'lerin hepsi `/Zs` temiz. Shader'lar `spirv-val` temiz. IPC denetimi OK.
+> - **Canlı doğrulandı (2026-12-21):** Canlı (Studio 21.12 09:44 derlemesi): `test_water_w1_acceptance.py` 5/5, `test_water_w0_acceptance.py` 6/6, `test_water_v4_ipc.py` 2/2. CPU↔GPU uzun/orta bant max hata Hm0'ın %1,8–2,5'i (sakin 0,016–0,020 m, fırtına 0,085–0,100 m); ince bant dışı rms artık %0,6–1,1. Göl set 1 / okyanus set 0, oranlar 1,035 / 1,014, göl CPU↔GPU 0,0004 m. W0 Hm0 oranı ort. 0,996 / 1,003, hash belirlenimli, `water_waves` 0,27 ms (4 kaskad; W0'da 0,20). Not: 60 m derinlikte 1,5 m swell 1,35 m'ye iniyor (TMA, beklenen); test eşiği ilk koşuda yanlıştı (tüm kaskad rms'inde CPU'nun bilerek atladığı kılcal bandı hata saydı), düzeltildi.
+> - **Beyaz üçgen 2. tur (2026-12-21):** canlı yeniden üretildi (Hm0 10,8 m). Kök: yatay kayma ağı katlıyordu + aşağı yansıma `abs(y)` ile ufka katlanıyordu. Köşe shader'ına ayrık Jacobian sınırı (J ≥ 0,2), yüzey shader'ında aşağı yansıma su rengine. Yalnız shader; uygulama yeniden açılınca doğrulanacak.
+> - **Çukurda düz gri alan (3. tur, 2026-12-21):** choppiness 0'da da var → katlanma değil. Su yüzeyi derinlik yazmıyordu, su su'yu örtmüyordu. Yüzey geçişine suyun kendi D32'si, sahne örtmesi shader'da `discard`. Artımlı C++ derleme bekliyor.
+> - **RT'de V4 suyu görünmüyor (kullanıcı, 2026-12-21):** yeni değil, B1 (V4 gövdelerinin TLAS/BLAS geometrisi yok) → W3.
+> - **Görsel:** W1 + W1c CANLI, kullanıcı görsel onayı 2026-12-21 (beyaz üçgen 2. tur, çukurda düz alan, su kendi derinliği).
+> - **Ertelendi (W1b):** paketli FFT ve görünmeyen suda atlama; `inheritAtmosphere` rüzgâr bağlantısı; sim/çizim ortak değişmez anlık görüntü. Şimdilik dalga tablosu değişmez `shared_ptr`; okuma ana iş parçacığında alınır, işçilere geçirilebilir. SWE/kıyı alanı hâlâ ilk gövdeyi kullanıyor.
 
 > **★ DEVİR NOTU (2026-12-20, W0 partisi)**
 > - **Kodda:** dış saat (`advanceRealtime`/`syncTimeline`; Studio saati `Main.cpp` "WATER V4 CLOCK", Player saati oyunla donar), fiziksel spektrum (`WaterSpectrum.{h,cpp}`, `heightScale`, preset Hm0 tablosu §3), dosya sürümü 5 + eski dosya dönüşümü, tek soğurma, dinlenik konumda normal, kamera tabanlı su altı, σ'ya göreli köpük/SSS, kare çitli kaynak emekliliği + dalga ölçümü (`WaterGpuResources.{h,cpp}`, `water.wave_probe`), 5 yeni GPU aşaması, panelde Fetch/Height Scale/Hm0.
@@ -27,7 +72,7 @@
 7. **Her yetenek IPC, Python ve panelden erişilir** (`CLAUDE.md` §1).
 8. **İki yol yaşamaz:** V3, V4 eşdeğerini doğruladıktan sonra sökülür (W8). Önceki "V3 stub'ı korunur" maddesi iptal edildi.
 9. **Motor oyunu tanımaz:** Su çekirdeği genel olay üretir, oyun kuralları modüllerde kalır (`CLAUDE.md` §9).
-10. **Modülerlik:** Yeni kod `include/Water/`, `src/Water/` ve `shaders/water/` altında. `WaterVulkanRenderer.cpp` 2179 satır; W1 sırasında dalga, yüzey ve su altı dosyalarına bölünür.
+10. **Modülerlik:** Yeni kod `include/Water/`, `src/Water/` ve `shaders/water/` altında. `WaterVulkanRenderer.cpp` W1'de bölündü: dalga geçişi `WaterVulkanWaves.cpp`, ortak durum `WaterVulkanInternal.h` (renderer 1928 satır). Yüzey ve su altı ayrımı büyüdükçe.
 
 ---
 
@@ -183,18 +228,18 @@ Her faz sonunda: ilgili API / IPC / Python / panel açılır, `.spv` iki yere ko
 **Sinsi arıza:** Eski `amplitude` değeri yeni fiziksel ölçekle çarpılırsa deniz "biraz sakin" görünür ve kimse bildirmez; `Hm0` sayısına bakılır.
 
 ### W1 — Tek dalga gerçeği
-- [ ] §3.2 `h0` üretimi ve CPU sorgusu (B3, K8), toplu sorgu API'si.
-- [ ] §3.4 `WaveSet`'ler (B5), sınır uyarıları (K12).
-- [ ] §3.3 paketli FFT, donuk ve görünmeyen suda atlama.
-- [ ] K6: 1024 m kaskad ve ayrı ölü dalga.
-- [ ] Global rüzgâr bağlantısı (`inheritAtmosphere`); `frequencyScale` ve `timeScale` kararı.
-- [ ] `WaterWorld` okuma/yazma iş parçacığı sözleşmesi: simülasyon ve çizim aynı değişmez anlık görüntüyü okur.
+- [x] §3.2 `h0` üretimi ve CPU sorgusu (B3, K8), toplu sorgu API'si. *(CANLI 2026-12-21, W1 5/5; kullanıcı görsel onayı 2026-12-21)*
+- [x] §3.4 `WaveSet`'ler (B5), sınır uyarıları (K12). *(yazıldı)*
+- [ ] §3.3 paketli FFT, donuk ve görünmeyen suda atlama. → W1b (donuk zamanda FFT W0'dan beri atlanıyor).
+- [x] K6: 1024 m kaskad ve ayrı ölü dalga. *(yazıldı)*
+- [~] Global rüzgâr bağlantısı (`inheritAtmosphere`) → W1b. `frequencyScale` SÖKÜLDÜ (dosya sürümü 6); `timeScale` iki tarafta aynı (`waterWaveLoopTime`).
+- [~] İş parçacığı sözleşmesi: dalga tablosu değişmez `shared_ptr` (`acquireWaterWaveSets`, ana iş parçacığında alınır). Bütün `WaterWorld` için anlık görüntü → W1b.
 
 **Kabul:** Rastgele 256 noktada CPU yüksekliği, aynı bantların GPU yüksekliğinden `Hm0`'ın %3'ünden az sapar. Göl ve okyanus aynı sahnede farklı dalga gösterir. 64² ve 128² aynı uzun dalgayı verir.
 **Sinsi arıza:** Tekne doğru genlikle ama yanlış fazda sallanır; gözle fark edilmez, sayısal karşılaştırma şart.
 
 ### W2 — Raster sahne entegrasyonu
-- [ ] Canlı gökyüzü / IBL, RayFusion yansıması, gerçek yansıma ışınıyla SSR (B10).
+- [x] Canlı gökyüzü / IBL, RayFusion yansıması — W2a CANLI 2026-12-21 (Studio + Player görsel onay). Gerçek yansıma ışınıyla SSR (B10) açık.
 - [ ] Sahne gölgesi, kümelenmiş yerel ışıklar, atmosfer ve sis.
 - [ ] Su derinliği ve hareket vektörleri; FSR, TAA ve DoF ile doğru sıra (B11).
 - [ ] K4 ve K5: halka başına oturtma, geomorph, eğim varyansı, ufka kadar yüzey.
@@ -204,8 +249,8 @@ Her faz sonunda: ilgili API / IPC / Python / panel açılır, `.spv` iki yere ko
 **Kabul:** Gün batımında yansıma gökyüzüyle aynı renkte. Bulut ve ağaç gölgesi su üstünde görünür. Kamera kaydırmada köşe yüzmesi ve hayalet izi yok. Süre bütçesi §6 içinde.
 
 ### W3 — Path tracer ve sinematik çıktı
-- [ ] §3.5 geometrisi (B1), gerçek kırılma, gölge ışını ve su altı ortamı.
-- [ ] Çevrimdışı render ve animasyon dışa aktarımı FFT'yi kare zamanında günceller; viewport açık olmak zorunda değil.
+- [x] §3.5 geometrisi (B1), gerçek kırılma ve su altı ortamı — W3a CANLI 2026-12-21. Gölge ışını açık (W3b).
+- [x] Çevrimdışı render ve animasyon dışa aktarımı FFT'yi kare zamanında günceller; viewport açık olmak zorunda değil — W3a (RT cihazının kendi FFT örneği).
 - [ ] Köpük yansıtıcı malzeme olarak (K13); V4 materyali yüzey isabetinde kullanılır; photon kostikleri.
 - [ ] Hareket bulanıklığı: alt kare dalga örneği. Denoiser AOV'leri.
 - [ ] Çevrimdışı kalite seviyesi (512² ve üstü FFT, ek ince kaskad).
@@ -215,9 +260,9 @@ Her faz sonunda: ilgili API / IPC / Python / panel açılır, `.spv` iki yere ko
 **Sinsi arıza:** Viewport daha önce çalışmışsa RT bayat ama makul bir dalga gösterir; test **arayüzsüz / ilk kare** ile yapılır.
 
 ### W4 — Kıyı, derinlik ve etkileşim
-- [ ] Arazi yüksekliği ve statik engellerden derinlik + işaretli mesafe alanı; arazi düzenlenince kısmi yenileme (B7).
+- [x] Arazi yüksekliği ve statik engellerden derinlik + işaretli mesafe alanı (W4a: sahne mesh'lerinden, değişince tam yeniden pişirme; kısmi yenileme yok) (B7).
 - [ ] Göl şekli: arazi taşma dolgusundan kapalı kıyı (K9), gölde fetch'e bağlı dalga.
-- [ ] Sığlaşma ve kırınım; `heightOffset`'in köşeye uygulanması; tırmanma ve çekilme.
+- [~] Sığlaşma ve kırınım; `heightOffset`'in köşeye uygulanması; tırmanma ve çekilme. (W4a: derinlikle genlik sınırı + kıyı köpüğü; yönlü kırılma dalgası ve kırınım yok.)
 - [ ] SWE ve yerel köpüğün yüzeye bağlanması; dünyaya kilitli kaydırma, sabit alt adım (B6).
 - [ ] İz kaynakları: rijit cisim, karakter, tekne, yağmur halkaları.
 - [ ] Arazi, kaya ve bitki tabanında ıslaklık bandı; raster ve RT'de aynı.

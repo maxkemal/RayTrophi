@@ -1,5 +1,7 @@
 # Workspace instructions
 
+- For every Vegetation Studio milestone, assess improvements that could benefit TreeGen Studio and update docs/dev/VEG_TREEGEN_CONTRIBUTIONS.md. Check current upstream behavior first, credit existing solutions, record evidence or why no contribution applies, and prepare focused upstream-native tests and patches where useful. Obtain explicit user approval before external publication or contact.
+
 - As of 2026-12-16, use `RayTrophiStudio/assets/scenes/son_sinyal_roadwalley/RoadValley.rtp` as the default development and test project for Son Sinyal and game engine work unless the user specifies another project.
 
 - Son Sinyal targets PC first. Explore visual quality and measure PC bottlenecks before final Android optimization. Preserve a portable asset and rendering path throughout.

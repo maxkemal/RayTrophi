@@ -120,9 +120,11 @@ inline Resolved resolve(const Settings& s,
         r.cull_px = clampPx(s.cull_px);
         // Thresholds must not cross: a deeper level never starts nearer.
         if (r.lod2_px > r.lod1_px && r.lod1_px > 0.0f) r.lod2_px = r.lod1_px;
-        if (r.proxy_px > r.lod2_px && r.lod2_px > 0.0f) r.proxy_px = r.lod2_px;
-        const float cullCap = r.proxy_px > 0.0f ? r.proxy_px
-                            : (r.lod2_px > 0.0f ? r.lod2_px : r.lod1_px);
+        const float lastMesh = r.lod2_px > 0.0f ? r.lod2_px : r.lod1_px;
+        if (lastMesh > 0.0f && r.proxy_px > lastMesh) {
+            r.proxy_px = lastMesh;
+        }
+        const float cullCap = r.proxy_px > 0.0f ? r.proxy_px : lastMesh;
         if (r.cull_px > cullCap && cullCap > 0.0f) r.cull_px = cullCap;
         r.lod1_keep = clampKeep(s.lod1_keep, kAutoLod1Keep);
         r.lod2_keep = clampKeep(s.lod2_keep, kAutoLod2Keep);

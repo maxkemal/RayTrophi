@@ -200,7 +200,7 @@ WaterWaveProbeMailbox& WaterWaveProbeMailbox::global() {
     return instance;
 }
 
-uint64_t WaterWaveProbeMailbox::arm() {
+uint64_t WaterWaveProbeMailbox::arm(uint32_t waveSet) {
     std::lock_guard<std::mutex> lock(mutex_);
     // A request already copied keeps its id; a new arm only replaces one that
     // has not been recorded yet.
@@ -208,7 +208,13 @@ uint64_t WaterWaveProbeMailbox::arm() {
         return armed_;
     }
     armed_ = nextRequest_++;
+    armedSet_ = waveSet;
     return armed_;
+}
+
+uint32_t WaterWaveProbeMailbox::requestedWaveSet() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return armedSet_;
 }
 
 bool WaterWaveProbeMailbox::takeRequest(uint64_t& outRequestId) {

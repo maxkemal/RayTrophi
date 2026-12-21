@@ -1,0 +1,401 @@
+{
+  "schemaVersion": 1,
+  "batch": "Parti 11",
+  "family": "pine/plate",
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "sourcesReusedWithoutRegeneration": [
+    "tests/vegetation_fixtures/aleppo_pine_seed1.recipe.json",
+    "tests/vegetation_fixtures/aleppo_pine_seed1.summary.json",
+    "tests/vegetation_fixtures/pine_candidates/manifest.json",
+    "tests/vegetation_fixtures/pine_candidates/*/*.profile.json",
+    "RayTrophiStudio/source/src/Vegetation/TreeProfiles.h",
+    "RayTrophiStudio/source/src/Vegetation/PttGrow.cpp",
+    "RayTrophiStudio/source/src/Vegetation/PttMaps.cpp"
+  ],
+  "activeCatalogGate": {
+    "activeTrees": ["English Oak", "Scots Pine", "Weeping Willow"],
+    "candidateFlag": "RT_VEG_CANDIDATES"
+  },
+  "sharedCppGaps": [
+    {
+      "id": "pine_shoot_pairs_tuft",
+      "location": "RayTrophiStudio/source/src/Vegetation/TreeProfiles.h:39-43",
+      "summary": "pineShoot() helper hardcodes pairs=8 and tuft=2. Only Aleppo Pine and Chinese Pine match; 5 of 6 candidates differ (Slash Pine pairs=7, Japanese Red Pine pairs=9, Japanese White Pine pairs=10/tuft=5, Limber Pine pairs=7/tuft=5, Virginia Pine pairs=9)."
+    },
+    {
+      "id": "crown_form_fork_start_null",
+      "location": "RayTrophiStudio/source/src/Vegetation/PttGrow.cpp:279",
+      "summary": "crown->forkStart is used unconditionally. All 6 pine/plate candidates have upstream forkStart=null, which should resolve to pine fallback 0.17 (not 0.0)."
+    },
+    {
+      "id": "aleppo_seed_7_42_fixtures",
+      "location": "tests/vegetation_fixtures/",
+      "summary": "Only aleppo_pine_seed1.{recipe,summary}.json is committed; seed 7 and 42 parity fixtures are not checked into tests/vegetation_fixtures/."
+    },
+    {
+      "id": "tiers_5_6_verification",
+      "location": "RayTrophiStudio/source/src/Vegetation/PttGrow.cpp:237-239",
+      "summary": "Code supports crown->tiers > 0, but no active or RT_VEG_CANDIDATES species has exercised tiers=5..6 yet."
+    }
+  ],
+  "species": [
+    {
+      "name": "Aleppo Pine",
+      "slug": "aleppo_pine",
+      "status": "in_tree_profiles_behind_RT_VEG_CANDIDATES",
+      "seedsAvailable": [1],
+      "seedsMissing": [7, 42],
+      "crown": {
+        "stem": 0.77,
+        "widths": [0.86, 0.74, 1.0, 0.76, 0.35],
+        "arch": -0.16,
+        "forkStart": 0.74,
+        "forkLift": 0.78,
+        "spire": false,
+        "tiers": 0,
+        "lowerDrop": 0.0
+      },
+      "pineShoot": {
+        "needle": 0.087,
+        "length": 0.65685,
+        "scale": 2.265,
+        "aspect": 0.94,
+        "width": 0.434,
+        "weep": 0.192,
+        "rise": 0.56,
+        "pairs": 8,
+        "tuft": 2,
+        "bent": true,
+        "clamped113": false
+      },
+      "bark": {
+        "barkType": "plate",
+        "aleppoPlates": true,
+        "bark": "#a08b73",
+        "ridges": 1.54,
+        "barkScale": 1.29,
+        "scars": 0.34,
+        "lichen": 0.14,
+        "weathering": 0.51,
+        "roughness": 0.87
+      },
+      "gaps": [
+        "Gated behind #ifdef RT_VEG_CANDIDATES in TreeProfiles.h",
+        "Committed seed 7 and seed 42 JSON fixtures missing from tests/vegetation_fixtures/"
+      ],
+      "recommendedOrder": 0
+    },
+    {
+      "name": "Chinese Pine",
+      "slug": "chinese_pine",
+      "status": "ready_after_forkStart_fallback",
+      "seedsAvailable": [1, 7, 42],
+      "seedsMissing": [],
+      "crown": {
+        "stem": 0.79,
+        "widths": [1.0303529411764705, 0.9745694117647059, 0.76, 0.5121082352941176, 0.24241176470588235],
+        "arch": 0.074,
+        "forkStart": null,
+        "forkStartResolvedForPine": 0.17,
+        "forkLift": 0.81,
+        "spire": false,
+        "tiers": 0,
+        "lowerDrop": 0.0
+      },
+      "pineShoot": {
+        "needle": 0.126,
+        "length": 0.6417499999999999,
+        "scale": 2.5669999999999997,
+        "aspect": 0.94,
+        "width": 0.386,
+        "weep": 0.0,
+        "rise": 0.46122,
+        "pairs": 8,
+        "tuft": 2,
+        "bent": true,
+        "clamped113": false
+      },
+      "bark": {
+        "barkType": "plate",
+        "aleppoPlates": false,
+        "bark": "#685c51",
+        "youngBark": "#b9aa8c",
+        "barkTransition": 1,
+        "ridges": 1.31,
+        "barkScale": 1.051904761904762,
+        "grooveScale": 1,
+        "grooveDepth": 1,
+        "scars": 0.34,
+        "lichen": 0.12,
+        "weathering": 0.4,
+        "roughness": 0.87
+      },
+      "gaps": [
+        "Not yet registered in TreeProfiles.h / PttRecipePresets.inl",
+        "Upstream forkStart is null -> requires 0.17 pine fallback (PttGrow.cpp:279)"
+      ],
+      "recommendedOrder": 1
+    },
+    {
+      "name": "Slash Pine",
+      "slug": "slash_pine",
+      "status": "blocked_by_pairs_and_forkStart",
+      "seedsAvailable": [1, 7, 42],
+      "seedsMissing": [],
+      "crown": {
+        "stem": 0.99,
+        "widths": [0.6556666666666666, 0.9183688888888889, 0.96, 0.7121355555555556, 0.2364133333333333],
+        "arch": 0.067,
+        "forkStart": null,
+        "forkStartResolvedForPine": 0.17,
+        "forkLift": 0.65,
+        "spire": false,
+        "tiers": 0,
+        "lowerDrop": 0.0
+      },
+      "pineShoot": {
+        "needle": 0.228,
+        "length": 1.13,
+        "scale": 3.5312499999999996,
+        "aspect": 0.94,
+        "width": 0.417,
+        "weep": 0.11999999999999997,
+        "rise": 0.45409000000000005,
+        "pairs": 7,
+        "tuft": 2,
+        "bent": true,
+        "clamped113": true
+      },
+      "bark": {
+        "barkType": "plate",
+        "aleppoPlates": false,
+        "bark": "#946148",
+        "youngBark": "#b9aa8c",
+        "barkTransition": 1,
+        "ridges": 1.31,
+        "barkScale": 1.1114285714285714,
+        "grooveScale": 1,
+        "grooveDepth": 1,
+        "scars": 0.34,
+        "lichen": 0.26,
+        "weathering": 0.4,
+        "roughness": 0.87
+      },
+      "gaps": [
+        "Not yet registered in TreeProfiles.h / PttRecipePresets.inl",
+        "pineShoot() hardcodes pairs=8; Slash Pine requires pairs=7",
+        "Upstream forkStart is null -> requires 0.17 pine fallback",
+        "Validates clamped 1.13m needle shoot length ceiling"
+      ],
+      "recommendedOrder": 2
+    },
+    {
+      "name": "Japanese Red Pine",
+      "slug": "japanese_red_pine",
+      "status": "blocked_by_pairs_forkStart_and_tiers",
+      "seedsAvailable": [1, 7, 42],
+      "seedsMissing": [],
+      "crown": {
+        "stem": 0.94,
+        "widths": [0.9947936842105264, 0.8320094736842104, 0.97, 0.7082810526315789, 0.30849894736842104],
+        "arch": 0.048,
+        "forkStart": null,
+        "forkStartResolvedForPine": 0.17,
+        "forkLift": 0.62,
+        "spire": false,
+        "tiers": 6,
+        "lowerDrop": 0.0
+      },
+      "pineShoot": {
+        "needle": 0.093,
+        "length": 0.65987,
+        "scale": 2.8689999999999998,
+        "aspect": 0.94,
+        "width": 0.356,
+        "weep": 0.0,
+        "rise": 0.46812000000000004,
+        "pairs": 9,
+        "tuft": 2,
+        "bent": true,
+        "clamped113": false
+      },
+      "bark": {
+        "barkType": "plate",
+        "aleppoPlates": false,
+        "bark": "#a6593c",
+        "youngBark": "#b9aa8c",
+        "barkTransition": 1,
+        "ridges": 1.31,
+        "barkScale": 1.04,
+        "grooveScale": 1,
+        "grooveDepth": 1,
+        "scars": 0.34,
+        "lichen": 0.26,
+        "weathering": 0.4,
+        "roughness": 0.87
+      },
+      "gaps": [
+        "pineShoot() hardcodes pairs=8; requires pairs=9",
+        "Upstream forkStart is null -> requires 0.17 pine fallback",
+        "Requires tiers=6 parity verification"
+      ],
+      "recommendedOrder": 3
+    },
+    {
+      "name": "Japanese White Pine",
+      "slug": "japanese_white_pine",
+      "status": "blocked_by_pairs_tuft_forkStart_and_tiers",
+      "seedsAvailable": [1, 7, 42],
+      "seedsMissing": [],
+      "crown": {
+        "stem": 0.94,
+        "widths": [1.1107799999999999, 0.8806299999999999, 0.97, 0.66669, 0.27218],
+        "arch": 0.048,
+        "forkStart": null,
+        "forkStartResolvedForPine": 0.17,
+        "forkLift": 0.62,
+        "spire": false,
+        "tiers": 6,
+        "lowerDrop": 0.0
+      },
+      "pineShoot": {
+        "needle": 0.048,
+        "length": 0.41223,
+        "scale": 1.963,
+        "aspect": 0.74,
+        "width": 0.309,
+        "weep": 0.0,
+        "rise": 0.47893,
+        "pairs": 10,
+        "tuft": 5,
+        "bent": false,
+        "clamped113": false
+      },
+      "bark": {
+        "barkType": "plate",
+        "aleppoPlates": false,
+        "bark": "#746357",
+        "youngBark": "#b9aa8c",
+        "barkTransition": 1,
+        "ridges": 1.31,
+        "barkScale": 1.0042857142857144,
+        "grooveScale": 1,
+        "grooveDepth": 1,
+        "scars": 0.34,
+        "lichen": 0.26,
+        "weathering": 0.4,
+        "roughness": 0.87
+      },
+      "gaps": [
+        "pineShoot() hardcodes pairs=8, tuft=2; requires pairs=10, tuft=5",
+        "Upstream forkStart is null -> requires 0.17 pine fallback",
+        "Requires tiers=6 parity verification"
+      ],
+      "recommendedOrder": 4
+    },
+    {
+      "name": "Limber Pine",
+      "slug": "limber_pine",
+      "status": "blocked_by_pairs_tuft_forkStart_and_tiers",
+      "seedsAvailable": [1, 7, 42],
+      "seedsMissing": [],
+      "crown": {
+        "stem": 0.84,
+        "widths": [1.0349733333333333, 0.92974, 1.0, 0.6239933333333334, 0.2415466666666667],
+        "arch": 0.08,
+        "forkStart": null,
+        "forkStartResolvedForPine": 0.17,
+        "forkLift": 0.56,
+        "spire": false,
+        "tiers": 5,
+        "lowerDrop": 0.0
+      },
+      "pineShoot": {
+        "needle": 0.057,
+        "length": 0.41676,
+        "scale": 1.812,
+        "aspect": 0.74,
+        "width": 0.354,
+        "weep": 0.0,
+        "rise": 0.46858000000000005,
+        "pairs": 7,
+        "tuft": 5,
+        "bent": false,
+        "clamped113": false
+      },
+      "bark": {
+        "barkType": "plate",
+        "aleppoPlates": false,
+        "bark": "#7b7466",
+        "youngBark": "#b9aa8c",
+        "barkTransition": 1,
+        "ridges": 1.31,
+        "barkScale": 1.0280952380952382,
+        "grooveScale": 1,
+        "grooveDepth": 1,
+        "scars": 0.34,
+        "lichen": 0.12,
+        "weathering": 0.4,
+        "roughness": 0.87
+      },
+      "gaps": [
+        "pineShoot() hardcodes pairs=8, tuft=2; requires pairs=7, tuft=5",
+        "Upstream forkStart is null -> requires 0.17 pine fallback",
+        "Requires tiers=5 parity verification"
+      ],
+      "recommendedOrder": 5
+    },
+    {
+      "name": "Virginia Pine",
+      "slug": "virginia_pine",
+      "status": "blocked_by_pairs_forkStart_and_tiers",
+      "seedsAvailable": [1, 7, 42],
+      "seedsMissing": [],
+      "crown": {
+        "stem": 0.84,
+        "widths": [0.89922, 0.8648469230769231, 1.0, 0.6739684615384616, 0.2833169230769231],
+        "arch": 0.08,
+        "forkStart": null,
+        "forkStartResolvedForPine": 0.17,
+        "forkLift": 0.56,
+        "spire": false,
+        "tiers": 5,
+        "lowerDrop": 0.0
+      },
+      "pineShoot": {
+        "needle": 0.053,
+        "length": 0.43185999999999997,
+        "scale": 1.9629999999999999,
+        "aspect": 0.74,
+        "width": 0.304,
+        "weep": 0.0,
+        "rise": 0.48008000000000006,
+        "pairs": 9,
+        "tuft": 2,
+        "bent": false,
+        "clamped113": false
+      },
+      "bark": {
+        "barkType": "plate",
+        "aleppoPlates": false,
+        "bark": "#926044",
+        "youngBark": "#b9aa8c",
+        "barkTransition": 1,
+        "ridges": 1.31,
+        "barkScale": 0.8614285714285714,
+        "grooveScale": 1,
+        "grooveDepth": 1,
+        "scars": 0.34,
+        "lichen": 0.12,
+        "weathering": 0.4,
+        "roughness": 0.87
+      },
+      "gaps": [
+        "pineShoot() hardcodes pairs=8; requires pairs=9",
+        "Upstream forkStart is null -> requires 0.17 pine fallback",
+        "Requires tiers=5 parity verification"
+      ],
+      "recommendedOrder": 6
+    }
+  ]
+}

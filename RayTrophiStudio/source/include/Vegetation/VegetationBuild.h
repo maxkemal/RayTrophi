@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -65,8 +66,16 @@ struct BuildResult {
     uint32_t leaves = 0;
     std::string recipeJson;
     std::string generatorVersion;
+    std::string growthForm;
 
     bool ok() const { return error.empty(); }
+};
+
+// Typed parameters captured by value. Preview workers never read mutable UI state.
+struct NativePlant {
+    std::string json;
+    std::string form;
+    std::function<BuildResult()> generate;
 };
 
 inline constexpr const char* kUpstreamRevision = "3f0e5cf63ac037567bad71b8d886efa21f92c377";

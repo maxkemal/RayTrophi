@@ -223,7 +223,8 @@ public:
                     float hiZMip0Width = 0.0f,
                     float hiZMip0Height = 0.0f,
                     float hiZMaxMip = 0.0f,
-                    const float* windParams4 = nullptr);
+                    const float* windParams4 = nullptr,
+                    bool materialCards = true);
 
     void setMeshBindings(const std::vector<MeshBinding>& bindings,
                          const std::vector<const ScatterCutData*>& cuts = {});

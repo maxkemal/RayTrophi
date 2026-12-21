@@ -2261,6 +2261,7 @@
       <PreprocessorDefinitions>RT_PCH_SKIP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBackend_Volumes.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanBackend_WaterV4.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBufferAddressLedger.cpp" />
     <ClCompile Include="source\src\Backend\VulkanCloudScenePass.cpp" />
     <ClCompile Include="source\src\Backend\VulkanDenoiserHost.cpp" />
@@ -3377,11 +3378,15 @@
     <ClCompile Include="source\src\Water\WaterPhysicsBridge.cpp" />
     <ClCompile Include="source\src\Water\WaterQuery.cpp" />
     <ClCompile Include="source\src\Water\WaterRiverMesh.cpp" />
+    <ClCompile Include="source\src\Water\WaterRtSurface.cpp" />
+    <ClCompile Include="source\src\Water\WaterShoreBake.cpp" />
     <ClCompile Include="source\src\Water\WaterShoreField.cpp" />
     <ClCompile Include="source\src\Water\WaterShoreline.cpp" />
     <ClCompile Include="source\src\Water\WaterSpectrum.cpp" />
     <ClCompile Include="source\src\Water\WaterUnderwater.cpp" />
     <ClCompile Include="source\src\Water\WaterVulkanRenderer.cpp" />
+    <ClCompile Include="source\src\Water\WaterVulkanWaves.cpp" />
+    <ClCompile Include="source\src\Water\WaterWaveSet.cpp" />
     <ClCompile Include="source\src\Water\WaterWorld.cpp" />
   </ItemGroup>
   <ItemGroup>

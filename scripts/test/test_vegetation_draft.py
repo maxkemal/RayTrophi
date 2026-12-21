@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 
 from rt_ipc import RtIpc, RtIpcError
+from vegetation_session_guard import require_clean_draft
 
 
 SPECIES = "English Oak"
@@ -26,8 +27,8 @@ def _assert_default(draft: dict, label: str) -> None:
         f"{label}: expected redo_count=0, got {draft.get('redo_count')!r}")
     assert draft.get("focused") is False, (
         f"{label}: expected unfocused draft, got {draft.get('focused')!r}")
-    assert draft.get("workspace") == "mesh", (
-        f"{label}: expected mesh workspace, got {draft.get('workspace')!r}")
+    assert draft.get("workspace") == "scene", (
+        f"{label}: expected scene workspace, got {draft.get('workspace')!r}")
     assert isinstance(draft.get("revision"), int), (
         f"{label}: missing integer revision")
 
@@ -65,6 +66,7 @@ def run() -> None:
         raise RuntimeError("Run without -O so the draft safety checks are enabled.")
     client = RtIpc()
     try:
+        require_clean_draft(client.call)
         draft = client.call("vegetation.draft", action="open")
         assert client.call("vegetation.draft", action="open") == draft
         assert isinstance(draft, dict), "get: expected object result"
@@ -126,8 +128,9 @@ def run() -> None:
         # Workspace is view state, like focus: it requires the optimistic
         # revision, is not undoable, and survives focus/restore.
         history = (draft["undo_count"], draft["redo_count"])
+        assert _workspace(client, "scene", draft) == draft
         mesh = _workspace(client, "mesh", draft)
-        assert mesh == draft, "mesh workspace should be idempotent"
+        assert _workspace(client, "mesh", mesh) == mesh
         scene = _workspace(client, "scene", mesh)
         assert scene["revision"] != mesh["revision"]
         assert (scene["undo_count"], scene["redo_count"]) == history

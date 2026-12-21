@@ -50,13 +50,15 @@ private:
 // Renderer-side helper owning the host-visible staging buffer.
 class WaterWaveProbeReadback {
 public:
-    // Records the copy of `wavesImage` (GENERAL layout, `layers` layers of
-    // res x res RGBA16F) if the mailbox has a request. Returns true if recorded.
+    // Records the copy of layers [baseLayer, baseLayer + layers) of
+    // `wavesImage` (GENERAL layout, res x res RGBA16F) if the mailbox has a
+    // request. Returns true if recorded.
     bool recordIfRequested(VkDevice device,
                            VkPhysicalDevice physicalDevice,
                            VkCommandBuffer cmd,
                            VkImage wavesImage,
                            uint32_t resolution,
+                           uint32_t baseLayer,
                            uint32_t layers,
                            uint64_t frame,
                            double timeSeconds,

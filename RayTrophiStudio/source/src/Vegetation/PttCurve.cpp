@@ -53,6 +53,10 @@ Vec3 pointAt(const std::vector<Vec3>& points, double t) {
 
 } // namespace
 
+Vec3 catmullRomAt(const std::vector<Vec3>& points, double t) {
+    return points.size() < 2 ? Vec3{} : pointAt(points, clamp(t, 0.0, 1.0));
+}
+
 std::vector<Vec3> catmullRomPoints(const std::vector<Vec3>& points, int divisions) {
     std::vector<Vec3> result;
     if (points.size() < 2u || divisions < 1) return result;

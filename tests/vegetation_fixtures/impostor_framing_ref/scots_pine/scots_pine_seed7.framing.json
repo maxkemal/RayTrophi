@@ -1,0 +1,266 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Scots Pine",
+  "slug": "scots_pine",
+  "family": "pine/plate",
+  "seed": 7,
+  "upstreamWebGlBakeSupportedInNode": false,
+  "leafAtlasAlpha": {
+    "width": 512,
+    "height": 512,
+    "coverageAt043": 0.265942,
+    "coverageAt050": 0.265942,
+    "delta043To050": 0
+  },
+  "framingBounds": {
+    "pivotMode": "bounds",
+    "tile": 192,
+    "padding": 2,
+    "boundsMin": [
+      -6.6211,
+      0,
+      -6.9566
+    ],
+    "boundsMax": [
+      7.2769,
+      16.6164,
+      5.9441
+    ],
+    "boundsSize": [
+      13.898,
+      16.6164,
+      12.9007
+    ],
+    "center": [
+      0.3279,
+      8.3082,
+      -0.5063
+    ],
+    "boundingSphereRadius": 9.0636,
+    "paddedOrthoRadius": 9.2565,
+    "planeSize": 18.513,
+    "cameraDistance": 18.513,
+    "near": 9.2565,
+    "far": 27.7695
+  },
+  "framingTrunk": {
+    "pivotMode": "trunk",
+    "tile": 192,
+    "padding": 2,
+    "boundsMin": [
+      -6.6211,
+      0,
+      -6.9566
+    ],
+    "boundsMax": [
+      7.2769,
+      16.6164,
+      5.9441
+    ],
+    "boundsSize": [
+      13.898,
+      16.6164,
+      12.9007
+    ],
+    "center": [
+      0,
+      8.3082,
+      0
+    ],
+    "boundingSphereRadius": 8.9969,
+    "paddedOrthoRadius": 9.1884,
+    "planeSize": 18.3767,
+    "cameraDistance": 18.3767,
+    "near": 9.1884,
+    "far": 27.5651
+  },
+  "summary": {
+    "meanCoverage043": 0.200467,
+    "minCoverage043": 0.187744,
+    "maxCoverage043": 0.209527,
+    "meanCoverage050": 0.200467,
+    "minCoverage050": 0.187744,
+    "maxCoverage050": 0.209527,
+    "meanCutoffDiff": 0,
+    "maxFillRatioX": 0.7344,
+    "maxFillRatioY": 0.8906
+  },
+  "views": [
+    {
+      "yawDeg": 0,
+      "direction": [
+        0,
+        0,
+        1
+      ],
+      "barkCoverage": 0.06486,
+      "leafCoverage043": 0.189616,
+      "leafCoverage050": 0.189616,
+      "combinedAlphaCoverage043": 0.209527,
+      "combinedAlphaCoverage050": 0.209527,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        25,
+        13,
+        165,
+        181
+      ],
+      "fillRatioX": 0.7344,
+      "fillRatioY": 0.8802
+    },
+    {
+      "yawDeg": 45,
+      "direction": [
+        0.7071,
+        0,
+        0.7071
+      ],
+      "barkCoverage": 0.0609,
+      "leafCoverage043": 0.184842,
+      "leafCoverage050": 0.184842,
+      "combinedAlphaCoverage043": 0.203261,
+      "combinedAlphaCoverage050": 0.203261,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        28,
+        12,
+        154,
+        181
+      ],
+      "fillRatioX": 0.6615,
+      "fillRatioY": 0.8854
+    },
+    {
+      "yawDeg": 90,
+      "direction": [
+        1,
+        0,
+        0
+      ],
+      "barkCoverage": 0.059191,
+      "leafCoverage043": 0.172418,
+      "leafCoverage050": 0.172418,
+      "combinedAlphaCoverage043": 0.187744,
+      "combinedAlphaCoverage050": 0.187744,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        30,
+        11,
+        161,
+        181
+      ],
+      "fillRatioX": 0.6875,
+      "fillRatioY": 0.8906
+    },
+    {
+      "yawDeg": 135,
+      "direction": [
+        0.7071,
+        0,
+        -0.7071
+      ],
+      "barkCoverage": 0.062771,
+      "leafCoverage043": 0.183404,
+      "leafCoverage050": 0.183404,
+      "combinedAlphaCoverage043": 0.201335,
+      "combinedAlphaCoverage050": 0.201335,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        28,
+        11,
+        164,
+        181
+      ],
+      "fillRatioX": 0.7135,
+      "fillRatioY": 0.8906
+    },
+    {
+      "yawDeg": 180,
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "barkCoverage": 0.06486,
+      "leafCoverage043": 0.189616,
+      "leafCoverage050": 0.189616,
+      "combinedAlphaCoverage043": 0.209527,
+      "combinedAlphaCoverage050": 0.209527,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        26,
+        13,
+        166,
+        181
+      ],
+      "fillRatioX": 0.7344,
+      "fillRatioY": 0.8802
+    },
+    {
+      "yawDeg": 225,
+      "direction": [
+        -0.7071,
+        0,
+        -0.7071
+      ],
+      "barkCoverage": 0.0609,
+      "leafCoverage043": 0.184842,
+      "leafCoverage050": 0.184842,
+      "combinedAlphaCoverage043": 0.203261,
+      "combinedAlphaCoverage050": 0.203261,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        37,
+        12,
+        163,
+        181
+      ],
+      "fillRatioX": 0.6615,
+      "fillRatioY": 0.8854
+    },
+    {
+      "yawDeg": 270,
+      "direction": [
+        -1,
+        0,
+        0
+      ],
+      "barkCoverage": 0.059191,
+      "leafCoverage043": 0.172418,
+      "leafCoverage050": 0.172418,
+      "combinedAlphaCoverage043": 0.187744,
+      "combinedAlphaCoverage050": 0.187744,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        30,
+        11,
+        161,
+        181
+      ],
+      "fillRatioX": 0.6875,
+      "fillRatioY": 0.8906
+    },
+    {
+      "yawDeg": 315,
+      "direction": [
+        -0.7071,
+        0,
+        0.7071
+      ],
+      "barkCoverage": 0.062771,
+      "leafCoverage043": 0.183404,
+      "leafCoverage050": 0.183404,
+      "combinedAlphaCoverage043": 0.201335,
+      "combinedAlphaCoverage050": 0.201335,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        27,
+        11,
+        163,
+        181
+      ],
+      "fillRatioX": 0.7135,
+      "fillRatioY": 0.8906
+    }
+  ]
+}

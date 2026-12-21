@@ -1963,19 +1963,12 @@ void SceneUI::drawTerrainPanel(UIContext& ctx) {
                     if (ImGui::TreeNode("Wind Animation")) {
                         bool enabled = group.wind_settings.enabled;
                         if (ImGui::Checkbox("Enable Wind", &enabled)) {
-                            group.wind_settings.enabled = enabled;
-                            if (!enabled) {
-                                // Restore Rest Pose to remove bent state
-                                if (!group.initial_instances.empty() && group.initial_instances.size() == group.instances.size()) {
-                                    group.instances = group.initial_instances;
-                                }
+                            rtapi::ScatterWindPatch patch;
+                            patch.enabled = enabled;
+                            const auto result = rtapi::setScatterWind(std::to_string(group.id), patch);
+                            if (!result.ok) {
+                                SCENE_LOG_WARN("[ScatterWind] " + result.error);
                             }
-                            group.gpu_dirty = true; 
-                            
-                            // Force Update
-                            ctx.renderer.resetCPUAccumulation();
-                            ResetTerrainBackendAccumulation(ctx);
-                            g_optix_rebuild_pending = true; // Must ensure this is handled in Main loop!
                         }
 
                         {

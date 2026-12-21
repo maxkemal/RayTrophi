@@ -152,7 +152,8 @@ CASES = (("resident",3),("resident",12),("resident",16),("exact",3),("edge",16),
          ("hiz_first",16),("hiz_repeat",16))
 
 
-def run(stride,mode):
+def run(stride, mode, *, prepare=fixture, inspect=verify, shader_path=SHADER,
+        passes=((3, 15), (4 + 15, 0), (1, 0))):
     import collections.abc
     if not hasattr(collections,"Iterable"):  # legacy Python Vulkan bindings
         collections.Iterable = collections.abc.Iterable
@@ -208,7 +209,7 @@ def run(stride,mode):
             vk.VkDescriptorPoolSize(type=image_type,descriptorCount=1)])
         ds = vk.vkAllocateDescriptorSets(dev,vk.VkDescriptorSetAllocateInfo(
             descriptorPool=descriptors,pSetLayouts=[layout]))[0]
-        data = fixture(stride,mode)
+        data = prepare(stride, mode)
         mapped = {}
         for i, initial in enumerate(data):
             if i == 10:
@@ -249,7 +250,7 @@ def run(stride,mode):
             descriptorType=image_type,descriptorCount=1,pImageInfo=[ref])],0,None)
         pl = create("PipelineLayout",pSetLayouts=[layout],pPushConstantRanges=[
             vk.VkPushConstantRange(stageFlags=stage,offset=0,size=8)])
-        code = SHADER.read_bytes()
+        code = shader_path.read_bytes()
         module = create("ShaderModule",codeSize=len(code),pCode=code)
         shader = vk.VkPipelineShaderStageCreateInfo(stage=stage,module=module,pName="main")
         info = vk.VkComputePipelineCreateInfo(layout=pl,stage=shader)
@@ -258,7 +259,7 @@ def run(stride,mode):
         point = vk.VK_PIPELINE_BIND_POINT_COMPUTE
         vk.vkCmdBindPipeline(cmd,point,pipe)
         vk.vkCmdBindDescriptorSets(cmd,point,pl,0,1,[ds],0,None)
-        for op, arg in ((3,15),(4+15,0),(1,0)):
+        for op, arg in passes:
             push = struct.pack("II",op,arg)
             vk.vkCmdPushConstants(cmd,pl,stage,0,8,vk.ffi.from_buffer(push))
             vk.vkCmdDispatch(cmd,1,1,1)
@@ -269,7 +270,7 @@ def run(stride,mode):
         vk.vkEndCommandBuffer(cmd)
         vk.vkQueueSubmit(queue,1,[vk.VkSubmitInfo(pCommandBuffers=[cmd])],vk.VK_NULL_HANDLE)
         vk.vkQueueWaitIdle(queue)
-        verify({i:buf[:] for i,buf in mapped.items()},stride,mode)
+        inspect({i:buf[:] for i,buf in mapped.items()}, stride, mode)
 
 
 if __name__ == "__main__":

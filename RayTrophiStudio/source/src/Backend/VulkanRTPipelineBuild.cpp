@@ -394,7 +394,7 @@ bool VulkanDevice::ensureRTPipelineLayouts() {
     // Binding 18: Foam sphere SSBO (intersection + closest-hit)
     // Binding 19: Photon caustic hash grid SSBO (photon raygen writes, camera
     //             raygen debug-reads, closesthit gathers in Dilim 2)
-    VkDescriptorSetLayoutBinding bindings[44] = {};
+    VkDescriptorSetLayoutBinding bindings[45] = {};
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
     bindings[0].descriptorCount = 1;
@@ -622,10 +622,15 @@ bool VulkanDevice::ensureRTPipelineLayouts() {
     bindings[43].stageFlags = VK_SHADER_STAGE_RAYGEN_BIT_KHR |
                               VK_SHADER_STAGE_MISS_BIT_KHR |
                               VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+    // 44: Water V4 shore field (W4a, RGBA16F depth / sdf / shore normal).
+    bindings[44].binding = 44;
+    bindings[44].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    bindings[44].descriptorCount = 1;
+    bindings[44].stageFlags = VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
 
     VkDescriptorSetLayoutCreateInfo dslCI{};
     dslCI.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dslCI.bindingCount = 44;
+    dslCI.bindingCount = 45;
     dslCI.pBindings = bindings;
     // A layout left from an attempt whose pipeline-layout step failed is kept:
     // bindRTDescriptors may already have allocated m_rtDescriptorSet from it.

@@ -2,6 +2,7 @@
 // (MIT, Copyright (c) 2026 SamG-Coder and contributors). Texts: assets/licenses/procthreetree.
 
 #include "Vegetation/Recipe.h"
+#include "Vegetation/VegetationBuild.h"
 #include "TreeProfiles.h"
 #include "Vegetation/PttColor.h"
 #include "Vegetation/PttMath.h"
@@ -216,6 +217,9 @@ bool makeRecipe(const RecipeInput& input, Recipe& out, std::string& error) {
 }
 
 std::string toJson(const Recipe& recipe, int indent) {
+    if (recipe.native) {
+        return recipe.native->json;
+    }
     const std::string separator = indent > 0 ? "\n" + std::string(static_cast<size_t>(indent), ' ') : std::string();
     const std::string colon = indent > 0 ? ": " : ":";
     std::string out = "{";
@@ -231,6 +235,64 @@ std::string toJson(const Recipe& recipe, int indent) {
 #define VEG_SOURCE(name) field(#name, valueText(recipe.name));
 #define VEG_SPECIES(name) field(#name, valueText(recipe.name));
 #include "Vegetation/PttRecipeFields.inl"
+    if (!recipe.branchEdits.empty()) {
+        std::string edits = "[";
+        for (const auto& e : recipe.branchEdits) {
+            if (edits.size() > 1) {
+                edits += ',';
+            }
+            edits += R"({"axis":)" + jsonText(e.axis);
+            if (e.prune) {
+                if (e.at > 0 && e.at < 1) {
+                    edits += R"(,"at":)" + valueText(e.at);
+                }
+                edits += R"(,"prune":true})";
+            } else {
+                edits += R"(,"at":)" + valueText(e.at);
+                edits += R"(,"delta":[)" + valueText(e.delta[0]) + "," +
+                         valueText(e.delta[1]) + "," + valueText(e.delta[2]) + "]}";
+            }
+        }
+        field("branchEdits", edits + "]");
+    }
+    if (!recipe.branchSplines.empty()) {
+        std::string branches = "[";
+        for (const auto& branch : recipe.branchSplines) {
+            if (branches.size() > 1) {
+                branches += ',';
+            }
+            branches += R"({"id":)" + std::to_string(branch.id);
+            branches += R"(,"attach":)" + valueText(branch.attach);
+            branches += R"(,"radius":)" + valueText(branch.radius);
+            if (branch.parent != "t") {
+                branches += R"(,"parent":)" + jsonText(branch.parent);
+            }
+            if (branch.smooth) {
+                branches += R"(,"smooth":true)";
+            }
+            if (branch.brush) {
+                const auto& b = *branch.brush;
+                branches += R"(,"brush":{"width":)" + valueText(b.width);
+                branches += R"(,"taper":)" + valueText(b.taper);
+                branches += R"(,"shoots":)" + std::to_string(b.shoots);
+                branches += R"(,"reach":)" + valueText(b.reach);
+                branches += R"(,"foliage":)" + valueText(b.foliage);
+                branches += R"(,"variation":)" + std::to_string(b.variation) + "}";
+            }
+            branches += R"(,"points":[)";
+            bool first = true;
+            for (const auto& point : branch.points) {
+                if (!first) {
+                    branches += ',';
+                }
+                first = false;
+                branches += "[" + valueText(point[0]) + "," + valueText(point[1]) +
+                            "," + valueText(point[2]) + "]";
+            }
+            branches += "]}";
+        }
+        field("branchSplines", branches + "]");
+    }
     if (recipe.meshQuality != "reference") {
         field("meshQuality", jsonText(recipe.meshQuality));
     }

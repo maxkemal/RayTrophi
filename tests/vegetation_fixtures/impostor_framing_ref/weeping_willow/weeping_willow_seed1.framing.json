@@ -1,0 +1,266 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Weeping Willow",
+  "slug": "weeping_willow",
+  "family": "lance/reticulate",
+  "seed": 1,
+  "upstreamWebGlBakeSupportedInNode": false,
+  "leafAtlasAlpha": {
+    "width": 512,
+    "height": 512,
+    "coverageAt043": 0.518959,
+    "coverageAt050": 0.518959,
+    "delta043To050": 0
+  },
+  "framingBounds": {
+    "pivotMode": "bounds",
+    "tile": 192,
+    "padding": 2,
+    "boundsMin": [
+      -4.552,
+      0,
+      -6.0644
+    ],
+    "boundsMax": [
+      5.5076,
+      11.9664,
+      5.3469
+    ],
+    "boundsSize": [
+      10.0596,
+      11.9664,
+      11.4113
+    ],
+    "center": [
+      0.4778,
+      5.9832,
+      -0.3588
+    ],
+    "boundingSphereRadius": 7.3845,
+    "paddedOrthoRadius": 7.5417,
+    "planeSize": 15.0833,
+    "cameraDistance": 15.0833,
+    "near": 7.5417,
+    "far": 22.625
+  },
+  "framingTrunk": {
+    "pivotMode": "trunk",
+    "tile": 192,
+    "padding": 2,
+    "boundsMin": [
+      -4.552,
+      0,
+      -6.0644
+    ],
+    "boundsMax": [
+      5.5076,
+      11.9664,
+      5.3469
+    ],
+    "boundsSize": [
+      10.0596,
+      11.9664,
+      11.4113
+    ],
+    "center": [
+      0,
+      5.9832,
+      0
+    ],
+    "boundingSphereRadius": 7.73,
+    "paddedOrthoRadius": 7.8945,
+    "planeSize": 15.7889,
+    "cameraDistance": 15.7889,
+    "near": 7.8945,
+    "far": 23.6834
+  },
+  "summary": {
+    "meanCoverage043": 0.224555,
+    "minCoverage043": 0.214247,
+    "maxCoverage043": 0.233507,
+    "meanCoverage050": 0.224555,
+    "minCoverage050": 0.214247,
+    "maxCoverage050": 0.233507,
+    "meanCutoffDiff": 0,
+    "maxFillRatioX": 0.776,
+    "maxFillRatioY": 0.7917
+  },
+  "views": [
+    {
+      "yawDeg": 0,
+      "direction": [
+        0,
+        0,
+        1
+      ],
+      "barkCoverage": 0.100939,
+      "leafCoverage043": 0.181342,
+      "leafCoverage050": 0.181342,
+      "combinedAlphaCoverage043": 0.214247,
+      "combinedAlphaCoverage050": 0.214247,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        32,
+        20,
+        159,
+        171
+      ],
+      "fillRatioX": 0.6667,
+      "fillRatioY": 0.7917
+    },
+    {
+      "yawDeg": 45,
+      "direction": [
+        0.7071,
+        0,
+        0.7071
+      ],
+      "barkCoverage": 0.098172,
+      "leafCoverage043": 0.191678,
+      "leafCoverage050": 0.191678,
+      "combinedAlphaCoverage043": 0.220974,
+      "combinedAlphaCoverage050": 0.220974,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        29,
+        21,
+        154,
+        171
+      ],
+      "fillRatioX": 0.6563,
+      "fillRatioY": 0.7865
+    },
+    {
+      "yawDeg": 90,
+      "direction": [
+        1,
+        0,
+        0
+      ],
+      "barkCoverage": 0.105197,
+      "leafCoverage043": 0.194173,
+      "leafCoverage050": 0.194173,
+      "combinedAlphaCoverage043": 0.229492,
+      "combinedAlphaCoverage050": 0.229492,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        24,
+        20,
+        166,
+        171
+      ],
+      "fillRatioX": 0.7448,
+      "fillRatioY": 0.7917
+    },
+    {
+      "yawDeg": 135,
+      "direction": [
+        0.7071,
+        0,
+        -0.7071
+      ],
+      "barkCoverage": 0.109158,
+      "leafCoverage043": 0.195692,
+      "leafCoverage050": 0.195692,
+      "combinedAlphaCoverage043": 0.233507,
+      "combinedAlphaCoverage050": 0.233507,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        15,
+        21,
+        163,
+        171
+      ],
+      "fillRatioX": 0.776,
+      "fillRatioY": 0.7865
+    },
+    {
+      "yawDeg": 180,
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "barkCoverage": 0.100939,
+      "leafCoverage043": 0.181342,
+      "leafCoverage050": 0.181342,
+      "combinedAlphaCoverage043": 0.214247,
+      "combinedAlphaCoverage050": 0.214247,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        32,
+        20,
+        159,
+        171
+      ],
+      "fillRatioX": 0.6667,
+      "fillRatioY": 0.7917
+    },
+    {
+      "yawDeg": 225,
+      "direction": [
+        -0.7071,
+        0,
+        -0.7071
+      ],
+      "barkCoverage": 0.098172,
+      "leafCoverage043": 0.191678,
+      "leafCoverage050": 0.191678,
+      "combinedAlphaCoverage043": 0.220974,
+      "combinedAlphaCoverage050": 0.220974,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        37,
+        21,
+        162,
+        171
+      ],
+      "fillRatioX": 0.6563,
+      "fillRatioY": 0.7865
+    },
+    {
+      "yawDeg": 270,
+      "direction": [
+        -1,
+        0,
+        0
+      ],
+      "barkCoverage": 0.105197,
+      "leafCoverage043": 0.194173,
+      "leafCoverage050": 0.194173,
+      "combinedAlphaCoverage043": 0.229492,
+      "combinedAlphaCoverage050": 0.229492,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        25,
+        20,
+        167,
+        171
+      ],
+      "fillRatioX": 0.7448,
+      "fillRatioY": 0.7917
+    },
+    {
+      "yawDeg": 315,
+      "direction": [
+        -0.7071,
+        0,
+        0.7071
+      ],
+      "barkCoverage": 0.109158,
+      "leafCoverage043": 0.195692,
+      "leafCoverage050": 0.195692,
+      "combinedAlphaCoverage043": 0.233507,
+      "combinedAlphaCoverage050": 0.233507,
+      "cutoffDiffFraction": 0,
+      "occupiedBoundsPx": [
+        28,
+        21,
+        176,
+        171
+      ],
+      "fillRatioX": 0.776,
+      "fillRatioY": 0.7865
+    }
+  ]
+}

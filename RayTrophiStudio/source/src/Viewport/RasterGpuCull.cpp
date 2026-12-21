@@ -709,13 +709,14 @@ void RasterGpuCull::setGlobals(const float planes[24],
                                float hiZMip0Width,
                                float hiZMip0Height,
                                float hiZMaxMip,
-                               const float* windParams4) {
+                               const float* windParams4,
+                               bool materialCards) {
     GlobalsGPU g{};
     std::memcpy(g.planes, planes, sizeof(float) * 24);
     g.cameraPos[0] = cameraPos[0];
     g.cameraPos[1] = cameraPos[1];
     g.cameraPos[2] = cameraPos[2];
-    g.cameraPos[3] = 0.0f;
+    g.cameraPos[3] = materialCards ? 0.0f : 1.0f;
     g.scatterTriangleTarget = scatterTriangleTarget;
     g.lodMinDistanceSq = lodMinDistanceSq;
     g.lodMaxDistanceSq = lodMaxDistanceSq;

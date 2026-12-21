@@ -79,8 +79,11 @@ json wavesToJson(const WaterWaveSpectrumDesc& w) {
         {"fetch_km", w.fetchKm},
         {"height_scale", w.heightScale},
         {"choppiness", w.choppiness},
-        {"frequency_scale", w.frequencyScale},
         {"time_scale", w.timeScale},
+        {"seed", w.seed},
+        {"swell_hm0_m", w.swellHm0Meters},
+        {"swell_period_s", w.swellPeriodSeconds},
+        {"swell_direction_rad", w.swellDirectionRad},
         {"shoaling_strength", w.shoalingStrength},
         {"swash_strength", w.swashStrength},
         {"micro_ripple_strength", w.microRippleStrength},
@@ -118,11 +121,35 @@ WaterError applyWavesPatch(const json& j, WaterWaveSpectrumDesc& w) {
     if (!readFloat(j, "choppiness", w.choppiness)) {
         return WaterError::fail("invalid_parameter", "waves.choppiness", "expected number");
     }
-    if (!readFloat(j, "frequency_scale", w.frequencyScale)) {
-        return WaterError::fail("invalid_parameter", "waves.frequency_scale", "expected number");
+    // Removed in file version 6: it stretched wavelengths without changing
+    // the dispersion, i.e. it made physically impossible waves, and the GPU
+    // never read it. Wind, fetch and depth set the wavelength.
+    if (j.contains("frequency_scale")) {
+        return WaterError::fail("invalid_parameter", "waves.frequency_scale",
+                                "removed: wavelength follows wind_speed_mps, fetch_km and "
+                                "default_depth (water.get derived.peak_wavelength_m)");
     }
     if (!readFloat(j, "time_scale", w.timeScale)) {
         return WaterError::fail("invalid_parameter", "waves.time_scale", "expected number");
+    }
+    if (j.contains("seed")) {
+        if (!j["seed"].is_number_integer() && !j["seed"].is_number_unsigned()) {
+            return WaterError::fail("invalid_parameter", "waves.seed", "expected integer");
+        }
+        const int64_t seed = j["seed"].get<int64_t>();
+        if (seed < 0 || seed > 0xFFFFFFFFll) {
+            return WaterError::fail("invalid_parameter", "waves.seed", "seed must be in [0, 2^32)");
+        }
+        w.seed = static_cast<uint32_t>(seed);
+    }
+    if (!readFloat(j, "swell_hm0_m", w.swellHm0Meters)) {
+        return WaterError::fail("invalid_parameter", "waves.swell_hm0_m", "expected number");
+    }
+    if (!readFloat(j, "swell_period_s", w.swellPeriodSeconds)) {
+        return WaterError::fail("invalid_parameter", "waves.swell_period_s", "expected number");
+    }
+    if (!readFloat(j, "swell_direction_rad", w.swellDirectionRad)) {
+        return WaterError::fail("invalid_parameter", "waves.swell_direction_rad", "expected number");
     }
     if (!readFloat(j, "shoaling_strength", w.shoalingStrength)) {
         return WaterError::fail("invalid_parameter", "waves.shoaling_strength", "expected number");
@@ -733,6 +760,22 @@ WaterError WaterWorld::validateBody(const WaterBody& body) {
     if (body.waves.fetchKm <= 0.0f) {
         return WaterError::fail("invalid_parameter", "waves.fetch_km", "fetch_km must be > 0");
     }
+    if (!(body.waves.timeScale >= 0.0f && body.waves.timeScale <= 8.0f)) {
+        return WaterError::fail("invalid_parameter", "waves.time_scale",
+                                "time_scale must be in [0, 8] (1.0 = real time)");
+    }
+    if (!(body.waves.swellHm0Meters >= 0.0f && body.waves.swellHm0Meters <= 20.0f)) {
+        return WaterError::fail("invalid_parameter", "waves.swell_hm0_m",
+                                "swell_hm0_m must be in [0, 20] m (0 = no swell)");
+    }
+    if (!(body.waves.swellPeriodSeconds >= 4.0f && body.waves.swellPeriodSeconds <= 25.0f)) {
+        return WaterError::fail("invalid_parameter", "waves.swell_period_s",
+                                "swell_period_s must be in [4, 25] s");
+    }
+    if (!std::isfinite(body.waves.swellDirectionRad)) {
+        return WaterError::fail("invalid_parameter", "waves.swell_direction_rad",
+                                "swell_direction_rad must be finite");
+    }
     return WaterError::success();
 }
 
@@ -751,6 +794,40 @@ WaterError WaterWorld::createBody(const WaterBody& spec, uint64_t& outId) {
     bodies_.push_back(std::move(body));
     bumpLayoutVersion();
     return WaterError::success();
+}
+
+bool WaterWorld::inheritAtmosphereWind(float dirX, float dirZ, float speedMps) {
+    if (!std::isfinite(dirX) || !std::isfinite(dirZ) || !std::isfinite(speedMps)) {
+        return false;
+    }
+    const bool hasDir = dirX * dirX + dirZ * dirZ > 1e-8f;
+    // Quantised so a keyframed or gusting wind does not rebuild the spectrum
+    // every frame; the same quanta decide when a body is "out of date".
+    const float speed = std::round((std::max)(speedMps, 0.0f) * 4.0f) / 4.0f;
+    const float kDegree = 0.017453292f;
+    bool changed = false;
+    for (WaterBody& b : bodies_) {
+        if (!b.waves.inheritAtmosphere ||
+            (b.kind != WaterBodyKind::Ocean && b.kind != WaterBodyKind::Lake)) {
+            continue;
+        }
+        float dir = b.waves.windDirectionRad;
+        if (hasDir) {
+            dir = std::round(std::atan2(dirZ, dirX) / kDegree) * kDegree;
+        }
+        const float dDir = std::remainder(dir - b.waves.windDirectionRad, 6.2831853f);
+        if (std::fabs(speed - b.waves.windSpeedMps) < 0.125f && std::fabs(dDir) < 0.5f * kDegree) {
+            continue;
+        }
+        b.waves.windSpeedMps = speed;
+        b.waves.windDirectionRad = dir;
+        ++b.revision;
+        changed = true;
+    }
+    if (changed) {
+        bumpLayoutVersion();
+    }
+    return changed;
 }
 
 WaterError WaterWorld::updateBody(uint64_t id, const json& patch) {
@@ -981,6 +1058,11 @@ WaterError WaterWorld::deserializeJson(const json& root) {
             json item = rawItem;
             if (fileVersion < 5) {
                 convertPreVersion5Body(item);
+            }
+            // Version 6 removed waves.frequency_scale (never reached the GPU,
+            // so dropping it changes nothing a scene showed).
+            if (fileVersion < 6 && item.contains("waves") && item["waves"].is_object()) {
+                item["waves"].erase("frequency_scale");
             }
             WaterBody body;
             const WaterError err = bodyFromJson(item, body);

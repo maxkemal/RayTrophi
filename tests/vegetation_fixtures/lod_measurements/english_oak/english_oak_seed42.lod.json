@@ -1,0 +1,521 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "English Oak",
+  "slug": "english_oak",
+  "group": "core",
+  "family": "oak/furrowed",
+  "seed": 42,
+  "physicalScale": {
+    "min": [
+      -6.8466,
+      0,
+      -6.3784
+    ],
+    "max": [
+      5.9259,
+      10.2187,
+      6.6571
+    ],
+    "size": [
+      12.7725,
+      10.2187,
+      13.0356
+    ],
+    "height": 10.2187,
+    "width": 12.7725,
+    "depth": 13.0356,
+    "crownRadiusXZ": 9.5495,
+    "aspectRatio": 1.2757
+  },
+  "lod0": {
+    "barkVertices": 45577,
+    "barkTriangles": 63248,
+    "leafVertices": 229794,
+    "leafTriangles": 153196,
+    "totalTriangles": 216444,
+    "leaves": 38299,
+    "bounds": {
+      "min": [
+        -6.8466,
+        0,
+        -6.3784
+      ],
+      "max": [
+        5.9259,
+        10.2187,
+        6.6571
+      ],
+      "size": [
+        12.7725,
+        10.2187,
+        13.0356
+      ],
+      "height": 10.2187,
+      "width": 12.7725,
+      "depth": 13.0356,
+      "crownRadiusXZ": 9.5495,
+      "aspectRatio": 1.2757
+    }
+  },
+  "profiles": {
+    "full": {
+      "thresholdsPercent": [
+        69,
+        20,
+        6
+      ],
+      "hysteresis": 8,
+      "levels": [
+        {
+          "level": 0,
+          "belowPercent": null,
+          "factor": 1,
+          "barkTriangles": 63248,
+          "leafTriangles": 153196,
+          "totalTriangles": 216444,
+          "leaves": 38299,
+          "triangleRatio": 1,
+          "leafRatio": 1,
+          "silhouetteXY": {
+            "iou": 1,
+            "refCoverage": 0.5859,
+            "lodCoverage": 0.5859
+          },
+          "silhouetteZY": {
+            "iou": 1,
+            "refCoverage": 0.624,
+            "lodCoverage": 0.624
+          },
+          "bounds": {
+            "min": [
+              -6.8466,
+              0,
+              -6.3784
+            ],
+            "max": [
+              5.9259,
+              10.2187,
+              6.6571
+            ],
+            "size": [
+              12.7725,
+              10.2187,
+              13.0356
+            ],
+            "height": 10.2187,
+            "width": 12.7725,
+            "depth": 13.0356,
+            "crownRadiusXZ": 9.5495,
+            "aspectRatio": 1.2757
+          }
+        },
+        {
+          "level": 1,
+          "belowPercent": 69,
+          "factor": 0.2095,
+          "barkTriangles": 16680,
+          "leafTriangles": 36048,
+          "totalTriangles": 52728,
+          "leaves": 18024,
+          "triangleRatio": 0.2436,
+          "leafRatio": 0.4706,
+          "heightRatio": 1.0049,
+          "widthRatio": 0.9981,
+          "depthRatio": 1.0013,
+          "silhouetteXY": {
+            "iou": 0.9771,
+            "refCoverage": 0.5859,
+            "lodCoverage": 0.5938
+          },
+          "silhouetteZY": {
+            "iou": 0.9694,
+            "refCoverage": 0.624,
+            "lodCoverage": 0.6318
+          },
+          "bounds": {
+            "min": [
+              -6.745,
+              0,
+              -6.4528
+            ],
+            "max": [
+              6.0038,
+              10.2692,
+              6.5998
+            ],
+            "size": [
+              12.7488,
+              10.2692,
+              13.0526
+            ],
+            "height": 10.2692,
+            "width": 12.7488,
+            "depth": 13.0526,
+            "crownRadiusXZ": 9.4367,
+            "aspectRatio": 1.271
+          }
+        },
+        {
+          "level": 2,
+          "belowPercent": 20,
+          "factor": 0.0439,
+          "barkTriangles": 11570,
+          "leafTriangles": 13048,
+          "totalTriangles": 24618,
+          "leaves": 6524,
+          "triangleRatio": 0.1137,
+          "leafRatio": 0.1703,
+          "heightRatio": 1.0017,
+          "widthRatio": 1.015,
+          "depthRatio": 1.0216,
+          "silhouetteXY": {
+            "iou": 0.9451,
+            "refCoverage": 0.5859,
+            "lodCoverage": 0.5898
+          },
+          "silhouetteZY": {
+            "iou": 0.9398,
+            "refCoverage": 0.624,
+            "lodCoverage": 0.6357
+          },
+          "bounds": {
+            "min": [
+              -6.8774,
+              0,
+              -6.5999
+            ],
+            "max": [
+              6.0873,
+              10.2358,
+              6.7173
+            ],
+            "size": [
+              12.9646,
+              10.2358,
+              13.3172
+            ],
+            "height": 10.2358,
+            "width": 12.9646,
+            "depth": 13.3172,
+            "crownRadiusXZ": 9.6135,
+            "aspectRatio": 1.301
+          }
+        },
+        {
+          "level": 3,
+          "belowPercent": 6,
+          "impostor": "depth",
+          "triangles": 2
+        }
+      ]
+    },
+    "game": {
+      "thresholdsPercent": [
+        69,
+        20,
+        6
+      ],
+      "hysteresis": 8,
+      "levels": [
+        {
+          "level": 0,
+          "belowPercent": null,
+          "factor": 0.12,
+          "barkTriangles": 13946,
+          "leafTriangles": 25096,
+          "totalTriangles": 39042,
+          "leaves": 12548,
+          "triangleRatio": 0.1804,
+          "leafRatio": 0.3276,
+          "heightRatio": 1.008,
+          "widthRatio": 1.005,
+          "depthRatio": 1.0074,
+          "silhouetteXY": {
+            "iou": 0.9657,
+            "refCoverage": 0.5859,
+            "lodCoverage": 0.5889
+          },
+          "silhouetteZY": {
+            "iou": 0.9604,
+            "refCoverage": 0.624,
+            "lodCoverage": 0.6338
+          },
+          "bounds": {
+            "min": [
+              -6.7857,
+              0,
+              -6.498
+            ],
+            "max": [
+              6.0513,
+              10.3,
+              6.6346
+            ],
+            "size": [
+              12.837,
+              10.3,
+              13.1326
+            ],
+            "height": 10.3,
+            "width": 12.837,
+            "depth": 13.1326,
+            "crownRadiusXZ": 9.4902,
+            "aspectRatio": 1.275
+          }
+        },
+        {
+          "level": 1,
+          "belowPercent": 69,
+          "factor": 0.0379,
+          "barkTriangles": 11316,
+          "leafTriangles": 11874,
+          "totalTriangles": 23190,
+          "leaves": 5937,
+          "triangleRatio": 0.1071,
+          "leafRatio": 0.155,
+          "heightRatio": 1.0016,
+          "widthRatio": 1.0177,
+          "depthRatio": 1.0243,
+          "silhouetteXY": {
+            "iou": 0.9388,
+            "refCoverage": 0.5859,
+            "lodCoverage": 0.5898
+          },
+          "silhouetteZY": {
+            "iou": 0.9283,
+            "refCoverage": 0.624,
+            "lodCoverage": 0.6357
+          },
+          "bounds": {
+            "min": [
+              -6.8928,
+              0,
+              -6.6171
+            ],
+            "max": [
+              6.1053,
+              10.2355,
+              6.7355
+            ],
+            "size": [
+              12.9981,
+              10.2355,
+              13.3527
+            ],
+            "height": 10.2355,
+            "width": 12.9981,
+            "depth": 13.3527,
+            "crownRadiusXZ": 9.6374,
+            "aspectRatio": 1.3045
+          }
+        },
+        {
+          "level": 2,
+          "belowPercent": 20,
+          "factor": 0.012,
+          "barkTriangles": 1480,
+          "leafTriangles": 5618,
+          "totalTriangles": 7098,
+          "leaves": 2809,
+          "triangleRatio": 0.0328,
+          "leafRatio": 0.0733,
+          "heightRatio": 1.0049,
+          "widthRatio": 0.9684,
+          "depthRatio": 1.0146,
+          "silhouetteXY": {
+            "iou": 0.8918,
+            "refCoverage": 0.5859,
+            "lodCoverage": 0.5576
+          },
+          "silhouetteZY": {
+            "iou": 0.8939,
+            "refCoverage": 0.624,
+            "lodCoverage": 0.5967
+          },
+          "bounds": {
+            "min": [
+              -6.5572,
+              0,
+              -6.4561
+            ],
+            "max": [
+              5.8117,
+              10.2684,
+              6.7697
+            ],
+            "size": [
+              12.3689,
+              10.2684,
+              13.2258
+            ],
+            "height": 10.2684,
+            "width": 12.3689,
+            "depth": 13.2258,
+            "crownRadiusXZ": 9.4248,
+            "aspectRatio": 1.288
+          }
+        },
+        {
+          "level": 3,
+          "belowPercent": 6,
+          "impostor": "depth",
+          "triangles": 2
+        }
+      ]
+    },
+    "mobile": {
+      "thresholdsPercent": [
+        69,
+        20,
+        6
+      ],
+      "hysteresis": 8,
+      "levels": [
+        {
+          "level": 0,
+          "belowPercent": null,
+          "factor": 0.028,
+          "barkTriangles": 1752,
+          "leafTriangles": 9746,
+          "totalTriangles": 11498,
+          "leaves": 4873,
+          "triangleRatio": 0.0531,
+          "leafRatio": 0.1272,
+          "heightRatio": 1.0037,
+          "widthRatio": 1.0235,
+          "depthRatio": 1.0304,
+          "silhouetteXY": {
+            "iou": 0.9133,
+            "refCoverage": 0.5859,
+            "lodCoverage": 0.5781
+          },
+          "silhouetteZY": {
+            "iou": 0.9201,
+            "refCoverage": 0.624,
+            "lodCoverage": 0.6191
+          },
+          "bounds": {
+            "min": [
+              -6.9274,
+              0,
+              -6.6555
+            ],
+            "max": [
+              6.1454,
+              10.2567,
+              6.7762
+            ],
+            "size": [
+              13.0728,
+              10.2567,
+              13.4317
+            ],
+            "height": 10.2567,
+            "width": 13.0728,
+            "depth": 13.4317,
+            "crownRadiusXZ": 9.6905,
+            "aspectRatio": 1.3096
+          }
+        },
+        {
+          "level": 1,
+          "belowPercent": 69,
+          "factor": 0.0092,
+          "barkTriangles": 1452,
+          "leafTriangles": 4716,
+          "totalTriangles": 6168,
+          "leaves": 2358,
+          "triangleRatio": 0.0285,
+          "leafRatio": 0.0616,
+          "heightRatio": 1.0049,
+          "widthRatio": 0.9662,
+          "depthRatio": 1.0146,
+          "silhouetteXY": {
+            "iou": 0.8833,
+            "refCoverage": 0.5859,
+            "lodCoverage": 0.5488
+          },
+          "silhouetteZY": {
+            "iou": 0.8828,
+            "refCoverage": 0.624,
+            "lodCoverage": 0.584
+          },
+          "bounds": {
+            "min": [
+              -6.5572,
+              0,
+              -6.4561
+            ],
+            "max": [
+              5.7838,
+              10.2684,
+              6.7697
+            ],
+            "size": [
+              12.341,
+              10.2684,
+              13.2258
+            ],
+            "height": 10.2684,
+            "width": 12.341,
+            "depth": 13.2258,
+            "crownRadiusXZ": 9.4248,
+            "aspectRatio": 1.288
+          }
+        },
+        {
+          "level": 2,
+          "belowPercent": 20,
+          "factor": 0.003,
+          "barkTriangles": 1418,
+          "leafTriangles": 2282,
+          "totalTriangles": 3700,
+          "leaves": 1141,
+          "triangleRatio": 0.0171,
+          "leafRatio": 0.0298,
+          "heightRatio": 1.0049,
+          "widthRatio": 0.9446,
+          "depthRatio": 1.0146,
+          "silhouetteXY": {
+            "iou": 0.8569,
+            "refCoverage": 0.5859,
+            "lodCoverage": 0.5166
+          },
+          "silhouetteZY": {
+            "iou": 0.8558,
+            "refCoverage": 0.624,
+            "lodCoverage": 0.5449
+          },
+          "bounds": {
+            "min": [
+              -6.2814,
+              0,
+              -6.4561
+            ],
+            "max": [
+              5.7838,
+              10.2684,
+              6.7697
+            ],
+            "size": [
+              12.0651,
+              10.2684,
+              13.2258
+            ],
+            "height": 10.2684,
+            "width": 12.0651,
+            "depth": 13.2258,
+            "crownRadiusXZ": 9.235,
+            "aspectRatio": 1.288
+          }
+        },
+        {
+          "level": 3,
+          "belowPercent": 6,
+          "impostor": "depth",
+          "triangles": 2
+        }
+      ]
+    }
+  }
+}

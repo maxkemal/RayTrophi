@@ -31,6 +31,7 @@
 
 // CUDA Driver API
 #include "TerrainErosionGpuTypes.h"
+#include "TerrainPlayback.h"
 #include "../Utils/image_resample.h"
 #include "../Utils/image_filters.h"
 
@@ -3909,6 +3910,7 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
     std::unordered_set<int> loaded_ids;
     for (const auto& tJson : data["terrains"]) {
         TerrainObject terrain;
+        TerrainPlayback::SavedOutput saved;
 
         // Do not use value("id", next_id++): the default argument is evaluated
         // even when an ID exists, causing next_id to drift on every load.
@@ -3946,6 +3948,7 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
                  if (std::filesystem::exists(binPath)) {
                      SCENE_LOG_INFO("Loading binary heightmap: " + binFile);
                      loadHeightmapBinary(&terrain, binPath);
+                     saved.loadedHeight(terrain.heightmap, hm.value("width", 0), hm.value("height", 0));
                  } else {
                      SCENE_LOG_WARN("Binary heightmap missing, falling back to PNG: " + binFile);
                      // Fallback to PNG below
@@ -4070,6 +4073,8 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
                     }
                     stbi_image_free(img);
                     ptr->splatMap->m_is_loaded = true;
+                    saved.splat = w == tJson.value("splatmap_width", w) &&
+                                  h == tJson.value("splatmap_height", h);
                     
                     // Force re-allocation on GPU to match internal size
                     ptr->splatMap->cleanup_gpu();
@@ -4091,6 +4096,7 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
                 tJson["surface_semantic_file"].get<std::string>()).string();
             std::string semanticError;
             if (!TerrainSemanticMap::loadPng(*ptr, semanticPath, semanticError)) {
+                saved.semantic = false;
                 SCENE_LOG_WARN("[TerrainManager] " + semanticError + ": " + semanticPath);
             }
         }
@@ -4143,6 +4149,7 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
         
         // Load hardness map
         if (tJson.contains("hardness_file")) {
+            saved.hardness = false;
             std::string hFileNM = tJson["hardness_file"].get<std::string>();
             std::string hPath = (std::filesystem::path(terrainDir) / hFileNM).string();
             if (std::filesystem::exists(hPath)) {
@@ -4157,19 +4164,21 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
                     }
                 } else {
                     int w, h;
-                    loadMapPNG(ptr->hardnessMap, w, h, hPath);
+                    saved.hardness = loadMapPNG(ptr->hardnessMap, w, h, hPath);
                 }
             }
         }
 
         // Flow map
         if (tJson.contains("flow_file")) {
+            saved.flow = false;
             std::string fFile = tJson["flow_file"].get<std::string>();
             std::string fPath = (std::filesystem::path(terrainDir) / fFile).string();
             float maxF = tJson.value("flow_max", 1.0f);
             if (std::filesystem::exists(fPath)) {
                 int w, h;
                 if (loadMapPNG(ptr->flowMap, w, h, fPath)) {
+                    saved.flow = true;
                     // Restore original magnitudes
                     #pragma omp parallel for
                     for(int i = 0; i < (int)ptr->flowMap.size(); i++) ptr->flowMap[i] *= maxF;
@@ -4211,8 +4220,7 @@ void TerrainManager::deserialize(const json& data, const std::string& terrainDir
         if (tJson.contains("node_graph")) {
             ptr->nodeGraph->fromJson(tJson["node_graph"], ptr);
             
-            // Initial evaluation to sync heightmap with loaded graph
-            ptr->nodeGraph->evaluateTerrain(ptr, scene);
+            TerrainPlayback::restore(ptr, scene, saved);
         }
         
         // Generate mesh
@@ -4833,7 +4841,8 @@ static bool hydraulicErosionGpuVulkan(TerrainObject* terrain,
 
     if (ok) {
         backend->synchronize();
-        ok = backend->downloadBuffer(hHeight, terrain->heightmap.data.data(), mapSize);
+        ok = !g_vulkan_device_lost &&
+             backend->downloadBuffer(hHeight, terrain->heightmap.data.data(), mapSize);
         if (ok && fields) {
             fields->reset(w, h);
             ok = backend->downloadBuffer(hErosion, fields->erosion.data(), mapSize) &&

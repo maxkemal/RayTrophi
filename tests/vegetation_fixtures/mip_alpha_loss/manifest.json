@@ -1,0 +1,117 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "three": "0.187.0",
+  "tile": 192,
+  "viewCount": 8,
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "cutoffUpstream": 0.43,
+  "cutoffEngine": 0.5,
+  "species": [
+    {
+      "species": "Scots Pine",
+      "slug": "scots_pine",
+      "seed1": {
+        "crownClass": "sparse",
+        "heightM": 16.0844,
+        "aspectXZOverY": 0.8274,
+        "atlasMip0": 0.254482,
+        "atlasMip3Ret050": 1.0515,
+        "atlasMip4Ret050": 1.0169,
+        "viewMip0": 0.194743,
+        "viewMip2Ret050": 1.0485,
+        "viewMip3Ret050": 1.0517,
+        "viewMip4Ret050": 0.9714,
+        "viewMip3RestoreScale": 1
+      }
+    },
+    {
+      "species": "Aleppo Pine",
+      "slug": "aleppo_pine",
+      "seed1": {
+        "crownClass": "sparse",
+        "heightM": 17.0526,
+        "aspectXZOverY": 0.669,
+        "atlasMip0": 0.234295,
+        "atlasMip3Ret050": 1.0441,
+        "atlasMip4Ret050": 1.0045,
+        "viewMip0": 0.118422,
+        "viewMip2Ret050": 1.0215,
+        "viewMip3Ret050": 1.0004,
+        "viewMip4Ret050": 0.8506,
+        "viewMip3RestoreScale": 1.0339
+      }
+    },
+    {
+      "species": "Gray Pine",
+      "slug": "gray_pine",
+      "seed1": {
+        "crownClass": "sparse",
+        "heightM": 16.1298,
+        "aspectXZOverY": 0.8982,
+        "atlasMip0": 0.302647,
+        "atlasMip3Ret050": 1.01,
+        "atlasMip4Ret050": 0.9809,
+        "viewMip0": 0.246168,
+        "viewMip2Ret050": 1.0411,
+        "viewMip3Ret050": 1.0118,
+        "viewMip4Ret050": 0.9804,
+        "viewMip3RestoreScale": 1.0259
+      }
+    },
+    {
+      "species": "English Oak",
+      "slug": "english_oak",
+      "seed1": {
+        "crownClass": "wide",
+        "heightM": 9.9177,
+        "aspectXZOverY": 1.5636,
+        "atlasMip0": 0.54755,
+        "atlasMip3Ret050": 1.0001,
+        "atlasMip4Ret050": 1.0202,
+        "viewMip0": 0.189026,
+        "viewMip2Ret050": 1.0699,
+        "viewMip3Ret050": 1.0631,
+        "viewMip4Ret050": 1.0094,
+        "viewMip3RestoreScale": 1
+      }
+    },
+    {
+      "species": "Weeping Willow",
+      "slug": "weeping_willow",
+      "seed1": {
+        "crownClass": "wide",
+        "heightM": 11.9664,
+        "aspectXZOverY": 0.9536,
+        "atlasMip0": 0.518959,
+        "atlasMip3Ret050": 1.002,
+        "atlasMip4Ret050": 0.9879,
+        "viewMip0": 0.224508,
+        "viewMip2Ret050": 1.0311,
+        "viewMip3Ret050": 1.0052,
+        "viewMip4Ret050": 0.9976,
+        "viewMip3RestoreScale": 1.0162
+      }
+    },
+    {
+      "species": "American Basswood",
+      "slug": "american_basswood",
+      "seed1": {
+        "crownClass": "wide",
+        "heightM": 22.9989,
+        "aspectXZOverY": 0.7726,
+        "atlasMip0": 0.497547,
+        "atlasMip3Ret050": 1.0059,
+        "atlasMip4Ret050": 0.9873,
+        "viewMip0": 0.247782,
+        "viewMip2Ret050": 1.0321,
+        "viewMip3Ret050": 1.02,
+        "viewMip4Ret050": 0.9867,
+        "viewMip3RestoreScale": 1.0081
+      }
+    }
+  ]
+}

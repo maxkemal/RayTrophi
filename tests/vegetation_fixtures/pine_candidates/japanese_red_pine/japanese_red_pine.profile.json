@@ -1,0 +1,80 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese Red Pine",
+  "botanicalName": "Pinus densiflora",
+  "slug": "japanese_red_pine",
+  "shape": "pine",
+  "barkType": "plate",
+  "eligibility": {
+    "spire": false,
+    "branchlet": false,
+    "tipSpray": false,
+    "specialGrowBranch": false,
+    "hasTiers": true,
+    "tiers": 6,
+    "bent": true,
+    "clamped113": false
+  },
+  "crownForm": {
+    "stem": 0.94,
+    "widths": [
+      0.9947936842105264,
+      0.8320094736842104,
+      0.97,
+      0.7082810526315789,
+      0.30849894736842104
+    ],
+    "arch": 0.048,
+    "forkStart": null,
+    "forkLift": 0.62,
+    "spire": false,
+    "tiers": 6,
+    "lowerDrop": 0
+  },
+  "pineShoot": {
+    "needle": 0.093,
+    "needleMm": 93,
+    "length": 0.65987,
+    "scale": 2.8689999999999998,
+    "aspect": 0.94,
+    "weep": 0,
+    "width": 0.356,
+    "widthTimesAspect": 0.33463999999999994,
+    "rise": 0.46812000000000004,
+    "pairs": 9,
+    "tuft": 2,
+    "bent": true,
+    "clamped113": false
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#a6593c",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.04,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.26,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 116748,
+    "height": 19,
+    "radius": 0.42,
+    "bend": 0.24,
+    "start": 0.28,
+    "spread": 0.47,
+    "lift": 0.41,
+    "twist": 0.4308,
+    "branches": 16,
+    "forks": 8,
+    "density": 1.17,
+    "leafSize": 0.23,
+    "droop": 0.17,
+    "leaf": "#3e682d",
+    "tips": "#8bb46a"
+  }
+}

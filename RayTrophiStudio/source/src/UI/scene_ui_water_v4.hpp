@@ -7,6 +7,7 @@
 #include "Api/RtApiWater.h"
 #include "Water/WaterShoreline.h"
 #include "Water/WaterSpectrum.h"
+#include "Water/WaterWaveSet.h"
 #include "Water/WaterWorld.h"
 #include "imgui.h"
 #include "json.hpp"
@@ -394,6 +395,47 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
         float tScale = selected->waves.timeScale;
         if (ImGui::SliderFloat("Time Scale", &tScale, 0.0f, 3.0f)) {
             applyPatch({{"waves", {{"time_scale", tScale}}}});
+        }
+        int seed = static_cast<int>(selected->waves.seed & 0x7FFFFFFFu);
+        if (ImGui::InputInt("Wave Seed", &seed)) {
+            applyPatch({{"waves", {{"seed", (std::max)(seed, 0)}}}});
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Phases of the sea. Same seed = the same waves at every FFT "
+                              "resolution (desktop and Android) and in the CPU wave query.");
+        }
+
+        ImGui::SeparatorText("Swell");
+        float swellHm0 = selected->waves.swellHm0Meters;
+        if (ImGui::SliderFloat("Swell Height Hm0 (m)", &swellHm0, 0.0f, 8.0f, "%.2f")) {
+            applyPatch({{"waves", {{"swell_hm0_m", (std::max)(swellHm0, 0.0f)}}}});
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Long waves from a distant storm, independent of the local "
+                              "wind. 0 = no swell.");
+        }
+        if (selected->waves.swellHm0Meters > 0.0f) {
+            float swellT = selected->waves.swellPeriodSeconds;
+            if (ImGui::SliderFloat("Swell Period (s)", &swellT, 4.0f, 25.0f, "%.1f")) {
+                applyPatch({{"waves", {{"swell_period_s", swellT}}}});
+            }
+            float swellDeg = selected->waves.swellDirectionRad * 57.2957795f;
+            if (ImGui::SliderFloat("Swell Direction (deg)", &swellDeg, -180.0f, 180.0f)) {
+                applyPatch({{"waves", {{"swell_direction_rad", swellDeg * 0.01745329f}}}});
+            }
+        }
+        // Wave set (W1): which bodies share this sea, and the platform limit.
+        {
+            const auto sets = Water::acquireWaterWaveSets(world);
+            const int setIndex = sets->setForBody(selected->id);
+            if (setIndex >= 0) {
+                const bool overflow =
+                    std::find(sets->overflowBodies.begin(), sets->overflowBodies.end(),
+                              selected->id) != sets->overflowBodies.end();
+                ImGui::TextDisabled("Wave set %d of %u%s", setIndex + 1,
+                                    Water::kWaterMaxWaveSets,
+                                    overflow ? "  (limit reached: using set 1's waves)" : "");
+            }
         }
     }
 

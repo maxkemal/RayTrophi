@@ -107,7 +107,7 @@ layout(set = 0, binding = 6, std430) buffer Globals {
 layout(set = 0, binding = 6, std430) readonly buffer Globals {
 #endif
     vec4  planes[6];               // xyz = normalize edilmis normal, w = d
-    vec4  cameraPos;               // xyz
+    vec4  cameraPos;               // xyz eye, w = 1 for passes without textured cards
     uint  scatterTriangleTarget;
     float lodMinDistSq;
     float lodMaxDistSq;
@@ -575,6 +575,16 @@ void classify(uint meshIndex) {
     if (!toProxy && level == 3u) {
         if ((meshes[meshIndex].flags & FLAG_HAS_PROXY) != 0u) toProxy = true;
         else level = 2u;
+    }
+    // Only the directional card has one non-indexed quad. Ribbon and cross
+    // proxies have double-sided geometry. Solid/Matcap cannot face or cut out
+    // the quad, including when the budget (rather than screen size) chose it.
+    if (toProxy && g.cameraPos.w > 0.5 &&
+        (meshes[meshIndex].flags & FLAG_HAS_PROXY) != 0u &&
+        meshes[meshIndex].proxyElementCount == 6u &&
+        (meshes[meshIndex].proxyFlags & FLAG_INDEXED) == 0u) {
+        toProxy = false;
+        level = 2u;
     }
     if (!toProxy && level == 2u && meshes[meshIndex].lod2DrawSlot == NO_SLOT) level = 1u;
     if (!toProxy && level == 1u && meshes[meshIndex].lod1DrawSlot == NO_SLOT) level = 0u;

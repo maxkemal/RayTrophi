@@ -13,6 +13,7 @@
 
 #include "Backend/VulkanBackend.h"
 #include "Viewport/ScatterLodSource.h"
+#include "../Viewport/ScatterLodBounds.h"
 #include "../Viewport/RayFusionScatterRevision.h"
 #include "Backend/vulkan_world_data.h"
 #include "Fluid/FluidRenderProxy.h"
@@ -2213,6 +2214,7 @@ void VulkanBackendAdapter::rebuildRasterCullBindings() {
             if (foliageBudget && rasterScatterLodSplitEnabled() && splitUseful)
                 b.flags |= RasterGpuCull::kFlagLodSplit;
             // Screen-size LOD chain: independent of the preset.
+            ScatterLod::readHalfExtent(m_rasterMeshBBoxes, entry.first, b.autoHalfExtent);
             fillScatterLodBinding(mesh, b);
             if (!mesh.scatterCut.words.empty()) {
                 if (cuts.empty()) cuts.resize(bindings.size());

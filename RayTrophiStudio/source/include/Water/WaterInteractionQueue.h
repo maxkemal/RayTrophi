@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -88,10 +89,14 @@ struct WaterWaveProbeResult {
     uint64_t layoutVersion = 0;
     uint32_t resolution = 0;
     uint32_t cascades = 0;
-    std::array<double, 3> heightSigma{};  // per cascade, metres
-    std::array<double, 3> heightMin{};
-    std::array<double, 3> heightMax{};
-    std::array<double, 3> foamCoverage{}; // fraction of texels with foamGen > 0.3
+    uint32_t waveSet = 0;                 // set whose layers were copied (W1)
+    std::array<double, 4> heightSigma{};  // per cascade, metres
+    std::array<double, 4> heightMin{};
+    std::array<double, 4> heightMax{};
+    std::array<double, 4> foamCoverage{}; // fraction of texels with foamGen > 0.3
+    // Decoded RGBA of the copied layers (cascades x res x res x 4 floats:
+    // dx, h, dz, foamGen) for point sampling by the API. Shared, immutable.
+    std::shared_ptr<const std::vector<float>> texels;
     double hm0Measured = 0.0;             // 4 * sqrt(sum of cascade variances)
     uint64_t hash = 0;                    // FNV-1a 64 over the raw half-float bytes
     bool wavesComputedThisFrame = false;  // false = buffer reused (time unchanged)
@@ -104,8 +109,10 @@ class WaterWaveProbeMailbox {
 public:
     static WaterWaveProbeMailbox& global();
 
-    // Returns the request id; the next recorded wave pass copies the buffer.
-    uint64_t arm();
+    // Returns the request id; the next recorded wave pass copies the layers
+    // of `waveSet` (W1: one set of cascades per distinct sea).
+    uint64_t arm(uint32_t waveSet = 0);
+    uint32_t requestedWaveSet() const;                 // renderer side
     bool takeRequest(uint64_t& outRequestId);          // renderer side
     void publish(const WaterWaveProbeResult& result);  // renderer side
     void fail(const std::string& reason);              // renderer side
@@ -119,6 +126,7 @@ private:
     mutable std::mutex mutex_;
     uint64_t nextRequest_ = 1;
     uint64_t armed_ = 0;      // 0 = nothing requested
+    uint32_t armedSet_ = 0;
     bool inFlight_ = false;   // copy recorded, waiting for its frame to retire
     WaterWaveProbeResult latest_;
     std::string lastError_;

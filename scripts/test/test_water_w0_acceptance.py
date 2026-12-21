@@ -150,7 +150,7 @@ class WaterW0Acceptance(unittest.TestCase):
                 self.set_static_time(100.0 + i / 30.0)
                 self.ipc.call("water.status")
             r = self.probe()
-            cover[preset] = sum(r["foam_coverage"]) / 3.0
+            cover[preset] = sum(r["foam_coverage"]) / len(r["foam_coverage"])
         print(f"foam coverage calm {cover['calm_ocean']:.4f} storm {cover['stormy_ocean']:.4f}")
         self.assertGreater(cover["stormy_ocean"], cover["calm_ocean"])
         self.set_preset("calm_ocean")

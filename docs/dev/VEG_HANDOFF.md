@@ -2,6 +2,409 @@
 
 > **Durum:** CANLI — yeni sohbet buradan başlar.
 
+## Player ve uzak kartlar · 21 Aralık
+
+English Oak, treegen.rtp'nin tek örnekli düz arazi kopyası, 1920×1080 Player.
+Kartın kamera normaline bağlı kararması ve 180° çapraz öz gölgesi düzeltildi.
+plant_card_lighting.glsl kart merkezini UV türevlerinden çıkarıyor. Taç ışığı
+yaklaşıktır. Harici gölge ve zemin gölgesi yolunu korur. Geçiş maskesi daha ince.
+Sekiz ana ve sekiz ara açı Auto ile denendi. 52.042 üçgenlik LOD'dan iki
+üçgene geçiş görüldü. Yakına zorlanan 80 piksellik kartta yaprak boşlukları
+azalıyor ve ara açıda desen seçiliyor. Yakın LOD eşiğini genişletme.
+Vulkan 1.2 ve 1.1 SPV doğrulandı ve dağıtıldı. Android cihaz testi yapılmadı.
+
+Parti 11 çamları yalnız RT_VEG_CANDIDATES altında. recipe_table.mjs --check
+on profili kapsıyor. Aleppo 7/42 tamamlandı. Yedi çam × üç seed için yerel
+v2.20.0 tekrarında reçete, yaprak sayısı ve geometri özetleri eşleşti.
+Windows test aşamasında scripts/vegetation/run_asset_test.ps1 -Candidates -Refresh
+ile üç kontrol ağacı ve 21 adayı karşılaştır. Eski Aleppo sınır sapması dahil
+C++ karşılaştırması geçmeden adayları ürün kataloğuna açma.
+
+treegen.rtp açılışında ilk raster karesinden önce hidrolik erozyon sırasında
+Vulkan write_invalid 0 görüldü. 566 eski çit bekleme etiketi. Hatalı GPU
+komutu kesinleşmedi. Player uygun kayıtlı arazi çıktısını kullanıyor, eksik
+çıktıda hidrolik erozyonu CPU ile çalıştırıyor. Yeni Player'da treegen.rtp
+kayıtlı araziyle açıldı, ilk kare ve 128 örnek doğrulandı. Kayıtlı çıktıyı kullanırken grafiğin
+geçici analiz alanları yeniden üretilmez.
+
+Player 1920×1080 sabit kamera, özel eşik 440/640/4096 px ile 10/79/128
+kart ve 20/158/256 üçgen. Diğer örnekler mesh olarak kaldı. Studio'da
+Material → Solid → Matcap → Material sırasıyla 128/0/0/128 kart,
+Solid ve Matcap'te 128 mesh. Kamera, grup ve zaman çizelgesi geri alındı.
+
+Rüzgârı kapalı yüklenen bağlı grupta yalnızca enabled değişince sıfır GPU
+bitkisi kaldı. Ayrı geometri yenilemesi sonrası 128 etkin bitki ve 8 örnekte
+5/25 güçte en yüksek 1,35°/7,28° eğim, sıfır güçte sıfır yük ölçüldü.
+21 Aralık 17:59 Release Studio'da rt_plant_card_wind.py kontrolü geçti.
+BiomeGrass_bdfe828f grubunda elle geometri yenilemeden 0 → 128 → 0 GPU
+bitkisi görüldü. Kamera, rüzgâr ve LOD geri yükleme kontrolleri geçti.
+Kök sabitliğinin görsel kontrolü açık. Studio boş projeye döndü.
+
+test_vegetation_catalog.py ve test_vegetation_quality.py geçti. Üç etkin
+ağaç × seed 1, 7, 42 için vegetation.build(save=False) ile fixture.mjs
+üçgen, köşe, yaprak ve dal sayılarında eşleşti. Altı sınır koordinatının
+en büyük mutlak farkı 0. Yedi aday isteği species: not available döndürdü.
+
+Solid/Matcap uzak yönlü kart yerine mevcut mesh seviyesine döner.
+raster_cull ve raster_cull_regions Vulkan 1.2 ve 1.1 çıktılarının altı
+kopyası SHA-256 ve spirv-val ile doğrulandı. check_plant_card_cull.py
+RTX 3060 üzerinde dört varyantta toplam 28 senaryo geçti.
+
+## Draw · yakın kabuk seçimi, artımlı derleme bekliyor
+
+PlantDrawSurface yalnız Draw için taslak revizyonunda üretilen odun yüzeyini
+saklar. Gövde ve dal halkalarında en yakın pozitif ışın temasını seçer.
+Kök, sürgün, yaprak, birleşim yakası ve kesik uç diski seçim dışıdır.
+İnce dallarda doğrudan isabet yoksa eski piksel toleransı geçerlidir.
+Reçetede merkezden sıfır ofset korunur ve ikinci nokta yüzey temasıdır.
+Önceki çizimler yeniden yazılmaz. API ve RTP biçimi değişmedi.
+
+MSVC /Zs içinde beş sabit değerlendirme geçti. Üç ağaçta iki yönde
+32 noktalı tarifler mevcut Studio IPC ile doğrulandı. Yeni UI için kalın
+gövdeye iki taraftan ve eğik açıdan çiz, 90 derece dönüp çıkış yönünü kontrol
+et. Ortografik, perspektif, ölçekli ağaç ve üst üste dalları dene. İlk seçim
+gecikmesini, Esc, geri al ve RTP dönüşünü kontrol et.
+
+## 21 Aralık · Studio x64 Release canlı ölçümleri
+
+Katalog, dokuz hazır reçete, orbit, karşılaştırma, kalite, dal üretimi, GLB
+kurtarma, sahne ve scatter RTP malzeme dönüşü geçti. Geçici VEG2b_A grubunda
+zorlanmış proxy ile rüzgâr kapalı ve açıkken 4 örnek / 8 üçgen gözlendi.
+İki ayar grubu geri okunarak doğrulandı. Bu sayaçlar hareketi, renkleri,
+gölgeyi veya açılar arası geçişin görsel kalitesini kanıtlamıyor.
+
+Seed 42 referans atlasında 8 yönde alfa ≥128 kaplamasının mip 0'a göre
+en büyük mutlak farkı 5 px seviyesinde meşe 1,977, çam 1,367, söğüt 1,305
+yüzde puan. bench_vegetation_lod.py ile scatter ortalama siluet IoU değerleri
+sırasıyla 0,91 / 0,84 / 0,83. Sword Fern 0,65 ve Compact Boxwood 0,79
+için yaprak azaltımını ayrı incele.
+
+Canlı sahne testi bağımsız English Oak deneme taslağını otomatik seçimle
+değiştirdi. Kullanıcı kurtarma istemedi. Yeni test koruması dolu taslakta
+duruyor. PlantSelection.h değişikliği için sonraki artımlı Studio derlemesinde
+test_vegetation_branches.py --scene ve --selection ayrı temiz oturumlarda
+denenmeli. Taslak geçmişi testi temiz oturum bekliyor. Kullanıcının deneme
+taslağı izinle yedeklendi. Aynı anlık kopya doğrulanarak varyant RTP ve
+128 örnekli dağıtım testleri geçti. Oturumda geçici dağıtım projesi açık.
+
+Galeri için 17 varsayılan reçete 30 derece önizleme IPC testini geçti.
+Sonraki artımlı derlemede dar ve geniş rayda, %100 ve %150 ölçekte fare ve
+klavye ile Grid/List, tür filtresi, kaydırma, uzun ad, seçim ve iptali dene.
+Katalog kayarken filtreler sabit kalmalı. Önizleme hazırlanırken paneli kapatıp
+yeniden aç. Compare geri almayı, Scene konumunu ve düzenleme uyarısını kontrol et.
+
+## Scatter LOD ve renk aktarımı · shader dağıtıldı, görsel kabul bekliyor
+
+12 masaüstü ve 8 Android SPV doğrulandı. Android paketleme kuralı _pages64
+varyantlarını dışarıda bırakır. 32 dağıtım kopyası doğrulandı. RTX 3060
+üzerinde scatter compute testinin 12 senaryosu ve kart yardımcılarının
+1.440 açılık ayrı GPU denemesi geçti. Sentetik veriyle en büyük ağırlık
+farkı 0,000978 altında kaldı. Gerçek atlas, RTP, rüzgâr ve görsel kabul
+[derleme kontrollerinde](NEXT_BUILD_CHECKS.md). Studio veya Player açılmadı.
+
+LOD1 ve LOD2 aynı kaynak özetini paylaşır. Önbellek sürümü 4, ilk kullanımda
+eski .rtlod yerine yeni kayıt oluşur. Bileşen seyreltme, tepe zarfı ve genişlik
+sınırını hesaplarken aynı indeksi tekrar işlemez. Çıktı sırası, UV dikişleri ve
+üçgen seçimi korunmalıdır. LOD0 ağaç üretimine müdahale edilmedi.
+
+Yerel üreticilerin köşe renkleri 64×64 sRGB albedo atlasına ve UV'ye çevrilir.
+Çiçek organlarının renkleri ayrı şeritlerdedir. Bu işlem yalnızca ortak build
+adaptöründe gerçekleşir. Bağımsız üreticilerin verileri değişmez. Doğrusal renk
+aralığı ve filtreleme nedeniyle yaklaşımın görsel hata ölçümü gerekiyor.
+Uzak profil proxy'sinde src/Viewport/ScatterProxyUV.h, seçili malzemenin
+yükseklik dilimindeki örneklerini kullanır. Eksik dilim aynı malzemeden en
+yakın dolu dilimi alır. Çiçek atlasında organ şeritleri ayrı tutulur. Eksik
+kaynak verisinde mevcut yedek çizim yolu korunur. VulkanViewportBackend.cpp
+yalnızca başlığı ekler ve profil kurulurken bir kez çağırır. Ekran boyutu
+geçişinde proxy son etkin LOD'dan daha ucuz değilse mevcut mesh korunur.
+Bütçe nedeniyle zorunlu geçiş ayrı kalır. Shader arayüzü değişmedi.
+
+View → Impostor preview → Show 4 x 2 atlas aynı bitkinin sekiz yönünü gösterir.
+Tek yön ve atlas aynı kart önbelleğini kullanır. Atlası kapatmak eski açıya
+döner. Python örneği aşağıdadır.
+
+```python
+result = rt.vegetation.build("English Oak", {"seed": 42}, save=False,
+                             preview={"impostor": True, "atlas": True, "yaw": 90})
+sheet = result["impostor"]["atlas"]
+rgba_png = bytes.fromhex(sheet["png_hex"])
+```
+
+IPC vegetation.build aynı preview nesnesini alır. atlas yalnızca boolean,
+impostor=true ve save=false gerektirir. Karşılaştırma, perspektif, sıfır
+dışında pitch ve birim dışı zoom reddedilir. Seçili kart impostor.png_hex
+konumunda kalır. impostor.atlas.png_hex varsayılan olarak 640×320 RGBA PNG verir. Sol üstten
+itibaren satır sırasıyla 0°, 45°, …, 315°. columns, rows, tile_px, yaw_step ve
+center_m atlasın içindedir. impostor.span_m tek kartın fiziksel kenarıdır.
+View → Card mip veya preview.mip (0–5 tamsayı, yalnız impostor=true)
+her yönü ayrı ayrı 160, 80, 40, 20, 10 veya 5 piksele indirir. Fiziksel
+boyut sabittir. Her seviye orijinalden doğrusal ışıkta alfa ağırlığıyla
+hesaplanır. 0,5 kesiminde kapsam hatası en düşük olacak eşik aranır.
+Alfa artışı 2 katla sınırlıdır. Çok küçük kartlarda kapsam kaybı mümkündür.
+Özel LOD modunda proxy sınırı son etkin mesh eşiğine bağlıdır. Auto için
+kutu artık kaynak anahtarından okunur, her sahip için tüm mesh'ler taranmaz.
+Önizleme diske yazmaz. Sahneye ekleme, reçete uygulama ve varyant üretimi
+ayrıca aydınlatmasız bir çalışma zamanı atlası hazırlar. UI, Python ve IPC
+aynı vegetationPrepareScene yolunu kullanır. vegetation.scene_apply ve
+vegetation.scene_get sonuçlarında isteğe bağlı card_material ortak malzeme
+adıdır. RTP bu adı vegetation kaydında, dokuyu ortak malzemelerde saklar.
+Player reçete üretmeden adı yeniden çözer. Kaynak başına sekiz çekimin
+ek hazırlama maliyeti ölçülmedi. Aynı atlas örnekler arasında paylaşılır.
+
+Bağlı scatter kaynakları için Material Preview ve Player raster yolunda
+uzak LOD tek bir quad kullanır. 384×192 atlas, 4×2 hücre, 80×80 içerik ve
+her kenarda 8 piksel boşluk vardır. Yerel +Z yönü 0°, +X yönü 90°.
+Kart kameraya döner. Her 45° aralığın ortasındaki 22,5° boyunca komşu
+yönler yumuşak geçişle karışır. Diğer açılarda tek yön örneklenir.
+Ortak yüzeylerde renkler karışır, farklı siluetlerde kart üzerinde sabit
+bir desen alfa kapsamını kademeli değiştirir. İki ayrı UV kullanılır.
+Ortografik görünüm paralel ışın kullanır. Gölge atlasında kart çiziliyorsa
+ışık görünümü esas alınır. Hareket vektörü önceki görünümden ve aynı
+bitkinin önceki GPU yayından hesaplanır. [GPU rüzgârı](FOLIAGE_HIERARCHICAL_WIND.md)
+kaydı yoksa kart sabit kalır. CPU sinüs yedeği rasterda devre dışıdır.
+Solid/Matcap albedo ve alfa örneklemez.
+Bağımsız sahne nesnesi ve RT geometri yolu değişmedi. Kütüphane GLB'leri,
+eski veya eksik kart malzemeleri profil proxy'sine döner. Eski düzenlenebilir
+bitkiye reçetesini yeniden uygulamak atlas üretir.
+
+Antigravity Parti 7 ve 8 tamamlandı. [Parti 8](VEG_LOD_MEASUREMENTS_BATCH.md)
+upstream geometrik siluet girdileri sağlar. Yerel alfa maskeli önizleme IoU
+ile karşılaştırırken aynı projeksiyon, kadraj, örnekleme ve eşik kullanılmalı.
+
+## Reçete yedekleme ve kurtarma · kaynakta, canlı kabul bekliyor
+
+Studio menüsünden Vegetation Studio açıldığında arka plan taraması başlar.
+Saved plants içinde Repair missing files yeniden tarar. Cancel scan tamamlanmış
+onarımı korur. Backup location kullanıcıya özel SDL tercih dizinindeki
+VegetationBackups yolunu gösterir. Her asset kökü ayrı bir alt dizin kullanır.
+İlk tarama eski, geçerli üretilmiş reçeteleri ve plant-*.json önayarlarını
+yedekler. Yeni kayıtlar hemen yedeklenir. Açıkça üzerine kaydedilen farklı
+reçetenin bir önceki hali .previous uzantısıyla saklanır.
+
+Generated içindeki eksik GLB, JPG, .asset.json ve .recipe.json yeniden oluşturulur.
+Bu davranış elle silinen dosyaları da kapsar. Mevcut dosya otomatik değiştirilmez.
+Hatalı veya çelişen JSON, üretici sürümü farkı ve yeniden üretim sırasında farklı
+GLB saptanırsa errors alanını inceleyin. Sağlam görünen tüm GLB'ler tarama sırasında
+bayt bayt denetlenmez. Bu mekanizma harici modelleri, tüm assets kökünü veya
+disk kaybını kapsamaz. Kök taşınırsa eski yedek dizini otomatik seçilmez.
+
+IPC `vegetation.repair` ve Python `rt.vegetation.repair(asset="Daisy_42", dry_run=True)`
+aynı servisi çağırır. asset uzantısız dosya adıdır. Boş bırakılırsa tüm Generated
+ve önayarlar taranır. dry_run eksikleri pending ile bildirir. Normal işlem
+repaired, backed_up, writes, errors, cancelled ve backup_directory döndürür.
+Tek öğe hatası diğer onarımları durdurmaz. Script ile draft açmak tarama başlatmaz.
+vegetation.build kayıt yanıtı asset_path ve backup_path içerir. Kaydedilmiş
+projelerin ve Player'ın bu klasöre bağımlılığı yoktur.
+
+Antigravity Parti 5 ve 6 pilotları panoda. Parite öncesi katalog açılmayacak.
+LOD ölçümü scripts/test/bench_vegetation_lod.py ile seed 42 ve sekiz yön kullanır.
+Alfa maskeleri fiziksel ölçek ve bitki kökü korunarak hizalanır. En kötü yön,
+ortalama ve yön başına IoU raporlanır. Bu ölçüm tarif kalite seviyelerini
+karşılaştırır. GPU scatter seviyelerinin doğrudan ölçümü ayrı yapılmalıdır.
+Çalışma zamanı geçişi, çok yönlü hata ölçümü ve GPU maliyeti henüz doğrulanmadı.
+
+## Parti 1–4 ve Edit · kaynakta hazır, x64 Release ve canlı kabul bekliyor
+
+21 Aralık · Antigravity'nin 3 çim, 4 çalı, 4 çiçek ve 3 eğrelti önayarı
+PlantCatalog.cpp üzerinden ortak servise bağlandı. Mevcut 3 ağacın profilleri
+değişmedi. Yeni ağaç adayları seed 1/7/42 paritesi gelene kadar kapalı.
+Parti 5 Antigravity'de. Python ve IPC aynı vegetation.species, parameters,
+build, draft, preset ve scene yollarını kullanır. species yanıtında growth_forms
+ve generators ada göre okunur. Eski generator alanı referans ağaç sürümüdür.
+Örnek Python çağrısı `vegetation.build("Daisy", {"seed": 42, "petalColor": "#cc4455"}, save=False)`.
+IPC karşılığı `vegetation.build` için
+`{"species":"Daisy","parameters":{"seed":42,"petalColor":"#cc4455"},"save":false}`.
+
+Referans dışı bitkilerde reference yüksek, scatter düşük detaydır. game,
+dal düzenleme ve ağaç varyantları desteklenmez. Bilinmeyen alan veya yanlış tip
+alan adıyla reddedilir. Sayılar sınıra çekilir, tam sayılar yuvarlanır. Renkler
+sRGB #rrggbb, üretici köşe renkleri doğrusaldır. GLB, sahne ve önizleme yerel
+bitkilerde aynı renk atlasını kullanır. Player gömülü mesh kullanır.
+Kütüphane dosyaları mevcut yerel trees dizininde, alt kategori tür bazındadır.
+
+Edit görünümü iki ucu ve en çok sapan ara noktaları seçer (en çok 9).
+Show all control points tüm kaynak indekslerini açar. Seçim önizleme öncesi
+hesaplanır. Eğri ve kayıt biçimi değişmedi. Kontroller NEXT_BUILD_CHECKS.md.
+stats.mesh_bytes yalnız dolu vertex ve indeks dizilerinin bayt toplamıdır.
+GPU belleği, ayrılmış kapasite, doku ve topoloji dahil değildir. Sonraki ölçüm
+aynı seed ile siluet, süre ve bellek karşılaştırması. Otomatik çalışma zamanı
+LOD geçişi ve impostor dağıtımı bu değişiklikle gelmedi.
+
+## Önceki devir · VEG7b kabul edildi, öncelik akıllı katalog ve Edit
+
+Son kullanıcı yönlendirmesiyle ilk iş Antigravity teslimlerini panele bağlamak.
+§4 Parti 1–4 ve Parti 5 iş bölümünü oku. GrassTuft, ShrubGenerator, FlowerGenerator,
+FernGenerator bağımsız kaynaklarını ve ağaç adaylarını denetle. Tür yeteneklerine
+göre panel ve araçları göster. Referans adaylarını parite geçmeden açma.
+Aynı çalışma planında aşağıdaki Edit iyileştirmesini koru.
+
+Kullanıcı canlı denemeleri ve RTP kayıt/aç turunu sorunsuz tamamladı. Tek geri
+bildirim, Edit modunda seçili çizilmiş dalda çok fazla kontrol noktası görünmesi.
+PlantBranchStroke.h içinde çizim örnekleri ve Edit döngüsünü incele. Uçları ve
+önemli kıvrımları koru. İlk açılışta sık noktaları grupla, gerekince ayrıntıya
+erişim sağla. Seçmek veya yakınlaştırmak kayıtlı eğriyi değiştirmemeli.
+Sürükleme, iptal, geri al, kayıt/aç, dar panel ve farklı ölçekleri doğrula.
+Sonra yol haritasındaki mesh optimizasyonu, LOD ve impostor çalışmalarına dön.
+Her aşamada [TreeGen katkı takibini](VEG_TREEGEN_CONTRIBUTIONS.md) güncelle.
+
+## VEG7b · 21 Aralık 2026 11.51 x64 Release · canlı IPC geçti
+
+Boş Studio sahnesinde test_vegetation_branches.py geometri ve taslak kontrolleri,
+kısmi kesim, opaklık önizleme farkı, geri al/yinele ve seçim geçti. İlk denemede
+varsayılan parent=t kayıtta atlandığından test düzeltildi. Üç test işlemi geri
+alındı, sahne testi bu redo geçmişi kabul edilerek tekrarlandı.
+
+Ek olarak scene_apply ile aynı meşe üzerinde revizyon 3–6 kontrol edildi.
+Height 10.75 → 13.5, Lean 0.10 → 0.35, branches 12 → 2 → 12. t/b10 kesimi
+bekledi, manual2 geçici olarak gövdeye geçti. Yeni manual3 t/b1 üzerine eklendi.
+12 dalda manual2 tekrar t/b10 üzerinde, manual3 t/b1 üzerinde kaldı.
+Her adımda Scots Pine 7.25 m ve English Oak arasında select.object ile geçildi,
+önceki kayıtlar doğrulandı. Ayrı konumda da seçim geçti. Kullanıcı ayrıca canlı testleri ve
+proje kayıt/aç turunu doğruladı.
+
+11.30 sürümünde Draw kullanıcı kabulü aldı. Azalan branches ile t/b10 budaması
+geçersiz olunca tüm düzenlemelerin reddedilmesi ve leafOpacity 0.1 ile aynı
+önizlemenin dönmesi açık Studio'da yazmasız IPC ile tekrarlandı.
+
+Yeni kodda Scene seçimi, düzenleme sürmediğinde ağacın kendi reçetesini yükler.
+Done ile araçtan çıkıp sahnede seç veya Outliner kullan. Manuel taslak uyarısı
+varsa önce uygula veya iptal et, sonra Edit selected kullan. Edit ile çizilen
+dalın hattını seçip düğümlerini taşı. Üretilen veya kısaltılmış dalı sürükleyerek
+bük. Prune ile dalı kesen bir çizgi çiz veya kesim yerine tıkla. İlk kesişim
+kullanılır. Remove whole branch tüm dalı kaldırır. Regrow kesimi geri alır.
+
+Python rt.vegetation.draft ve IPC vegetation.draft için set, branchEdits içinde
+{"axis":"t/b10","prune":true,"at":0.55} kabul eder. Kesim at değeri 0.02–0.999
+arasında, kısaltılmamış eksen üzerindedir. at yoksa tüm dal gider. axes yanıtında
+end görünür son oranı, segments tam eksenin örnek aralığı sayısını verir.
+inactive_edits eksik üretim yuvalarındaki pasif işlemleri, reattached_strokes
+geçici olarak mevcut en yakın üst eksene takılan çizim kimliklerini bildirir.
+Reçetedeki parent korunur. Aynı yuva geri dönerse önceki işlem de döner.
+Seed değişince aynı kimlik farklı mekânsal konuma gelebilir. Bozuk yollar,
+döngüler ve eksik manuel ana dallar reddedilir. Dal günlüğü nesneye aittir.
+Taslak geri alma geçmişi ağaçlar arası taşınmaz.
+
+Tree leaves araç içinden ortak ayarlara erişir. Yaprak saydamlığı alfada
+deterministik piksel eleme ile yaklaşık uygulanır. Referansla görsel eşleşme
+manuel olarak doğrulanacak.
+
+## VEG6b ve VEG7 · Canlı kabul, 21 Aralık 2026, 11.30 Studio x64 Release
+
+- Harici IPC üzerinden test_vegetation_branches.py üç türde geçti. Boş oturumda
+  check_scene de geçti. Geçici adlar ve temizlik için sarmalayıcı kullanıldı.
+  Referans eğri noktası, 300% kalınlık sınırı, Fan out 2 → 6, Shape, Prune,
+  alt dal takibi, spline güncelleme ve Undo/Redo doğrulandı.
+- Vulkan Solid gerçek sahnede geçici English Oak, seed 7, Scatter. Altı karede
+  taban → dal ailesi → bükme → budama → geri büyütme → boy ve eğim değişimi
+  sırasıyla 5642, 7569, 7569, 5642, 7569, 7323 üçgen. Her geçiş görüntüyü
+  değiştirdi. Görüntüler bellekte incelendi. Geçici nesneler kaldırıldı.
+- Kullanıcının Library seçimiyle ayrı English Oak oluştu. Yarıçap 0.39 → 0.521 m,
+  lean 0 → -0.533 ve beş Draw kaydı aynı sahne nesnesine ulaştı. Dördüncü dal
+  üçüncüye 0.737 oranında bağlandı. Eksenler arası bağlantı hatası 0.00000 mm.
+  Üçüncü dal budanınca dördüncü de kayboldu. Sahne revizyonu 16 iken altı kesim
+  ve üç büküm dahil tüm taslak değerleri eşleşti. Kullanıcı ağacına yazılmadı.
+- Pencere otomasyonu açılamadı. Kullanıcı girdileri IPC ve viewport ile gözlendi.
+  Basılı tutma önizlemesi, Edit noktaları, taban taşıma, farklı UI ölçekleri ve
+  yeni düzenlemelerle RTP yeniden açma hâlâ ayrı kabul gerektiriyor.
+
+## VEG7 · Dal şekillendirme ve budama (21 Aralık 2026)
+
+Ana sahnede Draw sürüklemeyle dal ekler. Edit çizilmiş dalın noktalarını düzenler.
+Altın tabanı gövdeye, doğal dala veya reçetede daha önce gelen çizilmiş bir dala
+sürükleyerek alt dallarıyla taşı. Insert before ve Remove point nokta sayısını
+değiştirir. Fan out seçili çizilmiş dalın iki kopyasını, çizilmiş alt dallarını ve
+onların düzenlemelerini ana dal ekseni etrafında ±120 derece döndürerek ekler.
+Üretilen yan sürgünlerin yeni kimliğe göre kendi rastgelelik akışları vardır.
+
+Shape ile doğal dal veya çatala tutunup sürükle. Taban sabit kalır, alt dallar
+bağlantıdaki yer değiştirmeyi izler. Prune tutarken etkilenen eksenleri gösterir,
+aynı yerde bırakınca tüm alt ağacı gizler. Regrow ilgili kesimi, Unbend tek
+bükümü kaldırır. Reset branch edits ikisini de temizler, çizim kayıtlarını korur.
+Budanmış çizimler de 24 dal sınırına dahildir. Referansın withoutBranch işleminden
+farklı olarak Prune reçeteyi korur. Edit içindeki Remove branch kalıcı kayıt
+kaldırma işlemidir ve çocukları olan bir dal için reddedilir. Ara kesit budama,
+çizim sırasında derinlik tekerleği, topraktan gövde ve örtülme testi henüz yok.
+
+Python rt.vegetation.draft ve IPC vegetation.draft aynı sözleşmeyi kullanır.
+axes yanıtı id, parent, attach, radius ve yerel points verir. set ile tüm
+parametrelerin yanında parameters.branchEdits dizisini gönder. Örnek kayıtlar
+{"axis":"t/b0","at":0.6,"delta":[0,0.4,0]} ve {"axis":"t/b0/f0","prune":true}.
+at aralığı 0.05–1, delta yerel metre cinsindedir. Aynı dalın bükümleri toplanır.
+En çok 256 işlem kabul edilir. Gerçek kimliği axes üzerinden al. Geçersiz dal yolu
+reddedilir. Geçici eksiklik için VEG7b bölümüne bak. Kayıt silinince o düzenleme geri alınır. fan_out isteği revision ve
+çizilmiş dalın sayısal id değerini alır. Taslak sonrası sahneye scene_apply ile
+uygula. UI canlı güncellemeyi kendi başına sıraya alır.
+
+Kaynak incelemesi için upstream branch-sketch.js, branch-growth.js, grow.js ve
+index.html çizim araçlarına bak. Referansın dal zinciri, çevrim reddi ve eğri
+örneği Node ile sınandı. Yerel eşdeğerlik testleri yeni x64 Release bekliyor.
+Önceki VEG6b notlarında sabit taban ve doğal dal bükme eksikleri artık tarihsel.
+
+## VEG6 · Ana sahne ve spline dalları (21 Aralık 2026)
+
+Varsayılan Scene çalışmasında Grid veya List seçimi Position noktasında yeni bir
+ağaç üretir, ana sahneye ekler ve seçer. Konum ağaçlar arasında otomatik değişmez.
+Taslak geçmişi varsa Add new tree onayı gerekir. Biten üretim normal scene_apply
+yolunu ve Scene Undo geçmişini kullanır. Compare eski Mesh görünümüdür.
+IPC workspace adları scene ve mesh olarak korunur. Yeni bir viewport açılmayacak.
+
+VEG6b · Edit selected sonrasında alttaki Draw, Edit, Undo, Redo ve Done
+çubuğu kullanılır. Hazır spline oluşturulmaz. Gövde, dal veya çatal üzerinde
+tutunma işaretini gör, sol tuşu basılı tutarak çiz, bırakarak uygula. Esc iptal
+eder. Edit seçiliyken beyaz noktaları sürükle veya seçilen nokta için XYZ gir.
+Taban ana dala sabitlenir. Alt dalları silmeden ana dal silinemez. Seçim
+izdüşüm ve derinlik tahmini kullanır. Yaprak ve nesne örtülmesi testi yok.
+Alt çubuk Undo/Redo taslak geçmişidir. Sahne Undo sonrası Edit selected ile yenile.
+
+Live scene updates varsayılan açık. UI sürgüsü duraklayınca (180 ms) veya
+bırakılınca (45 ms) mevcut ağacı arka planda üretir. Sonuç kaynağı, proje ve
+revizyonu eşleşirse ana iş parçacığında uygular. Script taslağı otomatik yazmaz.
+Yeni kaynak kod kullanıcı x64 Release derlemesi ve görsel kabul bekliyor.
+Önceki derlemede geçici Weeping Willow dalı 242960 → 243684 üçgen, aynı dal
+uzatılınca yerel max X 8.578 → 15.578 m. Deneme nesneleri kaldırıldı.
+
+IPC ve Python vegetation.draft action=axes ve revision ile düzenlenen taslağın
+yerel eksenlerini alır. Her eksende id, radius (metre) ve points var. set
+parametrelerindeki branchSplines kayıtları parent (varsayılan t), smooth
+(varsayılan false) ve isteğe bağlı brush taşır. Dal kimliği t/manual<ID>.
+Önce ebeveyn gelmeli. Eksik ana dal hata verir. set için isteğe bağlı gesture
+aynı sürükleme içindeki değişiklikleri tek geri alma adımında gruplar.
+
+Draw örnek fırçası {"width":1,"taper":0.06,"shoots":6,"reach":1,"foliage":1,"variation":0}.
+Altı alan zorunlu. Aralıklar vegetation.parameters branch_splines.brush içinde.
+Fırçalı çizimde radius ek üst sınırdır. Gerçek taban yarıçapı bağlantıdaki
+kesitin %59'unu aşamaz. Uzunluğa göre eş aralıklı örnekleme, yan dallar
+ve ince sürgünler çalışır. Referansın son kat küçük çatalları, çizim sırasında
+derinlik tekerleği, topraktan çizim ve yerleşik dalları bükme henüz yok.
+Mevcut açık spline nesnesinden 25 örnek alan eski API uyumluluk için korunur.
+
+```python
+plant = rt.vegetation.scene_get()
+draft = rt.vegetation.draft(dict(action="open"))
+draft = rt.vegetation.draft(dict(action="set", revision=draft["revision"],
+                                 species=plant["species"], parameters=plant["parameters"]))
+draft = rt.vegetation.draft(dict(action="branch", revision=draft["revision"],
+                                 spline="BranchGuide", attach=0.45, radius=0.06))
+edit = {k: plant[k] for k in ("object", "source_id", "revision", "species")}
+changed = rt.vegetation.scene_apply(dict(**edit, parameters=draft["parameters"]))
+```
+
+IPC vegetation.draft aynı istekleri alır. branch eyleminde id verilirse var olan
+dal yeniden örneklenir. Silmek için set ile tam parametrelerde ilgili kaydı çıkar.
+vegetation.parameters içindeki branch_splines sınırları listeler. En çok 24 dal,
+her birinde id 1–1000000, attach 0.02–0.98, radius 0.002–1 ve points 2–32 adet
+metre cinsinden XYZ ofseti. İlk nokta sıfırdır. Geçersiz kılavuz spline, hatalı
+dizi branchSplines alanında hata verir. Taslak revision ve sahne revision ayrıdır.
+
+## VEG5b · 21 Aralık 00.01.09 Release canlı sonuçları
+
+Harici IPC orbit, A/B, quality ve presets --bundled geçti. Üç türde dokuz kalite
+sayısı önceki ölçümlerle aynı. Dokuz hazır reçetenin perspektif önizlemeleri incelendi,
+adjusted boş. 24 yön görüntüsünde 160 × 160 RGBA, boş olmayan alfa, çerçeve payı,
+sekiz farklı görüntü ve her türde sabit dünya genişliği doğrulandı.
+Kullanılan taslağı değiştiren testler çalıştırılmadı. Pencere erişimi hatası nedeniyle
+panel görüntüsü doğrulanmadı. Bu ölçümler VEG6 öncesidir.
+
 ## VEG5b devamı · Ortak derleme öncesi
 
 Kaynak ve MSVC /Zs denetimleri geçti. Studio açılmadı. Canlı kabul ve performans
@@ -14,7 +417,7 @@ Kaynak ve MSVC /Zs denetimleri geçti. Studio açılmadı. Canlı kabul ve perfo
 - Frame in scene uygulanmış bitkiyi seçer ve mevcut sahne kamerasıyla kadraja alır.
   Sırasıyla vegetation.scene_get, select.object (nesne seçimi), camera.frame_selected
   (lock_pivot=false) ve vegetation.draft(action=scene) servislerini kullanır.
-  Düzenleme sırasında sahneye geçici geometri eklenmez. Ayrı GPU taslak görünümü açık.
+  Düzenleme sırasında sahneye geçici geometri eklenmez. VEG6 ile ana sahne tercih edildi.
   Boştaki önizleme verisi Apply ve Add için taşınır. Tam reçete değiştiyse yeniden üretilir.
 - vegetation.build ve rt.vegetation.build için save=false ve preview nesnesinde
   yaw [-360,360], pitch [-90,90], zoom [0.5,3], perspective boolean kabul edilir.
@@ -53,8 +456,9 @@ görüntü üretilmez. Merkez dock bulunamadığında Focus view ile geçici bü
 görünüm açılır. Esc düzenlemeye döner.
 
 Katalogdaki Grid ve List aynı taslağı değiştirir. Arama tür adına göre çalışır.
-Kartlar model üretmez. vegetation.species içindeki growth_forms sözlüğüyle
-tür adının yanında büyüme biçimi ve basit bir 2B simge gösterir. Quick edit
+Görünür kartlar sırayla ortak vegetation.build önizlemesini çağırır.
+Yalnızca 128 px doku saklanır. Yükleme sırasında veya hata halinde
+growth_forms simgesi kalır. Liste görünümü yeni iş başlatmaz. Quick edit
 kalite, seed, yükseklik, taç genişliği ve yaprak yoğunluğunu aynı taslağa yazar.
 Sürüklerken tek bir üretim işi çalışır. Bekleyen değişiklikler son reçetede
 birleşir. Ara karelerde Pin A ve kesin sayaçlar kapalıdır. Editör RGB görüntüsü

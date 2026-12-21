@@ -1,7 +1,9 @@
 # RayTrophi — Native Vegetation Studio
 ## Uzun vadeli mimari, entegrasyon sözleşmesi ve uygulama yol haritası
 
-> **Durum** · VEG4 ortak ağaç profilleri, ana sekme ve üç mesh kalitesi [derleme ve kabul](NEXT_BUILD_CHECKS.md) bekliyor. English Oak, Scots Pine ve Weeping Willow açık. [Ölçümler ve içerik iş bölümü](VEG_HANDOFF.md).
+> **Durum** · x64 Release üzerinde 3 referans ağaç ve 14 yerel tür, varyant RTP ve 128 örnekli dağıtım doğrulandı. Katalog galerisi ve taslak koruması artımlı derleme bekliyor. Uzak kart geçişi ve rüzgâr için görsel kabul açık. [TreeGen katkı takibi](VEG_TREEGEN_CONTRIBUTIONS.md) ve [devir notları](VEG_HANDOFF.md).
+
+**VEG5 görünüm hedefi** · Antigravity ile çiçeklerin taç yaprağı, merkezi ve sapını, çimlerin dip ve uç tonlarını ayrı değerlendirin. Mevsime bağlı ton değişimi, yaprak dokusu ve form çeşitliliğini yakında ve scatter uzaklığında karşılaştırın. Tek renkli geçici görünümler bu fazda nihai kabul sayılmamalı.
 
 20 Aralık 2026 | Çekirdek, UI ve dağıtım Codex sorumluluğunda | [Antigravity içerik görevleri](VEG_ANTIGRAVITY_PROMPTS.md)
 
@@ -149,6 +151,14 @@ Raster preview mevcut renderer üzerinden; ikinci viewport renderer yok. Preview
 Mevcut Terrain named fields için gerçek field registry'yi denetle. Nem, sıcaklık, eğim, yükseklik, su mesafesi, kar gibi alanları ancak gerçekten varsa tüket; yoksa yeni alan önerisini ayrı fazda mevcut graph'a ekle. Recipe'deki ekolojik toleranslar isteğe bağlı metadata olsun. Biome graph mevcut kurallarla yoğunluk ve tür seçimini belirler. Aynı seed ve tile koordinatıyla stabil dağılım; tile sınırında dikiş, tekrar üretim ve paint override testleri. Asset revizyonu değişimi gereksiz biome dağılım rebuild'i tetiklememeli; bounds değişimi mevcut culling güncellemesini tetiklemeli.
 
 ## 9. Studio UX
+
+**21 Aralık 2026 kararı** · Ana çalışma alanı mevcut sahnedir. Tür seçimi
+doğrudan sahneye ekler. Compare yalnız isteğe bağlı inceleme ve A/B içindir.
+Yeni viewport oluşturulmaz. Mevcut açık spline nesneleri gövdeye dal ekleme
+ve güncelleme girdisidir. İleride yüzeyden çizim ve dal bağlantıları aynı
+reçete ve geri alma mekanizmasını kullanacak. Bu karar eski önizleme akışının
+önüne geçer. Güncel uygulama sınırları VEG_HANDOFF.md içinde.
+
 Mevcut dockable workspace, seçim, gizmo, inspector, undo ve asset browser kullanılır. Kullanıcı türü seçer, parametreleri önizler, sahneye ekler ve hiyerarşiden yeniden düzenler. Seçili ağaç doğrudan scatter veya biome kaynağı olabilir. Kütüphaneye kaydetme ve dışa aktarma ayrı eylemlerdir. Alt panel büyüme, LOD, malzeme, rüzgâr ve varyant araçlarını toplar. Sculpt, paint ve material çalışma alanlarına geçerken seçim korunur.
 
 ### 9a. TreeGen Studio v2.20.0 ile iş akışı karşılaştırması ve VEG2

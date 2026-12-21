@@ -1,0 +1,365 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "three": "0.187.0",
+  "profiles": [
+    "full",
+    "game",
+    "mobile"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "silhouetteGridRes": 32,
+  "species": [
+    {
+      "species": "English Oak",
+      "slug": "english_oak",
+      "group": "core",
+      "seed1": {
+        "heightM": 9.9177,
+        "lod0Triangles": 215772,
+        "fullLod1": {
+          "factor": 0.2095,
+          "triangles": 52578,
+          "iouXY": 0.9801
+        },
+        "fullLod2": {
+          "factor": 0.0439,
+          "triangles": 24570,
+          "iouXY": 0.9447
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 38934,
+          "iouXY": 0.9719
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 11456,
+          "iouXY": 0.9273
+        }
+      }
+    },
+    {
+      "species": "Scots Pine",
+      "slug": "scots_pine",
+      "group": "core",
+      "seed1": {
+        "heightM": 16.0844,
+        "lod0Triangles": 144976,
+        "fullLod1": {
+          "factor": 0.2189,
+          "triangles": 35944,
+          "iouXY": 0.9468
+        },
+        "fullLod2": {
+          "factor": 0.0479,
+          "triangles": 17550,
+          "iouXY": 0.8966
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 26260,
+          "iouXY": 0.9257
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 7264,
+          "iouXY": 0.8816
+        }
+      }
+    },
+    {
+      "species": "Weeping Willow",
+      "slug": "weeping_willow",
+      "group": "core",
+      "seed1": {
+        "heightM": 11.9664,
+        "lod0Triangles": 178860,
+        "fullLod1": {
+          "factor": 0.2139,
+          "triangles": 51364,
+          "iouXY": 0.9674
+        },
+        "fullLod2": {
+          "factor": 0.0458,
+          "triangles": 20996,
+          "iouXY": 0.9286
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 36040,
+          "iouXY": 0.9499
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 8540,
+          "iouXY": 0.8854
+        }
+      }
+    },
+    {
+      "species": "Aleppo Pine",
+      "slug": "aleppo_pine",
+      "group": "pilot",
+      "seed1": {
+        "heightM": 17.0526,
+        "lod0Triangles": 158056,
+        "fullLod1": {
+          "factor": 0.2168,
+          "triangles": 38570,
+          "iouXY": 0.9392
+        },
+        "fullLod2": {
+          "factor": 0.047,
+          "triangles": 16300,
+          "iouXY": 0.8275
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 27026,
+          "iouXY": 0.902
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 9006,
+          "iouXY": 0.8394
+        }
+      }
+    },
+    {
+      "species": "Gray Pine",
+      "slug": "gray_pine",
+      "group": "pilot",
+      "seed1": {
+        "heightM": 16.1298,
+        "lod0Triangles": 76476,
+        "fullLod1": {
+          "factor": 0.2349,
+          "triangles": 19598,
+          "iouXY": 0.9368
+        },
+        "fullLod2": {
+          "factor": 0.0552,
+          "triangles": 9350,
+          "iouXY": 0.8992
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 13536,
+          "iouXY": 0.9205
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 3718,
+          "iouXY": 0.856
+        }
+      }
+    },
+    {
+      "species": "Carob",
+      "slug": "carob",
+      "group": "pilot",
+      "seed1": {
+        "heightM": 7.6007,
+        "lod0Triangles": 117384,
+        "fullLod1": {
+          "factor": 0.224,
+          "triangles": 29418,
+          "iouXY": 0.9535
+        },
+        "fullLod2": {
+          "factor": 0.0502,
+          "triangles": 13566,
+          "iouXY": 0.9267
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 20702,
+          "iouXY": 0.9472
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 6104,
+          "iouXY": 0.8859
+        }
+      }
+    },
+    {
+      "species": "Chinese Pistache",
+      "slug": "chinese_pistache",
+      "group": "pilot",
+      "seed1": {
+        "heightM": 11.1282,
+        "lod0Triangles": 108752,
+        "fullLod1": {
+          "factor": 0.2259,
+          "triangles": 27382,
+          "iouXY": 0.9497
+        },
+        "fullLod2": {
+          "factor": 0.051,
+          "triangles": 12828,
+          "iouXY": 0.9056
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 19288,
+          "iouXY": 0.9361
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 5554,
+          "iouXY": 0.8852
+        }
+      }
+    },
+    {
+      "species": "American Basswood",
+      "slug": "american_basswood",
+      "group": "pilot",
+      "seed1": {
+        "heightM": 22.9989,
+        "lod0Triangles": 123568,
+        "fullLod1": {
+          "factor": 0.2228,
+          "triangles": 31016,
+          "iouXY": 0.9648
+        },
+        "fullLod2": {
+          "factor": 0.0496,
+          "triangles": 14638,
+          "iouXY": 0.9251
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 22060,
+          "iouXY": 0.9476
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 6298,
+          "iouXY": 0.9072
+        }
+      }
+    },
+    {
+      "species": "Japanese Beech",
+      "slug": "japanese_beech",
+      "group": "pilot",
+      "seed1": {
+        "heightM": 20.7739,
+        "lod0Triangles": 137624,
+        "fullLod1": {
+          "factor": 0.2202,
+          "triangles": 34374,
+          "iouXY": 0.9564
+        },
+        "fullLod2": {
+          "factor": 0.0485,
+          "triangles": 16064,
+          "iouXY": 0.9195
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 24544,
+          "iouXY": 0.9433
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 7144,
+          "iouXY": 0.9064
+        }
+      }
+    },
+    {
+      "species": "Chestnut Oak",
+      "slug": "chestnut_oak",
+      "group": "pilot",
+      "seed1": {
+        "heightM": 22.798,
+        "lod0Triangles": 115780,
+        "fullLod1": {
+          "factor": 0.2244,
+          "triangles": 29040,
+          "iouXY": 0.9611
+        },
+        "fullLod2": {
+          "factor": 0.0504,
+          "triangles": 13430,
+          "iouXY": 0.9236
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 20438,
+          "iouXY": 0.9451
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 6000,
+          "iouXY": 0.9094
+        }
+      }
+    },
+    {
+      "species": "Southern Live Oak",
+      "slug": "southern_live_oak",
+      "group": "pilot",
+      "seed1": {
+        "heightM": 13.9329,
+        "lod0Triangles": 126628,
+        "fullLod1": {
+          "factor": 0.2222,
+          "triangles": 31684,
+          "iouXY": 0.9738
+        },
+        "fullLod2": {
+          "factor": 0.0494,
+          "triangles": 14712,
+          "iouXY": 0.9497
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 22446,
+          "iouXY": 0.961
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 6558,
+          "iouXY": 0.9143
+        }
+      }
+    },
+    {
+      "species": "Queen Palm",
+      "slug": "queen_palm",
+      "group": "pilot",
+      "seed1": {
+        "heightM": 11.4907,
+        "lod0Triangles": 27900,
+        "fullLod1": {
+          "factor": 0.2624,
+          "triangles": 10628,
+          "iouXY": 1
+        },
+        "fullLod2": {
+          "factor": 0.0689,
+          "triangles": 6564,
+          "iouXY": 0.9395
+        },
+        "gameLod0": {
+          "factor": 0.12,
+          "triangles": 8176,
+          "iouXY": 0.9742
+        },
+        "mobileLod0": {
+          "factor": 0.028,
+          "triangles": 4408,
+          "iouXY": 0.8763
+        }
+      }
+    }
+  ]
+}

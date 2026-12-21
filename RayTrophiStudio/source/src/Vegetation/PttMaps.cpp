@@ -221,7 +221,10 @@ struct PineTile {
 
     void grow(const Recipe& p, int tile) {
         const auto profile = leafProfile(p);
-        const auto& pine = treeProfile(p.species).pine;
+        auto pine = treeProfile(p.species).pine;
+        pine.pairs = int(p.leafPairs.value_or(pine.pairs));
+        pine.tuft = int(p.needleBundle.value_or(pine.tuft));
+        pine.rise = p.needleRise.value_or(pine.rise);
         length = pine.length;
         const double needle = pine.needle;
         span = length * profile.width * pine.aspect;
@@ -580,6 +583,19 @@ bool paintMaterial(const Recipe& p, Slot slot, Material& out, const std::atomic<
     }
     for (size_t i = 0; i < texels; ++i) out.orm.rgba[i * 4u + 3u] = toUint8Clamped(255.0 * sat(canvas.height[i]));
     const Color underside = colorFromHex(p.underside);
+    // Bake stable alpha coverage for both the editor and exported cutout
+    // materials. Keep the reference cutoff and the opaque atlas unchanged.
+    if (p.leafOpacity < 1.0) {
+        for (size_t i = 0; i < texels; ++i) {
+            uint32_t bits = static_cast<uint32_t>(i) + 1u;
+            bits = (bits ^ (bits >> 16)) * 0x7feb352du;
+            bits = (bits ^ (bits >> 15)) * 0x846ca68bu;
+            bits ^= bits >> 16;
+            if (double(bits) / 4294967296.0 >= p.leafOpacity) {
+                out.albedo.rgba[4 * i + 3] = 0;
+            }
+        }
+    }
     out.alphaCutoff = 0.43f;
     out.translucent = static_cast<float>(p.transmission);
     out.undersideMix = static_cast<float>(p.undersideMix);

@@ -1,0 +1,136 @@
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_ARB_gpu_shader_int64 : require
+#extension GL_GOOGLE_include_directive : enable
+
+// Water V4 W3a: displaces the ray-traced surface grid of one body.
+//
+// ★ This is water_clipmap.vert for the path tracer: same mesh (clipmap rings,
+// plus a flat skirt to the horizon), same resolvability fades, same fold
+// limit. If the raster vertex shader changes its displacement, change this
+// too, or Rendered and the viewport show different seas.
+//
+// Output: a vec3 position per vertex (the BLAS vertex buffer, refit right
+// after this dispatch in the same command buffer) and the vertex's
+// UNDISPLACED world XZ, which closest-hit interpolates to look up the FFT
+// normal and foam at the right texel (the displaced point is the wrong one).
+
+layout(local_size_x = 64) in;
+
+layout(set = 0, binding = 0) uniform sampler2DArray uAnimatedWaves;
+
+layout(buffer_reference, scalar) readonly buffer RestVertices { vec4 v[]; };
+layout(buffer_reference, scalar) writeonly buffer Positions { vec3 p[]; };
+layout(buffer_reference, scalar) writeonly buffer RestXZ { vec2 xz[]; };
+
+layout(push_constant, scalar) uniform DisplacePush {
+    uint64_t restVertices;
+    uint64_t positions;
+    uint64_t restXZ;
+    uint64_t pad0;
+    vec4 originElevation; // xy = snapped origin XZ, z = elevation, w = dominant wavelength (m)
+    vec4 boundsXZ;        // minX, minZ, maxX, maxZ (finite lake)
+    uvec4 params;         // x = vertex count, y = first wave layer, z = flags
+    vec4 shoreRegion;     // W4a: shore field originX, originZ, 1/sizeX, 1/sizeZ (0 = none)
+    vec4 shoreWave;       // W4a surf: Hb (m), T (s), run-up R (m), water time / T
+} pc;
+
+// W4a baked shore field: depth-limited waves (water_clipmap.vert does the same).
+layout(set = 0, binding = 1) uniform sampler2D uShoreField;
+#include "water_shore_field.glsl"
+
+const uint FLAG_FINITE_LAKE = 1u;
+const uint FLAG_HAS_WAVES = 2u;
+// WaterRtSurface.h kWaterRtSkirtRing: never displaced.
+const float SKIRT_RING = 255.0;
+// water_clipmap.vert WATER_CLIPMAP_RING0_SPACING (buildClipmapMesh(9, 32, 6.0)).
+const float WATER_CLIPMAP_RING0_SPACING = 0.375;
+
+float waterResolvableWeight(float bandWavelength, float s) {
+    return 1.0 - smoothstep(bandWavelength * 0.125, bandWavelength * 0.5, s);
+}
+
+vec3 waterFadedDisplacement(vec2 xz, float lb, float f0, float f1, float f2, float f3) {
+    return textureLod(uAnimatedWaves, vec3(xz / 16.0,   lb + 0.0), 0.0).xyz * f0 +
+           textureLod(uAnimatedWaves, vec3(xz / 64.0,   lb + 1.0), 0.0).xyz * f1 +
+           textureLod(uAnimatedWaves, vec3(xz / 256.0,  lb + 2.0), 0.0).xyz * f2 +
+           textureLod(uAnimatedWaves, vec3(xz / 1024.0, lb + 3.0), 0.0).xyz * f3;
+}
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    if (id >= pc.params.x) {
+        return;
+    }
+    vec4 rest = RestVertices(pc.restVertices).v[id];
+    vec2 baseWorldXZ = pc.originElevation.xy + rest.xy;
+    float elevation = pc.originElevation.z;
+    bool finiteLake = (pc.params.z & FLAG_FINITE_LAKE) != 0u;
+    if (finiteLake) {
+        // The raster discards lake pixels outside the bounds; a BLAS cannot,
+        // so the grid collapses onto the shore line (zero-area triangles
+        // are never hit).
+        baseWorldXZ = clamp(baseWorldXZ, pc.boundsXZ.xy, pc.boundsXZ.zw);
+    }
+
+    vec3 disp = vec3(0.0);
+    float dispScale = 1.0;
+    float swashLevel = 0.0;
+    if ((pc.params.z & FLAG_HAS_WAVES) != 0u && rest.z < SKIRT_RING - 0.5) {
+        float ring = rest.z;
+        float morph = rest.w;
+        float spacing = WATER_CLIPMAP_RING0_SPACING * exp2(ring) * (1.0 + morph);
+        float peak = pc.originElevation.w;
+        float detailFade = waterResolvableWeight(clamp(peak, 0.5, 4.488), spacing);
+        float midFade    = waterResolvableWeight(clamp(peak, 4.488, 17.95), spacing);
+        float swellFade  = waterResolvableWeight(clamp(peak, 17.95, 71.81), spacing);
+        float longFade   = waterResolvableWeight(max(peak, 71.81), spacing);
+        float lb = float(pc.params.y);
+
+        disp = waterFadedDisplacement(baseWorldXZ, lb, detailFade, midFade, swellFade, longFade);
+
+        // Fold limit (water_clipmap.vert): keep J(s) = det(I + s A) >= 0.2.
+        const float kMinJacobian = 0.2;
+        vec2 dX = (waterFadedDisplacement(baseWorldXZ + vec2(spacing, 0.0), lb,
+                                          detailFade, midFade, swellFade, longFade).xz - disp.xz) * dispScale / spacing;
+        vec2 dZ = (waterFadedDisplacement(baseWorldXZ + vec2(0.0, spacing), lb,
+                                          detailFade, midFade, swellFade, longFade).xz - disp.xz) * dispScale / spacing;
+        float trA = dX.x + dZ.y;
+        float detA = dX.x * dZ.y - dZ.x * dX.y;
+        float chopScale = 1.0;
+        if (1.0 + trA + detA < kMinJacobian) {
+            float c = 1.0 - kMinJacobian;
+            float sRoot;
+            if (abs(detA) < 1e-6) {
+                sRoot = (trA < 0.0) ? (-c / trA) : 1.0;
+            } else {
+                float disc = trA * trA - 4.0 * detA * c;
+                float r = sqrt(max(disc, 0.0));
+                float s1 = (-trA - r) / (2.0 * detA);
+                float s2 = (-trA + r) / (2.0 * detA);
+                sRoot = 1.0;
+                if (s1 > 0.0) sRoot = min(sRoot, s1);
+                if (s2 > 0.0) sRoot = min(sRoot, s2);
+            }
+            chopScale = clamp(sRoot * 0.95, 0.0, 1.0);
+        }
+        disp.xz *= chopScale;
+        // Shoaling: no wave taller than the water under it (water_clipmap.vert).
+        WaterShoreSample shore = waterSampleShore(uShoreField, pc.shoreRegion, baseWorldXZ);
+        if (shore.valid > 0.5) {
+            disp *= waterShoalLimit(shore.depth, length(disp * dispScale));
+        }
+        // Swash run-up, as water_clipmap.vert.
+        swashLevel = waterSurfAt(shore, baseWorldXZ, pc.shoreWave).level;
+        if (finiteLake) {
+            // Never push the surface past the shore it was clamped to.
+            disp.xz = clamp(baseWorldXZ + disp.xz, pc.boundsXZ.xy, pc.boundsXZ.zw) - baseWorldXZ;
+        }
+    }
+
+    Positions(pc.positions).p[id] = vec3(baseWorldXZ.x + disp.x * dispScale,
+                                         elevation + disp.y * dispScale + swashLevel,
+                                         baseWorldXZ.y + disp.z * dispScale);
+    RestXZ(pc.restXZ).xz[id] = baseWorldXZ;
+}

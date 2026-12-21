@@ -12,6 +12,7 @@
 //      RayTrophiStudio/source/src/Water/WaterShoreline.cpp
 //      RayTrophiStudio/source/src/Water/WaterUnderwater.cpp
 //      RayTrophiStudio/source/src/Water/WaterSpectrum.cpp
+//      RayTrophiStudio/source/src/Water/WaterWaveSet.cpp
 //      RayTrophiStudio/source/src/Api/RtApiWater.cpp
 //      /Fe:water_v4_core_test.exe && water_v4_core_test.exe
 
@@ -25,9 +26,11 @@
 #include "Water/WaterShoreline.h"
 #include "Water/WaterSpectrum.h"
 #include "Water/WaterUnderwater.h"
+#include "Water/WaterWaveSet.h"
 #include "Water/WaterWorld.h"
 
 #include <cassert>
+#include <chrono>
 #include <cmath>
 #include <iostream>
 
@@ -377,6 +380,172 @@ int main() {
     assert(rtapi::waterShoreStatus(shoreOut).ok);
     assert(shoreOut["has_field"].get<bool>());
     assert(shoreOut["width"].get<uint32_t>() == 16);
+
+    // 16. W1 wave sets: one sea for GPU and CPU.
+    {
+        // 16a. Integer-seeded h0: 64^2 and 128^2 share every mode they both hold.
+        WaterWaveSetKey key;
+        key.waves.windSpeedMps = 12.0f;
+        key.waves.fetchKm = 300.0f;
+        key.depthMeters = 40.0f;
+        std::vector<WaterH0Texel> g64(64 * 64), g128(128 * 128);
+        for (uint32_t c = 0; c < kWaterSpectrumCascades; ++c) {
+            buildWaterH0Grid(key, c, 64, g64.data());
+            buildWaterH0Grid(key, c, 128, g128.data());
+            for (int iy = -31; iy <= 31; ++iy) {
+                for (int ix = -31; ix <= 31; ++ix) {
+                    const WaterH0Texel& a64 = g64[((iy + 64) % 64) * 64 + (ix + 64) % 64];
+                    const WaterH0Texel& a128 = g128[((iy + 128) % 128) * 128 + (ix + 128) % 128];
+                    assert(a64.re == a128.re && a64.im == a128.im && a64.cycles == a128.cycles);
+                }
+            }
+        }
+        // Different seed -> different phases, same energy.
+        WaterWaveSetKey other = key;
+        other.waves.seed = 7;
+        std::vector<WaterH0Texel> o128(128 * 128);
+        buildWaterH0Grid(other, 2, 128, o128.data());
+        buildWaterH0Grid(key, 2, 128, g128.data());
+        double e1 = 0.0, e2 = 0.0, diff = 0.0;
+        for (size_t i = 0; i < g128.size(); ++i) {
+            e1 += g128[i].re * g128[i].re + g128[i].im * g128[i].im;
+            e2 += o128[i].re * o128[i].re + o128[i].im * o128[i].im;
+            diff += std::abs(g128[i].re - o128[i].re);
+        }
+        assert(std::abs(e1 - e2) < 1e-6 * e1 && diff > 0.0);
+
+        // 16b. Sets: equal waves share, different waves split, overflow is reported.
+        WaterWorld w;
+        uint64_t ids[6] = {};
+        for (int i = 0; i < 6; ++i) {
+            WaterBody lake;
+            lake.name = "lake" + std::to_string(i);
+            lake.kind = WaterBodyKind::Lake;
+            lake.boundsMin = Vec3(i * 100.0f, -10.0f, 0.0f);
+            lake.boundsMax = Vec3(i * 100.0f + 50.0f, 1.0f, 50.0f);
+            lake.defaultDepth = 8.0f;
+            lake.waves.windSpeedMps = (i == 1) ? 4.0f : 4.0f + static_cast<float>(i);
+            assert(w.createBody(lake, ids[i]).ok);
+        }
+        // lake0 = 4 m/s, lake1 = 4 m/s (shares), lakes 2..5 = 6..9 m/s
+        const auto table = buildWaterWaveSets(w);
+        assert(table->setForBody(ids[0]) == table->setForBody(ids[1]));
+        assert(table->sets.size() == kWaterMaxWaveSets);
+        const size_t expectedOverflow = 5 - kWaterMaxWaveSets;
+        assert(table->overflowBodies.size() == expectedOverflow);
+        if (expectedOverflow > 0) assert(table->setForBody(table->overflowBodies[0]) == 0);
+
+        // 16c. CPU query modes vs the full mode sum of cascades 1..3 (what a
+        //      128^2 GPU FFT of those cascades gives at the same rest point).
+        WaterWorld sea;
+        WaterBody ocean;
+        ocean.name = "sea";
+        ocean.kind = WaterBodyKind::Ocean;
+        ocean.isInfinite = true;
+        ocean.defaultDepth = 60.0f;
+        ocean.waves.windSpeedMps = 15.0f;
+        ocean.waves.fetchKm = 400.0f;
+        ocean.waves.swellHm0Meters = 1.5f;
+        ocean.waves.swellPeriodSeconds = 13.0f;
+        ocean.waves.swellDirectionRad = 0.6f;
+        uint64_t seaId = 0;
+        assert(sea.createBody(ocean, seaId).ok);
+        const auto seaSets = buildWaterWaveSets(sea);
+        const WaterWaveSet& set = seaSets->sets.at(0);
+        assert(set.modeVarianceKept > 0.998);
+        std::vector<std::vector<WaterH0Texel>> full(kWaterSpectrumCascades,
+                                                    std::vector<WaterH0Texel>(128 * 128));
+        for (uint32_t c = 1; c < kWaterSpectrumCascades; ++c) {
+            buildWaterH0Grid(set.key, c, 128, full[c].data());
+        }
+        const double hm0 = set.stats.hm0Grid;
+        const double t = 1234.5;
+        const double loopT = waterWaveLoopTime(t, set.key.waves.timeScale);
+        uint32_t rng = 12345u;
+        auto rnd = [&rng]() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) / 16777216.0; };
+        double maxErr = 0.0;
+        for (int p = 0; p < 256; ++p) {
+            const double x = (rnd() - 0.5) * 2000.0;
+            const double z = (rnd() - 0.5) * 2000.0;
+            double ref = 0.0;
+            for (uint32_t c = 1; c < kWaterSpectrumCascades; ++c) {
+                const double dk = 6.283185307179586 / kWaterCascadeBands[c].patchSizeMeters;
+                for (int y = 0; y < 128; ++y) {
+                    const int iy = (y <= 64) ? y : y - 128;
+                    for (int xi = 0; xi < 128; ++xi) {
+                        const WaterH0Texel& h = full[c][y * 128 + xi];
+                        if (h.re == 0.0f && h.im == 0.0f) continue;
+                        const int ix = (xi <= 64) ? xi : xi - 128;
+                        const double tp = h.cycles * (loopT / kWaterLoopSeconds);
+                        const double th = ix * dk * x + iy * dk * z -
+                                          6.283185307179586 * (tp - std::floor(tp));
+                        ref += 2.0 * (h.re * std::cos(th) - h.im * std::sin(th));
+                    }
+                }
+            }
+            WaterWaveEval e;
+            evaluateWaveSetAtRest(set, x, z, loopT, e);
+            maxErr = (std::max)(maxErr, std::abs(e.height - ref));
+        }
+        std::cout << "W1 CPU modes " << set.modes.size() << " kept " << set.modeVarianceKept
+                  << " max |cpu - full| " << maxErr << " m of Hm0 " << hm0 << " m" << std::endl;
+        assert(maxErr < 0.03 * hm0);
+
+        // 16d. Horizontal inversion lands on the requested point.
+        const WaterWaveSurface surf = sampleWaveSetSurface(set, 37.0, -81.0, sea.timeSeconds());
+        assert(surf.residualMeters < 0.02);
+        const WaterQuerySample qs = queryWaterAt(sea, Vec3(37.0f, -50.0f, -81.0f));
+        assert(qs.valid && qs.waveSet == 0 && std::abs(qs.waveHeight - surf.height) < 1e-4);
+        std::vector<Vec3> pts = {Vec3(37.0f, -50.0f, -81.0f), Vec3(1.0f, 0.0f, 2.0f)};
+        std::vector<WaterQuerySample> batch;
+        queryWaterBatch(sea, pts, batch);
+        assert(batch.size() == 2 && batch[0].waveHeight == qs.waveHeight);
+
+        {
+            const auto t0 = std::chrono::steady_clock::now();
+            double sink = 0.0;
+            const WaterWaveSetSampler sampler(set, t);
+            for (int i = 0; i < 200; ++i) {
+                sink += sampler.sample(i * 3.1, i * -1.7).height;
+            }
+            const double us = std::chrono::duration<double, std::micro>(
+                                  std::chrono::steady_clock::now() - t0).count() / 200.0;
+            const auto t1 = std::chrono::steady_clock::now();
+            const WaterWaveSetSampler fresh(set, t + 1.0);
+            const double buildUs = std::chrono::duration<double, std::micro>(
+                                       std::chrono::steady_clock::now() - t1).count();
+            std::cout << "W1 query cost " << us << " us/point + " << buildUs
+                      << " us per (set, time) (" << set.modes.size() << " modes) sink "
+                      << sink + fresh.set().modes.size() << std::endl;
+        }
+
+        // 16e. Swell adds its own Hm0 (deep water, almost no wind).
+        WaterWaveSpectrumDesc swellOnly;
+        swellOnly.windSpeedMps = 0.5f;
+        swellOnly.fetchKm = 1.0f;
+        swellOnly.swellHm0Meters = 2.0f;
+        swellOnly.swellPeriodSeconds = 12.0f;
+        const WaterSpectrumStats ss = computeWaterSpectrumStats(swellOnly, 500.0f, 128u);
+        std::cout << "W1 swell-only Hm0 " << ss.hm0Spectrum << " grid " << ss.hm0Grid
+                  << " lambda " << ss.swellWavelengthMeters << std::endl;
+        assert(std::abs(ss.hm0Spectrum - 2.0) < 0.1);
+        assert(ss.hm0Grid > 1.6 && ss.hm0Grid < 2.1);
+        assert(std::abs(ss.swellWavelengthMeters - 9.81 * 144.0 / 6.283185307179586) < 5.0);
+
+        // 16f. frequency_scale is gone; seed is an integer in [0, 2^32).
+        assert(!sea.updateBody(seaId, {{"waves", {{"frequency_scale", 1.0}}}}).ok);
+        assert(sea.updateBody(seaId, {{"waves", {{"seed", 42}}}}).ok);
+        assert(sea.findBody(seaId)->waves.seed == 42u);
+        assert(!sea.updateBody(seaId, {{"waves", {{"seed", -1}}}}).ok);
+        assert(buildWaterWaveSets(sea)->sets[0].contentHash != set.contentHash);
+        nlohmann::json v5 = sea.serializeJson();
+        v5["version"] = 5;
+        for (auto& b : v5["bodies"]) {
+            if (b.contains("waves")) b["waves"]["frequency_scale"] = 1.0;
+        }
+        WaterWorld reloaded;
+        assert(reloaded.deserializeJson(v5).ok);
+    }
 
     std::cout << "water_v4_core_test: ALL PASSED\n";
     return 0;

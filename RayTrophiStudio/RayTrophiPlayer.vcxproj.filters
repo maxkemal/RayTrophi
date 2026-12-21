@@ -1358,6 +1358,9 @@
     <ClCompile Include="source\src\Backend\VulkanBackend_Volumes.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_WaterV4.cpp">
+      <Filter>source\src\Backend</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanBufferAddressLedger.cpp">
       <Filter>source\src\Backend</Filter>
     </ClCompile>
@@ -3155,6 +3158,12 @@
     <ClCompile Include="source\src\Water\WaterRiverMesh.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Water\WaterRtSurface.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterShoreBake.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Water\WaterShoreField.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
@@ -3168,6 +3177,12 @@
       <Filter>source\src\Water</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Water\WaterVulkanRenderer.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterVulkanWaves.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterWaveSet.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Water\WaterWorld.cpp">

@@ -1,5 +1,8 @@
 #include "Api/RtApiVegetation.h"
 #include "../Vegetation/TreeProfiles.h"
+#include "../Vegetation/PlantCatalog.h"
+#include "../Vegetation/BranchGuide.h"
+#include "PlantDrawAxes.h"
 #include "UI/VegetationUI.h"
 
 #include "Api/RtApiScene.h"
@@ -10,6 +13,9 @@
 #include "Vegetation/VegetationAsset.h"
 #include "Vegetation/VegetationDraft.h"
 #include "scene_ui.h"
+#include <SDL.h>
+#include <mutex>
+#include <stdexcept>
 
 #include <algorithm>
 #include <chrono>
@@ -108,6 +114,11 @@ Result refuse(const std::string& field, const std::string& reason, json& out) {
 }
 
 Result resolve(const std::string& species, const json& parameters, Vegetation::Recipe& recipe, json& out) {
+    if (Vegetation::nativeForm(species)) {
+        std::string field;
+        const auto error = Vegetation::resolveNative(species, parameters, recipe, field);
+        return error.empty() ? Result::success() : refuse(field, error, out);
+    }
     const auto& known = Vegetation::speciesNames();
     if (std::find(known.begin(), known.end(), species) == known.end())
         return refuse("species", "not available: \"" + species + "\"; see vegetation.species", out);
@@ -115,6 +126,9 @@ Result resolve(const std::string& species, const json& parameters, Vegetation::R
     for (auto it = parameters.begin(); it != parameters.end(); ++it) {
         const std::string& key = it.key();
         const json& value = it.value();
+        if (key == "branchSplines" || key == "branchEdits") {
+            continue;
+        }
         const auto* field = findField(key);
         if (key == "species") {
             if (!value.is_string() || value.get_ref<const std::string&>() != species)
@@ -136,8 +150,33 @@ Result resolve(const std::string& species, const json& parameters, Vegetation::R
     input.emplace_back("species", species);
     std::string error;
     if (!Vegetation::makeRecipe(input, recipe, error)) return refuse({}, error, out);
+    if (parameters.contains("branchEdits")) {
+        const auto why = Vegetation::Guides::decodeEdits(parameters["branchEdits"], recipe.branchEdits);
+        if (!why.empty()) {
+            return refuse("branchEdits", why, out);
+        }
+    }
+    if (parameters.contains("branchSplines")) {
+        const auto why = Vegetation::Guides::decode(parameters["branchSplines"], recipe.branchSplines);
+        if (!why.empty()) {
+            return refuse("branchSplines", why, out);
+        }
+    }
     const std::string unported = Vegetation::unportedFeature(recipe);
-    if (unported.empty()) return Result::success();
+    if (unported.empty()) {
+        if (!recipe.branchSplines.empty() || !recipe.branchEdits.empty()) {
+            Vegetation::Ptt::GrowthTopology tree;
+            if (!Vegetation::Ptt::growTree(Vegetation::meshRecipe(recipe), tree)) {
+                if (!recipe.branchEdits.empty()) {
+                    return refuse("branchEdits",
+                        "Missing or invalid branch. Undo the change or reset branch edits.", out);
+                }
+                return refuse("branchSplines",
+                    "Parent missing. Keep the parent or remove child branches first.", out);
+            }
+        }
+        return Result::success();
+    }
     const size_t colon = unported.find(": ");
     if (colon == std::string::npos) return refuse({}, unported, out);
     return refuse(unported.substr(0, colon), unported.substr(colon + 2), out);
@@ -210,16 +249,27 @@ static Result shuffleDraftSeed(Vegetation::Draft& draft, json& out) {
 }
 
 Result vegetationDraft(const json& request, json& out) {
+    return vegetationDraftWithSurface(request, out, nullptr);
+}
+
+Result vegetationDraftWithSurface(const json& request, json& out,
+                                  Vegetation::PlantDrawSurface* surface) {
     out = json::object();
-    constexpr auto actions = "expected open, get, set, reset, undo, redo, shuffle, mesh, scene, focus or restore";
+    constexpr auto actions = "expected open, get, set, reset, undo, redo, shuffle, mesh, scene, axes, branch, fan_out, focus or restore";
     if (!request.is_object() || (request.contains("action") && !request["action"].is_string())) {
         return refuse("action", actions, out);
     }
     const auto action = request.value("action", "get");
     if (action != "open" && action != "get" && action != "set" && action != "reset" &&
         action != "undo" && action != "redo" && action != "shuffle" &&
-        action != "mesh" && action != "scene" && action != "focus" && action != "restore") {
+        action != "axes" && action != "branch" && action != "fan_out" &&
+        action != "mesh" && action != "scene" &&
+        action != "focus" && action != "restore") {
         return refuse("action", actions, out);
+    }
+    if (request.contains("gesture") && (action != "set" || !request["gesture"].is_string() ||
+        request["gesture"].get_ref<const std::string&>().size() > 80)) {
+        return refuse("gesture", "expected a short undo group name with set", out);
     }
     if (action == "set" && (!request.contains("parameters") || !request["parameters"].is_object())) {
         return refuse("parameters", "expected all draft overrides as an object", out);
@@ -239,14 +289,16 @@ Result vegetationDraft(const json& request, json& out) {
     }
     auto& draft = Vegetation::editorDraft();
     if (action == "open") {
-        const auto& catalog = Vegetation::speciesNames();
+        const auto& catalog = Vegetation::catalogNames();
         if (catalog.empty()) {
             return refuse({}, "No plant profiles installed.", out);
         }
         if (draft.species.empty()) {
             draft.begin(catalog.front(), json::object());
         }
-        VegetationUI::open();
+        // Scripted draft activation has no file-write permission. Explicit
+        // vegetation.repair uses the library capability instead.
+        VegetationUI::open(false);
     }
     if (draft.species.empty()) {
         return refuse({}, "Use action=open to start Vegetation Studio.", out);
@@ -258,7 +310,157 @@ Result vegetationDraft(const json& request, json& out) {
         if (request["revision"] != draft.revision || draft.busy) {
             return refuse({}, "Draft changed or busy. Read the draft again.", out);
         }
-        if (action == "set") {
+        if ((action == "axes" || action == "branch" || action == "fan_out") &&
+            Vegetation::nativeForm(draft.species)) {
+            return refuse("action", "Branch tools require a tree recipe.", out);
+        }
+        Matrix4x4 treeWorld = Matrix4x4::identity();
+        if (action == "branch" && request.contains("object")) {
+            const auto object = text(request, "object");
+            if (object.empty() || object.rfind("plant:", 0) == 0) {
+                return refuse("object", "select a scene tree first", out);
+            }
+            json current;
+            const auto found = vegetationSceneGet(object, current);
+            if (!found.ok) {
+                return found;
+            }
+            if (text(request, "source_id") != text(current, "source_id") ||
+                !request.contains("scene_revision") ||
+                request["scene_revision"] != current.at("revision")) {
+                return refuse("scene_revision", "tree changed, use Edit selected again", out);
+            }
+            const auto pose = getObjectWorldTransform(object, treeWorld);
+            if (!pose.ok) {
+                return pose;
+            }
+        }
+        if (action == "axes") {
+            Vegetation::Recipe recipe;
+            const auto checked = resolve(draft.species, draft.parameters(), recipe, out);
+            if (!checked.ok) {
+                return checked;
+            }
+            using namespace Vegetation::Ptt;
+            GrowthTopology tree;
+            const auto mesh = Vegetation::meshRecipe(recipe);
+            if (!growTree(mesh, tree)) {
+                return refuse("branchSplines", "Cannot evaluate parent axes.", out);
+            }
+            WoodMesh wood;
+            if (surface) {
+                *surface = {};
+                if (!meshWood(mesh, tree, wood)) {
+                    return refuse("branchSplines", "Cannot build the drawing surface.", out);
+                }
+                surface->positions = std::move(wood.position);
+            }
+            json axes = json::array();
+            for (const auto& limb : tree.limbs) {
+                if (limb.kind == LimbKind::Root || limb.kind == LimbKind::Shoot) {
+                    continue;
+                }
+                json points = json::array();
+                for (const auto& p : woodAxis(mesh, tree, limb)) {
+                    points.push_back({p.x, p.y, p.z});
+                }
+                if (surface) {
+                    const auto index = size_t(&limb - tree.limbs.data());
+                    const size_t stride = size_t(limb.sides) + 1;
+                    const size_t count = stride * points.size();
+                    const size_t end = size_t(wood.limbFirstVertex[index]) + wood.limbVertices[index];
+                    if (count > wood.limbVertices[index] || end > surface->positions.size() / 3) {
+                        return refuse("branchSplines", "Invalid drawing surface grid.", out);
+                    }
+                    surface->add(end - count, stride, points.size());
+                }
+                const auto parent = limb.parent < 0 ? std::string{} : tree.limbs[limb.parent].id;
+                axes.push_back({{"id", limb.id}, {"radius", limb.radius},
+                                {"parent", parent}, {"attach", limb.attach},
+                                {"end", limb.end}, {"segments", woodSegments(mesh, limb)},
+                                {"points", std::move(points)}});
+            }
+            out = {{"revision", draft.revision}, {"axes", std::move(axes)},
+                   {"inactive_edits", tree.inactiveEdits},
+                   {"reattached_strokes", tree.reattachedStrokes}};
+            return Result::success();
+        }
+        if (action == "fan_out") {
+            if (!request.contains("id") || !request["id"].is_number_integer() ||
+                !Vegetation::Guides::bounded(request["id"], 1, 1000000)) {
+                return refuse("id", "select a drawn branch", out);
+            }
+            auto next = draft.parameters();
+            Vegetation::Recipe recipe;
+            auto status = resolve(draft.species, next, recipe, out);
+            if (!status.ok) {
+                return status;
+            }
+            const auto why = Vegetation::Guides::fanOut(next, request.at("id").get<int>(), recipe);
+            if (!why.empty()) {
+                return refuse("branchSplines", why, out);
+            }
+            Vegetation::Recipe checked;
+            status = resolve(draft.species, next, checked, out);
+            if (!status.ok) {
+                return status;
+            }
+            draft.replace(std::move(next));
+        } else if (action == "branch") {
+            if (!g_ctx) {
+                return notBound();
+            }
+            const auto name = text(request, "spline");
+            if (name.empty() || !request.contains("attach") || !request.contains("radius")) {
+                return refuse("spline", "provide spline, attach and radius", out);
+            }
+            json points;
+            for (const auto& object : g_ctx->scene.world.objects) {
+                const auto guide = std::dynamic_pointer_cast<MeshEdit::SplineObject>(object);
+                if (guide && guide->nodeName == name) {
+                    const auto error = Vegetation::Guides::sample(*guide, points, treeWorld.inverse());
+                    if (!error.empty()) {
+                        return refuse("spline", error, out);
+                    }
+                    break;
+                }
+            }
+            if (points.is_null()) {
+                return refuse("spline", "open spline not found", out);
+            }
+            json next = draft.parameters();
+            auto& branches = next["branchSplines"];
+            if (branches.is_null()) {
+                branches = json::array();
+            }
+            int id = 1;
+            json* slot = nullptr;
+            for (auto& branch : branches) {
+                id = std::max(id, branch.at("id").get<int>() + 1);
+                if (request.contains("id") && request["id"] == branch.at("id")) {
+                    slot = &branch;
+                }
+            }
+            if (request.contains("id") && (!request["id"].is_number_integer() || !slot)) {
+                return refuse("id", "select an existing branch to replace", out);
+            }
+            if (!slot) {
+                branches.push_back({{"id", id}});
+                slot = &branches.back();
+            }
+            (*slot)["points"] = std::move(points);
+            if (!request["attach"].is_number() || !request["radius"].is_number()) {
+                return refuse("branchSplines", "expected numeric attach and radius", out);
+            }
+            (*slot)["attach"] = request["attach"];
+            (*slot)["radius"] = request["radius"];
+            Vegetation::Recipe recipe;
+            const auto result = resolve(draft.species, next, recipe, out);
+            if (!result.ok) {
+                return result;
+            }
+            draft.replace(std::move(next));
+        } else if (action == "set") {
             Vegetation::Recipe recipe;
             const auto species = request.value("species", draft.species);
             const auto result = resolve(species, request["parameters"], recipe, out);
@@ -278,7 +480,13 @@ Result vegetationDraft(const json& request, json& out) {
                     overrides[key] = used[key];
                 }
             }
-            draft.replaceRecipe(species, std::move(overrides));
+            if (used.contains("branchEdits")) {
+                overrides["branchEdits"] = used["branchEdits"];
+            }
+            if (used.contains("branchSplines")) {
+                overrides["branchSplines"] = used["branchSplines"];
+            }
+            draft.replaceRecipe(species, std::move(overrides), request.value("gesture", ""));
         } else if (action == "mesh" || action == "scene") {
             draft.setMeshView(action == "mesh");
         } else if (action == "focus" || action == "restore") {
@@ -333,7 +541,7 @@ Result readPreset(const fs::path& path, json& doc, json& out) {
     }
     doc = readJson(path);
     if (!doc.is_object() || !doc.contains("version") || doc["version"] != 1 ||
-        text(doc, "generator") != Vegetation::kUpstreamRevision ||
+        text(doc, "generator") != Vegetation::generatorFor(text(doc, "species")) ||
         text(doc, "species").empty() || !doc.contains("parameters") ||
         !doc["parameters"].is_object()) {
         return refuse("preset", "invalid recipe or incompatible generator/version", out);
@@ -363,6 +571,8 @@ Result presetPath(const json& request, fs::path& path, json& out) {
 }
 
 } // namespace
+
+#include "PlantRecovery.h"
 
 Result vegetationPresets(json& out) {
     const auto dir = presetFolder();
@@ -416,13 +626,20 @@ Result vegetationSavePreset(const json& request, json& out) {
     if (!checked.ok) {
         return checked;
     }
-    const json document = {{"version", 1}, {"generator", Vegetation::kUpstreamRevision},
+    const json document = {{"version", 1}, {"generator", Vegetation::generatorFor(draft.species)},
                            {"species", draft.species}, {"parameters", draft.parameters()}};
-    const auto bytes = document.dump(2) + "\n";
+    const auto bytes = document.dump() + "\n";
+    if (bytes.size() > 65536) {
+        return refuse("preset", "Recipe exceeds 64 KiB. Reduce branch samples.", out);
+    }
     std::error_code ec;
     fs::create_directories(path.parent_path(), ec);
     if (ec) {
         return refuse({}, "Cannot create vegetation/presets.", out);
+    }
+    std::unique_lock guard(recovery::library, std::try_to_lock);
+    if (!guard) {
+        return refuse("preset", "Library busy. Retry when the scan finishes.", out);
     }
     // Exclusive creation also protects existing presets from concurrent writers.
 #ifdef _WIN32
@@ -437,6 +654,12 @@ Result vegetationSavePreset(const json& request, json& out) {
     if (std::fclose(file) != 0 || written != bytes.size()) {
         fs::remove(path, ec);
         return refuse({}, "Could not finish writing preset. Check disk space.", out);
+    }
+    try {
+        const auto copy = recovery::vault(folder()) / "presets" / path.filename();
+        recovery::archive(copy, document);
+    } catch (const std::exception& error) {
+        return refuse("preset", std::string("Preset saved but backup failed. ") + error.what(), out);
     }
     return vegetationDraft(json::object(), out);
 }
@@ -457,12 +680,16 @@ Result vegetationLoadPreset(const json& request, json& out) {
 }
 
 Result vegetationSpecies(json& out) {
-    const auto& species = Vegetation::speciesNames();
+    const auto& species = Vegetation::catalogNames();
     json forms = json::object();
+    json generators = json::object();
     for (const auto& name : species) {
-        forms[name] = Vegetation::growthFormName(Vegetation::treeProfile(name).form);
+        const auto* form = Vegetation::nativeForm(name);
+        forms[name] = form ? form : Vegetation::growthFormName(Vegetation::treeProfile(name).form);
+        generators[name] = Vegetation::generatorFor(name);
     }
     out = {{"species", species}, {"generator", Vegetation::kUpstreamRevision},
+           {"generators", std::move(generators)},
            {"growth_forms", std::move(forms)}};
     return Result::success();
 }
@@ -470,6 +697,11 @@ Result vegetationSpecies(json& out) {
 Result vegetationParameters(const std::string& species, json& out) {
     using Kind = Vegetation::RecipeField::Kind;
     Vegetation::Recipe recipe;
+    if (Vegetation::nativeForm(species)) {
+        std::string field;
+        const auto error = Vegetation::resolveNative(species, json::object(), recipe, field, &out);
+        return error.empty() ? Result::success() : refuse(field, error, out);
+    }
     if (const Result r = resolve(species, json::object(), recipe, out); !r.ok) return r;
     json defaults = recipeJson(recipe);
     defaults["meshQuality"] = recipe.meshQuality;
@@ -498,7 +730,9 @@ Result vegetationParameters(const std::string& species, json& out) {
             entry["max"] = field.hi;
             entry["integer"] = field.integer;
             // Some parameters belong to a feature that is not ported, such as pinnae.
-            if (!generated(field.name, field.hi)) entry["available"] = json::array({entry["default"]});
+            if (field.name == "cardLeaves" || !generated(field.name, field.hi)) {
+                entry["available"] = json::array({entry["default"]});
+            }
         }
         if (!field.choices.empty()) {
             json choices = json::array(), available = json::array();
@@ -509,10 +743,29 @@ Result vegetationParameters(const std::string& species, json& out) {
             if (available.size() != choices.size()) entry["available"] = available;
             entry["choices"] = std::move(choices);
         }
+        const bool pine = Vegetation::treeProfile(species).form == Vegetation::GrowthForm::Conifer;
+        const auto& key = field.name;
+        const bool needles = key == "needleBundle" || key == "needleRise" || key == "leafPairs";
+        const bool broad = key == "leafRibs" || key == "leafTeeth" || key == "leafLobes" ||
+                           key == "lobeDepth" || key == "margin" || key == "toothDepth";
+        if ((pine && broad) || (!pine && needles) || key == "leafFingers" ||
+            key == "scaleRows" || key == "terminalLeaf" || key == "pinnae") {
+            entry["available"] = json::array({entry["default"]});
+        }
         list.push_back(std::move(entry));
     }
     const auto& profile = Vegetation::treeProfile(species);
     out = {{"species", species}, {"growth_form", Vegetation::growthFormName(profile.form)},
+           {"branch_edits", {{"parameter", "branchEdits"}, {"max_edits", 256},
+                             {"at", {0.05, 1}}, {"delta_m", {-100, 100}}, {"prune", true},
+                             {"prune_at", {0.02, 0.999}}}},
+           {"branch_splines", {{"parameter", "branchSplines"}, {"parent", "t"},
+                               {"parent_lookup", "axes"}, {"smooth", false},
+                               {"brush", {{"width", {0.2, 3}}, {"taper", {0.01, 0.8}},
+                                          {"shoots", {0, 16}}, {"reach", {0.2, 2}},
+                                          {"foliage", {0, 2}}, {"variation", {0, 1000000}}}},
+                               {"max_branches", 24}, {"points", {2, 32}},
+                               {"attach", {0.02, 0.98}}, {"radius_m", {0.002, 1.0}}}},
            {"groups", parameterGroups()}, {"parameters", std::move(list)}};
     return Result::success();
 }
@@ -555,6 +808,16 @@ Result vegetationRecipe(const std::string& asset, json& out) {
     json parameters = source["recipe"];
     const std::string species = text(parameters, "species");
     parameters.erase("species");
+    if (Vegetation::nativeForm(species)) {
+        if (text(source, "generator") != Vegetation::generatorFor(species)) {
+            return refuse("asset", "Incompatible plant generator version.", out);
+        }
+        Vegetation::Recipe checked;
+        const auto status = resolve(species, parameters, checked, out);
+        if (!status.ok) {
+            return status;
+        }
+    }
     out = {{"asset", relative}, {"name", text(source, "name")}, {"species", species}, {"parameters", parameters}};
     return Result::success();
 }
@@ -577,6 +840,8 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
     float pitch = 0.0f;
     bool perspective = false;
     bool impostor = false;
+    bool atlas = false;
+    int mip = 0;
     float zoom = 1.0f;
     bool trueScale = false;
     json reference;
@@ -614,6 +879,21 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
                 trueScale = it.value().get<bool>();
                 continue;
             }
+            if (it.key() == "mip") {
+                if (!it.value().is_number_integer() || it.value().get<double>() < 0 ||
+                    it.value().get<double>() > Vegetation::PreviewCache::maxMip) {
+                    return refuse(field, "expected an integer from 0 to 5", out);
+                }
+                mip = it.value().get<int>();
+                continue;
+            }
+            if (it.key() == "atlas") {
+                if (!it.value().is_boolean()) {
+                    return refuse(field, "expected a boolean", out);
+                }
+                atlas = it.value().get<bool>();
+                continue;
+            }
             if (it.key() == "perspective" || it.key() == "impostor") {
                 if (!it.value().is_boolean()) {
                     return refuse(field, "expected a boolean", out);
@@ -644,6 +924,12 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
                 }
                 zoom = value;
             }
+        }
+        if (view.contains("mip") && !impostor) {
+            return refuse("preview.mip", "enable preview.impostor to select a mip", out);
+        }
+        if (atlas && !impostor) {
+            return refuse("preview.atlas", "enable preview.impostor for all eight views", out);
         }
         if (impostor && (perspective || pitch != 0.0f || zoom != 1.0f || !reference.is_null())) {
             return refuse("preview.impostor", "use yaw only, without a reference", out);
@@ -679,12 +965,19 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
                   {"bounds_min", prepared.boundsMin}, {"bounds_max", prepared.boundsMax},
                   {"build_ms", milliseconds(begin, built)}};
     stats["mesh_quality"] = recipe.meshQuality;
+    stats["spline_branches"] = recipe.branchSplines.size();
+    stats["branch_edits"] = recipe.branchEdits.size();
     stats["wood_triangles"] = 0;
     stats["leaf_triangles"] = 0;
+    size_t meshBytes = 0;
     for (const auto& part : plant.parts) {
+        const auto floats = part.position.size() + part.normal.size() + part.color.size() +
+                            part.uv.size() + part.joint.size() + part.youngSkin.size();
+        meshBytes += floats * sizeof(float) + part.indices.size() * sizeof(uint32_t);
         const auto key = part.slot == Vegetation::Slot::Bark ? "wood_triangles" : "leaf_triangles";
         stats[key] = stats.at(key).get<size_t>() + part.indices.size() / 3u;
     }
+    stats["mesh_bytes"] = meshBytes;
     json done = {{"species", species}, {"recipe", used}, {"adjusted", adjusted},
                  {"stats", std::move(stats)}};
     if (!save) {
@@ -711,7 +1004,8 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
                 const auto start = std::chrono::steady_clock::now();
                 const float scale = trueScale
                     ? zoom * model.cameraSpan(pitch, perspective) / sharedSpan : zoom;
-                auto pixels = model.render(yaw, scale, !cache, cancel, pitch, perspective, impostor);
+                auto pixels = model.render(yaw, scale, !cache, cancel, pitch, perspective,
+                                           impostor, atlas, mip);
                 if (pixels.empty()) {
                     return false;
                 }
@@ -737,9 +1031,25 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
                         return false;
                     }
                     target["impostor"] = {{"index", model.viewIndex},
+                                          {"mip", mip}, {"tile_px", model.card(model.viewIndex).size},
                                           {"views", Vegetation::PreviewCache::directions},
                                           {"span_m", model.cardSpan / 0.92f},
                                           {"png_hex", encode(tile)}};
+                    if (atlas) {
+                        const auto sheet = model.atlasPng();
+                        if (sheet.empty()) {
+                            return false;
+                        }
+                        using Cache = Vegetation::PreviewCache;
+                        std::array<float, 3> centre{};
+                        for (size_t k = 0; k < centre.size(); ++k) {
+                            centre[k] = (model.boundsMin[k] + model.boundsMax[k]) * 0.5f;
+                        }
+                        target["impostor"]["atlas"] = {
+                            {"columns", Cache::atlasColumns}, {"rows", Cache::atlasRows},
+                            {"tile_px", Cache::tileSize >> mip}, {"yaw_step", Cache::directionStep},
+                            {"center_m", centre}, {"png_hex", encode(sheet)}};
+                    }
                 }
                 return true;
             };
@@ -762,12 +1072,33 @@ Result vegetationBuild(const json& request, json& out, const std::atomic<bool>* 
     if (cancel && cancel->load()) {
         return refuse({}, "Cancelled", out);
     }
+    std::lock_guard guard(recovery::library);
+    fs::path backup;
+    const auto sidecar = target.directory / (target.stem + ".recipe.json");
+    try {
+        backup = recovery::vault(target.directory) / sidecar.filename();
+        if (!target.overwrite && (recovery::present(backup) || recovery::present(sidecar))) {
+            return refuse("name", "Recipe already exists. Repair it or choose another name.", out);
+        }
+        if (target.overwrite && recovery::present(sidecar)) {
+            recovery::archive(backup, recovery::document(sidecar));
+        }
+    } catch (const std::exception& error) {
+        return refuse("backup", error.what(), out);
+    }
     const Vegetation::AssetInfo info = Vegetation::writeAsset(plant, target);
     if (!info.ok()) {
         const bool nameFault = info.error.rfind("name: ", 0) == 0;
         return refuse(nameFault ? "name" : "", nameFault ? info.error.substr(6) : info.error, out);
     }
     done["asset"] = relativePath(info.path);
+    try {
+        recovery::archive(backup, recovery::document(sidecar), target.overwrite);
+        done["backup_path"] = recovery::utf8(backup);
+        done["asset_path"] = recovery::utf8(info.path);
+    } catch (const std::exception& error) {
+        return refuse("backup", std::string("Asset saved but backup failed. ") + error.what(), out);
+    }
     done["name"] = target.name;
     done["stats"]["file_bytes"] = info.bytes;
     done["stats"]["write_ms"] = milliseconds(built, std::chrono::steady_clock::now());

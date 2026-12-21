@@ -1,54 +1,316 @@
 # Sıradaki derleme kontrolleri
 
-## Water W0 · Studio + Player x64 Release (Claude, 2026-12-20)
+## Water W4a-2 · tırmanan kıyı dalgası, rüzgâr mirası, terrain hızlı pişirme (DERLENDİ 2026-12-21, kısmen doğrulandı)
 
-**2026-12-21 durumu:** 1 (derleme/açılış) ve 5 (kabul betiği) GEÇTİ: Canlı (Studio 21.12 00:01 derlemesi): `test_water_w0_acceptance.py` 6/6 ve `test_water_v4_ipc.py` 2/2 geçti. Ölçülen/beklenen Hm0 oranı sakin denizde ort. 1,003 (0,981–1,022), fırtınada 1,011 (0,930–1,080). Hash t=10 = geri sarma = +3600 s döngü, t=20 farklı; donuk zamanda FFT yeniden koşmadı. Köpük örtüsü sakin %0,01, fırtına %3,4. GPU: `water_waves` 0,20 ms, `water_surface` 0,61 ms (FSR kapalı; `water_surface_fsr` koşmadı, doğru). Açık kalanlar görsel: 3, 4, 6, 7, 8, 9, 10, 11 (ve Player için 6).
+Canlı ölçüm (kullanıcı sahnesi, raster): pişirme 460→172 ms, `terrains_sampled=1`, `triangles_used=12`; surf Hb 5,46 m, T 22,1 s (swell baskın), R 2,4 m (tavan). Su çizgisi karelerde ileri-geri gidiyor, gruplar var. Bulunan hata: kıyı "temas halkası" karada da 0,9 veriyordu → tırmanma alanının tamamı opak beyaz örtü. Düzeltildi (yalnız su tarafı + derin kenar), shader'lar iki yere kondu; su shader'ları sıcak yüklenmiyor → UYGULAMA YENİDEN AÇILINCA görülür. `render.start` 0 örnekte beklemesi bug değil: `closesthit.spv` değişince RT pipeline arka planda ~7–8 dk yeniden derleniyor (`render.rt_pipeline_status` → `ready` beklenmeli; arada kısa süre `none` görünüyor). RT doğrulandı (16 spp, su saati 40 ve 45,5 s): su çizgisi kumda farklı yerde, köpük ince ön cephe, beyaz örtü yok. Kalan: raster tarafında düzeltilmiş köpük uygulama yeniden açılınca görülecek; `test_water_w4a_shore.py` boş sahne istediği için koşturulmadı.
 
-Derlemeye girenler: yeni `src/Water/WaterSpectrum.cpp` ve `WaterGpuResources.cpp`
-(Studio vcxproj'a eklendi, Player/Android listeleri üretildi), Player'a ilk kez
-`src/Water/*` (manifestte yoktu). `RasterStage` enum'u 20 → 25: **raster/viewport
-dosyalarının çoğu yeniden derlenir.** Push sabit boyutları değişmedi (48/32 B).
-Shader'lar derlendi ve iki yere kondu (`water_*`, `closesthit`, `raygen`).
+★ Struct'lar yine büyüdü (`GpuWaterBodyParams` 128→144, displace push 96→112, su UBO 352→368; clipmap push 128'de dolu, `waveSet` yeniden kodlandı). Tam derleme şart; eski exe yeni .spv ile UYUŞMAZ.
 
-1. **Derleme ve açılış.** Studio ve Player hatasız bağlanmalı. Bozuksa: Player'da
-   `WaterWorld`/`WaterVulkanRenderer` çözülmemiş sembolü = Player vcxproj eski
-   (`python scripts/gen_player_vcxproj.py`). PlayerMain'de `refreshSceneIndex` hatası
-   bu partinin değil (scatter sayfalama).
-2. **Boş sahne, okyanus ekle (Calm Ocean).** Panelde "Hm0 0.79 m Tp 4.0 s" yazmalı;
-   Height Scale 1, Fetch 60 km. Bozuksa: spektrum sözleşmesi CPU'da kırık (çekirdek
-   testi geçtiği için düşük olasılık).
-3. **Dalga yönü.** Rüzgâr yönü 0° (+X) iken tepe çizgileri +X yönüne ilerlemeli.
-   Geri gidiyorsa `e^{-iωt}` işareti kaybolmuş.
-4. **Tepe biçimi.** Choppiness 1.4'te tepeler SİVRİ, çukurlar geniş olmalı; köpük
-   tepede. Tersiyse (yuvarlak tepe, sivri çukur, köpük çukurda) yatay kayma işareti
-   yanlış.
-5. **`python scripts/test/test_water_w0_acceptance.py`** (boş sahne, viewport açık).
-   A2 ölçülen/beklenen oranları ~1.00 ± 0.05 olmalı; A3 dört hash: ilk üçü 10 s,
-   geri sarma ve döngüde AYNI, 20 s farklı; A6 `water_waves` aşaması görünmeli.
-   ★ **En sinsi arıza:** oranlar düzgün ama hep ~0.5 ya da ~2 ise (sabit çarpan)
-   normalizasyon CPU ile GPU arasında ayrışmıştır — görüntü "biraz sakin/biraz
-   hırçın" görünür ve kimse bildirmez. Sayıya bak, göze değil.
-6. **Zaman modları.** Timeline: zaman çubuğunu sür → dalgalar kareyle gider, geri
-   sarınca aynı görüntü; `water.set_time time_seconds=…` reddedilmeli. Static:
-   sahne durur, viewport boşta kalmalı (FPS sayacı/CPU düşer). Player'da oyun
-   duraklatılınca deniz donmalı. Bozuksa: duraklatınca dalga sürüyorsa saat hâlâ
-   viewport'ta bir yerde ilerletiliyor.
-7. **Su altı/üstü.** Kamerayı yüzeyin hemen altına/üstüne indir. Su üstünde, sıyıran
-   açıda bile su altı rengi (koyu mavi lekeler) görünmemeli; su altına geçince
-   alt yüzey görünmeli. Sonlu gölde gölün DIŞINDA kamera alçakta iken su altı
-   dalı açılmamalı.
-8. **Sığ su berraklığı.** Kıyıda sığ su eskisinden belirgin daha berrak olmalı (tek
-   soğurma). Hâlâ bulanık ve koyuysa soğurma ikinci kez uygulanıyordur.
-9. **Eski sahne.** W0 öncesi kaydedilmiş su sahnesini aç: konsolda
-   `[WaterV4] converted ...` satırları; dalga yüksekliği eskisine yakın kalmalı
-   (`height_scale` ≠ 1 olabilir). Hiç dönüşüm satırı yoksa ve deniz farklıysa sürüm
-   okunmuyor.
-10. **Nehir düzenle / pencere boyutu değiştir** (FSR açık ve kapalı) art arda 20 kez:
-    cihaz kaybı ya da doğrulama katmanı hatası olmamalı (kaynaklar 3 kare sonra
-    silinir). `viewport.frame_timings` içinde `water_surface` (FSR kapalı) ya da
-    `water_surface_fsr` (FSR açık) koşmalı, ikisi birden değil.
-11. **RT/path tracer modu, Static su:** birikim ilerlemeli (her kare sıfırlanmamalı).
-    Sıfırlanıyorsa su "kare iste" sinyali RT'de de tetikleniyor.
+1. **Pişirme süresi** — `water.shore_status` → `bake.ms` ve `bake.terrains_sampled`. Test sahnesinde önceki ölçüm 460 ms; terrain artık yükseklik haritasından okunuyor, beklenen onlarca ms, `terrains_sampled ≥ 1`, `triangles` küçük. Bozuksa: `terrains_sampled=0` → terrain'in `flatMesh`'i `world.objects`'teki mesh değil (eski yol çalışır, yavaş ama doğru).
+2. **Surf parametreleri** — `water.shore_status` → `surf`: `breaker_height_m` > 0, `period_s` 5–20 s, `runup_m` ≤ `runup_cap_m` (2,4). Boş `surf` = gövdenin dalga seti yok.
+3. **Su kumda tırmanıp çekiliyor mu** (raster ve RT) — su çizgisi periyotla ileri-geri gidiyor, dalgalar gruplar hâlinde farklı boylarda geliyor, kıyı boyunca eş zamanlı değil. Sabit çizgi = `waveSet`/`shoreWave` sıfır gidiyor (gövde yükseltisi alan yükseltisiyle eşleşmiyor olabilir).
+4. **Kıyı köpüğü titremesi** — ince köpük çizgisi en az 1–2 piksel, kenar alfası dünya-sütunundan. Kalan titreme bilinen sınır: suyun TAA hareket vektörü yok (bkz. 6).
+5. **Rüzgâr mirası** — `water.update_body` ile `inherit_atmosphere:true`, sonra atmosfer rüzgârını değiştir: gövdenin `wind_speed_mps`/`wind_direction_rad`'ı 0,25 m/s / 1° adımlarla izler. ★ Atmosfer varsayılan rüzgârı 0 m/s: açınca rüzgâr denizi SÖNER (swell kalır) — bug değil.
+6. ★ **Sinsi:** sahne arkasında alçak bir çukur (kıyıdan 40 m+) her dalgada su ile dolmamalı (`inland` sınırı). Dolup boşalıyorsa makul görünür ama yanlıştır.
+
+
+## Water W4a · kıyı alanı sahneden pişirilir, kıyı köpüğü + titreme düzeltmesi (TAM DERLEME BEKLİYOR)
+
+★ Struct düzenleri değişti (`GpuWaterBodyParams` 128 B, displace push 96 B, clipmap push 128 B, su UBO 352 B) ve RT set'ine binding 44 eklendi: **artımlı değil TAM derleme**. Yeni shader'lar (raygen, closesthit, su) yerlerinde; eski exe ile açmak doğrulama hatası/çökme demektir — önce exe zaman damgasına bak.
+
+1. **Titreme (en hızlı, bağımsız).** Kullanıcının sahnesinde kıyıdaki ince su tabakasına RayFusion'da sığ açıyla bak, kamerayı yavaşça kaydır. Görmen gereken: kıyı çizgisi sabit, pikseller su↔zemin arasında kare kare zıplamıyor; su kenarı yumuşak sönüyor. Bozuksa: hâlâ titriyorsa sebep derinlik toleransı değil dalga tepesinin zemine gömülmesidir → 3. maddeye bak (sığlıkta dalga sönümü). Nehirde de aynı düzeltme var.
+2. **Test betiği (boş sahne, RayFusion modu):** `python scripts/test/test_water_w4a_shore.py`. S1–S5 geçmeli. S2 satırındaki `bake ... ms`'yi not et (küçük sahnede < 50 ms beklenir). Bozuksa: S2 `last_issue` neden alanın olmadığını söyler; S3 sütun örneği kara değilse kontur (su düzlemi kesişimi) yakalanmıyor; S4 zaman aşımı = kare döngüsü pişirme servisini çağırmıyor (Main.cpp su saati bloğu).
+3. **Sığlıkta dalga (görsel).** Fırtınalı bir denizde (preset ya da height_scale büyük) kumsala bak. Görmen gereken: kıyıya yaklaştıkça dalga boyu küçülür, su kıyıda düz durur; çukurlar kumu delmez. Bozuksa: kıyıda dalga tam yükseklikte = vertex shader alanı okumuyor (push `shoreRegion` sıfır) — `water.shore_status` `has_field` true mu bak.
+4. **Engel köpüğü.** Suyun içine bir kaya/kolon koy (statik mesh). ~0,5 s sonra çevresinde nefes alan bir köpük halkası belirmeli; nesneyi taşıyınca halka onu izlemeli. Bozuksa: hiç halka yoksa `water.shore_status points=[[x,z]]` ile kolonun merkezini örnekle; sdf ≥ 0 değilse pişirme kolonu görmüyor (dinamik rigid body mi? onlar bilerek atlanır).
+5. **RT aynı alanı okuyor mu.** Aynı sahneyi Rendered (Vulkan RT) modda render al. Kıyı ve kolon köpüğü raster ile aynı yerde, dünyaya kilitli olmalı; sığlıkta dalga düz. Bozuksa: köpük yoksa binding 44 hâlâ 1×1 boş görüntüye bağlı (`getRtDescriptors` shoreLive false) ya da gövde kaydında `shoreRegion` sıfır (kayıt yeniden paketlenmedi).
+6. **Maliyet.** Terrain'li büyük sahnede (RoadValley) sahneyi aç, `water.shore_status` → `bake.ms`. Terrain'e fırça vururken her ~0,35 s sessizlikte bir pişirme olur; yüzlerce ms ise donma hissedilir → bildir (sonraki adım: pişirmeyi iş parçacığına almak).
+7. **SWE kapalı.** `water.shore_status` → `swe_running: false`; GPU zamanlamasında su SWE/foam advection dispatch'i yok. Bu bilerek: W4b (hareketli cisim izi) açacak.
+
+★ Sinsi başarısızlık: alan "geçerli" ama içinde kara yok ya da bölge yanlış yerde — su her yerde açık deniz gibi davranır, kıyıda köpük yok, dalga tam boy. Görüntü makul durur, kimse bug demez. `water.shore_status` → `bake.land_nodes > 0` ve kıyıdan alınan bir örnekte `sdf` işaret değiştiriyor mu, ona bak.
+
+## Water W2a · RayFusion suyu gök ve güneşi sahneden alır (DERLENDİ, CANLI — kullanıcı onayı 2026-12-21)
+
+⚠ Yeni `water_raster_slw*`/`water_river*` .spv'leri x64/Release'te; binding 5/3 ekliyorlar.
+Yeni C++ derlenmeden ESKİ exe ile su içeren sahne açma (pipeline düzeni uyuşmaz,
+su çizilmez ya da sürücü hatası). Derlenecek: `WaterVulkanRenderer.cpp`,
+`VulkanViewportBackend.cpp`, `RtApiWater.cpp` (+ `WaterVulkanRenderer.h`'yi içeren her şey).
+
+1. Hızlı/bağımsız: `water.status` → `raster_sky.source`. Physical Sky ya da HDRI
+   sahnede birkaç kare sonra **"ibl"** olmalı. "fallback" kalıyorsa IBL hiç hazır
+   olmuyor (material_preview_ibl.spv?) ve deniz gökyüzü rengini yine almaz.
+   `sun_radiance` = güneş ışığının renk × şiddeti olmalı.
+2. Öğle, RayFusion: deniz koyu mavi/yeşil, gök yansıması ufka doğru açılır, güneş
+   parıltısı dar ve parlak. Bozuksa: deniz düz gri/siyah → binding 5 bağlanmamış ya
+   da `skyEnv.x` 0 (HDRI şiddeti); tüm deniz beyaz/yanık → ışık şiddeti ölçeği
+   (önce `sun_radiance`'a bak).
+3. Gün batımı (güneşi ufka indir): gök yansıması turuncu/kızıl, arazi ile aynı ton.
+   Köpük beyaz değil, gelen ışığın renginde.
+4. Güneş battıktan sonra: deniz koyulaşır, parıltı yok, köpük sönük. Hâlâ gündüz
+   mavisiyse yeni .spv yüklenmemiş (exe/shader tarihine bak).
+5. Su altından bakış: Snell penceresi gökyüzünün renginde; gece karanlık.
+6. Nehir varsa: aynı gök rengi, gece karanlık.
+7. ★ Sinsi arıza: `source=fallback` iken deniz gün batımında da "makul" loş mavi
+   görünür — gök rengi YOK ama kimse fark etmez. Resme değil `raster_sky.source`'a bak.
+8. Kalibrasyon (hata değil, karar): öğlen deniz araziye göre çok parlak/koyu ise
+   gövdenin `scatteringRgb`'si ilk kez gerçek ışıkla buluşuyor; söyle, ayarlarız.
+
+## Water W3a · path tracer okyanusu (DERLENDİ, görsel onay 2026-12-21 — kalan yalnız sayısal test)
+
+Derleme gerekmez. Boş su dünyalı sahnede, Vulkan RT seçiliyken:
+
+1. `python scripts/test/test_water_w3a_rt.py` (R1–R4). Görmen gereken: alt yarının
+   %50'den fazlası okyanusla değişir; `water.rt_status` 1 gövde, `waves_live` ve
+   `displace_ready` true, `prepass_count` > 0, `last_issue` boş; aynı zamanda ikinci
+   render prepass eklemez, yeni zaman ekler ve görüntüyü değiştirir.
+   Bozuksa: R1 düşerse ızgara TLAS'ta yok (B1); R3 "aynı zamanda prepass koştu"
+   derse durağan deniz her karede birikimi sıfırlıyor.
+2. ★ Sinsi arıza: `waves_live=false` iken deniz yine makul görünür (RT cihazı 1×1
+   düz dummy'yi bağlar, ızgara düz ama dielektrik yansıma "su" gibi durur). Resme
+   değil sayaca bak.
+
+## VEG · tek x64 Release derlemesi için toplu kabul
+
+ScatterLod.h ve VegetationAsset.h değişti. Özellikle InstanceManager üzerinden
+geniş yeniden derleme beklenebilir. Önceki VEG işlerini aynı Studio ve Player
+derleme turuna dahil edin. PlantSourceIO.h da değişti. Yeni isteğe bağlı
+vegetation.card_material ile aşağıdaki vertex ve fragment varyantları birlikte gerekir.
+
+1. Son test turunda vegetation_scatter_lod_test.cpp, vegetation_asset_test.cpp
+   ve aşağıdaki proxy testini çalıştırın. Özel eşiklerde LOD1 96, LOD2 0,
+   proxy 180, cull 160 için etkin değerler 96, 0, 96, 96 olmalı. Eşit
+   eşiklerde ara seviye görünmeyebilir. Auto geçerli kutuda eski yarıçapı
+   kullanmalı. Eksik kutuda izdüşüm düzeltmesi kapalı kalmalı.
+2. View içinde Card mip değerini klavye ve fareyle 0–5 arasında değiştirin.
+   Dar ve geniş panelde tek kart ve atlası karşılaştırın. 0'a dönünce ilk
+   görüntü aynı olmalı. Reçete, sahne, LOD0 ve seçili yön değişmemeli.
+3. Dış IPC ile test_vegetation_orbit.py çalıştırın. Meşe, çam ve söğütte
+   sekiz açı için alfa ≥128 piksel oranını ilk seviyeye göre karşılaştırın.
+   5 px kartta tek piksel 4 yüzde puanıdır. GPU kart geçişini bu ölçümle
+   kabul etmeyin.
+
+### Sekiz yönlü çalışma zamanı kartı
+
+- SPIR-V derleme ve dağıtımı tamamlandı. Vulkan 1.2 için 12, Android 1.1
+  için 8 çıktı doğrulandı. Kaynak, x64/Release/shaders ve shaders_vk11
+  klasörlerindeki 32 kopyada SHA-256 ve spirv-val geçti. Vertex tarafında material_preview,
+  material_preview_skinned_motion, material_preview_shadow ve
+  material_preview_depth_prepass var. Fragment tarafında material_preview_frag,
+  material_preview_covered, material_preview_sphere_frag, material_preview_shadow_frag
+  ve masaüstünde bu dördünün _pages64 sürümleri var. Eski fragment kodu üst bitleri
+  malzeme indeksine katabilir. Eski ve yeni SPV'leri karıştırmayın.
+- check_plant_card.py, check_raster_motion.py, check_leaf_cost.py ve
+  check_vegetation_bands.py geçti. RTX 3060 üzerinde ayrı compute denemesinde
+  1.440 açıda renk ve sentetik alfa maskeleri, GPU yayı ve sabit kök kontrol edildi.
+  C++ testleri /Zs ile sözdizimi kontrolünden geçti, yürütülmedi.
+- [Parti 10](VEG_MIP_ALPHA_LOSS_BATCH.md) referansında Aleppo Pine, seed 42,
+  315° ve 12×12 hücrede %24,8716 kapsam kaybı var. Bu aday referansını yerel
+  kart sonucu saymayın. Canlı kontrolde seyrek taçlı Scots Pine'a da bakın.
+- Yeni boş projede test_vegetation_scene.py scatter senaryosuyla ilk ekleme,
+  düzenleme, undo/redo, bağımsız kopya ve RTP yeniden açılışında card_material
+  ve ortak dokuları karşılaştırın. İlk karede malzeme tablosu yenilenmeli.
+- Material Preview ve Player'da asimetrik bir bitkiyi 0° ve 90° dönüşle
+  yerleştirin. Uzak LOD'da iki üçgen/örnek beklenir. +Z'den +X'e ilerleyen
+  kamerada yönler 0, 1, 2 olmalı. 22,5° sınırının iki tarafını, 337,5° sarımını,
+  ortografik panı, eşit olmayan ölçeği ve üstten görünümü inceleyin.
+  Derinlik ön geçişi açık/kapalı siluet aynı kalmalı. Alfa boşlukları
+  arkasındaki yüzeyi kapatmamalı. Güneş ve yerel ışık gölgelerini ayrı sınayın.
+- 11,25°–33,75° ve 326,25°–348,75° aralıklarını yavaşça tarayın. İki yön
+  arasında ani siluet değişimi, komşu hücre sızıntısı ve sabit kamerada
+  titreşim olmamalı. Merkez açı ile karışım bandının GPU sürelerini karşılaştırın.
+- Rüzgârı açıp yönü değiştirin ve gücü sıfırlayın. Taç hareketi mesh ile
+  aynı yayı izlemeli, kök kaymamalı. GPU rüzgârını kapatınca yeni bir CPU
+  salınımı başlamamalı. Yay kaydı olmayan kısa kart sabit kalmalı.
+  Kamera ve rüzgâr birlikte hareket ederken TAA izi ve gölge ayrışmasını izleyin.
+- Eski RTP ve eksik kartta profil geri dönüşünü, Solid/Matcap'te kenardan
+  görünürlüğü, mip sızıntısını ve kamera hareketinde iz kalmasını gözleyin.
+  Sekiz çekimin sahneye ekleme süresine ve ortak RTP boyutuna etkisini ölçün.
+
+## Uzak proxy ve sekiz yönlü atlas kabulü
+
+Son toplu testte tests/vegetation_proxy_uv_test.cpp ile karışık malzeme,
+boş dilim ve eksik UV davranışını sınayın. Uzak proxy üçgen sayısı geçerli son
+LOD seviyesinden yüksekse otomatik ekran geçişi oluşmamalı. Dar ve geniş panelde,
+desteklenen ölçeklerde klavye ve fare ile View içindeki atlası açıp kapatın.
+0° ile başlayıp 45° adımlarla ilerleyen sekiz yön aynı ölçekte görünmeli.
+Tek yön görünümüne dönüş açıyı korumalı. Geçiş ve iptal reçeteyi değiştirmemeli.
+
+## VEG son toplu kabul · scatter LOD ve impostor
+
+Kullanıcı testleri sona bıraktı. Studio ve Player x64 Release artımlı derlemeden
+sonra aynı kamera ve seed ile ilk oluşturma ve ikinci yüklemeyi ayırın.
+Önbellek v4 ilk geçişte yeniden oluşur. English Oak, Scots Pine ve Weeping Willow
+LOD0 çıktılarını koruyun. Flat Lawn, Daisy, Compact Boxwood ve Sword Fern için
+sahne, GLB, RTP ve bağlı scatter renklerini LOD0/1/2 ve uzak proxy'de karşılaştırın.
+Özellikle gövde ve petalin aynı yükseklik bandına girdiği yerleri inceleyin.
+İmpostor önizlemesinde 10° ve 20° aynı, 30° farklı, 360° ve 0° aynı kartı
+göstermeli. Aynı kart içindeki sürükleme yeni önizleme işi başlatmamalı.
+Sekiz yönlü önizlemeyi çalışma zamanı proxy geçişiyle ayrı değerlendirin.
+
+## Reçete kurtarma kabulü
+
+Studio x64 Release derlemesinden sonra dış terminalde
+`python scripts/test/test_vegetation_repair.py` çalıştırın. Test yalnızca kendisinin
+oluşturduğu benzersiz Daisy paketini ve yedeğini kullanır. Panel taramasının
+bitmesini bekleyin. İlk tarama sonrası kapat/aç ve önayar kurtarma turunu da
+yalıtılmış kütüphanede deneyin. LOD ölçümü için Pillow kurulu ortamda
+`python scripts/test/bench_vegetation_lod.py` çalıştırın. Çıktıda skipped boş
+olmalı. Siluet, üçgen, bellek ve süreyi birlikte değerlendirin.
+
+Yalıtılmış test kütüphanesinde ilk kayıt, üzerine kayıt, eski kaydın yedeklenmesi,
+tek dosya ve tüm Generated klasörü kaybını sınayın. Mevcut dosyaların zaman ve
+içerikleri değişmemeli. Uyumsuz sürüm, yanlış isim, bozuk JSON ve kaynak çakışması
+açıklanmalı. Yeniden tarama işlemsiz kalmalı. Saved plants içinde dar/geniş dock,
+DPI, klavye ve fareyle yeniden tara, iptal et, durum ve hata metinlerini denetle.
+
+## Parti 1–4 kabul ölçütleri
+
+Studio x64 Release artımlı derleme. Recipe.h ve VegetationBuild.h değiştiği
+için Vegetation bağımlıları yeniden derlenir. Shader değişikliği yok.
+Geliştirici PowerShell oturumunda `scripts/vegetation/run_branch_overlay_test.ps1`
+ve `scripts/vegetation/run_asset_test.ps1` çalıştır. Studio açıkken dış terminalde
+`python scripts/test/test_vegetation_catalog.py` ve
+`python scripts/test/test_vegetation_orbit.py` çalıştır.
+Boş test projesinde `python scripts/test/test_vegetation_branches.py` ile Edit
+regresyonunu kontrol et. 14 türde reference/scatter ölçümlerini kaydet.
+
+Dar ve geniş dock, desteklenen DPI ölçekleri, klavye ve fareyle tür filtresi,
+arama ve seçim birlikte çalışmalı. Çim, çalı, çiçek ve eğrelti yalnız kendi
+sayısal alanlarını, renklerini ve iki kaliteyi sunmalı. Dal araçları ağaçlara
+özgü kalmalı. Değeri yaz, sürükle, geri al ve iptal et. Önizleme, sahne, GLB,
+reçete ve RTP yeniden açılışında renk, seed, siluet ve konumu karşılaştır.
+Bağlı scatter kaynağının yerleşimlerini koru. Ağaç parite testlerini tekrarla.
+
+## Sıradaki kontrol · Edit nokta yoğunluğu
+
+Düz ve kıvrımlı çizilmiş dallarda kök, uç ve önemli dönüşlere erişilebilmeli.
+Seçim ve yakınlaştırma eğriyi değiştirmemeli. Sürükle, iptal et, geri al ve
+RTP kayıt/aç turunu eski ve yeni dallarda doğrula.
+
+## VEG7b · 21 Aralık 11.51 x64 Release · IPC, kullanıcı testi ve kayıt/aç geçti
+
+Dal kurtarma, kısmi kesim, opaklık, yeni dal ve iki ağaç arasında seçim IPC
+üzerinden doğrulandı. Ayrıntılar VEG_HANDOFF.md içinde. Aşağıdaki kontroller
+ileride regresyon testi için saklanıyor.
+
+- x64 Release artımlı derleme. PttGrow.h kullanan birimler de yenilenmeli.
+- Açık Studio ile harici terminalde python -B scripts/test/test_vegetation_branches.py
+  çalıştır. --scene yalnız ayrı, boş ve atılabilir yeni oturumda kullanılmalı.
+- Meşede 12 ana daldan bir üst dala çiz, bük ve kısmen buda. Sayıyı 2'ye
+  indir, Height ve Lean değiştir, tekrar çiz. 12'ye dönünce bağlantı ve kesim
+  geri gelmeli. Geri al, yinele ve proje kayıt/aç turunu dene.
+- Prune ile dalın ortasını çapraz kes. Kırmızı uç ve ötesindeki sürgünler
+  gitmeli, dipteki kalmalı. Regrow, tümünü kaldır ve Esc kontrollerini dene.
+- Edit ile üstteki üretilmiş dalı bük, çizilmiş iki dalın çizgi ve liste
+  seçimini, nokta taşıma ve kök taşıma işlemlerini kontrol et.
+- Done sonrası iki ağacı sahne ve Outliner üzerinden sırayla seç. Height, dal
+  kayıtları ve Leaves değerleri yalnız kendi ağacına ait olmalı. Materyal
+  görünümünde yoğunluk, en, boy, renk ve opaklığı dene. Dar/geniş panel,
+  desteklenen UI ölçekleri, klavye ve fare kabulü bekliyor.
+
+## Water W1c · su kendi derinliği (Claude, 2026-12-21) — ✔ CANLI, kullanıcı görsel onayı 2026-12-21
+
+**Neden:** Üçgenler gittikten sonra büyük dalgada çukurlarda düz gökyüzü renginde alanlar kaldı. Canlı ölçüldü (Hm0 8,8 m): **choppiness 0'da da aynı** → katlanma değil. Kök: su yüzeyi pipeline'ı derinlik YAZMIYORDU (`depthWriteEnable = FALSE`, cull yok, karıştırma açık) → su su'yu örtemiyordu; bir tepenin arkasındaki çukur ve arka yüzler de çiziliyor, en son çizilen halka kazanıyordu. Küçük dalgada yüzey kendini örtmediği için görünmüyordu — W0'dan önce de vardı.
+**Düzeltme:** yüzey geçişinin derinlik eki artık suyun KENDİ D32'si (her kare temizlenir, yazılır). Sahne örtmesini fragment shader'lar `uSceneDepth` ile kendisi yapıyor (`discard`). Canlı sahne derinliği hiç değişmiyor (Hi-Z batık nesneleri gizlemesin; Android derinliğinde TRANSFER_SRC yok, kopya mümkün değildi). Shader'lar (`water_raster_slw*`, `water_river*`) iki yerde; eski exe ile de uyumlu (ek `discard` zararsız).
+
+1. **Derleme sonrası aynı sahne** (Hm0 ~9 m, kamera ~6 m, sıyıran açı): çukurlarda düz gri/beyaz alan YOK; arkadaki dalga öndeki tepenin arkasında kalıyor.
+2. **Kıyı ve batık nesne:** kıyı çizgisi eskisi gibi keskin (sahne örtmesi doğru). Su altındaki bir taş suyun içinden görünmeye devam ediyor. Görünmüyorsa su canlı derinliğe yazılıyor demektir (olmamalı).
+3. **Nehir:** arazinin arkasındaki nehir görünmemeli (nehir shader'ındaki `discard`).
+4. **Su altından bakış:** yüzeyin alt tarafı hâlâ çiziliyor (cull yok, kendi derinliği temiz başlıyor).
+5. ★ **Sinsi:** sakin denizde fark yok gibi görünür; hata yalnız dalga kendini örtünce çıkar. Testi büyük dalga + alçak kamerayla yap.
+
+## Water W1 · tek dalga gerçeği (Claude, 2026-12-21) — ✔ CANLI, kullanıcı görsel onayı 2026-12-21
+
+**2026-12-21 durumu:** 1, 4, 5 GEÇTİ, shader'lar x64'e kopyalandı. Canlı (Studio 21.12 09:44 derlemesi): `test_water_w1_acceptance.py` 5/5, `test_water_w0_acceptance.py` 6/6, `test_water_v4_ipc.py` 2/2. CPU↔GPU uzun/orta bant max hata Hm0'ın %1,8–2,5'i (sakin 0,016–0,020 m, fırtına 0,085–0,100 m); ince bant dışı rms artık %0,6–1,1. Göl set 1 / okyanus set 0, oranlar 1,035 / 1,014, göl CPU↔GPU 0,0004 m. W0 Hm0 oranı ort. 0,996 / 1,003, hash belirlenimli, `water_waves` 0,27 ms (4 kaskad; W0'da 0,20). Not: 60 m derinlikte 1,5 m swell 1,35 m'ye iniyor (TMA, beklenen); test eşiği ilk koşuda yanlıştı (tüm kaskad rms'inde CPU'nun bilerek atladığı kılcal bandı hata saydı), düzeltildi. Görsel: beyaz üçgen (3) ve W1c kullanıcı tarafından onaylandı 2026-12-21; 2, 6–10 ayrıca raporlanmadı.
+
+**Derlemeye girenler:**
+- Yeni `src/Water/WaterWaveSet.cpp` ve `src/Water/WaterVulkanWaves.cpp`. Dalga geçişi, 2000 satır kuralı için renderer'dan ayrıldı. Özel başlık `src/Water/WaterVulkanInternal.h`.
+- Studio vcxproj'a eklendi; Player ve Android listeleri yeniden üretildi.
+- `WaterTypes.h` değişti, bu yüzden su ve su kullanan dosyalar yeniden derlenir:
+  - `WaterWaveSpectrumDesc` gövdesine `seed` ve `swell_*` eklendi, `frequencyScale` silindi.
+  - `WaterQuerySample` gövdesine `waveSet` eklendi.
+  - Yeni sabitler: `kWaterMaxDrawnBodies` ve `kWaterMaxClipVolumes`.
+- `WaterInteractionQueue.h` değişti (probe sonucu dizileri 3→4, texels).
+
+**Push ve binding değişiklikleri:**
+- Spektrum push'u 48 → 32 B. Spektrum binding 3, h0 storage buffer'ı.
+- Clipmap vertex push'u 96 → 112 B.
+- RT gövde `identity.z` bit 4..7 artık wave set'i taşıyor.
+
+**★ SHADER SIRASI:**
+- Yeni `.spv`'ler yalnız `RayTrophiStudio/source/shaders/`'ta: `water_fft_spectrum`, `water_clipmap_vert`, `water_raster_slw_frag`, `water_raster_slw_mobile_frag`, `closesthit`, `raygen`.
+- `x64/Release/shaders/`'a C++ derlendikten SONRA kopyalanacak. Eski exe yeni shader'la çalışırsa binding 3 ve push boyutu uyuşmaz.
+- Derledim deyince ajan kopyalar. Elle kopyalamak için bu 6 dosyayı `source/shaders`'tan `x64/Release/shaders`'a kopyala.
+- Not: beyaz üçgen düzeltmesinin ilk hâli (W1a) x64'te zaten duruyor ve eski exe ile uyumlu.
+
+1. **Derleme ve açılış.** Studio ve Player hatasız bağlanmalı.
+   - Bozuksa, `vkd::` sembolü çözülmüyorsa: `WaterVulkanWaves.cpp` projede yok demektir.
+   - Player'da `WaterWaveSet` eksikse Player vcxproj eskidir.
+2. **Boş sahne + Stormy Ocean, panel.**
+   - "Waves & Spectrum" altında Wave Seed, Swell bölümü ve "Wave set 1 of 4" görünmeli.
+   - Seed değişince deniz desenini değiştirmeli, yüksekliğini değiştirmemeli.
+3. **Beyaz üçgenler (kullanıcının raporu).** ★ 2026-12-21 ikinci tur (YALNIZ SHADER, uygulama yeniden açılınca): ilk düzeltme yetmedi, Hm0 10,8 m'de (height_scale 2,8) uzakta düz beyaz levhalar canlı yeniden üretildi. İki kök: (a) yatay kayma ağı KATLIYORDU (ters dönen üçgen = düz levha) → `water_clipmap.vert` köşe aralığında ayrık Jacobian'ı ölçüp yatay kaymayı J ≥ 0,2'ye kadar kısıyor; (b) aşağı bakan yansıma ışını `abs(y)` ile en parlak ufka katlanıyordu → artık su rengini görüyor. Bakılacak: aynı ayarda levha yok, tepeler hâlâ sivri (kısma yalnız katlanacak yerde). Sakin denizde görüntü değişmemeli; değişiyorsa sınır gereksiz yere devrede.
+   - Kamerayı yüzeye paralel yap. Rüzgâr 18 m/s, fetch 500 km, Height Scale 2.8 olsun.
+   - Uzakta düz beyaz üçgen ya da yüzeyden fırlayan sivri uç kalmamalı.
+   - Neden: kaba halkalar artık taşıyamadıkları kısa dalgayı geometriye koymuyor, o dalga normalde kalıyor. Köpük de piksel başına.
+   - Kalıyorsa dalga boyu push'a gelmiyordur (`cascadeOriginSpan.z` 0 ya da eski).
+4. **`python scripts/test/test_water_w1_acceptance.py`** (boş sahne, viewport açık).
+   - B1: CPU ve GPU uzun/orta bantlar max hata Hm0'ın %3'ünden az olmalı (çekirdek testinde tam toplamla %1,4). Tüm kaskadlarla rms hata da %3'ten az olmalı.
+   - B2: göl ve okyanus farklı wave set'te olmalı ve her ikisinin oranı ~1 olmalı.
+   - ★ **En sinsi arıza:** B1'de `max_error_long_m` büyük ama Hm0 oranları doğruysa, faz ya da yarım texel kayması kopmuştur (`texelShift`). Tekne doğru genlikte ama yanlış zamanda sallanır ve gözle görülmez.
+5. **`python scripts/test/test_water_w0_acceptance.py`** yeniden koşmalı (A2 artık 4 kaskadı ölçer).
+   - Oranlar ~1 olmalı. `water_waves` süresi ~0,20 ms'den ~0,27 ms'ye çıkabilir (4. kaskad).
+   - İki farklı deniz varsa, set başına bir FFT eklenir.
+6. **Göl + okyanus görsel.**
+   - Göl kendi küçük dalgasını göstermeli; eskiden okyanusun dalgası gölde çiziliyordu.
+   - RT modunda da göl normalleri gölün setinden gelmeli.
+7. **Ölü dalga.** Calm Ocean'a swell 1.5 m / 14 s eklenince yerel rüzgâr dalgasının altında yavaş, uzun (~300 m), rüzgârdan farklı yönde dalgalar görünmeli. 1024 m kaskadı sayesinde 256 m'de tekrar etmemeli.
+8. **Eski sahne (W0 dosyası, sürüm 5).**
+   - Açılmalı. `frequency_scale` sessizce düşer; zaten GPU'ya hiç ulaşmıyordu.
+   - Deniz aynı yükseklikte olmalı, deseni farklı (seed tamsayı oldu).
+9. **Kaldırma kuvveti / sorgu maliyeti.**
+   - `water.query` artık gerçek dalgayı döndürür.
+   - Ölçüm nokta başına ~14 µs, set ve zaman başına ~55 µs kurulum. Toplu sorguda kurulum bir kez ödenir.
+   - Tekne sahnesinde fizik süresi belirgin artarsa toplu sorguya geçilmeli.
+10. **Sınırlar (K12).** 17. gövde ya da 5. clip hacmi eklenince konsolda `[Water] ... over the renderer limits` görünmeli. `water.status limits` id'leri listelemeli.
+
+W0'dan açık kalan görseller (yön, tepe, su altı, sığ su, zaman modları, RT birikimi) bu derlemede de bakılabilir. Ayrıntıları için `WATER_V4_ARCHITECTURE_PLAN.md` W0 devir notuna bak.
+
+## VEG7 · VEG6b ile birlikte derlendi, 21 Aralık 2026
+
+11.30 oturumunda üç tür, boş sahne IPC, Fan out, Undo/Redo, Draw, alt dal,
+canlı Lean/Radius, Shape ve Prune geçti. Ayrıntılar VEG_HANDOFF.md başında.
+Edit, taban taşıma, basılı tutma, RTP ve farklı düzenlerde görsel kabul açık.
+
+1. Harici terminalde python -B scripts/test/test_vegetation_branches.py çalıştır.
+   --scene yalnız yeni ve harcanabilir boş oturumda çalışır. Dal ailesi, kesim,
+   kopyalama, düzenleme geçmişi, referans eğri noktası ve bağlantı takibini sınar.
+2. Draw ile dal ve alt dal çiz. Edit ile tabanı başka dala taşı. Araya nokta ekle,
+   kaldır ve Fan out ile iki kopya al. Bir Undo tüm kopyaları kaldırmalı.
+3. Shape ile doğal dalı bük. Çocuklar bağlı kalmalı. Prune ile basılı tutunca
+   kesilecek kısım vurgulanmalı. Esc iptal etmeli. Bırak, RTP kaydet/aç, Regrow
+   ve Unbend dene. Dar/geniş, farklı ölçek, ortografik/perspektif, fare ve klavye
+   kontrolleri açık. Budamadan sonra komşu dal yaprak yerleşimini karşılaştır.
+
+## VEG6 · Studio x64 Release, ana sahne ve dallar
+
+1. Recipe.h değişti. Vegetation kaynaklarını birlikte derle. Studio açılınca
+   harici terminalden `python scripts/test/test_vegetation_branches.py` çalıştır.
+   Boş ve harcanabilir yeni oturumda `python scripts/test/test_vegetation_branches.py --scene`
+   spline oluşturma, güncelleme, kılavuz silme, Undo ve Redo işlemlerini dener.
+2. Ayrı boş taslakta `python scripts/test/test_vegetation_draft.py` çalıştır.
+   İlk görünüm Scene olmalı. Grid ve List tıklaması yeni ağacı Position noktasında
+   seçmeli. Bir Undo yeni ağacı kaldırmalı. Compare seçimi nesne eklememeli.
+3. VEG6b için Edit selected ile aç. Lean ve Height değişiminde aynı nesne
+   güncellenmeli. Draw ile boşluk, tek tık ve Esc dal oluşturmamalı. Gövde
+   ve ince dal üzerinde sürükle. Önizleme, bırakınca tek kayıt ve Edit ile
+   nokta sürükleme/XYZ kontrolü yap. %300 kalınlıkta bile taban ana dalı
+   aşmamalı. Leafy/Twig/Bare, Vary, yan sürgün, uç, yaprak ve Undo/Redo dene.
+   Ana dalı taşı, çocuğun izlemesini ve çocuk varken silmenin reddini dene.
+   RTP kaydet/aç, eski revision, Scatter, dar/geniş düzen, UI ölçeği, ortografik
+   ve perspektif, dönüşmüş ağaç, klavye ve fare kabulü henüz açık.
+4. Önceki VEG5b maddelerindeki Mesh etiketi artık Compare. Varsayılan sahne
+   olduğu için eski Mesh açılış beklentisi geçersiz. Önceki derlemede orbit,
+   A/B, dokuz kalite, dokuz örnek ve 24 impostor yönü geçti.
 
 ## VEG5b · Ortak x64 Release derlemesi sonrası
 

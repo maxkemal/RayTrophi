@@ -17,9 +17,14 @@ $shader = Get-Content -LiteralPath (Join-Path $PSScriptRoot `
     '..\..\RayTrophiStudio\source\shaders\volume_closesthit.rchit') -Raw
 $backend = Get-Content -LiteralPath (Join-Path $PSScriptRoot `
     '..\..\RayTrophiStudio\source\src\Backend\VulkanBackend.cpp') -Raw
+# Vulkan 1.1 needs the extension, while 1.2 exposes the feature in core.
+# Verify both the supported-feature gate and the conditional device chain.
+$deviceCode = ($backend -replace '(?m)//[^\r\n]*', '') -replace '\s+', ''
 if (!$shader.Contains('GL_EXT_scalar_block_layout') -or
-    !$backend.Contains('scalarFeatures.scalarBlockLayout = supportedScalarFeatures.scalarBlockLayout;') -or
-    !$backend.Contains('*nextLink = &scalarFeatures;')) {
+    !$deviceCode.Contains('hasCoreScalarLayout=deviceProperties.apiVersion>=VK_API_VERSION_1_2;') -or
+    !$deviceCode.Contains('hasScalarLayoutExtension=!hasCoreScalarLayout&&hasExtension(VK_EXT_SCALAR_BLOCK_LAYOUT_EXTENSION_NAME);') -or
+    !$deviceCode.Contains('scalarFeatures.scalarBlockLayout=(hasCoreScalarLayout||hasScalarLayoutExtension)?supportedScalarFeatures.scalarBlockLayout:VK_FALSE;') -or
+    !$deviceCode.Contains('if(scalarFeatures.scalarBlockLayout){*nextLink=&scalarFeatures;nextLink=&scalarFeatures.pNext;}')) {
     throw 'Shader scalar layout and runtime device-feature wiring disagree'
 }
 foreach ($name in @('Publish-Spirv', 'Compile-Shader')) {

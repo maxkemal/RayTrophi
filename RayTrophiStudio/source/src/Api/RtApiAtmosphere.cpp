@@ -29,6 +29,7 @@
 #include "Api/RtApiScatter.h"
 #include "Backend/IBackend.h"
 #include "Api/RtApiRender.h"
+#include "globals.h"
 
 namespace rtapi {
 
@@ -160,15 +161,20 @@ Result setScatterWind(const std::string& group_id_or_name, const ScatterWindPatc
     if (patch.local_shadow_invalidation)
         w.local_shadow_invalidation = static_cast<std::uint8_t>(shadowInvalidation);
 
-    // Same side effects as the panel's "Enable Wind" toggle: switching off
-    // must put the bent instances back to rest, or they stay frozen mid-sway.
-    if (was_enabled && !w.enabled) {
-        if (!group->initial_instances.empty() &&
+    // Wind skeletons are baked with raster geometry. A linked plant remains
+    // foliage even with wind off, so the LOD signature alone cannot detect
+    // the transition. Continuous strength/direction edits only update uniforms.
+    if (was_enabled != w.enabled) {
+        if (!w.enabled && !group->initial_instances.empty() &&
             group->initial_instances.size() == group->instances.size()) {
             group->instances = group->initial_instances;
         }
         group->gpu_dirty = true;
         g_optix_rebuild_pending = true;
+        if (!group->transient && !group->instances.empty()) {
+            g_scene_geometry_generation.fetch_add(1, std::memory_order_release);
+            g_viewport_raster_rebuild_pending = true;
+        }
     }
     ProjectManager::getInstance().markModified();
     resetAccumulation();

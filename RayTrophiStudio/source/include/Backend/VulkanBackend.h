@@ -866,6 +866,13 @@ public:
         return m_tlas.accel != VK_NULL_HANDLE && m_tlasSupportsUpdate
             && instanceCount == m_tlasInstanceCount;
     }
+    // Records an in-place MODE_BUILD of the CURRENT TLAS from the instance
+    // array it was last built from (CPU or GPU path), into `cmd`. For BLASes
+    // rebuilt inside the trace command buffer (Water V4 RT surface): a TLAS
+    // caches its BLASes' bounds, so a BLAS that moved is culled until the TLAS
+    // is rebuilt too. Same object, same address: descriptors stay valid.
+    // False (nothing recorded) when there is no updatable TLAS to rebuild.
+    bool recordTLASRebuildInPlace(VkCommandBuffer cmd);
 
     // GPU hair path: build the hair BLAS directly from a device-resident AABB buffer that
     // the compute shader fills (no host AABB array, no upload). Registers and returns the
@@ -3596,6 +3603,28 @@ protected:   // 1951 satirindaki bolge PROTECTED idi; blok ayni belirtecle kapan
         std::vector<std::shared_ptr<Hittable>>& instanceSources);
     bool updateProceduralSphereCloud(bool& tlasMaskChanged);
     bool finalizeDeferredProceduralSphereCloud();
+
+    // ── Water V4 RT surface (W3a, VulkanBackend_WaterV4.cpp) ──────────────────
+    // The mesh-less ocean/lake as ray-traceable geometry: one displaced grid
+    // BLAS per RT body (Water/WaterRtSurface.h), re-displaced and rebuilt
+    // INSIDE the trace command buffer from this device's own FFT
+    // (WaterVulkanRenderer::forRayTracing()). The state sits behind a pointer
+    // so only the owning file includes the Water headers.
+    struct WaterRtState;
+    std::shared_ptr<WaterRtState> m_waterRt;
+    // updateGeometry: (re)creates the water BLASes after every BLAS release
+    // and appends their TLAS instances (mask camera-only, customIndex =
+    // kWaterRtInstanceFlag | body slot).
+    void appendWaterRtSurfaces(std::vector<VulkanRT::TLASInstance>& instances,
+                               std::vector<std::shared_ptr<Hittable>>& instanceSources);
+    // Once per frame, BEFORE bindRTDescriptors: initializes the RT water FFT
+    // on this device, and rebuilds the TLAS out of band when the SET of RT
+    // bodies changed (add/remove/enable). Decides whether a prepass is due.
+    void syncWaterRtFrame(const std::string& shaderDir);
+    bool waterRtPrepassDue() const;
+    // Records FFT -> grid displacement -> BLAS builds -> in-place TLAS build.
+    void recordWaterRtPrepass(VkCommandBuffer cmd);
+    void releaseWaterRtResources();
 
     // TLAS storage for updates
     std::vector<VulkanRT::TLASInstance> m_vkInstances;

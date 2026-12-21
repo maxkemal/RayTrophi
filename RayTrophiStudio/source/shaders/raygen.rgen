@@ -961,6 +961,10 @@ void main() {
     // which break out of the loop but are budget exhaustion all the same.
     bool continuing = false;
     bool subBudgetCapped = false;
+    // Water V4 medium (W3a): the body slot this path is inside, -1 = air.
+    // Starts from the camera, toggles where the ray refracts through an RT
+    // water surface (PL_WATER_V4_CROSSED).
+    int waterV4MediumSlot = waterV4CameraMediumSlot(rayOrigin);
     for (int totalPasses = 0; bounce < effectiveBounces && totalPasses < maxTotalPasses; totalPasses++) {
         continuing = false;
 
@@ -1054,6 +1058,24 @@ void main() {
             }
             firstHitTransmission = aBT.y;
             primaryHitValid = true;
+        }
+
+        // Underwater segment from rayOrigin to this hit (or 2 km on a miss):
+        // what the hit returned arrives through it, so the throughput is
+        // attenuated BEFORE the hit's radiance is added.
+        if (waterV4MediumSlot >= 0) {
+            bool segHit = dot(payload.scatterOrigin, payload.scatterOrigin) > 1e-12;
+            float segT = segHit ? length(payload.scatterOrigin - rayOrigin) : 2000.0;
+            vec3 segTransmittance;
+            vec3 segInscatter;
+            waterV4MediumSegment(waterV4MediumSlot, rayDir, segT, segTransmittance, segInscatter);
+            radiance += sanitizeRadiance(throughput * segInscatter);
+            throughput *= segTransmittance;
+        }
+        if ((payload.primaryMeta & PL_WATER_V4_CROSSED) != 0u) {
+            waterV4MediumSlot = waterV4MediumSlot >= 0
+                ? -1
+                : waterV4FindSurfaceBodySlot(payload.scatterOrigin);
         }
 
         vec3 bounceRadiance = sanitizeRadiance(throughput * payload.radiance);
@@ -1414,13 +1436,6 @@ void main() {
         } else {
             radiance = vec3(0.0, 0.0, radiance.b * 3.0);
         }
-    }
-
-    // Water V4 underwater Beer-Lambert + Henyey-Greenstein scatter for submerged camera rays.
-    {
-        float uwHitDist = firstHitValid ? length(firstHitPos - primaryRayOrigin) : 2000.0;
-        radiance = waterV4ApplyUnderwaterMedia(
-            radiance, primaryRayOrigin, normalize(primaryRayDir), uwHitDist);
     }
 
     // Apply exposure factor

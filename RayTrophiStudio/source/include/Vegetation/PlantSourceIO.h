@@ -3,6 +3,7 @@
 #include "InstanceManager.h"
 #include "Transform.h"
 #include "TriangleMesh.h"
+#include "Vegetation/PlantCard.h"
 #include "json.hpp"
 
 #include <algorithm>
@@ -36,6 +37,8 @@ inline MeshPtr snapshot(const MeshPtr& source) {
     }
 #ifndef RT_PLAYER
     Vegetation::copyBinding(source, mesh);
+#else
+    PlantCard::bindName(mesh, PlantCard::lookup(source));
 #endif
     return mesh;
 }
@@ -78,6 +81,7 @@ public:
             return false;
         }
         auto key = "plant:" + plant.at("source_id").get<std::string>();
+        PlantCard::restore(mesh, plant);
         current->meshes.emplace(key, mesh);
         return row->contains("vegetation_detached") && row->at("vegetation_detached") == true;
     }

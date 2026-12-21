@@ -25,7 +25,7 @@ public:
     uint64_t revision = 0;
     bool busy = false;
     bool focused = false;
-    bool meshView = true;
+    bool meshView = false;
 
     void setMeshView(bool enabled) {
         if (meshView != enabled) {

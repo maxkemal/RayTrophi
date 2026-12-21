@@ -46,6 +46,11 @@ Result waterQuery(const Vec3& worldPos,
                   bool respectClipVolumes,
                   nlohmann::json& out);
 
+// Many points in one call against one wave-set snapshot (buoyancy hulls,
+// agents). params: points [[x,y,z],...] (<= 4096), include_waves,
+// respect_clip_volumes, expected_layout_version. Result is column arrays.
+Result waterQueryBatch(const nlohmann::json& params, nlohmann::json& out);
+
 // Compute snapped cascade slices, active/culled counts, and GPU body packing stats.
 Result waterCascadeInfo(const Vec3& cameraPos, nlohmann::json& out);
 
@@ -55,15 +60,34 @@ Result waterWakeImpulse(const Vec3& worldPos,
                         float strength,
                         nlohmann::json& out);
 
-// Return baked ShoreField status and pending wake/splash event counts.
-Result waterShoreStatus(nlohmann::json& out);
+// W4a shore field: what was baked from the scene (grid, region, land/water
+// nodes, meshes and triangles read, timing, why there is none) plus pending
+// wake/splash counts. {"points": [[x, z], ...]} also samples the field there:
+// depth (m), signed distance to the waterline (m, < 0 over water), shore normal.
+Result waterShoreStatus(const nlohmann::json& params, nlohmann::json& out);
 
-// GPU wave-buffer probe. {"arm": true} asks the next recorded viewport frame to
-// copy the FFT wave buffer; without "arm" returns the latest completed probe:
+// Re-bake the shore field from the scene now (main thread) and report it like
+// water.shore_status. The frame loop also re-bakes on its own when the static
+// scene or the primary ocean/lake changes, after a short quiet period.
+Result waterRebuildShore(nlohmann::json& out);
+
+// GPU wave-buffer probe. {"arm": true[, "id"|"name"]} asks the next recorded
+// viewport frame to copy the FFT layers of that body's wave set (default set 0);
+// reading with "points": [[x, z], ...] also compares the CPU wave query with the
+// GPU buffer at those points (W1 acceptance); without "arm" returns the latest completed probe:
 // measured 4 sigma(h) per cascade vs the spectrum's expectation, foam cover,
 // and an FNV-1a hash (same water time -> same hash). Needs the raster viewport
 // to draw frames; poll until "valid" and "serial" == the armed request.
 Result waterWaveProbe(const nlohmann::json& params, nlohmann::json& out);
+
+// W3a: the ocean/lake surface the Vulkan path tracer built. Bodies with an RT
+// grid BLAS in the current TLAS, the ones skipped (more than 4, or not
+// ocean/lake), grid size, whether the RT device's wave textures are live (not
+// the 1x1 fallback) and whether the displacement shader loaded, prepass and
+// out-of-band TLAS rebuild counters, the water time of the last prepass and
+// the last issue. Written by the RT render loop: all zero until Rendered mode
+// or render.start has drawn a frame with water.
+Result waterRtStatus(nlohmann::json& out);
 
 // Import legacy RTP v3 water/river records into Water V4 without altering legacy state.
 Result waterImportLegacy(const nlohmann::json& legacyWaterArray,

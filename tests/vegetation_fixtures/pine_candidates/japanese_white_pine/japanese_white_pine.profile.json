@@ -1,0 +1,80 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Japanese White Pine",
+  "botanicalName": "Pinus parviflora",
+  "slug": "japanese_white_pine",
+  "shape": "pine",
+  "barkType": "plate",
+  "eligibility": {
+    "spire": false,
+    "branchlet": false,
+    "tipSpray": false,
+    "specialGrowBranch": false,
+    "hasTiers": true,
+    "tiers": 6,
+    "bent": false,
+    "clamped113": false
+  },
+  "crownForm": {
+    "stem": 0.94,
+    "widths": [
+      1.1107799999999999,
+      0.8806299999999999,
+      0.97,
+      0.66669,
+      0.27218
+    ],
+    "arch": 0.048,
+    "forkStart": null,
+    "forkLift": 0.62,
+    "spire": false,
+    "tiers": 6,
+    "lowerDrop": 0
+  },
+  "pineShoot": {
+    "needle": 0.048,
+    "needleMm": 48,
+    "length": 0.41223,
+    "scale": 1.963,
+    "aspect": 0.74,
+    "weep": 0,
+    "width": 0.309,
+    "widthTimesAspect": 0.22866,
+    "rise": 0.47893,
+    "pairs": 10,
+    "tuft": 5,
+    "bent": false,
+    "clamped113": false
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#746357",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.0042857142857144,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.26,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 116879,
+    "height": 13,
+    "radius": 0.39,
+    "bend": 0.24,
+    "start": 0.19,
+    "spread": 0.42,
+    "lift": 0.41,
+    "twist": 0.4308,
+    "branches": 19,
+    "forks": 9,
+    "density": 1.4390999999999998,
+    "leafSize": 0.21,
+    "droop": 0.17,
+    "leaf": "#547866",
+    "tips": "#c3d4ba"
+  }
+}

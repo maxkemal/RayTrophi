@@ -123,6 +123,8 @@ def required(method, namespaces):
         return "SceneWrite|FilesRead"
     if method == "vegetation.save_preset":
         return "SceneWrite|FilesWrite"
+    if method == "vegetation.repair":
+        return "SceneWrite|FilesRead|FilesWrite"
     if method == "vegetation.build":
         return "SceneWrite|FilesWrite"
     if method == "vegetation.add_to_scene":
@@ -310,8 +312,9 @@ def required(method, namespaces):
         return "SceneWrite|FilesRead|FilesWrite"
     if method in ("scatter.wind_hierarchy", "scatter.wind_probe"):
         return "Read"
-    if method in ("water.query", "water.cascade_info", "water.shore_status",
-                  "water.wave_probe"):
+    if method in ("water.query", "water.query_batch", "water.cascade_info",
+                  "water.shore_status", "water.wave_probe",
+                  "water.rt_status"):
         return "Read"
     # agent.chat_send posts into the user's chat panel under a sender name the
     # caller chooses, and agent.send_prompt queues work for another agent, so

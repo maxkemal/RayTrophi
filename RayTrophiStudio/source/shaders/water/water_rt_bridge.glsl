@@ -3,7 +3,7 @@
 
 #include "water_rt_shade.glsl"
 
-// Single-source-of-truth Water V4 RT bridge (Set 0, Bindings 41..43).
+// Single-source-of-truth Water V4 RT bridge (Set 0, Bindings 41..44).
 // Shares the exact live 3-cascade FFT textures and body SSBO with the Raster
 // Single-Layer Water renderer. Never include from volume_closesthit.rchit.
 layout(set = 0, binding = 41) uniform sampler2DArray uWaterV4AnimatedWaves;
@@ -11,6 +11,9 @@ layout(set = 0, binding = 42) uniform sampler2DArray uWaterV4FoamMap;
 layout(set = 0, binding = 43, std430) readonly buffer WaterV4BodyBuffer {
     GpuWaterBodyParams bodies[];
 } waterV4Bodies;
+// W4a baked shore field (region per body: GpuWaterBodyParams.shoreRegion).
+layout(set = 0, binding = 44) uniform sampler2D uWaterV4ShoreField;
+#include "water_shore_field.glsl"
 
 bool waterV4BodyIsActive(GpuWaterBodyParams b) {
     return (b.identity.z & 2u) != 0u;
@@ -69,8 +72,14 @@ vec2 waterV4SampleCascadeSlope(float layer, vec2 worldXZ, float patchSize, float
     return vec2(hL - hR, hD - hU) / max(worldDelta, 1e-3);
 }
 
-// Evaluates 3-cascade live FFT surface normal for RT hits (matches Raster SLW).
-vec3 waterV4EvaluateNormal(vec2 worldXZ, float viewDist, float timeSec, vec3 fallbackNormal) {
+// First texture layer of the body's wave set (identity.z bits 4..7, W1).
+float waterV4WaveLayerBase(GpuWaterBodyParams b) {
+    return float(((b.identity.z >> 4u) & 15u) * 4u);
+}
+
+// Evaluates the 4-cascade live FFT surface normal for RT hits (matches Raster SLW).
+vec3 waterV4EvaluateNormal(vec2 worldXZ, float viewDist, float timeSec, vec3 fallbackNormal,
+                           float layerBase) {
     float res = max(float(textureSize(uWaterV4AnimatedWaves, 0).x), 1.0);
     if (res <= 2.0) {
         return fallbackNormal; // 1x1 dummy fallback bound
@@ -79,25 +88,27 @@ vec3 waterV4EvaluateNormal(vec2 worldXZ, float viewDist, float timeSec, vec3 fal
     float detailMask = exp(-viewDist * 0.015);
     float midMask    = exp(-viewDist * 0.004);
     float swellMask  = exp(-viewDist * 0.0008);
+    float longMask   = exp(-viewDist * 0.0002);
 
-    vec2 slope0 = waterV4SampleCascadeSlope(0.0, worldXZ, 16.0,  texelStep) * detailMask;
-    vec2 slope1 = waterV4SampleCascadeSlope(1.0, worldXZ, 64.0,  texelStep) * midMask;
-    vec2 slope2 = waterV4SampleCascadeSlope(2.0, worldXZ, 256.0, texelStep) * swellMask;
+    vec2 slope0 = waterV4SampleCascadeSlope(layerBase + 0.0, worldXZ, 16.0,   texelStep) * detailMask;
+    vec2 slope1 = waterV4SampleCascadeSlope(layerBase + 1.0, worldXZ, 64.0,   texelStep) * midMask;
+    vec2 slope2 = waterV4SampleCascadeSlope(layerBase + 2.0, worldXZ, 256.0,  texelStep) * swellMask;
+    vec2 slope3 = waterV4SampleCascadeSlope(layerBase + 3.0, worldXZ, 1024.0, texelStep) * longMask;
     vec3 rippleN = waterEvaluateCapillaryNormal(worldXZ, 0.25, timeSec * 1.2, 22.0, 0.045 * detailMask);
     // Physical slope since W0 (heights are metres); the x1.75 fudge is gone.
     // RT hits the flat water mesh, so worldXZ is already the rest position.
-    vec2 totalSlope = (slope0 + slope1 + slope2) + (rippleN.xz / max(rippleN.y, 0.1));
+    vec2 totalSlope = (slope0 + slope1 + slope2 + slope3) + (rippleN.xz / max(rippleN.y, 0.1));
     return normalize(vec3(totalSlope.x, 1.0, totalSlope.y));
 }
 
-float waterV4SampleFoamEnergy(vec2 worldXZ, float timeSec, float foamAmount) {
+float waterV4SampleFoamEnergy(vec2 worldXZ, float timeSec, float foamAmount, float layerBase) {
     float res = max(float(textureSize(uWaterV4FoamMap, 0).x), 1.0);
     if (res <= 2.0 || foamAmount <= 0.001) {
         return 0.0;
     }
-    float f0 = textureLod(uWaterV4FoamMap, vec3(worldXZ / 16.0,  0.0), 0.0).r;
-    float f1 = textureLod(uWaterV4FoamMap, vec3(worldXZ / 64.0,  1.0), 0.0).r;
-    float f2 = textureLod(uWaterV4FoamMap, vec3(worldXZ / 256.0, 2.0), 0.0).r;
+    float f0 = textureLod(uWaterV4FoamMap, vec3(worldXZ / 16.0,  layerBase + 0.0), 0.0).r;
+    float f1 = textureLod(uWaterV4FoamMap, vec3(worldXZ / 64.0,  layerBase + 1.0), 0.0).r;
+    float f2 = textureLod(uWaterV4FoamMap, vec3(worldXZ / 256.0, layerBase + 2.0), 0.0).r;
     float raw = max(max(f0, f1), f2);
     if (isnan(raw) || isinf(raw)) {
         return 0.0;
@@ -105,26 +116,77 @@ float waterV4SampleFoamEnergy(vec2 worldXZ, float timeSec, float foamAmount) {
     return waterCellularFoamMask(worldXZ, timeSec, clamp(raw, 0.0, 1.0) * foamAmount);
 }
 
-// Applies physical Beer-Lambert + Henyey-Greenstein underwater scatter along
-// the primary ray when the camera is submerged inside an active Water V4 body.
-vec3 waterV4ApplyUnderwaterMedia(vec3 radiance, vec3 camPos, vec3 rayDir, float hitDist) {
+// ── Underwater medium (W3a) ────────────────────────────────────────────────
+// raygen tracks WHICH body the path is inside (slot into the body SSBO, -1 =
+// air) and integrates every segment it travels inside it; the RT surface
+// toggles it on refraction (PL_WATER_V4_CROSSED). This replaced the
+// primary-only waterV4ApplyUnderwaterMedia, which fogged the camera ray once
+// and left every reflected, refracted and bounced underwater segment clear.
+
+// Ocean or lake slot whose surface could contain this point (highest
+// priority), or -1. Rivers and volumes have no RT surface to leave through.
+int waterV4FindSurfaceBodySlot(vec3 worldPos) {
+    int best = -1;
+    uint bestPriority = 0u;
+    int n = min(waterV4Bodies.bodies.length(), 16);
+    for (int i = 0; i < n; ++i) {
+        GpuWaterBodyParams b = waterV4Bodies.bodies[i];
+        if (!waterV4BodyIsActive(b)) continue;
+        if (b.identity.x > 1u) continue; // 0 Ocean, 1 Lake
+        if (!waterV4BodyContainsXZ(b, worldPos.xz)) continue;
+        if (best < 0 || b.identity.w >= bestPriority) {
+            best = i;
+            bestPriority = b.identity.w;
+        }
+    }
+    return best;
+}
+
+// Surface height of a body at an XZ (undisplaced lookup, as the raster's
+// camera test: horizontal chop moves it a fraction of a metre).
+float waterV4SurfaceHeightAt(GpuWaterBodyParams b, vec2 xz) {
+    float h = b.boundsMinElevation.w;
+    float res = max(float(textureSize(uWaterV4AnimatedWaves, 0).x), 1.0);
+    if (res <= 2.0) {
+        return h;
+    }
+    float lb = waterV4WaveLayerBase(b);
+    h += textureLod(uWaterV4AnimatedWaves, vec3(xz / 16.0,   lb + 0.0), 0.0).y +
+         textureLod(uWaterV4AnimatedWaves, vec3(xz / 64.0,   lb + 1.0), 0.0).y +
+         textureLod(uWaterV4AnimatedWaves, vec3(xz / 256.0,  lb + 2.0), 0.0).y +
+         textureLod(uWaterV4AnimatedWaves, vec3(xz / 1024.0, lb + 3.0), 0.0).y;
+    return h;
+}
+
+// Body the camera starts inside, or -1 (above every surface, or in a clip volume).
+int waterV4CameraMediumSlot(vec3 camPos) {
     if (waterV4BodyClipsPoint(camPos)) {
-        return radiance;
+        return -1;
     }
-    GpuWaterBodyParams body;
-    if (!waterV4FindBody(camPos, body)) {
-        return radiance;
+    int slot = waterV4FindSurfaceBodySlot(camPos);
+    if (slot < 0) {
+        return -1;
     }
-    float surfaceY = body.boundsMinElevation.w;
-    if (camPos.y >= surfaceY) {
-        return radiance;
+    GpuWaterBodyParams b = waterV4Bodies.bodies[slot];
+    return camPos.y < waterV4SurfaceHeightAt(b, camPos.xz) ? slot : -1;
+}
+
+// One underwater segment of length `dist` along `dir`: the transmittance
+// multiplies the path throughput, the in-scatter is added (weighted by the
+// throughput BEFORE the segment): radiance * T + inscatter * (1 - T).
+void waterV4MediumSegment(int slot, vec3 dir, float dist,
+                          out vec3 transmittance, out vec3 inscatter) {
+    transmittance = vec3(1.0);
+    inscatter = vec3(0.0);
+    if (slot < 0 || slot >= waterV4Bodies.bodies.length()) {
+        return;
     }
-    float dist = clamp(hitDist, 0.0, 2000.0);
-    vec3 transmittance = waterBeerLambert(body.absorption.rgb, body.absorption.w, dist);
-    float upGlow = clamp(rayDir.y * 0.5 + 0.5, 0.0, 1.0);
-    vec3 scatter = body.scattering.rgb * (0.35 + 0.65 * upGlow);
-    // Single attenuation: radiance * T + inscatter * (1 - T) (was radiance * T^2, B8).
-    return waterSanitizeRgb(radiance * transmittance + scatter * (vec3(1.0) - transmittance));
+    GpuWaterBodyParams b = waterV4Bodies.bodies[slot];
+    float d = clamp(dist, 0.0, 2000.0);
+    transmittance = waterBeerLambert(b.absorption.rgb, b.absorption.w, d);
+    float upGlow = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 scatter = b.scattering.rgb * (0.35 + 0.65 * upGlow);
+    inscatter = waterSanitizeRgb(scatter * (vec3(1.0) - transmittance));
 }
 
 #endif // RAYTROPHI_WATER_V4_RT_BRIDGE_GLSL

@@ -11,7 +11,9 @@ const { integers, profileKeys } = await import(src + 'designer.js')
 const checkOnly = process.argv[2] === '--check'
 const speciesList = process.argv.slice(checkOnly ? 3 : 2)
 const defaults = !speciesList.length
-if (defaults) speciesList.push('English Oak', 'Scots Pine', 'Weeping Willow', 'Aleppo Pine')
+const pines = ['Chinese Pine', 'Slash Pine', 'Japanese Red Pine', 'Japanese White Pine',
+  'Limber Pine', 'Virginia Pine']
+if (defaults) speciesList.push('English Oak', 'Scots Pine', 'Weeping Willow', 'Aleppo Pine', ...pines)
 const recipes = speciesList.map((name) => {
   const recipe = rules({ species: name })
   if (recipe.species !== name) throw Error('Unknown species: ' + name)
@@ -61,7 +63,7 @@ if (checkOnly && readFileSync(fieldsPath, 'utf8').replaceAll('\r\n', '\n') !== f
 
 out.push(...header)
 for (const recipe of recipes) {
-  const candidate = recipe.species === 'Aleppo Pine'
+  const candidate = recipe.species === 'Aleppo Pine' || pines.includes(recipe.species)
   if (candidate) out.push('#ifdef RT_VEG_CANDIDATES')
   out.push(`VEG_PRESET_BEGIN(${quote(recipe.species)})`)
   for (const key of keys) {
@@ -76,6 +78,35 @@ const presetsPath = join(repo, 'RayTrophiStudio/source/src/Vegetation/PttRecipeP
 const presets = [...out, ''].join('\n')
 if (checkOnly && defaults && readFileSync(presetsPath, 'utf8').replaceAll('\r\n', '\n') !== presets)
   throw Error('Generated presets differ from PttRecipePresets.inl')
+if (defaults) {
+  const { foliageProfile } = await import(src + 'foliage.js')
+  const { woodlandCrowns } = await import(src + 'plants/woodlands.js')
+  const rows = [...header, '// Test-only pine profiles from foliageProfile and woodlandCrowns.']
+  for (const species of pines) {
+    const r = rules({ species })
+    const f = foliageProfile(r)
+    const c = woodlandCrowns[species]
+    if (!c || c.widths.length !== 5 || c.spire || f.branchlet || f.tipSpray ||
+        r.shape !== 'pine' || r.barkType !== 'plate') throw Error('Unsupported pine: ' + species)
+    const id = species.toLowerCase().replaceAll(' ', '_')
+    rows.push(
+      'inline constexpr CrownForm ' + id + '_crown{',
+      '    ' + c.stem + ', {' + c.widths.join(', ') + '},',
+      '    ' + [c.arch, c.forkStart ?? 'std::nullopt', c.forkLift, false, c.tiers ?? 0,
+        c.lowerDrop ?? 0].join(', ') + '};',
+      'inline constexpr TreeProfile ' + id + '{',
+      '    ' + quote(species) + ', GrowthForm::Conifer, "pine", "plate",',
+      '    6, 0.97, 0.76, 1.0, 1.0, 0.0, ' + f.width + ',',
+      '    pineShoot(' + [f.pine.needle, f.pine.length, r.leafSize, f.width].join(', ') + ',',
+      '              ' + [f.pine.weep, f.rise, f.pairs, f.tuft].join(', ') + '),',
+      '    &' + id + '_crown};', '')
+  }
+  const path = join(repo, 'RayTrophiStudio/source/src/Vegetation/PttPineCandidates.inl')
+  const content = rows.join('\n')
+  if (checkOnly && readFileSync(path, 'utf8').replaceAll('\r\n', '\n') !== content)
+    throw Error('Generated pine profiles differ from PttPineCandidates.inl')
+  if (!checkOnly) writeFileSync(path, content)
+}
 if (!checkOnly) {
   if (readFileSync(fieldsPath, 'utf8').replaceAll('\r\n', '\n') !== fields)
     writeFileSync(fieldsPath, fields)

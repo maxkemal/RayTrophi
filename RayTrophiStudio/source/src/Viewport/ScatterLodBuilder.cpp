@@ -71,6 +71,7 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
                                  (hi[2] - lo[2]) * (hi[2] - lo[2]));
     const float cell = (std::max)(diag * 1e-5f, 1e-7f);
     std::vector<std::uint32_t> weld(in.vertexCount);
+    std::uint32_t weldCount = 0;
     {
         std::unordered_map<std::uint64_t, std::uint32_t> cells;
         cells.reserve(in.vertexCount);
@@ -84,9 +85,8 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
             auto [it, inserted] = cells.try_emplace(key, static_cast<std::uint32_t>(cells.size()));
             weld[v] = it->second;
         }
+        weldCount = static_cast<std::uint32_t>(cells.size());
     }
-    std::uint32_t weldCount = 0;
-    for (std::uint32_t w : weld) weldCount = (std::max)(weldCount, w + 1u);
 
     // --- 2. components ----------------------------------------------------
     UnionFind uf(weldCount);
@@ -197,7 +197,10 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
     for (const Comp& c : comps) out.keptComponents += c.kept ? 1u : 0u;
 
     // --- 4. output: compact vertices, widen thinnable pieces -----------------
-    std::vector<std::uint32_t> remap(in.vertexCount, UINT32_MAX);
+    // Connectivity is final. Reuse the weld table as scratch and then as the
+    // output remap. Each original index belongs to exactly one component.
+    auto& remap = weld;
+    std::fill(remap.begin(), remap.end(), UINT32_MAX);
     out.indices.reserve(keptTris * 3u);
     // Bound compensation by the original crown at each height. Use one
     // scale for a whole connected piece so cards stay planar and UVs intact.
@@ -213,8 +216,17 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
     auto bandOf = [&](float y) {
         return (std::min)(bands-1, int((double(y)-lo[1])*invHeight));
     };
-    for (std::size_t i = 0; i < triCount*3; ++i) {
-        const float* p = in.positions + corner(i)*3u;
+    std::size_t keptVertices = 0;
+    for (std::size_t i = 0; i < triCount * 3u; ++i) {
+        const auto vertex = corner(i);
+        if (remap[vertex] != UINT32_MAX) {
+            continue;
+        }
+        remap[vertex] = 0;
+        if (comps[triComp[i / 3]].kept) {
+            ++keptVertices;
+        }
+        const float* p = in.positions + vertex * 3u;
         auto& limits = hull[bandOf(p[1])];
         for (int j = 0; j < sides; ++j) {
             const auto& n = directions[j];
@@ -223,9 +235,16 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
     }
     for (Comp& c : comps) if (!c.anchor) c.scale = out.widen;
     for (std::size_t i = 0; i < triCount*3; ++i) {
-        Comp& c = comps[triComp[i/3]];
-        if (!c.kept || c.scale <= 1.0f) continue;
-        const float* p = in.positions + corner(i)*3u;
+        const auto vertex = corner(i);
+        if (remap[vertex] == UINT32_MAX) {
+            continue;
+        }
+        remap[vertex] = UINT32_MAX;
+        Comp& c = comps[triComp[i / 3]];
+        if (!c.kept || c.scale <= 1.0f) {
+            continue;
+        }
+        const float* p = in.positions + vertex * 3u;
         const auto& limits = hull[bandOf(p[1])];
         for (int j = 0; j < sides; ++j) {
             const auto& n = directions[j];
@@ -235,6 +254,14 @@ bool build(const Input& in, float keep, std::uint32_t seed, Output& out, std::st
             if (margin < delta*(c.scale-1.0))
                 c.scale = static_cast<float>(1.0 + margin/delta);
         }
+    }
+    out.positions.reserve(3 * keptVertices);
+    out.normals.reserve(3 * keptVertices);
+    if (in.uvs) {
+        out.uvs.reserve(2 * keptVertices);
+    }
+    if (in.matIds) {
+        out.matIds.reserve(keptVertices);
     }
     for (std::size_t t = 0; t < triCount; ++t) {
         const Comp& c = comps[triComp[t]];

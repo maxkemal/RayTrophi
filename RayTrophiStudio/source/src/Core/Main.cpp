@@ -89,6 +89,7 @@
 #include "TerrainManager.h"
 #include "WaterSystem.h"      // Added for WaterManager
 #include "Water/WaterInteractionQueue.h"
+#include "Water/WaterShoreBake.h"
 #include "Water/WaterWorld.h"
 #include "VDBVolumeManager.h"
 
@@ -3741,15 +3742,40 @@ int main(int argc, char* argv[]) try {
                 water_world.syncTimeline(static_cast<double>(water_frame) / water_fps);
                 // Compared with the time LAST SEEN here, not this frame's
                 // start, so a script's water.set_time between frames redraws
-                // too. Not WaterVulkanRenderer::wantsFrame(): the RT path never
-                // records the wave pass, so that would restart accumulation
-                // every frame on a static sea.
+                // too. Not WaterVulkanRenderer::wantsFrame(): that is the
+                // viewport instance; the RT backend runs its own wave pass
+                // (W3a) only when this time or the layout moved, so a static
+                // sea keeps accumulating.
                 static double water_time_seen = std::numeric_limits<double>::quiet_NaN();
                 if (!(water_world.timeSeconds() == water_time_seen) ||
                     Water::WaterWaveProbeMailbox::global().pending()) {
                     water_time_seen = water_world.timeSeconds();
                     start_render = true;
                 }
+            }
+            // A body edit (or deleting the last body) changes what the RT
+            // grids and the body SSBO hold: redraw, even with no body left.
+            static uint64_t water_layout_seen = 0;
+            if (water_world.layoutVersion() != water_layout_seen) {
+                water_layout_seen = water_world.layoutVersion();
+                start_render = true;
+            }
+            // Bodies with inherit_atmosphere follow the climate's surface wind.
+            {
+                const atmosphere::ClimateState& climate = ray_renderer.world.getClimate();
+                water_world.inheritAtmosphereWind(climate.wind_direction.x, climate.wind_direction.z,
+                                                  climate.wind_speed_mps);
+            }
+            // W4a: the shore field follows the static scene (terrain, rocks,
+            // piers) and the primary body; it re-bakes after a quiet period.
+            Water::serviceShoreBake(scene,
+                std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                sceneLoadActive);
+            static uint64_t water_shore_seen = 0;
+            const uint64_t water_shore_version = Water::WaterInteractionQueue::global().shoreFieldVersion();
+            if (water_shore_version != water_shore_seen) {
+                water_shore_seen = water_shore_version;
+                start_render = true;
             }
         }
         bool timeline_drives_volumes = false;

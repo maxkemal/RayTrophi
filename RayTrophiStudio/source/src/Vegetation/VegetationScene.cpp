@@ -1,6 +1,8 @@
 #include "Vegetation/VegetationScene.h"
 #include "Vegetation/VegetationScatter.h"
 #include "Vegetation/VegetationAsset.h"
+#include "Vegetation/PlantCard.h"
+#include "globals.h"
 #include "Vegetation/VegetationVariants.h"
 #include "Api/RtApiVegetation.h"
 #include "../Api/RtApiInternal.h"
@@ -34,6 +36,7 @@ json binding(const PlantMesh& mesh) {
 }
 
 void attach(const PlantMesh& mesh, const json& value) {
+    PlantCard::restore(mesh, value);
     std::lock_guard lock(bindingsMutex);
     if (bindings.size() % 64 == 0) {
         std::erase_if(bindings, [](const auto& pair) { return pair.first.expired(); });
@@ -84,10 +87,26 @@ std::shared_ptr<Texture> texture(const Vegetation::Image& image, TextureType typ
                                      "generated_tex_" + key + ".png");
 }
 
+// A user material may already own the requested name. Reuse only our generated
+// albedo, and let addUniqueMaterial allocate a distinct name on collision.
+uint16_t generatedId(const std::string& key) {
+    auto& manager = MaterialManager::getInstance();
+    const auto id = manager.getMaterialID(key);
+    if (id != MaterialManager::INVALID_MATERIAL_ID) {
+        const auto mat = std::dynamic_pointer_cast<PrincipledBSDF>(manager.getMaterialShared(id));
+        if (mat && mat->albedoProperty.texture && mat->albedoProperty.texture->is_loaded() &&
+            mat->albedoProperty.texture->name.ends_with("generated_tex_" + key + "_base.png")) {
+            return id;
+        }
+    }
+    return MaterialManager::INVALID_MATERIAL_ID;
+}
+
 uint16_t materialId(const Vegetation::Material& source, const std::string& key) {
     auto& manager = MaterialManager::getInstance();
-    if (manager.hasMaterial(key)) {
-        return manager.getMaterialID(key);
+    const auto existing = generatedId(key);
+    if (existing != MaterialManager::INVALID_MATERIAL_ID) {
+        return existing;
     }
     auto mat = std::make_shared<PrincipledBSDF>();
     mat->albedoProperty.color = Vec3(1.0f);
@@ -103,10 +122,47 @@ uint16_t materialId(const Vegetation::Material& source, const std::string& key) 
     mat->metallicProperty.intensity = 0.0f;
     mat->normalProperty.intensity = 1.0f;
     mat->normalProperty.texture = texture(source.normal, TextureType::Normal, key + "_normal");
-    return manager.addUniqueMaterial(key, mat);
+    const auto id = manager.addUniqueMaterial(key, mat);
+    if (id != MaterialManager::INVALID_MATERIAL_ID) {
+        g_materials_dirty = true;
+    }
+    return id;
 }
 
-PlantMesh makeMesh(const Vegetation::PreviewCache& cache, const json& keys) {
+void attachCard(const Vegetation::PreviewCache& cache, json& data) {
+    using Cache = Vegetation::PreviewCache;
+    constexpr int width = Cache::cardPitch * Cache::atlasColumns;
+    constexpr int height = Cache::cardPitch * Cache::atlasRows;
+    if (cache.runtimeAtlas.size() != width * height * 4) {
+        return;
+    }
+    uint64_t hash = 14695981039346656037ull;
+    for (auto byte : cache.runtimeAtlas) {
+        hash = (hash ^ byte) * 1099511628211ull;
+    }
+    const std::string key = "Plant_Card1_" + std::to_string(hash);
+    auto& manager = MaterialManager::getInstance();
+    auto id = generatedId(key);
+    if (id == MaterialManager::INVALID_MATERIAL_ID) {
+        auto mat = std::make_shared<PrincipledBSDF>();
+        mat->albedoProperty.color = Vec3(1.0f);
+        mat->albedoProperty.texture = std::make_shared<Texture>(
+            width, height, 4, cache.runtimeAtlas, TextureType::Albedo,
+            "generated_tex_" + key + "_base.png");
+        mat->coverage.alphaCutout = true;
+        mat->opacityProperty.texture = mat->albedoProperty.texture;
+        mat->roughnessProperty.intensity = 1.0f;
+        mat->metallicProperty.intensity = 0.0f;
+        id = manager.addUniqueMaterial(key, mat);
+        if (id == MaterialManager::INVALID_MATERIAL_ID) {
+            return; // Keep the profile proxy if the shared table is full.
+        }
+        g_materials_dirty = true;
+    }
+    data["card_material"] = manager.getMaterialName(id);
+}
+
+PlantMesh makeMesh(const Vegetation::PreviewCache& cache, json& keys) {
     auto mesh = std::make_shared<TriangleMesh>();
     auto& geo = *mesh->geometry;
     geo.resize_vertices(cache.vertices);
@@ -136,6 +192,7 @@ PlantMesh makeMesh(const Vegetation::PreviewCache& cache, const json& keys) {
         if (id == MaterialManager::INVALID_MATERIAL_ID) {
             return {};
         }
+        keys.at(it - materials.begin()) = MaterialManager::getInstance().getMaterialName(id);
         for (auto index : part.indices) {
             geo.indices.push_back(offset + index);
         }
@@ -230,7 +287,8 @@ void copyBinding(const MeshHandle& source, const MeshHandle& target) {
 
 PlantMesh makeVariantMesh(const PreviewCache& cache, const json& prepared,
                           const std::string& name) {
-    auto mesh = makeMesh(cache, prepared.at("materials"));
+    auto keys = prepared.at("materials");
+    auto mesh = makeMesh(cache, keys);
     if (!mesh) {
         return {};
     }
@@ -238,9 +296,11 @@ PlantMesh makeVariantMesh(const PreviewCache& cache, const json& prepared,
     mesh->transform = std::make_shared<Transform>();
     auto parameters = prepared.at("recipe");
     parameters.erase("species");
-    attach(mesh, {{"schema", 1}, {"source_id", newId()}, {"revision", 1},
-                  {"generator", cache.plant.generatorVersion}, {"species", prepared.at("species")},
-                  {"parameters", std::move(parameters)}, {"materials", prepared.at("materials")}});
+    json data = {{"schema", 1}, {"source_id", newId()}, {"revision", 1},
+                 {"generator", cache.plant.generatorVersion}, {"species", prepared.at("species")},
+                 {"parameters", std::move(parameters)}, {"materials", std::move(keys)}};
+    attachCard(cache, data);
+    attach(mesh, data);
     return mesh;
 }
 
@@ -364,6 +424,9 @@ Result vegetationPrepareScene(const json& request, Vegetation::PreviewCache& cac
     if (!result.ok) {
         return result;
     }
+    if (!cache.bakeRuntimeAtlas(cancel)) {
+        return Result::fail("Plant atlas preparation cancelled.");
+    }
     // Geometry-only changes reuse the same maps, including during undo and redo.
     for (const auto& mat : cache.plant.materials) {
         uint64_t hash = 14695981039346656037ull;
@@ -424,6 +487,7 @@ Result vegetationCommitScene(const Vegetation::PreviewCache& cache, json& out) {
                  {"generator", cache.plant.generatorVersion}, {"species", out["species"]},
                  {"parameters", out["recipe"]}, {"materials", out["materials"]}};
     data["parameters"].erase("species");
+    attachCard(cache, data);
     if (edit) {
         g_history->executeAndRecord(*g_ctx, std::make_unique<EditPlant>(target, mesh, data));
     } else {

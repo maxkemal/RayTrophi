@@ -72,6 +72,7 @@ public:
         for (size_t i = 0; i < tree_.shoots.size(); ++i) {
             if (cancel && i % 64u == 0u && cancel->load(std::memory_order_relaxed)) return false;
             const ShootSite& site = tree_.shoots[i];
+            discard_ = site.limb < 0;
             if (!site.ownStream) {
                 spray(site);
                 continue;
@@ -98,13 +99,16 @@ private:
     LeafMesh& out_;
     Random main_;
     Random* rand_; // the main stream, or the stream of an added shoot
+    bool discard_ = false;
+    uint32_t sequence_ = 0;
     double width_, size_;
     Color leaf_, tips_;
     Autumn autumn_;
 };
 
 void LeafMesher::spray(const ShootSite& site) {
-    const GrowthLimb& limb = tree_.limbs[static_cast<size_t>(site.limb)];
+    // Pruned sites advance the shared stream against a safe placeholder.
+    const GrowthLimb& limb = tree_.limbs[discard_ ? 0 : static_cast<size_t>(site.limb)];
     const Vec3* line = &tree_.points[limb.firstPoint];
     const int last = limb.segments;
     const bool pine = profile_.form == GrowthForm::Conifer;
@@ -112,7 +116,7 @@ void LeafMesher::spray(const ShootSite& site) {
     const double rate = pine || willow ? 17.0 : 19.0;
     const double variation = j();
     const double count = jsRound((p_.density / p_.leafSpacing) * tree_.leafSpacing * rate *
-                                 (willow ? 1.86 : 1.0) * (1.0 + variation * 0.25));
+                                 (willow ? 1.86 : 1.0) * (1.0 + variation * 0.25) * site.density);
     const double phase = draw() * 6.28;
     const bool native = p_.arrangement == "native";
     const bool alternate = p_.arrangement == "alternate" || (native && willow);
@@ -140,12 +144,15 @@ void LeafMesher::spray(const ShootSite& site) {
     }
     const double tintNoise = j();
     const double localTint = site.light * (1.0 + tintNoise * (pine ? 0.09 : 0.21));
-    const double first = pine && native ? 0.24 : 0.045;
+    const double first = site.first >= 0 ? site.first : (pine && native ? 0.24 : 0.045);
     for (int i = 0; i < count; ++i) {
         const double node = std::floor(static_cast<double>(i) / group);
         const double along = group == 1 ? i + draw() : ((node + 0.5) * count) / std::ceil(count / group);
         const bool leader = pine && native && i == count - 1;
         const double t = leader ? 1.0 : first + ((1.0 - first) * along) / count;
+        // Do not repopulate a cut stem with all its original leaves.
+        // Consume the same random sequence so adjacent branches stay stable.
+        discard_ = site.limb < 0 || t > limb.end;
         const double s = t * last;
         const int k = (std::min)(last - 1, static_cast<int>(std::floor(s)));
         const Vec3 base = Vec3(line[k]).lerp(line[k + 1], s - k);
@@ -215,7 +222,10 @@ void LeafMesher::blade(const Vec3& base, const Vec3& dir, const Vec3& side, doub
                  relative(color.b, leaf_.b, tips_.b));
     const double roll = draw();
     const double curl = (roll * 2.0 - 1.0) * 0.12 + 0.085;
-    int variant = static_cast<int>(out_.leaves % 4u);
+    int variant = static_cast<int>(sequence_++ % 4u);
+    if (discard_) {
+        return;
+    }
     if (p_.organ == "none") variant %= 2;
     if (pine) {
         variant = static_cast<int>(std::floor(roll * (p_.organ == "none" ? 2.0 : 4.0)));

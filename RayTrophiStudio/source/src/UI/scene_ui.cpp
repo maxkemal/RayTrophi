@@ -3814,7 +3814,12 @@ void SceneUI::draw(UIContext& ctx)
             forceSnapshot.empty() ? nullptr : &forceSnapshot, currentTime);
     }
 
-    drawSelectionGizmos(ctx);
+    const bool drawing = VegetationUI::branchTools(
+        showSidePanel && active_properties_tab == VegetationUI::tab,
+        ctx.scene.camera.get(), docking_enabled ? dockspace_id : 0);
+    if (!drawing) {
+        drawSelectionGizmos(ctx);
+    }
     AudioUI::updateListener(ctx);
     if (!(ctx.scene.rigView.edit_mode || ctx.scene.rigView.pose.active)) {
         AudioUI::drawViewport(ctx, ctx.scene.camera && ctx.scene.camera->orthographic &&
@@ -4026,7 +4031,7 @@ void SceneUI::draw(UIContext& ctx)
 
     {
         RTPERF_FRAME_SCOPE("ui.scene_interaction");
-        handleSceneInteraction(ctx, gizmo_hit);
+        handleSceneInteraction(ctx, gizmo_hit || drawing);
     }
     processDeferredSceneUpdates(ctx);
     

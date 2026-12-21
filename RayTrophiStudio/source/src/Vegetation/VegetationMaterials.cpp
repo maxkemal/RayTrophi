@@ -1,4 +1,5 @@
 #include "Vegetation/VegetationMaterials.h"
+#include "Vegetation/PlantCard.h"
 
 #include "InstanceManager.h"
 #include "MaterialManager.h"
@@ -24,6 +25,10 @@ void MaterialSave::collect(const std::shared_ptr<TriangleMesh>& mesh) {
         return;
     }
     const auto& geo = *mesh->geometry;
+    const auto card = PlantCard::lookup(mesh);
+    if (!card.empty()) {
+        used.set(MaterialManager::getInstance().getMaterialID(card));
+    }
     if (const auto* ids = geo.get_material_ids()) {
         for (size_t i = 0; i < geo.get_vertex_count(); ++i) {
             used.set(ids[i]);
@@ -97,6 +102,11 @@ void MaterialSave::protect(const json& value, bool materialField) {
 }
 
 static bool generated(const json& mat, const std::string& name) {
+    if (name.starts_with("Plant_Card1_")) {
+        return mat.contains("albedoProperty") &&
+               mat.at("albedoProperty").value("texture", "") ==
+                   "generated_tex_" + name + "_base.png";
+    }
     if (!name.starts_with("Plant_Bark_") && !name.starts_with("Plant_Leaf_")) {
         return false;
     }

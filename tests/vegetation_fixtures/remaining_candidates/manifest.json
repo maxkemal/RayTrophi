@@ -1,0 +1,307 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "families": [
+    "pine/furrowed",
+    "oval/plate",
+    "oval/block",
+    "frond/ringed",
+    "needle/scaly"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "pilots": [
+    {
+      "species": "Gray Pine",
+      "slug": "gray_pine",
+      "family": "pine/furrowed",
+      "margin": "native",
+      "width": 0.46,
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 9847,
+          "barkTriangles": 37088,
+          "leafTriangles": 39388,
+          "totalTriangles": 76476
+        },
+        "7": {
+          "leaves": 10002,
+          "barkTriangles": 36928,
+          "leafTriangles": 40008,
+          "totalTriangles": 76936
+        },
+        "42": {
+          "leaves": 9895,
+          "barkTriangles": 37088,
+          "leafTriangles": 39580,
+          "totalTriangles": 76668
+        }
+      }
+    },
+    {
+      "species": "Two-needle Pinyon",
+      "slug": "two_needle_pinyon",
+      "family": "pine/furrowed",
+      "margin": "native",
+      "width": 0.284,
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 19469,
+          "barkTriangles": 43936,
+          "leafTriangles": 77876,
+          "totalTriangles": 121812
+        },
+        "7": {
+          "leaves": 19622,
+          "barkTriangles": 43776,
+          "leafTriangles": 78488,
+          "totalTriangles": 122264
+        },
+        "42": {
+          "leaves": 19741,
+          "barkTriangles": 43296,
+          "leafTriangles": 78964,
+          "totalTriangles": 122260
+        }
+      }
+    },
+    {
+      "species": "Chestnut Oak",
+      "slug": "chestnut_oak",
+      "family": "oval/plate",
+      "margin": "native",
+      "width": 0.268,
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 17961,
+          "barkTriangles": 43936,
+          "leafTriangles": 71844,
+          "totalTriangles": 115780
+        },
+        "7": {
+          "leaves": 18059,
+          "barkTriangles": 43936,
+          "leafTriangles": 72236,
+          "totalTriangles": 116172
+        },
+        "42": {
+          "leaves": 18064,
+          "barkTriangles": 43936,
+          "leafTriangles": 72256,
+          "totalTriangles": 116192
+        }
+      }
+    },
+    {
+      "species": "Kermes Oak",
+      "slug": "kermes_oak",
+      "family": "oval/plate",
+      "margin": "spiny",
+      "width": 0.272,
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 14700,
+          "barkTriangles": 42592,
+          "leafTriangles": 58800,
+          "totalTriangles": 101392
+        },
+        "7": {
+          "leaves": 14831,
+          "barkTriangles": 42432,
+          "leafTriangles": 59324,
+          "totalTriangles": 101756
+        },
+        "42": {
+          "leaves": 14732,
+          "barkTriangles": 42752,
+          "leafTriangles": 58928,
+          "totalTriangles": 101680
+        }
+      }
+    },
+    {
+      "species": "Southern Live Oak",
+      "slug": "southern_live_oak",
+      "family": "oval/block",
+      "margin": "native",
+      "width": 0.239,
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 19633,
+          "barkTriangles": 48096,
+          "leafTriangles": 78532,
+          "totalTriangles": 126628
+        },
+        "7": {
+          "leaves": 19323,
+          "barkTriangles": 48096,
+          "leafTriangles": 77292,
+          "totalTriangles": 125388
+        },
+        "42": {
+          "leaves": 19407,
+          "barkTriangles": 48096,
+          "leafTriangles": 77628,
+          "totalTriangles": 125724
+        }
+      }
+    },
+    {
+      "species": "Portuguese Oak",
+      "slug": "portuguese_oak",
+      "family": "oval/block",
+      "margin": "serrate",
+      "width": 0.217,
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 13150,
+          "barkTriangles": 46368,
+          "leafTriangles": 52600,
+          "totalTriangles": 98968
+        },
+        "7": {
+          "leaves": 13103,
+          "barkTriangles": 46528,
+          "leafTriangles": 52412,
+          "totalTriangles": 98940
+        },
+        "42": {
+          "leaves": 13186,
+          "barkTriangles": 46528,
+          "leafTriangles": 52744,
+          "totalTriangles": 99272
+        }
+      }
+    },
+    {
+      "species": "Queen Palm",
+      "slug": "queen_palm",
+      "family": "frond/ringed",
+      "margin": "native",
+      "width": 0.038,
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 2888,
+          "barkTriangles": 16348,
+          "leafTriangles": 11552,
+          "totalTriangles": 27900
+        },
+        "7": {
+          "leaves": 2888,
+          "barkTriangles": 16348,
+          "leafTriangles": 11552,
+          "totalTriangles": 27900
+        },
+        "42": {
+          "leaves": 2888,
+          "barkTriangles": 16348,
+          "leafTriangles": 11552,
+          "totalTriangles": 27900
+        }
+      }
+    },
+    {
+      "species": "Geonoma undata",
+      "slug": "geonoma_undata",
+      "family": "frond/ringed",
+      "margin": "native",
+      "width": 0.139,
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 814,
+          "barkTriangles": 13884,
+          "leafTriangles": 3256,
+          "totalTriangles": 17140
+        },
+        "7": {
+          "leaves": 814,
+          "barkTriangles": 13884,
+          "leafTriangles": 3256,
+          "totalTriangles": 17140
+        },
+        "42": {
+          "leaves": 814,
+          "barkTriangles": 13884,
+          "leafTriangles": 3256,
+          "totalTriangles": 17140
+        }
+      }
+    },
+    {
+      "species": "Sitka Spruce",
+      "slug": "sitka_spruce",
+      "family": "needle/scaly",
+      "margin": "native",
+      "width": 0.38,
+      "spire": true,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 14672,
+          "barkTriangles": 95568,
+          "leafTriangles": 58688,
+          "totalTriangles": 154256
+        },
+        "7": {
+          "leaves": 14722,
+          "barkTriangles": 95568,
+          "leafTriangles": 58888,
+          "totalTriangles": 154456
+        },
+        "42": {
+          "leaves": 14725,
+          "barkTriangles": 95568,
+          "leafTriangles": 58900,
+          "totalTriangles": 154468
+        }
+      }
+    },
+    {
+      "species": "White Spruce",
+      "slug": "white_spruce",
+      "family": "needle/scaly",
+      "margin": "native",
+      "width": 0.361,
+      "spire": true,
+      "tiers": 15,
+      "seeds": {
+        "1": {
+          "leaves": 24105,
+          "barkTriangles": 94100,
+          "leafTriangles": 96420,
+          "totalTriangles": 190520
+        },
+        "7": {
+          "leaves": 24086,
+          "barkTriangles": 94100,
+          "leafTriangles": 96344,
+          "totalTriangles": 190444
+        },
+        "42": {
+          "leaves": 24057,
+          "barkTriangles": 94260,
+          "leafTriangles": 96228,
+          "totalTriangles": 190488
+        }
+      }
+    }
+  ]
+}

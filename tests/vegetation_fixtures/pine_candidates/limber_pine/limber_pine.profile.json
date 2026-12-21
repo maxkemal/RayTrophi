@@ -1,0 +1,80 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Limber Pine",
+  "botanicalName": "Pinus flexilis",
+  "slug": "limber_pine",
+  "shape": "pine",
+  "barkType": "plate",
+  "eligibility": {
+    "spire": false,
+    "branchlet": false,
+    "tipSpray": false,
+    "specialGrowBranch": false,
+    "hasTiers": true,
+    "tiers": 5,
+    "bent": false,
+    "clamped113": false
+  },
+  "crownForm": {
+    "stem": 0.84,
+    "widths": [
+      1.0349733333333333,
+      0.92974,
+      1,
+      0.6239933333333334,
+      0.2415466666666667
+    ],
+    "arch": 0.08,
+    "forkStart": null,
+    "forkLift": 0.56,
+    "spire": false,
+    "tiers": 5,
+    "lowerDrop": 0
+  },
+  "pineShoot": {
+    "needle": 0.057,
+    "needleMm": 57,
+    "length": 0.41676,
+    "scale": 1.812,
+    "aspect": 0.74,
+    "weep": 0,
+    "width": 0.354,
+    "widthTimesAspect": 0.26195999999999997,
+    "rise": 0.46858000000000005,
+    "pairs": 7,
+    "tuft": 5,
+    "bent": false,
+    "clamped113": false
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#7b7466",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.0280952380952382,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.12,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 115045,
+    "height": 12,
+    "radius": 0.41,
+    "bend": 0.82,
+    "start": 0.22,
+    "spread": 0.43,
+    "lift": 0.41,
+    "twist": 0.8194,
+    "branches": 17,
+    "forks": 8,
+    "density": 1.2546,
+    "leafSize": 0.23,
+    "droop": 0.18,
+    "leaf": "#365e43",
+    "tips": "#8bb46a"
+  }
+}

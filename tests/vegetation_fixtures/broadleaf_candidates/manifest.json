@@ -1,0 +1,282 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "families": [
+    "oak/furrowed",
+    "lance/reticulate"
+  ],
+  "excludes": [
+    "English Oak (anchor)",
+    "Weeping Willow (anchor)"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "candidates": [
+    {
+      "species": "Black Oak",
+      "slug": "black_oak",
+      "family": "oak/furrowed",
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 20373,
+          "barkVertices": 35683,
+          "barkTriangles": 51392,
+          "leafVertices": 122238,
+          "leafTriangles": 81492,
+          "totalTriangles": 132884
+        },
+        "7": {
+          "leaves": 20430,
+          "barkVertices": 35683,
+          "barkTriangles": 51392,
+          "leafVertices": 122580,
+          "leafTriangles": 81720,
+          "totalTriangles": 133112
+        },
+        "42": {
+          "leaves": 20413,
+          "barkVertices": 35768,
+          "barkTriangles": 51552,
+          "leafVertices": 122478,
+          "leafTriangles": 81652,
+          "totalTriangles": 133204
+        }
+      }
+    },
+    {
+      "species": "Humboldt Willow",
+      "slug": "humboldt_willow",
+      "family": "lance/reticulate",
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 24085,
+          "barkVertices": 37357,
+          "barkTriangles": 53664,
+          "leafVertices": 144510,
+          "leafTriangles": 96340,
+          "totalTriangles": 150004
+        },
+        "7": {
+          "leaves": 24143,
+          "barkVertices": 37272,
+          "barkTriangles": 53504,
+          "leafVertices": 144858,
+          "leafTriangles": 96572,
+          "totalTriangles": 150076
+        },
+        "42": {
+          "leaves": 24019,
+          "barkVertices": 37272,
+          "barkTriangles": 53504,
+          "leafVertices": 144114,
+          "leafTriangles": 96076,
+          "totalTriangles": 149580
+        }
+      }
+    },
+    {
+      "species": "Mongolian Oak",
+      "slug": "mongolian_oak",
+      "family": "oak/furrowed",
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 21457,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 128742,
+          "leafTriangles": 85828,
+          "totalTriangles": 136004
+        },
+        "7": {
+          "leaves": 21443,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 128658,
+          "leafTriangles": 85772,
+          "totalTriangles": 135948
+        },
+        "42": {
+          "leaves": 21396,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 128376,
+          "leafTriangles": 85584,
+          "totalTriangles": 135760
+        }
+      }
+    },
+    {
+      "species": "Pin Oak",
+      "slug": "pin_oak",
+      "family": "oak/furrowed",
+      "spire": true,
+      "tiers": 11,
+      "seeds": {
+        "1": {
+          "leaves": 12108,
+          "barkVertices": 44882,
+          "barkTriangles": 66208,
+          "leafVertices": 72648,
+          "leafTriangles": 48432,
+          "totalTriangles": 114640
+        },
+        "7": {
+          "leaves": 12095,
+          "barkVertices": 44882,
+          "barkTriangles": 66208,
+          "leafVertices": 72570,
+          "leafTriangles": 48380,
+          "totalTriangles": 114588
+        },
+        "42": {
+          "leaves": 12025,
+          "barkVertices": 44882,
+          "barkTriangles": 66208,
+          "leafVertices": 72150,
+          "leafTriangles": 48100,
+          "totalTriangles": 114308
+        }
+      }
+    },
+    {
+      "species": "Southern Red Oak",
+      "slug": "southern_red_oak",
+      "family": "oak/furrowed",
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 19285,
+          "barkVertices": 34094,
+          "barkTriangles": 49280,
+          "leafVertices": 115710,
+          "leafTriangles": 77140,
+          "totalTriangles": 126420
+        },
+        "7": {
+          "leaves": 19302,
+          "barkVertices": 34009,
+          "barkTriangles": 49120,
+          "leafVertices": 115812,
+          "leafTriangles": 77208,
+          "totalTriangles": 126328
+        },
+        "42": {
+          "leaves": 19284,
+          "barkVertices": 34094,
+          "barkTriangles": 49280,
+          "leafVertices": 115704,
+          "leafTriangles": 77136,
+          "totalTriangles": 126416
+        }
+      }
+    },
+    {
+      "species": "Sweet Chestnut",
+      "slug": "sweet_chestnut",
+      "family": "lance/reticulate",
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 24404,
+          "barkVertices": 37598,
+          "barkTriangles": 54336,
+          "leafVertices": 146424,
+          "leafTriangles": 97616,
+          "totalTriangles": 151952
+        },
+        "7": {
+          "leaves": 24527,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 147162,
+          "leafTriangles": 98108,
+          "totalTriangles": 152284
+        },
+        "42": {
+          "leaves": 24341,
+          "barkVertices": 37513,
+          "barkTriangles": 54176,
+          "leafVertices": 146046,
+          "leafTriangles": 97364,
+          "totalTriangles": 151540
+        }
+      }
+    },
+    {
+      "species": "Turkey Oak",
+      "slug": "turkey_oak",
+      "family": "oak/furrowed",
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 20709,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 124254,
+          "leafTriangles": 82836,
+          "totalTriangles": 133012
+        },
+        "7": {
+          "leaves": 20428,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 122568,
+          "leafTriangles": 81712,
+          "totalTriangles": 131888
+        },
+        "42": {
+          "leaves": 20491,
+          "barkVertices": 34554,
+          "barkTriangles": 50176,
+          "leafVertices": 122946,
+          "leafTriangles": 81964,
+          "totalTriangles": 132140
+        }
+      }
+    },
+    {
+      "species": "White Willow",
+      "slug": "white_willow",
+      "family": "lance/reticulate",
+      "spire": false,
+      "tiers": 0,
+      "seeds": {
+        "1": {
+          "leaves": 17460,
+          "barkVertices": 29072,
+          "barkTriangles": 42464,
+          "leafVertices": 104760,
+          "leafTriangles": 69840,
+          "totalTriangles": 112304
+        },
+        "7": {
+          "leaves": 17414,
+          "barkVertices": 28817,
+          "barkTriangles": 41984,
+          "leafVertices": 104484,
+          "leafTriangles": 69656,
+          "totalTriangles": 111640
+        },
+        "42": {
+          "leaves": 17539,
+          "barkVertices": 28902,
+          "barkTriangles": 42144,
+          "leafVertices": 105234,
+          "leafTriangles": 70156,
+          "totalTriangles": 112300
+        }
+      }
+    }
+  ]
+}

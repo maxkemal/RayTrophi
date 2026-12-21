@@ -3,6 +3,8 @@
 #include "Api/RtApiWater.h"
 #include "json.hpp"
 
+#include <pybind11/stl.h>
+
 #include <stdexcept>
 #include <string>
 
@@ -112,20 +114,60 @@ void registerWaterBindings(py::module_& module) {
        py::arg("strength") = 0.5f,
        "Queue a dynamic wake ripple impulse for the GPU SWE water solver.");
 
-    water.def("wave_probe", [](bool arm) {
+    water.def("wave_probe", [](bool arm, uint64_t id, const std::vector<std::vector<double>>& points) {
         json out;
         json params = json::object();
         if (arm) params["arm"] = true;
+        if (id != 0) params["id"] = id;
+        if (!points.empty()) params["points"] = points;
         return requireWater(rtapi::waterWaveProbe(params, out), out);
-    }, py::arg("arm") = false,
-       "Arm (arm=True) or read the GPU wave-buffer probe: measured Hm0/sigma per "
-       "cascade vs the spectrum, foam cover and a determinism hash. Needs the "
-       "raster viewport to draw frames; poll until 'valid' and 'serial' == request.");
+    }, py::arg("arm") = false, py::arg("id") = 0,
+       py::arg("points") = std::vector<std::vector<double>>{},
+       "Arm (arm=True, optional body id -> its wave set) or read the GPU wave-buffer "
+       "probe: measured Hm0/sigma per cascade vs the spectrum, foam cover and a "
+       "determinism hash; points=[[x, z], ...] also compares the CPU wave query with "
+       "the GPU buffer there. Needs the raster viewport to draw frames; poll until "
+       "'valid' and 'serial' == request.");
 
-    water.def("shore_status", []() {
+    water.def("query_batch", [](const std::vector<std::vector<double>>& points,
+                                bool includeWaves, bool respectClipVolumes) {
         json out;
-        return requireWater(rtapi::waterShoreStatus(out), out);
-    }, "Return active baked ShoreField status and pending wake/splash counts.");
+        json params = {{"points", points},
+                       {"include_waves", includeWaves},
+                       {"respect_clip_volumes", respectClipVolumes}};
+        return requireWater(rtapi::waterQueryBatch(params, out), out);
+    }, py::arg("points"), py::arg("include_waves") = true,
+       py::arg("respect_clip_volumes") = true,
+       "Query many [x, y, z] points against one wave-set snapshot; returns column "
+       "arrays (height, wave_height, normal, foam, submerged, body_id, wave_set).");
+
+    water.def("rt_status", []() {
+        json out;
+        return requireWater(rtapi::waterRtStatus(out), out);
+    }, "W3a: the path tracer's ocean/lake grids (bodies, live waves, prepass and "
+       "TLAS rebuild counters, last issue). Zero until Rendered mode drew water.");
+
+    water.def("shore_status", [](py::object points) {
+        json params = json::object();
+        if (!points.is_none()) {
+            json arr = json::array();
+            for (py::handle p : points) {
+                auto seq = py::reinterpret_borrow<py::sequence>(p);
+                if (py::len(seq) != 2) throw py::value_error("points are (x, z) pairs");
+                arr.push_back({seq[0].cast<float>(), seq[1].cast<float>()});
+            }
+            params["points"] = std::move(arr);
+        }
+        json out;
+        return requireWater(rtapi::waterShoreStatus(params, out), out);
+    }, py::arg("points") = py::none(),
+       "W4a shore field baked from the scene (grid, bake stats, last issue); "
+       "points=[(x, z), ...] also samples depth / signed distance / shore normal.");
+
+    water.def("rebuild_shore", []() {
+        json out;
+        return requireWater(rtapi::waterRebuildShore(out), out);
+    }, "Re-bake the shore field from the scene now and return water.shore_status.");
 }
 
 } // namespace rtpy

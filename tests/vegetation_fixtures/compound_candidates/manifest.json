@@ -1,0 +1,126 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "families": [
+    "compound/furrowed",
+    "compound/plate"
+  ],
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "pilots": [
+    {
+      "species": "Carob",
+      "slug": "carob",
+      "family": "compound/furrowed",
+      "pairs": 4,
+      "terminal": false,
+      "width": 0.465,
+      "seeds": {
+        "1": {
+          "leaves": 18362,
+          "barkTriangles": 43936,
+          "leafTriangles": 73448,
+          "totalTriangles": 117384
+        },
+        "7": {
+          "leaves": 18421,
+          "barkTriangles": 43936,
+          "leafTriangles": 73684,
+          "totalTriangles": 117620
+        },
+        "42": {
+          "leaves": 18404,
+          "barkTriangles": 43776,
+          "leafTriangles": 73616,
+          "totalTriangles": 117392
+        }
+      }
+    },
+    {
+      "species": "Neem",
+      "slug": "neem",
+      "family": "compound/furrowed",
+      "pairs": 6,
+      "terminal": true,
+      "width": 0.39,
+      "seeds": {
+        "1": {
+          "leaves": 20849,
+          "barkTriangles": 48096,
+          "leafTriangles": 83396,
+          "totalTriangles": 131492
+        },
+        "7": {
+          "leaves": 20802,
+          "barkTriangles": 48096,
+          "leafTriangles": 83208,
+          "totalTriangles": 131304
+        },
+        "42": {
+          "leaves": 20803,
+          "barkTriangles": 48096,
+          "leafTriangles": 83212,
+          "totalTriangles": 131308
+        }
+      }
+    },
+    {
+      "species": "Chinese Pistache",
+      "slug": "chinese_pistache",
+      "family": "compound/plate",
+      "pairs": 6,
+      "terminal": false,
+      "width": 0.335,
+      "seeds": {
+        "1": {
+          "leaves": 16204,
+          "barkTriangles": 43936,
+          "leafTriangles": 64816,
+          "totalTriangles": 108752
+        },
+        "7": {
+          "leaves": 16268,
+          "barkTriangles": 43936,
+          "leafTriangles": 65072,
+          "totalTriangles": 109008
+        },
+        "42": {
+          "leaves": 16087,
+          "barkTriangles": 43936,
+          "leafTriangles": 64348,
+          "totalTriangles": 108284
+        }
+      }
+    },
+    {
+      "species": "African Blackwood",
+      "slug": "african_blackwood",
+      "family": "compound/plate",
+      "pairs": 5,
+      "terminal": true,
+      "width": 0.313,
+      "seeds": {
+        "1": {
+          "leaves": 11215,
+          "barkTriangles": 35040,
+          "leafTriangles": 44860,
+          "totalTriangles": 79900
+        },
+        "7": {
+          "leaves": 11353,
+          "barkTriangles": 35200,
+          "leafTriangles": 45412,
+          "totalTriangles": 80612
+        },
+        "42": {
+          "leaves": 11300,
+          "barkTriangles": 35200,
+          "leafTriangles": 45200,
+          "totalTriangles": 80400
+        }
+      }
+    }
+  ]
+}

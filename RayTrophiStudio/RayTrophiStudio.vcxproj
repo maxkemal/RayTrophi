@@ -600,15 +600,18 @@
     <ClInclude Include="source\include\Water\WaterGpuAbi.h" />
     <ClInclude Include="source\include\Water\WaterPhysicsBridge.h" />
     <ClInclude Include="source\include\Water\WaterQuery.h" />
+    <ClInclude Include="source\include\Water\WaterRtSurface.h" />
     <ClInclude Include="source\include\Water\WaterSpectrum.h" />
     <ClInclude Include="source\include\Water\WaterGpuResources.h" />
     <ClInclude Include="source\include\Water\WaterRiverMesh.h" />
     <ClInclude Include="source\include\Water\WaterInteractionQueue.h" />
+    <ClInclude Include="source\include\Water\WaterShoreBake.h" />
     <ClInclude Include="source\include\Water\WaterShoreField.h" />
     <ClInclude Include="source\include\Water\WaterShoreline.h" />
     <ClInclude Include="source\include\Water\WaterTypes.h" />
     <ClInclude Include="source\include\Water\WaterUnderwater.h" />
     <ClInclude Include="source\include\Water\WaterVulkanRenderer.h" />
+    <ClInclude Include="source\include\Water\WaterWaveSet.h" />
     <ClInclude Include="source\include\Water\WaterWorld.h" />
     <ClInclude Include="source\include\UI\VegetationUI.h" />
     <ClInclude Include="source\include\Vegetation\PttFoliage.h" />
@@ -2378,6 +2381,7 @@
     <ClCompile Include="source\src\Backend\VulkanBackend_FoliageWind.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBufferAddressLedger.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Spheres.cpp" />
+    <ClCompile Include="source\src\Backend\VulkanBackend_WaterV4.cpp" />
     <ClCompile Include="source\src\Backend\VulkanBackend_Pose.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -2444,6 +2448,10 @@
     <ClCompile Include="source\src\Vegetation\PttBark.cpp" />
     <ClCompile Include="source\src\Vegetation\PttCurve.cpp" />
     <ClCompile Include="source\src\Vegetation\GrassTuft.cpp" />
+    <ClCompile Include="source\src\Vegetation\ShrubGenerator.cpp" />
+    <ClCompile Include="source\src\Vegetation\FlowerGenerator.cpp" />
+    <ClCompile Include="source\src\Vegetation\FernGenerator.cpp" />
+    <ClCompile Include="source\src\Vegetation\PlantCatalog.cpp" />
     <ClCompile Include="source\src\Vegetation\PttGrow.cpp" />
     <ClCompile Include="source\src\Vegetation\PttNoise.cpp" />
     <ClCompile Include="source\src\Vegetation\PttWood.cpp" />
@@ -2460,10 +2468,14 @@
     <ClCompile Include="source\src\Water\WaterGpuResources.cpp" />
     <ClCompile Include="source\src\Water\WaterRiverMesh.cpp" />
     <ClCompile Include="source\src\Water\WaterInteractionQueue.cpp" />
+    <ClCompile Include="source\src\Water\WaterShoreBake.cpp" />
     <ClCompile Include="source\src\Water\WaterShoreField.cpp" />
     <ClCompile Include="source\src\Water\WaterShoreline.cpp" />
     <ClCompile Include="source\src\Water\WaterUnderwater.cpp" />
     <ClCompile Include="source\src\Water\WaterVulkanRenderer.cpp" />
+    <ClCompile Include="source\src\Water\WaterVulkanWaves.cpp" />
+    <ClCompile Include="source\src\Water\WaterRtSurface.cpp" />
+    <ClCompile Include="source\src\Water\WaterWaveSet.cpp" />
     <ClCompile Include="source\src\Water\WaterWorld.cpp" />
     <ClCompile Include="source\src\UI\VegetationUI.cpp" />
     <ClCompile Include="source\src\Vegetation\PttLeaves.cpp" />

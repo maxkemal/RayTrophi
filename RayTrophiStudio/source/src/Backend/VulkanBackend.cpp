@@ -389,6 +389,16 @@ bool refreshVulkanInstanceDataBinding(VulkanRT::VulkanDevice* device,
 }
 }
 
+namespace Backend {
+// VulkanBackend_WaterV4.cpp rebuilds the TLAS outside updateGeometry when the
+// set of RT water bodies changes; the lookup tables must follow it.
+void refreshVulkanRtLookupBindings(VulkanRT::VulkanDevice* device,
+                                   const std::vector<VulkanRT::TLASInstance>& instances) {
+    refreshVulkanGeometryDataBinding(device);
+    refreshVulkanInstanceDataBinding(device, instances);
+}
+} // namespace Backend
+
 #ifdef _WIN32
 extern "C" FARPROC WINAPI DelayLoadFailureHook(unsigned int dliNotify, PDelayLoadInfo pdli) {
     if (!pdli) return nullptr;
@@ -5146,13 +5156,20 @@ void VulkanDevice::bindRTDescriptors(const ImageHandle& outputImage,
     VkImageView waterV4FoamView = VK_NULL_HANDLE;
     VkSampler waterV4Sampler = VK_NULL_HANDLE;
     VkBuffer waterV4BodyBuf = VK_NULL_HANDLE;
+    VkImageView waterV4ShoreView = VK_NULL_HANDLE;
+    VkSampler waterV4ShoreSampler = VK_NULL_HANDLE;
     VkCommandBuffer waterInitCmd = VK_NULL_HANDLE;
-    if (Water::WaterVulkanRenderer::global().needsRtFallbackInit(m_device)) {
+    // ★ forRayTracing(), not global(): the viewport's water renderer lives on
+    // the RASTER VkDevice, so its views were never this device's and binding
+    // 41/42 always fell back to the flat 1x1 dummy (W3a).
+    Water::WaterVulkanRenderer& waterRt = Water::WaterVulkanRenderer::forRayTracing();
+    if (waterRt.needsRtFallbackInit(m_device)) {
         waterInitCmd = beginSingleTimeCommands();
     }
-    Water::WaterVulkanRenderer::global().getRtDescriptors(
+    waterRt.getRtDescriptors(
         m_device, m_physicalDevice, waterInitCmd,
-        waterV4WavesView, waterV4FoamView, waterV4Sampler, waterV4BodyBuf);
+        waterV4WavesView, waterV4FoamView, waterV4Sampler, waterV4BodyBuf,
+        waterV4ShoreView, waterV4ShoreSampler);
     if (waterInitCmd != VK_NULL_HANDLE) {
         endSingleTimeCommands(waterInitCmd);
     }
@@ -5199,6 +5216,23 @@ void VulkanDevice::bindRTDescriptors(const ImageHandle& outputImage,
     w43.descriptorCount = 1;
     w43.pBufferInfo = &waterBodyInfo;
     writes.push_back(w43);
+
+    // Binding 44: Water V4 shore field (W4a). A fixed image per device, so
+    // this write changes only when the RT water instance comes up.
+    VkDescriptorImageInfo waterShoreInfo{};
+    waterShoreInfo.sampler = waterV4ShoreSampler;
+    waterShoreInfo.imageView = waterV4ShoreView;
+    waterShoreInfo.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+    VkWriteDescriptorSet w44{};
+    w44.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    w44.dstSet = m_rtDescriptorSet;
+    w44.dstBinding = 44;
+    w44.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    w44.descriptorCount = 1;
+    w44.pImageInfo = &waterShoreInfo;
+    if (waterShoreInfo.imageView && waterShoreInfo.sampler) {
+        writes.push_back(w44);
+    }
 
     // Update bindings immediately (safe local buffers)
     if (!writes.empty()) {
@@ -8827,6 +8861,7 @@ void VulkanBackendAdapter::shutdown() {
     m_realtimeDenoiser.destroy(*m_device);
     m_rawGuard.destroy(*m_device);
     m_volumeInstrumentation.destroy(*m_device);
+    releaseWaterRtResources();
     if (m_volumeLightCache.buffer) m_device->destroyBuffer(m_volumeLightCache);
     m_volumeLightCache = {};
     m_volumeLightCacheStatus = {};
@@ -12248,6 +12283,8 @@ void VulkanBackendAdapter::updateGeometry(const std::vector<std::shared_ptr<Hitt
     // The sphere builder owns its short command submission, so it runs after the
     // triangle batch. Failure leaves the ordinary scene usable.
     appendProceduralSphereCloud(vkInstances, instanceSources);
+    // Water V4 RT grids (W3a): after every BLAS release, one per ocean/lake.
+    appendWaterRtSurfaces(vkInstances, instanceSources);
 
     VulkanRT::applyRayVisibilityMasks(vkInstances, instanceSources);
     m_vkInstances = vkInstances; // Store for updates
@@ -19940,6 +19977,11 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         }
         m_imagesCleared = false; // consumed — next reset can clear again
 
+        // Water V4 (W3a): this device's FFT must exist before the descriptors
+        // pick live or fallback wave views; a changed set of RT bodies
+        // rebuilds the TLAS here, out of band, before anything is recorded.
+        syncWaterRtFrame(shaderDir);
+
         m_device->bindRTDescriptors(
             m_outputImage,
             &m_denoiserColorImage,
@@ -20109,6 +20151,7 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
             std::function<void(VkCommandBuffer)> hairPrepass;
             const bool needsHairPrepass=hairGpuPrepassPending();
             const bool needsInstancePrepass=m_gpuInstanceUpdatePending;
+            const bool needsWaterPrepass=waterRtPrepassDue();
             if (needsHairPrepass) {
                 // The hair BLAS is single-copy, so the OTHER slot's in-flight trace must
                 // finish before we overwrite it this frame. Waiting the consume slot
@@ -20117,10 +20160,13 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
                 // work) is untouched, and static frames keep full ping-pong.
                 if (m_tonemappedSlotInFlight[consumeSlot]) m_device->waitFrameSlot(consumeSlot);
             }
-            if(needsHairPrepass||needsInstancePrepass){
-                hairPrepass=[this,submitSlot,needsHairPrepass,needsInstancePrepass](VkCommandBuffer cmd){
+            if(needsHairPrepass||needsInstancePrepass||needsWaterPrepass){
+                hairPrepass=[this,submitSlot,needsHairPrepass,needsInstancePrepass,needsWaterPrepass](VkCommandBuffer cmd){
                     if(needsHairPrepass) recordHairPrepass(cmd);
                     if(needsInstancePrepass) recordGpuInstancePrepass(cmd,submitSlot);
+                    // Last: its TLAS rebuild reads the instance array the
+                    // passes above may just have rewritten.
+                    if(needsWaterPrepass) recordWaterRtPrepass(cmd);
                 };
             }
 
@@ -20201,7 +20247,10 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
         // is unavailable (shader load failed, alloc failed, etc).
         const bool traceOK = m_device->traceRaysAndReadback(
             width, height, m_outputImage, m_stagingBuffer,
-            [this](VkCommandBuffer cmd) { m_motionHistory.recordSkinnedPositions(cmd); });
+            [this](VkCommandBuffer cmd) {
+                m_motionHistory.recordSkinnedPositions(cmd);
+                recordWaterRtPrepass(cmd);
+            });
         if (!traceOK) {
             rePresentCachedFrame();
             return;

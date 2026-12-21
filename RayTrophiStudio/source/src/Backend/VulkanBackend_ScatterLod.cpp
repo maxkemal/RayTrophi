@@ -11,6 +11,7 @@
 // ============================================================================
 
 #include "Backend/VulkanBackend.h"
+#include "../Viewport/ScatterLodBounds.h"
 #include "Viewport/ScatterLodSource.h"
 #include "../Viewport/ScatterLodSlices.h"
 #include "../Viewport/ScatterDagProbe.h"
@@ -174,11 +175,15 @@ void VulkanBackendAdapter::ensureScatterLodMeshes(const std::string& sourceMeshK
         else report += " | regroup=" + detail;
     }
     size_t previousTris = sourceTris;
+    const auto sourceKey = ScatterLodCache::sourceKey(in, seed);
     for (int level = 1; level <= 2; ++level) {
+        if (level == 2 && lod.lod2_keep == lod.lod1_keep) {
+            break;
+        }
         const float keep = level == 1 ? lod.lod1_keep : lod.lod2_keep;
         ScatterLodBuilder::Output out;
         std::string why;
-        const std::uint64_t cacheKey = ScatterLodCache::computeKey(in, keep, seed);
+        const auto cacheKey = ScatterLodCache::levelKey(sourceKey, keep);
         bool cacheHit = ScatterLodCache::load(cacheKey, out);
         if (!cacheHit) {
             if (!ScatterLodBuilder::build(in, keep, seed, out, &why)) {
@@ -329,21 +334,8 @@ void VulkanBackendAdapter::fillScatterLodBinding(const RasterMeshBuffer& owner,
     }
     const uint32_t ownerTris = meshTriangles(owner);
     float ownerRadius = 0.0f;
-    for (const auto& [k, m] : m_rasterMeshes) {
-        if (&m == &owner) {
-            auto bbIt = m_rasterMeshBBoxes.find(k);
-            if (bbIt != m_rasterMeshBBoxes.end() && bbIt->second.is_valid()) {
-                const Vec3 ext = bbIt->second.max - bbIt->second.min;
-                if (ScatterLod::modeOf(group->lod) == ScatterLod::Mode::Auto) {
-                    b.autoHalfExtent[0] = ext.x * 0.5f;
-                    b.autoHalfExtent[1] = ext.y * 0.5f;
-                    b.autoHalfExtent[2] = ext.z * 0.5f;
-                    b.autoHalfExtent[3] = 1.f;
-                }
-                ownerRadius = 0.5f * std::sqrt(ext.x * ext.x + ext.y * ext.y + ext.z * ext.z);
-            }
-            break;
-        }
+    if (ScatterLod::modeOf(group->lod) == ScatterLod::Mode::Auto) {
+        ownerRadius = ScatterLod::enableAutoFit(b.autoHalfExtent);
     }
     const ScatterLod::Resolved lod =
         ScatterLod::resolve(group->lod, isFoliage(*group), ownerTris, ownerRadius);
@@ -374,9 +366,23 @@ void VulkanBackendAdapter::fillScatterLodBinding(const RasterMeshBuffer& owner,
     b.flags |= RasterGpuCull::kFlagScreenLod;
     b.lod1Px = lod.lod1_px;
     b.lod2Px = lod.lod2_px;
-    // The proxy card answers proxy_px only when the binding already carries a
-    // usable (cheaper) proxy; rebuildRasterCullBindings decided that.
-    b.proxyPx = (b.flags & RasterGpuCull::kFlagHasProxy) ? lod.proxy_px : 0.0f;
+    // The binding compares the card with LOD0. A thinned LOD can already
+    // cost less than the ribbon mesh. Keep that level at long distances.
+    // Budget splitting has a separate fallback policy and keeps its slots.
+    uint32_t lastTriangles = ownerTris;
+    if (lod.lod1_px > 0.f && b.lod1DrawSlot != RasterGpuCull::kNoSlot) {
+        lastTriangles = b.lod1ElementCount / 3u;
+    }
+    if (lod.lod2_px > 0.f) {
+        if (b.lod2DrawSlot != RasterGpuCull::kNoSlot) {
+            lastTriangles = b.lod2ElementCount / 3u;
+        } else if (b.lod1DrawSlot != RasterGpuCull::kNoSlot) {
+            lastTriangles = b.lod1ElementCount / 3u;
+        }
+    }
+    const bool cheaperCard = (b.flags & RasterGpuCull::kFlagHasProxy) &&
+                             b.proxyElementCount > 0 && b.proxyElementCount / 3u < lastTriangles;
+    b.proxyPx = cheaperCard ? lod.proxy_px : 0.f;
     b.cullPx = lod.cull_px;
     // windGroup is assigned by buildFoliageWindTables, independent of LOD.
 }

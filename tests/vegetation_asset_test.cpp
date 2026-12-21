@@ -26,7 +26,8 @@ int main(int argc, char** argv) {
     const std::vector<std::string> expected = {
         "English Oak", "Scots Pine",
 #ifdef RT_VEG_CANDIDATES
-        "Aleppo Pine",
+        "Aleppo Pine", "Chinese Pine", "Slash Pine", "Japanese Red Pine",
+        "Japanese White Pine", "Limber Pine", "Virginia Pine",
 #endif
         "Weeping Willow"
     };
@@ -92,6 +93,17 @@ int main(int argc, char** argv) {
 
     PreviewCache cache;
     check(cache.prepare(recipe, nullptr).empty(), "preview prepare");
+    Recipe withGuide = recipe;
+    withGuide.branchSplines.push_back({7, 0.42, 0.06, {{0, 0, 0}, {1, 0.2, 0}, {2, 0.8, 0.3}}});
+    {
+        PreviewCache edited;
+        check(edited.prepare(withGuide, nullptr).empty(), "prepare branch");
+        check(edited.plant.limbs.size() == cache.plant.limbs.size() + 1, "manual limb count");
+        check(!edited.plant.limbs.empty() && edited.plant.limbs.back().id == "t/manual7",
+              "manual limb identity");
+        check(edited.triangles > cache.triangles, "manual branch geometry");
+        check(edited.plant.recipeJson != cache.plant.recipeJson, "manual branch cache key");
+    }
     const BuildResult& plant = cache.plant;
     if (plant.parts.empty() || plant.parts.front().position.empty()) {
         check(false, "preview mesh");
@@ -116,12 +128,42 @@ int main(int argc, char** argv) {
     check(!cache.viewPng().empty(), "impostor RGBA PNG");
     check(cache.render(-45, 1, false, nullptr, 0, false, true) != card &&
           cache.viewIndex == 7, "negative orbit wraps");
+    check(cache.directionIndex(-22.5f) == cache.directionIndex(337.5f),
+          "equivalent half-step angles select the same view");
+    for (int mip = 1; mip <= cache.maxMip; ++mip) {
+        const auto reduced = cache.render(0, 1, false, nullptr, 0, false, true, false, mip);
+        check(!reduced.empty() && cache.card(0).size == (160u >> mip), "card mip dimensions");
+        check(cache.views[0].rgba.data() == address, "mip reuses original capture");
+    }
+    check(cache.render(0, 1, false, nullptr, 0, false, true) == card,
+          "full resolution restored without quality loss");
     check(zoomPreview != basePreview, "preview zoom changes pixels");
     check(cache.render(32.0f, 1.0f, false, nullptr) == basePreview, "preview deterministic");
     const std::vector<uint8_t> jpegPreview = cache.render(32.0f, 1.0f, true, nullptr);
     check(jpegPreview.size() > 2u && jpegPreview[0] == 0xffu && jpegPreview[1] == 0xd8u,
           "preview JPEG signature");
     std::atomic<bool> cancelled{true};
+    check(!cache.bakeRuntimeAtlas(&cancelled) && cache.runtimeAtlas.empty(),
+          "cancelled bake never publishes a partial atlas");
+    check(cache.bakeRuntimeAtlas(nullptr), "bake directional runtime material");
+    const auto* atlasAddress = cache.runtimeAtlas.data();
+    check(cache.runtimeAtlas.size() == 384u * 192u * 4u, "runtime atlas dimensions");
+    for (int view = 0; view < 8; ++view) {
+        int covered = 0;
+        for (int y = 0; y < 96; ++y) {
+            for (int x = 0; x < 96; ++x) {
+                const int pixel = ((view / 4) * 96 + y) * 384 + (view % 4) * 96 + x;
+                const auto alpha = cache.runtimeAtlas[4 * pixel + 3];
+                if (x < 8 || x >= 88 || y < 8 || y >= 88) {
+                    check(alpha == 0, "runtime tile gutter");
+                }
+                covered += alpha >= 128;
+            }
+        }
+        check(covered > 0, "runtime view has a cutout silhouette");
+    }
+    check(cache.bakeRuntimeAtlas(nullptr) && atlasAddress == cache.runtimeAtlas.data(),
+          "unchanged plant reuses atlas");
     check(cache.render(32.0f, 1.0f, false, &cancelled).empty(), "cancelled preview render");
     Recipe changedRecipe;
     check(makeRecipe({{"species", "English Oak"}, {"seed", 2.0}}, changedRecipe, error),
@@ -153,20 +195,27 @@ int main(int argc, char** argv) {
     check(assetStem("../Me\xC5\x9F" "e a\xC4\x9F" "ac\xC4\xB1 1") == "Me_e_a_ac_1", "stem: " + assetStem("../Me\xC5\x9F" "e a\xC4\x9F" "ac\xC4\xB1 1"));
     check(assetStem("//") == "Plant", "empty stem");
 #ifdef RT_VEG_CANDIDATES
-    for (int seed : {1, 7, 42}) {
-        Recipe candidate;
-        if (!makeRecipe({{"species", "Aleppo Pine"}, {"seed", double(seed)}}, candidate, error)) {
-            check(false, error);
+    for (const auto& species : expected) {
+        if (!species.ends_with(" Pine") || species == "Scots Pine") {
             continue;
         }
-        const auto problem = cache.prepare(candidate, nullptr);
-        if (!problem.empty()) {
-            check(false, problem);
-            continue;
+        auto key = species.substr(0, species.size() - 5);
+        std::erase(key, ' ');
+        for (int seed : {1, 7, 42}) {
+            Recipe candidate;
+            const auto stem = "Test_" + key + std::to_string(seed);
+            if (!makeRecipe({{"species", species}, {"seed", double(seed)}}, candidate, error)) {
+                check(false, stem + ": " + error);
+                continue;
+            }
+            const auto problem = cache.prepare(candidate, nullptr);
+            if (!problem.empty()) {
+                check(false, stem + ": " + problem);
+                continue;
+            }
+            const auto saved = writeAsset(cache.plant, {dir, candidate.species, stem, false});
+            check(saved.ok(), stem + ": " + saved.error);
         }
-        const auto stem = "Test_Aleppo" + std::to_string(seed);
-        const auto saved = writeAsset(cache.plant, {dir, candidate.species, stem, false});
-        check(saved.ok(), saved.error);
     }
 #endif
     for (const auto& [species, stem] : std::vector<std::pair<std::string, std::string>>{
@@ -182,6 +231,7 @@ int main(int argc, char** argv) {
             continue;
         }
         check(cache.views[0].rgba.empty(), "changed recipe invalidates impostors");
+        check(cache.runtimeAtlas.empty(), "changed recipe invalidates runtime atlas");
         check(cache.plant.recipeJson == toJson(next), species + " replaces the cached recipe");
         const AssetInfo saved = writeAsset(cache.plant, {dir, species, stem, false});
         check(saved.ok(), species + ": " + saved.error);

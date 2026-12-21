@@ -13,6 +13,7 @@ from pathlib import Path
 from test_vegetation_variants import records
 
 from rt_ipc import RtIpc, RtIpcError
+from vegetation_session_guard import require_clean_draft
 
 
 RULE_KEYS = (
@@ -42,13 +43,14 @@ def expect_error(ipc, method, **params):
     raise AssertionError("expected IPC refusal for %s: %s" % (method, params))
 
 
-def main():
+def main(*, disposable_snapshot=None):
     if not __debug__ or sys.argv[1:] != ["--distribution"]:
         raise SystemExit("Use python -B scripts/test/test_vegetation_distribution.py --distribution")
     ipc = RtIpc()
     terrain = "VegDistribution_" + uuid.uuid4().hex[:8]
     group = "BiomeGrass_" + uuid.uuid4().hex[:8]
     try:
+        require_clean_draft(ipc.call, disposable_snapshot=disposable_snapshot)
         if (ipc.call("project.path") or ipc.call("scatter.list_groups") or
                 ipc.call("scene.list_objects") not in ([], ["Default_Cube"])):
             raise RuntimeError("Use a disposable empty scene without groups.")

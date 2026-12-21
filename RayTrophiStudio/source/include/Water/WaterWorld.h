@@ -11,7 +11,8 @@ namespace Water {
 
 // 5: waves.amplitude -> waves.height_scale (physical normalisation),
 //    foam.threshold / foam.noise_scale removed. Older files are converted.
-inline constexpr int kWaterFileVersion = 5;
+// 6: waves.frequency_scale removed; waves.seed and waves.swell_* added (W1).
+inline constexpr int kWaterFileVersion = 6;
 
 // Platform-independent Water V4 registry and state container.
 // Shared identically by Studio, Windows Player, and Android Player.
@@ -36,6 +37,13 @@ public:
     // No-op unless timeMode() == Timeline. Seconds = frame / fps.
     void syncTimeline(double timelineSeconds);
     double timeSeconds() const { return timeSeconds_; }
+
+    // Bodies with waves.inherit_atmosphere take the atmosphere's surface wind
+    // (World climate: wind_direction = where it blows TO, speed m/s). Called
+    // every frame by the app loop; writes only when the wind moved by more
+    // than 0.25 m/s or 1 degree (each write rebuilds the wave spectrum).
+    // Returns true when a body changed.
+    bool inheritAtmosphereWind(float dirX, float dirZ, float speedMps);
 
     // Cascade LOD & quality configuration.
     WaterError setCascadeConfig(const WaterCascadeConfig& config);

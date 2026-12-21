@@ -26,6 +26,10 @@ Result vegetationParameters(const std::string& species, nlohmann::json& out);
 // {"assets":[{asset,name,species,dimensions,metrics}]}: plants written by vegetationBuild, newest first.
 Result vegetationList(nlohmann::json& out);
 
+// Optional asset stem and dry_run. Publish on the main thread when writes > 0.
+Result vegetationRepair(const nlohmann::json& request, nlohmann::json& out,
+                        const std::atomic<bool>* cancel = nullptr);
+
 // The stored recipe of a generated asset: {"asset","name","species","parameters":{...}}.
 Result vegetationRecipe(const std::string& asset, nlohmann::json& out);
 

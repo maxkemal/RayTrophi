@@ -10,6 +10,7 @@ import sys
 import uuid
 
 from rt_ipc import RtIpc, RtIpcError
+from vegetation_session_guard import require_clean_draft
 from test_vegetation_scene import placements
 
 
@@ -35,7 +36,8 @@ def check_materials(path, expected):
     assert set(expected) <= names, (expected, names)
 
 
-def variant_session(q, folder):
+def variant_session(q, folder, *, disposable_snapshot=None):
+    require_clean_draft(q, disposable_snapshot=disposable_snapshot)
     if q("project.path") or q("scene.list_objects") not in ([], ["Default_Cube"]):
         raise RuntimeError("Use a new disposable Studio scene with only the default cube.")
     if q("scatter.list_groups"):

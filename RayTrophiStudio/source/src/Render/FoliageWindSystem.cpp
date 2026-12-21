@@ -180,6 +180,9 @@ struct WindLodCounts {
     int written = 0;
 };
 
+// Legacy sinusoidal CPU motion is disabled for Vulkan raster, including far
+// cards. update() returns before this path. Only the separate CUDA renderer
+// can request this fallback for profiles its deformation path cannot handle.
 static bool applyCpuWindToGroup(
     InstanceGroup& group,
     float time,

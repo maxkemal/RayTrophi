@@ -55,6 +55,10 @@ if errorlevel 1 exit /b 1
 call :build_shader "water_river.frag" "water_river_mobile_frag.spv" "-DWATER_MOBILE_TIER"
 if errorlevel 1 exit /b 1
 
+rem --- W3a: RT surface grid displacement (buffer device addresses: Vulkan 1.2) ---
+call :build_shader "water_rt_displace.comp" "water_rt_displace.spv" "--target-env vulkan1.2"
+if errorlevel 1 exit /b 1
+
 echo [Water V4] All shaders compiled, validated, and deployed.
 exit /b 0
 
@@ -73,7 +77,8 @@ if errorlevel 1 (
 )
 
 echo [Water V4] Validating %OUTNAME% ...
-"%SPIRV_VAL%" "%SPV_SRC%"
+rem --scalar-block-layout: the RT displace shader writes a scalar vec3 BLAS vertex buffer
+"%SPIRV_VAL%" --scalar-block-layout "%SPV_SRC%"
 if errorlevel 1 (
     echo [ERROR] SPIR-V validation failed for %OUTNAME%
     exit /b 1

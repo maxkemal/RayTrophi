@@ -2,6 +2,10 @@
 #extension GL_GOOGLE_include_directive : require
 #define RT_FOLIAGE_WIND_VERTEX 1
 #include "foliage_wind.glsl"
+#ifndef RT_DEPTH_PREPASS
+#define RT_PLANT_LIGHT_VIEW 1
+#endif
+#include "plant_card.glsl"
 
 layout(location = 0) in vec3 inPosition;
 layout(location = 2) in uint inMaterialID;
@@ -71,15 +75,29 @@ void main() {
 #endif
     mat4 model = mat4(modelCol0, modelCol1, modelCol2, modelCol3);
     vec3 hierNormal = vec3(0.0, 1.0, 0.0);  // unused: position path only
-    vec3 windPos = applyFoliageHier(applyFoliageWind(inPosition, packedWind),
+    bool card = isPlantCard(inMaterialID);
+    vec2 cardUV = vec2(0.0);
+    uint blendBits = 0u;
+    vec3 windPos = inPosition;
+    if (card) {
+        vec3 rest = facePlantCard(inPosition, inTexCoord, model, pc.viewProj, pc.cameraPos.xyz,
+                                  cardUV, hierNormal, blendBits);
+        WindRecord record;
+        bool hierarchical = loadWindRecord(uint(gl_VertexIndex), packedWind,
+                                           vec2(inModelCol1.w, inModelCol2.w), record);
+        windPos = hierarchical
+            ? bendPlantCard(rest, inPosition.y, record, mat3(model), false) : rest;
+    } else {
+        windPos = applyFoliageHier(applyFoliageWind(inPosition, packedWind),
                                     uint(gl_VertexIndex), mat3(model), packedWind,
                                     vec2(inModelCol1.w, inModelCol2.w), false,
                                     hierNormal);
+    }
     vec4 worldPos = model * vec4(windPos, 1.0);
     gl_Position = pc.viewProj * worldPos;
     if (RT_HIDE_FLAG > 0.5) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // outside the clip volume: dropped
     }
-    vMaterialID = inMaterialID;
-    vTexCoord = vec2(inTexCoord.x, 1.0 - inTexCoord.y);
+    vMaterialID = inMaterialID | blendBits;
+    vTexCoord = card ? cardUV : vec2(inTexCoord.x, 1.0 - inTexCoord.y);
 }

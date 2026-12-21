@@ -3188,6 +3188,9 @@
     <ClCompile Include="source\src\Backend\VulkanBackend_Spheres.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Backend\VulkanBackend_WaterV4.cpp">
+      <Filter>Kaynak Dosyalar</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Backend\VulkanSkinningBatch.cpp">
       <Filter>Kaynak Dosyalar</Filter>
     </ClCompile>

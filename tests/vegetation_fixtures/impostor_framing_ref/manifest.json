@@ -1,0 +1,67 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "three": "0.187.0",
+  "method": "pure-cpu-orthographic-software-rasterizer",
+  "upstreamWebGlBakeSupportedInNode": false,
+  "reason": "Upstream ptt/src/impostor.js bakeImpostor() requires a live WebGL2 renderer (WebGLRenderTarget MRT + GLSL3 ShaderMaterial). No pre-rendered 8-view impostor atlas images exist in tests/vegetation_fixtures/.",
+  "tile": 192,
+  "padding": 2,
+  "captureCutoff": 0.43,
+  "engineCutoff": 0.5,
+  "viewCount": 8,
+  "seeds": [
+    1,
+    7,
+    42
+  ],
+  "species": [
+    {
+      "species": "English Oak",
+      "slug": "english_oak",
+      "seed1": {
+        "paddedOrthoRadiusM": 8.3234,
+        "planeSizeM": 16.6468,
+        "heightM": 9.9177,
+        "meanCoverage043": 0.189066,
+        "meanCoverage050": 0.189066,
+        "meanCutoffDiff": 0,
+        "leafAtlas043": 0.54755,
+        "leafAtlas050": 0.54755,
+        "maxFillRatioX": 0.9271,
+        "maxFillRatioY": 0.5938
+      }
+    },
+    {
+      "species": "Scots Pine",
+      "slug": "scots_pine",
+      "seed1": {
+        "paddedOrthoRadiusM": 9.2365,
+        "planeSizeM": 18.4729,
+        "heightM": 16.0844,
+        "meanCoverage043": 0.194695,
+        "meanCoverage050": 0.194695,
+        "meanCutoffDiff": 0,
+        "leafAtlas043": 0.254482,
+        "leafAtlas050": 0.254482,
+        "maxFillRatioX": 0.6979,
+        "maxFillRatioY": 0.8646
+      }
+    },
+    {
+      "species": "Weeping Willow",
+      "slug": "weeping_willow",
+      "seed1": {
+        "paddedOrthoRadiusM": 7.5417,
+        "planeSizeM": 15.0833,
+        "heightM": 11.9664,
+        "meanCoverage043": 0.224555,
+        "meanCoverage050": 0.224555,
+        "meanCutoffDiff": 0,
+        "leafAtlas043": 0.518959,
+        "leafAtlas050": 0.518959,
+        "maxFillRatioX": 0.776,
+        "maxFillRatioY": 0.7917
+      }
+    }
+  ]
+}

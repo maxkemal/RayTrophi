@@ -86,6 +86,11 @@ const uint PL_CAMERA_SEGMENT = 1u << 21;
 const uint PL_NO_SKY_RADIANCE = 1u << 22;
 const uint PL_PRIMARY_SKINNED = 1u << 23;
 const uint PL_PRIMARY_PREVIOUS_SKIN = 1u << 24;
+// Bits 25..30: SVGF gloss guide (svgf_motion_guide.glsl).
+// Set by the V4 RT water surface (water_rt_surface.glsl) when the ray
+// REFRACTED through it: raygen enters or leaves that body's medium. Cleared
+// by plMetaReset every bounce, so it describes exactly the last hit.
+const uint PL_WATER_V4_CROSSED = 1u << 31;
 
 // Octahedral unit-vector packing for the denoiser normal AOV.
 vec2 plOctWrap(vec2 v) {

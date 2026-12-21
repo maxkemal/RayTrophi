@@ -14575,7 +14575,7 @@ static const MethodDescriptor desc_vegetation_add_to_scene = {
 static const MethodRegistration reg_vegetation_add_to_scene(desc_vegetation_add_to_scene);
 
 static const MethodParam params_vegetation_build[] = {
-    {"preview", "object", false, "save=false only. yaw in degrees (-360..360), zoom 0.5..3", nullptr, nullptr, nullptr, false},
+    {"preview", "object", false, "save=false only. yaw in degrees (-360..360), zoom 0.5..3. Set impostor=true and atlas=true for eight RGBA views in impostor.atlas.png_hex. Optional impostor mip is an integer 0..5 (160..5 px per view).", nullptr, nullptr, nullptr, false},
     {"save", "bool", false, "", "true", nullptr, nullptr, false},
     {"add_to_scene", "bool", false, "", "false", nullptr, "bool", false},
     {"position", "vec3", false, "trunk base, metres", nullptr, nullptr, nullptr, false},
@@ -14687,6 +14687,23 @@ static const MethodDescriptor desc_vegetation_recipe = {
     true
 };
 static const MethodRegistration reg_vegetation_recipe(desc_vegetation_recipe);
+
+static const MethodParam params_vegetation_repair[] = {
+    {"asset", "string", false, "Generated file stem without extension", nullptr, nullptr, nullptr, false},
+    {"dry_run", "bool", false, "Report missing files without restoring or backing up", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_vegetation_repair = {
+    "vegetation.repair", "vegetation",
+    "Back up generated plant recipes and restore missing library files.",
+    "Leave asset empty to include all generated plants and presets. Existing files are never replaced. Inspect errors, pending, backed_up and repaired.",
+    "write", "SceneWrite|FilesRead|FilesWrite", false, "any",
+    "vegetation|repair",
+    nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    params_vegetation_repair, 2,
+    true
+};
+static const MethodRegistration reg_vegetation_repair(desc_vegetation_repair);
 
 static const MethodParam params_vegetation_save_preset[] = {
     {"preset", "string", true, "New name, 1-64 ASCII letters, digits, hyphens or underscores", nullptr, nullptr, nullptr, false},
@@ -15701,7 +15718,7 @@ static const MethodParam params_water_get[] = {
 static const MethodDescriptor desc_water_get = {
     "water.get", "water",
     "Return one Water V4 body; 'derived' reports the sea state its waves produce",
-    "derived (read-only, never saved): hm0_m (significant wave height of the JONSWAP+TMA spectrum, 4*sqrt(m0)), hm0_grid_m (what the 3x128^2 FFT grid can represent), cascade_sigma_m, peak_period_s, peak_wavelength_m. Check hm0_m after a parameter change instead of judging height by eye. waves.height_scale multiplies the PHYSICAL spectrum (1 = what wind/fetch/depth give); the pre-W0 'amplitude' field is rejected.",
+    "derived (read-only, never saved): hm0_m (significant wave height of the JONSWAP+TMA spectrum incl. swell, 4*sqrt(m0)), hm0_grid_m (what the 4x128^2 FFT grid can represent), cascade_sigma_m (16/64/256/1024 m), fine_band_sigma_m, peak_period_s, peak_wavelength_m, swell_wavelength_m, wave_set (+ wave_set_shared_with, wave_set_overflow, query_modes). Check hm0_m after a parameter change instead of judging height by eye. waves.height_scale multiplies the PHYSICAL spectrum (1 = what wind/fetch/depth give); the pre-W0 'amplitude' and the removed 'frequency_scale' are rejected. W1: waves.seed (integer phases, same sea at any FFT resolution), waves.swell_hm0_m / swell_period_s / swell_direction_rad (separate narrow swell, 0 = none).",
     "read", "Read", false, "any",
     "water|get|waves|hm0",
     "water.list|water.wave_probe",
@@ -15758,6 +15775,36 @@ static const MethodDescriptor desc_water_query = {
 };
 static const MethodRegistration reg_water_query(desc_water_query);
 
+static const MethodParam params_water_query_batch[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_query_batch = {
+    "water.query_batch", "water",
+    "Query many [x,y,z] points against one wave-set snapshot (height, wave height, normal, foam, submerged), as column arrays",
+    "points <= 4096. Waves are the long and mid bands (lambda > 4.5 m) of the body's wave set: the same h0 modes the GPU FFT animates, with the horizontal displacement inverted, so the height is that of the drawn surface (no GPU readback, no frame lag). wave_set = -1 for rivers, volumes and include_waves=false. The capillary band is not summed; its sigma is water.get derived.fine_band_sigma_m.",
+    "read", "Read", false, "any",
+    "water|query|batch|buoyancy|waves",
+    "water.query|water.wave_probe|water.status",
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_query_batch, 2,
+    true
+};
+static const MethodRegistration reg_water_query_batch(desc_water_query_batch);
+
+static const MethodDescriptor desc_water_rebuild_shore = {
+    "water.rebuild_shore", "water",
+    "Re-bake the shore field from the scene now and return water.shore_status",
+    "The frame loop re-bakes by itself ~0.35 s after the static scene or the primary ocean/lake stops changing; call this in tests right after building a scene instead of waiting a frame.",
+    "write", "SceneWrite", false, "any",
+    "water|rebuild|shore|bake",
+    "water.shore_status",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_water_rebuild_shore(desc_water_rebuild_shore);
+
 static const MethodParam params_water_remove[] = {
     {"code", "string", false, "", nullptr, nullptr, nullptr, false},
     {"field", "any", false, "", nullptr, nullptr, nullptr, false},
@@ -15774,6 +15821,19 @@ static const MethodDescriptor desc_water_remove = {
     false
 };
 static const MethodRegistration reg_water_remove(desc_water_remove);
+
+static const MethodDescriptor desc_water_rt_status = {
+    "water.rt_status", "water",
+    "Report the Vulkan path tracer's ocean/lake surface (W3a): RT bodies, live waves, prepass and TLAS rebuild counters",
+    "Mesh-less oceans and lakes are ray traced as a camera-centred displaced grid (the raster clipmap plus a skirt to the horizon), one BLAS per body, at most 4. bodies lists bodies with a grid in the TLAS; skipped_bodies those over the limit. waves_live false means the RT device still binds the flat 1x1 fallback. prepass_count rises only when water time, layout or the snapped camera moved; a static sea accumulates. All zero until Rendered mode or render.start drew a frame with water.",
+    "read", "Read", false, "any",
+    "water|rt|status|ocean|ray tracing|render|diagnostics",
+    "water.status|water.set_time|render.start",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_water_rt_status(desc_water_rt_status);
 
 static const MethodParam params_water_set_cascade[] = {
     {"code", "string", false, "", nullptr, nullptr, nullptr, false},
@@ -15845,29 +15905,33 @@ static const MethodDescriptor desc_water_set_wind = {
 };
 static const MethodRegistration reg_water_set_wind(desc_water_set_wind);
 
+static const MethodParam params_water_shore_status[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
 static const MethodDescriptor desc_water_shore_status = {
     "water.shore_status", "water",
-    nullptr,
-    nullptr,
+    "Report the W4a shore field baked from the scene (grid, land/water nodes, meshes read, last issue); points=[[x,z],...] samples depth and distance to the waterline",
+    "One field for the first enabled ocean/lake, baked from every static visible mesh (terrain, rocks, piers; dynamic/kinematic rigid bodies, triggers and NPCs are skipped). A triangle crossing the water plane marks its waterline as land, so vertical pillars count. bake.last_issue says why there is no field (no body, nothing crosses the plane). Sample sdf < 0 is water, > 0 land; depth is the still-water column. Raster and RT shore foam, the contact ring around rocks and depth-limited waves all read this field. swe_running stays false until W4b (moving-object wakes) consumes the SWE.",
     "read", "Read", false, "any",
-    "water|shore|status",
-    nullptr,
+    "water|shore|status|foam|coast|diagnostics",
+    "water.rebuild_shore|water.status|water.rt_status",
     nullptr, nullptr, nullptr, nullptr,
-    nullptr, 0,
-    false
+    params_water_shore_status, 2,
+    true
 };
 static const MethodRegistration reg_water_shore_status(desc_water_shore_status);
 
 static const MethodDescriptor desc_water_status = {
     "water.status", "water",
-    nullptr,
-    nullptr,
+    "Report the Water V4 world: bodies, clock, cascades, wave sets, renderer limits and the raster water's sky lighting",
+    "raster_sky (W2a) is what the RayFusion/raster water was last lit by: source ibl = the prefiltered environment RayFusion surfaces read (HDRI or the baked Physical Sky), color = solid world colour, fallback = that IBL was not ready, so the sea ignores the sky's colour; none = no frame drawn with water yet. sun_radiance is the directional light's colour x intensity with no floor: at dusk it should turn red with the terrain, after sunset the sea goes dark.",
     "read", "Read", false, "any",
-    "water|status",
-    nullptr,
+    "water|status|ocean|sky|atmosphere",
+    "water.rt_status|water.list|world.set_climate",
     nullptr, nullptr, nullptr, nullptr,
     nullptr, 0,
-    false
+    true
 };
 static const MethodRegistration reg_water_status(desc_water_status);
 
@@ -15912,10 +15976,10 @@ static const MethodParam params_water_wave_probe[] = {
 static const MethodDescriptor desc_water_wave_probe = {
     "water.wave_probe", "water",
     "Arm or read the GPU wave-buffer probe: measured Hm0 and sigma per cascade vs the spectrum, foam cover, determinism hash",
-    "Call with {arm:true}, then poll without arm until valid=true and serial equals the returned request (about 3 drawn frames; needs the raster viewport to draw). hm0_measured_m = 4*sqrt(sum of cascade variances) over the 128^2 buffers; expected.hm0_grid_m is what that grid should give for the first body. A single snapshot scatters about 4-8 percent around it: average several water times before judging. hash is FNV-1a 64 over the raw half-float buffer: same time_seconds and layout_version -> same hash. waves_computed_this_frame=false means the buffer was reused because time did not change. Only the first water body drives the FFT (W0).",
+    "Call with {arm:true} (optional id/name: probe that body's wave set, default set 0), then poll without arm until valid=true and serial equals the returned request (about 3 drawn frames; needs the raster viewport to draw). hm0_measured_m = 4*sqrt(sum of the 4 cascade variances); expected.hm0_grid_m is what that grid should give for the set. A single snapshot scatters about 4-8 percent around it: average several water times before judging. hash is FNV-1a 64 over the raw half-float layers: same time_seconds and layout_version -> same hash. W1: read with points=[[x,z],...] (<=1024) to compare the CPU wave query (water.query) with the GPU buffer at the probe's time: compare.max_error_long_m is CPU vs the cascades the CPU sums (should be ~cm), compare.rms_error_m vs all cascades is bounded by fine_band_sigma_m.",
     "read", "Read", false, "any",
     "water|wave|probe|waves|measure|determinism|qa",
-    "water.set_time|water.get|water.list",
+    "water.set_time|water.get|water.list|water.query_batch",
     nullptr, nullptr, nullptr, nullptr,
     params_water_wave_probe, 2,
     true

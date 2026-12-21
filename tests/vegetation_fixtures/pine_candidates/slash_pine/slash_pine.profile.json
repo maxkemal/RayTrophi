@@ -1,0 +1,80 @@
+{
+  "generator": "3f0e5cf63ac037567bad71b8d886efa21f92c377",
+  "species": "Slash Pine",
+  "botanicalName": "Pinus elliottii",
+  "slug": "slash_pine",
+  "shape": "pine",
+  "barkType": "plate",
+  "eligibility": {
+    "spire": false,
+    "branchlet": false,
+    "tipSpray": false,
+    "specialGrowBranch": false,
+    "hasTiers": false,
+    "tiers": 0,
+    "bent": true,
+    "clamped113": true
+  },
+  "crownForm": {
+    "stem": 0.99,
+    "widths": [
+      0.6556666666666666,
+      0.9183688888888889,
+      0.96,
+      0.7121355555555556,
+      0.2364133333333333
+    ],
+    "arch": 0.067,
+    "forkStart": null,
+    "forkLift": 0.65,
+    "spire": false,
+    "tiers": 0,
+    "lowerDrop": 0
+  },
+  "pineShoot": {
+    "needle": 0.228,
+    "needleMm": 228,
+    "length": 1.13,
+    "scale": 3.5312499999999996,
+    "aspect": 0.94,
+    "weep": 0.11999999999999997,
+    "width": 0.417,
+    "widthTimesAspect": 0.39197999999999994,
+    "rise": 0.45409000000000005,
+    "pairs": 7,
+    "tuft": 2,
+    "bent": true,
+    "clamped113": true
+  },
+  "bark": {
+    "barkType": "plate",
+    "bark": "#946148",
+    "youngBark": "#b9aa8c",
+    "barkTransition": 1,
+    "ridges": 1.31,
+    "barkScale": 1.1114285714285714,
+    "grooveScale": 1,
+    "grooveDepth": 1,
+    "scars": 0.34,
+    "lichen": 0.26,
+    "weathering": 0.4,
+    "roughness": 0.87
+  },
+  "recipeDefaults": {
+    "seed": 115569,
+    "height": 27,
+    "radius": 0.48,
+    "bend": 0.16,
+    "start": 0.44,
+    "spread": 0.31,
+    "lift": 0.53,
+    "twist": 0.37720000000000004,
+    "branches": 19,
+    "forks": 8,
+    "density": 1.16,
+    "leafSize": 0.32,
+    "droop": 0.32,
+    "leaf": "#33572b",
+    "tips": "#8bb46a"
+  }
+}

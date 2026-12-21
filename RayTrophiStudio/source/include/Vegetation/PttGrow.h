@@ -29,6 +29,8 @@ struct GrowthLimb {
     int32_t sides = 0;
     uint32_t firstPoint = 0; // into GrowthTopology::points, segments + 1 entries
     uint32_t draws = 0;
+    double tip = -1.0; // drawn taper, otherwise species default
+    double end = 1.0; // uncut axis coordinates keep sockets stable after pruning
 };
 
 // Where leaves grow, in production order. Leaves use their own random stream.
@@ -38,6 +40,8 @@ struct ShootSite {
     double light = 0.0;
     bool ownStream = false; // added for a tall tree: restart the leaf stream at leafSeed
     double leafSeed = 0.0;
+    double density = 1.0;
+    double first = -1.0;
 };
 
 struct StreamUse {
@@ -46,6 +50,8 @@ struct StreamUse {
 };
 
 struct GrowthTopology {
+    std::vector<std::string> inactiveEdits;
+    std::vector<int> reattachedStrokes;
     std::vector<GrowthLimb> limbs; // parents come before children
     std::vector<Vec3> points;
     std::vector<ShootSite> shoots;
@@ -54,6 +60,14 @@ struct GrowthTopology {
     double leafSpacing = 1.0; // height response, applied to the leaf count
     double spread = 0.0;      // recipe spread after the height response
 };
+
+inline int woodSegments(const Recipe& recipe, const GrowthLimb& limb) {
+    return recipe.curveRes == 1 ? limb.segments :
+        (std::max)(2, int(jsRound(limb.segments * recipe.curveRes)));
+}
+
+std::vector<Vec3> woodAxis(const Recipe& recipe, const GrowthTopology& tree,
+                           const GrowthLimb& limb);
 
 // A limb, or a root fork, is one grid of (segments + extra + 1) rows of (sides + 1) vertices.
 struct WoodGrid {

@@ -33,25 +33,26 @@ struct alignas(16) GpuWaterBodyParams {
     float foamParams[4] = {0.12f, 0.38f, 2.0f, 0.65f};
     // x = kind (0=Ocean,1=Lake,2=River,3=Volume), y = volumeMode, z = flags (bit0=infinite,bit1=enabled), w = inputPriority
     uint32_t identity[4] = {0, 0, 0, 0};
+    // W4a: originX, originZ, 1/sizeX, 1/sizeZ of the baked shore field this
+    // body reads (RT set binding 44); all 0 = no field for this body.
+    float shoreRegion[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    // W4a surf (ShoreWaveParams): Hb (m), T (s), run-up R (m), water time / T
+    float shoreWave[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 };
+static_assert(sizeof(GpuWaterBodyParams) == 144, "water_common.glsl GpuWaterBodyParams (std430)");
 
-// Push constants for water_fft_spectrum.comp (48 bytes)
+// Push constants for water_fft_spectrum.comp (32 bytes). Since W1 the
+// spectrum itself is built on the CPU (h0 buffer); the shader only animates.
 struct alignas(16) GpuWaterSpectrumPush {
-    uint32_t resolution = 256;
-    uint32_t sliceIndex = 0;
+    uint32_t resolution = 128;
+    uint32_t h0Base = 0;        // first WaterH0Texel of this set/cascade
     float patchSize = 64.0f;
+    // Scaled by the set's timeScale and wrapped to [0, kWaterLoopSeconds).
     float timeSeconds = 0.0f;
-    float windSpeedMps = 8.0f;
-    float windDirectionRad = 0.0f;
-    float fetchKm = 120.0f;
-    float depthMeters = 40.0f;
-    // 1 = physical JONSWAP/TMA heights. timeSeconds above is already scaled by
-    // the body's timeScale and wrapped to [0, kWaterLoopSeconds).
-    float heightScale = 1.0f;
-    float gravity = 9.81f;
-    float kMin = 0.0f;
-    float kMax = 1000.0f;
+    float texelShift = 0.25f;   // 0.5 * patchSize / resolution
+    float pad[3] = {0.0f, 0.0f, 0.0f};
 };
+static_assert(sizeof(GpuWaterSpectrumPush) == 32, "water_fft_spectrum.comp push layout");
 
 // Push constants for water_fft_ifft.comp (16 bytes)
 struct alignas(16) GpuWaterIfftPush {
@@ -78,5 +79,30 @@ struct alignas(16) GpuWaterCombinePush {
     // foam-free and storms foam everywhere (K3).
     float heightSigma = 0.1f;
 };
+
+// water_rt_displace.comp (W3a): displaces the RT surface grid of one body.
+// The buffers are passed by device address (buffer_reference, scalar):
+//   restVertices: vec4 per vertex (x, z, ringIndex, morphFactor), the clipmap + skirt
+//   positions:    vec3 per vertex (scalar, stride 12): the BLAS vertex buffer
+//   restXZ:       vec2 per vertex: undisplaced world XZ, read by closest-hit
+//                 for the per-pixel FFT normal and foam lookups
+struct alignas(16) GpuWaterRtDisplacePush {
+    uint64_t restVertices = 0;
+    uint64_t positions = 0;
+    uint64_t restXZ = 0;
+    uint64_t pad0 = 0;
+    // xy = snapped origin XZ, z = body elevation, w = dominant wavelength (m)
+    float originElevation[4] = {};
+    // Finite lake bounds: minX, minZ, maxX, maxZ (used when flags bit0)
+    float boundsXZ[4] = {};
+    // x = vertex count, y = first wave layer, z = flags (bit0 finite lake,
+    // bit1 has waves), w = unused
+    uint32_t params[4] = {};
+    // W4a: shore field region (originX, originZ, 1/sizeX, 1/sizeZ), 0 = none
+    float shoreRegion[4] = {};
+    // W4a surf (ShoreWaveParams): Hb (m), T (s), run-up R (m), water time / T
+    float shoreWave[4] = {};
+};
+static_assert(sizeof(GpuWaterRtDisplacePush) == 112, "water_rt_displace.comp push layout");
 
 } // namespace Water

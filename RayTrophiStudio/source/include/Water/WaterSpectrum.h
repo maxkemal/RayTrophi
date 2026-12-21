@@ -1,12 +1,11 @@
 #pragma once
 
-// Water V4 wave spectrum: the CPU twin of water_common.glsl.
+// Water V4 wave spectrum, evaluated on the CPU only (W1).
 //
-// The GPU builds the FFT ocean from waterWaveSpectrumK(); this header evaluates
-// the SAME density so the engine can say, in metres, what the GPU should have
-// produced (significant wave height per cascade). That number is the only way
-// to tell "physically calm" from "amplitude bug": a sea that is quietly 40 %
-// too small looks plausible and nobody reports it.
+// WaterWaveSet.cpp turns this density into the h0 modes the GPU FFT animates
+// and the CPU wave query sums, so there is ONE sea. The stats below say, in
+// metres, what the GPU should produce (significant wave height per cascade):
+// a sea that is quietly 40 % too small looks plausible and nobody reports it.
 
 #include "Water/WaterTypes.h"
 
@@ -24,11 +23,14 @@ struct WaterCascadeBand {
     float kMax; // rad/m, >= 500 = no high cut
 };
 
-inline constexpr uint32_t kWaterSpectrumCascades = 3;
+// Four cascades since W1: the 1024 m patch carries long swell, which in a
+// 256 m tile could not exist (and repeated every 256 m, K6).
+inline constexpr uint32_t kWaterSpectrumCascades = 4;
 inline constexpr std::array<WaterCascadeBand, kWaterSpectrumCascades> kWaterCascadeBands = {{
-    { 16.0f, 1.40f, 1000.0f},
-    { 64.0f, 0.35f,    1.40f},
-    {256.0f, 0.00f,    0.35f},
+    {  16.0f, 1.40f,   1000.0f},
+    {  64.0f, 0.35f,    1.40f},
+    { 256.0f, 0.0875f,  0.35f},
+    {1024.0f, 0.00f,    0.0875f},
 }};
 
 // Wave phases are quantised to whole cycles of this period, so water time can
@@ -41,6 +43,12 @@ struct WaterSpectrumInput {
     float fetchKm = 120.0f;
     float depthMeters = 15.0f;
     float gravity = 9.81f;
+    // Swell component (0 m = none). swellNorm is filled by makeSpectrumInput:
+    // the JONSWAP shape scale that integrates to (swellHm0 / 4)^2.
+    float swellHm0Meters = 0.0f;
+    float swellPeriodSeconds = 12.0f;
+    float swellDirectionRad = 0.0f;
+    double swellNorm = 0.0;
 };
 
 WaterSpectrumInput makeSpectrumInput(const WaterWaveSpectrumDesc& waves, float depthMeters);
@@ -52,7 +60,7 @@ double waterDispersionOmega(double k, double depthMeters, double g);
 double waterJonswapTmaOmega(double omega, const WaterSpectrumInput& in);
 
 // Directional wavenumber density P(kx, kz) in m^4 (integral over the k plane =
-// height variance). Same expression as waterWaveSpectrumK() in water_common.glsl.
+// height variance): wind sea + swell.
 double waterWaveSpectrumK(double kx, double kz, const WaterSpectrumInput& in);
 
 // Cascade cross-fade weight for |k| (squared weights of all cascades sum to 1).
@@ -66,8 +74,9 @@ struct WaterSpectrumStats {
     // Measured 4 sigma(h) of the GPU buffer is compared against THIS number.
     double hm0Grid = 0.0;
     std::array<double, kWaterSpectrumCascades> cascadeSigma{}; // metres, after heightScale
-    double peakPeriodSeconds = 0.0;
-    double peakWavelengthMeters = 0.0;
+    double peakPeriodSeconds = 0.0;     // wind sea
+    double peakWavelengthMeters = 0.0;  // wind sea, depth-corrected
+    double swellWavelengthMeters = 0.0; // 0 without swell
     double heightScale = 1.0;
 };
 

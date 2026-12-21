@@ -54,7 +54,7 @@ set(RT_DEP_LIST RT_SDL2_DIR RT_SDL2_IMAGE_DIR)
 set(RT_DEP_RT_SDL2_DIR_TARGET SDL2)
 set(RT_DEP_RT_SDL2_IMAGE_DIR_TARGET SDL2_image)
 
-# Player sources (1010, of which 5 are Android stubs).
+# Player sources (1015, of which 5 are Android stubs).
 set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/external/imgui-knobs/imgui-knobs.cpp"
     "${RT_PROJECT_DIR}/external/imgui/imgui.cpp"
@@ -482,6 +482,7 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanBackend_Spheres.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanBackend_UvUpdate.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanBackend_Volumes.cpp"
+    "${RT_PROJECT_DIR}/source/src/Backend/VulkanBackend_WaterV4.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanBufferAddressLedger.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanCloudScenePass.cpp"
     "${RT_PROJECT_DIR}/source/src/Backend/VulkanDenoiserHost.cpp"
@@ -1060,11 +1061,15 @@ set(RT_PLAYER_SOURCES
     "${RT_PROJECT_DIR}/source/src/Water/WaterPhysicsBridge.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterQuery.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterRiverMesh.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterRtSurface.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterShoreBake.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterShoreField.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterShoreline.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterSpectrum.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterUnderwater.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterVulkanRenderer.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterVulkanWaves.cpp"
+    "${RT_PROJECT_DIR}/source/src/Water/WaterWaveSet.cpp"
     "${RT_PROJECT_DIR}/source/src/Water/WaterWorld.cpp"
 )
 

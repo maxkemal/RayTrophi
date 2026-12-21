@@ -1,5 +1,7 @@
 #include "Backend/VulkanStartupDiagnostics.h"
 #include "../Viewport/RayFusionScatterRevision.h"
+#include "../Viewport/ScatterProxyUV.h"
+#include "../Viewport/PlantCardMesh.h"
 #include "../Viewport/RayFusionShadowGroups.h"
 #if defined(RT_PLAYER) && (defined(_WIN32) || defined(__ANDROID__))
 #include "Viewport/PlayerSwapchainPresenter.h"
@@ -4671,7 +4673,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           kRasterLodMaxDistanceSq, m_rasterCullMeshCount, kRasterLodBandWidth,
           lodPixelScale, ScatterLod::kBandWidth,
           m_rasterHiZActive, m_rasterHiZActive ? prevVpGL : nullptr,
-          hiZMip0W, hiZMip0H, hiZMaxMip, windParams);
+          hiZMip0W, hiZMip0H, hiZMaxMip, windParams, rasterHdrPassAvailable());
       m_rasterGpuCullActive = true;
     } else if (!m_loggedRasterGpuCullFailure) {
       m_loggedRasterGpuCullFailure = true;
@@ -5885,21 +5887,54 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         useRasterFsr || (m_taaEnabled && m_interactiveViewport.taaPipeline != VK_NULL_HANDLE));
     markRasterStage(cmd, RasterStage::TransientVfx, !vfxFrame.empty());
 
-    auto resolveWaterSun = [&]() {
-      Vec3 dir(0.35f, 0.72f, 0.59f);
-      float intensity = 1.0f;
+    // W2a: the water is lit by what RayFusion's surfaces are lit by - the
+    // directional light as colour x intensity (no floor: a set sun is dark)
+    // and the prefiltered environment (HDRI or the baked Physical Sky), so a
+    // sunset reddens the sea and the terrain together.
+    auto resolveWaterSky = [&]() {
+      Water::WaterSkyLighting sky;
       for (const auto& l : m_cachedLights) {
-        if (l && l->type() == LightType::Directional && l->intensity > 0.0f) {
+        if (l && l->visible && l->type() == LightType::Directional && l->intensity > 0.0f) {
           Vec3 d = -l->direction;
           const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
           if (len > 1e-4f) {
-            dir = Vec3(d.x / len, d.y / len, d.z / len);
-            intensity = std::clamp(l->intensity * 0.35f, 0.25f, 3.0f);
+            sky.sunDir = Vec3(d.x / len, d.y / len, d.z / len);
+            const float i = std::isfinite(l->intensity) ? (std::min)(l->intensity, 1e6f) : 0.0f;
+            sky.sunRadiance = Vec3((std::max)(l->color.x, 0.0f) * i,
+                                   (std::max)(l->color.y, 0.0f) * i,
+                                   (std::max)(l->color.z, 0.0f) * i);
             break;
           }
         }
       }
-      return std::pair<Vec3, float>(dir, intensity);
+      float worldColor[4], worldParams[4], worldSun[4], atmA[4], atmB[4];
+      packPreviewWorldUniforms(worldColor, worldParams, worldSun, atmA, atmB);
+      MaterialPreviewIblStatus ibl;
+      VkImageView envView = VK_NULL_HANDLE;
+      VkSampler envSampler = VK_NULL_HANDLE;
+      if (getMaterialPreviewIblStatus(ibl) && ibl.ready &&
+          getMaterialPreviewEnvRadiance(envView, envSampler)) {
+        // Same scale and UV the material shader applies to worldPrefiltered.
+        sky.envView = envView;
+        sky.envSampler = envSampler;
+        sky.envIntensity = m_cachedWorld.mode == WORLD_MODE_HDRI
+            ? (std::max)(worldParams[1], 0.0f) : 1.0f;
+        sky.envRotation = worldParams[0];
+        sky.envMaxLod = 8.0f; // kPrefilterMipCount - 1, roughness * 8 in the material shader
+        sky.source = "ibl";
+      } else if (m_cachedWorld.mode == WORLD_MODE_COLOR) {
+        const float w = (std::max)(worldColor[3], 0.0f);
+        sky.fallbackSky = Vec3(worldColor[0] * w, worldColor[1] * w, worldColor[2] * w);
+        sky.source = "color";
+      } else {
+        // HDRI / Physical Sky whose prefilter is not ready yet (first frames,
+        // missing IBL shader): a dim neutral sky that follows the sun, not a
+        // daylight gradient that ignores it.
+        const float day = (std::clamp)(sky.sunDir.y * 4.0f + 0.05f, 0.02f, 1.0f);
+        sky.fallbackSky = Vec3(0.30f * day, 0.42f * day, 0.60f * day);
+        sky.source = "fallback";
+      }
+      return sky;
     };
 
     bool waterSurfaceBeforeUpscale = false;
@@ -5907,7 +5942,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         !Water::WaterWorld::global().bodies().empty() &&
         Water::WaterVulkanRenderer::global().isReady()) {
       waterSurfaceBeforeUpscale = true;
-      const auto [waterSunDir, waterSunInt] = resolveWaterSun();
+      const Water::WaterSkyLighting waterSky = resolveWaterSky();
       float waterViewProj[16];
       for (int c = 0; c < 4; ++c) {
         for (int r = 0; r < 4; ++r) {
@@ -5920,7 +5955,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
           m_interactiveViewport.depthImage.image,
           m_interactiveViewport.depthImage.view,
           (uint32_t)sceneWidth, (uint32_t)sceneHeight,
-          m_camera.origin, waterViewProj, waterSunDir, waterSunInt, 0.01f, 1000000.0f);
+          m_camera.origin, waterViewProj, waterSky, 0.01f, 1000000.0f);
     }
     // FSR renders water at render resolution BEFORE the upscale; the non-FSR
     // path draws it after AerialFroxel (WaterSurface). Two stages, so each
@@ -6013,7 +6048,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
         Water::WaterVulkanRenderer::global().isReady()) {
       if (!useRasterFsr) {
         waterSurfaceAfterTaa = true;
-        const auto [waterSunDir, waterSunInt] = resolveWaterSun();
+        const Water::WaterSkyLighting waterSky = resolveWaterSky();
         float waterViewProj[16];
         for (int c = 0; c < 4; ++c) {
           for (int r = 0; r < 4; ++r) {
@@ -6026,7 +6061,7 @@ void VulkanViewportBackend::renderInteractiveViewportImpl(void *s, int width,
             m_interactiveViewport.depthImage.image,
             m_interactiveViewport.depthImage.view,
             (uint32_t)sceneWidth, (uint32_t)sceneHeight,
-            m_camera.origin, waterViewProj, waterSunDir, waterSunInt, 0.01f, 1000000.0f);
+            m_camera.origin, waterViewProj, waterSky, 0.01f, 1000000.0f);
       }
       markRasterStage(cmd, RasterStage::WaterSurface, waterSurfaceAfterTaa);
       waterUnderwaterRan = Water::WaterVulkanRenderer::global().recordUnderwaterPass(
@@ -8720,7 +8755,8 @@ void VulkanViewportBackend::buildRasterGeometry(
   //   cpuPositions ayni veriyi tasir: ensureRasterMeshForTriangles onu da
   //   getOriginalVertexPosition'dan dolduruyor, yani facade yolu icin sonuc
   //   BIREBIR ayni.
-  auto ensureScatterProxyMesh = [&](const std::string &sourceMeshKey) {
+  auto ensureScatterProxyMesh = [&](const std::string &sourceMeshKey,
+                                    const PlantCard::Mesh &plant = {}) {
     const std::string proxyMeshKey = sourceMeshKey + "::proxy";
     if (m_rasterMeshes.find(proxyMeshKey) != m_rasterMeshes.end()) {
       auto sourceIt = m_rasterMeshes.find(sourceMeshKey);
@@ -8824,8 +8860,10 @@ void VulkanViewportBackend::buildRasterGeometry(
     // kaynakta veri olmamasidir.
     const bool proxyCanShade = (srcUVs != nullptr && srcMatIds != nullptr);
 
-    bool builtProfileProxy = false;
-    if (srcPositions) {
+    bool builtProfileProxy = proxyCanShade && PlantCard::build(
+        plant, srcPositions, centerX, (minY + maxY) * 0.5f, centerZ, height,
+        positions, normals, uvs, matIds);
+    if (srcPositions && !builtProfileProxy) {
       static constexpr int kSliceCount = 7;
       struct ProxyPlaneProfile {
         Vec3 axis;
@@ -9036,6 +9074,8 @@ void VulkanViewportBackend::buildRasterGeometry(
         }
       }
 
+      ScatterProxy::resolveUVs<kSliceCount>(srcPositions, srcUVs, srcMatIds, minY, height,
+                                            positions, matIds, uvs);
       builtProfileProxy = !positions.empty();
     }
 
@@ -9138,6 +9178,7 @@ void VulkanViewportBackend::buildRasterGeometry(
       // Keep CPU material IDs in sync with the GPU buffer so feature-spec
       // coverage and transmission gating inspect the proxy's real materials
       // instead of conservatively enabling kAllMatBits / transmission replay.
+      PlantCard::restoreMaterialIds(matIds);
       proxyMesh.cpuMatIds = std::move(matIds);
       proxyMesh.materialUsage.invalidate();
     }
@@ -9691,7 +9732,7 @@ void VulkanViewportBackend::buildRasterGeometry(
           if (group.transient) {
             rasterMeshIt->second.scatterLodExempt = true;
           } else {
-            ensureScatterProxyMesh(meshKey);
+            ensureScatterProxyMesh(meshKey, mesh);
             // The flat raster mesh is welded in geometry order (one mesh per
             // group key), so its CPU index list IS geometry->indices.
             // rasterMeshIt may be stale after the inserts above: not used.

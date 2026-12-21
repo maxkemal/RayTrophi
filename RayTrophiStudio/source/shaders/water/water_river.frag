@@ -23,7 +23,14 @@ layout(std140, set = 0, binding = 2) uniform RiverParams {
     vec4 lakeBoundsMin;
     vec4 lakeBoundsMax;
     vec4 clipBounds[8];
+    vec4 sunRadiance;        // rgb = directional colour x intensity (W2a)
+    vec4 skyEnv;             // x = intensity, y = rotation, z = max lod, w = env bound
+    vec4 skyFallback;        // rgb = constant sky radiance when no env is bound
 } pc;
+
+// Prefiltered sky environment RayFusion's surfaces read (W2a).
+layout(set = 0, binding = 3) uniform sampler2D uSkyEnv;
+#include "water_sky_env.glsl"
 
 bool isInsideClipVolume(vec3 worldPos) {
     int count = int(pc.clipMeta.x + 0.5);
@@ -62,7 +69,35 @@ vec2 evaluateRiverFlowSlope(vec2 riverUV, float speed, float timeSec, float cycl
     return mix(vec2(s0, t0), vec2(s1, t1), blend);
 }
 
+// Vulkan [0, 1] depth linearization (standard-Z), as water_raster_slw.frag.
+float riverLinearDepth(float d, float zNear, float zFar) {
+    d = clamp(d, 0.0, 1.0);
+    if (isnan(d) || isinf(d)) return zFar;
+    return (zNear * zFar) / max((1.0 - d) * zFar + d * zNear, 1e-4);
+}
+
 void main() {
+    float riverThicknessFade = 1.0;
+    // Scene occlusion, tested HERE: the pass's depth attachment is the water's
+    // own (cleared each frame), so water occludes water. With only the scene
+    // depth (read-only, no writes) every wave behind a crest was drawn too and
+    // the last ring drawn won: flat sky-coloured sheets in the troughs of big
+    // seas at grazing view. Same pixel centre as the hardware test it replaces.
+    {
+        ivec2 occlSize = textureSize(uSceneDepth, 0);
+        ivec2 occlPx = clamp(ivec2(gl_FragCoord.xy), ivec2(0), max(occlSize - 1, ivec2(0)));
+        // Tolerant test + thickness fade, like water_raster_slw.frag: a hard
+        // test flickers where a thin river lies on its bed (TAA jitter).
+        float occlNear = max(pc.screenInvSizeDepth.z, 0.01);
+        float occlFar = max(pc.screenInvSizeDepth.w, occlNear + 1.0);
+        float sceneLin = riverLinearDepth(texelFetch(uSceneDepth, occlPx, 0).r, occlNear, occlFar);
+        float waterLin = riverLinearDepth(gl_FragCoord.z, occlNear, occlFar);
+        float occlTolerance = 0.03 + waterLin * 0.002;
+        if (waterLin > sceneLin + occlTolerance) {
+            discard;
+        }
+        riverThicknessFade = smoothstep(0.0, 0.12 + occlTolerance * 2.0, max(sceneLin - waterLin, 0.0));
+    }
     if (isInsideClipVolume(inWorldPos)) {
         discard;
     }
@@ -79,6 +114,8 @@ void main() {
     vec3 sunDir = (sunLen2 > 1e-6)
         ? (pc.sunDirIntensity.xyz * inversesqrt(sunLen2))
         : vec3(0.35, 0.72, 0.59);
+    vec3 sunRad = waterSunRadiance(sunDir);
+    vec3 upLight = waterUpwardLight(sunDir);
 
     // River ribbon UV: along downstream (m) x cross channel (m).
     vec2 riverUV = vec2(inAlong, (inCrossUV - 0.5) * 8.0);
@@ -98,18 +135,18 @@ void main() {
 
     // Physical Beer-Lambert absorption based on river hydrology depth.
     vec3 trans = waterBeerLambert(pc.absorptionDensity.rgb, pc.absorptionDensity.w, depth);
-    vec3 scatter = pc.scatteringAniso.rgb * (0.35 + 0.65 * max(sunDir.y, 0.0));
+    vec3 scatter = pc.scatteringAniso.rgb * upLight;
     // Single attenuation: bed * T + inscatter * (1 - T) (was bed * T^2, B8).
     vec3 refracted = bedColor * trans + scatter * (vec3(1.0) - trans);
 
     // Fresnel + sky gradient + crisp sun highlight.
     float fresnel = waterFresnelDielectric(dot(normal, viewDir), 1.333);
     vec3 reflDir = reflect(-viewDir, normal);
-    vec3 skyColor = mix(vec3(0.14, 0.28, 0.46), vec3(0.58, 0.75, 0.90),
-                        clamp(1.0 - abs(reflDir.y), 0.0, 1.0));
-    float spec = waterGgxSpecular(normal, viewDir, sunDir, mix(0.03, 0.16, waterfall));
-    vec3 color = mix(refracted, skyColor * max(pc.sunDirIntensity.w, 0.35), fresnel)
-               + vec3(spec * pc.sunDirIntensity.w * 2.0);
+    float riverRough = mix(0.03, 0.16, waterfall);
+    vec3 skyColor = waterSkyRadiance(vec3(reflDir.x, max(reflDir.y, 0.0), reflDir.z), riverRough);
+    float spec = waterGgxSpecular(normal, viewDir, sunDir, riverRough);
+    float sunFresnel = waterFresnelDielectric(max(dot(normalize(viewDir + sunDir), viewDir), 0.0), 1.333);
+    vec3 color = mix(refracted, skyColor, fresnel) + spec * sunFresnel * sunRad;
 
     // Bank proximity + rapids + waterfall aerated whitewater sheet via Voronoi lace.
     float bankDist = min(inCrossUV, 1.0 - inCrossUV) * 2.0; // 0 = bank, 1 = center
@@ -122,10 +159,10 @@ void main() {
     float foamMask = waterCellularFoamMask(advectPos, timeSec,
                                            max(max(bankFoam, rapidEnergy), fallFoam));
 
-    vec3 foamColor = vec3(0.92, 0.96, 0.99) * (0.45 + 0.55 * max(sunDir.y, 0.0));
+    vec3 foamColor = vec3(0.92, 0.96, 0.99) * upLight; // white diffuse layer (W2a)
     color = mix(color, foamColor, foamMask);
 
     // Soft bank alpha feathering.
-    float edgeAlpha = mix(smoothstep(0.0, 0.12, bankDist), 0.88, waterfall);
+    float edgeAlpha = mix(smoothstep(0.0, 0.12, bankDist), 0.88, waterfall) * riverThicknessFade;
     outColor = vec4(waterSanitizeRgb(color), edgeAlpha);
 }
