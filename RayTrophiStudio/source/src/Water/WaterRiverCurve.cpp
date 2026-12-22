@@ -27,18 +27,26 @@ Vec3 normalizeSafe(const Vec3& v, const Vec3& fallback) {
     return Vec3(v.x * inv, v.y * inv, v.z * inv);
 }
 
-// Catmull-Rom interpolation across XZ with monotone Y to avoid vertical overshoot.
-Vec3 catmullRomXZ(const Vec3& p0, const Vec3& p1, const Vec3& p2, const Vec3& p3, float t) {
-    const float t2 = t * t;
-    const float t3 = t2 * t;
-    const auto cr = [&](float a, float b, float c, float d) {
-        return 0.5f * ((2.0f * b) + (-a + c) * t + (2.0f * a - 5.0f * b + 4.0f * c - d) * t2 +
-                       (-a + 3.0f * b - 3.0f * c + d) * t3);
-    };
-    return Vec3(cr(p0.x, p1.x, p2.x, p3.x),
-                lerpF(p1.y, p2.y, t2 * (3.0f - 2.0f * t)),
-                cr(p0.z, p1.z, p2.z, p3.z));
+// Cubic between a and b; ma, mb are the end slopes per metre of `run`.
+float hermite(float a, float b, float ma, float mb, float run, float t) {
+    const float t2 = t * t, t3 = t2 * t;
+    return a * (2.0f * t3 - 3.0f * t2 + 1.0f) + b * (3.0f * t2 - 2.0f * t3) +
+           run * (ma * (t3 - 2.0f * t2 + t) + mb * (t3 - t2));
 }
+
+// Slope at a point between two reaches of lengths ha, hb and slopes da, db:
+// smooth through the point, never past either value (no wells, no humps).
+float monotoneSlope(float ha, float da, float hb, float db) {
+    if (da * db <= 0.0f) return 0.0f;
+    const float wa = 2.0f * hb + ha, wb = hb + 2.0f * ha;
+    return (wa + wb) / (wa / da + wb / db);
+}
+
+// Slopes at both ends of one control segment, per metre of its level run.
+struct SegmentSlopes {
+    float x0 = 0.0f, z0 = 0.0f, y0 = 0.0f, w0 = 0.0f, d0 = 0.0f;
+    float x1 = 0.0f, z1 = 0.0f, y1 = 0.0f, w1 = 0.0f, d1 = 0.0f;
+};
 
 RiverRing mixRings(const RiverRing& a, const RiverRing& b, float t) {
     RiverRing r;
@@ -126,6 +134,64 @@ RiverCurve buildRiverCurve(const WaterBody& river) {
         seg = end;
     }
 
+    // One cubic per segment. The run between two points is the parameter, so
+    // unevenly spaced points neither loop nor bulge; height, width and depth
+    // are monotone, so a steady slope stays a slope instead of a stair with a
+    // level tread at every point.
+    std::vector<SegmentSlopes> slopes(segCount);
+    {
+        auto runOf = [&](size_t seg) { return (std::max)(run(seg), 1e-3f); };
+        auto rate = [&](size_t seg, auto&& field) {
+            return (field(pts[(seg + 1u) % n]) - field(pts[seg])) / runOf(seg);
+        };
+        const auto fx = [](const WaterRiverPoint& p) { return p.position.x; };
+        const auto fy = [](const WaterRiverPoint& p) { return p.position.y; };
+        const auto fz = [](const WaterRiverPoint& p) { return p.position.z; };
+        const auto fw = [](const WaterRiverPoint& p) { return p.width; };
+        const auto fd = [](const WaterRiverPoint& p) { return p.depth; };
+        for (size_t seg = 0; seg < segCount; ++seg) {
+            SegmentSlopes& s = slopes[seg];
+            s.x0 = s.x1 = rate(seg, fx); s.z0 = s.z1 = rate(seg, fz); s.y0 = s.y1 = rate(seg, fy);
+        }
+        for (size_t joint = 0; joint < segCount; ++joint) {
+            // The point between segment `a` and segment `b`.
+            const size_t b = joint;
+            if (b == 0u && !out.closed) continue;
+            const size_t a = (b + segCount - 1u) % segCount;
+            const float ha = runOf(a), hb = runOf(b);
+            const float w = monotoneSlope(ha, rate(a, fw), hb, rate(b, fw));
+            const float d = monotoneSlope(ha, rate(a, fd), hb, rate(b, fd));
+            slopes[a].w1 = slopes[b].w0 = w;
+            slopes[a].d1 = slopes[b].d0 = d;
+            if (fallSeg[a] || fallSeg[b]) {
+                // A fall runs straight. The water beside it lines up with it,
+                // unless it drops too steeply to have a heading.
+                if (fallSeg[a] != fallSeg[b]) {
+                    const size_t f = fallSeg[a] ? a : b;
+                    if (run(f) > 0.3f) {
+                        const float x = rate(f, fx), z = rate(f, fz);
+                        if (fallSeg[a]) { slopes[b].x0 = x; slopes[b].z0 = z; }
+                        else { slopes[a].x1 = x; slopes[a].z1 = z; }
+                    }
+                }
+                continue;
+            }
+            const float ka = hb / (ha + hb), kb = ha / (ha + hb);
+            slopes[a].x1 = slopes[b].x0 = rate(a, fx) * ka + rate(b, fx) * kb;
+            slopes[a].z1 = slopes[b].z0 = rate(a, fz) * ka + rate(b, fz) * kb;
+            slopes[a].y1 = slopes[b].y0 = monotoneSlope(ha, rate(a, fy), hb, rate(b, fy));
+        }
+        if (!out.closed) {
+            // Open ends: the first and last reach keep bending the way they do.
+            SegmentSlopes& s = slopes.front();
+            s.x0 = 1.5f * rate(0, fx) - 0.5f * s.x1;
+            s.z0 = 1.5f * rate(0, fz) - 0.5f * s.z1;
+            SegmentSlopes& e = slopes.back();
+            e.x1 = 1.5f * rate(segCount - 1u, fx) - 0.5f * e.x0;
+            e.z1 = 1.5f * rate(segCount - 1u, fz) - 0.5f * e.z0;
+        }
+    }
+
     constexpr float kGravity = 9.81f;
     float along = 0.0f;
     double speedSum = 0.0;
@@ -133,8 +199,6 @@ RiverCurve buildRiverCurve(const WaterBody& river) {
     float fallen = 0.0f, fallSeconds = 0.0f, lipSpeed = 0.0f, lipDepth = 0.0f, fallV2 = 0.0f;
     for (size_t seg = 0; seg < segCount; ++seg) {
         const size_t i2 = (seg + 1u) % n;
-        const size_t i0 = out.closed ? ((seg + n - 1u) % n) : (seg > 0u ? seg - 1u : 0u);
-        const size_t i3 = out.closed ? ((seg + 2u) % n) : (std::min)(seg + 2u, n - 1u);
         const WaterRiverPoint& p1 = pts[seg];
         const WaterRiverPoint& p2 = pts[i2];
         const bool falls = fallSeg[seg] != 0;
@@ -142,8 +206,12 @@ RiverCurve buildRiverCurve(const WaterBody& river) {
         // Free water keeps its speed; water sliding down a rock face loses most of it.
         const float slope = dropOf(seg) / (std::max)(run(seg), 1e-3f);
         const float freeFall = lerpF(0.35f, 1.0f, std::clamp((slope - 0.65f) / 1.35f, 0.0f, 1.0f));
+        const SegmentSlopes& sl = slopes[seg];
+        const float h = (std::max)(run(seg), 1e-3f);
         auto pointAt = [&](float t) {
-            Vec3 p = catmullRomXZ(pts[i0].position, p1.position, p2.position, pts[i3].position, t);
+            Vec3 p(hermite(p1.position.x, p2.position.x, sl.x0, sl.x1, h, t),
+                   hermite(p1.position.y, p2.position.y, sl.y0, sl.y1, h, t),
+                   hermite(p1.position.z, p2.position.z, sl.z0, sl.z1, h, t));
             if (falls) {
                 // Ballistic: constant horizontal speed from a level lip. The
                 // spline would swing past the base of a near-vertical drop.
@@ -154,6 +222,7 @@ RiverCurve buildRiverCurve(const WaterBody& river) {
             }
             return p;
         };
+        out.pointAlong.push_back(along);
         if (lipHere) {
             if (out.rings.empty()) {
                 lipSpeed = (std::max)(p1.flowSpeed, 0.3f);
@@ -173,7 +242,8 @@ RiverCurve buildRiverCurve(const WaterBody& river) {
             out.falls.push_back(f);
         }
         const uint32_t sub = static_cast<uint32_t>(
-            std::clamp(std::ceil(chord(seg) / spacing), 4.0f, 512.0f));
+            std::clamp(std::ceil(chord(seg) / (falls ? (std::min)(spacing, kRiverFallRingSpacingMeters) : spacing)),
+                       4.0f, 512.0f));
         for (uint32_t s = (seg == 0u) ? 0u : 1u; s <= sub; ++s) {
             const float t = static_cast<float>(s) / static_cast<float>(sub);
             const Vec3 pos = pointAt(t);
@@ -198,8 +268,8 @@ RiverCurve buildRiverCurve(const WaterBody& river) {
                 : normalizeSafe(Vec3(-r.tangent.z, 0.0f, r.tangent.x), Vec3(0.0f, 0.0f, 1.0f));
             const DualPhaseFlowSample flow =
                 evaluateRiverFlowAndWaterfall(p1, p2, t, 0.0, river.waterfallThresholdSlope);
-            r.width = (std::max)(lerpF(p1.width, p2.width, t), 0.25f);
-            r.depth = (std::max)(lerpF(p1.depth, p2.depth, t), 0.05f);
+            r.width = (std::max)(hermite(p1.width, p2.width, sl.w0, sl.w1, h, t), 0.25f);
+            r.depth = (std::max)(hermite(p1.depth, p2.depth, sl.d0, sl.d1, h, t), 0.05f);
             r.speed = flow.speed;
             r.foam = flow.foamIntensity;
             r.waterfall = flow.waterfallFactor;
@@ -239,6 +309,7 @@ RiverCurve buildRiverCurve(const WaterBody& river) {
             f.strength = smooth01(1.5f, 9.0f, r.speed) * (0.35f + 0.65f * smooth01(0.02f, 0.5f, f.unitDischarge));
         }
     }
+    out.pointAlong.push_back(along);
     out.length = along;
     out.meanSpeed = static_cast<float>(speedSum / static_cast<double>((std::max)(speedCount, size_t{1})));
 

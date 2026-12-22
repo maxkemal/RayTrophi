@@ -1,4 +1,5 @@
 #include "Backend/VulkanBackend.h"
+#include "Backend/MeshTopologyEdits.h"
 #include "PerfProfile.h"
 #include "RayFusionShadowBuild.h"
 #include "RayFusionUpload.h"
@@ -386,6 +387,14 @@ uint64_t meshMatIdsHash(const Mesh& mesh) {
     return mesh.matIdsHash;
 }
 
+template <typename Mesh>
+uint64_t meshGeometrySignature(const Mesh& mesh) {
+    uint64_t signature = hashMix(1469598103934665603ull, mesh.vertexCount);
+    signature = hashMix(signature, reinterpret_cast<uint64_t>(mesh.vertexBuffer.buffer));
+    signature = hashMix(signature, mesh.indexCount);
+    return hashMix(signature, reinterpret_cast<uint64_t>(mesh.indexBuffer.buffer));
+}
+
 template <typename Meshes>
 uint64_t acousticCompatibleGeometrySignature(const Meshes& meshes,
     const std::unordered_set<std::string>& keys) {
@@ -513,6 +522,7 @@ public:
     bool placementPending = false;
     std::vector<uint32_t> blasIndices;
     std::unordered_map<std::string, uint32_t> meshToBlas;
+    std::unordered_map<std::string, uint64_t> meshSignatures; // what each BLAS was built from
     std::vector<std::string> hitMeshKeys; // exact TLAS customIndex order
     std::vector<std::string> acousticNodeNames;
     std::vector<bool> acousticSimulationVisuals;
@@ -689,6 +699,56 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
 
     const bool reusable = state->ready || state->retained;
     state->retained = false;
+    // Some meshes got other triangles and nothing else about the geometry changed: build their
+    // BLASes in place. Any other difference falls through to the full build below.
+    auto& swapped = MeshTopologyEdits::sceneAs;
+    const auto swapMeshes = [&]() -> bool {
+        if (!reusable || state->meshesSkipped || state->blasIndices.empty()) return false;
+        size_t traced = 0;
+        for (const auto& [key, mesh] : m_rasterMeshes) {
+            if (mesh.isScatterProxy || rayFusionMeshKeys.find(key) == rayFusionMeshKeys.end()) continue;
+            const auto built = state->meshSignatures.find(key);
+            if (built == state->meshSignatures.end() || !state->meshToBlas.count(key)) return false;
+            const bool listed = swapped.count(key) != 0;
+            if (listed && (mesh.hasSkinning || !mesh.vertexBuffer.buffer)) return false;
+            if (!listed && built->second != meshGeometrySignature(mesh)) return false;
+            ++traced;
+        }
+        if (traced != state->meshToBlas.size()) return false;
+
+        RTPERF_FRAME_SCOPE("rayfusion.blas.mesh_swap");
+        drainInteractiveViewportInFlight();
+        m_device->finishPendingBlasCompactions();
+        for (const auto& key : swapped) {
+            const auto slot = state->meshToBlas.find(key);
+            if (slot == state->meshToBlas.end()) continue;
+            const auto& mesh = m_rasterMeshes.at(key);
+            const uint32_t tail = m_device->createTriangleBLAS_Device(
+                mesh.vertexBuffer, mesh.vertexCount, sizeof(float) * 3u,
+                mesh.indexBuffer, mesh.indexCount, nullptr, false);
+            if (tail == UINT32_MAX) return false;
+            // Before the move: compaction finds a BLAS by its handle in the list.
+            m_device->finishPendingBlasCompactions();
+            auto& list = m_device->m_blasList;
+            releaseShadowBlas(*m_device, list[slot->second]);
+            list[slot->second] = list.back();
+            list.pop_back();
+            state->meshSignatures[key] = meshGeometrySignature(mesh);
+        }
+        state->asBytes = 0;
+        for (const uint32_t index : state->blasIndices) state->asBytes += m_device->blasResidentBytes(index);
+        state->alternate = {};
+        if (!rebuildRayFusionTLAS()) return false;
+        state->geometrySignature = geometrySignature;
+        state->instanceSignature = instanceSignature;
+        state->builtGeometryGeneration = m_rasterBuiltGeometryGeneration;
+        return true;
+    };
+    if (!swapped.empty()) {
+        // A half done swap has old addresses in the TLAS: it must not be reused.
+        if (!swapMeshes()) state->geometrySignature = 0;
+        swapped.clear();
+    }
     if (reusable && state->geometrySignature == geometrySignature &&
         state->tlasSerial == m_device->motionInstanceSerial() &&
         state->tlasCount == m_device->tlasInstanceCount() && m_device->m_motionLastSource == 0) {
@@ -782,6 +842,7 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
     // placement-only refresh could reference a BLAS that no longer exists.
     // blas_count is therefore a RESIDENCY number, and does not fall on delete.
     state->meshToBlas.clear();
+    state->meshSignatures.clear();
     state->recordedCapacity = 0;
     state->placementInputs.instances.clear();
     state->alternate = {};
@@ -816,6 +877,7 @@ bool VulkanBackendAdapter::ensureRayFusionSceneAS() {
             continue;
         }
         meshToBlas[meshKey] = index;
+        state->meshSignatures[meshKey] = meshGeometrySignature(mesh);
         state->blasIndices.push_back(index);
         if (mesh.hasSkinning) {
             state->skinnedBlasIndices.push_back(index);

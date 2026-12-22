@@ -2434,7 +2434,17 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
     // ----------------------------------------------------------
     // Direct lighting (all unshadowed directionals plus one remaining light)
     // ----------------------------------------------------------
-   // Direct lighting scope
+    // Thin diffuse transmission uses the same light sample and shadow ray.
+    // Water uses this material field for foam and exits before this path.
+    float thinShare = (mat.flags & MAT_FLAG_WATER) == 0u && metallic <= 0.001
+        ? clamp(mat.translucent, 0.0, 1.0) : 0.0;
+    if (thinShare > 0.0 && (mat.flags & MATERIAL_FLAG_ALPHA_CUTOUT) != 0u &&
+        transmission == 0.0 && mat.clearcoat <= 0.001 && mat.subsurface_amount == 0.0 && matx.sheen <= 0.001) {
+        // Filter the same grazing lobe for direct evaluation, MIS and scattering.
+        float grazing = 1.0 - clamp(dot(worldNormal, -rayDir), 0.0, 1.0);
+        float a = roughness * roughness;
+        roughness = sqrt(a + (1.0 - a) * 0.42 * grazing * grazing);
+    }
     {
         RtSurfaceLights surfaceLights = beginRtSurfaceLights(hitPos, payload.seed);
         int lightIdx;
@@ -2449,7 +2459,9 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
                     // Degenerate sample, skip
                 } else {
                     wi = normalize(wi);
-                    float NdotL = max(dot(worldNormal, wi), 0.0);
+                    float signedCos = dot(worldNormal, wi);
+                    bool backLight = thinShare > 0.0 && signedCos < 0.0;
+                    float NdotL = backLight ? -signedCos : signedCos;
                     if (NdotL > 1e-6) {
                         // Use a dedicated shadow payload so the main path payload isn't overwritten by shadow traversal
                         // Conservative init: w=0 (blocked). shadow_miss.rmiss (missIndex=1) sets w=1 on escape.
@@ -2462,6 +2474,10 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
                         vec3 shadowNormal = useTerrainShadowNormal
                             ? safeNormalize(geomNormal, vec3(0.0, 1.0, 0.0))
                             : safeNormalize(worldNormal, vec3(0.0, 1.0, 0.0));
+                        if (thinShare > 0.0) {
+                            // Normal maps can tilt the shading normal across the sheet.
+                            shadowNormal = dot(geomNormal, wi) < 0.0 ? -geomNormal : geomNormal;
+                        }
                         vec3 shadowOrigin = hitPos + shadowNormal * SHADOW_TMIN;
                         float tmin = SHADOW_TMIN;
                         float tmax = min(max(0.0, dist - 1e-3), 10000.0);
@@ -2494,7 +2510,18 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
                                 ? computeVolumeShadowTransmittance(shadowOrigin, wi, tmax, lightIdx)
                                 : 1.0;
                             vec3 V = normalize(-rayDir);
-                            vec3 brdf = evaluate_brdf_gl(worldNormal, V, wi, albedo, roughness, metallic, specular, transmission);
+                            vec3 brdf;
+                            if (backLight) {
+                                // Match the front's average Fresnel without a back-side GGX peak.
+                                float f0 = clamp(0.08 * specular, 0.0, 0.08);
+                                float diffuse = (1.0 - f0) * (20.0 / 21.0) * (1.0 - metallic);
+                                brdf = albedo * (diffuse * thinShare * (1.0 - transmission) * INV_PI);
+                            } else {
+                                // Only the diffuse component uses this argument inside evaluate_brdf_gl.
+                                float removed = transmission + (1.0 - transmission) * thinShare;
+                                brdf = evaluate_brdf_gl(worldNormal, V, wi, albedo, roughness,
+                                                        metallic, specular, removed);
+                            }
                             vec3 Li = lights.l[lightIdx].color.rgb * lights.l[lightIdx].color.a * lightAtten;
 
                             int ltype = int(lights.l[lightIdx].position.w + 0.5);
@@ -2511,7 +2538,8 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
                                 // Alan/spot ışıklar için tam MIS
                                 float pdf_light_area = compute_light_pdf_gl(lights.l[lightIdx], dist, 1.0);
                                 float pdf_light_total = pdf_light_area * pdf_select;
-                                float pdf_brdf = pdf_brdf_gl(worldNormal, V, wi, roughness);
+                                float pdf_brdf = backLight ? thinShare * NdotL * INV_PI
+                                    : pdf_brdf_gl(worldNormal, V, wi, roughness);
                                 float w = power_heuristic(pdf_light_total, pdf_brdf);
                                 float invPdf = 1.0 / max(pdf_light_total, 1e-6);
                                 contrib = brdf * Li * NdotL * w * invPdf;
@@ -2669,7 +2697,7 @@ if (emissionTexID > 0 && (mpWritten & MP_SLOT_EMISSIONCOLOR) == 0u) {
     }
     ss.clearcoatIridescence   = matx.clearcoat_iridescence;
     ss.clearcoatFilmThickness = matx.clearcoat_film_thickness;
-    ss.translucent        = clamp(mat.translucent, 0.0, 1.0);
+    ss.translucent        = thinShare;
     ss.subsurfaceAmount   = clamp(mat.subsurface_amount, 0.0, 1.0);
     ss.subsurfaceColor    = max(vec3(matx.subsurface_r, matx.subsurface_g, matx.subsurface_b), vec3(0.001));
     ss.subsurfaceRadius   = max(vec3(matx.subsurface_radius_r, matx.subsurface_radius_g, matx.subsurface_radius_b), vec3(0.001));

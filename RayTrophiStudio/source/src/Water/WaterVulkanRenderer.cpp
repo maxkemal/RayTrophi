@@ -1,4 +1,5 @@
 #include "Water/WaterVulkanRenderer.h"
+#include "Water/WaterDetailTexture.h"
 
 #include "Water/WaterCascadeManager.h"
 #include "Water/WaterDynamicWaves.h"
@@ -110,14 +111,15 @@ bool createImage(VkDevice device,
                  VkFormat format,
                  VkImageUsageFlags usage,
                  OwnedImage& out,
-                 uint32_t arrayLayers = 1u) {
+                 uint32_t arrayLayers = 1u,
+                 uint32_t mipLevels) {
     destroyImage(device, out);
 
     VkImageCreateInfo ci{};
     ci.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     ci.imageType = VK_IMAGE_TYPE_2D;
     ci.extent = {width, height, 1};
-    ci.mipLevels = 1;
+    ci.mipLevels = mipLevels;
     ci.arrayLayers = arrayLayers;
     ci.format = format;
     ci.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -156,7 +158,7 @@ bool createImage(VkDevice device,
     vi.subresourceRange.aspectMask =
         (format == VK_FORMAT_D32_SFLOAT) ? VK_IMAGE_ASPECT_DEPTH_BIT
                                          : VK_IMAGE_ASPECT_COLOR_BIT;
-    vi.subresourceRange.levelCount = 1;
+    vi.subresourceRange.levelCount = mipLevels;
     vi.subresourceRange.layerCount = arrayLayers;
     if (vkCreateImageView(device, &vi, nullptr, &out.view) != VK_SUCCESS) {
         destroyImage(device, out);
@@ -531,6 +533,50 @@ void uploadShoreFieldIfChanged(State& s, VkCommandBuffer cmd) {
     s.shoreTexVersion = got;
 }
 
+// W6d: once per device, when the first river appears.
+void uploadRiverDetail(State& s, VkCommandBuffer cmd) {
+    if (s.riverDetail.view != VK_NULL_HANDLE || s.riverPipeline == VK_NULL_HANDLE) return;
+    const WaterDetailTexture tex = buildWaterDetailTexture();
+    VkBuffer staging = VK_NULL_HANDLE;
+    VkDeviceMemory stagingMem = VK_NULL_HANDLE;
+    if (!createHostBuffer(s.device, s.physicalDevice, tex.texels.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                          tex.texels.data(), staging, stagingMem, nullptr)) {
+        return;
+    }
+    if (!createImage(s.device, s.physicalDevice, kWaterDetailRes, kWaterDetailRes, VK_FORMAT_R8G8B8A8_UNORM,
+                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, s.riverDetail, 1u,
+                     kWaterDetailMips)) {
+        destroyBuffer(s.device, staging, stagingMem);
+        return;
+    }
+    VkImageMemoryBarrier b{};
+    b.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    b.image = s.riverDetail.image;
+    b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, kWaterDetailMips, 0, 1};
+    b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
+                         0, nullptr, 0, nullptr, 1, &b);
+    VkBufferImageCopy regions[kWaterDetailMips]{};
+    for (uint32_t m = 0; m < kWaterDetailMips; ++m) {
+        regions[m].bufferOffset = tex.mipOffset[m];
+        regions[m].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, m, 0, 1};
+        regions[m].imageExtent = {kWaterDetailRes >> m, kWaterDetailRes >> m, 1};
+    }
+    vkCmdCopyBufferToImage(cmd, staging, s.riverDetail.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           kWaterDetailMips, regions);
+    b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    b.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0,
+                         0, nullptr, 0, nullptr, 1, &b);
+    s.riverDetail.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    s.retire.retireBuffer(staging, stagingMem, s.frameCounter);
+}
+
 // River ribbons and their flow textures follow the world and the bake. An
 // edit that leaves a river's curve alone (another body's wind) keeps its buffers.
 void syncRiverMeshes(State& s, VkCommandBuffer cmd) {
@@ -590,6 +636,7 @@ void syncRiverMeshes(State& s, VkCommandBuffer cmd) {
     constexpr VkPipelineStageFlags kReaders =
         VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
     constexpr VkImageUsageFlags kUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    if (!s.riverMeshes.empty()) uploadRiverDetail(s, cmd);
     if (!s.riverMeshes.empty() && s.riverNoFlow.view == VK_NULL_HANDLE &&
         createImage(s.device, s.physicalDevice, 1, 1, VK_FORMAT_R16G16B16A16_SFLOAT, kUsage, s.riverNoFlow, 2u)) {
         barrierImage(cmd, s.riverNoFlow.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -1657,6 +1704,22 @@ bool WaterVulkanRenderer::ensureInitialized(VkDevice device,
         return false;
     }
 
+    // Rivers are seen at a grazing angle: without anisotropy their detail blurs
+    // away along the view. The backend enables the feature wherever it exists.
+    VkSamplerCreateInfo dci = rci;
+    dci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    dci.maxLod = VK_LOD_CLAMP_NONE;
+    VkPhysicalDeviceFeatures features{};
+    vkGetPhysicalDeviceFeatures(physicalDevice, &features);
+    if (features.samplerAnisotropy == VK_TRUE) {
+        dci.anisotropyEnable = VK_TRUE;
+        dci.maxAnisotropy = 4.0f;
+    }
+    if (vkCreateSampler(device, &dci, nullptr, &s.detailSampler) != VK_SUCCESS) {
+        shutdown();
+        return false;
+    }
+
     VkSamplerCreateInfo nci = sci;
     nci.magFilter = VK_FILTER_NEAREST;
     nci.minFilter = VK_FILTER_NEAREST;
@@ -1759,8 +1822,8 @@ bool WaterVulkanRenderer::ensureInitialized(VkDevice device,
     // Combine needs one set per wave layer (5 storage images each).
     VkDescriptorPoolSize poolSizes[] = {
         {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 72 + 5 * kWaterLayers},
-        // A river set holds 7 samplers and the UBO; one per drawn body and slot.
-        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 90 + 7 * kWaterFrameSlots * kMaxDrawnWaterBodies},
+        // A river set holds 8 samplers and the UBO; one per drawn body and slot.
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 90 + 8 * kWaterFrameSlots * kMaxDrawnWaterBodies},
         {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 16 + kWaterFrameSlots * kMaxDrawnWaterBodies},
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 8}
     };
@@ -1861,7 +1924,7 @@ bool WaterVulkanRenderer::ensureInitialized(VkDevice device,
         }
 
         // Optional live River ribbon pipeline sharing s.slwRenderPass.
-        VkDescriptorSetLayoutBinding rBind[8]{};
+        VkDescriptorSetLayoutBinding rBind[9]{};
         rBind[0] = {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
         rBind[1] = {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
         rBind[2] = {2, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
@@ -1875,7 +1938,9 @@ bool WaterVulkanRenderer::ensureInitialized(VkDevice device,
         // W2b: the sun cascade atlas and the cloud shadow map.
         rBind[6] = {6, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
         rBind[7] = {7, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
-        rdsl.bindingCount = 8;
+        // W6d: foam and ripple detail.
+        rBind[8] = {8, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+        rdsl.bindingCount = 9;
         rdsl.pBindings = rBind;
         if (vkCreateDescriptorSetLayout(device, &rdsl, nullptr, &s.riverLayout) == VK_SUCCESS) {
             VkPushConstantRange rpcr{VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(GpuRiverVertexPush)};
@@ -2048,6 +2113,7 @@ void WaterVulkanRenderer::shutdown() {
     s.cachedRiverLayoutVersion = 0;
     s.cachedRiverFlowVersion = ~0ull;
     destroyImage(dev, s.riverNoFlow);
+    destroyImage(dev, s.riverDetail);
     for (auto& slotSets : s.riverSets) {
         for (State::RiverSet& rs : slotSets) rs = State::RiverSet{}; // freed with the pool
     }
@@ -2095,6 +2161,10 @@ void WaterVulkanRenderer::shutdown() {
     if (s.repeatLinearSampler != VK_NULL_HANDLE) {
         vkDestroySampler(dev, s.repeatLinearSampler, nullptr);
         s.repeatLinearSampler = VK_NULL_HANDLE;
+    }
+    if (s.detailSampler != VK_NULL_HANDLE) {
+        vkDestroySampler(dev, s.detailSampler, nullptr);
+        s.detailSampler = VK_NULL_HANDLE;
     }
     if (s.nearestSampler != VK_NULL_HANDLE) {
         vkDestroySampler(dev, s.nearestSampler, nullptr);
@@ -2528,7 +2598,7 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
         const OwnedImage& flow = draws[i].riverMesh->flow;
         const VkImageView views[5] = {sceneColor.view, depthView, envView,
                                       flow.view != VK_NULL_HANDLE ? flow.view : s.riverNoFlow.view, dynView};
-        if (views[3] == VK_NULL_HANDLE || views[4] == VK_NULL_HANDLE) continue;
+        if (views[3] == VK_NULL_HANDLE || views[4] == VK_NULL_HANDLE || s.riverDetail.view == VK_NULL_HANDLE) continue;
         writeShadowInputs(rs.set, 6);
         const uint64_t flowKey = draws[i].riverMesh->flowGroundHash ^ draws[i].riverMesh->curveHash;
         if (rs.envSampler == envSampler && rs.flowKey == flowKey && std::equal(views, views + 5, rs.views)) continue;
@@ -2543,6 +2613,8 @@ bool WaterVulkanRenderer::recordSurfaceDrawPass(VkCommandBuffer cmd,
         writeCombinedSampler(s.device, rs.set, 4, views[3], s.linearSampler,
                              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         writeCombinedSampler(s.device, rs.set, 5, views[4], s.repeatLinearSampler, VK_IMAGE_LAYOUT_GENERAL);
+        writeCombinedSampler(s.device, rs.set, 8, s.riverDetail.view, s.detailSampler,
+                             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         std::copy(views, views + 5, rs.views);
         rs.envSampler = envSampler;
     }

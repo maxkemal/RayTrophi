@@ -1,4 +1,7 @@
 #version 450
+#extension GL_GOOGLE_include_directive : enable
+
+#include "water_fall.glsl"
 
 // W6b: the torn outer curtain and the spray cards of a waterfall
 // (WaterFalls.h). Stateless: a card is a function of water time.
@@ -35,6 +38,10 @@ void main() {
         outA = inA;
         outB = inB;
         outC = inC;
+        // Thrown clear of the main sheet in tongues, wider the further it fell.
+        float loose = waterFallBulge(inC.x * 1.13 + 7.0, inA.w * 0.97, pc.timeParams.x);
+        float reach = (0.05 + 0.40 * smoothstep(0.0, 6.0, inB.w)) * smoothstep(0.0, 0.6, inB.w);
+        pos += inB.xyz * ((0.35 + loose) * reach);
     } else {
         float life = max(inA.w, 0.1);
         float turns = pc.timeParams.x / life + inB.w;

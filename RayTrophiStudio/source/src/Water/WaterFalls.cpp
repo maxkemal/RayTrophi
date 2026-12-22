@@ -43,9 +43,9 @@ void addCurtain(const RiverCurve& curve, const RiverFall& fall, WaterFallMeshDat
         const float half = 0.5f * k.width * (1.0f + 0.08f * std::clamp(fallen / 6.0f, 0.0f, 1.0f));
         for (uint32_t c = 0; c <= cols; ++c) {
             const float lat = (2.0f * static_cast<float>(c) / static_cast<float>(cols) - 1.0f) * half;
-            // Leaves the main sheet slowly at the lip; uneven, so it never reads as a copy.
-            const float loose = 0.03f + 0.10f * std::pow(fallen, 0.7f) *
-                                (0.6f + 0.8f * hash01(c + 131u * r, static_cast<uint32_t>(curve.bodyId)));
+            // Leaves the main sheet slowly at the lip. The shader makes it uneven
+            // and moves it; a random offset per vertex here bent every strand.
+            const float loose = 0.03f + 0.10f * std::pow(fallen, 0.7f);
             const float lift = (std::min)(loose, 0.55f) * smooth01(0.0f, 0.15f, s);
             WaterFallVertex v;
             v.posKind[0] = k.center.x + k.right.x * lat + normal.x * lift;

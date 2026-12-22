@@ -11,6 +11,7 @@
 #ifndef RT_PLAYER
 #include "Vegetation/VegetationScene.h"
 #include "ModelGen/ModelScene.h"
+#include "Api/RtApiWear.h"
 #include "Vegetation/VegetationMaterials.h"
 #endif
 #include "Prefab/LinkedPrefab.h"
@@ -1425,6 +1426,7 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   g_project.clear();
 #ifndef RT_PLAYER
   ModelScene::clear();
+  WearScene::clear();
 #endif
   m_package_files.clear();
   clearEmbeddedTextureCache();
@@ -1501,6 +1503,8 @@ void ProjectManager::newProject(SceneData &scene, Renderer &renderer,
   // scene is wasted work for foliage-heavy projects.
   // Player shares its renderer and viewport. Only the viewport reset below
   // tears down descriptors before purging their images.
+  extern bool g_project_textures_replaced;
+  g_project_textures_replaced = true; // the deferred rebuild must not keep the old textures
   if (!defer_backend_reset && renderer.m_backend &&
       renderer.m_backend != g_viewport_backend.get()) {
     try {
@@ -3417,6 +3421,17 @@ bool ProjectManager::openProject(
           progress_callback(79, "Loading paint layers...");
         nlohmann::json j_paint = sjsonToNlohmann(paint_layers_el);
         for (auto it = j_paint.begin(); it != j_paint.end(); ++it) {
+#ifdef RT_PLAYER
+          // Wear is already blended into the material's textures. Its layers only serve editing,
+          // and a game that paints on the object seeds a new stack from those textures.
+          if (it.value().is_object() && it.value().contains("layers") && it.value()["layers"].is_array()) {
+            const auto &layers = it.value()["layers"];
+            const bool only_wear = layers.size() > 1 && std::all_of(layers.begin() + 1, layers.end(), [](const nlohmann::json &l) {
+              return l.is_object() && l.contains("name") && l["name"].is_string() && l["name"].get_ref<const std::string &>().rfind("Wear: ", 0) == 0;
+            });
+            if (only_wear) continue;
+          }
+#endif
           Paint::PaintLayerStack stack;
           stack.deserialize(it.value(), in_bin);
           scene.mesh_paint_layer_stacks[it.key()] = std::move(stack);
@@ -4408,6 +4423,7 @@ bool ProjectManager::writeGeometryBinary(
 #ifndef RT_PLAYER
     Vegetation::saveSceneMesh(prefabSources, ordinal, pm);
     ModelScene::saveMesh(prefabSources, ordinal, *pm);
+    WearScene::saveMesh(prefabSources, ordinal, *pm);
     if (ordinal >= sceneMeshCount)
       prefabSources[std::to_string(ordinal)]["vegetation_detached"] = true;
 #endif
@@ -4765,6 +4781,7 @@ bool ProjectManager::readGeometryBinary(std::istream &in, SceneData &scene,
 #ifndef RT_PLAYER
       Vegetation::loadSceneMesh(prefabSources, mg, triMesh);
       ModelScene::loadMesh(prefabSources, mg, *triMesh);
+      WearScene::loadMesh(prefabSources, mg, *triMesh);
 #endif
       if (tr_idx < transforms.size()) {
         triMesh->transform = transforms[tr_idx];

@@ -16,6 +16,7 @@
 #include "scene_ui.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <map>
 #include <mutex>
@@ -103,6 +104,17 @@ uint16_t generatedId(const std::string& key) {
     return MaterialManager::INVALID_MATERIAL_ID;
 }
 
+// Tree recipes store a 0..3 back-light gain. Split the diffuse energy
+// between the two sides without turning a leaf into refractive glass.
+// A unit gain sends 25% through, and the maximum retains half on the front.
+float leafShare(const Vegetation::Material& source) {
+    if (source.slot != Vegetation::Slot::Leaf) {
+        return 0.0f;
+    }
+    const float gain = std::clamp(source.translucent, 0.0f, 3.0f);
+    return gain / (3.0f + gain);
+}
+
 uint16_t materialId(const Vegetation::Material& source, const std::string& key) {
     auto& manager = MaterialManager::getInstance();
     const auto existing = generatedId(key);
@@ -111,6 +123,7 @@ uint16_t materialId(const Vegetation::Material& source, const std::string& key) 
     }
     auto mat = std::make_shared<PrincipledBSDF>();
     mat->albedoProperty.color = Vec3(1.0f);
+    mat->translucent = leafShare(source);
     mat->albedoProperty.texture = texture(source.albedo, TextureType::Albedo,
                                           key + "_base", source.alphaCutoff);
     if (source.alphaCutoff > 0.0f) {
@@ -463,6 +476,12 @@ Result vegetationPrepareScene(const json& request, Vegetation::PreviewCache& cac
             for (auto byte : image->rgba) {
                 hash = (hash ^ byte) * 1099511628211ull;
             }
+        }
+        // Keep legacy opaque keys, but never reuse a leaf with different optics.
+        const float share = leafShare(mat);
+        if (share > 0.0f) {
+            hash = (hash ^ 0x514C4601u) * 1099511628211ull;
+            hash = (hash ^ std::bit_cast<uint32_t>(share)) * 1099511628211ull;
         }
         std::string slot = mat.slot == Vegetation::Slot::Bark ? "Bark_" : "Leaf_";
         out["materials"].push_back("Plant_" + slot + std::to_string(hash));

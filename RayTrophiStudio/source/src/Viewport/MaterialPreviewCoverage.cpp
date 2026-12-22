@@ -146,6 +146,10 @@ void VulkanViewportBackend::fillMaterialPreviewSpec(uint32_t mask, MaterialPrevi
     out.entries[13].offset = static_cast<uint32_t>(13u * sizeof(uint32_t));
     out.entries[13].size = sizeof(uint32_t);
 
+    out.values[14] = (mask & kMpSpecThinDiffuse) ? VK_TRUE : VK_FALSE;
+    out.entries[14].constantID = 14u;
+    out.entries[14].offset = static_cast<uint32_t>(14u * sizeof(uint32_t));
+    out.entries[14].size = sizeof(uint32_t);
     out.info.mapEntryCount = kMpSpecCount;
     out.info.pMapEntries = out.entries;
     out.info.dataSize = sizeof(out.values);
@@ -207,7 +211,7 @@ uint32_t VulkanViewportBackend::materialPreviewSceneFeatureMask() const {
     // Negated comparisons keep NaN on the "glass" side.
     if (external || m_cachedGpuMaterials.size() < count) {
         mask |= kMpSpecGlass | kMpSpecExtLobes | kMpSpecOptTex | kMpSpecClearcoat |
-                kMpSpecPaintCanvas | kMpSpecClearcoatIrid;
+                kMpSpecPaintCanvas | kMpSpecClearcoatIrid | kMpSpecThinDiffuse;
     } else if (count > 0u) {
         auto materialNeedsGlass = [&](uint32_t i) -> bool {
             const auto& m = m_cachedGpuMaterials[i];
@@ -218,11 +222,17 @@ uint32_t VulkanViewportBackend::materialPreviewSceneFeatureMask() const {
                    (!cutout && (m.opacity_tex != 0u || !(m.opacity >= 0.99f))) ||
                    !(m.transmission_density <= 0.0f);
         };
+        auto materialNeedsThinDiffuse = [&](uint32_t i) -> bool {
+            return !(m_cachedGpuMaterials[i].translucent <= 0.0f) ||
+                   m_rasterMaterialPrograms.hasProgram(i);
+        };
         auto materialNeedsExtLobes = [&](uint32_t i) -> bool {
             const auto& m = m_cachedGpuMaterials[i];
             return !(m.sheen <= 0.0f) ||
                    !(m.subsurface_amount <= 0.0f) ||
-                   !(m.translucent <= 0.0f) ||
+                   // Thin diffuse transmission is handled in the base shader.
+                   // Other materials keep their previous specialization.
+                   (!(m.translucent <= 0.0f) && (m.flags & MATERIAL_FLAGS_PREVIEW_CUTOUT) == 0u) ||
                    !(m.micro_detail_strength <= 0.0f) ||
                    !(m.tile_break_strength <= 0.0f) ||
                    m_rasterMaterialPrograms.hasProgram(i);
@@ -245,10 +255,11 @@ uint32_t VulkanViewportBackend::materialPreviewSceneFeatureMask() const {
         };
         constexpr uint32_t kAllMatBits =
             kMpSpecGlass | kMpSpecExtLobes | kMpSpecOptTex | kMpSpecClearcoat |
-            kMpSpecPaintCanvas | kMpSpecClearcoatIrid;
+            kMpSpecPaintCanvas | kMpSpecClearcoatIrid | kMpSpecThinDiffuse;
         if (m_rasterMeshes.empty()) {
             for (uint32_t i = 0; i < count; ++i) {
                 if (materialNeedsGlass(i)) mask |= kMpSpecGlass;
+                if (materialNeedsThinDiffuse(i)) mask |= kMpSpecThinDiffuse;
                 if (materialNeedsExtLobes(i)) mask |= kMpSpecExtLobes;
                 if (materialNeedsClearcoat(i)) mask |= kMpSpecClearcoat;
                 if (materialNeedsClearcoatIrid(i)) mask |= kMpSpecClearcoatIrid;
@@ -275,6 +286,7 @@ uint32_t VulkanViewportBackend::materialPreviewSceneFeatureMask() const {
                     if ((encoded & 0x80000000u) != 0u) continue;
                     const uint32_t id = (std::min)(encoded & 0x7fffffffu, count - 1u);
                     if (materialNeedsGlass(id)) mask |= kMpSpecGlass;
+                    if (materialNeedsThinDiffuse(id)) mask |= kMpSpecThinDiffuse;
                     if (materialNeedsExtLobes(id)) mask |= kMpSpecExtLobes;
                     if (materialNeedsClearcoat(id)) mask |= kMpSpecClearcoat;
                     if (materialNeedsClearcoatIrid(id)) mask |= kMpSpecClearcoatIrid;
@@ -477,6 +489,7 @@ std::string specMaskName(uint32_t mask) {
     if (mask & Backend::VulkanViewportBackend::kMpSpecOptTex) name += "opt_tex+";
     if (mask & Backend::VulkanViewportBackend::kMpSpecClearcoat) name += "cc+";
     if (mask & Backend::VulkanViewportBackend::kMpSpecPaintCanvas) name += "paint_cv+";
+    if (mask & Backend::VulkanViewportBackend::kMpSpecThinDiffuse) name += "thin+";
     if (mask & Backend::VulkanViewportBackend::kMpSpecClearcoatIrid) name += "cc_irid+";
     if (name.empty()) return "none";
     name.pop_back();

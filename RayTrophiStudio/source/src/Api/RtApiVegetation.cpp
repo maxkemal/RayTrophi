@@ -387,7 +387,8 @@ Result vegetationDraftWithSurface(const json& request, json& out,
                     continue;
                 }
                 json points = json::array();
-                for (const auto& p : woodAxis(mesh, tree, limb)) {
+                const auto path = woodAxis(mesh, tree, limb);
+                for (const auto& p : path) {
                     const auto shown = Vegetation::Volume::point(mesh, p);
                     points.push_back({shown.x, shown.y, shown.z});
                 }
@@ -406,6 +407,26 @@ Result vegetationDraftWithSurface(const json& request, json& out,
                                 {"parent", parent}, {"attach", limb.attach},
                                 {"end", limb.end}, {"segments", woodSegments(mesh, limb)},
                                 {"points", std::move(points)}});
+                // Saved offsets live in uncompressed tree space. A projected
+                // socket plus an offset is not the projection of their sum.
+                if (Vegetation::Volume::active(mesh) && !path.empty() &&
+                    limb.id.starts_with("t/manual")) {
+                    for (const auto& stroke : mesh.branchSplines) {
+                        if (limb.id != "t/manual" + std::to_string(stroke.id)) {
+                            continue;
+                        }
+                        const auto& base = path.front();
+                        auto& axis = axes.back();
+                        axis["control_origin"] = {base.x, base.y, base.z};
+                        auto& controls = axis["controls"] = json::array();
+                        for (const auto& offset : stroke.points) {
+                            const auto shown = Vegetation::Volume::point(mesh, {
+                                base.x + offset[0], base.y + offset[1], base.z + offset[2]});
+                            controls.push_back({shown.x, shown.y, shown.z});
+                        }
+                        break;
+                    }
+                }
             }
             out = {{"revision", draft.revision}, {"axes", std::move(axes)},
                    {"inactive_edits", tree.inactiveEdits},

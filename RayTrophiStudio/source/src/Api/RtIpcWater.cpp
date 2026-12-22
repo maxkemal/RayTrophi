@@ -201,6 +201,13 @@ bool dispatchWaterIpc(const std::string& method,
         });
         return true;
     }
+    if (method == "water.river_edit") {
+        output = enqueue([params](UIContext&) {
+            json out;
+            return reply(rtapi::waterRiverEdit(params, out), out);
+        });
+        return true;
+    }
     if (method == "water.rebuild_river_flow") {
         output = enqueue([](UIContext&) {
             json out;

@@ -1,9 +1,56 @@
 # Antigravity için Vegetation Studio görevleri
 
-Önce yalnız aşağıdaki pilotu gönder. Önceki üç görev beklemede. Bu turda
-katalog kaydı, yeni reçete ve üretici uygulaması yapılmayacak.
+## Güncel görevler · 22 Aralık · önce P1
 
-## Şimdi gönderilecek prompt · Halep çamı uyumluluk analizi
+Pano §4 üzerinden atandı. Ortak talimat üç görev için de geçerli.
+Parti 58 / P1 → 59 / P2 → 60 / E1 sırasıyla, ara onay beklemeden ilerle. Eski çam ve çim görevleri arşivdir.
+
+```text
+AGENTS.md, docs/dev/AJAN_KOORDINASYON.md, VEG_HANDOFF.md, VEG_PALM_PILOT.md
+ve VEG_ANTIGRAVITY_PROMPTS.md ortak kurallarını oku. Belgeler docs/dev altında.
+§1'e dosyalarını yaz ve bitince satırını kaldır. Yalnız görevde belirtilen
+dosyaları üret. C++, UI, shader, katalog, yerel modeller, sabit checkout,
+katkı ve devir kayıtlarına dokunma. Derleme, Studio, commit, PR ve dış
+gönderim yok. Sonuçta komutları, commit kimliklerini, gözlenen ve ölçülemeyen
+alanları, TreeGen'de mevcut çözümü ve varsa tekrarlanabilir sorunu bildir.
+```
+
+### P1 · İki taç yapısı
+
+```text
+scripts/vegetation/export_palm_crowns.mjs ve docs/dev/VEG_PALM_CROWNS.md üret.
+3f0e5cf ve three 0.187.0 ile Canary Island Date Palm ve California Fan Palm,
+seed 1, 7, 42. check_palm_profiles.mjs çıktısını kontrol olarak kullan.
+JSON'u stdout'a ver. Gövde tabanı ve tepe merkezleri, taç çapı, sap sayısı,
+sap başlangıç ve uç yükseklikleri, teleksi yaprakçık veya yelpaze dilim
+sayısını kaynak fonksiyonu ve ölçü birimiyle raporla. Kurumuş eteği ayır.
+Sayaçlardan çıkarılamayan değeri null ve gerekçeyle bildir. leaves değerini
+sap sayma. İki koşunun JSON'u aynı olmalı. Geometri ve RNG akışını değiştirme.
+```
+
+### P2 · Kökler ve gövde tabanı
+
+```text
+Yalnız docs/dev/VEG_PALM_BASE_DIFF.md üret. İki pilotun src/grow.js ve ilişkili
+kök kodunu 3f0e5cf ile 219c834 arasında salt okunur karşılaştır. Normal ve
+uprooted yollarında taban, ince kök, halka UV ve RNG tüketimini ayrı izle.
+Her bulguya sürüm ve fonksiyon ekle. Rüzgârda sabit kalması gereken noktaları
+ve eski referansı bozmadan yeni tabanı sınayacak kabul adımlarını belirt.
+```
+
+### E1 · Editör ve yerel boyama
+
+```text
+Yalnız docs/dev/VEG_EDITOR_PAINT_AUDIT.md üret. VEG_EDITOR_PARITY.md,
+test_vegetation_editor_chain.py ve test_vegetation_surface_paint.py ile başla.
+219c834 editor/paint ve RayTrophi PlantTexturePaint, Mesh Paint yollarını
+incele. Aynı UV'li iki ayrı yüzeyde tek vuruş için hedef kimliği, dikiş,
+alfa, renk, roughness, normal, Undo ve RTP kalıcılığını tabloya koy.
+UI, Python ve IPC'de mevcut işlemleri kaynakla göster. Ölçülmeyeni açık bırak.
+Yerel vuruşun ikinci yüzeyi değiştirmediğini sınayan en küçük örneği tarif et.
+```
+
+## Arşiv · Halep çamı uyumluluk analizi
 
 ```text
 RayTrophi deposunda docs/dev/VEG_ANTIGRAVITY_PROMPTS.md ortak kurallarını,

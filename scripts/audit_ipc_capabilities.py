@@ -119,10 +119,16 @@ def required(method, namespaces):
     # One method, `operation` picks save/load: graded for the worst operation.
     if method in ("model.build", "model.patch", "model.add", "model.set"):
         return "SceneWrite|FilesWrite"
+    if method in ("wear.apply", "wear.clear"):
+        return "SceneWrite"
+    if method in ("wear.get", "wear.presets"):
+        return "Read"
     if method in ("model.view", "model.save"):
         return "Read|FilesWrite"
     if method in ("model.inspect", "model.help", "model.library"):
         return "Read"
+    if method == "vegetation.catalog_preferences":
+        return "FilesRead|FilesWrite"
     if method == "vegetation.presets":
         return "FilesRead"
     if method == "vegetation.load_preset":

@@ -36,6 +36,52 @@ layout(set = 0, binding = 6) uniform sampler2DShadow uSunShadowAtlas;
 layout(set = 0, binding = 7) uniform sampler2D uCloudShadow;
 #include "water_shadow.glsl"
 
+// W6d: tileable detail (WaterDetailTexture.h). r = foam height (the share of it
+// above 1 - c is c), g = fine bubbles, ba = ripple slope. Mipmapped, repeats.
+layout(set = 0, binding = 8) uniform sampler2D uWaterDetail;
+const float WATER_DETAIL_SLOPE = 4.0; // kWaterDetailSlopeScale
+
+// `gx`, `gy` = screen derivatives of p, taken before anything is discarded.
+vec4 waterDetail(vec2 p, vec2 gx, vec2 gy, float metres) {
+    float k = 1.0 / metres;
+    return textureGrad(uWaterDetail, p * k, gx * k, gy * k);
+}
+
+// The second octave is turned so the two tiles never line up.
+const mat2 WATER_DETAIL_TURN = mat2(0.80, 0.60, -0.60, 0.80);
+
+// Foam lying on moving water: a lace at low energy, patches with round holes
+// in the middle, closed foam near 1. x = cover, y = brightness of the foam.
+vec2 waterDetailFoam(vec2 p, vec2 gx, vec2 gy, float energy) {
+    if (energy < 0.03) {
+        return vec2(0.0, 1.0);
+    }
+    vec4 a = waterDetail(p, gx, gy, 2.8);
+#ifdef WATER_MOBILE_TIER
+    float h = a.r;
+    float patches = 0.5;
+    float bubbles = a.g;
+#else
+    vec4 b = waterDetail(WATER_DETAIL_TURN * p, WATER_DETAIL_TURN * gx, WATER_DETAIL_TURN * gy, 0.95);
+    float h = a.r * 0.65 + b.r * 0.35;
+    // Foam gathers in patches a few metres wide.
+    float patches = waterDetail(p.yx + 4.3, gx.yx, gy.yx, 11.0).r;
+    float bubbles = a.g * 0.4 + b.g * 0.6;
+#endif
+    float cover = energy * 1.1 + (patches - 0.5) * 0.5 * energy;
+    float mask = smoothstep(0.90 - cover, 1.25 - cover, h) * smoothstep(0.03, 0.18, energy);
+    // Thin foam lets the water through and is darker; bubbles shade each other.
+    // Closed foam still has relief: the hollows between the bubbles are in shade.
+    return vec2(mask, mix(0.58, 1.02, smoothstep(0.10, 0.85, h)) * (0.80 + 0.25 * bubbles));
+}
+
+// Water full of bubbles: they scatter every colour, the water between them
+// still takes the red out. `amount` 0..1.
+vec3 waterAerated(vec3 upLight, float amount) {
+    vec3 tint = exp(-pc.absorptionDensity.rgb * pc.absorptionDensity.w * mix(2.2, 0.35, amount));
+    return upLight * mix(vec3(0.30), vec3(0.86), amount) * tint;
+}
+
 bool isInsideClipVolume(vec3 worldPos) {
     int count = int(pc.clipMeta.x + 0.5);
     for (int i = 0; i < 4; ++i) {

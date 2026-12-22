@@ -21,6 +21,7 @@
  * =========================================================================
  */
 #include "Backend/VulkanBackend.h"
+#include "Backend/MeshTopologyEdits.h"
 #include "BlasGeometryUpload.h"
 #include "Water/WaterDynamicWaves.h"
 #include "Water/WaterVulkanRenderer.h"
@@ -390,6 +391,8 @@ bool refreshVulkanInstanceDataBinding(VulkanRT::VulkanDevice* device,
     return true;
 }
 }
+
+extern bool g_rebuild_keeps_textures;  // Core/RuntimeState.cpp
 
 namespace Backend {
 // VulkanBackend_WaterV4.cpp rebuilds the TLAS outside updateGeometry when the
@@ -9522,6 +9525,57 @@ bool VulkanBackendAdapter::refitIndexedSoloBLAS(uint32_t blasIndex, bool refresh
         return false;
     }
 
+    // The mesh has other triangles now: a new BLAS takes the old one's place in the
+    // list, so instance indices and the hair BLASes behind it stay valid.
+    if (const std::string node = info.mesh->nodeName; MeshTopologyEdits::rt.count(node)) {
+        RTPERF_SCOPE("accel.vulkan_rt.mesh_swap");
+        if (!refreshTlas || blasHandle.hasSkinning || info.mesh->hasSkinWeights() || blasHandle.externalGeometry ||
+            m_gpuInstanceCpuMirrorStale || info.mesh->geometry->indices.size() < 3)
+            return false;
+        m_device->waitIdle();
+        const std::string key = "[MeshSwap]-" + node;
+        m_meshRegistry.erase(key);
+        const uint32_t tail = uploadTriangleMeshIndexed(info.mesh, key, info.localSpace);
+        m_meshRegistry.erase(key);
+        auto& list = m_device->m_blasList;
+        // A failed build may have dropped the lookup table, which the full rebuild restores.
+        if (tail == UINT32_MAX || size_t(tail) + 1 != list.size() || tail == blasIndex) return false;
+        VulkanRT::AccelStructHandle old = list[blasIndex];
+        list[blasIndex] = list.back();
+        list.pop_back();
+        // Normals, uvs, indices and the rest are views into vertexBuffer.
+        if (old.accel) m_device->fpDestroyAccelerationStructureKHR(m_device->m_device, old.accel, nullptr);
+        if (old.buffer.buffer) m_device->destroyBuffer(old.buffer);
+        if (old.vertexBuffer.buffer) m_device->destroyBuffer(old.vertexBuffer);
+        if (old.skinScratchBuffer.buffer) m_device->destroyBuffer(old.skinScratchBuffer);
+        const auto move = [&](auto& map) {
+            auto entry = map.extract(tail);
+            map.erase(blasIndex);
+            if (entry) entry.key() = blasIndex, map.insert(std::move(entry));
+        };
+        move(m_blasMaterialIds);
+        move(m_soloBlasIndexedMesh);
+        move(m_blasBuiltNonOpaque);
+        move(m_blasMaterialBounds);
+        if (m_blasRefitMirrorIndex == blasIndex) m_blasRefitMirrorIndex = UINT32_MAX;
+
+        uint32_t material = 0;
+        if (const auto ids = m_blasMaterialIds.find(blasIndex); ids != m_blasMaterialIds.end() && !ids->second.empty())
+            material = ids->second.front();
+        for (auto& instance : m_vkInstances)
+            if (instance.blasIndex == blasIndex) instance.materialIndex = material, instance.opacityOverride = 0;
+        auto merged = m_vkInstances;
+        merged.insert(merged.end(), m_hairVkInstances.begin(), m_hairVkInstances.end());
+        m_device->updateTLAS(merged);
+        refreshVulkanGeometryDataBinding(m_device.get());
+        refreshMaterialStateFieldInstances();
+        refreshVulkanInstanceDataBinding(m_device.get(), m_vkInstances);
+        m_motionHistory.invalidate();
+        MeshTopologyEdits::rt.erase(node);
+        resetAccumulation();
+        return true;
+    }
+
     const DNA::GeometryDetail& geom = *info.mesh->geometry;
     const size_t vCount = geom.get_vertex_count();
     if (vCount != blasHandle.vertexCount) {
@@ -11007,7 +11061,10 @@ void VulkanBackendAdapter::rebuildAccelerationStructure() {
         // still held destroyFns capturing the (now-freed) handles, so the next
         // purgeUploadedTextureCacheLocked call (e.g. on material-preview → Vulkan RT
         // transition) would call destroyImage on stale pointers → access violation.
-        purgeUploadedTextureCacheLocked();
+        //
+        // A geometry change leaves the textures alone: dropping them meant uploading every texture
+        // of the scene again, about 1.5 s for adding one crate. No BLAS or TLAS refers to them.
+        if (!::g_rebuild_keeps_textures) purgeUploadedTextureCacheLocked();
 
         // Clear cached NanoVDB device buffers from previous scene/project.
         for (auto& [id, buf] : m_vdbBuffers) {
@@ -13147,6 +13204,7 @@ uint32_t VulkanBackendAdapter::resolveTextureHandle(int64_t key, int textureType
 
 void VulkanBackendAdapter::uploadMaterials(const std::vector<MaterialData>& materials) {
     if (!m_device || !m_device->isInitialized()) return;
+    RTPERF_SCOPE("material.table.upload_all");
     std::lock_guard<std::recursive_mutex> lock(m_mutex);
     m_device->waitIdle();
 
@@ -19654,14 +19712,19 @@ void VulkanBackendAdapter::renderProgressiveImpl(void* s, void* w, void* r, int 
     }
 
     if (m_rtPipelineInstallPending) {
-        // Offline callers (animation/sequence render pass tex == nullptr) have
-        // no viewport to keep alive and need the pipeline for THIS frame.
-        if (m_device->pollRTPipelineBuild(/*block=*/tex == nullptr)) {
+        // Direct Player uses a Vulkan swapchain, so it has no SDL texture
+        // either. Only offline callers need to join the worker on this frame.
+        const bool directPlayer = tex == nullptr && wantsDirectRtPresentation();
+        if (m_device->pollRTPipelineBuild(/*block=*/tex == nullptr && !directPlayer)) {
             m_rtPipelineInstallPending = false;
             leaveRTPipelineRasterFallback();
             onRTPipelineInstalled();
         } else if (m_device->getRTPipelineStatus().state != Backend::RTPipelineStatus::State::Compiling) {
             m_rtPipelineInstallPending = false;   // failed; the status carries the error
+        } else if (directPlayer) {
+            // Keep the previous presentation. No CPU readback or concurrent
+            // raster submission against the freshly rebuilt RT geometry.
+            return;
         }
     }
     // No RT pipeline yet (compiling) or none at all (failed): draw the raster

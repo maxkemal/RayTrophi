@@ -1,0 +1,114 @@
+{
+  "batch": "Parti 56 (code-evidenced support/wrap/trimmedLine A/B)",
+  "supportAndWrapFindings": [
+    {
+      "species": "English Ivy",
+      "sourceId": 557,
+      "kind": "climber",
+      "realGenerator": "src/nature/geometry.js -> growNature()",
+      "wrapsTrunkCodeEvidence": false,
+      "usesSupportSurfaceCodeEvidence": false,
+      "finding": "Upstream produces standalone climber mesh (29,280 tris seed 1) with NO external host-mesh raycast or trunk-wrapping parameter. Name/tag matching in Parti 52 overstated wrapsTrunk/usesSupportSurface."
+    },
+    {
+      "species": "Ground Ivy",
+      "sourceId": 1556,
+      "kind": "flower",
+      "realGenerator": "src/plants/catalog.js (card-based flower, 3/6 tris)",
+      "wrapsTrunkCodeEvidence": false,
+      "usesSupportSurfaceCodeEvidence": false,
+      "finding": "Distinct from English Ivy: Ground Ivy is a 6-tri crossed-card groundcover flower, NOT a climbing Hedera vine and has no support-surface or trunk-wrap logic."
+    }
+  ],
+  "trimmedHedgeAb": [
+    {
+      "species": "Common Box",
+      "sourceFile": "src/plants/shrub.js:62,68,78,82-86,109",
+      "mechanism": "variant===\"hedge\" compresses Z (origin.z*=0.46, step.z=0.41*r*sin(a)) and widens X (step.x=1.56*r*cos(a)) — single trimmed shrub, NOT spline-following hedge",
+      "natural": {
+        "totalTriangles": 138522,
+        "leaves": 25793,
+        "xSpan": 1.2701,
+        "zSpan": 1.308,
+        "ySpan": 1.286
+      },
+      "hedge": {
+        "totalTriangles": 137784,
+        "leaves": 25793,
+        "xSpan": 2.9929,
+        "zSpan": 1.0248,
+        "ySpan": 1.3027
+      },
+      "zCompressedRatio": 0.7835,
+      "xExpandedRatio": 2.3564,
+      "sameIn2bb8c3a": true
+    },
+    {
+      "species": "Wild Privet",
+      "sourceFile": "src/plants/shrub.js:62,68,78,82-86,109",
+      "mechanism": "variant===\"hedge\" compresses Z (origin.z*=0.46, step.z=0.41*r*sin(a)) and widens X (step.x=1.56*r*cos(a)) — single trimmed shrub, NOT spline-following hedge",
+      "natural": {
+        "totalTriangles": 102872,
+        "leaves": 19462,
+        "xSpan": 3.1272,
+        "zSpan": 2.9058,
+        "ySpan": 3.6008
+      },
+      "hedge": {
+        "totalTriangles": 103906,
+        "leaves": 19262,
+        "xSpan": 5.4715,
+        "zSpan": 2.0856,
+        "ySpan": 3.4344
+      },
+      "zCompressedRatio": 0.7177,
+      "xExpandedRatio": 1.7496,
+      "sameIn2bb8c3a": true
+    },
+    {
+      "species": "Blackthorn",
+      "sourceFile": "src/plants/shrub.js:62,68,78,82-86,109",
+      "mechanism": "variant===\"hedge\" compresses Z (origin.z*=0.46, step.z=0.41*r*sin(a)) and widens X (step.x=1.56*r*cos(a)) — single trimmed shrub, NOT spline-following hedge",
+      "natural": {
+        "totalTriangles": 132070,
+        "leaves": 24316,
+        "xSpan": 3.7005,
+        "zSpan": 3.5847,
+        "ySpan": 3.1914
+      },
+      "hedge": {
+        "totalTriangles": 132070,
+        "leaves": 24316,
+        "xSpan": 6.4235,
+        "zSpan": 2.5677,
+        "ySpan": 2.9642
+      },
+      "zCompressedRatio": 0.7163,
+      "xExpandedRatio": 1.7358,
+      "sameIn2bb8c3a": true
+    },
+    {
+      "species": "Common Hazel",
+      "sourceFile": "src/plants/shrub.js:62,68,78,82-86,109",
+      "mechanism": "variant===\"hedge\" compresses Z (origin.z*=0.46, step.z=0.41*r*sin(a)) and widens X (step.x=1.56*r*cos(a)) — single trimmed shrub, NOT spline-following hedge",
+      "natural": {
+        "totalTriangles": 64546,
+        "leaves": 11131,
+        "xSpan": 4.4612,
+        "zSpan": 4.8502,
+        "ySpan": 4.1164
+      },
+      "hedge": {
+        "totalTriangles": 63412,
+        "leaves": 11131,
+        "xSpan": 8.0766,
+        "zSpan": 3.3806,
+        "ySpan": 3.9522
+      },
+      "zCompressedRatio": 0.697,
+      "xExpandedRatio": 1.8104,
+      "sameIn2bb8c3a": true
+    }
+  ],
+  "conclusion": "Upstream shrub.js variant=\"hedge\" creates a single rectangularly pruned shrub (Z compressed, X widened), NOT a continuous curve-following hedge. Curve-following hedges and host-surface vine wrapping are native RayTrophi PlantPath capabilities."
+}

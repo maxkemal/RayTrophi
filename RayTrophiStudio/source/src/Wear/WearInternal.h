@@ -60,6 +60,7 @@ public:
     explicit RayTree(const Mesh& mesh);
     // Distance to the first surface, or `limit`.
     float cast(V3 origin, V3 direction, float limit, bool any = false) const;
+    void pack(Rays& out) const;
 
 private:
     struct Node { V3 lo, hi; uint32_t first, count; };
@@ -76,6 +77,7 @@ struct Preset {
     float brighten;               // of that kept part
     float roughness, metallic;    // of the exposed surface
     float edges, scratches, rust, dirt, dust, stains, chips, dents;
+    bool patina = false; // corrodes green instead of red
 };
 const Preset& presetByName(const std::string& name);
 

@@ -1,5 +1,6 @@
 #include "Paint/MeshPaintAdapter.h"
 #include "Paint/BrushMath.h"
+#include "Paint/PaintCanvas.h"
 #include "Paint/PaintHeightNormalMath.h"
 #include "Paint/PaintRoughnessSeed.h"
 #include "PaintTextureRestore.h"
@@ -2642,23 +2643,62 @@ PaintTextureSet& MeshPaintAdapter::ensureTextureSet(int resolution) {
     return it->second;
 }
 
-std::shared_ptr<Texture> MeshPaintAdapter::getChannelSourceTexture(PaintChannel channel) const {
-    std::shared_ptr<Material> material = triangle_ ? triangle_->getMaterial() : nullptr;
-    if (!material) {
-        return nullptr;
-    }
-
+std::shared_ptr<Texture> paintSourceTexture(const Material& material, PaintChannel channel) {
     switch (channel) {
-        case PaintChannel::BaseColor: return material->albedoProperty.texture;
-        case PaintChannel::Normal: return material->normalProperty.texture;
-        case PaintChannel::Roughness: return material->roughnessProperty.texture;
-        case PaintChannel::Metallic: return material->metallicProperty.texture;
-        case PaintChannel::Emission: return material->emissionProperty.texture;
-        case PaintChannel::Mask: return material->heightProperty.texture;
-        case PaintChannel::Transmission: return material->transmissionProperty.texture;
-        case PaintChannel::Opacity: return material->opacityProperty.texture;
+        case PaintChannel::BaseColor: return material.albedoProperty.texture;
+        case PaintChannel::Normal: return material.normalProperty.texture;
+        case PaintChannel::Roughness: return material.roughnessProperty.texture;
+        case PaintChannel::Metallic: return material.metallicProperty.texture;
+        case PaintChannel::Emission: return material.emissionProperty.texture;
+        case PaintChannel::Mask: return material.heightProperty.texture;
+        case PaintChannel::Transmission: return material.transmissionProperty.texture;
+        case PaintChannel::Opacity: return material.opacityProperty.texture;
     }
     return nullptr;
+}
+
+std::shared_ptr<Texture> MeshPaintAdapter::getChannelSourceTexture(PaintChannel channel) const {
+    std::shared_ptr<Material> material = triangle_ ? triangle_->getMaterial() : nullptr;
+    return material ? paintSourceTexture(*material, channel) : nullptr;
+}
+
+bool isPaintCanvas(const Texture& texture) { return isGeneratedPaintTexture(texture); }
+
+std::string paintCanvasName(const std::string& node, const std::string& material, PaintChannel channel) {
+    std::string baseName = node + "_" + material + "_" + std::string(channelName(channel));
+    for (char &c : baseName) {
+        if (c == ' ' || c == ':' || c == '\\' || c == '/' || c == '%' || c == '\n' || c == '\r') c = '_';
+    }
+    return std::string("generated/") + baseName + ".png";
+}
+
+PaintCanvas makePaintCanvas(const Material* material, const std::shared_ptr<Texture>& source, PaintChannel channel,
+                            const std::string& name, int resolution) {
+    PaintCanvas canvas;
+    canvas.source = source;
+    // A flat generated colour canvas would freeze the old material colour
+    // after recolouring. Keep real image data and saved roughness maps,
+    // whose effective values can be uniform after baking the factor.
+    if (channel != PaintChannel::Roughness && source &&
+        isGeneratedPaintTexture(*source) &&
+        isUniformOrEmptyPaintTexture(*source)) {
+        canvas.source.reset();
+    }
+    canvas.texture = cloneTextureForPaint(canvas.source, name, resolution, toTextureType(channel), channel, canvas.seeded);
+    if (!canvas.seeded && canvas.texture) {
+        if (channel == PaintChannel::BaseColor && material) {
+            fillTextureWithLinearColor(*canvas.texture, material->albedoProperty.color);
+        } else if (channel == PaintChannel::Roughness && material) {
+            seedUntexturedRoughness(*canvas.texture, material->roughnessProperty.color.x);
+        } else if (auto* metal = channel == PaintChannel::Metallic ? dynamic_cast<const PrincipledBSDF*>(material) : nullptr) {
+            // The bound map replaces the scalar: a black one turned metal into paint.
+            const auto value = static_cast<uint8_t>(std::clamp(metal->getScalarMetallic(), 0.0f, 1.0f) * 255.0f + 0.5f);
+            std::fill(canvas.texture->pixels.begin(), canvas.texture->pixels.end(), CompactVec4(value, value, value, 255));
+        } else {
+            fillTextureDefault(*canvas.texture, channel);
+        }
+    }
+    return canvas;
 }
 
 bool MeshPaintAdapter::assignTextureToChannel(PaintChannel channel) {
@@ -2669,34 +2709,12 @@ bool MeshPaintAdapter::assignTextureToChannel(PaintChannel channel) {
     PaintTextureSet& set = ensureTextureSet(0);
     std::shared_ptr<Texture>& target_texture = set.getTextureRef(channel);
     if (!target_texture) {
-        std::string baseName = getNodeName() + "_" + getMaterialName() + "_" + std::string(channelName(channel));
-        for (char &c : baseName) {
-            if (c == ' ' || c == ':' || c == '\\' || c == '/' || c == '%' || c == '\\n' || c == '\\r') c = '_';
-        }
-        const std::string texture_name = std::string("generated/") + baseName + ".png";
-        bool seeded = false;
-        std::shared_ptr<Texture> source_texture = getChannelSourceTexture(channel);
-        // A flat generated colour canvas would freeze the old material colour
-        // after recolouring. Keep real image data and saved roughness maps,
-        // whose effective values can be uniform after baking the factor.
-        if (channel != PaintChannel::Roughness && source_texture &&
-            isGeneratedPaintTexture(*source_texture) &&
-            isUniformOrEmptyPaintTexture(*source_texture)) {
-            source_texture.reset();
-        }
-        target_texture = cloneTextureForPaint(source_texture, texture_name, set.resolution, toTextureType(channel), channel, seeded);
-        if (!seeded && target_texture) {
-            std::shared_ptr<Material> material = triangle_ ? triangle_->getMaterial() : nullptr;
-            if (channel == PaintChannel::BaseColor && material) {
-                fillTextureWithLinearColor(*target_texture, material->albedoProperty.color);
-            } else if (channel == PaintChannel::Roughness && material) {
-                seedUntexturedRoughness(*target_texture, material->roughnessProperty.color.x);
-            } else {
-                fillTextureDefault(*target_texture, channel);
-            }
-        }
-        set.setSourceInfo(channel, seeded, (source_texture && !source_texture->name.empty()) ? source_texture->name : "");
-        set.setSourceTexture(channel, source_texture);
+        const std::shared_ptr<Material> material = triangle_ ? triangle_->getMaterial() : nullptr;
+        const PaintCanvas canvas = makePaintCanvas(material.get(), getChannelSourceTexture(channel), channel,
+                                                   paintCanvasName(getNodeName(), getMaterialName(), channel), set.resolution);
+        target_texture = canvas.texture;
+        set.setSourceInfo(channel, canvas.seeded, (canvas.source && !canvas.source->name.empty()) ? canvas.source->name : "");
+        set.setSourceTexture(channel, canvas.source);
     }
 
     set.initialized = true;

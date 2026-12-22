@@ -2,6 +2,7 @@
 
 #include "Api/RtApiInternal.h"
 #include "Api/RtApiMaterial.h"
+#include "Api/RtApiWear.h"
 #include "GeometryNodesV2.h"
 #include "MeshEdit/FlatMeshGeometryCommand.h"
 #include "MeshEdit/FlatMeshValidator.h"
@@ -32,6 +33,7 @@ struct Revision {
     std::string quality;
     uint64_t geometry = 0;
     size_t vertices = 0, indices = 0;
+    uint64_t uv = 0; // texture coordinates; 0 in projects saved before they were tracked
     std::map<std::string, ModelGen::Material> materials; // values this text gave them
 };
 
@@ -57,17 +59,37 @@ uint64_t geometryHash(const DNA::GeometryDetail& g) {
     return hashBytes(g.indices.data(), g.indices.size() * sizeof(uint32_t), h);
 }
 
+uint64_t uvHash(const DNA::GeometryDetail& g) {
+    uint64_t h = 0xCBF29CE484222325ull;
+    if (const Vec2* uv = g.get_attribute_data<Vec2>("uv"))
+        for (size_t i = 0; i < g.get_vertex_count(); ++i) {
+            const float v[2] = {uv[i].u, uv[i].v};
+            h = hashBytes(v, sizeof v, h);
+        }
+    return h ? h : 1;
+}
+
+// The mesh the text made: under its wear, when it has some.
+std::shared_ptr<DNA::GeometryDetail> plain(const TriangleMesh& mesh) {
+    const auto base = wearBase(mesh);
+    return base ? base : mesh.geometry;
+}
+
 // The text that made this geometry. Revisions of the object's own name come first; a renamed or
 // copied object is found by its geometry. Call with the mutex held. `hash` is filled only when
 // something has the right size, so large unrelated meshes are never read.
 const Revision* lookup(const std::string& name, const DNA::GeometryDetail& g, uint64_t& hash) {
     bool hashed = false;
+    uint64_t uv = 0;
     const auto search = [&](const std::deque<Revision>& list) -> const Revision* {
         const Revision* found = nullptr;
         for (const Revision& r : list) {
             if (r.vertices != g.get_vertex_count() || r.indices != g.indices.size()) continue;
             if (!hashed) hash = geometryHash(g), hashed = true;
-            if (r.geometry == hash) found = &r;
+            if (r.geometry != hash) continue;
+            // An unwrap made by hand is an edit too; a rebuild would lose it without a word.
+            if (r.uv && !uv) uv = uvHash(g);
+            if (!r.uv || r.uv == uv) found = &r;
         }
         return found;
     };
@@ -359,11 +381,11 @@ Result modelCommit(const json& request, ModelDraft& draft, json& out) {
     Revision previous;
     bool known = false;
     if (mesh) {
-        uint64_t current = draft.hasBase ? geometryHash(*mesh->geometry) : 0;
+        uint64_t current = draft.hasBase ? geometryHash(*plain(*mesh)) : 0;
         if (draft.hasBase && draft.base != current && !overwrite)
             return Result::fail("\"" + target + "\" changed while the new version was being built; try again");
         std::lock_guard<std::mutex> lock(g_revisions_mutex);
-        if (const Revision* r = lookup(target, *mesh->geometry, current)) previous = *r, known = true;
+        if (const Revision* r = lookup(target, *plain(*mesh), current)) previous = *r, known = true;
     }
     if (!mesh) {
         // Its materials can outlive a removed object; compare them with the last text of that name.
@@ -372,6 +394,10 @@ Result modelCommit(const json& request, ModelDraft& draft, json& out) {
     }
     if (mesh && !deleted && !known && !overwrite)
         return Result::fail("\"" + target + "\" exists and was not built from a known text, or was edited by hand; pass overwrite=true to replace it");
+
+    const bool worn = mesh && !deleted && wearBase(*mesh);
+    if (worn && !overwrite)
+        if (const std::string problem = wearRebaseProblem(target); !problem.empty()) return Result::fail(problem);
 
     TriangleMesh candidate;
     candidate.nodeName = target;
@@ -392,6 +418,7 @@ Result modelCommit(const json& request, ModelDraft& draft, json& out) {
     uint16_t* id = candidate.geometry->get_attribute_data_mut<uint16_t>("materialID");
     for (size_t i = 0; i < model.mesh.parts.size(); ++i) id[i] = materials[model.parts[model.mesh.parts[i]].material];
     next.geometry = geometryHash(*candidate.geometry);
+    next.uv = uvHash(*candidate.geometry);
     next.vertices = candidate.geometry->get_vertex_count();
     next.indices = candidate.geometry->indices.size();
 
@@ -400,6 +427,13 @@ Result modelCommit(const json& request, ModelDraft& draft, json& out) {
         command->execute(*g_ctx);
         g_history->record(std::move(command));
         ProjectManager::getInstance().markModified();
+    } else if (worn) {
+        json wear;
+        if (const Result r = wearRebase(target, candidate.geometry, overwrite, wear); !r.ok) return r;
+        out["wear"] = {{"triangles", wear["triangles"]}, {"chips", wear["chips"]}, {"dents", wear["dents"]}};
+        if (wear.contains("warnings"))
+            for (const json& w : wear["warnings"]) out["warnings"].push_back(w);
+        if (placed) out["warnings"].push_back("position was ignored: the object exists; use object transforms to move it");
     } else if (mesh) {
         auto command = std::make_unique<FlatMeshGeometryCommand>(target, std::make_shared<DNA::GeometryDetail>(*mesh->geometry),
                                                                  candidate.geometry, "Rebuild Model " + target);
@@ -426,11 +460,12 @@ Result modelFind(const std::string& name, bool latest, json& out, ModelDraft& dr
     size_t meshes = 0;
     const auto mesh = findModelMesh(name, meshes);
     if (!mesh || !mesh->geometry || g_ctx->scene.isEditorPendingDeleteObjectName(name)) return Result::fail("no model named \"" + name + "\" in the scene; model.inspect without a name lists them");
-    const uint64_t current = geometryHash(*mesh->geometry);
+    const auto geometry = plain(*mesh);
+    const uint64_t current = geometryHash(*geometry);
     std::lock_guard<std::mutex> lock(g_revisions_mutex);
     const auto it = g_revisions.find(name);
     uint64_t hash = 0;
-    const Revision* found = lookup(name, *mesh->geometry, hash);
+    const Revision* found = lookup(name, *geometry, hash);
     if (!found && it != g_revisions.end()) {
         if (latest && !it->second.empty()) found = &it->second.back();
         if (!found && !it->second.empty())
@@ -457,7 +492,7 @@ Result modelList(json& out) {
         if (!mesh || !mesh->geometry || g_ctx->scene.isEditorPendingDeleteObjectName(mesh->nodeName)) continue;
         uint64_t hash = 0;
         const auto own = g_revisions.find(mesh->nodeName);
-        if ((own != g_revisions.end() && !own->second.empty()) || lookup(mesh->nodeName, *mesh->geometry, hash)) out["models"].push_back(mesh->nodeName);
+        if ((own != g_revisions.end() && !own->second.empty()) || lookup(mesh->nodeName, *plain(*mesh), hash)) out["models"].push_back(mesh->nodeName);
     }
     return Result::success();
 }
@@ -469,7 +504,7 @@ int modelState(const std::string& name) {
     if (!mesh || !mesh->geometry) return 0;
     std::lock_guard<std::mutex> lock(g_revisions_mutex);
     uint64_t hash = 0;
-    if (lookup(name, *mesh->geometry, hash)) return 1;
+    if (lookup(name, *plain(*mesh), hash)) return 1;
     const auto own = g_revisions.find(name);
     return own != g_revisions.end() && !own->second.empty() ? 2 : 0;
 }
@@ -546,7 +581,7 @@ void saveMesh(json& records, size_t ordinal, const TriangleMesh& mesh) {
     if (!mesh.geometry) return;
     std::lock_guard<std::mutex> lock(rtapi::g_revisions_mutex);
     uint64_t hash = 0;
-    const rtapi::Revision* r = rtapi::lookup(mesh.nodeName, *mesh.geometry, hash);
+    const rtapi::Revision* r = rtapi::lookup(mesh.nodeName, *rtapi::plain(mesh), hash);
     // A mesh edited by hand keeps its last text; the stored hash tells them apart after loading.
     if (const auto own = rtapi::g_revisions.find(mesh.nodeName); !r && own != rtapi::g_revisions.end() && !own->second.empty())
         r = &own->second.back();
@@ -555,7 +590,7 @@ void saveMesh(json& records, size_t ordinal, const TriangleMesh& mesh) {
     for (const auto& [name, m] : r->materials)
         materials[name] = {m.color[0], m.color[1], m.color[2], m.roughness, m.metallic, m.glass};
     records[std::to_string(ordinal)]["model"] = {{"schema", 1}, {"source", r->source}, {"quality", r->quality},
-                                                 {"geometry", std::to_string(r->geometry)}, {"vertices", r->vertices},
+                                                 {"geometry", std::to_string(r->geometry)}, {"uv", std::to_string(r->uv)}, {"vertices", r->vertices},
                                                  {"indices", r->indices}, {"materials", std::move(materials)}};
 }
 
@@ -574,6 +609,8 @@ void loadMesh(const json& records, size_t ordinal, const TriangleMesh& mesh) {
     const std::string hash = text("geometry");
     ModelGen::Quality quality;
     const auto end = std::from_chars(hash.data(), hash.data() + hash.size(), r.geometry);
+    const std::string uv = text("uv");
+    std::from_chars(uv.data(), uv.data() + uv.size(), r.uv);
     if (r.source.empty() || hash.empty() || end.ec != std::errc() || !ModelGen::parseQuality(r.quality, quality)) return;
     if (v.contains("materials") && v["materials"].is_object())
         for (const auto& item : v["materials"].items()) {

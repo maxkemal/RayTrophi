@@ -30,11 +30,12 @@ struct Look { // of one material, linear colour
     std::array<float, 3> color{0.8f, 0.8f, 0.8f};
     float roughness = 0.5f, metallic = 0, transmission = 0;
     std::string name;
+    bool textured = false; // the values above are averages of its textures
 };
 
 const std::vector<std::string>& presets(); // without "auto"
 bool knownPreset(const std::string& name);
-// What "auto" means for a material: glass, bare_metal, wood, stone or painted_metal.
+// What "auto" means for a material, from its name, colour, metallic and roughness.
 std::string presetFor(const Look& look);
 
 struct DamageReport {
@@ -49,6 +50,8 @@ void damage(Mesh& mesh, std::vector<uint8_t>& fresh, const Settings& settings, b
 
 // Whether every triangle of the material has its own place inside 0..1.
 bool uvsUsable(const Mesh& mesh, uint16_t material);
+// Gives every material its own full 0..1 texture space. `fresh` follows the new vertices.
+bool unwrap(Mesh& mesh, std::vector<uint8_t>& fresh, std::string& error);
 double materialArea(const Mesh& mesh, uint16_t material);
 
 enum Channel { BaseColor, Normal, Roughness, Metallic, ChannelCount };
@@ -59,12 +62,32 @@ struct Layer {
 };
 inline constexpr const char* kLayerPrefix = "Wear: ";
 
+// Sixteen rays from every point: how much sky is free around it. This is most of the work of painting,
+// and the only part that is worth a graphics card.
+struct Rays {
+    std::vector<float> nodes;     // lo xyz, first (bits), hi xyz, count (bits); count 0: children are first and first + 1
+    std::vector<float> triangles; // corner, edge, edge; four floats each
+    std::vector<float> points;    // position, turn, normal, 0
+    float lift = 0, limit = 0;    // start above the surface; length of a ray
+    std::vector<float> open;      // the answer, one per point
+    size_t count() const { return points.size() / 8; }
+};
+
 // Finds edges and builds the ray tree once, then paints one material at a time.
 class Painter {
 public:
     Painter(const Mesh& mesh, const std::vector<uint8_t>& fresh, const Settings& settings);
     ~Painter();
-    std::vector<Layer> paint(uint16_t material, const Look& look, int resolution) const;
+    // In three steps, so that the rays can be cast somewhere else: begin, fill rays().open (or call
+    // trace), finish.
+    struct Canvas;
+    std::shared_ptr<Canvas> begin(uint16_t material, const Look& look, int resolution) const;
+    Rays& rays(Canvas& canvas) const; // no points when nothing asks for them
+    void trace(Canvas& canvas) const; // on the processor
+    std::vector<Layer> finish(Canvas& canvas) const;
+    std::vector<Layer> paint(uint16_t material, const Look& look, int resolution) const; // all of it
+
+    float detail() const; // width of the worn borders in metres
 
     struct Probe { float edge, crevice, open; }; // for tests
     Probe probe(const std::array<float, 3>& point, const std::array<float, 3>& normal) const;

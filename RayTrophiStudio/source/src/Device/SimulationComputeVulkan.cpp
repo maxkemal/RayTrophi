@@ -1847,6 +1847,7 @@ private:
         {"sim_vfx_matter", "sim_vfx_matter.spv", 3, 40},
         {"sim_vfx_gas_bake", "sim_vfx_gas_bake.spv", 1, 52},
         {"sim_vfx_bc7", "sim_vfx_bc7.spv", 2, 4},
+        {"wear_open_sky", "wear_open_sky.spv", 4, 16},
 #endif
         // Mesh subdivision (linear 1->4). 2 SSBO (in/out tris) + 16B
         // push-const.

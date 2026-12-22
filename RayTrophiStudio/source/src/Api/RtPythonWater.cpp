@@ -179,6 +179,12 @@ void registerWaterBindings(py::module_& module) {
     }, py::arg("params") = py::dict(),
        "W6a: river flow baked around bed and rocks; {id|name} = one river, {points: [[x, z]]} samples it.");
 
+    water.def("river_edit", [](const py::dict& params) {
+        json out;
+        return requireWater(rtapi::waterRiverEdit(pyToJson(params), out), out);
+    }, py::arg("params") = py::dict(),
+       "W6d: edit a river point by point; {op: state|select|set|insert|append|remove|reverse, point, position, width, along}.");
+
     water.def("rebuild_river_flow", []() {
         json out;
         return requireWater(rtapi::waterRebuildRiverFlow(out), out);

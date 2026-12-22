@@ -2,7 +2,109 @@
 
 > **Durum:** CANLI — yeni sohbet buradan başlar.
 
-## Güncel devir · 22 Aralık · Yüzey kökü rüzgârı ve peyzaj
+## Güncel devir · 22 Aralık · Yaşayan Dünya
+
+[Ekosistem yol haritası](LIVING_WORLD_ROADMAP.md) taslak olarak kaydedildi.
+İlk öneri ortak konum sorgusu ve beş noktalı bağımsız vadi testi. Uygulama başlamadı.
+Q1.1 derlendi. 21.26 Player 1080p Performance geçirgenlik açık tek meşe 2,73 ms,
+15 meşe 3,25 ms. Gölgeli taç RayFusion’da RT’den koyu. Studio 128 örnek kontrolü açık.
+
+## Güncel devir · 22 Aralık · Q1.1
+
+VEG_Q1_TRANSLUCENCY.md ölçümlerine bak. Ters ışıkta sert beyazlar azaldı.
+Gölgeli taç RF'de hâlâ koyu. SPV dağıtıldı. Studio ve Player x64 Release
+derlemesi bekleniyor. Önce soğuk RT geçişinde Player yanıtı ve HUD, sonra
+single0/1 ve grove0/1 GPU süresi, özellikle T=0. Profil kapatması kullanma.
+Studio'da 128 örnekle tekrar karşılaştır. TreeGen katkı kaydı güncel.
+Kullanıcının açık RoadValley sahnesine dokunma.
+
+## 22 Aralık · Q1 canlı test
+
+[Ölçüm](VEG_Q1_TRANSLUCENCY.md) 19.43 Release üzerinde yapıldı. IPC malzeme ve
+RTP geçti. Geçirgenlik çalışıyor. Gölgeli RayFusion'da ortanca karardı, RT'de
+açıldı. Fark gölgesiz ve T=0 durumunda da var. Player 1080p Performance
+yakın +0,70 ms, 15 meşe +0,48 ms. Sırada gölge alıcısı ve ortam katkısını
+ayırarak görüntüyü ve ana geçiş maliyetini iyileştirme var. Özelliği kapatma.
+Test Player kapatıldı, Studio tek ağaçta bırakıldı. Ekran görüntüleri geçici.
+TreeGen HEAD 92e229d. Katkı kararı kaydedildi.
+
+## Önceki devir · 22 Aralık · Q1 ilk uygulama
+
+[Q1](VEG_Q1_TRANSLUCENCY.md) sahne aktarımı, önbellek ve RayFusion/Vulkan RT
+ışığı uygulandı. C++ /Zs, 48 analitik örnek ve bitki kartı geçti. 10 PC ve
+3 Android SPV doğrulandı ve kopyalandı. Dört genel denetim açık, rapora bak.
+Kullanıcının yeni x64 Release derlemesi sonrası boş Studio'da dış terminalden
+test_vegetation_translucency.py --disposable. Eski bitkiyi yeniden uygula.
+Player ortanca ve p95 GPU süreleri, canlı ters ışık ve RTP kabulü bekleniyor.
+Studio'yu kendin başlatma. Antigravity 61–66 yanıtları geldi, 63 kontrol edildi.
+Paint ve ek editör kapsamı bekliyor. TreeGen kaydı güncel.
+
+## Önceki devir · 22 Aralık · Q1 yaprak ışığı, Game ve sinematik kalite
+
+Player da iki yüzlü yaprak ışığı ve ters ışık alacak. Kaliteye göre örnekleme
+ve detay maliyetini yönet. RayFusion ve RT için yoğun koru ve yapraksız kontrol
+dahil GPU ortanca ve p95 farkını ölç. Kullanıcı özellik kapatılmasını istemiyor.
+
+[Q1 raporu](VEG_Q1_TRANSLUCENCY.md) kaynak ve önizleme incelemesidir. Üretim kodu
+değişmedi. Önce VegetationScene malzeme aktarımı ve paylaşım anahtarı, ardından
+Vulkan RT doğrudan ışık ve örnek ağırlıkları. Açık Studio 344 tür döndürdü.
+Dört önizleme aynı çıktı. Gerçek RayFusion ve RT görüntü kabulü bekliyor.
+Paint ve ek editör eşitlemesi beklemede. Studio'nun mevcut araçları öncelikli.
+Pano §4 Antigravity 61–66 sıralı görevleri içeriyor. Çıktıları geldiğinde
+VEG_TREEGEN_CONTRIBUTIONS dosyasına işle. Q1 kararı kaydedildi.
+
+## Önceki devir · 22 Aralık · budama hacminde Edit tutamakları
+
+PlantBranchStroke, PlantGrowthVolume, VegetationUI ve RtApiVegetation güncellendi.
+[Editör kabulü](VEG_EDITOR_PARITY.md) için yeni x64 Release bekleniyor. İki birim
+MSVC /Zs ve API include kontrolü geçti. Python hesabında 12.012 ters dönüşüm
+örneği geçti. Sahte IPC eski yerleşimi yakaladı. Canlı Studio ve fare denenmedi.
+Önce önceki kök ve katalog kuyruğu, sonra ayrı boş oturumlarda dal ve RTP testleri.
+Studio'yu kendin başlatma. Draw, graft ve Shape hareketlerini ayrıca incele.
+
+Antigravity 58–60 yanıtladı. 58 tekrar çalıştı. 59 ve 60 yerel sürüm engeli
+nedeniyle kısmi. 219c834 kök ve boya kaynağı uzaktan okundu. Sayısal kök
+karşılaştırması ve çift yüzey boya deneyi açık. TreeGen HEAD 92e229d,
+[okuma ve katkı kararı](VEG_TREEGEN_CONTRIBUTIONS.md) kaydedildi.
+
+## Önceki devir · 22 Aralık · palmiye ölçümü ve editör kabulü
+
+[İki pilot](VEG_PALM_PILOT.md) için altı örnek iki kez geçti. 3f0e5cf
+kataloğunda type Palm 40 kayıt, 32 frond ve 8 pleated. Önceki 10 sayısı
+hatalıydı. C++ palmiye üretimi henüz başlamadı. [Antigravity görevleri](VEG_ANTIGRAVITY_PROMPTS.md)
+panoya (§4) Parti 58–60 olarak yazıldı. Yanıtlar üstte değerlendirildi. [Katkı kaydı](VEG_TREEGEN_CONTRIBUTIONS.md)
+219c834 sürümüne göre güncellendi. PR #71 açık taslak. Yeni gönderim için onay al.
+
+Studio kapalıydı. 18.39 Release dosyası var, içeriği canlı doğrulanmadı.
+Studio'yu başlatma. Kullanıcı açınca aşağıdaki kök, peyzaj ve 344 katalog
+kontrolünden devam et. Sonra [editör kabulü](VEG_EDITOR_PARITY.md) için ayrı
+boş oturumda test_vegetation_editor_chain.py --disposable çalıştır.
+Bu test yeni RTP açar. Fare, tekrarlı UV ve PBR kabulü ayrıca bekliyor.
+
+## Önceki devir · 22 Aralık · TreeGen, editör ve palmiye önerisi
+
+RayTrophi main 50ef5945 gönderildi. TreeGen [PR #71](https://github.com/SamG-Coder/ProcThreeTree/pull/71)
+maxkemal adına açık taslak, 0ae6744, 7/7 test geçti. Yeniden PR açma.
+Katkı kaydı ve yama açıklaması yerelde güncellendi. Her aşamada güncel upstream'i
+kontrol et ve VEG_TREEGEN_CONTRIBUTIONS.md dosyasına sonucu yaz. Yeni dış
+gönderim için ayrıca onay al.
+
+Önerilen sıra (henüz uygulanmadı)
+
+1. Yeni x64 Release hazırsa aşağıdaki kök, peyzaj ve katalog kabulünden başla.
+   Studio'yu kendin başlatma. Derleme ertelendiyse palmiye incelemesiyle ilerle.
+2. VEG_EDITOR_PARITY.md üzerinden dal düzenleme, büyüme, budama, Undo ve RTP
+   kaydet/aç zincirini aynı bitkide dene. Mesh Paint için tekrarlanan UV'lerde
+   yalnız hedef bölgeye boyama ve PBR kanallarını değerlendir. IPC ve betik
+   işlemlerini aynı çekirdekte tut.
+3. Sabit TreeGen 3f0e5cf kataloğunda 40 Palm var. Yerel Vegetation kaynaklarında
+   ayrı palmiye üreticisi bulunamadı. Önce Canary Island Date Palm ve California
+   Fan Palm ile teleksi ve yelpaze yaprakları karşılaştır. Gövde eğimi, halka
+   izleri, taç, yaprak sarkması, rüzgâr, ters ışık ve uzak kartı doğrula.
+   Sonra Date Palm, Coconut Palm ve Windmill Palm adaylarını değerlendir.
+   Antigravity için olası iş iki pilotun referans ve ölçümlerini hazırlamak.
+
+## Önceki devir · 22 Aralık · Yüzey kökü rüzgârı ve peyzaj
 
 Ek kontrol. Studio'da 401 nesne kar dörtgeniyle küpün üstü gölgeler
 kapatıldığında da siyahtı. Ortak malzeme shader'ına eklenen vPlantTint
@@ -28,7 +130,7 @@ rüzgârla Silver Birch, West Himalayan Spruce ve English Oak yakın/LOD/gölge
 kontrolü yap. Üst dalların hareketini, köklerin zeminde kalmasını ve çim ile
 çalıların etkilenmemesini kontrol et. Sonra scripts/test/test_vegetation_path.py,
 test_vegetation_catalog.py, VEG_PLANT_PATH.md ve önceki bahçe kuyruğu.
-TreeGen test yaması yerelde hazır. Dış gönderim için açık onay gerekli.
+TreeGen çit testi için yukarıdaki PR kaydı geçerli.
 
 ## Önceki devir · 22 Aralık · Sarmaşık ve çit
 

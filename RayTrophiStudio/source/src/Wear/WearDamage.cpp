@@ -274,16 +274,55 @@ void damage(Mesh& mesh, std::vector<uint8_t>& fresh, const Settings& set, bool k
             s.depth = s.radius * r.range(0.10f, 0.20f) * std::min(1.0f, 0.5f + strength * 0.5f);
             const float lift = box.diagonal * 1e-5f;
             const float wall = tree.cast(s.p + s.inward * lift, s.inward, box.diagonal);
+            // A dent is smaller than the part it is in, or blades and legs would bend instead.
+            V3 q, w;
+            frame(s.inward, q, w);
+            const V3 inside = s.p + s.inward * (std::min(wall, s.radius) * 0.5f);
+            float half = box.diagonal;
+            for (int k = 0; k < 4; ++k) {
+                const V3 dir = q * std::cos(k * 0.7853982f) + w * std::sin(k * 0.7853982f);
+                half = std::min(half, (tree.cast(inside, dir, box.diagonal) + tree.cast(inside, dir * -1.0f, box.diagonal)) * 0.5f);
+            }
+            if (half * 0.65f < s.radius * 0.35f) continue; // too small to see, and costs as many triangles
+            if (half * 0.65f < s.radius) s.depth *= half * 0.65f / s.radius, s.radius = half * 0.65f;
             // A thin sheet moves as a whole. Something thicker is only pressed in on this side.
             if (wall > s.radius * 0.35f) s.depth = std::min(s.depth, wall * 0.22f);
             bool apart = true;
             for (const Site& o : sites) apart &= length(o.p - s.p) > (o.radius + s.radius) * 0.8f;
             if (apart) sites.push_back(s);
         }
-        if (!sites.empty() && mesh.indices.size() / 3 < kMaxTriangles) {
-            refine(mesh, sites);
-            push(mesh, sites);
-            report.dents = int(sites.size());
+        // Needle triangles can turn over when their points move. The dents that do that are left out.
+        for (int round = 0; round < 10 && !sites.empty() && mesh.indices.size() / 3 < kMaxTriangles; ++round) {
+            Mesh dented = mesh;
+            refine(dented, sites);
+            // A dense or finely cut mesh can grow many times over; fewer dents are worth more than that.
+            if (sites.size() > 1 && dented.indices.size() / 3 > std::max<size_t>(8000, mesh.indices.size())) {
+                sites.resize(sites.size() / 2);
+                continue;
+            }
+            const std::vector<float> flat = dented.positions;
+            push(dented, sites);
+            std::vector<char> bad(sites.size(), 0);
+            size_t turned = 0;
+            for (size_t t = 0; t < dented.indices.size(); t += 3) {
+                const uint32_t* v = &dented.indices[t];
+                const auto normal = [&](const std::vector<float>& p) { return cross(at(p, v[1]) - at(p, v[0]), at(p, v[2]) - at(p, v[0])); };
+                const V3 n = normal(dented.positions);
+                const double area = length(n), edges = double(length(at(dented.positions, v[1]) - at(dented.positions, v[0]))) * length(at(dented.positions, v[2]) - at(dented.positions, v[0]));
+                if (dot(normal(flat), n) > 0 && area > 2e-6 * edges) continue;
+                for (size_t i = 0; i < sites.size(); ++i)
+                    for (int k = 0; k < 3; ++k)
+                        if (!bad[i] && length(at(flat, v[k]) - sites[i].p) < sites[i].radius) bad[i] = 1, ++turned;
+            }
+            if (!turned) {
+                mesh = std::move(dented);
+                report.dents = int(sites.size());
+                break;
+            }
+            size_t kept = 0;
+            for (size_t i = 0; i < sites.size(); ++i)
+                if (!bad[i]) sites[kept++] = sites[i];
+            sites.resize(kept);
         }
         fresh.assign(mesh.materials.size(), 0);
     }

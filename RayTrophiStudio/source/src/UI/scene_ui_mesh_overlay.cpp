@@ -7,6 +7,7 @@
 #include "Backend/OptixBackend.h"
 #include "OptixWrapper.h"
 #include "Backend/IViewportBackend.h"
+#include "Backend/MeshTopologyEdits.h"
 #include "Backend/VulkanBackend.h"
 #include "Viewport/ViewportSceneSync.h"
 #include "Triangle.h"
@@ -14318,6 +14319,10 @@ bool SceneUI::catchUpRenderMeshEdits(UIContext& ctx, const std::vector<std::stri
     auto* renderVkBackend = dynamic_cast<Backend::VulkanBackendAdapter*>(getMeshOverlayRenderBackend(ctx));
     if (!renderVkBackend) return false;
     for (const std::string& objectName : objectNames) {
+        if (Backend::MeshTopologyEdits::rt.count(objectName)) {
+            if (!renderVkBackend->refitFlatMeshBLAS(objectName)) return false;
+            continue;
+        }
         // Whole-object refit: the stroke's dirty set is long gone. A flat mesh
         // refits from its SoA (the facade list only has to be non-empty); a
         // facade mesh needs its full triangle list, which is what this returns.

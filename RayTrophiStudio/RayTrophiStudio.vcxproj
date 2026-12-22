@@ -606,6 +606,8 @@
     <ClInclude Include="source\include\Water\WaterRiverCurve.h" />
     <ClInclude Include="source\include\Water\WaterRiverFlow.h" />
     <ClInclude Include="source\include\Water\WaterFalls.h" />
+    <ClInclude Include="source\include\Water\WaterDetailTexture.h" />
+    <ClInclude Include="source\include\Water\WaterRiverEdit.h" />
     <ClInclude Include="source\include\Water\WaterRiverFlowBake.h" />
     <ClInclude Include="source\src\Water\WaterSceneGround.h" />
     <ClInclude Include="source\include\Water\WaterInteractionQueue.h" />
@@ -638,6 +640,12 @@
     <ClInclude Include="source\include\MeshEdit\ClosedSurface.h" />
     <ClInclude Include="source\include\Api\RtApiMeshBoolean.h" />
     <ClInclude Include="source\src\Api\RtIpcMeshBoolean.h" />
+    <ClInclude Include="source\include\Wear\WearCore.h" />
+    <ClInclude Include="source\src\Wear\WearInternal.h" />
+    <ClInclude Include="source\include\Api\RtApiWear.h" />
+    <ClInclude Include="source\src\Api\RtIpcWear.h" />
+    <ClInclude Include="source\src\Api\RtPythonWear.h" />
+    <ClInclude Include="source\include\UI\WearUI.h" />
     <ClInclude Include="source\src\Api\RtIpcPropertyKeys.h" />
     <ClInclude Include="source\src\Api\RtPythonPropertyKeys.h" />
     <ClInclude Include="source\include\UI\MeshBooleanUI.h" />
@@ -861,6 +869,7 @@
     <ClInclude Include="source\include\MeshPointiness.h" />
     <ClInclude Include="source\include\Paint\IPaintSurfaceAdapter.h" />
     <ClInclude Include="source\include\Paint\MeshPaintAdapter.h" />
+    <ClInclude Include="source\include\Paint\PaintCanvas.h" />
     <ClInclude Include="source\include\Paint\PaintLayer.h" />
     <ClInclude Include="source\include\Paint\PaintModeState.h" />
     <ClInclude Include="source\include\Paint\PaintSurfaceTarget.h" />
@@ -886,6 +895,7 @@
     <ClInclude Include="source\include\MeshEdit\MeshTopologyTransaction.h" />
     <ClInclude Include="source\include\MeshEdit\FlatMeshPublisher.h" />
     <ClInclude Include="source\include\MeshEdit\FlatMeshUndoSnapshot.h" />
+    <ClInclude Include="source\include\Backend\MeshTopologyEdits.h" />
     <ClInclude Include="source\include\MeshEdit\FlatMeshGeometryCommand.h" />
     <ClInclude Include="source\include\MeshEdit\FlatMeshEditService.h" />
     <ClInclude Include="source\include\MeshEdit\PolygonTriangulation.h" />
@@ -1098,6 +1108,7 @@
     <ClInclude Include="source\include\UI\scene_ui_volume_performance.hpp" />
     <ClInclude Include="source\include\UI\CloudMaterialUI.h" />
     <ClInclude Include="source\include\UI\StormGizmoUI.h" />
+    <ClInclude Include="source\include\UI\RiverGizmoUI.h" />
     <ClInclude Include="source\include\UI\viewport_realtime_quality_panel.hpp" />
     <ClInclude Include="source\include\UI\HierarchyLiveObjectView.h" />
     <ClInclude Include="source\include\UI\TemplateHubUI.h" />
@@ -2480,6 +2491,7 @@
     <ClCompile Include="source\src\Vegetation\PttWood.cpp" />
     <ClCompile Include="source\src\Api\RtApiVegetation.cpp" />
     <ClCompile Include="source\src\Api\RtApiWater.cpp" />
+    <ClCompile Include="source\src\Api\RtApiWaterRiverEdit.cpp" />
     <ClCompile Include="source\src\Api\RtIpcVegetation.cpp" />
     <ClCompile Include="source\src\Api\RtIpcWater.cpp" />
     <ClCompile Include="source\src\Api\RtPythonVegetation.cpp" />
@@ -2704,6 +2716,25 @@
     </ClCompile>
     <ClCompile Include="source\src\Api\RtApiMeshBoolean.cpp" />
     <ClCompile Include="source\src\Api\RtIpcMeshBoolean.cpp" />
+    <ClCompile Include="source\src\Wear\WearDamage.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Wear\WearPaint.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Wear\WearUnwrap.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PreprocessorDefinitions>RT_PCH_SKIP;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiWear.cpp" />
+    <ClCompile Include="source\src\Api\RtIpcWear.cpp" />
+    <ClCompile Include="source\src\Api\RtPythonWear.cpp" />
+    <ClCompile Include="source\src\UI\WearUI.cpp" />
     <ClCompile Include="source\src\Api\RtApiPropertyKeys.cpp" />
     <ClCompile Include="source\src\Api\RtIpcPropertyKeys.cpp" />
     <ClCompile Include="source\src\Api\RtPythonPropertyKeys.cpp" />
@@ -2717,6 +2748,8 @@
     <ClCompile Include="source\src\Water\WaterRiverCurve.cpp" />
     <ClCompile Include="source\src\Water\WaterRiverFlow.cpp" />
     <ClCompile Include="source\src\Water\WaterFalls.cpp" />
+    <ClCompile Include="source\src\Water\WaterDetailTexture.cpp" />
+    <ClCompile Include="source\src\Water\WaterRiverEdit.cpp" />
     <ClCompile Include="source\src\Water\WaterRiverFlowBake.cpp" />
     <ClCompile Include="source\src\Water\WaterInteractionQueue.cpp" />
     <ClCompile Include="source\src\Water\WaterShoreBake.cpp" />
@@ -3130,6 +3163,7 @@
     <ClCompile Include="source\src\UI\scene_ui_volume_performance.cpp" />
     <ClCompile Include="source\src\UI\CloudMaterialUI.cpp" />
     <ClCompile Include="source\src\UI\StormGizmoUI.cpp" />
+    <ClCompile Include="source\src\UI\RiverGizmoUI.cpp" />
     <ClCompile Include="source\src\UI\scene_ui_world.cpp" />
     <ClCompile Include="source\src\UI\SequencerAdapter.cpp" />
     <ClCompile Include="source\src\UI\SplashScreen.cpp" />

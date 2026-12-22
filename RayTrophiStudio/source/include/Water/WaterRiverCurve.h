@@ -3,7 +3,7 @@
 // W6a: the ONE river curve. The ribbon mesh, the physics query and the baked
 // flow field all read these rings, so a boat on a bend floats on the water
 // that is drawn there (K10: the query used straight segments and a linear Y
-// while the mesh used Catmull-Rom and a smoothstep Y).
+// while the mesh used a cubic and its own Y).
 
 #include "Water/WaterTypes.h"
 #include "Vec3.h"
@@ -63,6 +63,8 @@ struct RiverCurve {
     uint64_t hash = 0;
     std::vector<RiverRing> rings;
     std::vector<RiverFall> falls;   // downstream order
+    // Metres from the source to every control point (closed: and back to the first).
+    std::vector<float> pointAlong;
     float length = 0.0f;
     float meanSpeed = 0.0f;   // of the reaches between falls
     float maxWidth = 0.0f;
@@ -84,6 +86,8 @@ struct RiverCurve {
 // Rings about every `ringSpacing` metres (coarser when the river would exceed
 // kRiverMaxRings), at least 4 per control segment.
 inline constexpr float kRiverRingSpacingMeters = 0.75f;
+// Falling water bends fast and carries the finest detail.
+inline constexpr float kRiverFallRingSpacingMeters = 0.35f;
 inline constexpr uint32_t kRiverMaxRings = 4096u;
 RiverCurve buildRiverCurve(const WaterBody& river);
 uint64_t riverCurveHash(const WaterBody& river);

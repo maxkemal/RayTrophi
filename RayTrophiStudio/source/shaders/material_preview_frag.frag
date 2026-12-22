@@ -59,6 +59,8 @@ layout(constant_id = 12) const bool RT_SPEC_CLEARCOAT_IRID = true;
 // 0 = production shader. The image is intentionally wrong while a bit is set.
 // Host mirror: include/Viewport/MaterialPreviewProfile.h (kMpProf*).
 layout(constant_id = 13) const uint RT_SPEC_PROFILE_OFF = 0u;
+// Default on for older hosts. New hosts disable this only with a proven empty set.
+layout(constant_id = 14) const bool RT_SPEC_THIN_DIFFUSE = true;
 const uint MP_PROF_NORMAL_MAP = 1u;   // tangent-space normal map fetch + apply
 const uint MP_PROF_TEXTURES   = 2u;   // albedo + roughness texture fetches
 const uint MP_PROF_LIGHT_LOOP = 4u;   // whole scene/rig direct light loop
@@ -1634,7 +1636,7 @@ void main() {
                    matx.subsurface_radius_b), vec3(0.001))
         : vec3(0.001);
     float sssScale       = RT_SPEC_EXT_LOBES ? max(matx.subsurface_scale, 0.001) : 0.001;
-    float translucency   = RT_SPEC_EXT_LOBES ? clamp(mat.translucent, 0.0, 1.0) : 0.0;
+    float translucency   = RT_SPEC_THIN_DIFFUSE ? clamp(mat.translucent, 0.0, 1.0) : 0.0;
     // ★★★ RT parity (bsdf_scatter.glsl::scatterSSS). In RT the SSS lobe takes
     //   a share `sssAmount` of the diffuse sub-layer and its random walk
     //   converges to subsurface_color — the MULTI-scatter albedo — not to base
@@ -1704,7 +1706,18 @@ void main() {
     uint lightBits = lightLoopCount == 32 ? 0xffffffffu : (1u << uint(lightLoopCount)) - 1u;
     mediump vec3 averageFresnel = F0 + (vec3(1.0) - F0) * (1.0 / 21.0);
     mediump vec3 diffuseBrdf = (vec3(1.0) - averageFresnel) * (1.0 / PI);
-    bool backlit = RT_SPEC_EXT_LOBES && (sssAmount > 0.0 || translucency > 0.0);
+    bool backlit = sssAmount > 0.0 || translucency > 0.0;
+    // Plain thin cutouts do not need the extended SSS/sheen material variant.
+    bool thinLeaf = translucency > 0.0 && (matFlags & MATERIAL_FLAGS_PREVIEW_CUTOUT) != 0u &&
+        metallic <= 0.001 && transmission == 0.0 && !plantCard && !powder &&
+        !hasClearcoat && sssAmount == 0.0 && sheenWeight <= 0.001;
+    float leafNoV = max(dot(N, V), 0.0);
+    if (thinLeaf) {
+        // Unresolved slope variance at grazing angles, in GGX alpha space.
+        float grazing = 1.0 - clamp(leafNoV, 0.0, 1.0);
+        float a = directSpecularRoughness * directSpecularRoughness;
+        directSpecularRoughness = sqrt(a + (1.0 - a) * 0.42 * grazing * grazing);
+    }
     for (uint remaining = clusterMask & lightBits; remaining != 0u; remaining &= remaining - 1u) {
         int i = findLSB(remaining);
         mediump vec3 L;
@@ -1717,13 +1730,15 @@ void main() {
             if (!evalSceneLight(uint(i), vWorldPos, L, radiance, lightPos)) continue;
             // A light behind the surface adds nothing unless a back-lit lobe
             // (SSS wrap / translucency) is compiled in: skip its shadow lookup.
-            if (!plantCard && !RT_SPEC_EXT_LOBES && dot(N, L) <= (powder ? -0.32 : 0.0)) continue;
+            if (!plantCard && !backlit && dot(N, L) <= (powder ? -0.32 : 0.0)) continue;
             relevanceBits |= (1u << uint(i));
             // Preserve relevance feedback even if no lobe can receive this light.
             if (!plantCard && !backlit && !powder && dot(N, L) <= 0.0) continue;
             if (!mpProfileOff(MP_PROF_SHADOWS)) {
                 vec3 receiver = plantCard ? plantShadowPoint(cardLight, vWorldPos, L) : vWorldPos;
-                mediump float visibility = evaluatePreviewShadow(uint(i), receiver, N, L, lightPos);
+                // Bias the receiver toward the illuminated side of a thin sheet.
+                mediump vec3 shadowN = translucency > 0.0 && dot(N, L) < 0.0 ? -N : N;
+                mediump float visibility = evaluatePreviewShadow(uint(i), receiver, shadowN, L, lightPos);
                 if (visibility == 0.0) continue;
                 radiance *= visibility;
             }
@@ -1744,7 +1759,33 @@ void main() {
 
         // Clearcoat is a top layer, not an additive glow: coat Fresnel removes
         // energy from the base lobes before its own GGX reflection is added.
-        mediump vec3 H = normalize(V + L);
+        if (thinLeaf) {
+            float cosine = NdotL - rawNdotL * translucency;
+            diffuseLit += diffuseBrdf * diffuseColor * radiance * cosine;
+            if (NdotL > 0.0 && leafNoV > 0.0) {
+                vec3 h = V + L;
+                h *= inversesqrt(max(dot(h, h), 1e-12));
+                float r = directSpecularRoughness;
+                float k = (r + 1.0) * (r + 1.0) * 0.125;
+                float vis = 4.0 * mix(k, 1.0, leafNoV) * mix(k, 1.0, NdotL);
+                // Match RT fresnel_schlick_roughness_gl, including its F90.
+                float x = clamp(1.0 - dot(V, h), 0.0, 1.0);
+                vec3 F = F0 + max(vec3(1.0 - r) - F0, vec3(0.0)) * (x*x*x*x*x);
+                vec3 reflected = radiance * F * (D_GGX(clamp(dot(N, h), 0.0, 1.0), r) * NdotL / vis);
+                if (RT_SPEC_GLASS) specularLit += reflected;
+                else diffuseLit += reflected;
+            }
+            continue;
+        }
+        // At exact backlight V + L vanishes. Plain leaves need no GGX,
+        // clearcoat or sheen evaluation on the transmitted side.
+        if (translucency > 0.0 && rawNdotL <= 0.0 && sssAmount == 0.0 &&
+            !hasClearcoat && !powder && !plantCard) {
+            diffuseLit += diffuseBrdf * diffuseColor * radiance * (-rawNdotL * translucency);
+            continue;
+        }
+        mediump vec3 halfSum = V + L;
+        mediump vec3 H = dot(halfSum, halfSum) > 1e-8 ? normalize(halfSum) : N;
         mediump float VdotH = max(dot(V, H), 0.0);
         mediump float NdotH = max(dot(N, H), 0.0);
         mediump float coatFresnel = hasClearcoat
@@ -1765,10 +1806,10 @@ void main() {
         // not claim refraction/thickness parity; those belong to the forward
         // transmission pass. The probability split mirrors RT's principled
         // diffuse sub-layer so translucency does not add energy to the front.
-        if (RT_SPEC_EXT_LOBES && translucency > 0.0) {
+        if (translucency > 0.0) {
             mediump float backNdotL = max(dot(-N, L), 0.0);
-            lightDiffuse += diffuseColor * radiance * backNdotL *
-                            translucency * (1.0 / PI) * baseLayerWeight;
+            lightDiffuse += diffuseBrdf * diffuseColor * radiance * backNdotL *
+                            translucency * baseLayerWeight;
         }
         diffuseLit += lightDiffuse;
         // The atlas represents thousands of differently oriented leaves.
@@ -2015,13 +2056,20 @@ void main() {
     if (lightingPreset == 3u && opacity >= 0.999 && transmission < 0.001 && !mpProfileOff(MP_PROF_AMBIENT))
         ambient *= previewGtao(N, V);
 #endif
-    ambient = ambient * (1.0 - translucency);
-    if (translucency > 0.0 && any(notEqual(diffuseColor, vec3(0.0)))) {
-        vec3 backEnvironment = lightingPreset == 3u
-            ? sampleCanonicalWorld(-N)
-            : samplePreviewEnvironment(-N, lightingPreset);
-        ambient += backEnvironment * diffuseColor * translucency *
-                   (1.0 / PI) * ambientBaseWeight;
+    if (translucency > 0.0 && any(notEqual(diffuseColor, vec3(0.0))) &&
+        (lightingPreset != 3u || !mpProfileOff(MP_PROF_AMBIENT))) {
+        // The scene irradiance map is already diffuse-filtered. One bounded
+        // read, with no second GI trace or point sample of the solar disc.
+        vec3 backDiffuse;
+        if (lightingPreset == 3u && (!RT_SPEC_FALLBACK_SKY || (sceneFlags & 32u) != 0u)) {
+            float intensity = worldMode == 1u ? max(worldParams.y, 0.0) : 1.0;
+            backDiffuse = textureLod(worldIrradiance, worldDirToUV(-N), 0.0).rgb * intensity;
+        } else {
+            backDiffuse = (lightingPreset == 3u ? sampleCanonicalWorld(-N)
+                                                : samplePreviewEnvironment(-N, lightingPreset)) / PI;
+        }
+        ambient = mix(ambient, backDiffuse * diffuseColor * (vec3(1.0) - averageFresnel) *
+                      ambientBaseWeight, translucency);
     }
 
     // ── Glass / resin / thin-film surface ────────────────────────────────

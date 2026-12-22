@@ -89,6 +89,7 @@
 #include "RtIpcVegetation.h"
 #include "RtIpcModelGen.h"
 #include "RtIpcMeshBoolean.h"
+#include "RtIpcWear.h"
 #include "RtIpcPropertyKeys.h"
 #include "RtIpcWater.h"
 #include "RtIpcGame.h"
@@ -7377,6 +7378,12 @@ json dispatchMethod(const std::string& method, const json& params) {
         if (dispatchMeshBooleanIpc(method, params,
                 [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, boolean_result))
             return boolean_result;
+    }
+    {
+        json wear_result;
+        if (dispatchWearIpc(method, params,
+                [](std::function<json(UIContext&)> query) { return enqueueQuery(std::move(query)); }, wear_result))
+            return wear_result;
     }
     {
         json property_keys_result;

@@ -1,8 +1,60 @@
 # Vegetation Studio ve TreeGen Studio editör karşılaştırması
 
+## 22 Aralık · hacim budaması altında dal düzenleme
+
+Elle çizilen dalın kayıtlı noktaları gövdeye göre metre cinsinden ofsetler.
+Sıkıştırılmış tabana bu ofsetleri toplamak tutamakları budama hacminin dışına
+taşıyordu. Şimdi her nokta önce gerçek tabana ekleniyor, ardından mesh ile
+aynı Volume::point dönüşümünden geçiyor. Edit modunda sürükleme bırakılınca
+ters dönüşüm uygulanıyor. Sınırın kendisi ve ötesi erişilemez. Bu noktalar
+ve ±100 m üzerindeki ofsetler reddediliyor. Değişmeyen koordinatlar korunuyor.
+
+IPC `vegetation.draft` ve Python `rt.vegetation.draft` için action=axes yanıtı
+etkin hacimdeki elle çizilmiş eksenlerde iki ek alan içerir. `control_origin`
+budama öncesi yerel başlangıç noktasıdır. `controls` kayıt sırasındaki
+görünür XYZ tutamaklarıdır. `points` örneklenmiş eksen olarak kalır.
+Yazma yine revision kontrollü set ile branchSplines üzerinden yapılır.
+Bunlar tarif tutamaklarıdır. Shape deformasyonu veya fırçanın yeniden
+örneklediği eğrinin her noktasıyla çakışmaları beklenmez.
+
+Yeni x64 Release açıldığında boş test oturumunda dış terminalden
+`python -B scripts/test/test_vegetation_branches.py --scene` çalıştır.
+Yaş 35, üç sınır, negatif Y ve iki Undo denetlenir. Elle Edit modunda
+yükseklik sınırı yakınında bir noktayı taşı, bırakınca sıçramadığını,
+sınır dışı bırakmanın dalı değiştirmediğini ve Undo ile eski yerine
+döndüğünü kontrol et. Draw, kökten yeniden bağlama ve Shape ayrı kabul ister.
+
+### Antigravity 60 ek kontrolü
+
+[TreeGen 219c834 boyama editörü](https://github.com/SamG-Coder/ProcThreeTree/blob/219c8344d908272f9e490b0a2260435666c71709/editor/paint/index.js)
+projection, flatten ve renk, normal, yükseklik, roughness, AO, ORM seçenekleri
+içeriyor. Bu kaynak incelemesi, aynı UV üzerindeki iki yüzeyin bağımsız
+boyandığını kanıtlamıyor. [E1](VEG_EDITOR_PAINT_AUDIT.md) çift dal deneyi açık.
+
+## 22 Aralık · aynı bitkide kabul
+
+Yeni, kaydedilmemiş, boş ve gözden çıkarılabilir Studio oturumunda dış terminalden
+`python -B scripts/test/test_vegetation_editor_chain.py --disposable` çalıştır.
+Test yeni bir RTP oluşturup açar ve açık bırakır. Mevcut projede çalıştırma.
+English Oak, seed 7, elle çizilmiş dal 3, yaş 35 ve 2 m yükseklik sınırı.
+İki Undo ve iki Redo sırasında dal noktaları, kaynak kimliği, konum ve
+revizyonu denetler. RTP açılınca reçeteden yeniden üretilen sınırları,
+üçgenleri ve büyüme raporunu karşılaştırır. Canlı sonuç bekleniyor.
+Ardından fareyle Edit ve Prune, yaş 1 → 10 → 30 → 130 → 0 ve taslak Undo
+kontrolünü yap. Sahne geçmişi ile taslak geçmişini ayrı değerlendir.
+
+PlantTexturePaint.h renk damgalarını atlas üzerinde birleştiriyor. Aynı UV'yi
+kullanan iki yüzeyi ayırmak için vuruşun hedef yüzeyini de saklamak ve örnekleme
+sırasında ayırt etmek gerekiyor. E1 için iki ayrı dalda çakışan UV seç.
+İlk dalın rengini değiştir, ikinci dalı ve alfa kesimini karşılaştır. Roughness
+ve normal için ayrı testler yap. Atlas boyamasını mevcut reçetelerde koru.
+Bölgesel boyama ve PBR kanalları henüz uygulanmadı.
+
+## Önceki inceleme · 2bb8c3a
+
 22 Aralık 2026 · Kaynak incelemesi ve kabul planı
 
-TreeGen tarafında [güncel editör](https://github.com/SamG-Coder/ProcThreeTree/blob/2bb8c3a6348533b3d3d4b739ebeff6338530f264/editor/app.js)
+TreeGen tarafında [önceki editör](https://github.com/SamG-Coder/ProcThreeTree/blob/2bb8c3a6348533b3d3d4b739ebeff6338530f264/editor/app.js)
 ve üretim çekirdeği incelendi. Tür paritesi için sabit taban v2.20.0
 (`3f0e5cf`). Bu tabandaki 706 ağaçtan 235'i kaynak kataloğumuzda.
 Kaynakta 14 temel bitki ve 90 yaklaşık önayarla 339 öğe var. Önceki 337

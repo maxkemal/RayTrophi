@@ -5,7 +5,7 @@
 //      tests/water_river_flow_test.cpp RayTrophiStudio/source/src/Math/Vec3.cpp
 //      and from RayTrophiStudio/source/src/Water/: WaterRiverCurve WaterRiverFlow
 //      WaterRiverMesh WaterWorld WaterQuery WaterShoreline WaterSpectrum
-//      WaterWaveSet WaterDynamicWaves WaterFalls (.cpp)
+//      WaterWaveSet WaterDynamicWaves WaterFalls WaterRiverEdit (.cpp)
 #include <algorithm>
 #include "Water/WaterRiverFlow.h"
 #include "Water/WaterRiverMesh.h"
@@ -13,6 +13,7 @@
 #include "Water/WaterWorld.h"
 #include "Water/WaterDynamicWaves.h"
 #include "Water/WaterFalls.h"
+#include "Water/WaterRiverEdit.h"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -91,4 +92,18 @@ int main(){
  WaterBody st=fb;st.name="V";for(auto&p:st.riverPoints)p.position.z+=200;st.riverPoints[2].position.x=30.05f;uint64_t vid;w.createBody(st,vid);auto vc=*acquireRiverCurves(w)->find(vid);bool vf=vc.falls.size()==1;for(auto&r:vc.rings)vf=vf&&std::isfinite(r.center.x+r.right.x+r.right.z+r.tangent.y);CHECK(vf,"vertical drop stays finite");
  WaterBody rp=fb;rp.name="Rapid";for(auto&p:rp.riverPoints)p.position.z+=400;rp.riverPoints[2].position.y=9.7f;rp.riverPoints[3].position.y=9.7f;uint64_t rid;w.createBody(rp,rid);CHECK(acquireRiverCurves(w)->find(rid)->falls.empty()&&buildFallMesh(*acquireRiverCurves(w)->find(rid)).indices.empty(),"a riffle is no fall and costs no mesh");
  }
+ // W6d: the shape between the points, and editing them
+ {WaterBody s;s.kind=WaterBodyKind::River;for(float x:{0.f,12.f,40.f,60.f,100.f})s.riverPoints.push_back(P(x,10-x/20,0,6,1,1.5f));
+ auto c=buildRiverCurve(s);float off=0;for(auto&r:c.rings)off=std::max(off,std::fabs(r.center.y-(10-r.center.x/20)));
+ CHECK(off<.01f&&c.pointAlong.size()==5,"steady slope over uneven points stays a slope: %.4f m",off);
+ s.riverPoints[2].position.z=14;s.riverPoints[2].width=11;c=buildRiverCurve(s);bool order=true;for(size_t i=1;i<c.pointAlong.size();i++)order=order&&c.pointAlong[i]>c.pointAlong[i-1];
+ CHECK(order&&std::fabs(c.pointAlong.back()-c.length)<1e-3f,"points lie in order along the river");
+ float mnW=99,mxW=0;for(auto&r:c.rings){mnW=std::min(mnW,r.width);mxW=std::max(mxW,r.width);}CHECK(mnW>5.99f&&mxW<11.01f,"width never overshoots its points %.2f..%.2f",mnW,mxW);
+ WaterRiverPoint np;size_t at=0;bool put=riverPointOnCurve(s,.5f*(c.pointAlong[1]+c.pointAlong[2]),np,at);WaterBody t=s;if(put)t.riverPoints.insert(t.riverPoints.begin()+at,np);auto d=buildRiverCurve(t);
+ float dev=0;for(auto&r:c.rings){float best=99;for(auto&q:d.rings)best=std::min(best,std::hypot(q.center.x-r.center.x,q.center.z-r.center.z));dev=std::max(dev,best);}
+ CHECK(put&&at==2&&dev<.9f,"inserting on the line keeps it: at %zu, off by %.2f m (rings are .75 apart)",at,dev);
+ // hairpin tighter than the river is wide
+ WaterBody h;h.kind=WaterBodyKind::River;h.riverPoints={P(0,2,0,10,1,1),P(30,2,0,10,1,1),P(33,2,3,10,1,1),P(30,2,6,10,1,1),P(0,2,6,10,1,1)};auto hc=buildRiverCurve(h);auto hm=buildRiverRibbonMesh(hc);
+ int flip=0,tris=0;for(size_t i=0;i+2<hm.indices.size();i+=3){auto&a=hm.vertices[hm.indices[i]];auto&b=hm.vertices[hm.indices[i+1]];auto&e=hm.vertices[hm.indices[i+2]];float ar=(b.posX-a.posX)*(e.posZ-a.posZ)-(b.posZ-a.posZ)*(e.posX-a.posX);tris++;if(ar>1e-4f)flip++;}
+ flip=std::min(flip,tris-flip);CHECK(flip*50<tris,"tight bend: %d of %d triangles folded",flip,tris);}
  printf("%d failures\n",fails);return fails;}

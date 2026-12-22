@@ -6,6 +6,7 @@
 
 #include "Api/RtApiWater.h"
 #include "Water/WaterRiverCurve.h"
+#include "Water/WaterRiverEdit.h"
 #include "Water/WaterRiverFlow.h"
 #include "Water/WaterShoreline.h"
 #include "Water/WaterSpectrum.h"
@@ -22,7 +23,6 @@
 namespace WaterUI {
 
 struct WaterV4PanelState {
-    uint64_t selectedBodyId = 0;
     std::string lastError;
     bool hasError = false;
 };
@@ -123,7 +123,8 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
         const rtapi::Result res = rtapi::waterCreate(spec, out);
         recordResult(state, res, out);
         if (res.ok && out.contains("body") && out["body"].contains("id")) {
-            state.selectedBodyId = out["body"]["id"].get<uint64_t>();
+            Water::waterEditState().bodyId = out["body"]["id"].get<uint64_t>();
+            Water::waterEditState().point = -1;
             modified = true;
         }
     };
@@ -172,8 +173,8 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
         return modified;
     }
 
-    if (state.selectedBodyId == 0 || !world.findBody(state.selectedBodyId)) {
-        state.selectedBodyId = bodies.front().id;
+    if (Water::waterEditState().bodyId == 0 || !world.findBody(Water::waterEditState().bodyId)) {
+        Water::waterEditState().bodyId = bodies.front().id;
     }
 
     for (const Water::WaterBody& b : bodies) {
@@ -182,12 +183,13 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
                       b.name.c_str(),
                       Water::waterBodyKindToString(b.kind),
                       static_cast<unsigned long long>(b.id));
-        if (ImGui::Selectable(label, state.selectedBodyId == b.id)) {
-            state.selectedBodyId = b.id;
+        if (ImGui::Selectable(label, Water::waterEditState().bodyId == b.id)) {
+            Water::waterEditState().bodyId = b.id;
+            Water::waterEditState().point = -1;
         }
     }
 
-    Water::WaterBody* selected = world.findBody(state.selectedBodyId);
+    Water::WaterBody* selected = world.findBody(Water::waterEditState().bodyId);
     if (!selected) {
         return modified;
     }
@@ -267,48 +269,51 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
 
     if (selected->kind == Water::WaterBodyKind::River &&
         ImGui::CollapsingHeader("River Spline & Rapids", ImGuiTreeNodeFlags_DefaultOpen)) {
-        auto serializePoints = [](const std::vector<Water::WaterRiverPoint>& pts) {
-            nlohmann::json arr = nlohmann::json::array();
-            for (const Water::WaterRiverPoint& p : pts) {
-                arr.push_back({
-                    {"position", {p.position.x, p.position.y, p.position.z}},
-                    {"tangent_in", {p.tangentIn.x, p.tangentIn.y, p.tangentIn.z}},
-                    {"tangent_out", {p.tangentOut.x, p.tangentOut.y, p.tangentOut.z}},
-                    {"width", p.width},
-                    {"depth", p.depth},
-                    {"discharge", p.discharge},
-                    {"flow_speed", p.flowSpeed},
-                    {"froude", p.froude},
-                    {"foam_potential", p.foamPotential},
-                    {"auto_tangent", p.autoTangent}
-                });
-            }
-            return arr;
+        // W6d: the same calls the viewport handles and water.river_edit make.
+        Water::WaterEditState& edit = Water::waterEditState();
+        Water::refreshWaterEditState();
+        auto riverEdit = [&](nlohmann::json params) {
+            params["id"] = selected->id;
+            nlohmann::json out;
+            const rtapi::Result r = rtapi::waterRiverEdit(params, out);
+            recordResult(state, r, out);
+            modified |= r.ok;
         };
+        const std::vector<Water::WaterRiverPoint> pts = selected->riverPoints;
 
-        std::vector<Water::WaterRiverPoint> pts = selected->riverPoints;
-        bool riverChanged = false;
-
-        if (ImGui::Button("+ Add Point")) {
-            Water::WaterRiverPoint np;
-            if (!pts.empty()) {
-                np = pts.back();
-                np.position.x += 12.0f;
-                np.position.y -= 0.5f;
-            }
-            pts.push_back(np);
-            riverChanged = true;
+        ImGui::Checkbox("Show in Viewport", &edit.showRivers);
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Click a point or the line to select it, drag the arrows to move.\n"
+                              "Squares on the banks set the width. Ctrl+click the line inserts a point,\n"
+                              "Delete removes the selected one.");
         }
         ImGui::SameLine();
-        if (pts.size() > 2 && ImGui::Button("- Remove Last")) {
-            pts.pop_back();
-            riverChanged = true;
+        ImGui::Checkbox("Draw Points", &edit.drawPoints);
+        if (edit.drawPoints) edit.showRivers = true;
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Every click on the ground in the viewport extends the river there. Esc ends.");
         }
         ImGui::SameLine();
-        if (pts.size() >= 2 && ImGui::Button("Reverse Flow")) {
-            std::reverse(pts.begin(), pts.end());
-            riverChanged = true;
+        ImGui::Checkbox("Follow Ground", &edit.followGround);
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("A point dragged in the viewport keeps its height above the ground.");
         }
+
+        if (ImGui::Button("+ Add Point") && !pts.empty()) {
+            // Straight on from the last two points.
+            const Vec3 end = pts.back().position;
+            Vec3 on = pts.size() >= 2u ? end - pts[pts.size() - 2u].position : Vec3(1.0f, 0.0f, 0.0f);
+            on.y = 0.0f;
+            const float len = on.length();
+            on = len > 1e-3f ? on / len : Vec3(1.0f, 0.0f, 0.0f);
+            riverEdit({{"op", "append"}, {"position", {end.x + on.x * 12.0f, end.y - 0.5f, end.z + on.z * 12.0f}}});
+        }
+        ImGui::SameLine();
+        ImGui::BeginDisabled(edit.point < 0 || pts.size() <= 2u);
+        if (ImGui::Button("- Remove Point")) riverEdit({{"op", "remove"}});
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Reverse Flow")) riverEdit({{"op", "reverse"}});
 
         // W6b: the falls the renderer, the pool, the spray and the sound use.
         {
@@ -370,31 +375,42 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
         }
 
         for (size_t i = 0; i < pts.size(); ++i) {
-            ImGui::PushID(static_cast<int>(i));
-            char hdr[48];
-            std::snprintf(hdr, sizeof(hdr), "Pt %zu", i);
-            if (ImGui::TreeNode(hdr)) {
-                float pos[3] = {pts[i].position.x, pts[i].position.y, pts[i].position.z};
-                if (ImGui::DragFloat3("Position", pos, 0.25f)) {
-                    pts[i].position = Vec3(pos[0], pos[1], pos[2]);
-                    riverChanged = true;
-                }
-                if (ImGui::DragFloat("Width (m)", &pts[i].width, 0.1f, 0.5f, 200.0f)) {
-                    riverChanged = true;
-                }
-                if (ImGui::DragFloat("Depth (m)", &pts[i].depth, 0.05f, 0.1f, 50.0f)) {
-                    riverChanged = true;
-                }
-                if (ImGui::DragFloat("Flow Speed (m/s)", &pts[i].flowSpeed, 0.05f, 0.0f, 25.0f)) {
-                    riverChanged = true;
-                }
-                ImGui::TreePop();
+            char label[80];
+            std::snprintf(label, sizeof(label), "Point %zu   (%.1f, %.1f, %.1f)##river_point_%zu", i,
+                          pts[i].position.x, pts[i].position.y, pts[i].position.z, i);
+            if (ImGui::Selectable(label, edit.point == static_cast<int32_t>(i))) {
+                riverEdit({{"op", "select"}, {"point", i}});
             }
-            ImGui::PopID();
         }
-
-        if (riverChanged) {
-            applyPatch({{"river_points", serializePoints(pts)}});
+        if (edit.point >= 0 && edit.point < static_cast<int32_t>(pts.size())) {
+            const Water::WaterRiverPoint& p = pts[static_cast<size_t>(edit.point)];
+            // One undo step per drag: the points before it are kept until it ends.
+            static nlohmann::json before;
+            auto field = [&](bool changed, nlohmann::json values) {
+                if (ImGui::IsItemActivated()) before = rtapi::waterRiverPointsJson(selected->id);
+                if (changed) {
+                    values["op"] = "set";
+                    values["undo"] = false;
+                    riverEdit(std::move(values));
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit()) {
+                    rtapi::recordWaterRiverEdit(selected->id, "Edit river point", before);
+                    before = nlohmann::json();
+                }
+            };
+            ImGui::Separator();
+            float pos[3] = {p.position.x, p.position.y, p.position.z};
+            float width = p.width, depth = p.depth, speed = p.flowSpeed, foam = p.foamPotential;
+            const bool moved = ImGui::DragFloat3("Position", pos, 0.1f);
+            field(moved, {{"position", {pos[0], pos[1], pos[2]}}});
+            const bool wide = ImGui::DragFloat("Width (m)", &width, 0.1f, 0.5f, 500.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            field(wide, {{"width", width}});
+            const bool deep = ImGui::DragFloat("Depth (m)", &depth, 0.05f, 0.05f, 50.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            field(deep, {{"depth", depth}});
+            const bool fast = ImGui::DragFloat("Flow Speed (m/s)", &speed, 0.05f, 0.0f, 25.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            field(fast, {{"flow_speed", speed}});
+            const bool foamy = ImGui::SliderFloat("Foam", &foam, 0.0f, 1.0f, "%.2f");
+            field(foamy, {{"foam_potential", foam}});
         }
     }
 
@@ -564,7 +580,7 @@ inline bool drawWaterV4Panel(WaterV4PanelState& state) {
         const rtapi::Result rem = rtapi::waterRemove({{"id", selected->id}}, out);
         recordResult(state, rem, out);
         if (rem.ok) {
-            state.selectedBodyId = 0;
+            Water::waterEditState().bodyId = 0;
             modified = true;
         }
     }

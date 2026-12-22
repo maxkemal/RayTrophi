@@ -2067,6 +2067,7 @@
     <ClCompile Include="source\src\Api\RtApiVdbVolume.cpp" />
     <ClCompile Include="source\src\Api\RtApiViewport.cpp" />
     <ClCompile Include="source\src\Api\RtApiWater.cpp" />
+    <ClCompile Include="source\src\Api\RtApiWaterRiverEdit.cpp" />
     <ClCompile Include="source\src\Api\RtApiWeatherEffects.cpp" />
     <ClCompile Include="source\src\Api\RtAudioBindings.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -3378,12 +3379,14 @@
     <ClCompile Include="source\src\Viewport\ViewportPresentationStats.cpp" />
     <ClCompile Include="source\src\Viewport\ViewportSceneSync.cpp" />
     <ClCompile Include="source\src\Water\WaterCascadeManager.cpp" />
+    <ClCompile Include="source\src\Water\WaterDetailTexture.cpp" />
     <ClCompile Include="source\src\Water\WaterDynamicWaves.cpp" />
     <ClCompile Include="source\src\Water\WaterFalls.cpp" />
     <ClCompile Include="source\src\Water\WaterGpuResources.cpp" />
     <ClCompile Include="source\src\Water\WaterInteractionQueue.cpp" />
     <ClCompile Include="source\src\Water\WaterQuery.cpp" />
     <ClCompile Include="source\src\Water\WaterRiverCurve.cpp" />
+    <ClCompile Include="source\src\Water\WaterRiverEdit.cpp" />
     <ClCompile Include="source\src\Water\WaterRiverFlow.cpp" />
     <ClCompile Include="source\src\Water\WaterRiverFlowBake.cpp" />
     <ClCompile Include="source\src\Water\WaterRiverMesh.cpp" />

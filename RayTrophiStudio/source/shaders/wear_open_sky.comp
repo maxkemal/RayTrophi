@@ -1,0 +1,64 @@
+#version 460
+// Free sky around points on a mesh, for wear.apply: dirt gathers where it is small, dust where it is
+// large. Same rays, same tree and same order of tests as Wear::Painter (WearPaint.cpp), so a machine
+// without Vulkan compute gets the same wear.
+layout(local_size_x = 64) in;
+
+struct Node { vec3 lo; uint first; vec3 hi; uint count; }; // count 0: children are first and first + 1
+struct Point { vec3 p; float turn; vec3 n; float pad; };
+layout(set = 0, binding = 0, std430) readonly buffer Nodes { Node nodes[]; };
+layout(set = 0, binding = 1, std430) readonly buffer Triangles { vec4 corners[]; }; // corner, edge, edge
+layout(set = 0, binding = 2, std430) readonly buffer Points { Point points[]; };
+layout(set = 0, binding = 3, std430) writeonly buffer Open { float open[]; };
+layout(push_constant) uniform Params { uint first; uint count; float lift; float limit; } pc;
+
+const uint RAYS = 16u;
+
+float shootRay(vec3 o, vec3 dir) {
+    vec3 inv = 1.0 / mix(dir, vec3(1e-30), equal(dir, vec3(0.0)));
+    uint stack[40];
+    int top = 0;
+    stack[top++] = 0u;
+    float best = pc.limit;
+    while (top > 0) {
+        Node n = nodes[stack[--top]];
+        vec3 a = (n.lo - o) * inv, b = (n.hi - o) * inv, lo = min(a, b), hi = max(a, b);
+        float enter = max(max(lo.x, lo.y), max(lo.z, 0.0)), leave = min(min(hi.x, hi.y), min(hi.z, best));
+        if (enter > leave * 1.00001) continue;
+        if (n.count == 0u) {
+            if (top < 38) {
+                stack[top++] = n.first;
+                stack[top++] = n.first + 1u;
+            }
+            continue;
+        }
+        for (uint i = n.first; i < n.first + n.count; ++i) {
+            vec3 e1 = corners[3u * i + 1u].xyz, e2 = corners[3u * i + 2u].xyz, p = cross(dir, e2);
+            float det = dot(e1, p);
+            if (det == 0.0) continue;
+            vec3 s = o - corners[3u * i].xyz;
+            float u = dot(s, p) / det;
+            if (u < 0.0 || u > 1.0) continue;
+            vec3 q = cross(s, e1);
+            float v = dot(dir, q) / det;
+            if (v < 0.0 || u + v > 1.0) continue;
+            float t = dot(e2, q) / det;
+            if (t > 0.0 && t < best) best = t;
+        }
+    }
+    return best;
+}
+
+void main() {
+    if (gl_GlobalInvocationID.x >= pc.count) return;
+    uint at = pc.first + gl_GlobalInvocationID.x;
+    Point t = points[at];
+    vec3 a = normalize(cross(abs(t.n.x) < 0.7 ? vec3(1, 0, 0) : vec3(0, 1, 0), t.n)), b = cross(t.n, a);
+    float sum = 0.0;
+    for (uint i = 0u; i < RAYS; ++i) {
+        float r2 = (float(i) + 0.5) / float(RAYS), r = sqrt(r2);
+        float phi = 6.28318530718 * fract(float(i) * 0.6180340 + t.turn);
+        sum += shootRay(t.p + t.n * pc.lift, a * (r * cos(phi)) + b * (r * sin(phi)) + t.n * sqrt(1.0 - r2)) / pc.limit;
+    }
+    open[at] = sum / float(RAYS);
+}

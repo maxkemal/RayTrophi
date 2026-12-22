@@ -41,6 +41,7 @@
 #include "Backend/IBackend.h"
 #include "Backend/OptixBackend.h"
 #include "Backend/VulkanBackend.h"
+#include "Backend/MeshTopologyEdits.h"
 #include "Backend/IViewportBackend.h"
 #include "Backend/VulkanViewportBackend.h"
 #include "Core/RenderStateManager.h"
@@ -768,6 +769,8 @@ extern std::unique_ptr<Backend::IBackend> g_backend;  // Core/RuntimeState.cpp
 static std::unique_ptr<Backend::IBackend> g_suspended_optix_backend;
 extern std::unique_ptr<Backend::IViewportBackend> g_viewport_backend;  // Core/RuntimeState.cpp
 extern ColorProcessor color_processor;  // Core/RuntimeState.cpp
+extern bool g_project_textures_replaced;  // Core/RuntimeState.cpp
+extern bool g_rebuild_keeps_textures;     // Core/RuntimeState.cpp
 
 // Sync material data to the raster viewport backend. Walks Texture::vulkan_dirty
 // so paint strokes refresh the material preview descriptor in-place. When the
@@ -911,6 +914,48 @@ static void syncMaterialStateFieldMasks(SceneData& scene,
     vulkanBackend->syncMaterialStateFieldBindings();
 }
 
+// Whether the textures on the graphics card still serve the scene after a geometry change. They do
+// not once a project was opened, one of them went away, or a new texture took the name of an older
+// one: the texture pool finds images by name and would show the old picture.
+static bool sceneTexturesStillServe(SceneData& scene) {
+    static std::unordered_map<uint64_t, std::string> known; // texture id to pool name
+    std::unordered_map<uint64_t, std::string> now;
+    const auto add = [&](const std::shared_ptr<Texture>& texture) {
+        if (texture) now[texture->m_uid] = texture->name.empty() ? "ptr:" + std::to_string(reinterpret_cast<uintptr_t>(texture.get())) : texture->name;
+    };
+    for (const auto& material : MaterialManager::getInstance().getAllMaterials()) {
+        if (!material || material->type() != MaterialType::PrincipledBSDF) continue;
+        const auto& m = static_cast<const PrincipledBSDF&>(*material);
+        for (const auto* p : {&m.albedoProperty, &m.roughnessProperty, &m.metallicProperty, &m.specularProperty, &m.normalProperty,
+                              &m.opacityProperty, &m.transmissionProperty, &m.emissionProperty, &m.heightProperty})
+            add(p->texture);
+        add(m.paintBaseTexture);
+    }
+    for (const auto& terrain : TerrainManager::getInstance().getTerrains()) {
+        add(terrain.splatMap);
+        add(terrain.surfaceSemanticMap);
+        add(terrain.macroColorMap);
+    }
+    bool serve = !g_project_textures_replaced && !g_texture_pool_dirty;
+    std::unordered_set<std::string> names;
+    for (const auto& [id, name] : known) {
+        serve = serve && now.count(id) != 0;
+        names.insert(name);
+    }
+    for (const auto& [id, name] : now)
+        if (!known.count(id) && names.count(name)) serve = false;
+    known = std::move(now);
+    g_project_textures_replaced = false;
+    return serve;
+}
+
+// Rebuilds the ray traced scene; the textures stay on the graphics card when they can.
+static void rebuildAccelerationForGeometry(Backend::IBackend& backend, SceneData& scene) {
+    g_rebuild_keeps_textures = sceneTexturesStillServe(scene);
+    backend.rebuildAccelerationStructure();
+    g_rebuild_keeps_textures = false;
+}
+
 static void syncMaterialBufferToViewportBackend(SceneData& scene, Renderer& renderer) {
     if (g_viewport_backend) {
         renderer.updateBackendMaterials(scene, g_viewport_backend.get());
@@ -919,6 +964,51 @@ static void syncMaterialBufferToViewportBackend(SceneData& scene, Renderer& rend
     if (auto* vkAdapter = dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get())) {
         renderer.updateBackendMaterials(scene, vkAdapter);
     }
+}
+
+// New materials need a bigger table; changed ones were sent by whoever changed them.
+static void syncNewMaterials(SceneData& scene, Renderer& renderer, size_t& known) {
+    const size_t count = MaterialManager::getInstance().getMaterialCount();
+    if (count == known) return;
+    known = count;
+    renderer.updateBackendMaterials(scene);
+    syncMaterialBufferToViewportBackend(scene, renderer);
+}
+
+static bool rasterChainReaches(const Backend::IViewportBackend& backend, uint64_t generation) {
+    const auto& chain = Backend::MeshTopologyEdits::rasterChain;
+    return chain.active && chain.to == generation && backend.hasValidRasterCache(chain.from);
+}
+
+// Swaps the edited meshes in the viewport's raster copy. False: build the scene.
+static bool swapEditedRasterMeshes(Backend::VulkanBackendAdapter& backend, SceneData& scene, Renderer& renderer) {
+    const uint64_t generation = g_scene_geometry_generation.load(std::memory_order_acquire);
+    if (!rasterChainReaches(backend, generation)) return false;
+    const std::vector<std::string> nodes(Backend::MeshTopologyEdits::raster.begin(), Backend::MeshTopologyEdits::raster.end());
+    for (const std::string& node : nodes) {
+        const TriangleMesh* mesh = scene.getFlatNodeMesh(node);
+        if (!mesh || !static_cast<Backend::IViewportBackend&>(backend).updateRasterMeshFromMeshSoA(node, mesh)) return false;
+    }
+    static size_t materials = 0;
+    syncNewMaterials(scene, renderer, materials);
+    if (!backend.adoptRasterGeometryGeneration(Backend::MeshTopologyEdits::rasterChain.from, generation)) return false;
+    Backend::MeshTopologyEdits::rasterChain = {};
+    return true;
+}
+
+// The same for the Vulkan ray tracer, with the ledger of in-place edits.
+static bool swapEditedRenderMeshes(Backend::VulkanBackendAdapter& backend, SceneData& scene, Renderer& renderer) {
+    const InPlaceMeshEditLedger ledger = g_render_mesh_edit_ledger;
+    const uint64_t generation = g_scene_geometry_generation.load(std::memory_order_acquire);
+    if (!ledger.active || ledger.toGeneration != generation || g_geometry_dirty ||
+        ledger.fromGeneration != g_render_backend_synced_geometry_generation.load(std::memory_order_acquire)) return false;
+    for (const std::string& node : ledger.objects)
+        if (!backend.refitFlatMeshBLAS(node)) return false;
+    static size_t materials = 0;
+    syncNewMaterials(scene, renderer, materials);
+    adoptRenderMeshEditGeneration(ledger.fromGeneration, generation);
+    g_render_mesh_edit_ledger = InPlaceMeshEditLedger{};
+    return true;
 }
 
 static void releaseCudaSceneResidencyForBackendSwitch() {
@@ -5680,8 +5770,9 @@ int main(int argc, char* argv[]) try {
                                     // the moment it was needed.
                                     g_vulkan_rebuild_pending = false;
                                     if (geometryChangedSinceSolid || vulkanRebuildRequested) {
+                                        Backend::MeshTopologyEdits::rt.clear();
                                         // Geometry changed while in Solid mode — full sync needed
-                                        vkRenderBackend->rebuildAccelerationStructure();
+                                        rebuildAccelerationForGeometry(*vkRenderBackend, scene);
                                         vkRenderBackend->updateGeometry(scene.world.objects);
                                         if (!ray_renderer.finalBoneMatrices.empty())
                                             vkRenderBackend->updateSceneGeometry(scene.world.objects, ray_renderer.finalBoneMatrices);
@@ -5780,7 +5871,8 @@ int main(int argc, char* argv[]) try {
                                 }
                                 const uint64_t curGen = g_scene_geometry_generation.load(std::memory_order_acquire);
                                 const bool rasterCacheValid = rasterBk && rasterBk->hasValidRasterCache(curGen);
-                                if (!rasterCacheValid) {
+                                // Meshes edited in place meanwhile are swapped in the frame tail.
+                                if (!rasterCacheValid && !(rasterBk && rasterChainReaches(*rasterBk, curGen))) {
                                     g_viewport_raster_rebuild_pending = true;
                                 }
                                 // [FIX] Rendered moddan raster moda geçilince eski renderer
@@ -7047,6 +7139,7 @@ int main(int argc, char* argv[]) try {
             (!g_solid_viewport_active && g_vulkan_rebuild_pending) ||
             (!g_solid_viewport_active && g_vulkan_geometry_append_pending) ||
             (!g_solid_viewport_active && g_optix_rebuild_pending) ||
+            (g_solid_viewport_active && Backend::MeshTopologyEdits::rasterChain.active) ||
             g_bvh_rebuild_pending;
         // A live simulation or a Studio play test changes the frame on its own:
         // without this a still mouse made the loop "dormant" - nothing presented,
@@ -7364,7 +7457,10 @@ int main(int argc, char* argv[]) try {
 
         static std::future<std::shared_ptr<Hittable>> g_bvh_future;
 
-        if (g_bvh_rebuild_pending) {
+        // CPU rendering traces this structure, so it never waits.
+        const bool bvhMayWait = interactive_viewport_active || active_vulkan_render_backend || active_optix_backend;
+        if (g_bvh_rebuild_pending &&
+            !(bvhMayWait && std::chrono::steady_clock::now() < Backend::MeshTopologyEdits::bvhHold)) {
             ++g_cpu_bvh_requested_generation;
 
             // Always keep CPU BVH up to date (async) even while GPU backends are active.
@@ -7565,6 +7661,30 @@ int main(int argc, char* argv[]) try {
             }
         }
 
+        // Meshes with new triangles (wear, boolean, model rebuild): only they are sent again.
+        if (Backend::MeshTopologyEdits::rasterChain.active && !g_viewport_raster_rebuild_pending &&
+            interactive_viewport_active && active_vulkan_raster_backend && g_hasVulkan && !skip_backend_for_anim) {
+            auto* vkBackend = dynamic_cast<Backend::VulkanBackendAdapter*>(rasterViewportBackend);
+            if (vkBackend && swapEditedRasterMeshes(*vkBackend, scene, ray_renderer)) {
+                vkBackend->resetAccumulation();
+                start_render = true;
+                g_camera_dirty = true;
+            } else {
+                g_viewport_raster_rebuild_pending = true;
+            }
+        }
+        if (!Backend::MeshTopologyEdits::rt.empty() && !g_vulkan_rebuild_pending &&
+            active_vulkan_render_backend && g_hasVulkan && !interactive_viewport_active && !skip_backend_for_anim) {
+            auto* vkBackend = dynamic_cast<Backend::VulkanBackendAdapter*>(g_backend.get());
+            if (vkBackend && swapEditedRenderMeshes(*vkBackend, scene, ray_renderer)) {
+                g_backend->resetAccumulation();
+                start_render = true;
+                g_camera_dirty = true;
+            } else {
+                g_vulkan_rebuild_pending = true;
+            }
+        }
+
         if (g_viewport_raster_rebuild_pending && active_vulkan_raster_backend && g_hasVulkan && !skip_backend_for_anim) {
             if (auto* vkBackend = dynamic_cast<Backend::VulkanBackendAdapter*>(rasterViewportBackend)) {
                 ui.addViewportMessage("Updating Solid View...", 1.0f);
@@ -7708,9 +7828,14 @@ int main(int argc, char* argv[]) try {
                 // this did) eats that retry, which is why a fluid SurfaceSDF renders
                 // on the rebuild frame and is removed on the next publish.
                 g_vulkan_rebuild_pending = false;
+                // Everything up to here is in the new build: later edits start from it.
+                g_render_backend_synced_geometry_generation.store(
+                    g_scene_geometry_generation.load(std::memory_order_acquire), std::memory_order_release);
+                g_render_mesh_edit_ledger = InPlaceMeshEditLedger{};
+                Backend::MeshTopologyEdits::rt.clear();
 
                 // [VULKAN FIX] Clear mesh registry to ensure dynamic meshes (terrain) are re-uploaded
-                g_backend->rebuildAccelerationStructure();
+                rebuildAccelerationForGeometry(*g_backend, scene);
 
                 g_backend->updateGeometry(scene.world.objects);
                 if (!ray_renderer.finalBoneMatrices.empty())

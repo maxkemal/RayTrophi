@@ -9969,11 +9969,149 @@
     "tags": "water|river|flow|rocks|waterfall|diagnostics",
     "related": "water.rebuild_river_flow|water.query|water.dynamic_status"
   },
+  "water.river_edit": {
+    "summary": "Edit a river point by point: op = state (default), select, set, insert, append, remove or reverse; returns the selection and every point with its distance along the river",
+    "notes": "The viewport handles and the water panel call this same method, so state also tells what the user has selected. id/name picks the river (default: the selected one), point the control point (0 = source; default: the selected one). set writes any of position, width, depth, flow_speed, foam_potential. insert needs along (metres from the source) and puts the point ON the curve, so the river keeps its shape. append extends the mouth (at_source = true: the source). ground_offset puts the point that many metres above the ground under it; on_ground in the reply says whether there was any. remove refuses to go below 2 points. Each call is one undo step; undo=false leaves it out. state also sets show_rivers, draw_points and follow_ground, the viewport switches. depth and flow_speed of a point are those of the channel, not of a falling sheet.",
+    "undoable": true,
+    "tags": "water|river|spline|edit|viewport|selection",
+    "related": "water.update|water.river_flow|water.query|undo"
+  },
   "water.rebuild_river_flow": {
     "summary": "Re-bake every river's flow from the scene now and return water.river_flow",
     "notes": "The frame loop re-bakes by itself ~0.35 s after a river or the static scene stops changing; call this in tests right after building a scene.",
     "tags": "water|river|flow|bake",
     "related": "water.river_flow"
+  },
+  "wear.apply": {
+    "summary": "Age an object: chipped edges, dents, worn edges, scratches, rust, dirt and dust, or change its wear.",
+    "notes": "object and amount are usually enough: preset auto looks at each material. Changes the mesh, makes a texture atlas and adds paint layers named \"Wear: ...\" on copies of the materials, in one undo step. Settings left out keep their last value on a worn object, and every change starts from the untouched object, so wear never piles up. model.set and model.patch keep the wear. Fails instead of losing layers painted by hand, unless overwrite is true. Chips need a closed mesh without its own textures; warnings say what was left out. Takes a few seconds. rays.device says whether the graphics card (gpu) or the processor (cpu) measured the crevices; the result is the same. commit_milliseconds is how long the window stood still, commit_steps its parts.",
+    "params": {
+      "object": {
+        "type": "string",
+        "required": true,
+        "description": "Object name"
+      },
+      "preset": {
+        "type": "string",
+        "required": false,
+        "description": "auto (default), painted_metal, bare_metal, brass, wood, stone, plastic, ceramic, leather, fabric or glass"
+      },
+      "amount": {
+        "type": "float",
+        "required": false,
+        "description": "Age, 0 new to 1 very old; scales everything else. Default 0.5"
+      },
+      "seed": {
+        "type": "int",
+        "required": false,
+        "description": "Another number gives another pattern of the same age"
+      },
+      "edges": {
+        "type": "float",
+        "required": false,
+        "description": "Worn outside edges, 0..2, default 1"
+      },
+      "scratches": {
+        "type": "float",
+        "required": false,
+        "description": "0..2"
+      },
+      "rust": {
+        "type": "float",
+        "required": false,
+        "description": "0..2; metal presets only"
+      },
+      "dirt": {
+        "type": "float",
+        "required": false,
+        "description": "In corners and near the ground, 0..2"
+      },
+      "dust": {
+        "type": "float",
+        "required": false,
+        "description": "On surfaces that face up, 0..2"
+      },
+      "stains": {
+        "type": "float",
+        "required": false,
+        "description": "0..2"
+      },
+      "chips": {
+        "type": "float",
+        "required": false,
+        "description": "Pieces broken off the mesh edges, 0..2; 0 keeps the shape"
+      },
+      "dents": {
+        "type": "float",
+        "required": false,
+        "description": "Dents in the mesh, 0..2; 0 keeps the shape"
+      },
+      "relief": {
+        "type": "float",
+        "required": false,
+        "description": "Depth of the normal map detail, 0..2"
+      },
+      "size": {
+        "type": "float",
+        "required": false,
+        "description": "Size of chips, dents, borders and scratches, 0.2..5, default 1"
+      },
+      "resolution": {
+        "type": "int",
+        "required": false,
+        "description": "Texture pixels per material, 128..4096; 0 (default) chooses 256 to 1024 by size, up to 2048 to match an existing texture"
+      },
+      "separate_layers": {
+        "type": "bool",
+        "required": false,
+        "description": "One paint layer per effect instead of two"
+      },
+      "overwrite": {
+        "type": "bool",
+        "required": false,
+        "description": "Drop layers painted by hand, or edits made after the wear"
+      }
+    },
+    "tags": "wear|age|damage|weathering|rust|dirt|scratches|chips|dents|edge wear|paint|material",
+    "related": "wear.get|wear.clear|wear.presets|paint.get|model.add"
+  },
+  "wear.get": {
+    "summary": "Whether an object is worn, its settings, materials, and triangle counts.",
+    "notes": "edited is true when the mesh was changed after it was worn.",
+    "params": {
+      "object": {
+        "type": "string",
+        "required": true,
+        "description": "Object name"
+      }
+    },
+    "tags": "wear|inspect",
+    "related": "wear.apply|wear.clear"
+  },
+  "wear.clear": {
+    "summary": "Bring back the object as it was before it was worn, in one undo step.",
+    "notes": "Settings of the object's model text (model.set) made meanwhile are kept.",
+    "params": {
+      "object": {
+        "type": "string",
+        "required": true,
+        "description": "Object name"
+      },
+      "overwrite": {
+        "type": "bool",
+        "required": false,
+        "description": "Also drop layers painted by hand, or edits made after the wear"
+      }
+    },
+    "tags": "wear|restore|remove",
+    "related": "wear.apply"
+  },
+  "wear.presets": {
+    "summary": "Names of the wear presets, and the range and default of every setting.",
+    "notes": "",
+    "params": {},
+    "tags": "wear|preset|list",
+    "related": "wear.apply"
   },
   "model.build": {
     "summary": "Compile a short text into one closed mesh object with materials.",

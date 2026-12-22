@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : enable
 
 #include "water_dynamic.glsl"
+#include "water_fall.glsl"
 
 layout(location = 0) in vec4 inPosAlong;       // xyz = world pos, w = along distance (m)
 layout(location = 1) in vec4 inFlowCross;      // xyz = flow tangent, w = cross UV (0..1)
@@ -46,7 +47,19 @@ void main() {
         wave += waterDynamicHeight(uDynamicWaves, pos.xz, pc.cameraDyn.xy) * bankMask;
     }
     // A fall keeps its ballistic line: lifting a steep sheet slides it along itself.
-    pos.y += wave * (1.0 - clamp(inHydrology.w, 0.0, 1.0));
+    float fall = clamp(inHydrology.w, 0.0, 1.0);
+    pos.y += wave * (1.0 - fall);
+    // It bulges off that line as it breaks up, so it has an outline of its own.
+    if (fall > 0.0) {
+        float len = length(inFlowCross.xz);
+        vec2 ahead = len > 1e-4 ? inFlowCross.xz / len : vec2(1.0, 0.0);
+        vec3 down = normalize(inFlowCross.xyz);
+        vec3 away = normalize(vec3(-ahead.x * down.y, length(down.xz), -ahead.y * down.y));
+        float grow = smoothstep(0.0, 4.0, inSection.w);
+        float across = (inFlowCross.w - 0.5) * inSection.x;
+        pos += away * (waterFallBulge(across, inSection.z, timeSec) * fall * (0.03 + 0.22 * grow) *
+                       smoothstep(0.0, 0.5, inSection.w));
+    }
 
     outWorldPos = pos;
     outAlong = inPosAlong.w;

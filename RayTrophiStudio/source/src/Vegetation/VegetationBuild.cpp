@@ -72,6 +72,13 @@ BuildResult build(const Recipe& authored, const std::atomic<bool>* cancel) {
         }
         result.recipeJson = recipe.native->json;
         result.growthForm = recipe.native->form;
+        // Native blades and leaves have no authored tree gain. Use the same
+        // unit gain for standalone plants and pre-packed border palettes.
+        for (auto& material : result.materials) {
+            if (material.slot == Slot::Leaf) {
+                material.translucent = 1.0f;
+            }
+        }
         // Plant rows already pack each source's baked colour atlas into shared slots.
         if (!result.materials.empty()) {
             if (result.materials.size() != result.parts.size()) {
@@ -82,6 +89,7 @@ BuildResult build(const Recipe& authored, const std::atomic<bool>* cancel) {
         for (auto& part : result.parts) {
             auto& material = result.materials.emplace_back();
             material.slot = part.slot;
+            material.translucent = part.slot == Slot::Leaf ? 1.0f : 0.0f;
             if (!PlantColour::bake(part, material.albedo, result.growthForm == "flower")) {
                 result.error = "Missing native colour or UV data.";
                 return result;

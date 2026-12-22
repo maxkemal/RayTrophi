@@ -459,8 +459,12 @@ void PaintLayerStack::compositeChannel(PaintChannel channel,
         const float opacity = layer.meta.opacity;
         const LayerBlendMode mode = layer.meta.blend_mode;
 
-        for (size_t i = 0; i < pixel_count && i < src.size(); ++i) {
-            blendChannelPixel(channel, dst_pixels[i], src[i], opacity, mode);
+        // Every pixel stands alone; a 2K canvas on one core stalled the window.
+        const int count = static_cast<int>(std::min(pixel_count, src.size()));
+        CompactVec4* dst = dst_pixels.data();
+#pragma omp parallel for schedule(static) if (count > 65536)
+        for (int i = 0; i < count; ++i) {
+            blendChannelPixel(channel, dst[i], src[i], opacity, mode);
         }
     }
 }

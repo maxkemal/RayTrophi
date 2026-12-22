@@ -1306,6 +1306,12 @@ bool RuntimeSceneViewer::render(SDL_Surface* surface, SDL_Texture* texture) {
             auto* vulkan = static_cast<Backend::VulkanBackendAdapter*>(backend_);
             if (vulkan->directRtPresenting()) {
                 direct_rt_unpublished_attempts_ = 0;
+            } else if (vulkan->getRTPipelineStatus().state == Backend::RTPipelineStatus::State::Compiling) {
+                // The worker has no frame to publish yet. Keep pumping events
+                // and poll on the next frame, including in on-demand mode.
+                direct_rt_unpublished_attempts_ = 0;
+                refresh_requested_ = true;
+                return false;
             } else if (++direct_rt_unpublished_attempts_ < 3) {
                 backend_->resetAccumulation();
             } else {

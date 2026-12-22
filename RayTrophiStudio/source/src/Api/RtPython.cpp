@@ -96,6 +96,7 @@
 #include "RtPythonStreaming.h"
 #include "RtPythonVegetation.h"
 #include "RtPythonModelGen.h"
+#include "RtPythonWear.h"
 #include "RtPythonPropertyKeys.h"
 #include "RtPythonWater.h"
 #include "RtPythonExternalBody.h"
@@ -8091,6 +8092,7 @@ PYBIND11_EMBEDDED_MODULE(rt, module) {
     rtpy::registerStreamingBindings(module, viewport);
     rtpy::registerVegetationBindings(module);
     rtpy::registerModelGenBindings(module);
+    rtpy::registerWearBindings(module);
     rtpy::registerWaterBindings(module);
 
     viewport.def("set_raster_gpu_instancing", [](bool enabled) {

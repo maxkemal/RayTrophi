@@ -7,6 +7,7 @@
 #define WATER_SHADOW_ONE_TAP // many layers of spray: one comparison each
 #include "water_rt_shade.glsl"
 #include "water_river_common.glsl"
+#define WATER_FALL_SHADING
 #include "water_fall.glsl"
 
 layout(location = 0) in vec3 inWorldPos;
@@ -21,6 +22,11 @@ layout(location = 0) out vec4 outColor;
 layout(location = 2) out float outReactive;
 
 void main() {
+    // Derivatives first: they are undefined once a neighbour was discarded.
+    vec2 gAcross = vec2(dFdx(inC.x), dFdy(inC.x));
+    vec2 gFlight = vec2(dFdx(inA.w), dFdy(inA.w));
+    vec2 gx = dFdx(inA.xy), gy = dFdy(inA.xy);
+
     float tolerance;
     float gap = riverSceneGap(tolerance);
     if (gap < -tolerance || isInsideClipVolume(inWorldPos)) {
@@ -42,7 +48,7 @@ void main() {
 
     if (inKind < 0.5) {
         // Loose strands in front of the main sheet, none while it is closed.
-        WaterFallSheet s = waterFallSheet(inC.x * 1.13 + 7.0, inA.w * 0.97, inB.w, inC.z, timeSec, viewDist);
+        WaterFallSheet s = waterFallSheet(inC.x * 1.13 + 7.0, inA.w * 0.97, inB.w, inC.z, timeSec, viewDist, gAcross, gFlight);
         float edge = 1.0 - abs(inC.x) / max(inC.y, 1e-3);
         float cover = smoothstep(0.50, 0.72, s.density) * s.torn;
         cover *= smoothstep(0.0, 0.22, edge + (s.density - 0.5) * 0.3);
@@ -56,6 +62,7 @@ void main() {
         // Wrapped diffuse: a strand is a bundle of drops, not a wall.
         float wrap = clamp(dot(n, sunDir) * 0.6 + 0.4, 0.0, 1.0);
         vec3 color = ambient * 0.9 + sunRad * (wrap / WATER_V4_PI + 0.35 * phase);
+        color *= 0.60 + 0.45 * s.froth;
         outColor = vec4(waterSanitizeRgb(color), alpha);
         outReactive = alpha * 0.6;
         return;
@@ -74,6 +81,12 @@ void main() {
     // Eats holes into the disc so that it reads as spray, not as a ball.
     vec2 q = p * (splash ? 3.6 : 1.7) + inB.z * 91.0;
     float n = waterFallNoise(q + inA.z * 1.3) * 0.62 + waterFallNoise(q * 2.7 - inA.z) * 0.38;
+    if (splash) {
+        // Drops and ligaments: the lace of the foam, seen against the air.
+        float k = 0.16;
+        float drops = textureGrad(uWaterDetail, p * k + inB.z * 7.0, gx * k, gy * k).r;
+        n = n * 0.55 + drops * 0.45;
+    }
 #endif
     float holes = splash ? smoothstep(0.38, 0.75, n + body * 0.25) : smoothstep(0.10, 0.85, n + body * 0.3);
     float soft = inB.y * (splash ? 0.4 : 0.8);

@@ -24,6 +24,24 @@ inline double limit(double x, double cap, double& normal) {
     return std::copysign(cap * (1 - 0.2 / d), x);
 }
 
+// Recover a recipe coordinate from the visible control. The limit is an
+// asymptote, so dragging onto or past the boundary has no finite solution.
+inline bool unprojectControl(double shown, double cap, double& source) {
+    if (!std::isfinite(shown)) {
+        return false;
+    }
+    const double magnitude = std::abs(shown);
+    if (cap <= 0 || magnitude <= 0.8 * cap) {
+        source = shown;
+        return true;
+    }
+    if (magnitude >= cap) {
+        return false;
+    }
+    source = std::copysign(cap * (0.6 + 0.04 * cap / (cap - magnitude)), shown);
+    return std::isfinite(source);
+}
+
 inline Ptt::Vec3 project(const Recipe& p, Ptt::Vec3 v, Ptt::Vec3& n) {
     v.x = limit(v.x, p.widthCap * 0.5, n.x);
     if (v.y > 0) {

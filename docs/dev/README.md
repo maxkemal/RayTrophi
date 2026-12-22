@@ -70,6 +70,7 @@ checkpoints, not proof that a later build/listening/physics gate passed.
 
 | Document | Area |
 |---|---|
+| [LIVING_WORLD_PLAN.md](LIVING_WORLD_PLAN.md) | **AKTİF 2026-12-22:** Yaşayan Dünya ana planı: kararlar, aşamalar A0–A5, Claude/Codex/Antigravity iş bölümü. Kod yok |
 | [WATER_V4_ARCHITECTURE_PLAN.md](WATER_V4_ARCHITECTURE_PLAN.md) | **AKTİF 2026-12-20:** Birleşik su sistemi; kod denetimiyle doğrulanmış durum, engelleyici hatalar B1–B11 ve W0–W8 yol haritası. W0 kodda (dış saat, fiziksel spektrum, dalga ölçümü, GPU süreleri), derleme ve canlı kabul bekliyor. |
 | [VEGETATION_STUDIO_ROADMAP.md](VEGETATION_STUDIO_ROADMAP.md) | **AKTİF 2026-12-20:** ProcThreeTree üretim sisteminin atıflı tam portu, parite testleri, VEG1–VEG9. VEG0 ve 1a bitti, 1b testi geçti, sırada 1c. |
 | [VEG_PORT_LEDGER.md](VEG_PORT_LEDGER.md) | **CANLI 2026-12-20:** ProcThreeTree → C++ port defteri, referans düzeneği komutları, meşe için çalışan satırlar. |
@@ -268,6 +269,8 @@ Volume shadow implementation: [REALTIME_VOLUME_SHADOWS.md](REALTIME_VOLUME_SHADO
 | Document | Area |
 |---|---|
 | [SEMANTIC_GEOMETRY_COMPILER.md](SEMANTIC_GEOMETRY_COMPILER.md) | **AKTİF 2026-12-22:** ajanın kısa metinle model tarif ettiği, motorun mesh ürettiği derleyici. Kaynak envanteri, dil, IPC yüzeyi, F0–F4 fazları. F0 geçti, F1 (`model.*`) canlı. İki token ölçümü: motorda %17 ucuz, sandalyede kazanç yok (§17). Konik boru ve yay (§18) ile sahne nesneleri için Mesh Boolean aracı (§19) derleme bekliyor. |
+| [LIVING_WORLD_ROADMAP.md](LIVING_WORLD_ROADMAP.md) | **TASLAK 2026-12-22:** Yaşayan Dünya ekosistem tasarımı: ortak sorgu, biyom, habitat, coğrafya. Sıra için LIVING_WORLD_PLAN.md |
+| [LIVING_WORLD_INSECTS.md](LIVING_WORLD_INSECTS.md) | **TASLAK 2026-12-22:** Yalnız yakında yaşayan ucuz böcekler (`fauna.*`), Antigravity görev tarifi |
 | [OYUN_KATMANI_FIZIK_EFEKT_PLANI.md](OYUN_KATMANI_FIZIK_EFEKT_PLANI.md) | **TASLAK 2026-12-10:** Studio fizik/patlama/yangın yeteneklerini oyunda bütçeli kullanma — efekt hazır ayarı, isabet noktasında itme, kural ile kırma, varlık havuzu, yangın=veri, pişmiş hacim, sim bütçesi; ölçülmüş maliyetler tarihli. |
 | [OYUNDA_BIRLESIK_MADDE_CALISMA_MODELI.md](OYUNDA_BIRLESIK_MADDE_CALISMA_MODELI.md) | **TASLAK 2026-12-03:** Sürekli çalışan oyunda birleşik madde. Player sim denetimi: her domain açılışta başlar, bütçe ya da uyku politikası yok, değişken dt, her karede tam GPU→CPU geri okuma, birleşik domain'ler yoklanmıyor. ★ Canlıda kuvvet alanı ve `msf.ignite` düzenlemesi bütün domain'leri başa sarıyor (okumayla). Öneri: dekor/olay/kalıcı rolleri, Active/Asleep/Dormant + bütçe, sabit adım, GPU'da yerleşiklik, warm start + sonucu kalıcılaştırma; G0–G6. |
 | [PLAYER_ANDROID_PORT.md](PLAYER_ANDROID_PORT.md) | **TASLAK 2026-11-21:** Player balon oyununun dokunmatik Android portu: kaynak taraması (19 Win32 dosyası, çoğu zaten `#ifdef`'li; Windows'a özel link kütüphaneleri stub'la dışarıda), cihaz alt sınırı (Vulkan 1.2 + descriptor indexing, `paint_wet` ≥16 SSBO riski), SDL dokunma → mevcut pointer komutu, üretilmiş Android CMake, sıralı partiler A0–A6. |

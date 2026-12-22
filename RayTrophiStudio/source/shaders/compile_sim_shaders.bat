@@ -135,6 +135,7 @@ if errorlevel 1 exit /b 1
 glslc "%SHADER_DIR%sim_vfx_gas_bake.comp" -o "%SHADER_DIR%sim_vfx_gas_bake.spv" --target-env=vulkan1.2 -O
 if errorlevel 1 exit /b 1
 glslc "%SHADER_DIR%sim_vfx_bc7.comp" -o "%SHADER_DIR%sim_vfx_bc7.spv" --target-env=vulkan1.2 -O
+glslc "%SHADER_DIR%wear_open_sky.comp" -o "%SHADER_DIR%wear_open_sky.spv" --target-env=vulkan1.2 -O
 if errorlevel 1 exit /b 1
 glslc "%SHADER_DIR%terrain_snow_solver.comp"           -o "%SHADER_DIR%terrain_snow_solver.spv"           --target-env=vulkan1.2
 glslc "%SHADER_DIR%terrain_hydraulic_droplet.comp"     -o "%SHADER_DIR%terrain_hydraulic_droplet.spv"     --target-env=vulkan1.2

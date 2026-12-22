@@ -4,6 +4,7 @@
 #include "water_rt_shade.glsl"
 #include "water_dynamic.glsl"
 #include "water_river_common.glsl"
+#define WATER_FALL_SHADING
 #include "water_fall.glsl"
 
 layout(location = 0) in vec3 inWorldPos;
@@ -23,25 +24,22 @@ layout(set = 0, binding = 5) uniform sampler2D uDynamicWaves;
 layout(location = 0) out vec4 outColor;
 #include "water_temporal.glsl"
 
-// Ripples carried by the flow, in river space (m downstream, m across).
+// Ripples and foam carried by the flow, in river space (m downstream, m across).
 // Dual phase (Vlachos 2010): each phase drifts with the local velocity for
 // one cycle and restarts while the other carries the picture, so a velocity
 // that varies across the river never stretches the pattern.
-const float RIVER_FLOW_CYCLE = 2.2;
+// Short: beside a rock the speed changes within a metre, and a long cycle drew
+// the foam out into feathers there.
+const float RIVER_FLOW_CYCLE = 1.2;
 
-vec2 riverRippleSlope(vec2 p, float detail) {
-    // Slow warp: without it the few sines line up into a visible lattice.
-    p += 0.7 * vec2(sin(p.y * 0.73 + p.x * 0.31), sin(p.x * 0.57 - p.y * 0.41 + 1.3));
-    vec2 s = vec2(cos(p.x * 2.1 + sin(p.y * 3.4)) * 0.14 + cos(p.x * 4.7 - p.y * 5.2) * 0.08,
-                  cos(p.y * 3.9 - p.x * 1.8) * 0.12);
+// Slope (rms 1) of the ripples riding on the water.
+vec2 riverRippleSlope(vec2 p, vec2 gx, vec2 gy) {
+    vec2 s = waterDetail(p, gx, gy, 5.3).ba - 0.5;
 #ifndef WATER_MOBILE_TIER
-    if (detail > 0.0) {
-        vec2 q = p + 0.35 * vec2(sin(p.y * 2.3 + 1.7), sin(p.x * 1.9));
-        s += detail * vec2(cos(q.x * 11.3 + q.y * 3.1) + cos(q.x * 17.9 - q.y * 9.7),
-                           cos(q.y * 12.7 - q.x * 4.3) + cos(q.y * 19.1 + q.x * 7.9)) * 0.045;
-    }
+    vec2 f = waterDetail(WATER_DETAIL_TURN * p, WATER_DETAIL_TURN * gx, WATER_DETAIL_TURN * gy, 1.7).ba - 0.5;
+    s = s * 0.8 + (f * WATER_DETAIL_TURN) * 0.6; // turned back into river space
 #endif
-    return s;
+    return s * 2.0 * WATER_DETAIL_SLOPE;
 }
 
 struct RiverPhases {
@@ -62,6 +60,32 @@ RiverPhases riverPhases(vec2 velocity, float timeSec) {
 }
 
 void main() {
+    // Derivatives first: they are undefined once a neighbour was discarded.
+    vec2 riverUV = vec2(inAlong, (inCrossUV - 0.5) * max(inSection.x, 0.25)); // m downstream, m across
+    vec2 uvDx = dFdx(riverUV), uvDy = dFdy(riverUV);
+    // The pattern is stretched by the flow: filter it as wide as it really is.
+    // It rides on the flow averaged over about a metre: behind a rock the speed
+    // changes within a hand's breadth, and that combed the foam into hairs.
+    vec2 carry = vec2(max(inHydrology.y, 0.1), 0.0);
+    if (pc.dynMeta.z > 0.5) {
+        vec2 at = vec2(inSection.y, inCrossUV);
+        vec2 r = vec2(0.8 / max(pc.dynMeta.w, 1.0), 0.6 / max(inSection.x, 1.0));
+        carry = textureLod(uRiverFlow, vec3(at, 0.0), 0.0).xy * 0.2 +
+                (textureLod(uRiverFlow, vec3(at + vec2(r.x, 0.0), 0.0), 0.0).xy +
+                 textureLod(uRiverFlow, vec3(at - vec2(r.x, 0.0), 0.0), 0.0).xy +
+                 textureLod(uRiverFlow, vec3(at + vec2(0.0, r.y), 0.0), 0.0).xy +
+                 textureLod(uRiverFlow, vec3(at - vec2(0.0, r.y), 0.0), 0.0).xy) * 0.2;
+    }
+    RiverPhases ph = riverPhases(carry, pc.cameraPosTime.w);
+    vec2 uv0 = riverUV - ph.offset0, uv1 = riverUV - ph.offset1;
+    vec2 dx0 = dFdx(uv0), dy0 = dFdy(uv0), dx1 = dFdx(uv1), dy1 = dFdy(uv1);
+    // How many times longer than drawn each phase has been pulled (squared).
+    float still = max(max(dot(uvDx, uvDx), dot(uvDy, uvDy)), 1e-12);
+    vec2 pulled = vec2(max(dot(dx0, dx0), dot(dy0, dy0)), max(dot(dx1, dx1), dot(dy1, dy1))) / still;
+    vec2 gAcross = vec2(uvDx.y, uvDy.y);
+    vec2 gFlight = vec2(dFdx(inSection.z), dFdy(inSection.z));
+    vec2 worldDx = dFdx(inWorldPos.xz), worldDy = dFdy(inWorldPos.xz);
+
     float occlTolerance;
     float sceneGap = riverSceneGap(occlTolerance);
     if (sceneGap < -occlTolerance || isInsideClipVolume(inWorldPos)) {
@@ -82,8 +106,10 @@ void main() {
         vec4 f0 = textureLod(uRiverFlow, vec3(fuv, 0.0), 0.0);
         velocity = f0.xy;
         depth = f0.z;
-        foamPotential = clamp(f0.w, 0.0, 1.0);
         vec2 px = 1.0 / vec2(textureSize(uRiverFlow, 0).xy);
+        // A bank crosses the grid in steps; along the flow they average out.
+        foamPotential = clamp(f0.w * 0.4 + 0.3 * (textureLod(uRiverFlow, vec3(fuv + vec2(1.5 * px.x, 0.0), 0.0), 0.0).w +
+                                                  textureLod(uRiverFlow, vec3(fuv - vec2(1.5 * px.x, 0.0), 0.0), 0.0).w), 0.0, 1.0);
         turbulence = textureLod(uRiverFlow, vec3(fuv, 1.0), 0.0).y;
         float ha = textureLod(uRiverFlow, vec3(fuv + vec2(px.x, 0.0), 1.0), 0.0).x -
                    textureLod(uRiverFlow, vec3(fuv - vec2(px.x, 0.0), 1.0), 0.0).x;
@@ -107,16 +133,14 @@ void main() {
     vec3 sunRad = waterSunRadiance(sunDir);
     vec3 upLight = waterUpwardLight(sunDir);
 
-    // River space in metres: downstream x across, at the river's real width.
-    vec2 riverUV = vec2(inAlong, (inCrossUV - 0.5) * width);
     float viewDist = length(toCam);
-    RiverPhases ph = riverPhases(velocity, timeSec);
-    float detail = 1.0 - smoothstep(8.0, 30.0, viewDist);
-    vec2 slope = mix(riverRippleSlope(riverUV - ph.offset0, detail),
-                     riverRippleSlope(riverUV - ph.offset1, detail), ph.blend);
-    slope *= hasFlow ? mix(0.3, 1.7, clamp(turbulence, 0.0, 1.0)) : 1.0;
-    // Far ripples average out inside a pixel; the rougher reflection takes over.
-    slope *= 1.0 / (1.0 + viewDist * 0.03);
+    vec2 slope = mix(riverRippleSlope(uv0, dx0, dy0),
+                     riverRippleSlope(uv1, dx1, dy1), ph.blend);
+    // Two uncorrelated phases average flat half-way: keep the ripples as tall.
+    slope *= inversesqrt(max(1.0 - 2.0 * ph.blend * (1.0 - ph.blend), 0.25));
+    // Still pools are nearly glass, fast and broken water stands up.
+    float agitation = clamp((hasFlow ? turbulence : 0.35) * 0.8 + smoothstep(0.4, 3.0, speed) * 0.35, 0.0, 1.0);
+    slope *= mix(0.025, 0.17, agitation);
     slope += pileSlope;
 
     // River space -> world XZ. These slopes used to be read as world X and Z,
@@ -125,6 +149,10 @@ void main() {
     float tLen = length(T);
     T = tLen > 1e-3 ? T / tLen : vec2(1.0, 0.0);
     vec2 worldSlope = T * slope.x + vec2(-T.y, T.x) * slope.y;
+
+    // Where the river runs downhill its surface is tilted: a rapid mirrored the
+    // sky as if it were level.
+    worldSlope += T * (clamp(inFlowDir.y / max(tLen, 0.1), -2.0, 2.0) * (1.0 - waterfall));
 
     float dynFoam = 0.0;
     if (pc.dynMeta.x > 0.5) {
@@ -140,10 +168,10 @@ void main() {
 
     // On a fall the surface stands up: shade it in the sheet's own frame, with
     // strands that ride down on the time of flight.
-    WaterFallSheet sheet = WaterFallSheet(1.0, vec2(0.0), 0.0, 0.0);
+    WaterFallSheet sheet = WaterFallSheet(1.0, vec2(0.0), 0.0, 0.0, 1.0);
     if (waterfall > 0.01) {
         float unitDischarge = max(inHydrology.x * inHydrology.y, 1e-3);
-        sheet = waterFallSheet(riverUV.y, inSection.z, inSection.w, unitDischarge, timeSec, viewDist);
+        sheet = waterFallSheet(riverUV.y, inSection.z, inSection.w, unitDischarge, timeSec, viewDist, gAcross, gFlight);
         vec3 down = normalize(inFlowDir);
         vec3 side = vec3(-T.y, 0.0, T.x);
         vec3 fallNormal = normalize(cross(side, down));
@@ -154,12 +182,35 @@ void main() {
         normal = normalize(mix(normal, fallNormal, waterfall));
     }
 
+    // Refraction: the bed seen through a tilted surface is shifted by about a
+    // quarter of the tilt times the water above it, as large as that is on screen.
     vec2 screenUV = gl_FragCoord.xy * pc.screenInvSizeDepth.xy;
-    vec2 refractUV = clamp(screenUV + normal.xz * 0.014, vec2(0.001), vec2(0.999));
-    vec3 bedColor = waterSanitizeRgb(texture(uSceneColor, refractUV).rgb);
+    vec3 camRight = cross(viewDir, vec3(0.0, 1.0, 0.0));
+    float rightLen = length(camRight);
+    camRight = rightLen > 1e-3 ? -camRight / rightLen : vec3(1.0, 0.0, 0.0);
+    vec2 ahead = -viewDir.xz / max(length(viewDir.xz), 1e-3);
+    float aspect = pc.screenInvSizeDepth.x / max(pc.screenInvSizeDepth.y, 1e-8);
+    vec2 bend = vec2(dot(worldSlope, camRight.xz) * aspect, -dot(worldSlope, ahead) * max(viewDir.y, 0.15)); // v grows downwards
+    bend *= 0.32 * clamp(depth, 0.05, 2.5) / max(viewDist, 0.5);
+    // Behind a falling sheet everything breaks up.
+    bend = mix(bend, sheet.slope * 0.030, waterfall);
+    vec2 refractUV = clamp(screenUV + clamp(bend, vec2(-0.05), vec2(0.05)), vec2(0.001), vec2(0.999));
+    float zNear = max(pc.screenInvSizeDepth.z, 0.01);
+    float zFar = max(pc.screenInvSizeDepth.w, zNear + 1.0);
+    float waterLin = riverLinearDepth(gl_FragCoord.z, zNear, zFar);
+    float behind = riverLinearDepth(textureLod(uSceneDepth, refractUV, 0.0).r, zNear, zFar) - waterLin;
+    if (behind < 0.0) { // something in front of the water: it is not under it
+        refractUV = screenUV;
+        behind = max(sceneGap, 0.0);
+    }
+    vec3 bedColor = waterSanitizeRgb(textureLod(uSceneColor, refractUV, 0.0).rgb);
 
-    // Physical Beer-Lambert absorption based on river hydrology depth.
-    vec3 trans = waterBeerLambert(pc.absorptionDensity.rgb, pc.absorptionDensity.w, depth);
+    // Metres of water the light from the bed crosses: slanted by the view, and
+    // no more than there is in front of whatever stands in the water.
+    float cosView = clamp(dot(normal, viewDir), 0.0, 1.0);
+    float path = depth / sqrt(1.0 - (1.0 - cosView * cosView) * 0.5627); // 1 / 1.333^2
+    path = min(path, mix(behind * viewDist / max(waterLin, 1e-3), path, waterfall));
+    vec3 trans = waterBeerLambert(pc.absorptionDensity.rgb, pc.absorptionDensity.w, path);
     vec3 scatter = pc.scatteringAniso.rgb * upLight;
     // Single attenuation: bed * T + inscatter * (1 - T) (was bed * T^2, B8).
     vec3 refracted = bedColor * trans + scatter * (vec3(1.0) - trans);
@@ -167,16 +218,15 @@ void main() {
     // Fresnel + sky gradient + crisp sun highlight.
     float fresnel = waterFresnelDielectric(dot(normal, viewDir), 1.333);
     vec3 reflDir = reflect(-viewDir, normal);
-    float riverRough = mix(0.03, 0.16, waterfall);
-    vec3 skyColor = waterSkyRadiance(vec3(reflDir.x, max(reflDir.y, 0.0), reflDir.z),
-                                    clamp(riverRough + 0.12 * (1.0 - exp(-viewDist * 0.01)), 0.0, 1.0));
-    // A reflection that points down meets the next ripple, not the sky. Folded
-    // to the horizon it drew flat beige patches (same fix as water_raster_slw).
-    skyColor = mix(skyColor, scatter * 0.8 + skyColor * 0.2, smoothstep(0.0, 0.12, -reflDir.y));
+    float riverRough = mix(mix(0.03, 0.09, agitation), 0.20, waterfall);
+    // A reflection that points down meets the next ripple and leaves upwards
+    // from there. Mixed to the water colour it drew dark islands with a pale rim.
+    vec3 skyDir = normalize(vec3(reflDir.x, max(abs(reflDir.y), 0.05), reflDir.z));
+    vec3 skyColor = waterSkyRadiance(skyDir,
+                                     clamp(riverRough + 0.12 * (1.0 - exp(-viewDist * 0.01)), 0.0, 1.0));
+    skyColor *= mix(1.0, 0.8, smoothstep(0.0, 0.3, -reflDir.y));
     float spec = waterGgxSpecular(normal, viewDir, sunDir, riverRough);
     float sunFresnel = waterFresnelDielectric(max(dot(normalize(viewDir + sunDir), viewDir), 0.0), 1.333);
-    vec3 color = mix(refracted, skyColor, fresnel) + spec * sunFresnel * sunRad;
-
     // Foam. With a baked field it says where: rims of rocks and banks, wakes,
     // rapids. Without one: the ribbon's edges and the authored rapids.
     float bankDist = min(inCrossUV, 1.0 - inCrossUV) * 2.0; // 0 = bank, 1 = center
@@ -187,16 +237,32 @@ void main() {
     }
     energy = clamp(energy * clamp(0.5 + pc.foamShoreParams.x * 2.0, 0.0, 1.5), 0.0, 1.0);
 
-    // Drawn out along the flow; the field moves it, so the noise's own drift is off.
-    vec2 foamScale = vec2(0.8, 1.25);
-    float foamMask = mix(waterCellularFoamMask((riverUV - ph.offset0) * foamScale, 0.0, energy),
-                         waterCellularFoamMask((riverUV - ph.offset1) * foamScale, 0.0, energy), ph.blend);
+    // Drawn out along the flow, more the faster it runs.
+    vec2 foamScale = vec2(mix(0.95, 0.55, smoothstep(0.3, 3.0, speed)), 1.15);
+    vec2 foam0 = waterDetailFoam(uv0 * foamScale, dx0 * foamScale, dy0 * foamScale, energy);
+    vec2 foam1 = waterDetailFoam(uv1 * foamScale, dx1 * foamScale, dy1 * foamScale, energy);
+    // Pulled too far a lace is only stripes: churned water, its mean cover.
+    vec2 churned = vec2(energy * 0.7, 0.85);
+    vec2 tooFar = smoothstep(vec2(3.0), vec2(12.0), pulled);
+    vec2 foam = mix(mix(foam0, churned, tooFar.x), mix(foam1, churned, tooFar.y), ph.blend);
     // Wake foam (W4b) lies where the bodies left it; the step already carried it.
-    foamMask = max(foamMask, waterCellularFoamMask(inWorldPos.xz, timeSec, dynFoam));
-    // Falling water whitens as it tears: glass at the lip, white at the base.
-    foamMask = mix(foamMask, sheet.white, waterfall);
+    vec2 wake = waterDetailFoam(inWorldPos.xz, worldDx, worldDy, clamp(dynFoam, 0.0, 1.0));
+    foam = wake.x > foam.x ? wake : foam;
+    // Falling water whitens as it tears: milky at the lip, white at the base.
+    float foamMask = mix(foam.x, sheet.white, waterfall);
 
-    vec3 foamColor = vec3(0.92, 0.96, 0.99) * upLight; // white diffuse layer (W2a)
+    // Under the foam the water is full of bubbles: milky, no bed to be seen.
+    // Without this step white patches floated on clear glass.
+    float air = 1.0 - exp(-3.0 * energy * energy * clamp(depth, 0.1, 1.0));
+    // Glass only over the lip itself: within a metre the sheet has taken so much
+    // air that the edge of the bed behind it is gone (it drew a hard line).
+    air = mix(air, clamp(mix(0.45, 0.97, smoothstep(0.0, 0.8, inSection.w)) + 0.3 * sheet.white, 0.0, 1.0), waterfall);
+    refracted = mix(refracted, waterAerated(upLight, air), air);
+    vec3 color = mix(refracted, skyColor, fresnel) + spec * sunFresnel * sunRad;
+
+    // White diffuse layer (W2a). In a fall the gaps between strands are in shade.
+    float foamShade = mix(foam.y, 0.55 + 0.30 * smoothstep(0.30, 0.65, sheet.density) + 0.20 * sheet.froth, waterfall);
+    vec3 foamColor = vec3(0.92, 0.96, 0.99) * upLight * min(foamShade, 1.05);
     color = mix(color, foamColor, foamMask);
 
     // Soft bank alpha feathering.

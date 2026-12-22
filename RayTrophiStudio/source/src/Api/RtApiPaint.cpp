@@ -12,6 +12,7 @@
 #include <filesystem>
 #include "stb_image_write.h"
 #include "Api/RtApiMeshTools.h"
+#include "Api/RtApiWear.h"
 
 namespace rtapi {
 namespace {
@@ -373,6 +374,12 @@ Result applyPaintMaskPreset(const std::string& object_name, int material_id, int
         return static_cast<float>(h & 0x00ffffffu) / static_cast<float>(0x01000000u);
     };
     const int width = stack->width(); const int height = stack->height();
+    // These two follow the shape of the object, not the square of its texture.
+    std::vector<uint8_t> shape;
+    if (key == "edge_wear" || key == "dirt") {
+        if (width != height) return Result::fail("this mask needs a square paint texture");
+        r = wearMask(object_name, adapter->getMaterialID(), key, seed, width, shape); if (!r.ok) return r;
+    }
     auto& pixels = layer->ensurePixels(Paint::PaintChannel::Mask);
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         const float u = static_cast<float>(x) / std::max(1, width - 1);
@@ -384,8 +391,7 @@ Result applyPaintMaskPreset(const std::string& object_name, int material_id, int
         else if (key == "radial") value = std::clamp(1.0f - std::sqrt((u - 0.5f)*(u - 0.5f) + (v - 0.5f)*(v - 0.5f)) * 2.0f, 0.0f, 1.0f);
         else if (key == "checker") value = ((x * 8 / std::max(1, width) + y * 8 / std::max(1, height)) & 1) ? 1.0f : 0.0f;
         else if (key == "noise") value = noise;
-        else if (key == "edge_wear") { const float edge = std::min({u, v, 1.0f-u, 1.0f-v}) * 8.0f; value = std::clamp((1.0f-edge) * 0.75f + noise * 0.45f, 0.0f, 1.0f); }
-        else if (key == "dirt") value = std::clamp((1.0f-v) * 0.65f + noise * 0.5f, 0.0f, 1.0f);
+        else value = shape[static_cast<size_t>(y) * width + x] / 255.0f;
         const uint8_t byte = static_cast<uint8_t>(std::clamp(0.5f + (value - 0.5f) * strength, 0.0f, 1.0f) * 255.0f + 0.5f);
         pixels[static_cast<size_t>(y) * width + x] = CompactVec4(byte, byte, byte, 255);
     }

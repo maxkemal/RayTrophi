@@ -54,6 +54,8 @@ bool g_original_surface_needs_sync = true;
 bool g_geometry_dirty = true;        // Mesh/triangle data changed
 bool g_materials_dirty = true;       // Material properties changed
 bool g_gas_volumes_dirty = true;     // Gas/VDB volumes changed
+bool g_project_textures_replaced = true;  // a project was opened: the next rebuild drops the old one's textures
+bool g_rebuild_keeps_textures = false;    // set by Main around a rebuild that only follows a geometry change
 bool g_texture_pool_dirty = false;   // Evict SceneTextureManager pool inside uploadMaterials (after waitIdle)
 
 // Scene geometry generation counter

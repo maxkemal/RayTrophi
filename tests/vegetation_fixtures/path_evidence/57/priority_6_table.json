@@ -1,0 +1,149 @@
+{
+  "batch": "Parti 57",
+  "species": [
+    {
+      "priorityRank": 1,
+      "species": "English Ivy",
+      "sourceId": 557,
+      "kind": "climber",
+      "hasDiffBetweenShas": false,
+      "seed1": {
+        "leaves": 376,
+        "barkTriangles": 0,
+        "leafTriangles": 29280,
+        "totalTriangles": 29280,
+        "leafUvBounds": [
+          0.012,
+          0.012,
+          0.988,
+          0.488
+        ]
+      },
+      "seed7TotalTriangles": 29280,
+      "seed42TotalTriangles": 29280,
+      "lodCost": null,
+      "lodCostReason": "not measured in headless upstream run",
+      "distinctiveNotes": "lobed evergreen leaf, highest priority wall/trunk vine on PlantPath"
+    },
+    {
+      "priorityRank": 2,
+      "species": "Japanese Wisteria",
+      "sourceId": 558,
+      "kind": "climber",
+      "hasDiffBetweenShas": false,
+      "seed1": {
+        "leaves": 1632,
+        "barkTriangles": 0,
+        "leafTriangles": 39996,
+        "totalTriangles": 39996,
+        "leafUvBounds": [
+          0.012,
+          0.012,
+          0.988,
+          0.988
+        ]
+      },
+      "seed7TotalTriangles": 39996,
+      "seed42TotalTriangles": 39996,
+      "lodCost": null,
+      "lodCostReason": "not measured in headless upstream run",
+      "distinctiveNotes": "woody climber with hanging flower racemes"
+    },
+    {
+      "priorityRank": 3,
+      "species": "Grapevine",
+      "sourceId": 559,
+      "kind": "climber",
+      "hasDiffBetweenShas": false,
+      "seed1": {
+        "leaves": 666,
+        "barkTriangles": 0,
+        "leafTriangles": 45792,
+        "totalTriangles": 45792,
+        "leafUvBounds": [
+          0.012,
+          0.012,
+          0.988,
+          0.988
+        ]
+      },
+      "seed7TotalTriangles": 45792,
+      "seed42TotalTriangles": 45792,
+      "lodCost": null,
+      "lodCostReason": "not measured in headless upstream run",
+      "distinctiveNotes": "woody climber with lobed leaves and grape clusters"
+    },
+    {
+      "priorityRank": 4,
+      "species": "Climbing Rose",
+      "sourceId": 562,
+      "kind": "climber",
+      "hasDiffBetweenShas": false,
+      "seed1": {
+        "leaves": 582,
+        "barkTriangles": 0,
+        "leafTriangles": 27336,
+        "totalTriangles": 27336,
+        "leafUvBounds": [
+          0.012,
+          0.012,
+          0.988,
+          0.988
+        ]
+      },
+      "seed7TotalTriangles": 27336,
+      "seed42TotalTriangles": 27336,
+      "lodCost": null,
+      "lodCostReason": "not measured in headless upstream run",
+      "distinctiveNotes": "climbing thorny shrub with rose blooms"
+    },
+    {
+      "priorityRank": 5,
+      "species": "Common Box",
+      "sourceId": 103,
+      "kind": "shrub",
+      "hasDiffBetweenShas": false,
+      "seed1": {
+        "leaves": 25793,
+        "barkTriangles": 35350,
+        "leafTriangles": 103172,
+        "totalTriangles": 138522,
+        "leafUvBounds": [
+          0.0025,
+          0.0025,
+          0.9975,
+          0.9975
+        ]
+      },
+      "seed7TotalTriangles": 137826,
+      "seed42TotalTriangles": 136828,
+      "lodCost": null,
+      "lodCostReason": "not measured in headless upstream run",
+      "distinctiveNotes": "dense micro-leaf hedge shrub; real A/B variant=hedge verified"
+    },
+    {
+      "priorityRank": 6,
+      "species": "Wild Privet",
+      "sourceId": 1691,
+      "kind": "shrub",
+      "hasDiffBetweenShas": false,
+      "seed1": {
+        "leaves": 19462,
+        "barkTriangles": 25024,
+        "leafTriangles": 77848,
+        "totalTriangles": 102872,
+        "leafUvBounds": [
+          0.0025,
+          0.0025,
+          0.9975,
+          0.9975
+        ]
+      },
+      "seed7TotalTriangles": 103844,
+      "seed42TotalTriangles": 103458,
+      "lodCost": null,
+      "lodCostReason": "not measured in headless upstream run",
+      "distinctiveNotes": "classic linear hedge shrub; real A/B variant=hedge verified"
+    }
+  ]
+}

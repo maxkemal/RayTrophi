@@ -1,6 +1,166 @@
 # Sıradaki derleme kontrolleri
 
-## Water W2b · suda gölge, hareket ve derinlik — DERLEME BEKLİYOR (Claude, 2026-12-22)
+## Yıpranma: seçili nesnede saniyede iki takılma — CANLI, kullanıcı onayı (21:27 exe); 2 ve 3 elle açık (Claude, 2026-12-22)
+
+Yalnız Studio, artımlı: `RtApiWear.h` (7 dosya içerir), `RtApiWear.cpp`, `WearUI.cpp`. `/Zs` geçti, çalıştırılmadı.
+Sebep: Wear paneli 0,5 sn'de bir `wearGet` çağırıyordu; o da "elle boyandı mı" için bütün katmanların piksellerini okuyordu (2K'da kare 280 ms'ye çıktı).
+
+1. 2048 ve 4096'da eskitilmiş nesneyi seç, kamerayı çevir: takılma yok. `perf.list` içinde `ui.wear_panel.read` 1-2 ms'yi geçmemeli.
+   Takılma sürüyor ve bu sayı küçükse sebep başka: `loop.ui_draw` ile karşılaştır.
+2. ★ Sinsi: panel bayat kalmamalı. Yaşı değiştir, Ctrl+Z, Ctrl+Y: sürgüler her adımda eski/yeni değere dönmeli. Script'ten `wear.apply` ile de dene.
+3. Eskitilmiş nesneyi mesh düzenlemeyle değiştir: "This object was edited after it was worn." yazısı çıkmalı.
+
+## Yıpranma: boya sürgüsü atlası ve ışınları yeniden hesaplamaz — CANLI, IPC PASS 31/31 (21:27 exe); 3 elle açık (Claude, 2026-12-22)
+
+Yalnız Studio, tek dosya: `RtApiWear.cpp`. Başlık ve shader yok. `/Zs` geçti, çalıştırılmadı.
+Ölçülen (motor dışında, park_bench, 1024): UV atlası ~920 ms + gökyüzü ışınları ~510 ms (CPU) her sürgüde yeniden yapılıyordu; boyanın kendisi ~160 ms.
+
+1. Boş sahnede `python scripts/test/rt_wear_ipc.py --reopen`: 31/31. WE27 kalırsa sonuçlar yeniden kullanılmıyor (`reused` alanına bak).
+2. ★ Sinsi: WE28. Ezik değişince eski atlas kullanılırsa boya yanlış yere düşer ve hata çıkmaz. Panelde ezik ve kopmayı değiştir, aşınma kenarlarda kalmalı.
+3. ★ Sinsi: kabartmayı değiştir (yalnız normal dokusu yüklenir), sonra Ctrl+Z ve Ctrl+Y. Preview ve ışın izleme aynı görünmeli.
+4. Boş sahnede `python scripts/test/rt_wear_crowd.py`: 4/4. WC2 artık iki tam kurulumun kendi farkını da yazar.
+   Fark o sayıya yakınsa gürültüdür; belirgin büyükse takas edilen nesne ışın izlemede yanlış çiziliyor demektir.
+
+## Bir nesnenin biçimi değişince sahne yeniden kurulmaz — Studio CANLI, IPC PASS 4/4 (21:27 exe); 3, 4, 5 ve Player açık (Claude, 2026-12-22)
+
+> **Sonuç:** ışın izlemede takas ile tam kurulum 0,05 uzak, iki tam kurulum da 0,05. En uzun duruş 60 nesnede 29 ms.
+> 20:58 exe'deki tek 1,85 tekrarlanmadı, sebebi bulunmadı (gürültü 0,05 olduğu için rastlantısal gürültü değil). WC2 yeniden kalırsa buradan başla.
+
+Studio ve Player, artımlı. Yeni başlık `Backend/MeshTopologyEdits.h`. Değişen: `FlatMeshGeometryCommand.cpp`, `VulkanViewportBackend.cpp`,
+`VulkanBackend.cpp`, `RayFusionSceneAS.cpp`, `scene_ui_mesh_overlay.cpp`, `Main.cpp`. Yaygın başlık ve shader yok. `/Zs` geçti, hiçbir şey çalıştırılmadı.
+Ölçülen sebep (20:36 exe): yaş, ezik ve kopma sürgüleri her seferinde raster + ışın izleme + CPU ışın yapısını bütün sahne için kuruyordu.
+Artık yalnız o nesnenin GPU kopyası değişir. Aynı yol Boolean, model yeniden kurma, mesh düzenleme ve bunların geri alınmasında da kullanılır.
+CPU ışın yapısı hâlâ bütün sahneyi kurar, ama arka planda ve son değişiklikten 0,4 sn sonra bir kez.
+
+1. Boş sahnede `python scripts/test/rt_wear_crowd.py` (~1,5 dk, 60 nesne): 4/4. WC1 kalırsa takas reddedilip tam kuruluma dönülüyor demektir (görüntü doğru, kazanç yok).
+2. ★ Sinsi: WC2 takas edilen görüntüyü tam kurulumla karşılaştırır. Kalırsa nesne yanlış üçgen, eski gölge ya da yanlış malzemeyle çiziliyor.
+3. ★ Sinsi: Preview'da yaşı değiştir, ışın izlemeye geç; orada değiştir, Preview'a dön. İki görünümde de son biçim olmalı. Solid'de de dene.
+4. Boolean uygula, Ctrl+Z, Ctrl+Y: üç adımda da doğru biçim. Sonra nesneye tıkla: yeni yüzeyden seçilmeli.
+5. Işın izlemede saçlı ya da scatter'lı bir sahnede bir sandığı eskit: saç ve bitkiler yerinde kalmalı.
+6. Boş sahnede `python scripts/test/rt_wear_ipc.py --reopen`: 29/29 (aşağıdaki partinin açık kalan kısmı, önce dokulu modelleri içe aktar).
+
+## Işın izlemede her geometri değişikliğinde takılma + yıpranma tekil malzeme yolu — DERLENDİ (20:36 exe), CANLI, IPC PASS 31/31 (21:27 exe: WE24 38 ms, WE25 100 ms, az dokulu sahnede); 2-4 elle açık (Claude, 2026-12-22)
+
+Studio ve Player, artımlı. Değişen: `Main.cpp`, `VulkanBackend.cpp`, `ProjectManager.cpp`, `RuntimeState.cpp`, `RtApiWear.cpp`. Yaygın başlık ve shader yok.
+Sebep: nesne eklemek bile bütün dokuları ekran kartından silip yeniden yüklüyordu. Artık geometri değişince dokular yerinde kalır.
+Proje açılınca, bir doku sahneden çıkınca ya da aynı adla yeni bir doku gelince temizlik eskisi gibi yapılır (`sceneTexturesStillServe`).
+
+1. Boş sahnede `python scripts/test/rt_wear_ipc.py --reopen` (~2 dk): 29/29. 19:43 exe'de WE24 (2,1 sn) ve WE25 (2,4 sn) kalıyor; beklenen 0,7 sn altı.
+   ★ Az dokulu oturumda WE24 ve WE25 eski exe'de de geçer (95 ms ölçüldü). Önce GreenChair, masa ve vazoyu içe aktar, sonra ölç.
+   WE22 ve WE23 ışın izlemeden hemen sonra oynaktı; teste durulma beklemesi eklendi ama boş sahnede henüz doğrulanmadı.
+   Oturumda ilk değişiklik hâlâ uzun sürer (ilk temizlik bilerek yapılır). Hep uzunsa `perf.list` içinde `material.table.upload_all` ve `material.pages.repack`'e bak.
+2. ★ Sinsi: dokulu bir projeyi aç, ışın izlemeye geç, sonra BAŞKA bir dokulu proje aç. İkincisinde birincinin dokusu görünmemeli.
+3. ★ Sinsi: ışın izlemedeyken bir modeli içe aktar, bir nesne sil, bir malzemenin dokusunu değiştir, arazi boya. Hiçbir nesne başka nesnenin dokusunu giymemeli.
+4. HDRI ortamlı sahnede ışın izlemedeyken nesne ekle: gökyüzü aynı kalmalı.
+5. Işın izlemede yıpranma yaşını değiştir: yeni boya görünmeli. Preview'a dönünce de aynı görünmeli (iki görüntüleyici ayrı yüklenir).
+## Yıpranma: yeniden eskitince ekranda eski doku kalıyor — IPC CANLI PASS 26/26 (19:43 exe), elle kontrol açık (Claude, 2026-12-22)
+
+> **Sonuç:** 2K'da yeniden eskitme, geri al ve yinele Preview'da doğru (gerçek hedeften 0,21–0,39 uzak, değişim 3,31). Boya eski exe ile aynı.
+> Commit 0,27–0,38 sn, artık her seferinde gerçekten yüklüyor. **Kalan:** 2 (panelden elle).
+
+Yalnız Studio, artımlı. Değişen tek kaynak dosya: `RtApiWear.cpp`. Shader ve başlık yok.
+Hata: aynı nesne aynı çözünürlükte ikinci kez eskitilince (ya da geri alınca) veri doğru, ekran eski kalıyordu.
+
+1. Boş sahnede `python scripts/test/rt_wear_ipc.py --reopen`: 26/26. WE22 ve WE23 ekrana bakar; 19:33 exe'de ikisi de kalıyor (0,34; doğru fark 4,35 civarı).
+2. ★ Sinsi: Wear panelinde yaşı 0,2 → 1,0 → 0,2 yap, Ctrl+Z ve Ctrl+Y ile gez. Her adımda görüntü yaşla birlikte değişmeli.
+3. Aynısını Vulkan RT görünümünde de yap: iki görüntüleyicinin dokuları ayrı yüklenir.
+4. Commit süresi artabilir: önceki 36 ms'lik ikinci commit, dokuyu hiç yüklemediği için kısaydı. Beklenen, ilk commit kadar (2K'da 0,2–0,4 sn). WE2d 400 ms sınırına yakın.
+
+## Yıpranma: pencere donması — IPC CANLI PASS 24/24 (19:33 exe), elle kontrol açık (Claude, 2026-12-22)
+
+> **Sonuç:** 2K'da commit 0,8–1,3 sn'den 0,18–0,37 sn'ye indi; kalan yalnız `refresh`. Boya 19:13 exe ile aynı (8 malzeme).
+> Bu denemede yukarıdaki eski doku hatası bulundu. **Kalan:** 3 ve 4.
+
+Studio ve Player, artımlı. Değişen: `RtApiWear.cpp` (Studio), `MeshPaintAdapter.cpp` (ikisi), yeni küçük başlık `Paint/PaintCanvas.h`. Yaygın başlık ve shader yok.
+
+1. Boş sahnede `python scripts/test/rt_wear_ipc.py --reopen`: 24/24. WE2d yoksa eski exe. WE2d kalırsa `commit_steps` ağır parçayı söyler.
+2. ★ Sinsi: `python scripts/test/rt_wear_same.py x64/Release/wear_same_1913.json "E:/3d model_arsiv/GreenChair_01_4k.gltf/GreenChair_01_4k.gltf"`: PASS.
+   Boya 19:13 exe ile piksel piksel aynı olmalı. FAIL ise katman üretimi değişti; gözle fark edilmeyebilir.
+3. Wear panelinde yaş kaydırıcısını bırak: pencere takılmadan yenilenmeli, Ctrl+Z eski yaşa dönmeli.
+4. Mesh Paint'te yeni bir nesnede ilk fırça: Metallic ve Roughness kanalları malzemenin değerinden başlamalı (kanal hazırlama ortak işleve taşındı).
+
+## Yıpranma düzeltmeleri · içe aktarılan nesneler — IPC CANLI PASS 23/23 (19:13 exe), elle kontrol açık (Claude, 2026-12-22)
+
+> **Sonuç:** 1 ve 2 geçti, ışınlar GPU'da. Koltuk 2,6 sn (önce 2K'da 4,5), masa 2,2, vazo 2,3; preset fabric / wood / brass, çözünürlük 2048.
+> Preview ve RT'de pas yok. **Kalan:** 1b (panel), 4 (normal kabartma yakından), 5 (fırça).
+> Artık en uzun adım commit: 2K'da ~1,3 sn ve ana döngüde, yani pencere o kadar donar.
+
+Studio ve Player, artımlı. Yeni `.cpp` yok; yeni shader `wear_open_sky.spv` derlendi ve iki yere kondu.
+Ortak dosyalar: `PaintLayerStack.cpp` (Player da derler), `SimulationComputeVulkan.cpp` (tek kayıt satırı, yalnız Studio).
+
+1. Boş sahnede `python scripts/test/rt_wear_ipc.py --reopen` (~20 sn): 23/23. WE2b ya da WE2c yoksa eski exe.
+   WE2c `cpu` diyorsa ışınlar ekran kartına gitmiyor: shader eksik ya da ana döngü işi 2 sn içinde almadı. Sonuç yine doğrudur, yalnız yavaştır.
+   Aynı satırdaki `commit` süresi sıradaki GPU adımının (katman birleştirme) gerekip gerekmediğini söyler.
+1b. Wear panelinde yaş kaydırıcısını bırak: hesap sürerken pencere takılmamalı. `device lost` olursa ilk şüpheli bu yoldur.
+2. `E:/3d model_arsiv` içinden GreenChair, round_wooden_table, brass_vase içe aktar, `wear.apply amount=0.7`. Yanıttaki `preset` sırayla fabric, wood, brass olmalı.
+   Koltukta ya da masada pas varsa doku ortalaması okunmuyor.
+3. 4K dokulu nesnede `resolution` 2048 dönmeli; süre 13,9 sn'den 4–5 sn'ye inmeli.
+4. ★ Sinsi: dokulu nesnenin kendi normal kabartması aşınan yerde kaybolmamalı (artık üstüne ekleniyor, önce yerine geçiyordu).
+5. Mesh Paint fırçası eskisi gibi boyamalı: katman birleştirme artık çok çekirdekli.
+
+## Yıpranma ve hasar · `wear.*` — IPC CANLI PASS 21/21 (18:39 exe), elle kontrol açık (Claude, 2026-12-22)
+
+> **Sonuç:** sandık, fıçı, bidon Preview ve Vulkan RT'de doğru. En yaşlı sandığın çıkıntısındaki mavi şerit yalnız Preview'da: gölgeli çıkıntı gökyüzünden fazla ışık alıyor, aşınmayla ilgisi yok.
+
+Studio ve Player, x64 Release. Yeni `.cpp`: `WearDamage`, `WearPaint`, `WearUnwrap`, `RtApiWear`, `RtIpcWear`, `RtPythonWear`, `WearUI` (yalnız Studio).
+Yaygın başlık değişmedi: artımlı derleme yeter. Shader yok.
+
+1. Boş yeni projede `python scripts/test/rt_wear_ipc.py --reopen` (~1 dk). Beklenen WE1–WE21 PASS. "old binary?" = eski exe.
+   WE4 kalırsa aşınma üst üste birikiyor; WE12 kalırsa kopya ile aslı aynı malzemeyi paylaşıyor; WE20 kalırsa proje kaydı eksik.
+2. Modeling sekmesi, kütüphaneden **Crate** ekle, **Wear** bölümünde **Apply Wear**. Kenarlar açılmalı, köşelerden parça kopmalı, tabanda kir olmalı.
+   Nesne simsiyahsa doku bağlanmıyor; dümdüz aynıysa malzeme GPU'ya gönderilmiyor.
+3. **Age** kaydırıcısını bırak: birkaç saniye içinde yenilenmeli, pencere donmamalı. Tek Ctrl+Z bir önceki yaşa dönmeli.
+4. Barrel, Sword, Vase, Sofa, Rock: paslanan yalnız metal olmalı. Seramik ya da kumaş paslanıyorsa **By Material** yanlış seçiyor.
+5. Mesh Paint'te bir katman ekleyip boya, sonra **Chipped Edges** değiştir: "Replace Anyway" sormalı. **Dirt** değiştir: sormadan boyayı korumalı.
+6. Aşınmış sandığın genişliğini Model Settings'ten değiştir: aşınma yeni ölçüye göre yeniden gelmeli, plakalar uzamamalı.
+7. Vulkan RT ve son render'da aynı görünmeli. Yalnız birinde kabartma varsa normal dokusu eksik.
+8. ★ Sinsi: `paint.apply_mask edge_wear` ve `dirt` artık nesnenin biçimine bakıyor, eskiden UV karesinin kenarını boyuyordu.
+   Kenarı olmayan nesnede (küre) boş maske doğrudur.
+9. ★ Sinsi: dokusuz metal malzemede Metallic kanalı boyanınca kanal 0'dan başlıyordu, metal sessizce boyaya dönüyordu. Artık malzemenin değerinden başlar:
+   altın rengi bir metali aşındır, aşınmamış yeri metal kalmalı.
+10. Projeyi Embedded kaydet, Bake Texture Cache, Player kopyası al: aşınmış sandık Studio'daki gibi görünmeli. Player artık yalnız "Wear" katmanı taşıyan
+    yığınları açmaz (dokuya zaten birleşik). Player'da eksik görünüyorsa sorun dokudadır, katmanda değil.
+
+Motor dışı: `scripts/test/build_wear_test.bat` ile 86 model, üç yaşta: kapalı yüzey, bozuk üçgen yok, UV üst üste binmiyor. `/Zs` Studio ve Player temiz.
+**Uygulamada hiçbir şey denenmedi.**
+
+## Water W6d · nehir eğrisi viewport'ta, geometri ve materyal — DERLENDİ, IPC CANLI PASS (18:39 exe), görsel kabul açık (Claude, 2026-12-22)
+
+> **Sonuç:** RE1–RE7, WF1–WF5, RF1–RF6 geçti. `water_surface` akarsuda 0,52–0,58, şelalede 0,68–1,07 ms.
+> Yeniden başlatınca **görüldü ve tamam:** dudak altı çizgisi, köpük kabartısı, koyu yansıma adacıkları.
+> **Kalan (düzeltme yazıldı, görülmedi):** taş arkasında lif lif köpük (akış ~1 m üzerinden ortalanıyor; shader kondu, yeniden başlatmak yeter) ve
+> perde tellerindeki zikzak (`WaterFalls.cpp`, köşe başına rastgele kayma söküldü; **C++ derlemesi ister**).
+> Kıyıdaki testere dişi suyun değil: su kapalıyken de duruyor, zemindeki gölge haritası (ertelenen gölge işi). Tutamaçlar (2–5) elle denenmedi.
+
+
+Studio ve Player, x64 Release. Yeni `.cpp`: `WaterRiverEdit`, `WaterDetailTexture`, `RtApiWaterRiverEdit`, `RiverGizmoUI` (vcxproj'lara eklendi).
+`RtApiWater.h`, `WaterRiverCurve.h`, `WaterVulkanInternal.h` değişti; `RiverCurve` düzeni büyüdü. Çökme olursa önce Water dosyalarını Rebuild et.
+★ Nehir ve şelale shader'ları kondu ve **eski exe ile uyumsuz** (nehir setine bağlama 8 eklendi): derlemeden önce nehirli sahne açma.
+
+1. Boş yeni projede (`Default_Cube` silinmiş) `python scripts/test/test_water_w6d_river_edit.py` (~5 sn). Beklenen RE1–RE7 PASS.
+   RE7 kalırsa nehir her noktada basamak yapıyor (eski eğri). RE2 kalırsa eklenen nokta nehri büküyor. "unknown method" = eski exe.
+2. Water V4 panelinde bir nehir ekle, paneli kapat. Nehir çizgisi, kıyıları ve noktaları viewport'ta görünmeli.
+   Görünmüyorsa gizmo gösterimi kapalıdır ya da paneldeki **Show in Viewport** işaretsizdir.
+3. Noktaya tıkla: sarı olur, oklar çıkar. Oku sürükle: su her karede takip etmeli, bırakınca tek Ctrl+Z bütün sürüklemeyi geri almalı.
+   Birden çok Ctrl+Z gerekiyorsa sürükleme sonu kaydı çalışmıyor.
+4. Kıyıdaki kareyi sürükle: genişlik değişmeli. Çizgiye Ctrl+tık: nokta eklenmeli, nehrin biçimi bozulmamalı. Delete: yalnız nokta silinmeli.
+   ★ Sinsi: Delete aynı anda seçili bir nesneyi de siliyorsa tuş sahipliği bozuk; nesne sayısına bak.
+5. **Draw Points** aç, zemine tıkla: her tık nehri uzatmalı, Esc bitirmeli. **Follow Ground** açıkken nokta araziyi izlemeli.
+   Tıklama nesne seçiyorsa `gizmo_hit` ulaşmıyor.
+6. Nehir yüzeyi: köpük artık delikli dantel gibi olmalı, bulutsu leke değil. Hızlı yerde uzar, durgun yerde kaybolur. Yatak kırılmayla oynamalı,
+   taşların kenarı suya bulaşmamalı. Köpük 2–3 m'de bir gözle görülür tekrar ediyorsa ölçekler ayrılmalı.
+7. Şelale: perde camsı değil sütlü olmalı, kenarı düz çizgi olmamalı. Dudağın altındaki sert yatay çizgi kaybolmalı.
+   ★ Çizginin nedeni yatak kenarının ince perdeden görünmesi **sanıldı, kanıtlanmadı**; duruyorsa neden başka.
+8. Keskin viraj: iç kıyıda üst üste binen üçgen ya da titreme olmamalı.
+9. `python scripts/test/test_water_w6b_falls.py` ve `test_water_w6a_*` yeniden: eğri değişti, eski sonuçlar yeni eğri için kanıt değil.
+10. GPU süresi: şelale sahnesinde `water_surface` önce 0,62–0,89 ms idi. 1,2 ms üstüyse köpük örneklemesi pahalı.
+
+Çevrimdışı: `tests/water_river_flow_test.cpp` 0 hata (eğim, genişlik taşması, ekleme, 180° virajda 0/3680 katlanan üçgen). `/Zs` Studio ve Player temiz. **Ekranda hiçbir şeye bakılmadı.**
+Gölge kalitesi bu partide yok (kullanıcı erteledi).
+
+## Water W2b · suda gölge, hareket ve derinlik — IPC CANLI PASS (SM1–SM5, 12:32 exe), elle kontrol açık (Claude, 2026-12-22)
+
+> **Sonuç:** SM1–SM5 geçti (güneşte 166,8, gölgede 52,8; RT gölge açıkken de 52,8). FSR adımı yalnız `hybrid_rayfusion_rt` katmanında koşar, test artık katmanı kendi seçer. `water_surface` şelale sahnesinde 0,62–0,89 ms, `shadow_atlas` 0,03 ms. Gözle açık: kamera kaydırırken iz, kıyıda titreme, ağaç, arazi ve bulut gölgesi.
 
 Studio ve Player, x64 Release. `VulkanBackend.h`, `VulkanViewportBackend.h`, `RasterGpuTimers.h` ve su başlıkları değişti: **uzun derleme**.
 Yarım derlenirse eski `.obj` ile yeni yapı karışır; açılışta açıklanamayan çökme olursa Rebuild al. Yeni `.cpp` yok.
@@ -19,7 +179,11 @@ Yarım derlenirse eski `.obj` ile yeni yapı karışır; açılışta açıklana
 9. ★ **Sinsi:** RT gölge açıkken su gölgesizse bu "güneş açısı" sanılır. `water.status` → `raster_sky.sun_shadow` `atlas` olmalı.
 10. ★ **Sinsi:** `water_depth_merge` yüklenmezse hata görünmez; yalnız sis ve alan derinliği suda yatağa göre hesaplanır.
 
-## Water W6b · şelale ve yüzen cisim — DERLEME BEKLİYOR (Claude, 2026-12-22)
+## Water W6b · şelale ve yüzen cisim — IPC CANLI PASS (WF1–WF5, 14:20 exe), görünüm ve ses açık (Claude, 2026-12-22)
+
+> **Sonuç:** bağlı kasa y 2,06'da yüzüp 6,4 m aktı, bağsız kasa dibe battı (1,30).
+> ★ İlk koşuda hiçbir cisim yüzmüyordu: `RigidBodySystem::applyFluidCoupling` merkez konumunu iki kez ekliyor, sıvıyı cismin dünya konumunun iki katında örnekliyordu. Orijinde doğru görünür, uzakta sessizce sıfır kaldırma verir. Düzeltme simülasyon sıvısındaki cisimleri de etkiler: orijinden uzak eski yüzme sahnelerinin davranışı değişir.
+> Görüntüde: perde, köpük ve kasanın su üstündeki gölgesi yerinde. Dudağın altında yatay sert bir çizgi görünüyor; nedeni araştırılmadı.
 
 Studio x64 Release. `WaterTypes.h`, `WaterRiverCurve.h`, `WaterWakeKind` değişti: su başlıklarını gören dosyalar yeniden derlenir.
 Yeni `.cpp`: `WaterFalls.cpp`, `AudioWaterVoices.cpp` (proje yeniden yüklensin derse kabul et). Player projesi de üretildi.
@@ -36,7 +200,7 @@ Shader'lar iki yere kondu. Motor dışı: `tests/water_river_flow_test.cpp` 0 ha
 6. ★ **Sinsi:** `water_fall*.spv` yüklenemezse hata yok; şelale yalnız düz ana örtüyle, sissiz ve makul görünür.
 7. ★ **Sinsi:** nehir şeridi artık derinlik yazıyor. Üst üste binen iki nehirde ya da nehir–göl ağzında arkadaki su kaybolabilir.
 
-## Water V4 · terrain nehirleri çoğalıyordu — DERLEME BEKLİYOR (Claude, 2026-12-22)
+## Water V4 · terrain nehirleri çoğalıyordu — IPC CANLI PASS (13/13, 12:32 exe) (Claude, 2026-12-22)
 
 Studio ve Player, artımlı: yalnız `TerrainNodesV2.cpp`. Başlık, proje ve shader değişmedi.
 Terrain graph'ı her Evaluate'te ve her proje açılışında Water V4 listesine yeni bir nehir takımı ekliyordu (2 → 4 → 6 → 8).

@@ -1,6 +1,7 @@
 #include "WearInternal.h"
 
 #include <atomic>
+#include <cstring>
 #include <thread>
 #include <unordered_map>
 
@@ -13,10 +14,13 @@ constexpr float kPi = 3.14159265f;
 const Preset kPresets[] = {
     {"painted_metal", {0.38f, 0.37f, 0.36f}, 0.0f, 1.0f, 0.42f, 1.0f, 1.0f, 0.8f, 0.9f, 0.8f, 0.6f, 0.6f, 0.0f, 1.0f},
     {"bare_metal", {0.70f, 0.69f, 0.67f}, 0.6f, 1.25f, 0.24f, 1.0f, 0.7f, 1.0f, 0.7f, 0.7f, 0.4f, 0.7f, 0.12f, 0.45f},
+    {"brass", {0.80f, 0.58f, 0.28f}, 0.85f, 1.25f, 0.28f, 1.0f, 0.7f, 0.9f, 0.55f, 0.8f, 0.5f, 0.6f, 0.05f, 0.6f, true},
     {"wood", {0.46f, 0.31f, 0.18f}, 0.55f, 1.35f, 0.82f, 0.0f, 1.0f, 0.7f, 0.0f, 0.9f, 0.7f, 1.0f, 1.0f, 0.3f},
     {"stone", {0.52f, 0.50f, 0.46f}, 0.7f, 1.35f, 0.92f, 0.0f, 0.8f, 0.2f, 0.0f, 1.0f, 0.7f, 1.0f, 1.0f, 0.0f},
     {"plastic", {0.80f, 0.80f, 0.78f}, 0.7f, 1.25f, 0.70f, 0.0f, 0.6f, 1.0f, 0.0f, 0.8f, 0.9f, 0.5f, 0.15f, 0.25f},
+    {"ceramic", {0.72f, 0.68f, 0.62f}, 0.0f, 1.0f, 0.85f, 0.0f, 0.55f, 0.35f, 0.0f, 0.8f, 0.9f, 0.5f, 0.7f, 0.0f},
     {"leather", {0.42f, 0.29f, 0.18f}, 0.35f, 1.3f, 0.78f, 0.0f, 1.0f, 0.6f, 0.0f, 0.7f, 0.6f, 0.9f, 0.0f, 0.5f},
+    {"fabric", {0.60f, 0.57f, 0.52f}, 0.7f, 1.3f, 0.97f, 0.0f, 0.7f, 0.0f, 0.0f, 0.8f, 0.7f, 1.0f, 0.0f, 0.0f},
     {"glass", {0.8f, 0.8f, 0.8f}, 1.0f, 1.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.6f, 0.8f, 0.0f, 0.0f, 0.0f},
 };
 
@@ -49,7 +53,7 @@ public:
         keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
         for (uint64_t k : keys) cells[k].push_back(item);
     }
-    const std::vector<uint32_t>* near(V3 p) const {
+    const std::vector<uint32_t>* around(V3 p) const {
         const auto it = cells.find(key(index(p.x), index(p.y), index(p.z)));
         return it == cells.end() ? nullptr : &it->second;
     }
@@ -129,20 +133,24 @@ const Preset& presetByName(const std::string& name) {
 
 std::string presetFor(const Look& look) {
     if (look.transmission > 0.5f) return "glass";
-    if (look.metallic > 0.5f) return "bare_metal";
+    if (look.metallic > 0.5f) return look.color[0] > look.color[2] * 1.7f && look.color[1] > look.color[2] * 1.15f ? "brass" : "bare_metal"; // copper, brass, gold
     std::string name = look.name;
     for (char& c : name) c = char(c >= 'A' && c <= 'Z' ? c + 32 : c);
     const std::pair<const char*, const char*> words[] = {
         {"wood", "wood"}, {"plank", "wood"}, {"ahsap", "wood"}, {"stone", "stone"}, {"rock", "stone"}, {"brick", "stone"},
-        {"concrete", "stone"}, {"beton", "stone"}, {"leather", "leather"}, {"deri", "leather"}, {"plastic", "plastic"}, {"plastik", "plastic"}};
+        {"concrete", "stone"}, {"beton", "stone"}, {"leather", "leather"}, {"deri", "leather"}, {"plastic", "plastic"}, {"plastik", "plastic"},
+        {"ceramic", "ceramic"}, {"seramik", "ceramic"}, {"porcelain", "ceramic"}, {"glaze", "ceramic"}, {"fabric", "fabric"}, {"cloth", "fabric"}, {"kumas", "fabric"}};
     for (const auto& [word, preset] : words)
         if (name.find(word) != std::string::npos) return preset;
     const auto [r, g, b] = look.color;
     const float high = std::max({r, g, b}), low = std::min({r, g, b});
     const float colour = high > 0 ? (high - low) / high : 0;
     if (r > g && g > b && colour > 0.3f && g > r * 0.35f) return "wood"; // browns
-    if (colour < 0.3f && look.roughness >= 0.7f) return "stone";
-    return "painted_metal";
+    for (const char* word : {"chair", "sofa", "couch", "pillow", "cushion", "curtain", "carpet", "koltuk"})
+        if (look.textured && name.find(word) != std::string::npos) return "fabric";
+    if (look.roughness >= 0.7f) return colour < 0.12f || r >= b ? "stone" : "fabric";
+    if (look.roughness < 0.3f) return "ceramic";
+    return look.textured ? "plastic" : "painted_metal"; // a texture says nothing of metal below; rust would be a guess
 }
 
 double materialArea(const Mesh& m, uint16_t material) {
@@ -276,6 +284,17 @@ float RayTree::cast(V3 o, V3 dir, float limit, bool any) const {
     return best;
 }
 
+void RayTree::pack(Rays& out) const {
+    const auto bits = [](uint32_t v) { float f; std::memcpy(&f, &v, 4); return f; };
+    out.nodes.clear();
+    out.triangles.clear();
+    out.nodes.reserve(nodes.size() * 8);
+    out.triangles.reserve(corner.size() * 4);
+    for (const Node& n : nodes) out.nodes.insert(out.nodes.end(), {n.lo.x, n.lo.y, n.lo.z, bits(n.first), n.hi.x, n.hi.y, n.hi.z, bits(n.count)});
+    for (size_t i = 0; i + 2 < corner.size(); i += 3)
+        for (const V3 v : {corner[i], corner[i + 1] - corner[i], corner[i + 2] - corner[i]}) out.triangles.insert(out.triangles.end(), {v.x, v.y, v.z, 0});
+}
+
 struct Painter::Data {
     const Mesh& mesh;
     const std::vector<uint8_t>& fresh;
@@ -288,7 +307,7 @@ struct Painter::Data {
 
     Data(const Mesh& m, const std::vector<uint8_t>& f, const Settings& s)
         : mesh(m), fresh(f), set(s), box(bounds(m)),
-          reach(std::max(1e-6f, 0.013f * std::pow(std::max(box.diagonal, 1e-4f), 0.8f) * s.size)), shade(box.diagonal * 0.12f),
+          reach(std::max(1e-6f, 0.010f * std::pow(std::max(box.diagonal, 1e-4f), 0.8f) * s.size)), shade(box.diagonal * 0.12f),
           edges(findEdges(m, 0.02f)), tree(m), edgeGrid(reach) {
         for (uint32_t i = 0; i < edges.size(); ++i) edgeGrid.add(i, edges[i].a, edges[i].b, reach);
     }
@@ -298,7 +317,7 @@ struct Painter::Data {
     // give the same border. A straight 90 degree edge gives 1 on the edge and 0 at `reach`.
     void bend(V3 p, V3 n, float& out, float& in) const {
         out = in = 0;
-        const auto* list = edgeGrid.near(p);
+        const auto* list = edgeGrid.around(p);
         if (!list) return;
         for (uint32_t i : *list) {
             const Edge& e = edges[i];
@@ -314,16 +333,17 @@ struct Painter::Data {
     }
 
     // Share of the sky that is free nearby: 1 in the open, 0 in a deep gap.
-    float open(V3 p, V3 n, uint32_t salt) const {
+    static float turnOf(uint32_t salt) { return float(salt & 0xFFFF) / 65536.0f; }
+    float lift() const { return box.diagonal * 2e-5f; }
+    float open(V3 p, V3 n, float turn) const {
         constexpr int kRays = 16;
         V3 a, b;
         frame(n, a, b);
-        const float turn = float(salt & 0xFFFF) / 65536.0f;
         float sum = 0;
         for (int i = 0; i < kRays; ++i) {
-            const float r2 = (i + 0.5f) / kRays, phi = 2 * kPi * (i * 0.6180340f + turn), r = std::sqrt(r2);
+            const float r2 = (i + 0.5f) / kRays, spin = i * 0.6180340f + turn, phi = 2 * kPi * (spin - std::floor(spin)), r = std::sqrt(r2);
             const V3 dir = a * (r * std::cos(phi)) + b * (r * std::sin(phi)) + n * std::sqrt(1 - r2);
-            sum += tree.cast(p + n * (box.diagonal * 2e-5f), dir, shade) / shade;
+            sum += tree.cast(p + n * lift(), dir, shade) / shade;
         }
         return sum / kRays;
     }
@@ -331,28 +351,53 @@ struct Painter::Data {
 
 Painter::Painter(const Mesh& mesh, const std::vector<uint8_t>& fresh, const Settings& settings) : d(std::make_unique<Data>(mesh, fresh, settings)) {}
 Painter::~Painter() = default;
+float Painter::detail() const { return d->reach; }
 
 Painter::Probe Painter::probe(const std::array<float, 3>& p, const std::array<float, 3>& n) const {
     Probe out{};
     const V3 point{p[0], p[1], p[2]}, normal{n[0], n[1], n[2]};
     d->bend(point, normal, out.edge, out.crevice);
-    out.open = d->open(point, normal, 1);
+    out.open = d->open(point, normal, Data::turnOf(1));
     return out;
 }
 
-std::vector<Layer> Painter::paint(uint16_t material, const Look& look, int N) const {
-    const Settings& set = d->set;
+struct Painter::Canvas {
+    Look look;
+    int size = 0;
+    float step = 0; // metres per texel
+    std::vector<Texel> texels;
+    std::vector<uint32_t> faces;
+    Rays rays;
+    std::vector<uint32_t> rayOf; // the point in `rays` that speaks for a texel
+};
+
+namespace {
+
+struct Levels {
+    float edges, scratches, rust, dirt, dust, stains;
+    Levels(const Preset& p, const Settings& s) {
+        const auto level = [&](float weight, float user) { return std::clamp(weight * user * s.amount, 0.0f, 1.0f); };
+        edges = level(p.edges, s.edges), scratches = level(p.scratches, s.scratches), rust = level(p.rust, s.rust);
+        dirt = level(p.dirt, s.dirt), dust = level(p.dust, s.dust), stains = level(p.stains, s.stains);
+    }
+    bool wantsSky() const { return dirt > 0 || dust > 0 || rust > 0; }
+};
+
+const Preset& presetOf(const Settings& set, const Look& look) { return presetByName(set.preset == "auto" ? presetFor(look) : set.preset); }
+
+} // namespace
+
+std::shared_ptr<Painter::Canvas> Painter::begin(uint16_t material, const Look& look, int N) const {
+    const auto canvas = std::make_shared<Canvas>();
+    canvas->look = look;
+    canvas->size = N;
     const Mesh& m = d->mesh;
-    const Preset& preset = presetByName(set.preset == "auto" ? presetFor(look) : set.preset);
-    const auto level = [&](float weight, float user) { return std::clamp(weight * user * set.amount, 0.0f, 1.0f); };
-    const float edges = level(preset.edges, set.edges), scratches = level(preset.scratches, set.scratches), rust = level(preset.rust, set.rust);
-    const float dirt = level(preset.dirt, set.dirt), dust = level(preset.dust, set.dust), stains = level(preset.stains, set.stains);
-    const float relief = std::clamp(set.relief, 0.0f, 2.0f);
     const size_t total = size_t(N) * N;
 
     // Which place on the surface every texel shows.
-    std::vector<Texel> texels(total);
-    std::vector<uint32_t> faces;
+    std::vector<Texel>& texels = canvas->texels;
+    std::vector<uint32_t>& faces = canvas->faces;
+    texels.resize(total);
     for (uint32_t f = 0; f < m.indices.size() / 3; ++f)
         if (m.materials[m.indices[size_t(f) * 3]] == material) faces.push_back(f);
     double worldArea = 0, texelArea = 0;
@@ -395,8 +440,67 @@ std::vector<Layer> Painter::paint(uint16_t material, const Look& look, int N) co
             if (texels[size_t(j) * N + i].face == UINT32_MAX) put(i, j, 1 / 3.0f, 1 / 3.0f, 1 / 3.0f);
         }
     }
-    if (faces.empty() || texelArea <= 0) return {};
-    const float step = float(std::sqrt(worldArea / texelArea)); // metres per texel
+    if (faces.empty() || texelArea <= 0) return canvas;
+    canvas->step = float(std::sqrt(worldArea / texelArea));
+    if (!Levels(presetOf(d->set, look), d->set).wantsSky()) return canvas;
+
+    // Open sky is measured once for every 2x2 texels of one face and shared.
+    Rays& rays = canvas->rays;
+    canvas->rayOf.assign(total, UINT32_MAX);
+    for (int y0 = 0; y0 < N; y0 += 2)
+        for (int x0 = 0; x0 < N; x0 += 2) {
+            uint32_t face = UINT32_MAX;
+            for (int k = 0; k < 4; ++k) {
+                const int x = x0 + (k & 1), y = y0 + (k >> 1);
+                if (x >= N || y >= N) continue;
+                const Texel& t = texels[size_t(y) * N + x];
+                if (t.face == UINT32_MAX) continue;
+                if (t.face != face) {
+                    face = t.face;
+                    rays.points.insert(rays.points.end(), {t.p.x, t.p.y, t.p.z, Data::turnOf(hash(x, y, 0, 5)), t.n.x, t.n.y, t.n.z, 0});
+                }
+                canvas->rayOf[size_t(y) * N + x] = uint32_t(rays.count() - 1);
+            }
+        }
+    d->tree.pack(rays);
+    rays.lift = d->lift();
+    rays.limit = d->shade;
+    return canvas;
+}
+
+Rays& Painter::rays(Canvas& canvas) const { return canvas.rays; }
+
+void Painter::trace(Canvas& canvas) const {
+    Rays& rays = canvas.rays;
+    rays.open.resize(rays.count());
+    constexpr size_t kBatch = 1024;
+    parallel(int((rays.count() + kBatch - 1) / kBatch), [&](int batch) {
+        for (size_t i = size_t(batch) * kBatch; i < std::min(rays.count(), size_t(batch + 1) * kBatch); ++i) {
+            const float* p = &rays.points[i * 8];
+            rays.open[i] = d->open({p[0], p[1], p[2]}, {p[4], p[5], p[6]}, p[3]);
+        }
+    });
+}
+
+std::vector<Layer> Painter::paint(uint16_t material, const Look& look, int resolution) const {
+    const auto canvas = begin(material, look, resolution);
+    trace(*canvas);
+    return finish(*canvas);
+}
+
+std::vector<Layer> Painter::finish(Canvas& canvas) const {
+    if (canvas.step <= 0) return {};
+    const Settings& set = d->set;
+    const Mesh& m = d->mesh;
+    const Look& look = canvas.look;
+    const Preset& preset = presetOf(set, look);
+    const Levels level(preset, set);
+    const float edges = level.edges, scratches = level.scratches, rust = level.rust, dirt = level.dirt, dust = level.dust, stains = level.stains;
+    const float relief = std::clamp(set.relief, 0.0f, 2.0f), step = canvas.step;
+    const int N = canvas.size;
+    const size_t total = size_t(N) * N;
+    const std::vector<Texel>& texels = canvas.texels;
+    const std::vector<uint32_t>& faces = canvas.faces;
 
     // Scratches lie in the surface where they start and fade where it curves away.
     std::vector<Scratch> lines;
@@ -409,7 +513,7 @@ std::vector<Layer> Painter::paint(uint16_t material, const Look& look, int N) co
             sum.push_back(area += length(cross(at(m.positions, t[1]) - at(m.positions, t[0]), at(m.positions, t[2]) - at(m.positions, t[0]))) * 0.5);
         }
         const double spacing = double(d->reach) * 5;
-        const int count = std::clamp(int(scratches * area / (spacing * spacing)), 3, 1500);
+        const int count = std::clamp(int(2 * scratches * area / (spacing * spacing)), 3, 2500);
         const float sweep = r.range(0, 2 * kPi);
         for (int i = 0; i < count && area > 0; ++i) {
             const size_t k = std::min(size_t(std::lower_bound(sum.begin(), sum.end(), r.unit() * area) - sum.begin()), sum.size() - 1);
@@ -428,23 +532,10 @@ std::vector<Layer> Painter::paint(uint16_t material, const Look& look, int N) co
     Grid lineGrid(d->reach);
     for (uint32_t i = 0; i < lines.size(); ++i) lineGrid.add(i, lines[i].a, lines[i].b, std::max(lines[i].width, step) * 1.01f);
 
-    // Open sky is measured once for every 2x2 texels of one face and shared.
     std::vector<float> open(total, 1.0f);
-    if (dirt > 0 || dust > 0 || rust > 0) {
-        parallel((N + 1) / 2, [&](int row) {
-            for (int i = 0; i < N; i += 2) {
-                uint32_t face = UINT32_MAX;
-                float value = 1;
-                for (int k = 0; k < 4; ++k) {
-                    const int x = i + (k & 1), y = row * 2 + (k >> 1);
-                    if (x >= N || y >= N) continue;
-                    const Texel& t = texels[size_t(y) * N + x];
-                    if (t.face == UINT32_MAX) continue;
-                    if (t.face != face) face = t.face, value = d->open(t.p, t.n, hash(x, y, 0, 5));
-                    open[size_t(y) * N + x] = value;
-                }
-            }
-        });
+    if (level.wantsSky() && canvas.rays.open.size() == canvas.rays.count()) {
+        for (size_t o = 0; o < total; ++o)
+            if (canvas.rayOf[o] != UINT32_MAX) open[o] = canvas.rays.open[canvas.rayOf[o]];
         // Sixteen rays are grainy; neighbours on the same smooth surface share theirs.
         for (int pass = 0; pass < 2; ++pass) {
             std::vector<float> next = open;
@@ -519,7 +610,7 @@ std::vector<Layer> Painter::paint(uint16_t material, const Look& look, int N) co
             }
             float scratch = 0;
             if (!lines.empty())
-                if (const auto* list = lineGrid.near(t.p))
+                if (const auto* list = lineGrid.around(t.p))
                     for (uint32_t i : *list) {
                         const Scratch& l = lines[i];
                         const V3 dir = l.b - l.a;
@@ -532,8 +623,8 @@ std::vector<Layer> Painter::paint(uint16_t material, const Look& look, int N) co
             if (scratches > 0) paint[Scratches] = {scratch * std::min(1.0f, 0.35f + scratches), bare, preset.roughness, preset.metallic};
 
             // The border is wide where the noise is high and missing where it is low.
-            const float limit = 1.12f - 0.92f * edges;
-            float worn = edges > 0 && out > 0.03f ? smooth(limit, limit + 0.16f, std::min(out, 1.3f) + (mid - 0.5f) * 0.75f + (fine - 0.5f) * 0.45f) : 0.0f;
+            const float limit = 1.2f - 0.92f * edges;
+            float worn = edges > 0 && out > 0.03f ? smooth(limit, limit + 0.16f, std::min(out, 1.3f) + (coarse - 0.5f) * 0.9f + (mid - 0.5f) * 0.6f + (fine - 0.5f) * 0.4f) : 0.0f;
             worn = std::max(worn, t.fresh);
             paint[Edges] = {worn, tint(bare, 0.82f + 0.32f * fine), std::clamp(preset.roughness + (fine - 0.5f) * 0.2f, 0.0f, 1.0f), preset.metallic};
 
@@ -542,7 +633,8 @@ std::vector<Layer> Painter::paint(uint16_t material, const Look& look, int N) co
                 const float edge = 0.92f - 0.75f * rust;
                 const float cover = smooth(edge, edge + 0.22f, likely);
                 const float shadeOf = fractal(g * 1.7f, seed + 6, 3);
-                paint[Rust] = {cover, {0.085f + 0.25f * shadeOf, 0.030f + 0.085f * shadeOf, 0.012f + 0.018f * shadeOf}, 0.86f + 0.1f * fine, 0.0f};
+                paint[Rust] = {cover, preset.patina ? std::array<float, 3>{0.05f + 0.10f * shadeOf, 0.12f + 0.20f * shadeOf, 0.09f + 0.15f * shadeOf}
+                                                   : std::array<float, 3>{0.085f + 0.25f * shadeOf, 0.030f + 0.085f * shadeOf, 0.012f + 0.018f * shadeOf}, 0.86f + 0.1f * fine, 0.0f};
             }
             if (dirt > 0) {
                 const float likely = gap * 0.75f + std::min(1.0f, in) * 0.45f + ground * 0.42f + (mid - 0.5f) * 0.5f;

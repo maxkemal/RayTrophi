@@ -172,6 +172,10 @@ struct State {
     uint64_t cachedRiverLayoutVersion = 0;
     uint64_t cachedRiverFlowVersion = ~0ull;
     OwnedImage riverNoFlow;  // 1x1x2 zeros
+    // W6d: foam and ripples of running water (WaterDetailTexture.h), uploaded
+    // when the first river is drawn.
+    OwnedImage riverDetail;
+    VkSampler detailSampler = VK_NULL_HANDLE; // trilinear, repeat
 
     VkDescriptorPool descPool = VK_NULL_HANDLE;
 
@@ -299,7 +303,8 @@ void ensureShoreTexReadable(State& s, VkCommandBuffer cmd);
 void destroyBuffer(VkDevice device, VkBuffer& buf, VkDeviceMemory& mem);
 // Shared helpers defined in WaterVulkanRenderer.cpp.
 bool createImage(VkDevice device, VkPhysicalDevice phys, uint32_t width, uint32_t height,
-                 VkFormat format, VkImageUsageFlags usage, OwnedImage& out, uint32_t arrayLayers);
+                 VkFormat format, VkImageUsageFlags usage, OwnedImage& out, uint32_t arrayLayers,
+                 uint32_t mipLevels = 1u);
 void destroyImage(VkDevice device, OwnedImage& img);
 bool createComputePipeline(VkDevice device, const std::string& spvPath,
                            const std::vector<VkDescriptorSetLayoutBinding>& bindings,

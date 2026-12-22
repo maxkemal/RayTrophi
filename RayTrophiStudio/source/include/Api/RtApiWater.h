@@ -88,6 +88,15 @@ Result waterRiverFlow(const nlohmann::json& params, nlohmann::json& out);
 // or the static scene changes.
 Result waterRebuildRiverFlow(nlohmann::json& out);
 
+// W6d: one step of editing a river: {"op": "state" | "select" | "set" |
+// "insert" | "append" | "remove" | "reverse", "id"|"name" (default: the selected
+// river), "point", ...}. The viewport handles and the panel call this too.
+// "undo": false leaves out the undo step (a drag records one at its end).
+Result waterRiverEdit(const nlohmann::json& params, nlohmann::json& out);
+// For such a drag: the points before it, and the undo step after it.
+nlohmann::json waterRiverPointsJson(uint64_t bodyId);
+void recordWaterRiverEdit(uint64_t bodyId, const std::string& label, const nlohmann::json& before);
+
 // GPU wave-buffer probe. {"arm": true[, "id"|"name"]} asks the next recorded
 // viewport frame to copy the FFT layers of that body's wave set (default set 0);
 // reading with "points": [[x, z], ...] also compares the CPU wave query with the

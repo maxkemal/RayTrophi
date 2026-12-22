@@ -10,6 +10,7 @@
 #include "Backend/VulkanFailureReporting.h"
 #include "Backend/VulkanMaterialTextureBinding.h"
 #include "Backend/VulkanViewportBackend.h"
+#include "Backend/MeshTopologyEdits.h"
 #include "Backend/TransientVfxRaster.h"
 #include "Input/BodyProxy.h"
 #include "Viewport/BodyCapsuleShadows.h"
@@ -7439,6 +7440,9 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
   RTPERF_SCOPE("raster.solid.soa_refit");
   if (!m_device || !m_device->isInitialized() || !mesh || !mesh->geometry)
     return false;
+  const bool newTopology = MeshTopologyEdits::raster.count(nodeName) != 0;
+  if (newTopology && uploads)
+    return false; // recorded copies may still name the buffers a swap destroys
   if (!uploads) {
     // Standalone refits without RasterRefitUploads drain readers on CPU;
     // batched refits order writes on the single GPU queue with barriers.
@@ -7446,6 +7450,149 @@ bool VulkanViewportBackend::refitRasterMeshSoA(
     drainInteractiveViewportInFlight();
   }
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
+
+  // The mesh has other triangles now. New buffers for this one mesh, every other
+  // field (instances, cull slots) stays. False = the caller builds the scene.
+  const auto swapTopology = [&]() -> bool {
+    RTPERF_SCOPE("raster.mesh_swap");
+    const std::string key =
+        "[Raster-Solo]-" + nodeName +
+        "#mesh=" + std::to_string(reinterpret_cast<uintptr_t>(mesh));
+    const auto found = m_rasterMeshes.find(key);
+    if (found == m_rasterMeshes.end())
+      return false;
+    auto &rmb = found->second;
+    if (rmb.hasSkinning || rmb.isScatterGroup || rmb.isScatterProxy ||
+        rmb.packedPlantIds || rmb.scatterGroupId >= 0 ||
+        !rmb.proxyMeshKey.empty() || !rmb.lodMeshKeys[0].empty() ||
+        !rmb.indexBuffer.buffer || rmb.instanceIndices.empty() ||
+        (m_meshletMegaBuffer && m_meshletMegaBuffer->hasMesh(key)))
+      return false;
+
+    const DNA::GeometryDetail &geometry = *mesh->geometry;
+    const Vec3 *P = geometry.get_attribute_data<Vec3>("P_orig");
+    if (!P)
+      P = geometry.get_attribute_data<Vec3>("P");
+    const Vec3 *N = geometry.get_attribute_data<Vec3>("N_orig");
+    if (!N)
+      N = geometry.get_attribute_data<Vec3>("N");
+    const Vec2 *UV = geometry.get_attribute_data<Vec2>("uv");
+    const uint16_t *M = geometry.get_attribute_data<uint16_t>("materialID");
+    const size_t count = geometry.get_vertex_count();
+    if (!P || count < 3 || geometry.indices.size() < 3)
+      return false;
+
+    std::vector<float> positions(count * 3), normals(count * 3), uvs(count * 2);
+    std::vector<uint32_t> materials(count);
+    const std::vector<uint32_t> corners(geometry.indices.begin(),
+                                        geometry.indices.end());
+    Vec3 lo(1e18f, 1e18f, 1e18f), hi(-1e18f, -1e18f, -1e18f);
+    for (size_t v = 0; v < count; ++v) {
+      const Vec3 p = P[v];
+      const Vec3 n = N ? N[v] : Vec3(0.0f, 1.0f, 0.0f);
+      const Vec2 uv = UV ? UV[v] : Vec2(0.0f, 0.0f);
+      positions[v * 3] = p.x;
+      positions[v * 3 + 1] = p.y;
+      positions[v * 3 + 2] = p.z;
+      normals[v * 3] = n.x;
+      normals[v * 3 + 1] = n.y;
+      normals[v * 3 + 2] = n.z;
+      uvs[v * 2] = uv.x;
+      uvs[v * 2 + 1] = uv.y;
+      materials[v] = M ? static_cast<uint32_t>(M[v]) : 0u;
+      lo = Vec3((std::min)(lo.x, p.x), (std::min)(lo.y, p.y), (std::min)(lo.z, p.z));
+      hi = Vec3((std::max)(hi.x, p.x), (std::max)(hi.y, p.y), (std::max)(hi.z, p.z));
+    }
+
+    // Same usage flags as buildRasterGeometry: the RayFusion BLAS and the shadow
+    // shaders read these buffers by address.
+    using Usage = VulkanRT::BufferUsage;
+    const auto create = [&](size_t bytes, Usage usage) {
+      VulkanRT::BufferCreateInfo info{};
+      info.size = bytes;
+      info.usage = usage | Usage::TRANSFER_DST;
+      info.location = VulkanRT::MemoryLocation::GPU_ONLY;
+      info.category = VulkanRT::VramCategory::Geometry;
+      return m_device->createBuffer(info);
+    };
+    std::array<VulkanRT::BufferHandle, 5> fresh{
+        create(positions.size() * sizeof(float),
+               Usage::VERTEX | Usage::STORAGE | Usage::TRANSFER_SRC),
+        create(normals.size() * sizeof(float), Usage::VERTEX | Usage::STORAGE),
+        create(uvs.size() * sizeof(float), Usage::VERTEX),
+        create(materials.size() * sizeof(uint32_t), Usage::VERTEX),
+        create(corners.size() * sizeof(uint32_t),
+               Usage::INDEX | Usage::ACCELERATION)};
+    for (const auto &buffer : fresh) {
+      if (buffer.buffer)
+        continue;
+      for (auto &made : fresh)
+        if (made.buffer)
+          m_device->destroyBuffer(made);
+      return false;
+    }
+    VulkanRT::RasterUploadBatch batch(*m_device);
+    batch.upload(fresh[0], positions.data(), positions.size() * sizeof(float));
+    batch.upload(fresh[1], normals.data(), normals.size() * sizeof(float));
+    batch.upload(fresh[2], uvs.data(), uvs.size() * sizeof(float));
+    batch.upload(fresh[3], materials.data(), materials.size() * sizeof(uint32_t));
+    batch.upload(fresh[4], corners.data(), corners.size() * sizeof(uint32_t));
+    batch.flush();
+
+    // In-flight frames were drained above.
+    VulkanRT::BufferHandle *const old[] = {&rmb.vertexBuffer, &rmb.normalBuffer,
+                                           &rmb.uvBuffer, &rmb.matIdBuffer,
+                                           &rmb.indexBuffer};
+    for (size_t i = 0; i < fresh.size(); ++i) {
+      if (old[i]->buffer)
+        m_device->destroyBuffer(*old[i]);
+      *old[i] = fresh[i];
+    }
+    rmb.vertexCount = static_cast<uint32_t>(count);
+    rmb.indexCount = static_cast<uint32_t>(corners.size());
+    rmb.cpuPositions = std::move(positions);
+    rmb.cpuNormals = std::move(normals);
+    rmb.cpuUVs = std::move(uvs);
+    rmb.cpuMatIds = std::move(materials);
+    rmb.materialUsage.invalidate();
+    rmb.matIdsHashValid = false; // RayFusion bounce signature cache
+    rmb.scatterCut = {};
+    rmb.shadowSkinBoundsValid = false;
+    // Shadow groups exist only for a mesh that was never refit (revision 0).
+    const uint64_t revision = rmb.shadowGeometryRevision + 1;
+    rmb.shadowGeometryRevision = 0;
+    const uint32_t first = rmb.instanceIndices.front();
+    rmb.shadowGroups = Backend::ShadowGroupPlan::make(
+        rmb, corners,
+        first < m_rasterInstances.size()
+            ? m_rasterInstances[first].transform
+            : (mesh->transform ? mesh->transform->getFinal()
+                               : Matrix4x4::identity()));
+    if (!rmb.shadowGroups)
+      rmb.shadowGeometryRevision = revision;
+
+    const AABB box(lo, hi);
+    m_rasterMeshBBoxes[key] = box;
+    for (const uint32_t index : rmb.instanceIndices) {
+      if (index >= m_rasterInstances.size())
+        continue;
+      m_rasterInstances[index].localBBox = box;
+      updateRasterInstanceWorldBBox(m_rasterInstances[index]);
+    }
+    if (m_rasterUseGlobalInstBuffer && m_rasterGlobalInstBuf &&
+        m_rasterGlobalInstBuf->isReady())
+      uploadRasterInstanceBuffer(rmb);
+    else
+      rmb.visibleInstancesDirty = true;
+    m_rasterCullBindingsDirty = true; // the cull bindings hold the triangle count
+    RayFusion::shadowCasterDirty(&m_rasterShadowCacheDirty).markMesh(&rmb);
+    m_interactiveViewport.dirty = true;
+    MeshTopologyEdits::sceneAs.insert(key);
+    MeshTopologyEdits::raster.erase(nodeName);
+    return true;
+  };
+  if (newTopology)
+    return swapTopology();
 
   auto findTargetKey = [&]() -> std::string {
     if (nodeName.empty())
@@ -10082,6 +10229,7 @@ void VulkanViewportBackend::buildRasterGeometry(
     using ::g_scene_geometry_generation; // block-scope extern would name the
                                          // enclosing namespace on conforming
                                          // compilers
+    MeshTopologyEdits::rasterRebuilt();
     m_rasterBuiltGeometryGeneration =
         g_scene_geometry_generation.load(std::memory_order_acquire);
     m_rasterBuiltGenSource = "VulkanViewportBackend::buildRasterGeometry";

@@ -310,6 +310,8 @@ uint32_t requiredCapabilities(const std::string& method) {
     // the recovery file, so it is gated like the write itself.
     // Text models: build and patch place an object and can write a picture of it.
     if (method == "model.build" || method == "model.patch" || method == "model.add" || method == "model.set") return SceneWrite | FilesWrite;
+    if (method == "wear.apply" || method == "wear.clear") return SceneWrite;
+    if (method == "wear.get" || method == "wear.presets") return Read;
     if (method == "model.view" || method == "model.save") return Read | FilesWrite;
     if (method == "model.inspect" || method == "model.help" || method == "model.library") return Read;
     // Plant generator: build writes library files and may place the result in the scene.

@@ -168,8 +168,7 @@ def main() -> None:
     for i, z in enumerate((-1.5, 1.5)):
         name = ipc.call("scene.add_primitive", type="cube", name=f"W6bCrate{i}", size=0.6)
         ipc.call("scene.set_transform", name=name, translation=[42.0, surface_y(42.0) + 0.6, z])
-        ipc.call("physics.add_body", object=name, motion_type="dynamic", mass=90.0,
-                 render_writeback="transform")  # "bake" moves vertices, not the transform read below
+        ipc.call("physics.add_body", object=name, motion_type="dynamic", mass=90.0)
         names.append(name)
     got = ipc.call("physics.set_fluid_coupling", object=names[0], enabled=True)
     if not got["enabled"] or ipc.call("physics.get_fluid_coupling", object=names[1])["enabled"]:
@@ -179,7 +178,8 @@ def main() -> None:
     ipc.call("timeline.play")
     time.sleep(5.0)
     state = [ipc.call("physics.get_fluid_coupling", object=n)["last_step"] for n in names]
-    at = [ipc.call("scene.get_transform", name=n)["translation"] for n in names]
+    # scene.get_transform is the authored pose; a solver never writes it.
+    at = [ipc.call("scene.get_world_transform", name=n)["translation"] for n in names]
     ipc.call("timeline.pause")
     print("WF5 coupled crate at x {:.1f} y {:+.2f}, {} of {} points wet; uncoupled at y {:+.2f} (surface {:.1f})".format(
         at[0][0], at[0][1], state[0]["submerged_points"], state[0]["sample_points"], at[1][1], surface_y(42.0)))

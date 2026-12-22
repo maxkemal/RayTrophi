@@ -480,7 +480,7 @@ F3'ün ilk dilimi. Modeller kod değil metin: `RayTrophiStudio/assets/models/<ka
 - **Sıradaki:** parti 2 §21'de; parti 3 eşya, hazır kesiciler, LOD ve çarpışma şekli.
 - **Bilinen:** `my_models` uygulamanın assets klasöründedir (bitki ayarlarıyla aynı yer); klasör silinirse gider.
 
-## 21. Katı model kütüphanesi, parti 2 (2026-12-22, derleme bekliyor)
+## 21. Katı model kütüphanesi, parti 2 (2026-12-22, canlı 23/23)
 
 22 yeni model, toplam 49: mechanical 9, architecture 12, nature 1. Her biri ölçüleri panelde ve `model.set` ile değişen metindir.
 
@@ -496,7 +496,7 @@ F3'ün ilk dilimi. Modeller kod değil metin: `RayTrophiStudio/assets/models/<ka
   tane ve kristal üreticisi Modeling sekmesinde bölüm oldu. İçteki "Modeling" bölümünün adı "Edit Mesh".
 - **Bilinen:** cıvata dişi düz silindirdir. `door` tek parçadır; açılacak kapı için `door_frame` ve menteşesi x=0'da olan `door_leaf`.
 
-## 22. Gruplar ve yeni şekiller (2026-12-22, derleme bekliyor)
+## 22. Gruplar ve yeni şekiller (2026-12-22, canlı)
 
 37 yeni model, toplam 86. Yeni gruplar: interior 9, exterior 6, decor 6, equipment 7, weapons 7; mechanical'a yay ve dişli cıvata.
 
@@ -524,7 +524,7 @@ bunu kullanır. Material panelindeki slot listesi ve `material.assign {source_ma
 - Materyale göre yüz seçme ("Select by Material") aynı partide ucuz.
 - Kütüphane nesnesinde ölçü değişince mesh yeniden kurulur ve elle atama gider; Model Settings bunu "edited" sayıp sormalı.
 
-## 24. Yıpranma ve hasar: `wear.*` (tasarım, 2026-12-22, YAZILMADI, onay bekliyor)
+## 24. Yıpranma ve hasar: `wear.*` (Y1 + Y2 CANLI, 2026-12-22, 23/23)
 
 İstek: nesneler tek çağrıyla eskisin; boya katmanları ve Smart UV kullanılsın, hasar geometriye de işlesin.
 Boya tarafı `mesh_paint_fill_layer_smart_masks_report.md` (2026-05-01, uygulanmadı) planının devamıdır.
@@ -555,3 +555,107 @@ Boya tarafı `mesh_paint_fill_layer_smart_masks_report.md` (2026-05-01, uygulanm
 **Partiler:** Y1 maskeler + boya + tarif + yukarıdaki hata; Y2 kırık ve ezik; Y3 çatlak, model kütüphanesinde "aged" ön izleme.
 Y1 ve Y2 aynı derlemeye girebilir.
 ★ Sinsi: malzemesi doku kullanan içe aktarılmış nesnede açılım değişirse doku kayar; `wear.apply` bunu reddedip nedenini söylemeli.
+
+### 24.1 Yazılan ve tasarımdan ayrılan yerler
+
+- Çekirdek `Wear/` motoru tanımaz (`WearDamage`, `WearPaint`, `WearUnwrap`); motor bağı `RtApiWear.cpp`. Üç adım: hazırla (ana iş parçacığı), hesapla (herhangi), işle.
+- Hazır ayarlara `ceramic`, `fabric`, `glass` eklendi: `auto` vazoyu ve koltuğu paslandırıyordu.
+- Boya her zaman malzemenin **kopyasına** yazılır (`..._worn`); özgün malzeme ve mesh kayıtta durur. Her değişiklik yeni nesneden başlar, aşınma birikmez.
+- Doku boyutu parça başına 256–1024 seçilir (tasarımda sabit 1024). Kopyalar arasında set paylaşımı **yazılmadı**.
+- Kenar bulma: malzeme düğümü Pointiness köşe başına olduğu için seyrek mesh'te yetmez. Geometri düğümündeki açıyla kenar seçimi (`selectBevelEdgesByAngle`)
+  işaretsizdir (dış ve iç kenarı ayırmaz) ve HalfEdgeMesh ister; aynı açı fikri çekirdekte işaretli olarak yazıldı.
+- Ezik, iğne gibi üçgeni ters çevirebiliyordu (pencerede 624 ters normal). Çeviren ezik atılır; pencerede 8 yerine 1 ezik kalır.
+- `model.set` aşınmış nesnede aşınmayı yeni ölçüye göre yeniden yapar. Elle UV açılımı artık el düzenlemesi sayılır (yukarıdaki hata kapandı).
+- Süre (motor dışı, 86 model): hasar 10–190 ms, atlas 0,3–6,9 sn (en kötüsü tuğla duvar), boya 0,1–0,9 sn. Hesap arka planda.
+- Geri alma geçmişindeki boya 768 MB'ı aşarsa en eskisi atılır, geri alınca yeniden hesaplanır. Elle boyanan atılmaz.
+- Kalan (Y3): çatlak, kütüphanede "aged" ön izleme, yuvarlanmış kenar (bevel), set paylaşımı.
+
+### 24.2 İçe aktarılan nesneler ve GPU yolu
+
+Arşivden 10 dosya, 20 nesne (18:39 exe): 14'ü eskidi, 6'sı reddedildi (3 "birkaç mesh'ten oluşuyor", 3 "dokusu tekrar ediyor", KayKit renk paleti).
+- ★ Ahşap masa ve koltuk paslandı: glTF metallik katsayısını 1 bırakır, gerçek değer dokudadır. `auto` artık dokuların alan ağırlıklı ortalamasını okur.
+  Bilinmeyen dokulu yüzey `plastic` sayılır, paslanmaz. `brass` ayarı eklendi (yeşil pas). Yanıt seçilen ayarı `preset` olarak söyler.
+- 4K: 13,9 sn (8,8 hesap) ve 8 nesneden sonra süreç belleği 11 GB. 2K: 4,5 sn (2,4 hesap). 1K: 1,4 sn. Otomatik üst sınır 2048.
+- Ezik üçgeni 3.744'ten 28.006'ya çıkardı: 8.000'i ya da mesh'in kendi üçgen sayısını (hangisi büyükse) aşınca ezik sayısı yarılanır.
+
+**GPU (kullanıcı isteği; Player'ın ıslak boyası örnek, CPU yedek kalır). Yazılmadı.**
+`WetPaintGpu` Studio'da da derleniyor ama aşınma için doğrudan kullanılamaz: damla ve akma benzetimidir, tek boya katmanı tutar,
+sonucu projeye kaydedilmez, CPU pikselleri eşlenmez. Yeniden kullanılacak kısımlar: `SimulationComputeContext`, texel başına konum/normal pişirme
+(`WetPaintGeometryBake`), dokunun aygıttan aygıta kopyalanması.
+1. Katman birleştirme çekirdeği (`paint_composite.comp`): bütün Mesh Paint hızlanır, en az risk. CPU ile birebir karşılaştırılır.
+2. Aşınma maskesi çekirdeği (`wear_mask.comp`): kenar ızgarası ve ışınlar tamponda; gürültü tamsayı karma, CPU ile aynı desen.
+3. Sonuç bir kez CPU'ya indirilir: kayıt, geri alma ve elle boya CPU katmanlarını ister. Kaydırıcı sürüklenirken indirme gerekmez, canlı ön izleme buradan gelir.
+★ Sinsi: CPU ve GPU deseni ayrışırsa aynı tohum başka makinede başka görünür; test iki yolu aynı nesnede karşılaştırmalı.
+
+### 24.3 Işınlar ekran kartında (2026-12-22, CANLI, 23/23)
+
+§24.2'deki sıra ölçümle değişti. 2048'de sandığın boyaması 3,7 sn, bunun **2,9 sn'si çukur ışınları** (16 ışın, yarım çözünürlük);
+maskeler, bulanıklık, doku kenarları 0,1'er sn. Bu yüzden önce ışınlar taşındı, katman birleştirme değil.
+
+- `Wear::Painter` üçe bölündü: `begin` (texel yerleri, ışın noktaları), `trace` (CPU) ya da `shaders/wear_open_sky.comp`, `finish` (maskeler, katmanlar).
+  Aynı ağaç, aynı ışınlar. Sonuç tek seferde CPU'ya iner; kayıt, geri alma, elle boyama aynen çalışır.
+- ★ `wearCompute` işçi iş parçacığında koşar ama **Vulkan kuyruğunun kilidi yoktur**. Işınlar `rtapi::enqueue` ile ana döngüde atılır.
+  Ana döngü 2 sn içinde almazsa (meşgul, kapanıyor) CPU devam eder; böylece kapanışta kilitlenme olmaz.
+- 32.768 noktalık parçalar, her biri beklenir (sürücü süre sınırı). Son render sürerken, 20.000 noktadan azında ve Vulkan yoksa CPU.
+- `wear.apply` yanıtı: `rays {device, milliseconds}`, `commit_milliseconds`.
+
+Motor dışı karşılaştırma `scripts/test/build_wear_gpu_test.bat` (RTX 3060, gerçek SPV):
+
+| Üçgen / doku | CPU ışın | GPU, kopyalar dahil | Farklı piksel |
+|---|---|---|---|
+| 600 / 2048 | 659 ms | 37 ms | %0,0000 |
+| 38.400 / 1024 | 1186 ms | 241 ms | %0,0000 |
+| 38.400 / 2048 | 3347 ms | 230 ms | %0,0001 |
+
+**Canlı (19:13 exe, 2048):** ışın 0,20-0,24 sn (ana döngüyü bekleme dahil), hesap 0,86-0,93 sn, commit **1,25-1,32 sn**.
+Commit ana döngüde koşar, pencere o süre donar. 
+
+### 24.4 Pencere donması (2026-12-22, CANLI, 19:33 exe)
+
+Commit süresi çözünürlükle büyüyor: koltukta 128'de 30 ms, 1024'te 294, 2048'de 940-1020. Yani neredeyse hepsi piksel işiydi.
+Sebep: boya kanalları tek tek bağlanıyor, her yeni kanalda bütün kanallar yeniden birleştiriliyordu; üstüne katman kopyası, özet ve son birleştirme.
+
+- `buildPaint` tuvali, katman yığınını ve birleşik dokuları `wearCompute` içinde (işçi) kurar. Commit yalnız sahneye takar ve malzemeyi günceller.
+- Tuval üretimi `MeshPaintAdapter`'dan `Paint::makePaintCanvas`'a çıkarıldı (`Paint/PaintCanvas.h`); Mesh Paint aynı işlevi kullanır.
+- Fırçanın yazabileceği tuvaller işe başlarken kopyalanır. Malzeme bu arada değişirse commit reddeder, eski görünümü takmaz.
+- `commit_steps {check, shape, paint, refresh}`: kalan donma nereden, oradan okunur. `refresh` Vulkan doku yüklemesidir ve ana döngüde kalmak zorundadır.
+- GPU katman birleştirme bu iş için gereksizleşti; Mesh Paint fırçası için ayrıca ölçülmeli.
+- Ölçüm: 2K'da 0,8–1,3 sn → 0,18–0,37 sn, tamamı `refresh`. Boya eski exe ile aynı.
+
+### 24.5 Ekranda kalan eski doku (2026-12-22, CANLI, 19:43 exe)
+
+Yeniden eskitme ve geri alma veride doğruydu, ekranda değildi. `SceneTextureManager` görüntüyü doku ADIYLA tanır; aynı adlı yeni tuval, ölçüsü de aynıysa,
+eskisinin görüntüsünü alıyordu. İpucu `refresh` süresiydi: ilk commit 230 ms, sonrakiler 5 ms, yani hiçbir şey yüklenmiyordu.
+
+- `keepImages`: ekrandaki `Texture` nesnesi yerinde kalır, gelen ve giden görünüm piksellerini değiş tokuş eder. Her yeniden eskitmede yeni GPU görüntüsü de birikmez.
+- Tuval adı `m_uid` taşır: silinmiş ama kartta duran bir tuvalle karışmaz.
+- Ortak kod (`buildSceneTextureKey`) değiştirilmedi. Aynı adı taşıyan iki ayrı doku üreten başka bir yol varsa aynı hata orada da çıkar.
+- `commit_milliseconds` donmanın tamamı değildir: Solid'de doku yüklemesi ertelenir (2 ms görünür), ışın izlemede sonraki kare sahneyi yeniden kurar (+1,3–2,0 sn,
+  çözünürlükten bağımsız). Test artık commit ile sonraki yanıtı birlikte ölçer (WE2d, WE24). Yalnız boya değişince `shape` geometriyi yeniden göndermez ve yalnız aşınan
+  malzemeler `updateBackendMaterial` ile gider. Duruşun kaynağı `rebuildAccelerationStructure` içindeki doku temizliğiydi; geometri değişiminde artık atlanır (20:36 exe; küçük sahnede 30–50 ms).
+- Ölçüm tuzağı: Preview'da zemin ızgarası her karede titrer (ortalama fark 4), boyanın farkını örter. Test yalnız nesneyi, 24×24'e küçültüp karşılaştırır.
+
+### 24.6 Biçim değişince yalnız o nesne (2026-12-22, CANLI, 4/4, 21:27 exe)
+
+Yaş, ezik ve kopma üçgenleri değiştirir; öteki sürgüler yalnız boyar ve hiçbir şey kurmaz (ölçüldü). Biçim değişince sahnenin bütünü kuruluyordu.
+
+- `FlatMeshGeometryCommand` nesneyi `MeshTopologyEdits`'e yazar ve tam kurulum bayraklarını önceki haline döndürür. Başkasının istediği kurulum silinmez.
+- Ana döngü nesneyi takas eder: raster tamponları (`raster.mesh_swap`), ışın izleme BLAS'ı (`accel.vulkan_rt.mesh_swap`), RayFusion BLAS'ı (`rayfusion.blas.mesh_swap`).
+  Üst seviye yapı (TLAS) her seferinde yenilenir; o küçüktür. Sayılar `perf.list`'te görünür.
+- Yeni BLAS eskisinin sıra numarasını alır, böylece örnekler ve arkadaki saç BLAS'ları kaymaz.
+- Kuşak zinciri: takas yalnız GPU kopyası tam değişiklikten önceki kuşaktaysa yapılır. Araya başka değişiklik girerse tam kurulum olur.
+- Köşe sayısı eşit, indeksler farklı olabilir. O zaman eski "yerinde güncelle" yolu hatasız yanlış çizerdi; bu yüzden isim listesi var.
+- Tam kurulumda kalanlar: iskeletli mesh, scatter kaynağı, rüzgârlı bitki, aynı adı taşıyan birden çok mesh, OptiX.
+- CPU ışın yapısı (Embree) bütün sahneyi kurmaya devam eder; ardışık değişiklikler 0,4 sn bekleyip tek kurulumda birleşir. CPU görünümünde beklemez.
+
+### 24.7 Boya sürgüsünün maliyeti (2026-12-22, CANLI, 31/31, 21:27 exe)
+
+park_bench, 2 malzeme, motor dışında: 1024'te atlas 920 ms, ışınlar 510 ms (CPU), başlangıç 40, boyama 120. 2048'de ışınlar 1780, boyama 560.
+Kenar, çizik, kir, toz, leke, pas ve kabartma atlası ve ışınları değiştirmez; sonuç her seferinde aynıydı.
+
+- `atlases` (32 MB) ve `skies` (64 MB): anahtar, sonucun bağlı olduğu bütün verinin özeti. Nesne değişince haber vermek gerekmez.
+- Pikselleri aynı kalan doku yeniden yüklenmez (`keepImages`). Örnek: kabartma yalnız normal dokusunu değiştirir.
+- Kalan duruş: değişen her doku iki görüntüleyiciye ayrı yüklenir, 1024'te malzeme başına ~17 ms (`material.slot.sync`).
+- `wear.apply` yanıtındaki `reused {atlas, rays}` neyin yeniden kullanıldığını söyler.
+- Panel `wearGet`'i yoklamaz: o, elle boyamayı anlamak için bütün katman piksellerini okur. Panel `wearState(object, &settings)` kullanır;
+  100 bin köşeden büyük mesh'te yalnız `wearRevision` ya da geometri kuşağı değişince bakar.

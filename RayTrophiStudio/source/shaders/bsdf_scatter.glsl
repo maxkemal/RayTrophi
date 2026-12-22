@@ -1466,8 +1466,8 @@ void scatterTranslucent(vec3 hitPos, vec3 normal, vec3 albedo, inout uint seed) 
     // Cosine-weighted hemisphere on the opposite (transmission) side
     vec3 transDir = cosineSampleHemisphere(-normal, seed);
 
-    // Slight absorption on pass-through
-    payload.attenuation  *= albedo * 0.8;
+    // The authored albedo already includes absorption, as in direct lighting.
+    payload.attenuation  *= albedo;
     payload.scatterOrigin = hitPos - normal * 0.001;
     payload.scatterDir    = transDir;
     payload.scattered     = true;
@@ -2061,9 +2061,10 @@ void scatterPrincipled(SurfaceSample s, inout uint seed) {
 
             float r = rnd(seed);
 
-            if (pTrans > 0.01 && r < pTrans) {
+            // The thin-sheet mixture weight cancels its selection probability.
+            // Dividing again would amplify rare transmitted paths by 1/T.
+            if (r < pTrans) {
                 scatterTranslucent(s.P, s.N, s.albedo, seed);
-                payload.attenuation *= (1.0 / max(pTrans, 0.01));
             }
             else if (pSSS > 0.01 && r < pTrans + pSSS) {
                 scatterSSS(s.P, s.N, s.rayDir,
@@ -2071,11 +2072,13 @@ void scatterPrincipled(SurfaceSample s, inout uint seed) {
                            s.subsurfaceRadius, s.subsurfaceAnisotropy,
                            s.subsurfaceIor, s.subsurfaceMethod,
                            s.subsurfaceMaxSteps, seed);
-                payload.attenuation *= (1.0 / max(pSSS, 0.01));
+                payload.attenuation *= (1.0 - pTrans) / max(pSSS, 0.01);
             }
             else {
                 scatterDiffuse(s.P, s.N, s.albedo, seed);
-                payload.attenuation *= (1.0 / max(pDiff, 0.01));
+                if (pSSS > 0.01) {
+                    payload.attenuation *= (1.0 - pTrans) / max(pDiff, 0.01);
+                }
             }
         }
     }

@@ -16,6 +16,8 @@ struct BranchStroke {
             return (std::min)(end, double(i) / segments);
         }
         std::vector<Vec3> path;
+        std::vector<Vec3> controls;
+        std::array<double, 3> controlOrigin{};
     };
     struct View {
         const Camera& camera;
@@ -328,6 +330,12 @@ struct BranchStroke {
             for (const auto& p : a.at("points")) {
                 axis.path.push_back(xyz(p));
             }
+            if (a.contains("controls")) {
+                axis.controlOrigin = a.at("control_origin").get<std::array<double, 3>>();
+                for (const auto& p : a.at("controls")) {
+                    axis.controls.push_back(xyz(p));
+                }
+            }
             axes.push_back(std::move(axis));
         }
         return true;
@@ -443,6 +451,36 @@ struct BranchStroke {
         }
     }
 
+    bool moveControl(const Axis& axis, json& offset) const {
+        if (size_t(handle) >= axis.controls.size()) {
+            return false;
+        }
+        const auto& p = path[handle];
+        const auto& old = axis.controls[handle];
+        const double caps[] = {state.values.value("widthCap", 0.0) * 0.5,
+                               p.y > 0 ? state.values.value("heightCap", 0.0) : 0.0,
+                               state.values.value("depthCap", 0.0) * 0.5};
+        const float shown[] = {p.x, p.y, p.z};
+        const float previous[] = {old.x, old.y, old.z};
+        for (int i = 0; i < 3; ++i) {
+            // Preserve exact source coordinates on untouched axes, especially
+            // when float display precision is poor near the asymptote.
+            if (shown[i] == previous[i]) {
+                continue;
+            }
+            double source = 0;
+            if (!Vegetation::Volume::unprojectControl(shown[i], caps[i], source)) {
+                return false;
+            }
+            const double delta = source - axis.controlOrigin[i];
+            if (std::abs(delta) > 100.0) {
+                return false;
+            }
+            offset[i] = delta;
+        }
+        return true;
+    }
+
     void finishStroke() {
         auto branches = items();
         if (mode == Draw) {
@@ -473,8 +511,20 @@ struct BranchStroke {
                     b["parent"] = parent;
                     b["attach"] = attach;
                 } else if (b.at("id") == selected && handle > 0 && handle < int(path.size())) {
-                    const auto delta = path[handle] - origin;
-                    b["points"][handle] = {delta.x, delta.y, delta.z};
+                    const auto name = "t/manual" + std::to_string(selected);
+                    const auto axis = std::find_if(axes.begin(), axes.end(),
+                        [&](const Axis& a) { return a.id == name; });
+                    if (axis == axes.end()) {
+                        return;
+                    }
+                    if (axis->controls.empty()) {
+                        const auto delta = path[handle] - origin;
+                        b["points"][handle] = {delta.x, delta.y, delta.z};
+                    } else if (!moveControl(*axis, b["points"][handle])) {
+                        report(rtapi::Result::fail(
+                            "Move the handle inside the pruning limits or increase them."), {});
+                        return;
+                    }
                 }
             }
         }
@@ -549,9 +599,11 @@ struct BranchStroke {
                     continue;
                 }
                 const Vec3 root = axis->path.front();
-                std::vector<Vec3> controls;
-                for (const auto& offset : b.at("points")) {
-                    controls.push_back(root + xyz(offset));
+                auto controls = axis->controls;
+                if (controls.empty()) {
+                    for (const auto& offset : b.at("points")) {
+                        controls.push_back(root + xyz(offset));
+                    }
                 }
                 // Choose handles from the saved stroke, before applying the drag preview.
                 const auto visibleIndices = visibleBranchControlIndices(controls, 9, showAllHandles);

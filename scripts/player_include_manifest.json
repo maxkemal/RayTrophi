@@ -90,6 +90,8 @@
     "src/Api/RtIpcModelGen.cpp",
     "src/Api/RtApiMeshBoolean.cpp",
     "src/Api/RtIpcMeshBoolean.cpp",
+    "src/Api/RtApiWear.cpp",
+    "src/Api/RtIpcWear.cpp",
     "src/Api/RtApiPropertyKeys.cpp",
     "src/Api/RtIpcPropertyKeys.cpp",
     "src/MeshEdit/MeshBoolean.cpp"

@@ -20,6 +20,7 @@
 #include "UI/AuthoringKit.h"
 #include "Vegetation/VegetationAsset.h"
 #include "../Vegetation/PlantTexturePaint.h"
+#include "../Vegetation/PlantGrowthVolume.h"
 #include "Vegetation/VegetationDraft.h"
 #include <SDL.h>
 #include "imgui.h"

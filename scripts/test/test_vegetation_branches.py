@@ -1,6 +1,7 @@
 """Run from an external terminal. --scene requires a new disposable Studio session."""
 
 import argparse
+import math
 import time
 
 from rt_ipc import RtIpc, RtIpcError
@@ -117,6 +118,40 @@ def check_recovery(q, d):
     return d
 
 
+def check_volume_controls(q, draft):
+    stroke = dict(id=9, attach=0.5, radius=0.05, smooth=True,
+                  points=[[0, 0, 0], [2, 1, -2], [-2, -20, 2]])
+    params = dict(seed=7, growthAge=35, branchSplines=[stroke])
+
+    def axis(current):
+        result = q("vegetation.draft", action="axes", revision=current["revision"])
+        return next(a for a in result["axes"] if a["id"] == "t/manual9")
+
+    def limit(value, cap):
+        if abs(value) <= 0.8 * cap:
+            return value
+        return math.copysign(cap * (1 - 0.2 / (5 * abs(value) / cap - 3)), value)
+
+    raw = q("vegetation.draft", action="set", revision=draft["revision"], parameters=params)
+    original = axis(raw)
+    assert "controls" not in original
+    capped = q("vegetation.draft", action="set", revision=raw["revision"],
+               parameters=dict(params, widthCap=1.2, heightCap=1, depthCap=0.8))
+    shown = axis(capped)
+    assert capped["parameters"]["branchSplines"] == [stroke]
+    assert shown["control_origin"] == original["points"][0]
+    assert shown["controls"][0] == shown["points"][0]
+    assert len(shown["controls"]) == len(stroke["points"])
+    for offset, control in zip(stroke["points"], shown["controls"]):
+        x, y, z = [a + b for a, b in zip(shown["control_origin"], offset)]
+        expected = [limit(x, 0.6), limit(y, 1) if y > 0 else y, limit(z, 0.4)]
+        assert all(math.isclose(a, b, abs_tol=1e-8) for a, b in zip(control, expected))
+    assert shown["controls"][-1][1] < 0
+    restored = q("vegetation.draft", action="undo", revision=capped["revision"])
+    assert axis(restored) == original
+    return q("vegetation.draft", action="undo", revision=restored["revision"])
+
+
 def check_scene(q):
     require_clean_draft(q)
     if q("project.path") or q("scene.list_objects") not in ([], ["Default_Cube"]):
@@ -124,6 +159,8 @@ def check_scene(q):
     d = q("vegetation.draft", action="open")
     assert not d["parameters"] and not d["undo_count"] and not d["redo_count"]
     d = check_recovery(q, d)
+    d = check_volume_controls(q, d)
+    assert not d["parameters"]
     axes = q("vegetation.draft", action="axes", revision=d["revision"])
     assert axes["revision"] == d["revision"]
     assert axes["axes"][0]["id"] == "t"

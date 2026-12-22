@@ -112,13 +112,14 @@ public:
     static constexpr uint32_t kMpSpecClearcoat     = 1u << 9;
     static constexpr uint32_t kMpSpecPaintCanvas   = 1u << 10;
     static constexpr uint32_t kMpSpecClearcoatIrid = 1u << 11;
+    static constexpr uint32_t kMpSpecThinDiffuse   = 1u << 12;
     static constexpr uint32_t kMpSpecAll           = kMpSpecTerrain | kMpSpecGraph | kMpSpecWeather |
                                                      kMpSpecGlass | kMpSpecExtLobes |
                                                      kMpSpecAltLighting | kMpSpecFallbackSky |
                                                      kMpSpecRayFusionGi | kMpSpecOptTex |
                                                      kMpSpecClearcoat | kMpSpecPaintCanvas |
-                                                     kMpSpecClearcoatIrid;
-    static constexpr uint32_t kMpSpecCount         = 14; // 0..9 bool, 10 uint texPages, 11..12 bool, 13 uint profile
+                                                     kMpSpecClearcoatIrid | kMpSpecThinDiffuse;
+    static constexpr uint32_t kMpSpecCount         = 15; // 0..9 bool, 10 uint texPages, 11..12 bool, 13 uint profile, 14 thin diffuse
     struct MaterialPreviewSpecStorage {
         VkSpecializationMapEntry entries[kMpSpecCount]{};
         uint32_t values[kMpSpecCount]{};

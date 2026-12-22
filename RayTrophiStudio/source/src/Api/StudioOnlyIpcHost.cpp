@@ -12,6 +12,8 @@
 #include "RtIpcVegetation.h"
 #include "RtIpcModelGen.h"
 #include "RtIpcMeshBoolean.h"
+#include "RtIpcWear.h"
+#include "Api/RtApiWear.h"
 #include "RtIpcPropertyKeys.h"
 
 // template.* : TemplateSession / TemplateHubUI are Studio UI services.
@@ -44,6 +46,18 @@ bool dispatchMeshBooleanIpc(const std::string& /*method*/,
                             const RtIpcMeshBooleanEnqueue& /*enqueue*/,
                             nlohmann::json& /*output*/) {
     return false;
+}
+
+// wear.* : ages meshes with Manifold and the atlas library; the Player only shows the result.
+bool dispatchWearIpc(const std::string& /*method*/,
+                     const nlohmann::json& /*params*/,
+                     const RtIpcWearEnqueue& /*enqueue*/,
+                     nlohmann::json& /*output*/) {
+    return false;
+}
+
+rtapi::Result rtapi::wearMask(const std::string&, int, const std::string&, uint32_t, int, std::vector<uint8_t>&) {
+    return Result::fail("shape masks are made in Studio");
 }
 
 // anim.*_property_key(s) : timeline authoring; needs the Studio-only V3 water manager.

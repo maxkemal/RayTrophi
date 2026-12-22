@@ -4,6 +4,89 @@
 Her VEG aşamasında bu listeyi gözden geçir. İlk karşılaştırma tabanı ProcThreeTree
 v2.20.0. Katkı hazırlarken güncel upstream sürümünü ve commit kimliğini ayrıca kaydet.
 
+## 22 Aralık · Yaşayan Dünya planı
+
+ProcThreeTree uzak HEAD 92e229d5e1c177cd67829a6e06e11d113af7ec29 olarak
+yeniden doğrulandı. [Plan](LIVING_WORLD_ROADMAP.md) Studio sahne yönetimi,
+Terrain ve habitat bağlantılarını tarif ediyor. Üretici değişmedi, yama yok.
+Faz 3 öncesinde mevcut büyüme ve budama davranışlarını aynı tohumla karşılaştır.
+Bağımsız bir büyüme iyileştirmesi bulunursa upstream testi ve katkısını değerlendir.
+
+## 22 Aralık · Q1.1 · Eğik açıda yaprak yansıması
+
+Karşılaştırma tabanı 92e229d5e1c177cd67829a6e06e11d113af7ec29. PttMaps damar ve
+yüzey yüksekliklerinden normal üretiyor. Bu aşamada harita üreticisi değişmedi.
+GGX eğim filtresi, RT ile uyumlu F90 ve Vulkan malzeme varyantı Studio/Player
+özgül. TreeGen'e taşınabilecek katkı, ters ışıkta aynı tarifle normal açık/kapalı
+ve pürüzlülük karşılaştırması. Three.js ışık modelinde ayrıca ölçülmeli.
+PR #71 kapsamı değişmedi, gönderim yapılmadı.
+
+## 22 Aralık · Q1 canlı kabul
+
+HEAD 92e229d5e1c177cd67829a6e06e11d113af7ec29 teyit edildi. SamG-Coder'ın
+leafTransmission özelliği önceki incelemede kayıtlı. [Canlı ölçümler](VEG_Q1_TRANSLUCENCY.md)
+RayFusion, Vulkan RT ve Player'a özgü. TreeGen için hata veya yeni yama yok.
+
+## 22 Aralık · Q1 uygulaması ve Antigravity 61–66
+
+Güncel HEAD 92e229d5e1c177cd67829a6e06e11d113af7ec29 kontrol edildi.
+SamG-Coder'ın src/tree.js içindeki ek yaprak ışığı yaklaşımı korunarak
+kaynak tarif değeri değişmeden Studio için ayrı bir difüz paya dönüştürüldü.
+Sahne malzemesi, shader seçimi ve RT örnekleme düzeltmeleri RayTrophi'ye
+özgü. 63'ün 48 satırı Studio referansıyla doğrulandı. TreeGen'in toplamsal
+modeline aynı enerji testini doğrudan uygulama. 61–62 kaynaklı damar alanı
+ve 64–66 kaynaklı birleşim, çim ve mip ölçümleri aday olarak değerlendirildi.
+Upstream'de karşılığı yeniden üretilmiş yeni hata yok. Şimdilik yeni yama
+veya gönderim yok. PR #71 tekrarlanmayacak.
+
+## 22 Aralık · Player kalite kabulü
+
+HEAD 92e229d değişmedi. TreeGen'in leafTransmission davranışı görsel referans.
+Player shader seçimi ve GPU ölçüm planı RayTrophi'ye özgü. Bu karar için
+ayrı yama yok. Parti 63 ve 66 sonuçlarında taşınabilir testleri değerlendir.
+
+## 22 Aralık · Q1 yaprak ışığı
+
+HEAD 92e229d5e1c177cd67829a6e06e11d113af7ec29. SamG-Coder'ın
+[src/tree.js](https://github.com/SamG-Coder/ProcThreeTree/blob/92e229d5e1c177cd67829a6e06e11d113af7ec29/src/tree.js)
+kodu leafTransmission ile doğrudan ışık, undersideMix ile arka yüz rengi sağlıyor.
+[Q1 incelemesindeki](VEG_Q1_TRANSLUCENCY.md) malzeme aktarımı, anahtar ve
+RT örnekleme sorunları RayTrophi'ye ait. Yeni upstream yaması gerekmiyor.
+Parti 61–66 ölçümleri geldiğinde genellenebilir testleri ayrıca değerlendir.
+PR #71 başı 0ae6744, yeni gönderim yapılmadı.
+
+## 22 Aralık · dal tutamakları ve Parti 58–60 dönüşü
+
+Uzak HEAD 92e229d5e1c177cd67829a6e06e11d113af7ec29. [pruning.js](https://github.com/SamG-Coder/ProcThreeTree/blob/92e229d5e1c177cd67829a6e06e11d113af7ec29/src/pruning.js)
+yatay yarı genişlikleri ve yalnız pozitif yüksekliği yumuşak sınırlar.
+[space.js](https://github.com/SamG-Coder/ProcThreeTree/blob/92e229d5e1c177cd67829a6e06e11d113af7ec29/editor/branches/space.js)
+scaffold için kabuk halkalarını kullanıyor. RayTrophi yerel ofset ve
+tutamak dönüşümünü düzeltti. Aynı sorun TreeGen'de yeniden üretilmedi.
+
+58 ihracatı tekrar geçti. California Fan Palm 55 sap ve 53 yelpaze,
+grow.js içindeki rankSample < p.density / 1.8 seçimiyle tutarlı.
+Kuru etek sayısı tahmin, yaprak sınırları sap ucu ölçümü sayılmaz.
+59 ve 60 için yerel checkout dışında [grow.js](https://github.com/SamG-Coder/ProcThreeTree/blob/219c8344d908272f9e490b0a2260435666c71709/src/grow.js)
+ve [editor/paint](https://github.com/SamG-Coder/ProcThreeTree/blob/219c8344d908272f9e490b0a2260435666c71709/editor/paint/index.js)
+okundu. Normal palmiyede eski beş kökün rastgele sayı tüketimi korunuyor,
+odunsu çıkıntılar bastırılıyor. Uprooted yolunda seed + 719 ile 17 ana
+ve her biri için 5 yan kök var. Boyama kanalları mevcut. Bu bulgular
+yeni bir upstream yaması gerektirmiyor. PR #71 açık taslak, 0ae6744.
+
+## 22 Aralık · palmiye pilotları ve editör zinciri
+
+Uzak HEAD 219c8344d908272f9e490b0a2260435666c71709, v2.22.0.
+[SamG-Coder'ın üreticisi](https://github.com/SamG-Coder/ProcThreeTree/blob/219c8344d908272f9e490b0a2260435666c71709/src/grow.js)
+yelpaze kıvrımlarını, kuru eteği ve yeni ince kök tabanını içeriyor.
+[Editör](https://github.com/SamG-Coder/ProcThreeTree/blob/219c8344d908272f9e490b0a2260435666c71709/editor/app.js)
+büyüme, boya ve Undo işlemlerini zaten bağlıyor. src/growth.js içinde
+simulateGrowth mevcut. Sabit 3f0e5cf için [altı örnek](VEG_PALM_PILOT.md)
+tekrarlandı. Yeni köklerin sayısal karşılaştırması P2 kapsamında açık.
+RTP ve sahne revizyonu testi RayTrophi'ye özgü. Bu aşamada doğrulanmış
+upstream hatası veya yeni yama yok. P1/P2/E1 kanıtlarını dönüşte değerlendir.
+[PR #71](https://github.com/SamG-Coder/ProcThreeTree/pull/71) açık taslak,
+baş ucu 0ae6744. Yeniden açılmadı, dışarıya değişiklik gönderilmedi.
+
 ## 22 Aralık · Kar ve bitki renk verisi
 
 Ortak malzeme geçişindeki location 12 vPlantTint, RayTrophi Vulkan arayüzü.
@@ -18,14 +101,17 @@ SamG-Coder'ın src/nature/garden.js içindeki landscaping üreticisi ve
 src/nature/brush.js içindeki işaretli rng() * 2 - 1 örneklemesi çitin iki
 yanını zaten kapsıyor. Tek taraflı üretim hatası doğrulanmadı.
 
-**Yerel test yaması hazır, gönderilmedi.** scripts/vegetation/treegen_contrib/
+**[PR #71](https://github.com/SamG-Coder/ProcThreeTree/pull/71)** kullanıcı onayıyla
+22 Aralık 2026'da maxkemal hesabından taslak olarak açıldı. Commit 0ae6744.
+Yeni test ve mevcut nature.test.js birlikte çalıştırıldı, 7/7 geçti.
+scripts/vegetation/treegen_contrib/
 parti55_hedge_geometry_coverage.patch, gerçek landscaping çağrısında kapalı
 çekirdekten bağımsız olarak dört dikey yüzdeki yaprak başlangıçlarını sayar.
 Mevcut test/nature.test.js genel sınır ve determinizm kontrolü yapıyor.
 Güncel SHA'nın yalıtılmış kopyasında yerel Three.js çözümleyicisiyle node --test,
 1/7/42 × balanced/closeup geçti. Math.sign(y) ifadeleri yalnız geçici kopyada
 1 yapıldığında seed 1 balanced sayımları [0,182,3,534] oldu ve test reddetti.
-Kullanıcı onayı gelmeden PR, yayın veya mesaj yok.
+Bu onay yalnızca ilk çit testi PR'ını kapsıyor.
 
 TreeGen src/grow.js 2906–2927 rootSite kullandığında rootPin oluşturuyor.
 test/root-site.test.js ve test/root-lod.test.js aynı katkıyı zaten kapsıyor.

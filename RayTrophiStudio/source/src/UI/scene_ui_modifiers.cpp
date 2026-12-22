@@ -9,6 +9,7 @@
 #include "UI/MeshBooleanUI.h"
 #include "UI/GrainGeneratorUI.h"
 #include "UI/ModelLibraryUI.h"
+#include "UI/WearUI.h"
 
 #include "MeshModifiers.h"
 #include "PerfProfile.h"
@@ -2418,6 +2419,7 @@ void SceneUI::drawModifiersPanel(UIContext& ctx) {
 
     ModelLibraryUI::drawLibrary(ctx);
     ModelLibraryUI::drawSettings(ctx);
+    WearUI::draw(ctx);
     GrainGeneratorUI::drawPanel(ctx);
     UIWidgets::Divider();
 

@@ -2,8 +2,50 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace Water {
+
+namespace {
+
+// How far each side of a ring may reach before the bend folds it over its
+// neighbours: metres on the -right and +right side.
+struct BendReach { float minus = 1e9f, plus = 1e9f; };
+
+std::vector<BendReach> bendReach(const RiverCurve& curve) {
+    const std::vector<RiverRing>& r = curve.rings;
+    const size_t n = r.size();
+    std::vector<float> bend(n, 0.0f);   // d(right)/ds along the heading, 1/m
+    for (size_t i = 0; i < n; ++i) {
+        const RiverRing& a = r[i > 0u ? i - 1u : i];
+        const RiverRing& b = r[(std::min)(i + 1u, n - 1u)];
+        const float dx = b.center.x - a.center.x, dz = b.center.z - a.center.z;
+        const float level = std::sqrt(dx * dx + dz * dz);
+        if (level < 1e-3f) continue;
+        // heading = right turned a quarter: (right.z, -right.x)
+        bend[i] = ((b.right.x - a.right.x) * r[i].right.z - (b.right.z - a.right.z) * r[i].right.x) / level;
+    }
+    std::vector<BendReach> out(n);
+    // The tightest bend within half a width decides, so the edge stays smooth.
+    for (size_t i = 0; i < n; ++i) {
+        const float reach = 0.5f * r[i].width;
+        float lo = 0.0f, hi = 0.0f;
+        auto look = [&](size_t j) {
+            const float fade = 1.0f - std::fabs(r[j].along - r[i].along) / reach;
+            if (fade <= 0.0f) return false;
+            lo = (std::max)(lo, bend[j] * fade);
+            hi = (std::max)(hi, -bend[j] * fade);
+            return true;
+        };
+        for (size_t j = i; j < n && look(j); ++j) {}
+        for (size_t j = i; j-- > 0u && look(j);) {}
+        if (lo > 1e-4f) out[i].minus = 0.92f / lo;
+        if (hi > 1e-4f) out[i].plus = 0.92f / hi;
+    }
+    return out;
+}
+
+} // namespace
 
 WaterRiverMeshData buildRiverRibbonMesh(const RiverCurve& curve,
                                         const WaterRiverMeshOptions& options) {
@@ -13,18 +55,25 @@ WaterRiverMeshData buildRiverRibbonMesh(const RiverCurve& curve,
     }
     const uint32_t wSegs = options.widthSegments > 0u
         ? options.widthSegments
-        : static_cast<uint32_t>(std::clamp(std::ceil(curve.maxWidth / kRiverRingSpacingMeters), 4.0f, 32.0f));
+        : static_cast<uint32_t>(std::clamp(std::ceil(curve.maxWidth / 0.5f), 4.0f, 48.0f));
     const uint32_t cols = wSegs + 1u;
     const float invLength = 1.0f / (std::max)(curve.length, 1e-3f);
 
     out.totalLengthMeters = curve.length;
     out.vertices.reserve(curve.rings.size() * cols);
-    for (const RiverRing& rs : curve.rings) {
+    const std::vector<BendReach> reach = bendReach(curve);
+    for (size_t ringIndex = 0; ringIndex < curve.rings.size(); ++ringIndex) {
+        const RiverRing& rs = curve.rings[ringIndex];
         const float halfW = rs.width * 0.5f;
+        // Inside a bend tighter than the river is wide the ribbon ends at the
+        // centre of the bend: past it lies water that other rings already draw.
+        const float lo = -(std::min)(halfW, reach[ringIndex].minus);
+        const float hi = (std::min)(halfW, reach[ringIndex].plus);
         for (uint32_t c = 0; c < cols; ++c) {
-            const float u = static_cast<float>(c) / static_cast<float>(wSegs);
-            const float lateral = (u - 0.5f) * 2.0f;
-            const bool isBankEdge = (c == 0u || c == wSegs);
+            const float metres = lo + (hi - lo) * static_cast<float>(c) / static_cast<float>(wSegs);
+            const float lateral = metres / halfW;
+            const float u = std::clamp(0.5f + 0.5f * lateral, 0.0f, 1.0f);
+            const bool isBankEdge = std::fabs(lateral) > 0.999f;
 
             WaterRiverVertex v;
             v.posX = rs.center.x + rs.right.x * (lateral * halfW);

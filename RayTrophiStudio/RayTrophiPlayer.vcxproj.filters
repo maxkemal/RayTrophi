@@ -1103,6 +1103,9 @@
     <ClCompile Include="source\src\Api\RtApiWater.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Api\RtApiWaterRiverEdit.cpp">
+      <Filter>source\src\Api</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Api\RtApiWeatherEffects.cpp">
       <Filter>source\src\Api</Filter>
     </ClCompile>
@@ -3146,6 +3149,9 @@
     <ClCompile Include="source\src\Water\WaterCascadeManager.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
+    <ClCompile Include="source\src\Water\WaterDetailTexture.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
     <ClCompile Include="source\src\Water\WaterDynamicWaves.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
@@ -3162,6 +3168,9 @@
       <Filter>source\src\Water</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Water\WaterRiverCurve.cpp">
+      <Filter>source\src\Water</Filter>
+    </ClCompile>
+    <ClCompile Include="source\src\Water\WaterRiverEdit.cpp">
       <Filter>source\src\Water</Filter>
     </ClCompile>
     <ClCompile Include="source\src\Water\WaterRiverFlow.cpp">

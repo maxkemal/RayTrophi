@@ -14897,7 +14897,7 @@ static const MethodDescriptor desc_vegetation_catalog_preferences = {
     "vegetation.catalog_preferences", "vegetation",
     "Read or update the user's persistent plant library preferences.",
     "Omit patch to read. Accepts grid, category, sort, favorites_only, favorites (unique species names) and height_em (5 to 48, default 15). Changes do not edit the scene or draft.",
-    "read", "Read", false, "any",
+    "write", "FilesRead|FilesWrite", false, "any",
     "vegetation|catalog|preferences",
     nullptr,
     nullptr, nullptr, nullptr, nullptr,
@@ -16211,6 +16211,23 @@ static const MethodDescriptor desc_water_remove = {
 };
 static const MethodRegistration reg_water_remove(desc_water_remove);
 
+static const MethodParam params_water_river_edit[] = {
+    {"code", "string", false, "", nullptr, nullptr, nullptr, false},
+    {"field", "any", false, "", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_water_river_edit = {
+    "water.river_edit", "water",
+    "Edit a river point by point: op = state (default), select, set, insert, append, remove or reverse; returns the selection and every point with its distance along the river",
+    "The viewport handles and the water panel call this same method, so state also tells what the user has selected. id/name picks the river (default: the selected one), point the control point (0 = source; default: the selected one). set writes any of position, width, depth, flow_speed, foam_potential. insert needs along (metres from the source) and puts the point ON the curve, so the river keeps its shape. append extends the mouth (at_source = true: the source). ground_offset puts the point that many metres above the ground under it; on_ground in the reply says whether there was any. remove refuses to go below 2 points. Each call is one undo step; undo=false leaves it out. state also sets show_rivers, draw_points and follow_ground, the viewport switches. depth and flow_speed of a point are those of the channel, not of a falling sheet.",
+    "write", "SceneWrite", true, "any",
+    "water|river|edit|spline|viewport|selection",
+    "water.update|water.river_flow|water.query|undo",
+    nullptr, nullptr, nullptr, nullptr,
+    params_water_river_edit, 2,
+    true
+};
+static const MethodRegistration reg_water_river_edit(desc_water_river_edit);
+
 static const MethodParam params_water_river_flow[] = {
     {"code", "string", false, "", nullptr, nullptr, nullptr, false},
     {"field", "any", false, "", nullptr, nullptr, nullptr, false},
@@ -16374,6 +16391,84 @@ static const MethodDescriptor desc_water_wave_probe = {
     true
 };
 static const MethodRegistration reg_water_wave_probe(desc_water_wave_probe);
+
+static const MethodParam params_wear_apply[] = {
+    {"object", "string", true, "Object name", nullptr, nullptr, nullptr, false},
+    {"preset", "string", false, "auto (default), painted_metal, bare_metal, brass, wood, stone, plastic, ceramic, leather, fabric or glass", nullptr, nullptr, nullptr, false},
+    {"amount", "float", false, "Age, 0 new to 1 very old; scales everything else. Default 0.5", nullptr, nullptr, nullptr, false},
+    {"seed", "int", false, "Another number gives another pattern of the same age", nullptr, nullptr, nullptr, false},
+    {"edges", "float", false, "Worn outside edges, 0..2, default 1", nullptr, nullptr, nullptr, false},
+    {"scratches", "float", false, "0..2", nullptr, nullptr, nullptr, false},
+    {"rust", "float", false, "0..2; metal presets only", nullptr, nullptr, nullptr, false},
+    {"dirt", "float", false, "In corners and near the ground, 0..2", nullptr, nullptr, nullptr, false},
+    {"dust", "float", false, "On surfaces that face up, 0..2", nullptr, nullptr, nullptr, false},
+    {"stains", "float", false, "0..2", nullptr, nullptr, nullptr, false},
+    {"chips", "float", false, "Pieces broken off the mesh edges, 0..2; 0 keeps the shape", nullptr, nullptr, nullptr, false},
+    {"dents", "float", false, "Dents in the mesh, 0..2; 0 keeps the shape", nullptr, nullptr, nullptr, false},
+    {"relief", "float", false, "Depth of the normal map detail, 0..2", nullptr, nullptr, nullptr, false},
+    {"size", "float", false, "Size of chips, dents, borders and scratches, 0.2..5, default 1", nullptr, nullptr, nullptr, false},
+    {"resolution", "int", false, "Texture pixels per material, 128..4096; 0 (default) chooses 256 to 1024 by size, up to 2048 to match an existing texture", nullptr, nullptr, nullptr, false},
+    {"separate_layers", "bool", false, "One paint layer per effect instead of two", nullptr, nullptr, nullptr, false},
+    {"overwrite", "bool", false, "Drop layers painted by hand, or edits made after the wear", nullptr, nullptr, nullptr, false},
+};
+static const MethodDescriptor desc_wear_apply = {
+    "wear.apply", "wear",
+    "Age an object: chipped edges, dents, worn edges, scratches, rust, dirt and dust, or change its wear.",
+    "object and amount are usually enough: preset auto looks at each material. Changes the mesh, makes a texture atlas and adds paint layers named \"Wear: ...\" on copies of the materials, in one undo step. Settings left out keep their last value on a worn object, and every change starts from the untouched object, so wear never piles up. model.set and model.patch keep the wear. Fails instead of losing layers painted by hand, unless overwrite is true. Chips need a closed mesh without its own textures; warnings say what was left out. Takes a few seconds. rays.device says whether the graphics card (gpu) or the processor (cpu) measured the crevices; the result is the same. commit_milliseconds is how long the window stood still, commit_steps its parts.",
+    "write", "SceneWrite", false, "any",
+    "wear|apply|age|damage|weathering|rust|dirt|scratches|chips|dents|edge wear|paint|material",
+    "wear.get|wear.clear|wear.presets|paint.get|model.add",
+    nullptr, nullptr, nullptr, nullptr,
+    params_wear_apply, 17,
+    true
+};
+static const MethodRegistration reg_wear_apply(desc_wear_apply);
+
+static const MethodParam params_wear_clear[] = {
+    {"object", "string", true, "Object name", nullptr, nullptr, "string", false},
+    {"overwrite", "bool", false, "Also drop layers painted by hand, or edits made after the wear", nullptr, nullptr, "bool", false},
+};
+static const MethodDescriptor desc_wear_clear = {
+    "wear.clear", "wear",
+    "Bring back the object as it was before it was worn, in one undo step.",
+    "Settings of the object's model text (model.set) made meanwhile are kept.",
+    "write", "SceneWrite", false, "any",
+    "wear|clear|restore|remove",
+    "wear.apply",
+    nullptr, nullptr, nullptr, nullptr,
+    params_wear_clear, 2,
+    true
+};
+static const MethodRegistration reg_wear_clear(desc_wear_clear);
+
+static const MethodParam params_wear_get[] = {
+    {"object", "string", true, "Object name", nullptr, nullptr, "string", false},
+};
+static const MethodDescriptor desc_wear_get = {
+    "wear.get", "wear",
+    "Whether an object is worn, its settings, materials, and triangle counts.",
+    "edited is true when the mesh was changed after it was worn.",
+    "read", "Read", false, "any",
+    "wear|get|inspect",
+    "wear.apply|wear.clear",
+    nullptr, nullptr, nullptr, nullptr,
+    params_wear_get, 1,
+    true
+};
+static const MethodRegistration reg_wear_get(desc_wear_get);
+
+static const MethodDescriptor desc_wear_presets = {
+    "wear.presets", "wear",
+    "Names of the wear presets, and the range and default of every setting.",
+    "",
+    "read", "Read", false, "any",
+    "wear|presets|preset|list",
+    "wear.apply",
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, 0,
+    true
+};
+static const MethodRegistration reg_wear_presets(desc_wear_presets);
 
 static const MethodParam params_world_apply_cloud_preset[] = {
     {"preset", "string", true, "Preset name", nullptr, nullptr, "string", false},

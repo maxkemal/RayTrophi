@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Api/RtApiViewport.h"
+#include "Api/RtApiRender.h"
 #include "Api/RtApiPresentationTier.h"
 #include "Api/RtApiUpscale.h"
 #include "imgui.h"
@@ -22,17 +23,34 @@ inline void drawPlayerRenderHud(bool hasFrame, int viewportWidth, int viewportHe
         uint32_t outputHeight = 0;
     };
     static Snapshot snapshot;
-    if (!hasFrame) {
-        snapshot = {};
-        return;
-    }
-
+    // A cold RT start can precede the first published swapchain image.
+    static nlohmann::json presentation;
+    static bool validPresentation = false;
+    static rtapi::RtPipelineStatusInfo build;
+    static bool requestedRt = false;
     const auto now = Clock::now();
-    if (now >= snapshot.nextRead) {
+    const bool refresh = now >= snapshot.nextRead;
+    if (refresh) {
         snapshot = {};
         snapshot.nextRead = now + std::chrono::milliseconds(250);
-        nlohmann::json presentation;
-        if (rtapi::getPresentationStatus(presentation).ok) {
+        validPresentation = rtapi::getPresentationStatus(presentation).ok;
+        requestedRt = validPresentation &&
+            presentation.value("requested_tier", "") == "full_vulkan_rt";
+        if (requestedRt) build = rtapi::rtPipelineStatus();
+    }
+    if (requestedRt && build.state == "compiling") {
+        const int seconds = static_cast<int>(build.compile_seconds);
+        ImGui::TextWrapped(build.awaiting_install
+            ? "Ray tracing shaders compiled (%d:%02d), switching to Full Vulkan RT..."
+            : "Compiling ray tracing shaders (first use after a shader update)... %d:%02d",
+            seconds / 60, seconds % 60);
+        return;
+    }
+    if (requestedRt && build.state == "failed")
+        ImGui::TextWrapped("Ray tracing shader build failed: %s", build.error.c_str());
+    if (!hasFrame) return;
+    if (refresh) {
+        if (validPresentation) {
             const bool fullRt = presentation.value("direct_rt_presenting", false);
             const bool hybrid = presentation.value("active_tier", "") == "hybrid_rayfusion_rt";
             snapshot.path = fullRt ? "Full Vulkan RT" :

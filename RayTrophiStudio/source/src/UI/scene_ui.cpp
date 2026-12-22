@@ -33,6 +33,7 @@
 #include "UI/AudioWorkspaceUI.h"
 #include "UI/AudioHistoryUI.h"
 #include "UI/StormGizmoUI.h"
+#include "UI/RiverGizmoUI.h"
 #include "Autosave.h"
 #include <thread>
 #include <filesystem>
@@ -3831,6 +3832,9 @@ void SceneUI::draw(UIContext& ctx)
             viewport_settings.shading_mode != 2,
             viewport_settings.show_gizmos && ctx.selection.show_gizmo, gizmo_hit);
         StormGizmoUI::drawViewport(ctx, ctx.scene.camera && ctx.scene.camera->orthographic &&
+            viewport_settings.shading_mode != 2,
+            viewport_settings.show_gizmos && ctx.selection.show_gizmo, gizmo_hit);
+        RiverGizmoUI::drawViewport(ctx, ctx.scene.camera && ctx.scene.camera->orthographic &&
             viewport_settings.shading_mode != 2,
             viewport_settings.show_gizmos && ctx.selection.show_gizmo, gizmo_hit);
     }
